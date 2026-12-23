@@ -22,6 +22,10 @@ export interface LiveOptions {
     connect(token: string): LiveSocket;
     token(): Promise<string | null>;
     onConnected(): void;
+    /** The connection that was up is gone, for whatever reason. */
+    onDropped?(): void;
+    /** There is no connection, and there was none for a while. */
+    onOffline?(): void;
     onEvent(name: string, payload: unknown): void;
     random?: () => number;
 }
@@ -30,6 +34,8 @@ const FIRST_RETRY_MS = 1_000;
 const LONGEST_RETRY_MS = 30_000;
 /** How often the open connection is given a renewed token. */
 const TOKEN_CHECK_MS = 20_000;
+/** A short gap, such as at the start or when the network changes, is not worth telling. */
+const OFFLINE_AFTER_MS = 4_000;
 
 export class LiveConnection {
     private socket: LiveSocket | null = null;
@@ -40,6 +46,7 @@ export class LiveConnection {
     private bound = "";
     private retry: number | undefined;
     private check: number | undefined;
+    private gap: number | undefined;
 
     constructor(private readonly options: LiveOptions) {}
 
@@ -52,6 +59,7 @@ export class LiveConnection {
         this.stop();
         this.running = true;
         this.failures = 0;
+        this.watchGap();
         void this.open();
     }
 
@@ -59,6 +67,13 @@ export class LiveConnection {
         this.running = false;
         this.attempt += 1;
         this.drop();
+        clearTimeout(this.gap);
+        this.gap = undefined;
+    }
+
+    private watchGap() {
+        const { onOffline } = this.options;
+        if (onOffline) this.gap ??= setTimeout(onOffline, OFFLINE_AFTER_MS);
     }
 
     /** The answer, or null when it is not known whether the server got the request. */
@@ -81,6 +96,8 @@ export class LiveConnection {
             if (!current()) return;
             this.online = true;
             this.failures = 0;
+            clearTimeout(this.gap);
+            this.gap = undefined;
             this.check = setInterval(() => void this.rebind(), TOKEN_CHECK_MS);
             this.options.onConnected();
         });
@@ -107,10 +124,13 @@ export class LiveConnection {
     private drop() {
         clearTimeout(this.retry);
         clearInterval(this.check);
-        const socket = this.socket;
+        const { socket, online } = this;
         this.socket = null;
         this.online = false;
         socket?.close();
+        if (!online) return;
+        this.options.onDropped?.();
+        if (this.running) this.watchGap();
     }
 
     private later() {

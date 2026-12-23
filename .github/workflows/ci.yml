@@ -69,6 +69,7 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run bundle:ios
+            - run: node scripts/check-bundle.mjs
             - name: Generate the release project and check it
               env:
                   APP_VARIANT: production

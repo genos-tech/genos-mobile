@@ -1,4 +1,5 @@
 /** Chats, typed text and unsent messages on the device. */
+import type { Chat, ChatListStore } from "@shared/chats";
 import {
     type ChatStore,
     type Delta,
@@ -23,6 +24,10 @@ const MIGRATIONS: string[][] = [
             correlation_id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, created INTEGER NOT NULL,
             failed INTEGER NOT NULL, json TEXT NOT NULL)`,
         `CREATE TABLE draft (key TEXT PRIMARY KEY, text TEXT NOT NULL)`,
+    ],
+    [
+        `CREATE TABLE chat (id TEXT PRIMARY KEY, json TEXT NOT NULL)`,
+        `CREATE TABLE mark (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     ],
 ];
 
@@ -64,10 +69,11 @@ async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>)
     ]);
 }
 
-export function createStore(db: Database): ChatStore & {
-    draft(key: string): Promise<string>;
-    setDraft(key: string, text: string): Promise<void>;
-} {
+export function createStore(db: Database): ChatStore &
+    ChatListStore & {
+        draft(key: string): Promise<string>;
+        setDraft(key: string, text: string): Promise<void>;
+    } {
     return {
         async channels() {
             const rows = await db.all<{ channel_id: string }>(
@@ -184,6 +190,55 @@ export function createStore(db: Database): ChatStore & {
 
         async failUnsent(correlationId) {
             await db.run("UPDATE unsent SET failed = 1 WHERE correlation_id = ?", [correlationId]);
+        },
+
+        async chats() {
+            const rows = await db.all<{ json: string }>("SELECT json FROM chat");
+            return rows.map((r) => JSON.parse(r.json) as Chat);
+        },
+
+        async putChats(changed, gone) {
+            await db.transaction(async (tx) => {
+                for (const id of gone) await tx.run("DELETE FROM chat WHERE id = ?", [id]);
+                for (const chat of changed) {
+                    await tx.run(
+                        `INSERT INTO chat (id, json) VALUES (?, ?)
+                         ON CONFLICT (id) DO UPDATE SET json = excluded.json`,
+                        [chat.id, JSON.stringify(chat)]
+                    );
+                }
+            });
+        },
+
+        async unreadAfter(channelId, messageId, userId) {
+            const [row] = await db.all<{ unread: number }>(
+                `SELECT (
+                    SELECT count(*) FROM message AS later
+                    WHERE later.channel_id = seen.channel_id
+                        AND (later.ts_sent, later.id) > (seen.ts_sent, seen.id)
+                        AND (later.thread = 0 OR json_extract(later.json, '$.alsoInChannel') = 1)
+                        AND json_extract(later.json, '$.deletedAt') IS NULL
+                        AND json_extract(later.json, '$.sender.userId') IS NOT ?
+                 ) AS unread
+                 FROM message AS seen WHERE seen.channel_id = ? AND seen.id = ?`,
+                [userId, channelId, messageId]
+            );
+            return row?.unread ?? null;
+        },
+
+        async mark(key) {
+            const [row] = await db.all<{ value: string }>("SELECT value FROM mark WHERE key = ?", [
+                key,
+            ]);
+            return row?.value ?? null;
+        },
+
+        async setMark(key, value) {
+            await db.run(
+                `INSERT INTO mark (key, value) VALUES (?, ?)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+                [key, value]
+            );
         },
 
         async draft(key) {

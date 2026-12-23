@@ -1,38 +1,31 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { colors, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
-/**
- * A screen that only has something to say: empty, not found, failed. It scrolls, so very large
- * text never pushes a button out of reach.
- */
-export function MessageView({
-    title,
-    body,
-    children,
-    onLayout,
-}: {
+interface MessageProps {
+    icon?: SymbolViewProps["name"];
     title: string;
     body?: string;
     children?: ReactNode;
-    onLayout?: () => void;
-}) {
+}
+
+/** Says something in the middle of a screen that has nothing else to show. */
+export function Message({ icon, title, body, children }: MessageProps) {
     return (
-        <ScrollView
-            onLayout={onLayout}
-            contentInsetAdjustmentBehavior="automatic"
-            style={{ backgroundColor: colors.background }}
-            contentContainerStyle={{
-                flexGrow: 1,
+        <View
+            style={{
+                flex: 1,
                 justifyContent: "center",
                 alignItems: "center",
                 gap: spacing.sm,
                 padding: spacing.lg,
             }}
         >
+            {icon ? <SymbolView name={icon} tintColor={colors.textTertiary} size={52} /> : null}
             <ThemedText
                 variant="headline"
                 accessibilityRole="header"
@@ -46,6 +39,23 @@ export function MessageView({
                 </ThemedText>
             ) : null}
             {children}
+        </View>
+    );
+}
+
+/**
+ * A whole screen that only has something to say: empty, not found, failed. It scrolls, so very
+ * large text never pushes a button out of reach.
+ */
+export function MessageView({ onLayout, ...message }: MessageProps & { onLayout?: () => void }) {
+    return (
+        <ScrollView
+            onLayout={onLayout}
+            contentInsetAdjustmentBehavior="automatic"
+            style={{ backgroundColor: colors.background }}
+            contentContainerStyle={{ flexGrow: 1 }}
+        >
+            <Message {...message} />
         </ScrollView>
     );
 }

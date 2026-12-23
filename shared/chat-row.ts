@@ -1,0 +1,111 @@
+/** What one row of the chat list says. */
+import { type MediaKind, previewOf, type RefWords } from "./body";
+import { type Chat, ChatKind } from "./chats";
+import { format } from "./format";
+
+export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
+
+export const FILTERS: Record<ChatFilter, (chat: Chat) => boolean> = {
+    all: () => true,
+    unread: (chat) => chat.unreadCount > 0,
+    direct: (chat) => chat.kind === ChatKind.direct,
+    groups: (chat) => chat.kind === ChatKind.group || chat.kind === ChatKind.people,
+    projects: (chat) => chat.kind === ChatKind.project,
+};
+
+export interface RowWords {
+    you: string;
+    /** "{name} (you)": the chat with oneself. */
+    self: string;
+    unnamed: string;
+    refs: RefWords;
+    media: Record<MediaKind, string>;
+    /** "{count, plural, ...}" */
+    images: string;
+}
+
+export interface ChatRow {
+    name: string;
+    /** What stands in for a picture: the first letter of a person, or a sign for a group. */
+    kind: "person" | "group" | "project";
+    /** Who wrote the last message, where that is not clear from the chat itself. */
+    from: string | null;
+    text: string;
+    media: MediaKind | null;
+    /** When the last message was sent; null for a chat with none. */
+    at: number | null;
+    unread: string | null;
+    mentioned: boolean;
+}
+
+/** The server counts to 100 and no further. */
+const MOST_UNREAD = 99;
+
+type Person = { userId?: string; userName?: string } | null | undefined;
+
+export function chatName(
+    chat: Chat,
+    userId: string,
+    words: Pick<RowWords, "self" | "unnamed">
+): string {
+    const title = typeof chat.title === "string" ? chat.title : "";
+    if (chat.kind === ChatKind.direct) {
+        const partner = chat.dmPartner as Person;
+        const name = partner?.userName || title || words.unnamed;
+        return partner?.userId === userId ? format(words.self, { name }) : name;
+    }
+    if (chat.kind === ChatKind.people && Array.isArray(chat.members)) {
+        const names = (chat.members as { userId?: string; user?: Person }[])
+            .filter((member) => member?.userId !== userId)
+            .map((member) => member?.user?.userName)
+            .filter(Boolean);
+        if (names.length) return names.join(", ");
+    }
+    return title || words.unnamed;
+}
+
+export function chatRow(chat: Chat, userId: string, words: RowWords): ChatRow {
+    const last = chat.latestMessage;
+    const sender = last?.sender as (Person & { isSystemUser?: boolean }) | undefined;
+    const direct = chat.kind === ChatKind.direct;
+    const fromMe = sender?.userId === userId;
+    const known = sender?.userName && !sender.isSystemUser;
+    return {
+        name: chatName(chat, userId, words),
+        kind: direct ? "person" : chat.kind === ChatKind.project ? "project" : "group",
+        // The first word is enough here, in either order of names.
+        from: !known
+            ? null
+            : fromMe
+              ? words.you
+              : direct
+                ? null
+                : (sender.userName?.split(/\s/)[0] ?? null),
+        ...lastLine(chat, words),
+        at: last ? Date.parse(last.tsSent) || null : null,
+        unread: !chat.unreadCount
+            ? null
+            : chat.unreadCount > MOST_UNREAD
+              ? `${MOST_UNREAD}+`
+              : String(chat.unreadCount),
+        mentioned: chat.unreadCount > 0 && !!chat.mentioned,
+    };
+}
+
+function lastLine(chat: Chat, words: RowWords): Pick<ChatRow, "text" | "media"> {
+    const last = chat.latestMessage;
+    if (!last || last.deletedAt) return { text: "", media: null };
+    const stored = typeof last.bodyText === "string" ? last.bodyText : "";
+    const { systemNotice } = (last.metadata ?? {}) as { systemNotice?: unknown };
+    // A task card or a line written by Genos has its words in the stored text only.
+    if ((last.taskId != null && !last.isThreadReply) || systemNotice != null) {
+        return { text: stored, media: null };
+    }
+    const { media, lines } = previewOf(last.body, words.refs);
+    if (!media) return { text: lines.join("\n") || stored, media: null };
+    const count = (Array.isArray(last.body) ? last.body : []).filter(
+        (block: { type?: unknown } | null) => block?.type === "image"
+    ).length;
+    const label = media === "image" ? format(words.images, { count }) : words.media[media];
+    return { text: [label, lines[0]].filter(Boolean).join("\n"), media };
+}

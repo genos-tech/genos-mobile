@@ -109,6 +109,8 @@ function connection() {
     const state = { token: "a" as string | null };
     const onConnected = jest.fn();
     const onEvent = jest.fn();
+    const onDropped = jest.fn();
+    const onOffline = jest.fn();
     const live = new LiveConnection({
         connect: (token) => {
             tokens.push(token);
@@ -117,11 +119,13 @@ function connection() {
         },
         token: async () => state.token,
         onConnected,
+        onDropped,
+        onOffline,
         onEvent,
         random: () => 1,
     });
     const tick = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
-    return { live, sockets, tokens, state, onConnected, onEvent, tick };
+    return { live, sockets, tokens, state, onConnected, onDropped, onOffline, onEvent, tick };
 }
 
 beforeEach(() => jest.useFakeTimers());
@@ -152,6 +156,40 @@ test("waits longer after each failure, up to half a minute", async () => {
         expect(sockets).toHaveLength(before + 1);
     }
     live.stop();
+});
+
+test("a short gap is not called offline, a longer one is, once", async () => {
+    const { live, sockets, onDropped, onOffline, tick } = connection();
+    live.start();
+    await tick();
+    sockets[0]!.handlers.connect!();
+    await tick(60_000);
+    sockets[0]!.handlers.close!();
+    expect(onDropped).toHaveBeenCalledTimes(1);
+    await tick(1_000);
+    sockets[1]!.handlers.connect!();
+    await tick(60_000);
+    expect(onOffline).not.toHaveBeenCalled();
+    sockets[1]!.handlers.close!();
+    await tick(1_000);
+    sockets[2]!.handlers.close!();
+    await tick(2_999);
+    expect(onOffline).not.toHaveBeenCalled();
+    await tick(60_000);
+    expect(onOffline).toHaveBeenCalledTimes(1);
+    expect(onDropped).toHaveBeenCalledTimes(2);
+    live.stop();
+});
+
+test("in the background nothing is called offline", async () => {
+    const { live, sockets, onDropped, onOffline, tick } = connection();
+    live.start();
+    await tick();
+    sockets[0]!.handlers.connect!();
+    live.stop();
+    expect(onDropped).toHaveBeenCalledTimes(1);
+    await tick(60_000);
+    expect(onOffline).not.toHaveBeenCalled();
 });
 
 test("coming back to the front replaces the socket, and the old one is ignored", async () => {

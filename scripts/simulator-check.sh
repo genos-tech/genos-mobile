@@ -83,6 +83,9 @@ shoot sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot chats-light light chats -genosTestSession 1
 shoot chats-dark dark chats -genosTestSession 1
 shoot chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
+xcrun simctl ui "$device" content_size accessibility-large
+shoot chats-large-text light chats -genosTestSession 1
+xcrun simctl ui "$device" content_size large
 # Screens behind a button: the test build opens them itself.
 shoot capture-light light capture -genosTestSession 1 -genosTestPath /capture
 shoot capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \

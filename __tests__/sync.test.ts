@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createStore, migrate } from "@/features/offline/store";
-import { type Api, createApi } from "@shared/api";
+import { type Api, ApiError, createApi } from "@shared/api";
 import type { Delta, Message } from "@shared/messages";
 import { createSync } from "@shared/sync";
 
@@ -486,4 +486,97 @@ test("messages deleted for good leave the device; a new reply count is applied",
     await sync.onEvent("messages.deleted", { channelId: "c1", messageIds: ["m1"] });
     expect(await shown()).toEqual(["m2"]);
     expect((await store.messages("c1"))[0]?.replyCount).toBe(3);
+});
+
+describe("after being away", () => {
+    /** Chats c1 to c3 are on the device and up to date; then the connection comes back. */
+    async function away() {
+        const all = await setup();
+        const { store, api, sync, log } = all;
+        for (const channelId of ["c1", "c2", "c3"]) await sync.catchUp(channelId);
+        const question = { answer: {} as Record<string, unknown> | Error, since: "" };
+        const get = api.get;
+        const failing = new Set<string>();
+        api.get = async <T>(path: string, query?: Record<string, string | undefined>) => {
+            if (path.endsWith("/changed/")) {
+                question.since = query?.since ?? "";
+                if (question.answer instanceof Error) throw question.answer;
+                return question.answer as T;
+            }
+            const channelId = path.split("/")[4]!;
+            if (failing.has(channelId)) throw new ApiError("server", 500);
+            return get<T>(path, query);
+        };
+        const tells = (changed: string[], time = "2026-01-02T00:00:00+00:00") => ({
+            server_time: time,
+            all: false,
+            channel_ids: changed,
+            known_ids: ["c1", "c2", "c3"],
+        });
+        const fetched = () => {
+            const chats = log.map((line) => line.split("/")[4]);
+            log.length = 0;
+            return [...new Set(chats)];
+        };
+        fetched();
+        return { ...all, question, failing, tells, fetched, store };
+    }
+
+    test("only chats with something new are fetched", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = tells(["c2"]);
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c2"]);
+        await sync.onConnected();
+        // The next question starts a little before the last answer.
+        expect(question.since).toBe("2026-01-01T23:59:55.000Z");
+    });
+
+    test("one the server does not know, and one never fetched, are asked for", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = { ...tells([]), known_ids: ["c1", "c2", "c4"] };
+        await sync.onEvent("message.created", message("m4", { channelId: "c4" }));
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c3", "c4"]);
+    });
+
+    test.each([
+        ["cannot tell", { all: true, server_time: "2026-01-02T00:00:00+00:00", channel_ids: [] }],
+        ["does not know the question", new ApiError("not-found", 404)],
+    ])("a server that %s: every chat is fetched", async (_, answer) => {
+        const { sync, question, fetched } = await away();
+        question.answer = answer;
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c1", "c2", "c3"]);
+    });
+
+    test("a chat that could not be fetched is tried again, from the same moment", async () => {
+        const { sync, question, tells, fetched, failing, store } = await away();
+        question.answer = tells(["c2", "c3"]);
+        failing.add("c2");
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c3"]);
+        // Not remembered as done: what c2 missed must still be found.
+        expect(await store.mark("sync.round")).toBeNull();
+        failing.clear();
+        await jest.advanceTimersByTimeAsync(5_000);
+        await settle();
+        expect(fetched()).toEqual(["c2", "c3"]);
+        expect(await store.mark("sync.round")).toBe("2026-01-02T00:00:00+00:00");
+    });
+
+    test("no answer at all: asked again later, and never after stop", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = new ApiError("offline");
+        await sync.onConnected();
+        expect(fetched()).toEqual([]);
+        question.answer = tells(["c1"]);
+        await jest.advanceTimersByTimeAsync(5_000);
+        await settle();
+        expect(fetched()).toEqual(["c1"]);
+        question.answer = new ApiError("offline");
+        await sync.onConnected();
+        sync.stop();
+        expect(jest.getTimerCount()).toBe(0);
+    });
 });

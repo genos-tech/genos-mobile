@@ -9,6 +9,8 @@ import { type ChatStore, type Delta, isMessage, type Timeline, type Unsent } fro
 declare const setTimeout: (handler: () => void, ms: number) => number;
 declare const clearTimeout: (id: number | undefined) => void;
 
+/** The server's time of the last round that brought every chat up to date. */
+const ROUND = "sync.round";
 const PATHS: Record<Timeline, string> = { main: "messages", threads: "threads" };
 /** Fetch a little before the last answer: clocks and slow writes. Repeats merge away. */
 const OVERLAP_MS = 5_000;
@@ -53,11 +55,15 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
-    const running = new Map<string, Promise<void>>();
+    const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
     let retry: number | undefined;
     let pause = FIRST_PAUSE_MS;
+    let round: Promise<void> | null = null;
+    let roundAgain = false;
+    let nextRound: number | undefined;
+    let roundPause = FIRST_PAUSE_MS;
     let stopped = false;
 
     async function fetchTimeline(channelId: string, timeline: Timeline) {
@@ -70,7 +76,8 @@ export function createSync(options: SyncOptions) {
         await store.applyDelta(channelId, timeline, delta);
     }
 
-    async function fetchBoth(channelId: string) {
+    /** Whether the chat is up to date now. */
+    async function fetchBoth(channelId: string): Promise<boolean> {
         try {
             do {
                 again.delete(channelId);
@@ -78,15 +85,20 @@ export function createSync(options: SyncOptions) {
                 await fetchTimeline(channelId, "threads");
                 // A change that came in while fetching may not be in the answer.
             } while (again.has(channelId));
+            return true;
         } catch (error) {
             // No longer a member, or the chat is gone: its copy goes too. Only on the API's own
             // word: something in between can answer 403 or 404 as well.
-            if (error instanceof ApiError && error.fromApi) await store.forget(channelId);
-            else onError(error);
+            if (error instanceof ApiError && error.fromApi) {
+                await store.forget(channelId);
+                return true;
+            }
+            onError(error);
+            return false;
         }
     }
 
-    function catchUp(channelId: string): Promise<void> {
+    function catchUp(channelId: string): Promise<boolean> {
         const current = running.get(channelId);
         if (current) {
             again.add(channelId);
@@ -95,6 +107,68 @@ export function createSync(options: SyncOptions) {
         const run = fetchBoth(channelId).finally(() => running.delete(channelId));
         running.set(channelId, run);
         return run;
+    }
+
+    /**
+     * Which chats have anything new since the last full round, asked in one call instead of two
+     * per chat. `known` is null when the server cannot tell: then every chat is asked.
+     */
+    async function whatChanged() {
+        const last = await store.mark(ROUND);
+        const since = last ? new Date(Date.parse(last) - OVERLAP_MS).toISOString() : undefined;
+        const answer = await api
+            .get<Record<string, unknown>>("/api/v3/channels/changed/", { since })
+            .catch((error: unknown): Record<string, unknown> => {
+                // A server from before this question.
+                if (error instanceof ApiError && error.kind === "not-found") return {};
+                throw error;
+            });
+        const tells = answer.all === false && Array.isArray(answer.known_ids);
+        return {
+            changed: new Set(list(answer.channel_ids)),
+            known: tells ? new Set(list(answer.known_ids)) : null,
+            time: typeof answer.server_time === "string" ? answer.server_time : null,
+        };
+    }
+
+    async function catchUpAll() {
+        do {
+            roundAgain = false;
+            const { changed, known, time } = await whatChanged();
+            let complete = true;
+            for (const channelId of await store.channels()) {
+                if (stopped) return;
+                const unchanged = known?.has(channelId) && !changed.has(channelId);
+                // One that was never fetched has a gap, whatever the server says.
+                if (unchanged && (await store.cursor(channelId, "threads"))) continue;
+                complete = (await catchUp(channelId)) && complete;
+            }
+            if (!complete) throw new Error("some chats are not up to date");
+            if (time) await store.setMark(ROUND, time);
+        } while (roundAgain);
+        roundPause = FIRST_PAUSE_MS;
+    }
+
+    /** Until it is done: a gap that is not filled now would stay until the next connection. */
+    function startRound(): Promise<void> {
+        clearTimeout(nextRound);
+        nextRound = undefined;
+        if (stopped) return Promise.resolve();
+        if (round) {
+            roundAgain = true;
+            return round;
+        }
+        round = catchUpAll()
+            .catch((error: unknown) => {
+                onError(error);
+                if (stopped) return;
+                nextRound = setTimeout(() => void startRound(), roundPause);
+                roundPause = Math.min(roundPause * 2, LONGEST_PAUSE_MS);
+            })
+            .finally(() => {
+                round = null;
+            });
+        return round;
     }
 
     function retryLater() {
@@ -167,6 +241,7 @@ export function createSync(options: SyncOptions) {
         stop() {
             stopped = true;
             cancelRetry();
+            clearTimeout(nextRound);
         },
 
         /** Kept on the device first, so it is not lost whatever happens next. */
@@ -183,7 +258,7 @@ export function createSync(options: SyncOptions) {
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
             await flush();
-            for (const channelId of await store.channels()) await catchUp(channelId);
+            await startRound();
         },
 
         async onEvent(name: string, payload: unknown) {

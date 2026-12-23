@@ -1,0 +1,21 @@
+// Proves that a bundle built without the simulator check has none of its invented chats.
+// Usage: check-bundle.mjs [folder], after `npm run bundle:ios`.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const folder = process.argv[2] ?? "dist";
+const bundles = readdirSync(folder, { recursive: true })
+    .filter((file) => /\.(hbc|js)$/.test(file))
+    .map((file) => readFileSync(join(folder, file)));
+
+const has = (text) => bundles.some((bundle) => bundle.includes(text));
+// A text that is always there: otherwise this search would find nothing in any bundle.
+if (!has("Quick capture")) {
+    console.error(`Bundle check failed: no readable bundle in ${folder}.`);
+    process.exit(1);
+}
+if (has("test-chat-")) {
+    console.error("Bundle check failed: the invented chats are in the bundle.");
+    process.exit(1);
+}
+console.log("Bundle check passed: no invented chats.");

@@ -3,6 +3,7 @@
  * servers, the API and the live connection. Sign-out stops all of it and deletes the database.
  */
 import * as Crypto from "expo-crypto";
+import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { session } from "@/features/session/session";
@@ -13,12 +14,14 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { createApi } from "@shared/api";
+import { type Chats, createChats } from "@shared/chats";
 import { LiveConnection } from "@shared/live";
 import type { Account } from "@shared/session";
 import { createSync } from "@shared/sync";
 
 export interface Data {
     store: ReturnType<typeof createStore>;
+    chats: Chats;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
 }
@@ -27,34 +30,86 @@ type Running = Data & { stop: () => void };
 
 let running: Promise<Running | null> | null = null;
 
+/** What the screens see of it. */
+export type DataState =
+    | { status: "starting" }
+    | { status: "ready"; data: Data }
+    | { status: "failed" };
+
+let shown: DataState = { status: "starting" };
+let lastAccount: Account | null = null;
+const listeners = new Set<() => void>();
+
+function show(state: DataState) {
+    shown = state;
+    listeners.forEach((listener) => listener());
+}
+
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+};
+
+export const useDataState = (): DataState => useSyncExternalStore(subscribe, () => shown);
+
 async function start(account: Account): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const store = createStore(database);
     const { api: apiBase, live: liveBase } = servers;
-    if (!apiBase || !liveBase) return { store, sync: null, stop: () => {} };
-
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
+    const { userId, teamId } = account;
+    if (!apiBase || !liveBase) {
+        // Kept out of a release: `app.config.ts` refuses the switch there.
+        if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
+            const { fillWithTestChats } = await import("./test-chats");
+            await fillWithTestChats(store, userId);
+        }
+        const chats = createChats({ store, api: null, userId, teamId, onError });
+        await chats.open();
+        return { store, chats, sync: null, stop: () => {} };
+    }
+
+    const api = createApi({
+        base: apiBase,
+        send: (url, init) => fetch(url, init),
+        token: (options) => session.accessToken(options),
+    });
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
-        onConnected: () => void sync.onConnected().catch(onError),
-        onEvent: (name, payload) => void sync.onEvent(name, payload).catch(onError),
+        onConnected: () => {
+            void chats.onConnected();
+            void sync.onConnected().catch(onError);
+        },
+        onDropped: () => chats.onDropped(),
+        onOffline: () => chats.onOffline(),
+        onEvent: (name, payload) => {
+            // The message is stored first: the list counts unread ones from the store.
+            void sync.onEvent(name, payload).catch(onError);
+            chats.onEvent(name, payload);
+        },
+    });
+    const chats = createChats({
+        store,
+        api,
+        userId,
+        teamId,
+        subscribe: (channelId) =>
+            void live.request("channel.subscribe", { channel_id: channelId }),
+        onError,
     });
     const sync = createSync({
         store,
-        api: createApi({
-            base: apiBase,
-            send: (url, init) => fetch(url, init),
-            token: (options) => session.accessToken(options),
-        }),
+        api,
         send: (name, payload) => live.request(name, payload),
-        userId: account.userId,
+        userId,
         newId: () => Crypto.randomUUID(),
         onError,
     });
 
+    await chats.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
@@ -63,24 +118,42 @@ async function start(account: Account): Promise<Running> {
     });
     const stop = () => {
         sync.stop();
+        chats.stop();
         subscription.remove();
         live.stop();
     };
-    return { store, sync, stop };
+    return { store, chats, sync, stop };
 }
 
 export function startData(account: Account): Promise<Data | null> {
-    running ??= start(account).catch((error: unknown) => {
+    if (running) return running;
+    lastAccount = account;
+    show({ status: "starting" });
+    const mine = start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
-        running = null;
+        if (running === mine) running = null;
         return null;
     });
-    return running;
+    running = mine;
+    void mine.then((data) => {
+        // Not when the person signed out while it was starting.
+        if (data ? running === mine : running === null) {
+            show(data ? { status: "ready", data } : { status: "failed" });
+        }
+    });
+    return mine;
+}
+
+/** After a failed start, such as a full device. */
+export function retryData(): void {
+    if (lastAccount) void startData(lastAccount);
 }
 
 async function removeData(): Promise<void> {
     const current = running;
     running = null;
+    lastAccount = null;
+    show({ status: "starting" });
     (await current)?.stop();
     await removeDatabase();
 }

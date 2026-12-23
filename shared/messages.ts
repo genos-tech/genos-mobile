@@ -35,6 +35,10 @@ export function isMessage(value: unknown): value is Message {
     );
 }
 
+/** A reply shows in its chat only when its writer sent it there too. */
+export const inMainTimeline = (message: Message): boolean =>
+    !message.isThreadReply || message.alsoInChannel === true;
+
 /** A message written on this device that the server has not confirmed yet. */
 export interface Unsent {
     /** Sent with every attempt. The server keeps one message for one id, so a repeat is safe. */
@@ -67,4 +71,7 @@ export interface ChatStore {
     unsent(): Promise<Unsent[]>;
     removeUnsent(correlationId: string): Promise<void>;
     failUnsent(correlationId: string): Promise<void>;
+    /** One remembered value, such as when something was last fetched. */
+    mark(key: string): Promise<string | null>;
+    setMark(key: string, value: string): Promise<void>;
 }

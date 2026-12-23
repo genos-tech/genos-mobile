@@ -38,7 +38,7 @@ versions; `shared/` imports nothing from outside.
 
 Tabs are listed in `src/features/navigation/tabs.ts`, colors and text styles in `src/theme/`. On
 iOS 26 and later a line above the tab bar (`genos-line.tsx`) opens quick capture and Ask Genos.
-The screens are still placeholders.
+The chat list is built; the other screens are still placeholders.
 
 ## The session
 

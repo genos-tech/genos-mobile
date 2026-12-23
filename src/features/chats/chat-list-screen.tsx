@@ -1,0 +1,103 @@
+import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, RefreshControl, View } from "react-native";
+
+import { Button } from "@/components/button";
+import { Message } from "@/components/message-view";
+import { Pill } from "@/components/pill";
+import { useSessionState } from "@/features/session/session";
+import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
+import { colors, spacing } from "@/theme";
+import { type ChatFilter, FILTERS } from "@shared/chat-row";
+import type { Chat } from "@shared/chats";
+import { format } from "@shared/format";
+
+import { ChatListRow } from "./chat-row";
+import { FilterChips } from "./filter-chips";
+import { ListSkeleton } from "./list-skeleton";
+import { useChats } from "./use-chats";
+
+const NO_CHATS: Chat[] = [];
+const keyOf = (chat: Chat) => chat.id;
+
+export function ChatListScreen({ onReady }: { onReady?: () => void }) {
+    const t = useMessages();
+    const times = useTimes();
+    const now = useToday();
+    const router = useRouter();
+    const session = useSessionState();
+    const userId = session.status === "signed-in" ? session.account.userId : "";
+    const { list, failed, refresh, retry } = useChats();
+    const [filter, setFilter] = useState<ChatFilter>("all");
+    const [pulled, setPulled] = useState(false);
+
+    const open = useCallback((id: string) => router.push(`/chat/${id}`), [router]);
+    const renderItem = useCallback(
+        ({ item }: { item: Chat }) => (
+            <ChatListRow chat={item} userId={userId} times={times} now={now} onOpen={open} />
+        ),
+        [userId, times, now, open]
+    );
+
+    const ready = list?.status === "ready";
+    const chats = list?.chats ?? NO_CHATS;
+    const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
+    const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
+
+    const pull = async () => {
+        setPulled(true);
+        await refresh();
+        setPulled(false);
+    };
+
+    return (
+        <FlatList
+            data={shown}
+            keyExtractor={keyOf}
+            renderItem={renderItem}
+            onLayout={ready ? onReady : undefined}
+            contentInsetAdjustmentBehavior="automatic"
+            style={{ backgroundColor: colors.background }}
+            contentContainerStyle={{ flexGrow: 1 }}
+            refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
+            ListHeaderComponent={
+                ready && chats.length ? (
+                    <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
+                        <FilterChips value={filter} onChange={setFilter} />
+                        {offline === null ? null : (
+                            <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
+                                <Pill
+                                    icon="wifi.slash"
+                                    text={format(t.chats.offline, {
+                                        time: times.moment(offline, now),
+                                    })}
+                                />
+                            </View>
+                        )}
+                    </View>
+                ) : undefined
+            }
+            ListEmptyComponent={
+                ready ? (
+                    chats.length ? (
+                        <Message title={t.chats.noneInFilter} />
+                    ) : (
+                        <Message icon="bubble.left.and.bubble.right" title={t.chats.empty} />
+                    )
+                ) : failed ? (
+                    <Message
+                        icon="exclamationmark.circle"
+                        title={t.chats.failed.title}
+                        body={t.chats.failed.body}
+                    >
+                        <Button title={t.error.retry} onPress={retry} />
+                    </Message>
+                ) : (
+                    <ListSkeleton />
+                )
+            }
+        />
+    );
+}
