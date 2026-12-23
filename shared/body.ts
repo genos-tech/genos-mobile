@@ -4,6 +4,9 @@
  */
 import type { AppLink } from "./links";
 
+/** No editor makes anything this deep. Without an end, a made-up body could use up the stack. */
+const DEEPEST = 40;
+
 type Node = {
     type?: unknown;
     text?: unknown;
@@ -44,13 +47,13 @@ export interface RefWords {
 }
 
 /** The text of one inline part as a person reads it. Unknown parts give their text, if any. */
-export function inlineText(part: unknown, words: RefWords): string {
+export function inlineText(part: unknown, words: RefWords, depth = 0): string {
     if (typeof part === "string") return part;
     if (!isNode(part)) return "";
     const p = props(part);
     switch (part.type) {
         case "link":
-            return contentText(part.content, words) || text(part.href);
+            return contentText(part.content, words, depth + 1) || text(part.href);
         case "mention":
             return p.userName ? `@${p.userName}` : "";
         case "mentionGroup":
@@ -66,14 +69,14 @@ export function inlineText(part: unknown, words: RefWords): string {
         case "hashProject":
             return `#${p.projectName || words.project}`;
         default:
-            return text(part.text) || contentText(part.content, words);
+            return text(part.text) || contentText(part.content, words, depth + 1);
     }
 }
 
-export function contentText(content: unknown, words: RefWords): string {
+export function contentText(content: unknown, words: RefWords, depth = 0): string {
     if (typeof content === "string") return content;
-    if (!Array.isArray(content)) return "";
-    return content.map((part) => inlineText(part, words)).join("");
+    if (!Array.isArray(content) || depth > DEEPEST) return "";
+    return content.map((part) => inlineText(part, words, depth)).join("");
 }
 
 /** The same label as on the web: "#PRJ-12 · Title", or "#PRJ-12" for a compact one. */
@@ -95,8 +98,8 @@ export interface Preview {
 
 export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
     const preview: Preview = { media: null, images: 0, lines: [] };
-    const walk = (blocks: unknown) => {
-        if (!Array.isArray(blocks)) return;
+    const walk = (blocks: unknown, depth = 0) => {
+        if (!Array.isArray(blocks) || depth > DEEPEST) return;
         for (const block of blocks) {
             if (!isNode(block)) continue;
             const media = Object.hasOwn(MEDIA, String(block.type))
@@ -112,7 +115,7 @@ export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
                     .filter(Boolean);
                 preview.lines.push(...lines.slice(0, max - preview.lines.length));
             }
-            walk(block.children);
+            walk(block.children, depth + 1);
         }
     };
     walk(body);
@@ -206,13 +209,13 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
 
 const STYLES = ["bold", "italic", "underline", "strike", "code"] as const;
 
-function inlines(content: unknown, words: RefWords, href?: string): Inline[] {
+function inlines(content: unknown, words: RefWords, href?: string, depth = 0): Inline[] {
     if (typeof content === "string") return content ? [{ text: content }] : [];
-    if (!Array.isArray(content)) return [];
+    if (!Array.isArray(content) || depth > DEEPEST) return [];
     return content.flatMap((part): Inline[] => {
         if (isNode(part) && part.type === "link") {
             const target = text(part.href);
-            const inside = inlines(part.content, words, target);
+            const inside = inlines(part.content, words, target, depth + 1);
             return inside.length ? inside : target ? [{ text: target, href: target }] : [];
         }
         const shown = inlineText(part, words);
@@ -263,6 +266,7 @@ const fileName = (url: string): string => {
 export function readBody(body: unknown, words: RefWords): Block[] {
     const blocks: Block[] = [];
     const walk = (nodes: unknown, depth: number, path: string) => {
+        if (depth > DEEPEST) return;
         let number = 0;
         (Array.isArray(nodes) ? nodes : []).forEach((node: unknown, index: number) => {
             if (!isNode(node)) return;

@@ -1,5 +1,5 @@
 import { en } from "@/i18n/en";
-import { plainText, readBody } from "@shared/body";
+import { contentText, plainText, previewOf, readBody } from "@shared/body";
 import { compose } from "@shared/compose";
 import { noticeOf } from "@shared/notice";
 import { openable } from "@shared/safe-link";
@@ -143,6 +143,19 @@ test("a body that is not what it should be never throws", () => {
     }
     const odd = { type: "table", content: { rows: [null, { cells: 5 }, { cells: [null, 7] }] } };
     expect(() => read(odd, { type: "__proto__", props: null, children: "x" })).not.toThrow();
+});
+
+test("a body nested without end is read to a depth, and never throws", () => {
+    let block: unknown = { type: "paragraph", content: "x" };
+    let run: unknown = { type: "text", text: "x" };
+    for (let i = 0; i < 20_000; i += 1) {
+        block = { type: "bulletListItem", content: "x", children: [block] };
+        run = { type: "link", href: "https://x.test", content: [run] };
+    }
+    const body = [block, { type: "paragraph", content: [run] }];
+    expect(readBody(body, refs).length).toBeGreaterThan(20);
+    expect(previewOf(body, refs).lines).toEqual(["x", "x"]);
+    expect(contentText([run], refs)).toBe("https://x.test");
 });
 
 test.each([
