@@ -3,7 +3,14 @@
  * and what was written here is sent until the server has it.
  */
 import { type Api, ApiError } from "./api";
-import { type ChatStore, type Delta, isMessage, type Timeline, type Unsent } from "./messages";
+import {
+    type ChatStore,
+    type Delta,
+    isMessage,
+    type Message,
+    type Timeline,
+    type Unsent,
+} from "./messages";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -54,6 +61,8 @@ export interface SyncOptions {
     userId: string;
     newId: () => string;
     now?: () => number;
+    /** A message written here is on the server and in the store. */
+    onSent?: (message: Message) => void;
     onError?: (error: unknown) => void;
 }
 
@@ -217,6 +226,7 @@ export function createSync(options: SyncOptions) {
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
                 await store.confirm(ack.data, next.correlationId);
+                options.onSent?.(ack.data);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else if (!ack || isAboutConnection(ack)) {

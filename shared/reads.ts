@@ -2,7 +2,7 @@
  * Tells the server how far the person has read. Kept on the device until the server has it, so a
  * chat read without a connection is not unread again afterwards.
  */
-import { isOlder, type Message } from "./messages";
+import { inMainTimeline, isOlder, type Message } from "./messages";
 import { isFinal } from "./sync";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
@@ -18,7 +18,15 @@ export interface ReadsOptions {
     store: {
         mark(key: string): Promise<string | null>;
         setMark(key: string, value: string): Promise<void>;
+        /** How many messages of others came after this one, or null when some may be missing here. */
+        unreadAfter(
+            channelId: string,
+            messageId: string,
+            userId: string,
+            latest: number
+        ): Promise<{ unread: number } | null>;
     };
+    userId: string;
     send: (
         name: string,
         payload: unknown
@@ -26,7 +34,7 @@ export interface ReadsOptions {
     onError?: (error: unknown) => void;
 }
 
-export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
+export function createReads({ store, userId, send, onError = () => {} }: ReadsOptions) {
     /** The message a chat was read up to, by chat. */
     let waiting: Record<string, string> = {};
     const newest = new Map<string, Message>();
@@ -82,6 +90,17 @@ export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
         return sending;
     }
 
+    /** Whether this is further than before. */
+    function seen(message: Message): boolean {
+        const { channelId } = message;
+        const before = newest.get(channelId);
+        if (before && !isOlder(before, message)) return false;
+        newest.set(channelId, message);
+        waiting[channelId] = message.id;
+        if (timer === undefined && !stopped) timer = setTimeout(() => void flush(), PAUSE_MS);
+        return true;
+    }
+
     return {
         async open() {
             try {
@@ -92,15 +111,20 @@ export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
             }
         },
 
-        /** Whether this is further than before. */
-        seen(message: Message): boolean {
-            const { channelId } = message;
-            const before = newest.get(channelId);
-            if (before && !isOlder(before, message)) return false;
-            newest.set(channelId, message);
-            waiting[channelId] = message.id;
-            if (timer === undefined && !stopped) timer = setTimeout(() => void flush(), PAUSE_MS);
-            return true;
+        seen,
+
+        /**
+         * A message written here has reached the server. It may be sent long after the person left
+         * the chat; without this the server counts it as unread. Not when someone else wrote in
+         * between: that one was not seen.
+         */
+        async wrote(message: Message) {
+            const last = newest.get(message.channelId);
+            if (!last || !inMainTimeline(message) || typeof message.seq !== "number") return;
+            const after = await store
+                .unreadAfter(message.channelId, last.id, userId, message.seq)
+                .catch(onError);
+            if (after && !after.unread) seen(message);
         },
 
         flush,

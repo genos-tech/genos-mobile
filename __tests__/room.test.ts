@@ -386,12 +386,17 @@ describe("how far the person has read", () => {
         const store = {
             mark: async (key: string) => marks.get(key) ?? null,
             setMark: async (key: string, value: string) => void marks.set(key, value),
+            unreadAfter: async () => link.after,
         };
         const sent: string[] = [];
-        const link: { answer: { ok: boolean; code?: string } | null } = { answer: { ok: true } };
+        const link: {
+            answer: { ok: boolean; code?: string } | null;
+            after: { place: number; unread: number } | null;
+        } = { answer: { ok: true }, after: null };
         const make = () =>
             createReads({
                 store,
+                userId: "me",
                 send: async (_, payload) => {
                     sent.push((payload as Record<string, string>).last_read_message_id!);
                     return link.answer;
@@ -406,6 +411,32 @@ describe("how far the person has read", () => {
         expect(reads.seen(message(3))).toBe(true);
         expect(reads.seen(message(2))).toBe(false);
         await jest.advanceTimersByTimeAsync(10_000);
+        expect(sent).toEqual(["m00003"]);
+        reads.stop();
+    });
+
+    test("one's own message, sent after leaving the chat, is read too", async () => {
+        const { reads, sent, link } = setup();
+        reads.seen(message(3));
+        await reads.flush();
+        link.after = { place: 3, unread: 0 };
+        await reads.wrote(message(4));
+        await reads.flush();
+        expect(sent).toEqual(["m00003", "m00004"]);
+        reads.stop();
+    });
+
+    test("not when others wrote before it, or may have", async () => {
+        const { reads, sent, link } = setup();
+        reads.seen(message(3));
+        await reads.flush();
+        for (const after of [{ place: 3, unread: 1 }, null]) {
+            link.after = after;
+            await reads.wrote(message(6));
+        }
+        link.after = { place: 3, unread: 0 };
+        await reads.wrote(message(7, { isThreadReply: true }));
+        await reads.flush();
         expect(sent).toEqual(["m00003"]);
         reads.stop();
     });
