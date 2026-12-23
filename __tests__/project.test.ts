@@ -20,3 +20,21 @@ test("a release refuses the switches that exist for tests", () => {
 test("a local build uses its own identifier, never the App Store one", () => {
     expect(appConfig.ios?.bundleIdentifier).toBe("dev.genosai.app.dev");
 });
+
+// Libraries with native code must be the versions this Expo SDK was built with, also the ones
+// that only another library pulls in: a newer one can break the Xcode build.
+test("every installed native library is the version the Expo SDK names", () => {
+    const bundled: Record<string, string> = require("expo/bundledNativeModules.json");
+    const packages: Record<string, { version?: string }> =
+        require("../package-lock.json").packages;
+    const wrong = Object.entries(packages).flatMap(([path, { version = "" }]) => {
+        const name = path.split("node_modules/").pop() ?? "";
+        const named = path ? bundled[name] : undefined;
+        if (!named) return [];
+        // "~1.2.3" allows later patches, "^1.2.3" later minor versions, otherwise exact.
+        const parts = named.startsWith("~") ? 2 : named.startsWith("^") ? 1 : 3;
+        const head = (v: string) => v.replace(/^[~^]/, "").split(".").slice(0, parts).join(".");
+        return head(version) === head(named) ? [] : [`${name} ${version}, not ${named}`];
+    });
+    expect(wrong).toEqual([]);
+});

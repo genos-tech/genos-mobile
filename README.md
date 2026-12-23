@@ -67,6 +67,7 @@ data, in development builds and CI. A release build refuses its switch.
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `expo`, `react`, `react-native`                                                                                                        | The framework                                              |
 | `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                      |
+| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions       |
 | `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                |
