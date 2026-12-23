@@ -61,7 +61,7 @@ function Tile({
                     accessible
                     accessibilityLabel={`${t.chats.row.media.image} ${name}`}
                     source={{ uri }}
-                    style={[tile, { width: TILE }]}
+                    style={[tile, { width: TILE, height: TILE }]}
                 />
             ) : (
                 <View
@@ -121,8 +121,9 @@ function Tile({
 }
 
 const tile = {
-    height: TILE,
+    minHeight: TILE,
     borderRadius: radius.card,
     borderCurve: "continuous",
-    backgroundColor: colors.fill,
+    // Stands out from the field in light and dark.
+    backgroundColor: colors.fill2,
 } as const;

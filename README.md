@@ -91,6 +91,15 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
   [`shared/file-kind.ts`](shared/file-kind.ts) reads what a file is from its content, never from
   its name: pictures are drawn, documents open in the system's viewer, and everything else, web
   pages above all, can only be shared.
+- What is chosen for a message moves into a folder of its own ([`shared/outgoing.ts`](shared/outgoing.ts)),
+  also deleted at sign-out and in no backup. The message is kept first, then its files are sent one
+  by one, and it follows when all are on the server; until then the later messages of that chat wait
+  too. A break starts only the file it hit again. It goes on while the app is open, not in the
+  background.
+- A chosen picture is written anew before it is sent ([`src/platform/pick.ts`](src/platform/pick.ts)),
+  so it does not carry where it was taken. The server does this too; here nothing of it leaves the
+  phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
+  is told before anything is sent.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
@@ -115,6 +124,8 @@ the renewal token. Pages of the web app need to learn to take that token before 
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption  |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                 |
 | `expo-file-system`                                                                                                                     | The folder for pictures and files, and the system's viewer  |
+| `expo-image-picker`                                                                                                                    | The system's photo picker, without a permission, and camera |
+| `expo-image-manipulator`                                                                                                               | Writes a chosen picture anew: smaller, without its place    |
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
