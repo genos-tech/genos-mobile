@@ -1,0 +1,122 @@
+name: CI
+
+# Every job runs on a standard GitHub runner, which is free for a public repository. No job uses a
+# secret: nothing here signs, uploads to Apple or talks to an Expo service.
+#
+# The macOS build is the slow one. It runs for `main` and for pull requests that are ready for
+# review, not for drafts.
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.ref }}
+    # A push to main is never cancelled: each one scans and checks its own commits.
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+    EXPO_NO_TELEMETRY: "1"
+
+jobs:
+    checks:
+        name: format, lint, types, tests
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: npm run format:check
+            - run: npm run lint
+            - run: npm run typecheck
+            - run: npm test -- --ci
+
+    audit:
+        name: dependency audit
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+            - run: node scripts/audit.mjs
+
+    ios-project:
+        name: iOS bundle and prebuild
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: npm run bundle:ios
+            - name: Generate the release project and check it
+              env:
+                  APP_VARIANT: production
+              run: |
+                  npm run prebuild:ios
+                  node scripts/check-ios-project.mjs
+
+    simulator:
+        name: iPhone simulator build and first screen
+        if: github.event_name == 'push' || !github.event.pull_request.draft
+        needs: [checks, ios-project]
+        runs-on: macos-26
+        timeout-minutes: 45
+        env:
+            # Lets the app tell the check which screen opened. Refused for a release build.
+            EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - name: Choose Xcode
+              run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - run: npm ci
+            - run: npm run prebuild:ios
+            - name: Install pods
+              working-directory: ios
+              run: pod install
+            - name: Build without signing
+              run: |
+                  xcodebuild -quiet -workspace ios/GenosDev.xcworkspace -scheme GenosDev \
+                      -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' \
+                      -derivedDataPath "$RUNNER_TEMP/build" \
+                      CODE_SIGNING_ALLOWED=NO build
+            - name: Open the app and take screenshots
+              run: |
+                  scripts/simulator-check.sh \
+                      "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app" \
+                      "$RUNNER_TEMP/screenshots"
+            - name: Keep the screenshots for a week
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: simulator-screenshots
+                  path: ${{ runner.temp }}/screenshots
+                  retention-days: 7
+                  if-no-files-found: ignore

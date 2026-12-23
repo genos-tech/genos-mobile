@@ -3,3 +3,64 @@
 The Genos phone app, built with React Native and Expo. iPhone first, Android later.
 
 In development. There is no release yet.
+
+## Run it
+
+Node 22.13 or newer (`.nvmrc`), then `npm ci`.
+
+| Command                                             | What it does                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------- |
+| `npm run format:check`, `lint`, `typecheck`, `test` | The checks CI runs                                                   |
+| `npm run bundle:ios`, `prebuild:ios`                | Build the JavaScript and generate the Xcode project (works on Linux) |
+| `npm start`                                         | The development server                                               |
+
+Running on a phone or simulator needs macOS with Xcode: `npm run prebuild:ios`, then build the
+project in `ios/`. `ios/` and `android/` are generated from `app.config.ts` and never edited or
+committed. Keys, certificates and `.env` files never go into this repository.
+
+Local builds are "Genos Dev" (`dev.genosai.app.dev`). `APP_VARIANT=production` is for releases.
+
+## Where things live
+
+| Folder            | What is in it                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| `src/app/`        | Routes only: one file per screen or layout                                          |
+| `src/features/`   | One folder per feature: its screens and logic                                       |
+| `src/components/` | Parts that more than one feature uses                                               |
+| `src/theme/`      | Colors, spacing and text styles, and nowhere else                                   |
+| `src/i18n/`       | Every word on screen (English is the source, then Japanese)                         |
+| `src/platform/`   | Code that talks to the device, behind small interfaces                              |
+| `shared/`         | Code for both this app and the web app: no React Native ([rules](shared/README.md)) |
+
+Rules the tools check: no colors outside `src/theme/`; Start and End instead of left and right, so
+right-to-left languages work; no `console` outside `src/platform/log.ts`; exact dependency
+versions; `shared/` imports nothing from outside.
+
+Tabs are listed in `src/features/navigation/tabs.ts`. The tabs and the theme are placeholders
+until the design is done.
+
+## Libraries, and why
+
+| Library                                                                                                                                | Why                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `expo`, `react`, `react-native`                                                                                                        | The framework                                        |
+| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                |
+| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions |
+| `expo-localization`                                                                                                                    | The device's language and right-to-left              |
+| `expo-splash-screen`                                                                                                                   | No blank frame at start                              |
+
+No crash reporting service and no analytics: adding one is a decision still to be made.
+
+## How to move to a new Expo version
+
+Expo releases several SDKs a year. Move one SDK at a time.
+
+1. Read the release notes on <https://expo.dev/changelog>, above all the upgrade and
+   breaking-change parts, and which Xcode it needs.
+2. On a branch: `npm install expo@<exact version>`, then `npx expo install --fix`. Replace every
+   `~` or `^` it wrote with the exact version installed (a test checks this).
+3. `npx expo-doctor@<exact version>`, then all the checks above.
+4. Update the Xcode path in `.github/workflows/ci.yml` if needed. `ios/` is generated again, so
+   there is nothing to migrate in it.
+5. Look at the simulator screenshots, then try the app on a real iPhone.
+6. Update `scripts/audit-allow.json` for advisories that are gone.

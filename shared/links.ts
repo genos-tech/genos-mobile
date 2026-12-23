@@ -1,0 +1,138 @@
+/**
+ * Where a Genos link leads. One parser for the addresses the web app writes
+ * (`https://genosai.dev/workspace/...`) and the app's own `genos://...` links.
+ *
+ * A link only ever opens a screen. It never signs in, sends or changes anything, and every id is
+ * checked before it is used.
+ */
+export const GENOS_WEB_HOST = "genosai.dev";
+
+/** Note ids are only unique within their kind, so a note link always carries it. */
+export type NoteKind = "personal" | "task" | "chat";
+
+export type AppLink =
+    | { screen: "chats" | "inbox" | "tasks" | "notes" }
+    | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
+    | { screen: "task"; id: string; commentId?: string }
+    | { screen: "note"; id: string; kind: NoteKind };
+
+const ID = /^[A-Za-z0-9-]{1,64}$/;
+const APP_SCHEMES = ["genos:", "genos-dev:"];
+const NOTE_KINDS: readonly string[] = ["personal", "task", "chat"];
+
+const isId = (value: string | undefined): value is string => !!value && ID.test(value);
+const split = (path: string) => path.split("/").filter(Boolean);
+
+type Address = { parts: string[]; query: string; web: boolean };
+
+/** The parts of an accepted address, or null for any other site or scheme. */
+function read(url: string): Address | null {
+    const match = /^(?:([a-z][a-z0-9+.-]*:)\/\/([^/?#]*))?([^?#]*)(\?[^#]*)?/i.exec(url);
+    if (!match) return null;
+    const [, scheme, authority = "", path = "", query = ""] = match;
+    if (!scheme) {
+        // A bare path, as the router passes it on.
+        return path.startsWith("/") ? { parts: split(path), query, web: false } : null;
+    }
+    if (scheme.toLowerCase() === "https:") {
+        return authority.toLowerCase() === GENOS_WEB_HOST
+            ? { parts: split(path), query, web: true }
+            : null;
+    }
+    // In `genos://task/5` the first part sits where a host would.
+    return APP_SCHEMES.includes(scheme.toLowerCase())
+        ? { parts: split(`${authority}${path}`), query, web: false }
+        : null;
+}
+
+/** One checked id from a query string. */
+function param(query: string, name: string): string | undefined {
+    const value = new RegExp(`[?&]${name}=([^&]*)`).exec(query)?.[1];
+    return isId(value) ? value : undefined;
+}
+
+export function parseLink(url: string): AppLink | null {
+    const address = read(url);
+    if (!address) return null;
+    const { parts, query, web } = address;
+    if (parts[0] === "workspace") return parseWeb(parts.slice(1));
+    // Other pages of the site (the public pages) are not screens of the app.
+    if (web) return parts.length === 0 ? { screen: "chats" } : null;
+
+    const [first, id] = parts;
+    if (first === undefined) return { screen: "chats" };
+    if (first === "inbox" || first === "tasks" || first === "notes" || first === "chats") {
+        return parts.length === 1 ? { screen: first } : null;
+    }
+    if (parts.length !== 2 || !isId(id)) return null;
+    const commentId = param(query, "commentId");
+    if (first === "chat") {
+        const threadId = param(query, "threadId");
+        const messageId = param(query, "messageId");
+        return {
+            screen: "chat",
+            id,
+            ...(threadId && { threadId }),
+            ...(messageId && { messageId }),
+            ...(commentId && { commentId }),
+        };
+    }
+    if (first === "task") return { screen: "task", id, ...(commentId && { commentId }) };
+    if (first === "note") {
+        const kind = param(query, "kind");
+        return kind && NOTE_KINDS.includes(kind)
+            ? { screen: "note", id, kind: kind as NoteKind }
+            : null;
+    }
+    return null;
+}
+
+/** The web app's routes under `/workspace`. */
+function parseWeb(parts: string[]): AppLink | null {
+    const [area, ...rest] = parts;
+    const after = (name: string) => {
+        const at = rest.indexOf(name);
+        const value = at < 0 ? undefined : rest[at + 1];
+        return isId(value) ? value : undefined;
+    };
+    switch (area) {
+        case "chat": {
+            const [, id] = rest; // rest[0] is the kind: dm, gm, pm, mdm
+            if (!isId(id)) return { screen: "chats" };
+            const threadId = after("thread");
+            const messageId = after("message");
+            const commentId = after("comment");
+            return {
+                screen: "chat",
+                id,
+                ...(threadId && { threadId }),
+                ...(messageId && { messageId }),
+                ...(commentId && { commentId }),
+            };
+        }
+        case "tasks": {
+            // A milestone has no screen of its own yet: its link opens the tasks.
+            const id = after("task");
+            const commentId = after("comment");
+            return id
+                ? { screen: "task", id, ...(commentId && { commentId }) }
+                : { screen: "tasks" };
+        }
+        case "notes": {
+            const [section, second] = rest;
+            if (section === "my" || section === "shared" || section === "team") {
+                return isId(second)
+                    ? { screen: "note", id: second, kind: "personal" }
+                    : { screen: "notes" };
+            }
+            const id = after("note");
+            return id && (section === "task" || section === "chat")
+                ? { screen: "note", id, kind: section }
+                : { screen: "notes" };
+        }
+        case "inbox":
+            return { screen: "inbox" };
+        default:
+            return null;
+    }
+}

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# macOS only. Installs a simulator build, proves that the first screen opens, and takes
+# screenshots in light and dark. Usage: simulator-check.sh <App.app> <output folder>
+set -euo pipefail
+
+app="$1"
+out="$2"
+bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+mkdir -p "$out"
+
+# The newest iOS runtime on the machine, on its current standard iPhone.
+runtime="$(xcrun simctl list runtimes ios available -j | python3 -c \
+    'import json,sys; r=json.load(sys.stdin)["runtimes"]; print(max(r, key=lambda x: [int(p) for p in x["version"].split(".")])["identifier"])')"
+device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
+trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b >/dev/null
+
+opened() {
+    local data
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    /usr/libexec/PlistBuddy -c 'Print :genosOpenedScreen' \
+        "$data/Library/Preferences/$bundle.plist" 2>/dev/null || true
+}
+
+# shoot <name> <light|dark> <expected screen> [launch arguments...]
+shoot() {
+    local name="$1" appearance="$2" screen="$3"
+    shift 3
+    # A fresh install for every shot, so nothing from the last one can count as this one's proof.
+    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    xcrun simctl install "$device" "$app"
+    xcrun simctl ui "$device" appearance "$appearance"
+    xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
+    local seen=""
+    for _ in $(seq 1 90); do
+        seen="$(opened)"
+        [ "$seen" = "$screen" ] && break
+        sleep 1
+    done
+    sleep 3 # let the launch screen fade
+    xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null
+    if [ "$seen" != "$screen" ]; then
+        echo "FAIL $name: the screen '$screen' did not open (saw '${seen:-nothing}')." >&2
+        return 1
+    fi
+    # Read the whole list first: `grep -q` on a pipe can fail under `pipefail`.
+    local running
+    running="$(xcrun simctl spawn "$device" launchctl list)"
+    if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
+        echo "FAIL $name: the app is not running any more." >&2
+        return 1
+    fi
+    echo "PASS $name: '$screen' opened and the app is running."
+}
+
+shoot first-screen-light light chats
+shoot first-screen-dark dark chats
+shoot first-screen-japanese light chats -AppleLanguages '(ja)' -AppleLocale ja_JP

@@ -1,0 +1,36 @@
+import type { Messages } from "./types";
+
+export const ja: Messages = {
+    tabs: {
+        chats: "チャット",
+        inbox: "受信トレイ",
+        tasks: "タスク",
+        notes: "ノート",
+    },
+    capture: {
+        open: "クイックメモ",
+        title: "クイックメモ",
+        close: "閉じる",
+        placeholder: "内容を入力",
+    },
+    placeholder: {
+        title: "準備中",
+        body: "この画面は今後追加されます。",
+    },
+    detail: {
+        chat: "チャット",
+        task: "タスク",
+        note: "ノート",
+        reference: "参照番号 {id}",
+    },
+    notFound: {
+        title: "見つかりません",
+        body: "このリンクに対応する画面はアプリにありません。",
+        home: "チャットへ",
+    },
+    error: {
+        title: "問題が発生しました",
+        body: "この画面を表示できませんでした。",
+        retry: "再試行",
+    },
+};

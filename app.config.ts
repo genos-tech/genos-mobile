@@ -1,0 +1,51 @@
+import type { ExpoConfig } from "expo/config";
+
+/**
+ * Two variants, so a local build never takes the App Store identifier.
+ * `APP_VARIANT=production` is for releases only.
+ */
+const production = process.env.APP_VARIANT === "production";
+
+// Switches that exist only so CI can check a simulator build. A release must not carry them.
+const TEST_ONLY_SWITCHES = ["EXPO_PUBLIC_SIMULATOR_CHECK"];
+for (const name of TEST_ONLY_SWITCHES) {
+    if (production && process.env[name]) {
+        throw new Error(`${name} is for test builds and must not be set for a release.`);
+    }
+}
+
+const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
+
+const config: ExpoConfig = {
+    name: production ? "Genos" : "Genos Dev",
+    slug: "genos-mobile",
+    version: "0.1.0",
+    scheme: production ? "genos" : "genos-dev",
+    orientation: "portrait",
+    userInterfaceStyle: "automatic",
+    ios: {
+        bundleIdentifier: id,
+        // iPad can be added later; Apple does not allow taking it away again.
+        supportsTablet: false,
+        // HTTPS only. A test build may also reach a development server on the local network.
+        infoPlist: {
+            NSAppTransportSecurity: {
+                NSAllowsArbitraryLoads: false,
+                NSAllowsLocalNetworking: !production,
+            },
+        },
+    },
+    android: {
+        package: id,
+    },
+    plugins: [
+        "expo-router",
+        ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
+        [
+            "expo-splash-screen",
+            { backgroundColor: "#ffffff", dark: { backgroundColor: "#000000" } },
+        ],
+    ],
+};
+
+export default config;
