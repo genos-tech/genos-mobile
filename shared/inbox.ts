@@ -122,7 +122,9 @@ const isVerdict = (status: string): status is Verdict =>
 
 /** The server heard it and will say the same again. Anything else is worth another try. */
 const isFinal = (error: unknown): boolean =>
-    error instanceof ApiError && ["rejected", "not-found", "forbidden"].includes(error.kind);
+    error instanceof ApiError &&
+    // Something between the app and the server can answer 403 and 404, too.
+    (error.kind === "rejected" || error.fromApi);
 
 export function createInbox(options: InboxOptions) {
     const { store, server, userId, teamId, now = Date.now, onError = () => {} } = options;
@@ -130,8 +132,11 @@ export function createInbox(options: InboxOptions) {
     const waiting = new Map<string, Waiting>();
     /** Requests that were settled while the app runs. */
     const results = new Map<string, { entry: Question | Item; result: Result }>();
-    /** Changed here while the server was being asked: its answer may be from before that. */
-    const touched = new Set<string>();
+    /** When a row last changed here, counted. A list that was asked for before is older. */
+    const changedAt = new Map<string, number>();
+    let changes = 0;
+    /** Rows that differ from the device's copy, until they are written. */
+    const unsaved = new Set<string>();
     const listeners = new Set<() => void>();
     let state: InboxState = {
         status: "loading",
@@ -217,28 +222,37 @@ export function createInbox(options: InboxOptions) {
 
     /** Changes the copy here and on the device. */
     async function keep(changed: Entry[], gone: string[], marks?: Record<string, string>) {
-        const put: Entry[] = [];
-        const drop = new Set(gone.filter((key) => rows.has(key)));
+        const arrives = new Set(changed.map(({ key }) => key));
+        for (const key of gone) if (!arrives.has(key) && rows.delete(key)) unsaved.add(key);
         for (const entry of changed) {
+            const { key } = entry;
             if (isKept(entry)) {
-                drop.delete(entry.key);
                 // An unchanged row keeps its identity.
-                if (JSON.stringify(rows.get(entry.key)) === JSON.stringify(entry)) continue;
-                rows.set(entry.key, entry);
-                put.push(entry);
-            } else if (rows.has(entry.key)) {
-                drop.add(entry.key);
+                if (JSON.stringify(rows.get(key)) === JSON.stringify(entry)) continue;
+                rows.set(key, entry);
+                unsaved.add(key);
+            } else if (rows.delete(key)) {
+                unsaved.add(key);
             }
         }
-        drop.forEach((key) => rows.delete(key));
-        if (put.length || drop.size || marks) await store.putEntries(put, [...drop], marks);
+        // With what could not be written before.
+        const keys = [...unsaved];
+        if (!keys.length && !marks) return;
+        const written = keys.map((key) => rows.get(key));
+        const put = written.filter((entry) => entry !== undefined);
+        const drop = keys.filter((_, index) => !written[index]);
+        await store.putEntries(put, drop, marks);
+        keys.forEach((key, index) => {
+            if (rows.get(key) === written[index]) unsaved.delete(key);
+        });
     }
 
     const touch = (key: string) => {
-        if (!running) return;
-        touched.add(key);
-        again = true;
+        changedAt.set(key, ++changes);
+        if (running) again = true;
     };
+    /** Whether a row changed here after a list was asked for, at this count. */
+    const isNewer = (asked: number) => (key: string) => (changedAt.get(key) ?? 0) > asked;
 
     // ---- what the server has -------------------------------------------------------------------
 
@@ -246,8 +260,9 @@ export function createInbox(options: InboxOptions) {
         change: Change<T>,
         kind: T["kind"],
         mark: string,
+        newer: (key: string) => boolean,
         extra: { gone?: string[]; changed?: Entry[] } = {}
-    ) {
+    ): Promise<boolean> {
         const arrived = new Set(change.rows.map((entry) => entry.key));
         const missing = change.whole
             ? [...rows.values()]
@@ -258,16 +273,20 @@ export function createInbox(options: InboxOptions) {
         const faded = [...rows.values()]
             .filter((entry) => entry.kind === kind && entry.at < old && !isKept(entry))
             .map((entry) => entry.key);
+        // What is passed over now has to come again, so the next list starts where this one did.
+        const whole = !change.rows.some(({ key }) => newer(key)) && !change.gone.some(newer);
         await keep(
-            [...(extra.changed ?? []), ...change.rows].filter(({ key }) => !touched.has(key)),
+            [...(extra.changed ?? []), ...change.rows].filter(({ key }) => !newer(key)),
             [...change.gone, ...missing, ...faded, ...(extra.gone ?? [])].filter(
-                (key) => !touched.has(key)
+                (key) => !newer(key)
             ),
-            { [mark]: change.since }
+            whole ? { [mark]: change.since } : undefined
         );
+        return whole;
     }
 
     async function syncQuestions(from: InboxServer) {
+        const newer = isNewer(changes);
         const asked = await from.questions();
         if (stopped) return;
         const open = new Set(asked.map((question) => question.key));
@@ -275,19 +294,21 @@ export function createInbox(options: InboxOptions) {
             (entry) => entry.kind === "question" && !open.has(entry.key)
         );
         await keep(
-            asked.filter(({ key }) => !touched.has(key)),
-            gone.map((entry) => entry.key).filter((key) => !touched.has(key))
+            asked.filter(({ key }) => !newer(key)),
+            gone.map((entry) => entry.key).filter((key) => !newer(key))
         );
     }
 
     async function syncItems(from: InboxServer) {
+        const newer = isNewer(changes);
         const change = await from.items(since.items);
         if (stopped) return;
-        await apply(change, "item", ITEMS);
-        since = { ...since, items: change.since };
+        const whole = await apply(change, "item", ITEMS, newer);
+        if (whole) since = { ...since, items: change.since };
     }
 
     async function syncFeed(from: InboxServer) {
+        const newer = isNewer(changes);
         const change = await from.feed(since.feed);
         if (stopped) return;
         const arrived = new Set(change.rows.map((entry) => entry.key));
@@ -296,7 +317,7 @@ export function createInbox(options: InboxOptions) {
         );
         const ids = change.ids && new Set(change.ids);
         const unread = change.unread && new Set(change.unread);
-        await apply(change, "feed", FEED, {
+        const whole = await apply(change, "feed", FEED, newer, {
             gone: ids ? here.filter(({ key }) => !ids.has(key)).map(({ key }) => key) : [],
             changed: unread
                 ? here
@@ -304,13 +325,12 @@ export function createInbox(options: InboxOptions) {
                       .map((entry) => ({ ...entry, read: !entry.read }))
                 : [],
         });
-        since = { ...since, feed: change.since };
+        if (whole) since = { ...since, feed: change.since };
     }
 
     async function fetchAll(from: InboxServer) {
         do {
             again = false;
-            touched.clear();
             // First what was done here, so the lists already have it. They come without it, too.
             const [sent] = await Promise.allSettled([flush()]);
             const lists = await Promise.allSettled([
@@ -357,10 +377,7 @@ export function createInbox(options: InboxOptions) {
                 if (state.status === "loading") publish({ status: "failed" });
                 retryLater();
             })
-            .finally(() => {
-                running = null;
-                touched.clear();
-            });
+            .finally(() => (running = null));
         return running;
     }
 
@@ -477,7 +494,7 @@ export function createInbox(options: InboxOptions) {
         } catch (error) {
             if (!isFinal(error)) throw error;
             // Answered somewhere else, withdrawn, or not allowed: the item itself says which.
-            const { rows: found, gone } = await from.items(since.items);
+            const { rows: found } = await from.items();
             const row = found.find((other) => other.id === item.id);
             if (row && isVerdict(row.status)) {
                 // Some approvals are refused the second time, also after a lost answer.
@@ -486,7 +503,7 @@ export function createInbox(options: InboxOptions) {
                 if (notice) return tell(one, verdict, notice);
                 return settle(one, { is: "already-decided", verdict: row.status });
             }
-            return gone.includes(item.key) ? settle(one, { is: "closed" }) : refuse(one);
+            return row ? refuse(one) : settle(one, { is: "closed" });
         }
         // After a lost answer the server says "before", and the person may not know yet.
         if (!answered.notice || !(answered.now || asked.tried)) {
@@ -723,9 +740,11 @@ export function createInbox(options: InboxOptions) {
         /** While the inbox is on the screen. */
         watch() {
             void refresh();
+            let watched = true;
             const ask = () => {
+                if (!watched || stopped) return;
                 poll = setTimeout(() => {
-                    if (!server || stopped) return;
+                    if (!server) return;
                     const asked = running ? Promise.resolve() : syncQuestions(server);
                     void asked.then(() => publish(), onError).finally(ask);
                 }, QUESTIONS_MS);
@@ -733,8 +752,8 @@ export function createInbox(options: InboxOptions) {
             clearTimeout(poll);
             ask();
             return () => {
+                watched = false;
                 clearTimeout(poll);
-                poll = undefined;
             };
         },
 

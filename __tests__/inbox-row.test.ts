@@ -78,6 +78,15 @@ test("what happened outside a chat: tasks and notes", () => {
     expect(row(on(5, task)).text).toBe("Danish too");
     expect(says(on(5, { ...task, isComment: true }, 1))).toBe("Ben Okafor commented on KSK-207");
     expect(says(on(5, { ...task, taskClosed: true }, 1))).toBe("Ben Okafor closed KSK-207");
+    // The flag is what the server sends; the type of its own is not in use yet.
+    const card = {
+        message: message({ taskId: 207, displayId: "KSK-207" }),
+        meta: { taskAssign: true },
+    };
+    expect(says(activity("a", card))).toBe("Ben Okafor assigned KSK-207 to you");
+    const own = { ...card, actor: { userId: "me", userName: "Mika" } };
+    expect(says(activity("a", own))).toBe("KSK-207 was assigned to you");
+    expect(row(activity("a", card)).target).toEqual({ app: { screen: "task", id: "207" } });
     expect(says(on(5, task, 4))).toBe("Ben Okafor assigned KSK-207 to you");
     const note = { noteId: 12, noteTitle: "Demo script" };
     expect(says(on(6, note))).toBe("Ben Okafor mentioned you in Demo script");
@@ -127,6 +136,11 @@ test("reminders say what they are about, and open it", () => {
     expect(says(reminder({ ...from, subject: "task_comment" }))).toBe(
         "Reminder for Ben’s comment"
     );
+    // As the server writes it: after "thread" comes the task.
+    const comment = "/workspace/chat/pm/c1/thread/207/comment/31";
+    expect(row(reminder({ ...from, subject: "task_comment", href: comment })).target).toEqual({
+        app: { screen: "task", id: "207", commentId: "31" },
+    });
     const task = { kind: "task_reminder", href: "/workspace/tasks/project/4/task/207" };
     expect(row(reminder(task)).target).toEqual({ app: { screen: "task", id: "207" } });
     expect(says(reminder({ ...task, is_milestone: true }))).toBe("Reminder for this milestone");

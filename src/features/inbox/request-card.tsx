@@ -76,6 +76,10 @@ function QuestionCard({
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
     const day = question.due && times.coming(noonOf(question.due), now);
     const recommended = options.find((option) => isRecommended(question, option));
+    // The star is on its button, too. This says what it means, or what else is recommended.
+    const recommendation = recommended
+        ? t.inbox.question.recommended
+        : question.recommendation && `${t.inbox.question.recommended}: ${question.recommendation}`;
     return (
         <Card
             picture={<Tile icon="questionmark.circle.fill" size={24} />}
@@ -88,9 +92,8 @@ function QuestionCard({
                                 ? format(t.inbox.question.from, { name: askedBy.name })
                                 : t.inbox.question.own,
                     },
-                    // The star is on the button, too. This says what it means.
-                    ...(recommended
-                        ? [{ icon: "star.fill" as const, text: t.inbox.question.recommended }]
+                    ...(recommendation
+                        ? [{ icon: "star.fill" as const, text: recommendation }]
                         : []),
                 ],
                 [

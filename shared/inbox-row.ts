@@ -104,9 +104,12 @@ export function targetOf(path: string): Target {
     if (!link || !("id" in link)) {
         return { web: path.startsWith("/workspace/") ? path : INBOX_PATH };
     }
-    return link.screen === "chat" && link.threadId
-        ? { thread: { chatId: link.id, rootId: link.threadId } }
-        : { app: link };
+    if (link.screen !== "chat" || !link.threadId) return { app: link };
+    const { id, threadId, commentId } = link;
+    // The thread of a task: what is named after "thread" is the task, not a message.
+    return commentId
+        ? { app: { screen: "task", id: threadId, commentId } }
+        : { thread: { chatId: id, rootId: threadId } };
 }
 
 const taskTarget = (taskId: unknown, commentId?: unknown): Target | null => {
@@ -161,6 +164,12 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
         : surface !== null
           ? string(meta.noteTitle) || words.note
           : entry.chatId && chats.name(entry.chatId);
+    // The server tells of an assignment as a mention with a flag.
+    if (type === FeedType.assigned || (meta.taskAssign === true && place)) {
+        return actor && actor.userId !== userId
+            ? named(said.assigned, name, { place: place ?? "" })
+            : plain(format(said.assignedYou, { place: place ?? "" }));
+    }
     if (type === FeedType.mention) {
         return place ? named(said.mentionedIn, name, { place }) : named(said.mentioned, name);
     }
@@ -173,11 +182,6 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
     }
     if (type === FeedType.reaction) {
         return named(said.reacted, name, { emoji: string(meta.emoji) });
-    }
-    if (type === FeedType.assigned) {
-        return actor && actor.userId !== userId
-            ? named(said.assigned, name, { place: place ?? "" })
-            : plain(format(said.assignedYou, { place: place ?? "" }));
     }
     return plain(said.news);
 }

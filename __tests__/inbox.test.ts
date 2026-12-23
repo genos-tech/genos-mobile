@@ -265,7 +265,7 @@ test("an answer whose reply is lost counts as given, not as someone else's", asy
 test("refused: the buttons come back with a word about it, and another try is possible", async () => {
     const { inbox, server, open } = await testInbox(full());
     await inbox.onConnected();
-    server.refuse.set(ANSWER, new ApiError("forbidden", 403));
+    server.refuse.set(ANSWER, new ApiError("forbidden", 403, true));
     await inbox.answer("question:1", { choice: "80 mm" });
     await settled(() => request(inbox, "question:1")?.refused);
     expect(inbox.get().open).toBe(2);
@@ -284,7 +284,7 @@ test("refused: the buttons come back with a word about it, and another try is po
 test("what the server refused and no longer asks for leaves the inbox", async () => {
     const { inbox, server, store } = await testInbox(full());
     await inbox.onConnected();
-    server.refuse.set(ANSWER, new ApiError("forbidden", 403));
+    server.refuse.set(ANSWER, new ApiError("forbidden", 403, true));
     await inbox.answer("question:1", { choice: "80 mm" });
     await settled(() => request(inbox, "question:1")?.refused);
     server.questions = [];
@@ -376,6 +376,69 @@ test("an answer from before a tap does not undo it", async () => {
     expect(activities(inbox)).toEqual(expect.arrayContaining(["feed:a read", "feed:live"]));
 });
 
+test("answered elsewhere while the list was on its way: nothing of it is lost", async () => {
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    Object.assign(server.items[0]!, { requestStatus: "approved", changed: server.clock + 1 });
+    Object.assign(server.items[1]!, { isDeleted: true, changed: server.clock + 1 });
+    let release = () => {};
+    server.gate = new Promise((done) => (release = done));
+    const running = inbox.refresh();
+    await settled(() => server.asked[FEED]!.length === 2);
+    // The person is faster than the list, which already has both changes.
+    await Promise.all([inbox.decide("item:2", "rejected"), inbox.mark("item:3", true)]);
+    release();
+    await running;
+    await settled(() => !!request(inbox, "item:2")?.result);
+    expect(request(inbox, "item:2")!.result).toEqual({
+        is: "already-decided",
+        verdict: "approved",
+    });
+    await inbox.refresh();
+    inbox.tidy();
+    expect(requests(inbox)).toEqual(["question:1"]);
+    expect(activities(inbox)).not.toContain("item:3 read");
+});
+
+test("a request that was withdrawn says so", async () => {
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    server.items.shift();
+    await inbox.decide("item:2", "approved");
+    await settled(() => !!request(inbox, "item:2")?.result);
+    expect(request(inbox, "item:2")!.result).toEqual({ is: "closed" });
+});
+
+test("a page from something in between is not the server's answer", async () => {
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    server.refuse.set(TELL, new ApiError("not-found", 404));
+    server.refuse.set("PUT /api/v2/inbox/", new ApiError("forbidden", 403));
+    await inbox.decide("item:2", "approved");
+    await inbox.mark("item:3", true);
+    await settled(() => request(inbox, "item:2")?.waiting?.do === "tell");
+    expect(activities(inbox)).toContain("item:3 read");
+    server.refuse.clear();
+    await inbox.refresh();
+    expect(server.notices).toHaveLength(1);
+    expect(server.items[1]!.isRead).toBe(true);
+    expect(request(inbox, "item:2")!.result).toEqual({ is: "approved" });
+});
+
+test("a row that could not be written to the device is written the next time", async () => {
+    const { inbox, server, store, open } = await testInbox(full());
+    await inbox.onConnected();
+    server.items.push(item(9, 9, { changed: server.clock + 1 }));
+    server.questions = [];
+    jest.spyOn(store, "putEntries").mockRejectedValueOnce(new Error("disk full"));
+    jest.mocked(store.putEntries).mockRejectedValueOnce(new Error("disk full"));
+    await inbox.refresh();
+    await inbox.refresh();
+    const next = await open();
+    expect(activities(next)).toContain("item:9");
+    expect(requests(next)).toEqual(["item:2"]);
+});
+
 test("a mention arrives live, only once and only of this team", async () => {
     const { inbox, server, open } = await testInbox(full());
     await inbox.onConnected();
@@ -399,6 +462,49 @@ test("a deleted message leaves no words behind, on the screen or on the device",
         (await db.all<{ json: string }>("SELECT json FROM inbox")).map((row) => row.json).join();
     await settled(() => !JSON.stringify(inbox.get().activities).includes("Words of"));
     expect(await kept()).not.toContain("Words of");
+});
+
+test("read elsewhere and deleted while the list was on its way: both arrive", async () => {
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    Object.assign(server.activities[0]!, { isRead: true, changed: server.clock + 1 });
+    let release = () => {};
+    server.gate = new Promise((done) => (release = done));
+    const running = inbox.refresh();
+    await settled(() => server.asked[FEED]!.length === 2);
+    inbox.onEvent("message.deleted", { id: "m-a", channelId: "c1" });
+    release();
+    await running;
+    expect(activities(inbox)).toContain("feed:a read");
+    // The change that was passed over is asked for again.
+    const [, first, second] = server.asked[FEED]!;
+    expect(second).toBe(first);
+});
+
+test("a deletion that could not be written is not forgotten over an older write", async () => {
+    const { inbox, server, store, open } = await testInbox(full());
+    await inbox.onConnected();
+    server.activities.push(activity("live"));
+    const write = store.putEntries;
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    jest.spyOn(store, "putEntries")
+        .mockImplementationOnce((...values) => gate.then(() => write(...values)))
+        .mockRejectedValueOnce(new Error("disk full"));
+    inbox.onEvent("activity.created", activity("live"));
+    inbox.onEvent("message.deleted", { id: "m-live", channelId: "c1" });
+    release();
+    await inbox.refresh();
+    expect(JSON.stringify((await open()).get().activities)).not.toContain("Words of live");
+});
+
+test("a request the server refuses and still asks for keeps its buttons", async () => {
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    server.refuse.set(APPROVE, new ApiError("forbidden", 403, true));
+    await inbox.decide("item:2", "approved");
+    await settled(() => request(inbox, "item:2")?.refused);
+    expect(request(inbox, "item:2")!.result).toBeNull();
 });
 
 test("changes elsewhere are asked for soon, and only when they matter", async () => {
@@ -428,7 +534,21 @@ test("changes elsewhere are asked for soon, and only when they matter", async ()
         jest.advanceTimersByTime(60_000);
         for (let i = 0; i < 40; i += 1) await new Promise((done) => setImmediate(done));
         expect(requests(inbox)).toContain("question:8");
+        // It is answered while the list is on its way: the list does not bring it back.
+        let release = () => {};
+        server.gate = new Promise((done) => (release = done));
+        jest.advanceTimersByTime(60_000);
+        for (let i = 0; i < 40; i += 1) await new Promise((done) => setImmediate(done));
+        const list = release;
+        server.gate = null;
+        await inbox.answer("question:8", { choice: "80 mm" });
+        await settled(() => !!request(inbox, "question:8")?.result);
+        list();
         stop();
+        for (let i = 0; i < 40; i += 1) await new Promise((done) => setImmediate(done));
+        inbox.tidy();
+        expect(requests(inbox)).not.toContain("question:8");
+        // It was left while that list was on its way: nothing is asked any more.
         const calls = server.calls.length;
         jest.advanceTimersByTime(300_000);
         expect(server.calls.length).toBe(calls);

@@ -111,8 +111,10 @@ export function createApi(options: {
  * answers with a page, nothing, or JSON of another shape.
  */
 async function isApiRefusal(reply: Reply): Promise<boolean> {
-    const body = (await reply.json().catch(() => null)) as { detail?: unknown } | null;
-    return typeof body?.detail === "string" && Object.keys(body).length === 1;
+    const body = (await reply.json().catch(() => null)) as Record<string, unknown> | null;
+    // Older routes say it under the second name.
+    const said = body?.detail ?? body?.error;
+    return typeof said === "string" && Object.keys(body!).length === 1;
 }
 
 async function isPlanLimit(reply: Reply): Promise<boolean> {

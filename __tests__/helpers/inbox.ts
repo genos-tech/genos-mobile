@@ -88,7 +88,7 @@ export class FakeServer {
 
     private settle(id: unknown, status: string, repeatable = true) {
         const row = this.items.find((one) => one.itemId === id);
-        if (!row) throw new ApiError("not-found", 404);
+        if (!row) throw new ApiError("not-found", 404, true);
         const repeated = repeatable && row.requestStatus === status;
         if (!repeated && row.requestStatus) throw new ApiError("rejected", 409);
         Object.assign(row, { requestStatus: status, isRead: true, changed: this.clock });
@@ -148,7 +148,7 @@ export class FakeServer {
                     return { senderId: "clara", ...this.settle(sent.item_id, "rejected") };
                 }
                 const row = this.items.find((one) => one.itemId === sent.item_id);
-                if (!row) throw new ApiError("not-found", 404);
+                if (!row) throw new ApiError("not-found", 404, true);
                 Object.assign(row, { isRead: sent.is_read, changed: this.clock });
                 return {};
             }) as Promise<T>,
@@ -167,7 +167,7 @@ export class FakeServer {
                         throw new ApiError("rejected", 409);
                     }
                     const row = this.questions.find((one) => one.comment_id === sent.comment_id);
-                    if (!row) throw new ApiError("not-found", 404);
+                    if (!row) throw new ApiError("not-found", 404, true);
                     this.answerElsewhere(row, String(sent.choice ?? sent.answer_text), "Mika");
                     return {};
                 }

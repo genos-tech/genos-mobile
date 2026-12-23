@@ -136,7 +136,7 @@ test("reject says so in its place, and the person is told", async () => {
 
 test("the server says no: a word about it, and the buttons are back", async () => {
     const { server, inbox } = await setup();
-    server.refuse.set("POST /api/v2/task/questions/answer/", new ApiError("forbidden", 403));
+    server.refuse.set("POST /api/v2/task/questions/answer/", new ApiError("forbidden", 403, true));
     await fireEvent.press(button("80 mm"));
     await after(() => inbox.get().requests.some((one) => one.refused));
     expect(screen.getByText(/^Genos didn’t accept this answer/)).toBeOnTheScreen();
@@ -195,6 +195,14 @@ test("a question without options takes the person's own words", async () => {
     await fireEvent.press(button("Send"));
     await after(() => server.answered.length === 1);
     expect(await screen.findByText("Answered: The wide one")).toBeOnTheScreen();
+});
+
+test("a recommendation that is no option is there to read", async () => {
+    const server = new FakeServer();
+    server.questions = [question(1, { options: [], recommendation: "Aurora" })];
+    await setup(server);
+    expect(screen.getByText("recommended: Aurora")).toBeOnTheScreen();
+    expect(button(/recommended: Aurora/)).toBeOnTheScreen();
 });
 
 test("what the app cannot answer opens the website", async () => {
