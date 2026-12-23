@@ -4,7 +4,7 @@ import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
 
 /** PLACEHOLDER content of a tab's first screen, with the quick capture button. */
-export function TabRoot({ onLayout }: { onLayout?: () => void }) {
+export function TabRoot() {
     const t = useMessages();
     const router = useRouter();
     return (
@@ -23,11 +23,7 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
                     onPress={() => router.push("/capture")}
                 />
             </Stack.Toolbar>
-            <MessageView
-                onLayout={onLayout}
-                title={t.placeholder.title}
-                body={t.placeholder.body}
-            />
+            <MessageView title={t.placeholder.title} body={t.placeholder.body} />
         </>
     );
 }
