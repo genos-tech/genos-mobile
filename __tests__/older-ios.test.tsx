@@ -1,0 +1,29 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+
+import { TabRoot } from "@/features/navigation/tab-root";
+
+const mockPush = jest.fn();
+
+// An iPhone without the line above the tab bar: its buttons move to the navigation bar.
+jest.mock("@/platform/system", () => ({ hasTabBarAccessory: false }));
+jest.mock("expo-router", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- a mock cannot import
+    const { Pressable } = require("react-native");
+    function Button({ accessibilityLabel, onPress }: Record<string, never>) {
+        return <Pressable accessibilityRole="button" {...{ accessibilityLabel, onPress }} />;
+    }
+    const Toolbar = Object.assign(
+        ({ children }: { children: React.ReactNode }) => <>{children}</>,
+        { Button }
+    );
+    return { Color: {}, useRouter: () => ({ push: mockPush }), Stack: { Toolbar } };
+});
+
+test.each([
+    ["Quick capture", "/capture"],
+    ["Ask Genos", "/ask"],
+])("without the line, %s is in the navigation bar", async (name, path) => {
+    await render(<TabRoot />);
+    await fireEvent.press(screen.getByRole("button", { name }));
+    expect(mockPush).toHaveBeenLastCalledWith(path);
+});

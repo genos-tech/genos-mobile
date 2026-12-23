@@ -55,8 +55,12 @@ export default function RootLayout() {
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <Stack>
                 <Stack.Protected guard={signedIn}>
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="ask" options={{ title: t.ask.open }} />
+                    {/* The title is what the back button of a screen over the tabs says. */}
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t.back }} />
+                    <Stack.Screen
+                        name="ask"
+                        options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
+                    />
                     <Stack.Screen name="capture" options={{ ...sheet, title: t.capture.title }} />
                     <Stack.Screen name="account" options={{ ...sheet, title: t.account.open }} />
                 </Stack.Protected>

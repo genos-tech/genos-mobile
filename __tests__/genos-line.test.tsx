@@ -10,7 +10,7 @@ jest.mock("expo-router/native-tabs", () => ({
 jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Color: {} }));
 
 test.each([
-    ["Quick capture", "/capture"],
+    ["Write something down…", "/capture"],
     ["Ask Genos", "/ask"],
 ])("the line above the tabs: %s opens %s", async (name, path) => {
     await render(<GenosLine />);

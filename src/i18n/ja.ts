@@ -14,6 +14,7 @@ export const ja: Messages = {
         placeholder: "何を書き留めますか？",
         line: "書き留める…",
     },
+    back: "戻る",
     ask: {
         open: "Genosに質問",
     },
