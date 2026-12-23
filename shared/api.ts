@@ -23,6 +23,7 @@ export class ApiError extends Error {
 export interface Reply {
     status: number;
     json(): Promise<unknown>;
+    header?(name: string): string | null;
 }
 
 /** The platform's way of sending a request. It rejects when there is no answer. */

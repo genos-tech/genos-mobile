@@ -2,31 +2,12 @@
 import { startData } from "@/features/data/data";
 import { session } from "@/features/session/session";
 
-import { grant } from "./helpers/fake-session";
+import { testGrant } from "@/features/session/test-session";
 
-/** Database files that exist, by name. */
-const mockFiles = new Map<string, import("node:sqlite").DatabaseSync>();
+import { account } from "./helpers/fake-session";
+import { files } from "./helpers/fake-sqlite";
 
-jest.mock("expo-sqlite", () => {
-    const { DatabaseSync } = jest.requireActual("node:sqlite");
-    return {
-        deleteDatabaseAsync: async (name: string) => void mockFiles.delete(name),
-        openDatabaseAsync: async (name: string) => {
-            const db = mockFiles.get(name) ?? new DatabaseSync(":memory:");
-            mockFiles.set(name, db);
-            return {
-                execAsync: async () => {},
-                getFirstAsync: async () => ({ cipher_version: "4" }),
-                getAllAsync: async (sql: string, params: string[] = []) =>
-                    db.prepare(sql).all(...params),
-                runAsync: async (sql: string, params: string[] = []) =>
-                    db.prepare(sql).run(...params),
-                withTransactionAsync: async (work: () => Promise<void>) => work(),
-                closeAsync: async () => {},
-            };
-        },
-    };
-});
+jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
     getRandomBytes: (length: number) => new Uint8Array(length),
     randomUUID: () => "id",
@@ -51,8 +32,8 @@ const unsent = (correlationId: string, channelId: string) => ({
 
 test("sign-out leaves nothing on the device, unsent text of removed chats too", async () => {
     const { keyStore } = jest.requireMock("@/platform/key-store");
-    await session.start(grant);
-    const data = await startData(grant.account);
+    await session.start(testGrant());
+    const data = await startData(account);
     await data!.store.addUnsent(unsent("u1", "c1"));
     await data!.store.addUnsent(unsent("u2", "c2"));
     await data!.store.forget("c1");
@@ -62,10 +43,10 @@ test("sign-out leaves nothing on the device, unsent text of removed chats too", 
     await session.signOut();
 
     expect(forget).not.toHaveBeenCalled();
-    expect(mockFiles.size).toBe(0);
+    expect(files.size).toBe(0);
     expect([...keyStore.values.keys()]).toEqual([]);
-    await session.start(grant);
-    const next = await startData(grant.account);
+    await session.start(testGrant());
+    const next = await startData(account);
     expect(await next!.store.unsent()).toEqual([]);
     await session.signOut();
 });
