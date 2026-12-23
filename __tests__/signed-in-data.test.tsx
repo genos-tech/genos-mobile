@@ -2,6 +2,7 @@
  * The whole app with its own session, data layer and database code: when it may load something,
  * how it asks the server, and what is left after a sign-out. The network and the socket are fakes.
  */
+import { router } from "expo-router";
 import {
     act,
     fireEvent,
@@ -28,6 +29,8 @@ interface FakeSocket {
     close: jest.Mock;
 }
 const mockSockets: FakeSocket[] = [];
+/** What was sent over any of them. */
+const mockSent: string[] = [];
 
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
@@ -45,7 +48,10 @@ jest.mock("@/platform/socket", () => ({
             onConnect: (handler: () => void) => void (socket.connect = handler),
             onClose: () => {},
             onEvent: (handler: FakeSocket["event"]) => void (socket.event = handler),
-            request: async () => ({ ok: true }),
+            request: async (name: string) => {
+                mockSent.push(name);
+                return { ok: true };
+            },
             close: socket.close,
         };
     },
@@ -85,6 +91,8 @@ const answers: Record<string, unknown> = {
         { teamId: "t2", teamName: "Two" },
     ],
     "/api/v3/channels/": { channels: [chat] },
+    "/api/v3/channels/c1/messages/": { server_time: TIME, data: { messages: [message] } },
+    "/api/v3/channels/c1/threads/": { server_time: TIME, data: {} },
     "/api/v2/app/session/end/": { ended: true },
 };
 const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
@@ -172,6 +180,32 @@ test("a sign-out stops the connection and leaves nothing on the device or in mem
     socket!.event("message.created", { ...message, id: "m2", seq: 2 });
     await old.sync!.catchUp("c1");
     expect(asked()).toEqual([]);
+});
+
+test("an open chat goes with the sign-out, with what was typed and written in it", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    await act(async () => router.push("/chat/c1"));
+    expect(await screen.findByText("A private line")).toBeOnTheScreen();
+    expect(data.rooms.size).toBe(1);
+    await fireEvent.changeText(screen.getByLabelText("Message"), "half a thought");
+    data.reads!.seen(message);
+
+    mockSent.length = 0;
+    await act(async () => session.signOut());
+    expect(await screen.findByText("Sign in to Genos")).toBeOnTheScreen();
+    expect(screen.queryByText("A private line", { includeHiddenElements: true })).toBeNull();
+    expect(data.rooms.size).toBe(0);
+    expect(files.size).toBe(0);
+
+    await act(async () => session.start({ ...grant, account: { ...account, userId: "u2" } }));
+    const next = (await startData(account))!;
+    expect(next).not.toBe(data);
+    expect(next.chats.get().drafts).toEqual({});
+    expect(await next.store.messages("c1")).toEqual([]);
+    expect(await next.store.unsent()).toEqual([]);
+    await act(async () => data.reads!.flush());
+    expect(mockSent).toEqual([]);
 });
 
 test("the next person sees nothing of the one before", async () => {
