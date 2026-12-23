@@ -68,6 +68,8 @@ export type Wiper = () => Promise<void>;
 export class Session {
     private state_: SessionState = { status: "restoring" };
     private access: { token: string; expiresAt: number } | null = null;
+    /** A renewal token the key store refused to save. It is newer than the stored one. */
+    private unsaved: string | null = null;
     private renewing: Promise<string | null> | null = null;
     /** Goes up at every sign-in and sign-out, so a late answer for an older session is dropped. */
     private generation = 0;
@@ -101,7 +103,11 @@ export class Session {
     async restore(): Promise<void> {
         const generation = this.generation;
         const account = await this.serial(async () => {
-            if (await this.store.get(SESSION_KEYS.wipePending)) await this.wipe();
+            if (await this.store.get(SESSION_KEYS.wipePending)) {
+                // Whatever is left was meant to be gone, also if it still cannot be removed.
+                await this.wipe();
+                return null;
+            }
             const [token, stored] = await Promise.all([
                 this.store.get(SESSION_KEYS.renewalToken),
                 this.store.get(SESSION_KEYS.account),
@@ -120,11 +126,12 @@ export class Session {
     async start(grant: Grant): Promise<void> {
         const generation = ++this.generation;
         this.access = null;
+        this.unsaved = null;
         this.renewing = null;
         const { account, ...tokens } = grant;
         await this.serial(async () => {
             // Nothing of an earlier account may be left under a new one.
-            await this.wipe();
+            if (!(await this.wipe())) throw new Error("the device could not be cleared");
             await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
             await this.store.set(SESSION_KEYS.renewalToken, tokens.renewalToken);
         });
@@ -149,9 +156,12 @@ export class Session {
         if (this.state_.status !== "signed-in") return null;
         if (!this.renewing) {
             // Cleared only by itself: a sign-in or sign-out may have replaced it meanwhile.
-            const run: Promise<string | null> = this.renew().finally(() => {
-                if (this.renewing === run) this.renewing = null;
-            });
+            const run: Promise<string | null> = this.renew()
+                // The key store can refuse to answer, for one before the first unlock.
+                .catch(() => null)
+                .finally(() => {
+                    if (this.renewing === run) this.renewing = null;
+                });
             this.renewing = run;
         }
         return this.renewing;
@@ -173,9 +183,12 @@ export class Session {
         this.generation += 1;
         this.access = null;
         this.renewing = null;
+        const unsaved = this.unsaved;
+        this.unsaved = null;
         this.setState({ status: "signed-out", ended });
         return this.serial(async () => {
-            const token = await this.store.get(SESSION_KEYS.renewalToken).catch(() => null);
+            const token =
+                unsaved ?? (await this.store.get(SESSION_KEYS.renewalToken).catch(() => null));
             await this.wipe();
             return token;
         });
@@ -184,7 +197,8 @@ export class Session {
     private async renew(): Promise<string | null> {
         const generation = this.generation;
         const current = () => generation === this.generation;
-        const token = await this.serial(() => this.store.get(SESSION_KEYS.renewalToken));
+        const token =
+            this.unsaved ?? (await this.serial(() => this.store.get(SESSION_KEYS.renewalToken)));
         if (!current()) return null;
         if (!token) {
             await this.close(true);
@@ -202,7 +216,14 @@ export class Session {
         // The new renewal token is saved before the new access token is used.
         const saved = await this.serial(async () => {
             if (!current()) return false;
-            await this.store.set(SESSION_KEYS.renewalToken, answer.tokens.renewalToken);
+            const { renewalToken } = answer.tokens;
+            try {
+                await this.store.set(SESSION_KEYS.renewalToken, renewalToken);
+                this.unsaved = null;
+            } catch {
+                // The old one is used up: keep the new one in memory until it can be saved.
+                this.unsaved = renewalToken;
+            }
             return true;
         });
         if (!saved || !current()) {
@@ -218,18 +239,21 @@ export class Session {
         this.access = { token: accessToken, expiresAt: this.now() + expiresIn * 1000 };
     }
 
-    /** Call only inside `serial`. */
-    private async wipe(): Promise<void> {
-        await this.store.set(SESSION_KEYS.wipePending, "1");
-        const results = await Promise.allSettled([
-            this.store.delete(SESSION_KEYS.renewalToken),
-            this.store.delete(SESSION_KEYS.account),
-            ...[...this.wipers].map((wiper) => wiper()),
+    /**
+     * Removes everything a session left, as far as it can, and says whether all of it went.
+     * Call only inside `serial`.
+     */
+    private async wipe(): Promise<boolean> {
+        // The mark makes the next start finish the job. Failing to set it must not stop it.
+        const marked = await settled(() => this.store.set(SESSION_KEYS.wipePending, "1"));
+        const results = await Promise.all([
+            settled(() => this.store.delete(SESSION_KEYS.renewalToken)),
+            settled(() => this.store.delete(SESSION_KEYS.account)),
+            ...[...this.wipers].map(settled),
         ]);
-        // Left set after a failure, so the next start tries again.
-        if (results.every((r) => r.status === "fulfilled")) {
-            await this.store.delete(SESSION_KEYS.wipePending);
-        }
+        const done = results.every(Boolean);
+        if (done && marked) await settled(() => this.store.delete(SESSION_KEYS.wipePending));
+        return done;
     }
 
     private serial<T>(work: () => Promise<T>): Promise<T> {
@@ -243,6 +267,14 @@ export class Session {
         this.listeners.forEach((listener) => listener());
     }
 }
+
+const settled = (work: () => Promise<unknown>): Promise<boolean> =>
+    Promise.resolve()
+        .then(work)
+        .then(
+            () => true,
+            () => false
+        );
 
 function parseAccount(stored: string | null): Account | null {
     try {

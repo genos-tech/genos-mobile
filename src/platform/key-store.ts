@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { Settings } from "react-native";
+import { Platform, Settings } from "react-native";
 
 import type { SecretStore } from "@shared/session";
 
@@ -25,6 +25,7 @@ const INSTALLED = "genosInstalled";
  * are deleted with it, tells a fresh install from a restart.
  */
 export const installMark = {
-    isFreshInstall: () => !Settings.get(INSTALLED),
+    // Android removes the app's keys with the app, and has no `Settings`.
+    isFreshInstall: () => Platform.OS === "ios" && !Settings.get(INSTALLED),
     set: () => Settings.set({ [INSTALLED]: true }),
 };

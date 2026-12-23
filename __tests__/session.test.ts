@@ -146,12 +146,13 @@ test("a clearing that failed is finished at the next start", async () => {
 
 test("a failing wiper is run again at the next start", async () => {
     const { session, store, server } = setup();
-    let fail = true;
+    let fail = false;
     const wiper = jest.fn(async () => {
         if (fail) throw new Error("busy");
     });
     session.addWiper(wiper);
     await session.start(grant);
+    fail = true;
     await session.signOut();
     fail = false;
     const again = new Session(store, server);
@@ -223,4 +224,65 @@ test("an old renewal finishing late does not allow two renewals at once", async 
     second.release();
     expect(await two).toBe(await one);
     expect(server.renewals).toBe(2);
+});
+
+test("a clearing that keeps failing never brings the signed-out person back", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    store.failing.add(SESSION_KEYS.renewalToken);
+    store.failing.add(SESSION_KEYS.account);
+    await session.signOut();
+    const again = new Session(store, server);
+    await again.restore();
+    expect(again.state.status).toBe("signed-out");
+});
+
+test("sign-out clears the device even when the clearing mark cannot be written", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    store.failingWrites.add(SESSION_KEYS.wipePending);
+    await session.signOut();
+    expect(store.values.size).toBe(0);
+    expect(server.ended).toEqual(["r1"]);
+});
+
+test("a sign-in is refused while an earlier account's data cannot be removed", async () => {
+    const { session, store } = setup();
+    let fail = true;
+    session.addWiper(async () => {
+        if (fail) throw new Error("busy");
+    });
+    await expect(session.start(grant)).rejects.toThrow();
+    expect(session.state.status).not.toBe("signed-in");
+    expect(storedToken(store)).toBeUndefined();
+    fail = false;
+    await session.start(grant);
+    expect(session.state.status).toBe("signed-in");
+    expect(store.values.has(SESSION_KEYS.wipePending)).toBe(false);
+});
+
+test("a renewed token that cannot be saved is used from memory, not the used one", async () => {
+    const { session, store, server, clock } = setup();
+    await session.start(grant);
+    store.failingWrites.add(SESSION_KEYS.renewalToken);
+    clock.now += later;
+    expect(await session.accessToken()).toBe("a2");
+    clock.now += later;
+    expect(await session.accessToken()).toBe("a3");
+    store.failingWrites.clear();
+    clock.now += later;
+    expect(await session.accessToken()).toBe("a4");
+    expect(storedToken(store)).toBe("r4");
+    expect(server.ended).toEqual([]);
+});
+
+test("a key store that cannot be read gives no token and signs nobody out", async () => {
+    const { session, store, clock } = setup();
+    await session.start(grant);
+    clock.now += later;
+    store.get = async () => {
+        throw new Error("locked");
+    };
+    await expect(session.accessToken()).resolves.toBeNull();
+    expect(session.state.status).toBe("signed-in");
 });

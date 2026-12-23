@@ -10,8 +10,12 @@ import {
 export class MemoryStore implements SecretStore {
     values = new Map<string, string>();
     failing = new Set<string>();
+    failingWrites = new Set<string>();
     get = async (key: string) => this.values.get(key) ?? null;
-    set = async (key: string, value: string) => void this.values.set(key, value);
+    set = async (key: string, value: string) => {
+        if (this.failingWrites.has(key)) throw new Error("store refused");
+        this.values.set(key, value);
+    };
     delete = async (key: string) => {
         if (this.failing.has(key)) throw new Error("store refused");
         this.values.delete(key);

@@ -101,13 +101,15 @@ jobs:
             - name: Install pods
               working-directory: ios
               run: pod install
-            - name: Build without signing
+            # "-" signs to run on this machine only, with no certificate or account. A build with
+            # no signature at all cannot use the keychain.
+            - name: Build for the simulator
               run: |
                   xcodebuild -quiet -workspace ios/GenosDev.xcworkspace -scheme GenosDev \
                       -configuration Release -sdk iphonesimulator \
                       -destination 'generic/platform=iOS Simulator' \
                       -derivedDataPath "$RUNNER_TEMP/build" \
-                      CODE_SIGNING_ALLOWED=NO build
+                      CODE_SIGN_IDENTITY=- build
             - name: Open the app and take screenshots
               run: |
                   scripts/simulator-check.sh \
