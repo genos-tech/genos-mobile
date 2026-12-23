@@ -5,6 +5,16 @@ import { ErrorScreen } from "@/components/error-screen";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
+jest.mock("@/platform/database", () => ({
+    openDatabase: async () => ({
+        run: async () => {},
+        all: async () => [],
+        transaction: async () => {},
+        close: async () => {},
+    }),
+    removeDatabase: async () => {},
+}));
+
 jest.mock("@/platform/key-store", () => {
     const { MemoryStore } = jest.requireActual("./helpers/fake-session");
     return {

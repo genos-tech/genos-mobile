@@ -14,6 +14,17 @@ for (const name of TEST_ONLY_SWITCHES) {
     }
 }
 
+// The app ignores an unencrypted address, so a release with one would work offline only. Stop.
+const serverAddresses = {
+    EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+    EXPO_PUBLIC_LIVE_URL: process.env.EXPO_PUBLIC_LIVE_URL,
+};
+for (const [name, value] of Object.entries(serverAddresses)) {
+    if (production && value && !value.startsWith("https://")) {
+        throw new Error(`${name} must be an https address for a release.`);
+    }
+}
+
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 const config: ExpoConfig = {
@@ -42,6 +53,8 @@ const config: ExpoConfig = {
         "expo-router",
         // No Face ID prompt: the app does not ask for biometrics.
         ["expo-secure-store", { faceIDPermission: false }],
+        // The database on the device is encrypted.
+        ["expo-sqlite", { useSQLCipher: true }],
         ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
         [
             "expo-splash-screen",

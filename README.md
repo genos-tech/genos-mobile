@@ -48,15 +48,30 @@ and sign-out clears the device. Whatever keeps a person's data registers a wiper
 The server has no app sessions yet, so only a test session exists: a local fake that reaches no
 data, in development builds and CI. A release build refuses its switch.
 
+## Data and the network
+
+- `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_LIVE_URL` set the servers at build time. Release builds
+  take https only. With none set, the app stays on the device.
+- [`shared/api.ts`](shared/api.ts) sends the token and renews it once when refused.
+  [`shared/live.ts`](shared/live.ts) reconnects by itself. [`shared/sync.ts`](shared/sync.ts) saves
+  what arrives, fetches what was missed, and sends what was written here until the server has it,
+  once: each message carries its own id.
+- Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
+  random key is in the key store. The app refuses to write if encryption is missing, and sign-out
+  deletes the file and the key.
+
 ## Libraries, and why
 
-| Library                                                                                                                                | Why                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `expo`, `react`, `react-native`                                                                                                        | The framework                           |
-| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links   |
-| `expo-secure-store`                                                                                                                    | The device's key store, for the session |
-| `expo-localization`                                                                                                                    | The device's language and right-to-left |
-| `expo-splash-screen`                                                                                                                   | No blank frame at start                 |
+| Library                                                                                                                                | Why                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `expo`, `react`, `react-native`                                                                                                        | The framework                                              |
+| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                      |
+| `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
+| `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
+| `expo-crypto`                                                                                                                          | Random keys and message ids                                |
+| `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
+| `expo-localization`                                                                                                                    | The device's language and right-to-left                    |
+| `expo-splash-screen`                                                                                                                   | No blank frame at start                                    |
 
 No crash reporting service and no analytics: adding one is a decision still to be made.
 

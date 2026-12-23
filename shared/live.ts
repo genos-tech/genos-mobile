@@ -1,0 +1,122 @@
+/**
+ * The live connection. It reconnects by itself, always with a current token, and says each time it
+ * is connected so that what was missed can be fetched.
+ */
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const setInterval: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+declare const clearInterval: (id: number | undefined) => void;
+
+export interface LiveSocket {
+    onConnect(handler: () => void): void;
+    /** The connection is gone or was refused. */
+    onClose(handler: () => void): void;
+    onEvent(handler: (name: string, payload: unknown) => void): void;
+    /** Rejects when no answer arrives in time. */
+    request(name: string, payload: unknown): Promise<unknown>;
+    close(): void;
+}
+
+export interface LiveOptions {
+    connect(token: string): LiveSocket;
+    token(): Promise<string | null>;
+    onConnected(): void;
+    onEvent(name: string, payload: unknown): void;
+    random?: () => number;
+}
+
+const FIRST_RETRY_MS = 1_000;
+const LONGEST_RETRY_MS = 30_000;
+/** How often the open connection is given a renewed token. */
+const TOKEN_CHECK_MS = 20_000;
+
+export class LiveConnection {
+    private socket: LiveSocket | null = null;
+    private online = false;
+    private running = false;
+    private failures = 0;
+    private attempt = 0;
+    private bound = "";
+    private retry: number | undefined;
+    private check: number | undefined;
+
+    constructor(private readonly options: LiveOptions) {}
+
+    get connected(): boolean {
+        return this.online;
+    }
+
+    /** Also after the app comes back to the front: a socket that slept is not trusted. */
+    start(): void {
+        this.stop();
+        this.running = true;
+        this.failures = 0;
+        void this.open();
+    }
+
+    stop(): void {
+        this.running = false;
+        this.attempt += 1;
+        this.drop();
+    }
+
+    /** The answer, or null when it is not known whether the server got the request. */
+    async request(name: string, payload: unknown): Promise<unknown> {
+        if (!this.socket || !this.online) return null;
+        return this.socket.request(name, payload).catch(() => null);
+    }
+
+    private async open() {
+        const attempt = ++this.attempt;
+        const token = await this.options.token().catch(() => null);
+        if (!this.running || attempt !== this.attempt) return;
+        if (!token) return this.later();
+
+        const socket = this.options.connect(token);
+        this.socket = socket;
+        this.bound = token;
+        const current = () => this.socket === socket;
+        socket.onConnect(() => {
+            if (!current()) return;
+            this.online = true;
+            this.failures = 0;
+            this.check = setInterval(() => void this.rebind(), TOKEN_CHECK_MS);
+            this.options.onConnected();
+        });
+        socket.onClose(() => {
+            if (!current()) return;
+            this.drop();
+            this.later();
+        });
+        socket.onEvent((name, payload) => {
+            if (current()) this.options.onEvent(name, payload);
+        });
+    }
+
+    private async rebind() {
+        const token = await this.options.token().catch(() => null);
+        if (!token || token === this.bound || !this.socket || !this.online) return;
+        this.bound = token;
+        await this.socket.request("rebind_token", { token }).catch(() => {});
+    }
+
+    private drop() {
+        clearTimeout(this.retry);
+        clearInterval(this.check);
+        const socket = this.socket;
+        this.socket = null;
+        this.online = false;
+        socket?.close();
+    }
+
+    private later() {
+        if (!this.running) return;
+        const base = Math.min(FIRST_RETRY_MS * 2 ** this.failures, LONGEST_RETRY_MS);
+        this.failures += 1;
+        // Spread out, so that many phones do not come back in the same second.
+        const wait = base * (0.5 + (this.options.random ?? Math.random)() / 2);
+        clearTimeout(this.retry);
+        this.retry = setTimeout(() => void this.open(), wait);
+    }
+}

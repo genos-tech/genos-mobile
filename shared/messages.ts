@@ -1,0 +1,65 @@
+/** The shape of chat messages as genos-api and genos-sockets send them. */
+export interface Message {
+    id: string;
+    channelId: string;
+    isThreadReply: boolean;
+    tsSent: string;
+    tsUpdated: string;
+    deletedAt: string | null;
+    /** Everything else is kept as it came, for the screens that show it. */
+    [field: string]: unknown;
+}
+
+/** The answer of the two catch-up endpoints (top-level messages, thread replies). */
+export interface Delta {
+    server_time: string;
+    force_full_reload?: boolean;
+    retention?: { cutoff?: string | null } | null;
+    data: {
+        messages?: unknown[];
+        deletes?: unknown[];
+        reactions_changed?: unknown[];
+    };
+}
+
+export type Timeline = "main" | "threads";
+
+export function isMessage(value: unknown): value is Message {
+    const m = value as Partial<Message> | null;
+    return (
+        !!m &&
+        typeof m.id === "string" &&
+        typeof m.channelId === "string" &&
+        typeof m.tsSent === "string" &&
+        typeof m.tsUpdated === "string"
+    );
+}
+
+/** A message written on this device that the server has not confirmed yet. */
+export interface Unsent {
+    /** Sent with every attempt. The server keeps one message for one id, so a repeat is safe. */
+    correlationId: string;
+    channelId: string;
+    parentId: string | null;
+    body: unknown[];
+    bodyText: string;
+    createdAt: number;
+    /** The server will not take it. The text stays until the person decides. */
+    failed: boolean;
+}
+
+/** Where messages are kept on the device. */
+export interface ChatStore {
+    channels(): Promise<string[]>;
+    cursor(channelId: string, timeline: Timeline): Promise<string | null>;
+    /** One catch-up answer, applied all or nothing. */
+    applyDelta(channelId: string, timeline: Timeline, delta: Delta): Promise<void>;
+    /** A message sent live. An older copy never replaces a newer one. */
+    save(message: Message): Promise<void>;
+    messages(channelId: string): Promise<Message[]>;
+    forget(channelId: string): Promise<void>;
+    addUnsent(unsent: Unsent): Promise<void>;
+    unsent(): Promise<Unsent[]>;
+    removeUnsent(correlationId: string): Promise<void>;
+    failUnsent(correlationId: string): Promise<void>;
+}

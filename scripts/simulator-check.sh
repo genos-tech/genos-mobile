@@ -16,10 +16,11 @@ trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl dele
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 
-opened() {
+# preference <key>: what the app wrote there, or nothing.
+preference() {
     local data
     data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
-    /usr/libexec/PlistBuddy -c 'Print :genosOpenedScreen' \
+    /usr/libexec/PlistBuddy -c "Print :$1" \
         "$data/Library/Preferences/$bundle.plist" 2>/dev/null || true
 }
 
@@ -32,16 +33,23 @@ shoot() {
     xcrun simctl install "$device" "$app"
     xcrun simctl ui "$device" appearance "$appearance"
     xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
-    local seen=""
+    # Signed in, the app must also have opened its encrypted database.
+    local seen="" store="" wanted=""
+    [ "$screen" = "sign-in" ] || wanted="encrypted"
     for _ in $(seq 1 90); do
-        seen="$(opened)"
-        [ "$seen" = "$screen" ] && break
+        seen="$(preference genosOpenedScreen)"
+        store="$(preference genosStore)"
+        [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && break
         sleep 1
     done
     sleep 3 # let the launch screen fade
     xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null
     if [ "$seen" != "$screen" ]; then
         echo "FAIL $name: the screen '$screen' did not open (saw '${seen:-nothing}')." >&2
+        return 1
+    fi
+    if [ "$store" != "$wanted" ]; then
+        echo "FAIL $name: the encrypted database did not open." >&2
         return 1
     fi
     # Read the whole list first: `grep -q` on a pipe can fail under `pipefail`.
