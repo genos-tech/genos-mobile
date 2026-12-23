@@ -1,7 +1,6 @@
 import { TabRoot } from "@/features/navigation/tab-root";
-import { useScreenOpened } from "@/features/navigation/use-screen-opened";
+import { markScreenOpened } from "@/platform/simulator-check";
 
 export default function Chats() {
-    useScreenOpened("chats");
-    return <TabRoot />;
+    return <TabRoot onLayout={() => markScreenOpened("chats")} />;
 }

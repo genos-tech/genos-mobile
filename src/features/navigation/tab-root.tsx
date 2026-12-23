@@ -5,7 +5,7 @@ import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
 
 /** PLACEHOLDER content of a tab's first screen, with the account button. */
-export function TabRoot() {
+export function TabRoot({ onLayout }: { onLayout?: () => void }) {
     const t = useMessages();
     const router = useRouter();
     return (
@@ -32,7 +32,11 @@ export function TabRoot() {
                     />
                 </Stack.Toolbar>
             )}
-            <MessageView title={t.placeholder.title} body={t.placeholder.body} />
+            <MessageView
+                onLayout={onLayout}
+                title={t.placeholder.title}
+                body={t.placeholder.body}
+            />
         </>
     );
 }
