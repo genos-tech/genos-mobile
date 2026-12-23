@@ -1,11 +1,12 @@
 import { TabRoot } from "@/features/navigation/tab-root";
+import { useScreenOpened } from "@/features/navigation/use-screen-opened";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
-import { markScreenOpened } from "@/platform/simulator-check";
 
 export default function Chats() {
+    useScreenOpened("chats");
     return (
         <>
-            <TabRoot onLayout={() => markScreenOpened("chats")} />
+            <TabRoot />
             <WebPartCheck />
         </>
     );

@@ -1,14 +1,15 @@
 import { Stack, useRouter } from "expo-router";
 import { ScrollView, TextInput } from "react-native";
 
+import { useScreenOpened } from "@/features/navigation/use-screen-opened";
 import { useMessages } from "@/i18n";
-import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, type } from "@/theme";
 
 /** PLACEHOLDER quick capture sheet. */
 export default function Capture() {
     const t = useMessages();
     const router = useRouter();
+    useScreenOpened("capture");
     return (
         <>
             <Stack.Toolbar placement="left">
@@ -19,7 +20,6 @@ export default function Capture() {
                 />
             </Stack.Toolbar>
             <ScrollView
-                onLayout={() => markScreenOpened("capture")}
                 contentInsetAdjustmentBehavior="automatic"
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ padding: spacing.md }}
