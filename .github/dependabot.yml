@@ -1,0 +1,39 @@
+# Expo, React and React Native move together with the Expo SDK (README, "How to move to a new
+# Expo version"), so they are not proposed one by one. Security updates still arrive: they come
+# from the repository setting and ignore the rules below.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+      open-pull-requests-limit: 2
+      groups:
+          actions:
+              patterns: ["*"]
+
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: monthly
+      open-pull-requests-limit: 2
+      groups:
+          npm:
+              patterns: ["*"]
+              update-types: ["minor", "patch"]
+      ignore:
+          - dependency-name: "*"
+            update-types: ["version-update:semver-major"]
+          - dependency-name: "expo"
+          - dependency-name: "expo-*"
+          - dependency-name: "@expo/*"
+          - dependency-name: "jest-expo"
+          - dependency-name: "eslint-config-expo"
+          - dependency-name: "react"
+          - dependency-name: "react-native"
+          - dependency-name: "react-native-*"
+          - dependency-name: "@types/react"
+          - dependency-name: "typescript"
+          # The same version as the web app: a new one reformats the tree.
+          - dependency-name: "prettier"

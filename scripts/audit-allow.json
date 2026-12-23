@@ -1,0 +1,14 @@
+[
+    {
+        "id": "GHSA-rwwr-mcmf-whxp",
+        "package": "plist",
+        "reason": "Used by Expo's prebuild on the build machine to read this project's own files. Not in the app.",
+        "reviewBy": "2027-03-01"
+    },
+    {
+        "id": "GHSA-wp8c-jm64-5g84",
+        "package": "parse5",
+        "reason": "Used by the test runner only. Not in the app.",
+        "reviewBy": "2027-03-01"
+    }
+]

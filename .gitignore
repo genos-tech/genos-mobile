@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+# Generated from app.config.ts by `expo prebuild`; never edited by hand.
+/ios/
+/android/
+expo-env.d.ts
+*.log
+.DS_Store
+# Keys and local settings never go into this repository.
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
