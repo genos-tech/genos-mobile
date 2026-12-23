@@ -7,7 +7,7 @@ const ANSWER_MS = 15_000;
 
 export function connectSocket(
     base: string,
-    identity: { userId: string; teamId: string },
+    { userId, teamId }: { userId: string; teamId: string },
     token: string
 ): LiveSocket {
     // socket.io reads a path in the address as the namespace, so a base path goes in `path`.
@@ -15,7 +15,8 @@ export function connectSocket(
     const socket = io(`${origin}/v3`, {
         path: `${path}/socket.io`,
         transports: ["websocket"],
-        query: identity,
+        // Only the ids: an address ends up in logs.
+        query: { userId, teamId },
         // In a header, so it is in no address and no server's access log.
         extraHeaders: { Authorization: token },
         forceNew: true,

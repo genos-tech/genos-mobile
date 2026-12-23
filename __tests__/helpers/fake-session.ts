@@ -5,6 +5,7 @@ import {
     Session,
     SESSION_KEYS,
     type SessionServer,
+    type TeamAccount,
 } from "@shared/session";
 
 export class MemoryStore implements SecretStore {
@@ -50,14 +51,27 @@ export class FakeServer implements SessionServer {
         };
     };
 
-    end = async (token: string) => void this.ended.push(token);
+    /** False while the server cannot be reached for a sign-out. */
+    endAnswers = true;
+    end = async (token: string) => {
+        if (!this.endAnswers) return "unavailable" as const;
+        this.ended.push(token);
+        return "ended" as const;
+    };
 }
+
+export const account: TeamAccount = {
+    userId: "u1",
+    teamId: "t1",
+    name: "Sample",
+    email: "sample@example.com",
+};
 
 export const grant: Grant = {
     accessToken: "a1",
     expiresIn: 300,
     renewalToken: "r1",
-    account: { userId: "u1", teamId: "t1", name: "Sample" },
+    account,
 };
 
 export function setup() {
