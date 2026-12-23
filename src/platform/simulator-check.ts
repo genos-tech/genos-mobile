@@ -18,5 +18,6 @@ export function markCheck(
 }
 
 export function markScreenOpened(screen: string) {
+    if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return;
     if (Settings.get("genosExpectedScreen") === screen) markCheck("genosOpenedScreen", screen);
 }

@@ -11,7 +11,12 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
     const key = `${locale} ${JSON.stringify(options)}`;
     let made = formatters.get(key);
     if (!made) {
-        made = new Intl.DateTimeFormat(locale, options);
+        try {
+            made = new Intl.DateTimeFormat(locale, options);
+        } catch {
+            // The engine does not know the device's time zone by this name: its own is as good.
+            made = new Intl.DateTimeFormat(locale, { ...options, timeZone: undefined });
+        }
         formatters.set(key, made);
     }
     return made;
@@ -35,10 +40,13 @@ export interface Times {
 export function createTimes(
     locale: string,
     hour12: boolean | undefined,
-    words: { yesterday: string }
+    words: { yesterday: string },
+    /** Part of every format: a formatter keeps the zone it was made in, and people travel. */
+    timeZone?: string
 ): Times {
-    const clock = (at: number) =>
-        formatter(locale, { hour: "numeric", minute: "2-digit", hour12 }).format(at);
+    const written = (at: number, options: Intl.DateTimeFormatOptions) =>
+        formatter(locale, { ...options, timeZone }).format(at);
+    const clock = (at: number) => written(at, { hour: "numeric", minute: "2-digit", hour12 });
     return {
         clock,
         moment(at, now) {
@@ -49,23 +57,25 @@ export function createTimes(
             const days = daysBetween(at, now);
             if (days <= 0) return clock(at);
             if (days === 1) return words.yesterday;
-            if (days < 7) return formatter(locale, { weekday: "short" }).format(at);
+            if (days < 7) return written(at, { weekday: "short" });
             const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-            return formatter(locale, {
+            return written(at, {
                 day: "numeric",
                 month: "short",
                 ...(thisYear ? {} : { year: "numeric" }),
-            }).format(at);
+            });
         },
     };
 }
 
 export function useTimes(): Times {
     const locale = useLocales()[0]?.languageTag ?? "en";
-    const hours24 = useCalendars()[0]?.uses24hourClock;
+    const calendar = useCalendars()[0];
+    const hours24 = calendar?.uses24hourClock;
+    const zone = calendar?.timeZone ?? undefined;
     const words = useMessages().time;
     return useMemo(
-        () => createTimes(locale, hours24 == null ? undefined : !hours24, words),
-        [locale, hours24, words]
+        () => createTimes(locale, hours24 == null ? undefined : !hours24, words, zone),
+        [locale, hours24, words, zone]
     );
 }

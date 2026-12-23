@@ -193,18 +193,49 @@ test("a mention stays marked until the chat is read", async () => {
     const mentions = [{ mentionedUserId: "me" }];
     chats.onEvent("message.created", message(2, { mentions }));
     chats.onEvent("message.created", message(3));
-    expect(row()).toMatchObject({ unreadCount: 2, mentioned: true });
+    expect(row()).toMatchObject({ unreadCount: 2, mentionedAt: 2 });
     // The server's row does not say it, only its last message does.
     server.answer = [chat("c1", { unreadCount: 2, latestMessage: message(3) })];
     await chats.refresh();
-    expect(row()?.mentioned).toBe(true);
+    expect(row()?.mentionedAt).toBe(2);
     chats.onEvent("read.advanced", { channelId: "c1", lastReadMessageId: "m3" });
-    expect(row()).toMatchObject({ unreadCount: 0, mentioned: false });
+    expect(row()).toMatchObject({ unreadCount: 0, mentionedAt: null });
+});
+
+test("the mention was read, other messages were not: no longer marked", async () => {
+    const { chats, row, store, server } = await setup();
+    await chats.onConnected();
+    const mention = message(2, { mentions: [{ mentionedUserId: "me" }] });
+    for (const next of [message(1), mention, message(3)]) {
+        await store.save(next);
+        chats.onEvent("message.created", next);
+    }
+    await chats.read("c1", "m2");
+    expect(row()).toMatchObject({ unreadCount: 1, mentionedAt: null });
+
+    // The same while away: two of five are unread, and the mention is not among them.
+    chats.onEvent("message.created", message(4, { mentions: [{ mentionedUserId: "me" }] }));
+    expect(row()?.mentionedAt).toBe(4);
+    server.answer = [chat("c1", { unreadCount: 2, latestMessage: message(7) })];
+    await chats.refresh();
+    expect(row()?.mentionedAt).toBeNull();
+});
+
+test("a gap on this device is never counted as read", async () => {
+    const { chats, row, store, server, wait } = await setup();
+    await store.save(message(5));
+    server.answer = [chat("c1", { unreadCount: 5, latestMessage: message(10) })];
+    await chats.onConnected();
+    chats.onEvent("read.advanced", { channelId: "c1", lastReadMessageId: "m5" });
+    await wait();
+    expect(row()?.unreadCount).toBe(5);
+    expect(server.calls).toBe(2);
 });
 
 test("read half way on another device: the rest stays unread", async () => {
     const { chats, row, store } = await setup();
     await chats.onConnected();
+    await store.save(message(1));
     for (const seq of [2, 3, 4, 5]) {
         const next = message(seq, seq === 4 ? { sender: { userId: "me" } } : {});
         await store.save(next);
@@ -275,6 +306,48 @@ test("a chat one is no longer in leaves the list and the device", async () => {
     expect((await store.chats()).map((c) => c.id).sort()).toEqual(["c2", "c4"]);
 });
 
+test("what ends while the list is fetched does not come back with an older answer", async () => {
+    const { chats, server, ids, row, store } = await setup([chat("c1"), chat("c2"), chat("c3")]);
+    await chats.onConnected();
+    const seen: unknown[] = [];
+    chats.subscribe(() => seen.push([ids(), row("c2")?.latestMessage?.bodyText]));
+    server.answer = [
+        chat("c1"),
+        chat("c2", { latestMessage: message(2, { channelId: "c2", bodyText: "secret" }) }),
+    ];
+    server.before = async () => {
+        await settle();
+        server.before = async () => {};
+        server.answer = [chat("c2")];
+        chats.onEvent("channel.member_removed", { channelId: "c1", userId: "me" });
+        chats.onEvent("message.deleted", { id: "m2", channelId: "c2" });
+    };
+    await chats.refresh();
+    expect(server.calls).toBe(3);
+    expect(JSON.stringify(seen)).not.toMatch(/c1|secret/);
+    await settle();
+    expect((await store.chats()).map((c) => c.id)).toEqual(["c2"]);
+});
+
+test("a busy chat of another team does not fetch the list again and again", async () => {
+    const { chats, server, wait, ids, subscribed } = await setup();
+    await chats.onConnected();
+    const there = (seq: number) => message(seq, { id: `x${seq}`, channelId: "other" });
+    chats.onEvent("message.created", there(1));
+    await wait();
+    expect(server.calls).toBe(2);
+    for (const seq of [2, 3, 4]) chats.onEvent("message.created", there(seq));
+    chats.onEvent("channel.appeared", { teamId: "t2", channelId: "other2" });
+    await wait(10_000);
+    expect(server.calls).toBe(2);
+    expect(subscribed).toEqual([]);
+    // Joined later, in this team.
+    server.answer = [chat("c1"), chat("other")];
+    chats.onEvent("channel.appeared", { teamId: "t", channelId: "other" });
+    await wait();
+    expect(ids()).toContain("other");
+});
+
 test("a chat missing from the server's list leaves the device", async () => {
     const { chats, server, store, ids } = await setup([chat("c1"), chat("c2")]);
     await chats.onConnected();
@@ -320,6 +393,21 @@ test("the copy is right up to the moment the connection ends", async () => {
     expect(chats.get().asOf).toBeGreaterThan(before);
     await chats.onConnected();
     expect(chats.get().offline).toBe(false);
+});
+
+test("an old copy is not called current because a connection came and went", async () => {
+    const { chats, make, server, wait } = await setup();
+    await chats.onConnected();
+    chats.stop();
+    const asOf = chats.get().asOf;
+    server.down = true;
+    const next = make();
+    await next.open();
+    await next.onConnected();
+    next.onDropped();
+    next.onOffline();
+    expect(next.get()).toMatchObject({ status: "ready", offline: true, asOf });
+    await wait(0);
 });
 
 test("a strange answer is a failure, and strange rows are left out", async () => {

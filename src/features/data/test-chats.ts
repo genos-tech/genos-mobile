@@ -177,7 +177,7 @@ export async function fillWithTestChats(store: ChatListStore, userId: string): P
             title: chat.kind === direct ? "" : chat.name,
             dmPartner: chat.kind === direct ? { userId: chat.name, userName: chat.name } : null,
             unreadCount: chat.unread ?? 0,
-            mentioned: !!chat.mention,
+            mentionedAt: chat.mention ? 1 : null,
             latestMessage: last,
             tsCreated: sent,
         };

@@ -85,21 +85,23 @@ function taskLabel(p: Record<string, string>): string {
 export interface Preview {
     /** What the message opens with, when that is not text. */
     media: MediaKind | null;
+    /** How many pictures there are. */
+    images: number;
     /** The first lines that have something on them. */
     lines: string[];
 }
 
 export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
-    const preview: Preview = { media: null, lines: [] };
+    const preview: Preview = { media: null, images: 0, lines: [] };
     const walk = (blocks: unknown) => {
         if (!Array.isArray(blocks)) return;
         for (const block of blocks) {
-            if (preview.lines.length >= max) return;
             if (!isNode(block)) continue;
             const media = Object.hasOwn(MEDIA, String(block.type))
                 ? MEDIA[String(block.type)]
                 : undefined;
             if (media) {
+                if (media === "image") preview.images += 1;
                 if (!preview.lines.length) preview.media ??= mediaKind(media, props(block).url);
             } else {
                 const lines = contentText(block.content, words)

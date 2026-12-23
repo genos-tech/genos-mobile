@@ -11,6 +11,12 @@ declare const clearTimeout: (id: number | undefined) => void;
 
 /** The server's time of the last round that brought every chat up to date. */
 const ROUND = "sync.round";
+/**
+ * When every chat was last asked, changed or not. Once a day: history that only grew too old for
+ * the plan is no change, and leaves the device with an answer about its chat.
+ */
+const FULL_ROUND = "sync.full_round";
+const FULL_ROUND_MS = 24 * 60 * 60_000;
 const PATHS: Record<Timeline, string> = { main: "messages", threads: "threads" };
 /** Fetch a little before the last answer: clocks and slow writes. Repeats merge away. */
 const OVERLAP_MS = 5_000;
@@ -135,16 +141,19 @@ export function createSync(options: SyncOptions) {
         do {
             roundAgain = false;
             const { changed, known, time } = await whatChanged();
+            const started = now();
+            const full = started - Number(await store.mark(FULL_ROUND)) >= FULL_ROUND_MS;
             let complete = true;
             for (const channelId of await store.channels()) {
                 if (stopped) return;
-                const unchanged = known?.has(channelId) && !changed.has(channelId);
+                const unchanged = !full && known?.has(channelId) && !changed.has(channelId);
                 // One that was never fetched has a gap, whatever the server says.
                 if (unchanged && (await store.cursor(channelId, "threads"))) continue;
                 complete = (await catchUp(channelId)) && complete;
             }
             if (!complete) throw new Error("some chats are not up to date");
             if (time) await store.setMark(ROUND, time);
+            if (full || !known) await store.setMark(FULL_ROUND, String(started));
         } while (roundAgain);
         roundPause = FIRST_PAUSE_MS;
     }

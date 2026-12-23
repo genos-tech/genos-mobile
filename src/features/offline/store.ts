@@ -210,20 +210,25 @@ export function createStore(db: Database): ChatStore &
             });
         },
 
-        async unreadAfter(channelId, messageId, userId) {
-            const [row] = await db.all<{ unread: number }>(
-                `SELECT (
-                    SELECT count(*) FROM message AS later
-                    WHERE later.channel_id = seen.channel_id
-                        AND (later.ts_sent, later.id) > (seen.ts_sent, seen.id)
+        async unreadAfter(channelId, messageId, userId, latest) {
+            // Every message of a chat takes the next number, replies too, so a missing one shows.
+            const [row] = await db.all<{ place: number; later: number; unread: number }>(
+                `SELECT json_extract(seen.json, '$.seq') AS place,
+                    count(later.id) AS later,
+                    total(later.id IS NOT NULL
                         AND (later.thread = 0 OR json_extract(later.json, '$.alsoInChannel') = 1)
                         AND json_extract(later.json, '$.deletedAt') IS NULL
-                        AND json_extract(later.json, '$.sender.userId') IS NOT ?
-                 ) AS unread
-                 FROM message AS seen WHERE seen.channel_id = ? AND seen.id = ?`,
-                [userId, channelId, messageId]
+                        AND json_extract(later.json, '$.sender.userId') IS NOT ?) AS unread
+                 FROM message AS seen
+                 LEFT JOIN message AS later ON later.channel_id = seen.channel_id
+                    AND json_extract(later.json, '$.seq') > json_extract(seen.json, '$.seq')
+                    AND json_extract(later.json, '$.seq') <= ?
+                    AND later.ts_sent >= seen.ts_sent
+                 WHERE seen.channel_id = ? AND seen.id = ? GROUP BY seen.id`,
+                [userId, latest, channelId, messageId]
             );
-            return row?.unread ?? null;
+            if (!row || row.later < latest - row.place) return null;
+            return { place: row.place, unread: row.unread };
         },
 
         async mark(key) {
