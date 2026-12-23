@@ -13,10 +13,22 @@ test.each([
         `https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/message/9`,
         `/chat/${uuid}?threadId=7&messageId=9`,
     ],
-    ["https://genosai.dev/workspace/notes/task/project/1/task/5/note/9", "/note/9"],
-    ["https://genosai.dev/workspace/notes/my/12?block=abc", "/note/12"],
+    ["https://genosai.dev/workspace/notes/task/project/1/task/5/note/9", "/note/9?kind=task"],
+    ["https://genosai.dev/workspace/notes/chat/gm/abc/thread/4/note/9", "/note/9?kind=chat"],
+    ["https://genosai.dev/workspace/notes/my/12?block=abc", "/note/12?kind=personal"],
+    ["https://genosai.dev/workspace/notes/shared/12", "/note/12?kind=personal"],
+    ["https://genosai.dev/workspace/notes/team/12", "/note/12?kind=personal"],
+    ["https://genosai.dev/workspace/notes/folder/3", "/notes"],
+    ["https://genosai.dev/workspace/tasks/project/1/task/57/comment/9", "/task/57?commentId=9"],
+    ["https://genosai.dev/workspace/tasks/project/1/milestone/3", "/tasks"],
+    [
+        `https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`,
+        `/chat/${uuid}?threadId=7&commentId=9`,
+    ],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
     ["genos://task/57", "/task/57"],
+    [`genos://chat/${uuid}?threadId=7&messageId=9`, `/chat/${uuid}?threadId=7&messageId=9`],
+    ["genos://note/12?kind=task", "/note/12?kind=task"],
     ["genos-dev://inbox", "/inbox"],
     ["genos://", "/"],
 ])("%s opens %s", (url, route) => {
@@ -33,8 +45,16 @@ test.each([
     "genos://task/57/delete",
     "genos://unknown",
     "genos://capture",
+    "genos://note/12",
+    "genos://note/12?kind=secret",
+    "https://genosai.dev/pricing",
+    "https://genosai.dev/task/57",
 ])("%s is not followed", (url) => {
     expect(redirectSystemPath({ path: url, initial: true })).toBe("/");
+});
+
+test("a bad id in the query is left out", () => {
+    expect(parseLink("genos://task/5?commentId=a/b")).toEqual({ screen: "task", id: "5" });
 });
 
 test("an id with other characters is refused", () => {

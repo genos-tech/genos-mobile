@@ -1,12 +1,13 @@
 /**
- * Logs without personal data. An event is a fixed name; a field is a number, a yes/no or a short
- * code. Anything else (a name, a message, an address, a token) is replaced before it is written.
+ * Logs without personal data. An event is a fixed name. A caller passes counts, status codes and
+ * yes/no. As text, only an error's class name or an UPPER_CASE code passes, and nothing with a
+ * digit; every other text is replaced, so a name, message, address or token is not written.
  *
  * Nothing leaves the device: there is no crash service and no analytics.
  */
 type Fields = Record<string, unknown>;
 
-const CODE = /^[A-Za-z0-9_.:-]{1,40}$/;
+const TEXT = /^(?:[A-Za-z]{0,40}Error|[A-Z][A-Z_]{1,39})$/;
 
 export function clean(fields: Fields): Record<string, number | boolean | string> {
     return Object.fromEntries(
@@ -14,7 +15,7 @@ export function clean(fields: Fields): Record<string, number | boolean | string>
             key,
             typeof value === "number" || typeof value === "boolean"
                 ? value
-                : typeof value === "string" && CODE.test(value)
+                : typeof value === "string" && TEXT.test(value)
                   ? value
                   : "[removed]",
         ])

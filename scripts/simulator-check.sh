@@ -44,7 +44,10 @@ shoot() {
         echo "FAIL $name: the screen '$screen' did not open (saw '${seen:-nothing}')." >&2
         return 1
     fi
-    if ! xcrun simctl spawn "$device" launchctl list | grep -q "UIKitApplication:$bundle"; then
+    # Read the whole list first: `grep -q` on a pipe can fail under `pipefail`.
+    local running
+    running="$(xcrun simctl spawn "$device" launchctl list)"
+    if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
         echo "FAIL $name: the app is not running any more." >&2
         return 1
     fi

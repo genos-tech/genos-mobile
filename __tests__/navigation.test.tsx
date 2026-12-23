@@ -13,7 +13,7 @@ test("the app opens on chats", async () => {
 
 test.each([
     ["/task/57", "Reference 57"],
-    ["/note/9", "Reference 9"],
+    ["/note/9?kind=task", "Reference 9"],
     ["/chat/abc-1", "Reference abc-1"],
 ])("a link to %s arrives on that screen", async (url, text) => {
     await renderRouter(app, { initialUrl: url });
