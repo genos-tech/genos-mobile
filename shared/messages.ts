@@ -44,7 +44,7 @@ export interface Unsent {
     body: unknown[];
     bodyText: string;
     createdAt: number;
-    /** The server will not take it. The text stays until the person decides. */
+    /** It will not be sent: refused, or its chat left the device. The text stays. */
     failed: boolean;
 }
 
@@ -61,6 +61,7 @@ export interface ChatStore {
     remove(ids: string[]): Promise<void>;
     /** New values for some fields of a stored message, if it is stored. */
     patch(id: string, fields: Record<string, unknown>): Promise<void>;
+    /** The chat's copy leaves the device. What was not sent stays, marked failed. */
     forget(channelId: string): Promise<void>;
     addUnsent(unsent: Unsent): Promise<void>;
     unsent(): Promise<Unsent[]>;

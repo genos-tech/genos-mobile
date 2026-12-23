@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createStore, migrate } from "@/features/offline/store";
-import { type Api, ApiError } from "@shared/api";
+import { type Api, createApi } from "@shared/api";
 import type { Delta, Message } from "@shared/messages";
 import { createSync } from "@shared/sync";
 
@@ -23,6 +23,23 @@ const delta = (messages: Message[], over: Partial<Delta> = {}): Delta => ({
     ...over,
 });
 
+const failure = (status: string) => ({
+    ok: false,
+    code: "BACKEND_ERROR",
+    message: `${status}: Server error.`,
+});
+
+const syncs: ReturnType<typeof createSync>[] = [];
+/** Lets everything that is not waiting for a timer run to its end. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+beforeEach(() => jest.useFakeTimers({ doNotFake: ["setImmediate"] }));
+afterEach(() => {
+    syncs.splice(0).forEach((sync) => sync.stop());
+    expect(jest.getTimerCount()).toBe(0);
+    jest.useRealTimers();
+});
+
 async function setup() {
     const db = nodeDatabase();
     await migrate(db);
@@ -41,15 +58,19 @@ async function setup() {
     /** A server that keeps one message for one correlation id. */
     const server = new Map<string, Message>();
     const link = { up: true, loseAnswer: false, refuse: "" };
+    /** What the server answers instead, for one message text. */
+    const answered = new Map<string, unknown>();
     const send = async (_: string, payload: unknown) => {
         const { correlation_id: id, body_text: text } = payload as Record<string, string>;
         log.push(`send ${text}`);
         if (!link.up) return null;
+        if (answered.has(text!)) return answered.get(text!);
         if (link.refuse) return { ok: false, code: link.refuse };
         if (!server.has(id!)) server.set(id!, message(`m${server.size + 1}`, { bodyText: text }));
         return link.loseAnswer ? null : { ok: true, data: server.get(id!) };
     };
     let ids = 0;
+    const errors: unknown[] = [];
     const sync = createSync({
         store,
         api,
@@ -57,11 +78,41 @@ async function setup() {
         userId: "me",
         newId: () => `id-${++ids}`,
         now: () => ids,
+        onError: (error) => errors.push(error),
     });
-    const write = (text: string) =>
-        sync.write({ channelId: "c1", parentId: null, body: [], bodyText: text });
+    syncs.push(sync);
+    const write = (text: string, channelId = "c1") =>
+        sync.write({ channelId, parentId: null, body: [], bodyText: text });
     const shown = async () => (await store.messages("c1")).map((m) => m.bodyText);
-    return { db, store, sync, api, answers, asked, log, server, link, write, shown };
+    const waiting = async () => (await store.unsent()).map((u) => [u.bodyText, u.failed]);
+    const sends = () =>
+        log.filter((line) => line.startsWith("send ")).map((line) => line.slice(5));
+    /** Every fetch is answered like this, through the real API client. */
+    const refuse = (status: number, body: () => unknown) => {
+        api.get = createApi({
+            base: "https://api.example.com",
+            send: async () => ({ status, json: async () => body() }),
+            token: async () => "a",
+        }).get;
+    };
+    return {
+        db,
+        store,
+        sync,
+        api,
+        answers,
+        asked,
+        log,
+        server,
+        link,
+        answered,
+        errors,
+        write,
+        shown,
+        waiting,
+        sends,
+        refuse,
+    };
 }
 
 test("running the migrations again changes nothing", async () => {
@@ -123,15 +174,64 @@ test("moved messages, new reactions and history past the plan's limit are applie
     expect((await store.messages("c1"))[0]?.reactions).toEqual(["+1"]);
 });
 
-test("a chat the person can no longer see leaves the device", async () => {
-    const { sync, api, answers, shown } = await setup();
-    answers.main = delta([message("m1")]);
+/** A copy of chat c1 with one message, and one written here that has not gone out. */
+async function withUnsent() {
+    const all = await setup();
+    all.answers.main = delta([message("m1")]);
+    await all.sync.catchUp("c1");
+    all.link.up = false;
+    await all.write("typed here");
+    all.link.up = true;
+    return all;
+}
+
+const page = () => {
+    throw new SyntaxError("Unexpected token < in JSON");
+};
+
+test.each([
+    ["an HTML page", 403, page],
+    ["an empty body", 403, page],
+    ["an HTML page", 404, page],
+    ["JSON null", 404, () => null],
+    ["a platform's JSON", 404, () => ({ status: "error", message: "Application not found" })],
+    ["a refusal of the address", 403, () => ({ detail: "Not here.", code: "edge_required" })],
+])("%s with a %s removes nothing and is reported", async (_, status, body) => {
+    const { sync, errors, refuse, shown, waiting } = await withUnsent();
+    refuse(status, body);
     await sync.catchUp("c1");
-    api.get = async () => {
-        throw new ApiError("forbidden", 403);
-    };
-    await sync.catchUp("c1");
+    expect(await shown()).toEqual(["m1"]);
+    expect(await waiting()).toEqual([["typed here", false]]);
+    expect(errors).toEqual([expect.objectContaining({ name: "ApiError", status })]);
+    expect((errors[0] as Error).message).toMatch(/^API call failed: (forbidden|not-found)$/);
+});
+
+test.each([403, 404])(
+    "the API's own %s removes the chat's copy and keeps what was not sent, as failed",
+    async (status) => {
+        const { store, sync, errors, sends, refuse, shown, waiting } = await withUnsent();
+        refuse(status, () => ({ detail: "Channel not found." }));
+        await sync.catchUp("c1");
+        expect(await shown()).toEqual([]);
+        expect(await store.cursor("c1", "main")).toBeNull();
+        expect(await waiting()).toEqual([["typed here", true]]);
+        expect(errors).toEqual([]);
+        // The removed chat is not asked about again, and its text is not sent.
+        expect(await store.channels()).toEqual([]);
+        const before = sends().length;
+        await sync.flush();
+        expect(sends()).toHaveLength(before);
+    }
+);
+
+test.each([
+    ["channel.member_removed", { channelId: "c1", userId: "me" }],
+    ["membership.removed", { channels: [{ kind: 3, id: "c1" }] }],
+])("%s keeps what was not sent", async (name, payload) => {
+    const { sync, shown, waiting } = await withUnsent();
+    await sync.onEvent(name, payload);
     expect(await shown()).toEqual([]);
+    expect(await waiting()).toEqual([["typed here", true]]);
 });
 
 test("removed from a chat: forgotten; someone else removed: kept", async () => {
@@ -208,33 +308,156 @@ test("typed text is kept until it is cleared", async () => {
 });
 
 test.each([
-    ["409: This chat is archived.", true],
-    ["403: Not a member.", true],
-    ["401: Token expired.", false],
-    ["429: Slow down.", false],
-    ["500: Server error.", false],
-    ["Network error contacting Django: timeout", false],
-])("a send answered %s is final: %s", async (message, final) => {
-    const db = nodeDatabase();
-    await migrate(db);
-    const store = createStore(db);
-    const sent: string[] = [];
-    let ids = 0;
-    const sync = createSync({
-        store,
-        api: { get: async <T>() => delta([]) as T, post: async <T>() => ({}) as T },
-        send: async (_, payload) => {
-            sent.push((payload as { body_text: string }).body_text);
-            return { ok: false, code: "BACKEND_ERROR", message };
-        },
-        userId: "me",
-        newId: () => `id-${++ids}`,
-    });
-    await sync.write({ channelId: "c1", parentId: null, body: [], bodyText: "one" });
-    await sync.write({ channelId: "c2", parentId: null, body: [], bodyText: "two" });
-    // A final refusal lets the next one go; otherwise the queue waits, in order.
-    expect(sent.includes("two")).toBe(final);
-    expect((await store.unsent()).map((u) => u.failed)).toEqual([final, final]);
+    ["no answer", null],
+    ["a 401", failure("401")],
+    ["a 408", failure("408")],
+    ["a 429", failure("429")],
+    ["a missing token", { ok: false, code: "UNAUTHENTICATED" }],
+])("%s stops every chat", async (_, answer) => {
+    const { write, answered, sends, waiting } = await setup();
+    answered.set("a1", answer);
+    await write("a1");
+    await write("b1", "c2");
+    expect(sends()).toEqual(["a1", "a1"]);
+    expect(await waiting()).toEqual([
+        ["a1", false],
+        ["b1", false],
+    ]);
+    expect(jest.getTimerCount()).toBe(0);
+});
+
+test.each([
+    ["a 500", failure("500")],
+    ["a 503", failure("503")],
+    ["the API out of reach", { ok: false, code: "BACKEND_ERROR", message: "Network error: x" }],
+    ["a crash of the handler", { ok: false, code: "INTERNAL" }],
+])("%s for one message holds back its own chat only, in order", async (_, answer) => {
+    const { sync, link, answered, sends, waiting, write } = await setup();
+    link.up = false;
+    await write("a1");
+    await write("a2");
+    await write("b1", "c2");
+    await write("b2", "c2");
+    link.up = true;
+    answered.set("a1", answer);
+    const before = sends().length;
+    await sync.flush();
+    expect(sends().slice(before)).toEqual(["a1", "b1", "b2"]);
+    expect(await waiting()).toEqual([
+        ["a1", false],
+        ["a2", false],
+    ]);
+    answered.clear();
+    await sync.flush();
+    expect(sends().slice(before + 3)).toEqual(["a1", "a2"]);
+    expect(await waiting()).toEqual([]);
+});
+
+test.each([
+    ["409", true],
+    ["403", true],
+    ["500", false],
+])("a send answered %s is final: %s", async (status, final) => {
+    const { answered, waiting, write } = await setup();
+    answered.set("a1", failure(status));
+    await write("a1");
+    expect(await waiting()).toEqual([["a1", final]]);
+});
+
+test("a held message is tried again by itself, after pauses that grow up to a limit", async () => {
+    const { answered, sends, waiting, write } = await setup();
+    answered.set("a1", failure("500"));
+    await write("a1");
+    let tries = 1;
+    for (const seconds of [5, 10, 20, 40, 80, 160, 300, 300]) {
+        await jest.advanceTimersByTimeAsync(seconds * 1_000 - 1);
+        await settle();
+        expect(sends()).toHaveLength(tries);
+        await jest.advanceTimersByTimeAsync(1);
+        await settle();
+        expect(sends()).toHaveLength(++tries);
+    }
+    answered.clear();
+    await jest.advanceTimersByTimeAsync(300_000);
+    await settle();
+    expect(await waiting()).toEqual([]);
+    expect(jest.getTimerCount()).toBe(0);
+    // Once nothing is held, the next pause is the short one again.
+    answered.set("a2", failure("500"));
+    await write("a2");
+    tries = sends().length;
+    await jest.advanceTimersByTimeAsync(5_000);
+    await settle();
+    expect(sends()).toHaveLength(tries + 1);
+});
+
+test("writing more does not push the retry of a held message away", async () => {
+    const { answered, sends, write } = await setup();
+    answered.set("a1", failure("500"));
+    await write("a1");
+    await jest.advanceTimersByTimeAsync(4_000);
+    await write("b1", "c2");
+    expect(jest.getTimerCount()).toBe(1);
+    const before = sends().length;
+    await jest.advanceTimersByTimeAsync(1_000);
+    await settle();
+    expect(sends().slice(before)).toEqual(["a1"]);
+});
+
+test("a held message is still tried again when the connection's answer stops the rest", async () => {
+    const { sync, link, answered, sends, write } = await setup();
+    link.up = false;
+    await write("a1");
+    await write("b1", "c2");
+    link.up = true;
+    answered.set("a1", failure("500"));
+    answered.set("b1", failure("429"));
+    await sync.flush();
+    expect(jest.getTimerCount()).toBe(1);
+    answered.clear();
+    await jest.advanceTimersByTimeAsync(5_000);
+    await settle();
+    expect(sends().slice(-2)).toEqual(["a1", "b1"]);
+});
+
+test.each([
+    ["no answer", null],
+    ["a 429", failure("429")],
+])("a retry that ends in %s is followed by another", async (_, answer) => {
+    const { answered, sends, waiting, write } = await setup();
+    answered.set("a1", failure("500"));
+    await write("a1");
+    answered.set("a1", answer);
+    await jest.advanceTimersByTimeAsync(5_000);
+    await settle();
+    expect(sends()).toHaveLength(2);
+    answered.clear();
+    await jest.advanceTimersByTimeAsync(10_000);
+    await settle();
+    expect(await waiting()).toEqual([]);
+});
+
+test("after stop nothing is sent again by itself", async () => {
+    const { sync, answered, sends, write } = await setup();
+    answered.set("a1", failure("500"));
+    await write("a1");
+    expect(jest.getTimerCount()).toBe(1);
+    sync.stop();
+    expect(jest.getTimerCount()).toBe(0);
+    expect(sends()).toEqual(["a1"]);
+});
+
+test("a send that fails after stop sets no retry", async () => {
+    const { sync, answered, sends, write } = await setup();
+    let answer!: (value: unknown) => void;
+    answered.set("a1", new Promise((resolve) => (answer = resolve)));
+    const writing = write("a1");
+    await settle();
+    expect(sends()).toEqual(["a1"]);
+    sync.stop();
+    answer(failure("500"));
+    await writing;
+    expect(jest.getTimerCount()).toBe(0);
 });
 
 test("a chat known only from a live message is fetched after being away", async () => {

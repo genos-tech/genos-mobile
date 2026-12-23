@@ -72,7 +72,7 @@ export function createStore(db: Database): ChatStore & {
         async channels() {
             const rows = await db.all<{ channel_id: string }>(
                 `SELECT channel_id FROM cursor UNION SELECT channel_id FROM message
-                 UNION SELECT channel_id FROM unsent ORDER BY channel_id`
+                 UNION SELECT channel_id FROM unsent WHERE failed = 0 ORDER BY channel_id`
             );
             return rows.map((r) => r.channel_id);
         },
@@ -153,9 +153,10 @@ export function createStore(db: Database): ChatStore & {
 
         async forget(channelId) {
             await db.transaction(async (tx) => {
-                for (const table of ["message", "cursor", "unsent"]) {
+                for (const table of ["message", "cursor"]) {
                     await tx.run(`DELETE FROM ${table} WHERE channel_id = ?`, [channelId]);
                 }
+                await tx.run("UPDATE unsent SET failed = 1 WHERE channel_id = ?", [channelId]);
             });
         },
 
