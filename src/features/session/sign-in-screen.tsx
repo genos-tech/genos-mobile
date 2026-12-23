@@ -30,11 +30,7 @@ export function SignInScreen() {
         <MessageView
             title={t.signIn.title}
             body={ended ? t.signIn.ended : t.signIn.notYet}
-            // For the simulator job. This screen can be laid out again while it is being
-            // replaced, and must not then be recorded over the screen that follows it.
-            onLayout={() => {
-                if (session.state.status === "signed-out") markScreenOpened("sign-in");
-            }}
+            onLayout={() => markScreenOpened("sign-in")}
         >
             {TEST_SESSION_ENABLED ? (
                 <Button title={t.signIn.test} disabled={busy} onPress={useTestSession} />

@@ -31,7 +31,7 @@ shoot() {
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl install "$device" "$app"
     xcrun simctl ui "$device" appearance "$appearance"
-    xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
+    xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null
     local seen=""
     for _ in $(seq 1 90); do
         seen="$(opened)"
