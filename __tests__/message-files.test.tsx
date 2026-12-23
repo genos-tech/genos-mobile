@@ -211,9 +211,11 @@ test("only the last file that was tapped opens", async () => {
         row(media("file", "/media/1.pdf", "1.pdf"), media("file", "/media/2.pdf", "2.pdf"))
     );
     const [first, second] = [screen.getByText("1.pdf"), screen.getByText("2.pdf")];
-    slow = new Promise((done) => setTimeout(done, 10));
+    let arrive = () => {};
+    slow = new Promise<void>((done) => (arrive = done));
     await fireEvent.press(first);
     await fireEvent.press(second);
+    arrive();
     await settle();
     expect(device.shown.map(({ title }) => title)).toEqual(["2.pdf"]);
 });
