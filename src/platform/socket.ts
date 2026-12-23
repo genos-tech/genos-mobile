@@ -10,7 +10,10 @@ export function connectSocket(
     identity: { userId: string; teamId: string },
     token: string
 ): LiveSocket {
-    const socket = io(`${base}/v3`, {
+    // socket.io reads a path in the address as the namespace, so a base path goes in `path`.
+    const [, origin = base, path = ""] = /^(https?:\/\/[^/]+)(\/.*)?$/.exec(base) ?? [];
+    const socket = io(`${origin}/v3`, {
+        path: `${path}/socket.io`,
         transports: ["websocket"],
         query: identity,
         // In a header, so it is in no address and no server's access log.

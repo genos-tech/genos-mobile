@@ -55,13 +55,11 @@ async function upsert(tx: Tx, message: Message) {
     );
 }
 
-async function applyReactions(tx: Tx, change: unknown) {
-    const { message_id: id, reactions } = (change ?? {}) as Record<string, unknown>;
-    if (typeof id !== "string" || !Array.isArray(reactions)) return;
+async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>) {
     const [row] = await tx.all<{ json: string }>("SELECT json FROM message WHERE id = ?", [id]);
     if (!row) return;
     await tx.run("UPDATE message SET json = ? WHERE id = ?", [
-        JSON.stringify({ ...(JSON.parse(row.json) as Message), reactions }),
+        JSON.stringify({ ...(JSON.parse(row.json) as Message), ...fields }),
         id,
     ]);
 }
@@ -73,7 +71,8 @@ export function createStore(db: Database): ChatStore & {
     return {
         async channels() {
             const rows = await db.all<{ channel_id: string }>(
-                "SELECT DISTINCT channel_id FROM cursor ORDER BY channel_id"
+                `SELECT channel_id FROM cursor UNION SELECT channel_id FROM message
+                 UNION SELECT channel_id FROM unsent ORDER BY channel_id`
             );
             return rows.map((r) => r.channel_id);
         },
@@ -105,7 +104,13 @@ export function createStore(db: Database): ChatStore & {
                     }
                 }
                 for (const change of delta.data.reactions_changed ?? []) {
-                    await applyReactions(tx, change);
+                    const { message_id: id, reactions } = (change ?? {}) as Record<
+                        string,
+                        unknown
+                    >;
+                    if (typeof id === "string" && Array.isArray(reactions)) {
+                        await patchMessage(tx, id, { reactions });
+                    }
                 }
                 // History the plan no longer shows leaves the device too.
                 const cutoff = Date.parse(delta.retention?.cutoff ?? "");
@@ -137,6 +142,14 @@ export function createStore(db: Database): ChatStore & {
             );
             return rows.map((r) => JSON.parse(r.json) as Message);
         },
+
+        async remove(ids) {
+            await db.transaction(async (tx) => {
+                for (const id of ids) await tx.run("DELETE FROM message WHERE id = ?", [id]);
+            });
+        },
+
+        patch: (id, fields) => db.transaction((tx) => patchMessage(tx, id, fields)),
 
         async forget(channelId) {
             await db.transaction(async (tx) => {

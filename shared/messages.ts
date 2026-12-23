@@ -57,6 +57,10 @@ export interface ChatStore {
     /** A message sent live. An older copy never replaces a newer one. */
     save(message: Message): Promise<void>;
     messages(channelId: string): Promise<Message[]>;
+    /** Messages deleted for good. */
+    remove(ids: string[]): Promise<void>;
+    /** New values for some fields of a stored message, if it is stored. */
+    patch(id: string, fields: Record<string, unknown>): Promise<void>;
     forget(channelId: string): Promise<void>;
     addUnsent(unsent: Unsent): Promise<void>;
     unsent(): Promise<Unsent[]>;

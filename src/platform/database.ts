@@ -35,9 +35,10 @@ async function deleteFile() {
 export async function openDatabase(): Promise<Database> {
     try {
         return await openWithKey();
-    } catch {
-        // A damaged file, or one written with another key. It is a copy of the server's data:
-        // start again, once.
+    } catch (error) {
+        // Only for a damaged file, or one written with another key: start again, once. Any
+        // other failure (locked device, full disk) keeps the file, with its unsent messages.
+        if (!/not a database|malformed/i.test(String(error))) throw error;
         await removeDatabase();
         return openWithKey();
     }

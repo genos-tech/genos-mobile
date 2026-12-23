@@ -10,8 +10,18 @@ const PATHS: Record<Timeline, string> = { main: "messages", threads: "threads" }
 const OVERLAP_MS = 5_000;
 /** Codes of an answer that will not change if the same thing is sent again. */
 const FINAL_CODES = ["VALIDATION_FAILED", "FORBIDDEN", "NOT_FOUND"];
+/** 4xx answers that can go better later: sign-in to renew, too slow, too many. */
+const PASSING_STATUSES = ["401", "408", "429"];
 
-type Ack = { ok?: boolean; code?: string; data?: unknown };
+type Ack = { ok?: boolean; code?: string; message?: string; data?: unknown };
+
+/** genos-sockets answers an API refusal as `BACKEND_ERROR` with "<status>: <why>". */
+function isFinal(ack: Ack): boolean {
+    if (!ack.code) return false;
+    if (FINAL_CODES.includes(ack.code)) return true;
+    const status = /^(4\d\d):/.exec(ack.message ?? "")?.[1];
+    return ack.code === "BACKEND_ERROR" && !!status && !PASSING_STATUSES.includes(status);
+}
 
 export interface SyncOptions {
     store: ChatStore;
@@ -22,6 +32,8 @@ export interface SyncOptions {
     now?: () => number;
     onError?: (error: unknown) => void;
 }
+
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
@@ -85,7 +97,7 @@ export function createSync(options: SyncOptions) {
             if (ack?.ok && isMessage(ack.data)) {
                 await store.save(ack.data);
                 await store.removeUnsent(next.correlationId);
-            } else if (ack?.code && FINAL_CODES.includes(ack.code)) {
+            } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else {
                 return;
@@ -135,6 +147,19 @@ export function createSync(options: SyncOptions) {
                 if (typeof correlationId === "string") await store.removeUnsent(correlationId);
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);
+            } else if (name === "membership.removed") {
+                // Removed by someone else, or a chat deleted: its copy goes at once.
+                for (const channel of list(event.channels)) {
+                    const id = (channel as { id?: unknown } | null)?.id;
+                    if (typeof id === "string") await store.forget(id);
+                }
+            } else if (name === "messages.deleted") {
+                await store.remove(list(event.messageIds).filter((id) => typeof id === "string"));
+            } else if (name === "message.reply_count_changed") {
+                const { id, replyCount } = event;
+                if (typeof id === "string" && typeof replyCount === "number") {
+                    await store.patch(id, { replyCount });
+                }
             } else if (channelId && /^(message\.deleted|reaction\.)/.test(name)) {
                 await catchUp(channelId);
             }

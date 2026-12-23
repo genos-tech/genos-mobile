@@ -184,6 +184,24 @@ test("a renewed token is handed to the open connection", async () => {
     live.stop();
 });
 
+test("a token the server did not take is offered again", async () => {
+    const { live, sockets, state, tick } = connection();
+    live.start();
+    await tick();
+    sockets[0]!.handlers.connect!();
+    let accept = false;
+    sockets[0]!.socket.request = async (name, payload) => {
+        sockets[0]!.sent.push([name, payload]);
+        return { ok: accept };
+    };
+    state.token = "b";
+    await tick(20_000);
+    accept = true;
+    await tick(40_000);
+    expect(sockets[0]!.sent).toHaveLength(2);
+    live.stop();
+});
+
 test("with no token it tries later; stopped, it stays stopped", async () => {
     const { live, sockets, state, tick } = connection();
     state.token = null;

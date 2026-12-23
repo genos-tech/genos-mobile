@@ -97,8 +97,11 @@ export class LiveConnection {
     private async rebind() {
         const token = await this.options.token().catch(() => null);
         if (!token || token === this.bound || !this.socket || !this.online) return;
-        this.bound = token;
-        await this.socket.request("rebind_token", { token }).catch(() => {});
+        const answer = (await this.socket
+            .request("rebind_token", { token })
+            .catch(() => null)) as { ok?: boolean } | null;
+        // Not taken: tried again at the next check.
+        if (answer?.ok) this.bound = token;
     }
 
     private drop() {

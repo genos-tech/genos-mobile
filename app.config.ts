@@ -14,15 +14,18 @@ for (const name of TEST_ONLY_SWITCHES) {
     }
 }
 
-// The app ignores an unencrypted address, so a release with one would work offline only. Stop.
+// The app ignores an address it does not accept, so a release with one would work offline only.
+// The same rule as `shared/url.ts`, for both servers or for neither.
 const serverAddresses = {
     EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
     EXPO_PUBLIC_LIVE_URL: process.env.EXPO_PUBLIC_LIVE_URL,
 };
-for (const [name, value] of Object.entries(serverAddresses)) {
-    if (production && value && !value.startsWith("https://")) {
-        throw new Error(`${name} must be an https address for a release.`);
-    }
+const accepted = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._/-]*)?$/;
+const set = Object.entries(serverAddresses).filter(([, value]) => value);
+if (production && set.length) {
+    const wrong = set.find(([, value]) => !accepted.test(value!));
+    if (wrong) throw new Error(`${wrong[0]} must be a plain https address for a release.`);
+    if (set.length === 1) throw new Error("Set both server addresses, or neither.");
 }
 
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";

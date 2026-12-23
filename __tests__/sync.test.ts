@@ -206,3 +206,61 @@ test("typed text is kept until it is cleared", async () => {
     await store.setDraft("c1", "");
     expect(await store.draft("c1")).toBe("");
 });
+
+test.each([
+    ["409: This chat is archived.", true],
+    ["403: Not a member.", true],
+    ["401: Token expired.", false],
+    ["429: Slow down.", false],
+    ["500: Server error.", false],
+    ["Network error contacting Django: timeout", false],
+])("a send answered %s is final: %s", async (message, final) => {
+    const db = nodeDatabase();
+    await migrate(db);
+    const store = createStore(db);
+    const sent: string[] = [];
+    let ids = 0;
+    const sync = createSync({
+        store,
+        api: { get: async <T>() => delta([]) as T, post: async <T>() => ({}) as T },
+        send: async (_, payload) => {
+            sent.push((payload as { body_text: string }).body_text);
+            return { ok: false, code: "BACKEND_ERROR", message };
+        },
+        userId: "me",
+        newId: () => `id-${++ids}`,
+    });
+    await sync.write({ channelId: "c1", parentId: null, body: [], bodyText: "one" });
+    await sync.write({ channelId: "c2", parentId: null, body: [], bodyText: "two" });
+    // A final refusal lets the next one go; otherwise the queue waits, in order.
+    expect(sent.includes("two")).toBe(final);
+    expect((await store.unsent()).map((u) => u.failed)).toEqual([final, final]);
+});
+
+test("a chat known only from a live message is fetched after being away", async () => {
+    const { sync, log } = await setup();
+    await sync.onEvent("message.created", message("m1"));
+    await sync.onConnected();
+    expect(log).toContain("get /api/v3/channels/c1/messages/");
+});
+
+test("removal from a team or project takes its chats off the device", async () => {
+    const { sync, shown } = await setup();
+    await sync.onEvent("message.created", message("m1"));
+    await sync.onEvent("membership.removed", { channels: [{ kind: 3, id: "c1" }] });
+    expect(await shown()).toEqual([]);
+});
+
+test("messages deleted for good leave the device; a new reply count is applied", async () => {
+    const { sync, store, shown } = await setup();
+    await sync.onEvent("message.created", message("m1"));
+    await sync.onEvent("message.created", message("m2"));
+    await sync.onEvent("message.reply_count_changed", {
+        id: "m2",
+        channelId: "c1",
+        replyCount: 3,
+    });
+    await sync.onEvent("messages.deleted", { channelId: "c1", messageIds: ["m1"] });
+    expect(await shown()).toEqual(["m2"]);
+    expect((await store.messages("c1"))[0]?.replyCount).toBe(3);
+});
