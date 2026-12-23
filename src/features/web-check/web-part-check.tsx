@@ -4,6 +4,7 @@
  */
 import { View } from "react-native";
 
+import { sawLayout } from "@/platform/diagnosis";
 import { markCheck, omitted } from "@/platform/simulator-check";
 import { WebPart } from "@/platform/web-part";
 
@@ -20,6 +21,7 @@ export function WebPartCheck() {
     return (
         <View
             accessibilityElementsHidden
+            onLayout={() => sawLayout("5-web-part")}
             style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
         >
             <WebPart

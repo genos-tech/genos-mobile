@@ -3,6 +3,8 @@ import { ScrollView } from "react-native";
 
 import { colors, spacing } from "@/theme";
 
+import { sawLayout, useDiagnosis } from "@/platform/diagnosis";
+
 import { ThemedText } from "./themed-text";
 
 /**
@@ -20,9 +22,14 @@ export function MessageView({
     children?: ReactNode;
     onLayout?: () => void;
 }) {
+    const ref = useDiagnosis();
     return (
         <ScrollView
-            onLayout={onLayout}
+            ref={ref}
+            onLayout={() => {
+                sawLayout("3-scroll-view");
+                onLayout?.();
+            }}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{
@@ -35,6 +42,7 @@ export function MessageView({
         >
             <ThemedText
                 variant="headline"
+                onLayout={() => sawLayout("4-title")}
                 accessibilityRole="header"
                 style={{ textAlign: "center" }}
             >

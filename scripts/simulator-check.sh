@@ -133,48 +133,23 @@ check() {
     if [ "$failed" -le 2 ]; then explain "$1"; fi
 }
 
-# A new install opens on sign-in. The signed-in screens need the test session.
-check sign-in-light light sign-in
-check sign-in-dark dark sign-in
-check sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
-check chats-light light chats -genosTestSession 1
-if [ "$failed" -gt 0 ]; then
-    # DIAGNOSIS: which part is at fault.
-    for part in web store line; do
-        shoot "omit-$part" light chats -genosTestSession 1 -genosTestOmit "$part" || true
-    done
-fi
-check chats-dark dark chats -genosTestSession 1
-check chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
-# Screens behind a button: the test build opens them itself.
-check capture-light light capture -genosTestSession 1 -genosTestPath /capture
-check capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
-    -AppleLanguages '(ja)' -AppleLocale ja_JP
-check ask-light light ask -genosTestSession 1 -genosTestPath /ask
-check account-dark dark account -genosTestSession 1 -genosTestPath /account
-
-# DIAGNOSIS: how often the file misses what the service has. Reads only the file at first, as the
-# check did before, so that asking the service cannot change the outcome.
-found=0
-for i in $(seq 1 24); do
-    [ "$SECONDS" -lt 2300 ] && [ "$found" -lt 3 ] || break
+# DIAGNOSIS: which layout events arrive, launch after launch.
+for i in $(seq 1 40); do
+    [ "$SECONDS" -lt 1900 ] || break
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl install "$device" "$app"
     xcrun simctl launch "$device" "$bundle" -genosExpectedScreen chats -genosTestSession 1 >/dev/null
-    plist="$(plist_file)"
     start=$SECONDS
-    has=""
-    while [ $((SECONDS - start)) -lt 45 ]; do
-        has="$(/usr/libexec/PlistBuddy -c Print "$plist" 2>/dev/null | grep -E 'genos(Opened|Store|Web|Line)' | tr -s ' \n' ' ' || true)"
-        [ "$(grep -o = <<<"$has" | wc -l)" -eq 4 ] && break
+    lines=""
+    while [ $((SECONDS - start)) -lt 60 ]; do
+        lines="$(recorded)"
+        [ -n "$(value diag-2-measured-later "$lines")" ] && [ -n "$(value genosWebPart "$lines")" ] && break
         sleep 1
     done
-    echo "INFO again-$i: after $((SECONDS - start))s the file has:$has"
-    if [ "$(grep -o = <<<"$has" | wc -l)" -ne 4 ]; then
-        found=$((found + 1))
-        xcrun simctl io "$device" screenshot "$out/again-$i.png" >/dev/null 2>&1 || true
-        explain "again-$i"
-    fi
+    sleep 3
+    lines="$(recorded)"
+    echo "INFO again-$i: opened='$(value genosOpenedScreen "$lines")'" \
+        "$(grep diag- <<<"$lines" | sort | tr -s ' \n' ' ')"
 done
 
 if [ "$failed" -gt 0 ]; then

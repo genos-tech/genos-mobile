@@ -10,6 +10,7 @@ import { Image, Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
+import { sawLayout } from "@/platform/diagnosis";
 import { markCheck } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 
@@ -20,7 +21,10 @@ export function GenosLine() {
     const placement = NativeTabs.BottomAccessory.usePlacement();
     return (
         <View
-            onLayout={() => markCheck("genosLine", placement)}
+            onLayout={() => {
+                sawLayout("6-line");
+                markCheck("genosLine", placement);
+            }}
             style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
         >
             <Pressable

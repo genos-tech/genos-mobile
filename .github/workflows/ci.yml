@@ -101,6 +101,18 @@ jobs:
                   mkdir -p "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator"
                   gh run download 51451338582 -R "$GITHUB_REPOSITORY" -n simulator-app -D "$RUNNER_TEMP/packed"
                   tar -C "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator" -xzf "$RUNNER_TEMP/packed/app.tgz"
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: npm run bundle:ios
+            - name: Put the new JavaScript into the built app
+              run: |
+                  app="$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app"
+                  ls -l dist/_expo/static/js/ios "$app/main.jsbundle"
+                  cp dist/_expo/static/js/ios/*.hbc "$app/main.jsbundle"
+                  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
             - name: Open the app and take screenshots
               run: |
                   scripts/simulator-check.sh \
