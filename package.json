@@ -50,5 +50,8 @@
             "/android/",
             "/__tests__/helpers/"
         ]
+    },
+    "overrides": {
+        "react-dom": "$react"
     }
 }
