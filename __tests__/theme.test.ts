@@ -23,6 +23,10 @@ test.each(["light", "dark"] as const)("text is readable in %s", (scheme) => {
         [p.accentText, p.fill],
         [p.onAccent, p.accent],
         [p.danger, p.surface],
+        [p.danger, p.raised],
+        [p.text, p.segment],
+        [p.textSecondary, p.sheetFill],
+        [p.textSecondary, p.raised],
     ] as const) {
         expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
     }

@@ -9,6 +9,7 @@ import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
+import { colors } from "@/theme";
 import { navigationTheme } from "@/theme/navigation";
 import { isOpen } from "@shared/session";
 
@@ -72,7 +73,12 @@ export default function RootLayout() {
                         />
                         <Stack.Screen
                             name="capture"
-                            options={{ ...sheet, title: t.capture.title }}
+                            options={{
+                                ...sheet,
+                                title: t.capture.title,
+                                headerShown: false,
+                                contentStyle: { backgroundColor: colors.raised },
+                            }}
                         />
                         <Stack.Screen
                             name="account"

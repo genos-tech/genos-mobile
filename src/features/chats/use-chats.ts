@@ -36,6 +36,9 @@ export const useChat = (id: string) =>
 /** When the device's copy was last right, or null while connected. */
 export const useOfflineSince = () => useChatList((list) => (list.offline ? list.asOf : null));
 
+/** Whether there has been no connection for a while. */
+export const useIsOffline = (): boolean => useChatList((list) => list.offline) ?? false;
+
 /** What was typed in a chat and not sent. */
 export const useDraft = (id: string): string => useChatList((list) => list.drafts[id]) ?? "";
 

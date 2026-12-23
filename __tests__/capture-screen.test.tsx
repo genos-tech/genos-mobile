@@ -1,0 +1,225 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
+import { ActionSheetIOS, StyleSheet } from "react-native";
+
+import { CaptureScreen } from "@/features/capture/capture-screen";
+import { type DataState, useDataState } from "@/features/data/data";
+import { GenosLine } from "@/features/navigation/genos-line";
+import * as system from "@/platform/system";
+import { ApiError } from "@shared/api";
+
+import { testCapture } from "./helpers/capture";
+
+const mockRouter = { push: jest.fn(), back: jest.fn() };
+let mockOffline = false;
+jest.mock("expo-router", () => ({
+    Color: {},
+    useRouter: () => mockRouter,
+    get router() {
+        return mockRouter;
+    },
+}));
+jest.mock("expo-router/native-tabs", () => ({
+    NativeTabs: { BottomAccessory: { usePlacement: () => "regular" } },
+}));
+jest.mock("expo-haptics", () => ({
+    NotificationFeedbackType: { Success: "success", Error: "error" },
+    selectionAsync: jest.fn(async () => {}),
+    notificationAsync: jest.fn(async () => {}),
+}));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
+jest.mock("@/platform/system", () => ({ __esModule: true, hasTabBarAccessory: true }));
+jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("@/features/chats/use-chats", () => ({ useIsOffline: () => mockOffline }));
+
+const running: { stop(): void }[] = [];
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockOffline = false;
+    Object.assign(system, { hasTabBarAccessory: true });
+});
+afterEach(() => running.splice(0).forEach((one) => one.stop()));
+
+async function open(before?: (made: Awaited<ReturnType<typeof testCapture>>) => unknown) {
+    const made = await testCapture();
+    running.push(made.capture);
+    const state = { status: "ready", data: { capture: made.capture } } as unknown as DataState;
+    jest.mocked(useDataState).mockReturnValue(state);
+    await before?.(made);
+    const view = await render(<CaptureScreen />);
+    return { ...made, view };
+}
+const field = () => screen.getByLabelText("Quick capture");
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const type = (text: string) => fireEvent.changeText(field(), text);
+
+/** Chooses from the system's list of choices. */
+function answers(...titles: string[]) {
+    return jest
+        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+        .mockImplementation(({ options }, done) => {
+            const title = titles.shift();
+            const index = options.findIndex((option) => option === title);
+            if (index < 0) throw new Error(`no ${title} in ${options.join(", ")}`);
+            done(index);
+        });
+}
+
+test("written, saved, and the sheet closes; the line says it and takes it back", async () => {
+    const { sent, capture, view } = await open();
+    expect(button("Save")).toBeDisabled();
+    await type("Call the print shop");
+    await fireEvent.press(button("Save"));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(sent).toMatchObject([{ kind: "todo", text: "Call the print shop" }]);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith("success");
+    await view.unmount();
+
+    await render(<GenosLine />);
+    expect(screen.getByText(/^Saved to To-Do for/)).toBeOnTheScreen();
+    await fireEvent.press(button("Undo"));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/capture"));
+    expect(capture.get().draft.text).toBe("Call the print shop");
+    expect(screen.getByText("Write something down…")).toBeOnTheScreen();
+});
+
+test("the sheet closes and opens: the text and the choices are still there", async () => {
+    const { capture, view } = await open();
+    await fireEvent.press(button("Task"));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    answers("Museum visits", "Ben Okafor", "Tomorrow");
+    await type("Danish version");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Project, Kiosk launch/ }));
+    await fireEvent.press(button("Assignee, Me"));
+    await fireEvent.press(button("Due date, No due date"));
+    await fireEvent.press(button("Close"));
+    expect(mockRouter.back).toHaveBeenCalled();
+    await view.unmount();
+    await act(async () => {});
+
+    await render(<CaptureScreen />);
+    expect(field()).toHaveDisplayValue("Danish version");
+    expect(button("Task")).toBeSelected();
+    expect(button("Project, Museum visits")).toBeOnTheScreen();
+    expect(button("Assignee, Ben Okafor")).toBeOnTheScreen();
+    expect(button("Due date, Tomorrow")).toBeOnTheScreen();
+    expect(capture.get().items).toEqual([]);
+});
+
+test("the return key saves a to-do and makes a new line in a note", async () => {
+    const { sent } = await open();
+    await type("Buy tape");
+    expect(field()).toHaveProp("submitBehavior", "submit");
+    await fireEvent.press(button("Note"));
+    expect(field()).toHaveProp("submitBehavior", "newline");
+    expect(screen.queryByRole("button", { name: /^Day/ })).toBeNull();
+    await fireEvent.press(button("To-Do"));
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+test("pressing twice saves once", async () => {
+    const { sent } = await open();
+    await type("Once");
+    await act(async () => {
+        // Before the screen could be drawn again.
+        const { onSubmitEditing } = field().props;
+        onSubmitEditing();
+        onSubmitEditing();
+    });
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(sent).toHaveLength(1);
+});
+
+test.each([
+    [new ApiError("server", 500), "Not saved. Genos didn’t answer. Your text is still here"],
+    [new ApiError("rejected", 400), "Not saved. Genos didn’t accept it. Your text is still here"],
+    [
+        new ApiError("server", 429, false, false, true),
+        "Not saved. Your plan has no room for more of these. Your text is still here",
+    ],
+])("not saved: the sheet says why and keeps the text", async (refuse, words) => {
+    const { link, sent } = await open();
+    link.refuse = refuse;
+    await type("Try me");
+    await fireEvent.press(button("Save"));
+    expect(await screen.findByText(words)).toBeOnTheScreen();
+    expect(field()).toHaveDisplayValue("Try me");
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith("error");
+    link.refuse = null;
+    await fireEvent.press(button("Save again"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+test("offline: said before, kept, and never called saved", async () => {
+    mockOffline = true;
+    const { link, capture } = await open();
+    link.up = false;
+    expect(
+        screen.getByText("Offline. Kept on this iPhone until you’re back online")
+    ).toBeOnTheScreen();
+    await type("Later");
+    await fireEvent.press(button("Save"));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    expect(capture.get().items).toHaveLength(1);
+    await render(<GenosLine />);
+    expect(screen.getByText("Kept on this iPhone until it is saved")).toBeOnTheScreen();
+});
+
+test("a task without a known project is not lost", async () => {
+    const { capture } = await open(({ link }) => (link.up = false));
+    await fireEvent.press(button("Task"));
+    await type("Where to?");
+    await fireEvent.press(button("Save"));
+    expect(screen.getByText(/^Your projects are not here yet/)).toBeOnTheScreen();
+    expect(field()).toHaveDisplayValue("Where to?");
+    expect(capture.get().items).toEqual([]);
+});
+
+test("one that was refused with the sheet closed is offered again", async () => {
+    const { sent, capture } = await open(async ({ capture, link }) => {
+        link.refuse = new ApiError("rejected", 400);
+        await capture.change({ text: "Odd one" });
+        await capture.save(() => false);
+        link.refuse = null;
+    });
+    const line = await render(<GenosLine />);
+    expect(screen.getByText("1 text needs a look")).toBeOnTheScreen();
+    await line.unmount();
+    await render(<CaptureScreen />);
+    answers("Save again");
+    await fireEvent.press(button("Not saved: Odd one"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(capture.get().items).toEqual([]);
+});
+
+test("an iPhone without the line: the sheet stays and says it", async () => {
+    Object.assign(system, { hasTabBarAccessory: false });
+    const { sent } = await open();
+    await type("Old phone");
+    await fireEvent.press(button("Save"));
+    expect(await screen.findByText(/^Saved to To-Do for/)).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(field()).toHaveDisplayValue("");
+    await fireEvent.press(button("Undo"));
+    await waitFor(() => expect(field()).toHaveDisplayValue("Old phone"));
+    expect(sent).toHaveLength(1);
+});
+
+test("everything that is pressed is large enough", async () => {
+    await open();
+    for (const one of screen.getAllByRole("button")) {
+        const style = StyleSheet.flatten(one.props.style);
+        expect(style.minHeight ?? style.height).toBeGreaterThanOrEqual(44);
+    }
+});
+
+test("the device's store did not open", async () => {
+    jest.mocked(useDataState).mockReturnValue({ status: "failed" });
+    await render(<CaptureScreen />);
+    expect(button("Try again")).toBeOnTheScreen();
+});

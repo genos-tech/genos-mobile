@@ -1,0 +1,353 @@
+import { useRouter } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "@/components/button";
+import { Message } from "@/components/message-view";
+import { Segments } from "@/components/segments";
+import { ThemedText } from "@/components/themed-text";
+import { useIsOffline } from "@/features/chats/use-chats";
+import { retryData, useDataState } from "@/features/data/data";
+import { useMessages } from "@/i18n";
+import { choose } from "@/platform/choose";
+import { haptics } from "@/platform/haptics";
+import { announce } from "@/platform/screen-reader";
+import { markScreenOpened } from "@/platform/simulator-check";
+import { hasTabBarAccessory } from "@/platform/system";
+import { colors, MIN_TOUCH, spacing, type } from "@/theme";
+import {
+    type Capture,
+    CAPTURE_KINDS,
+    type CaptureDraft,
+    type CaptureKind,
+    type CaptureState,
+} from "@shared/capture";
+import { titleOf } from "@shared/capture-server";
+import { format } from "@shared/format";
+
+import { CaptureChips } from "./capture-chips";
+import { UndoButton } from "./undo-button";
+import { useCapture, useCaptureActions, useNoticeText } from "./use-capture";
+
+const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
+    todo: "checklist",
+    task: "list.bullet.rectangle",
+    note: "doc.text",
+};
+
+/** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
+export function CaptureScreen() {
+    const t = useMessages();
+    const capture = useCaptureActions();
+    const state = useCapture();
+    const failed = useDataState().status === "failed";
+    return (
+        <View style={{ flex: 1 }} onLayout={() => markScreenOpened("capture")}>
+            {capture && state ? (
+                <CaptureSheet capture={capture} state={state} />
+            ) : failed ? (
+                <Message icon="exclamationmark.circle" title={t.error.title}>
+                    <Button title={t.error.retry} onPress={retryData} />
+                </Message>
+            ) : (
+                <ActivityIndicator accessibilityLabel={t.loading} style={{ flex: 1 }} />
+            )}
+        </View>
+    );
+}
+
+type Problem = "failed" | "refused" | "limit" | "notKept" | "noProject";
+
+function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureState }) {
+    const t = useMessages().capture;
+    const router = useRouter();
+    const insets = useSafeAreaInsets();
+    const noticeText = useNoticeText();
+    const field = useRef<ComponentRef<typeof TextInput>>(null);
+    const open = useRef(true);
+    const busy = useRef(false);
+    /** What is on its way: it stays in view until it is clear what became of it. */
+    const [sending, setSending] = useState<CaptureDraft | null>(null);
+    const [problem, setProblem] = useState<Problem | null>(null);
+    const draft = sending ?? state.draft;
+    const canSave = !sending && draft.text.trim() !== "";
+
+    useEffect(() => {
+        open.current = true;
+        capture.begin();
+        void capture.refreshProjects();
+        return () => {
+            open.current = false;
+        };
+    }, [capture]);
+
+    const tell = (what: Problem) => {
+        setProblem(what);
+        haptics.error();
+        announce(t[what]);
+    };
+    const change = (fields: Partial<CaptureDraft>) => {
+        setProblem(null);
+        capture.change(fields).catch(() => tell("notKept"));
+    };
+    const save = async () => {
+        if (!canSave || busy.current) return;
+        if (draft.kind === "task" && !state.project) {
+            void capture.refreshProjects();
+            return tell("noProject");
+        }
+        setProblem(null);
+        setSending(state.draft);
+        busy.current = true;
+        const outcome = await capture.save(() => open.current).catch(() => "notKept" as const);
+        busy.current = false;
+        if (!open.current) return;
+        setSending(null);
+        if (outcome !== "saved" && outcome !== "kept") return tell(outcome);
+        if (outcome === "saved") haptics.success();
+        const { notice } = capture.get();
+        if (notice) announce(noticeText(notice));
+        // Where there is no line above the tab bar, this sheet says what happened.
+        if (hasTabBarAccessory) router.back();
+        else field.current?.focus();
+    };
+
+    return (
+        <KeyboardAvoidingView
+            behavior="padding"
+            automaticOffset
+            keyboardVerticalOffset={spacing.sm - insets.bottom}
+            style={{ flex: 1, paddingTop: 18 }}
+        >
+            <View
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    paddingHorizontal: spacing.md,
+                }}
+            >
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.close}
+                    onPress={() => router.back()}
+                    style={({ pressed }) => [
+                        round,
+                        { backgroundColor: colors.sheetFill, opacity: pressed ? 0.6 : 1 },
+                    ]}
+                >
+                    <SymbolView name="xmark" weight="semibold" tintColor={colors.text} size={16} />
+                </Pressable>
+                <Segments
+                    options={CAPTURE_KINDS.map((kind) => ({
+                        value: kind,
+                        label: t.kinds[kind],
+                        icon: ICONS[kind],
+                    }))}
+                    value={draft.kind}
+                    onChange={(kind) => {
+                        if (sending) return;
+                        haptics.selection();
+                        change({ kind });
+                    }}
+                />
+            </View>
+            <TextInput
+                ref={field}
+                value={draft.text}
+                onChangeText={(text) => {
+                    // The answer may come while the field still shows what was sent.
+                    if (!sending) change({ text });
+                }}
+                // Not `editable`: the keyboard would go and come back.
+                autoFocus
+                multiline
+                // A note has lines. In a list the key saves, and a longer text can be pasted.
+                returnKeyType={draft.kind === "note" ? "default" : "done"}
+                submitBehavior={draft.kind === "note" ? "newline" : "submit"}
+                onSubmitEditing={() => void save()}
+                accessibilityLabel={t.title}
+                placeholder={t.placeholder}
+                placeholderTextColor={colors.textTertiary}
+                selectionColor={colors.accent}
+                style={[
+                    type.title3.style,
+                    {
+                        flex: 1,
+                        fontWeight: "400",
+                        paddingHorizontal: 20,
+                        paddingTop: spacing.md,
+                        textAlignVertical: "top",
+                        writingDirection: "auto",
+                        color: sending ? colors.textSecondary : colors.text,
+                    },
+                ]}
+            />
+            <View style={{ gap: 10, paddingTop: 10, paddingBottom: insets.bottom + spacing.xs }}>
+                <Slot capture={capture} state={state} problem={problem} />
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                        <CaptureChips
+                            capture={capture}
+                            draft={draft}
+                            project={state.project}
+                            disabled={!!sending}
+                            onChange={change}
+                        />
+                    </View>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={sending ? t.saving : problem ? t.sendAgain : t.save}
+                        accessibilityState={{ disabled: !canSave, busy: !!sending }}
+                        disabled={!canSave}
+                        onPress={() => void save()}
+                        style={({ pressed }) => [
+                            round,
+                            {
+                                marginEnd: spacing.md,
+                                backgroundColor:
+                                    canSave || sending ? colors.accent : colors.sheetFill,
+                                opacity: pressed ? 0.7 : 1,
+                            },
+                        ]}
+                    >
+                        {sending ? (
+                            <ActivityIndicator color={colors.onAccent} />
+                        ) : (
+                            <SymbolView
+                                name={problem && canSave ? "arrow.clockwise" : "arrow.up"}
+                                weight="semibold"
+                                tintColor={canSave ? colors.onAccent : colors.textTertiary}
+                                size={21}
+                            />
+                        )}
+                    </Pressable>
+                </View>
+            </View>
+        </KeyboardAvoidingView>
+    );
+}
+
+const round = {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: MIN_TOUCH / 2,
+    alignItems: "center",
+    justifyContent: "center",
+} as const;
+
+/** One line over the chips, for the one thing that matters most at the moment. */
+function Slot({
+    capture,
+    state,
+    problem,
+}: {
+    capture: Capture;
+    state: CaptureState;
+    problem: Problem | null;
+}) {
+    const t = useMessages().capture;
+    const offline = useIsOffline();
+    const noticeText = useNoticeText();
+    const { notice, items } = state;
+
+    if (problem) {
+        return <Line icon="exclamationmark.circle.fill" danger text={t[problem]} />;
+    }
+    if (notice && !hasTabBarAccessory) {
+        return (
+            <Line
+                icon={notice.kind === "saved" ? "checkmark.circle" : "clock"}
+                text={noticeText(notice)}
+                action={
+                    notice.canUndo ? { title: t.undo, run: () => void capture.undo() } : undefined
+                }
+            />
+        );
+    }
+    const stopped = items.find((item) => item.stopped);
+    if (stopped) {
+        const words = stopped.stopped === "unsure" ? t.unsureItem : t.refusedItem;
+        const text = format(words, { title: titleOf(stopped.text) });
+        return (
+            <Line
+                icon="exclamationmark.circle.fill"
+                danger
+                text={text}
+                onPress={() =>
+                    choose(
+                        text,
+                        [
+                            { title: t.sendAgain, run: () => void capture.retry(stopped.id) },
+                            { title: t.edit, run: () => void capture.edit(stopped.id) },
+                            {
+                                title: t.delete,
+                                destructive: true,
+                                run: () => void capture.discard(stopped.id),
+                            },
+                        ],
+                        t.cancel
+                    )
+                }
+            />
+        );
+    }
+    return offline ? <Line icon="wifi.slash" text={t.offline} /> : null;
+}
+
+function Line({
+    icon,
+    text,
+    danger = false,
+    onPress,
+    action,
+}: {
+    icon: SymbolViewProps["name"];
+    text: string;
+    danger?: boolean;
+    /** The whole line is a button. */
+    onPress?: () => void;
+    action?: { title: string; run: () => void };
+}) {
+    const color = danger ? colors.danger : colors.textSecondary;
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
+                paddingHorizontal: 20,
+            }}
+        >
+            <Pressable
+                accessible
+                accessibilityRole={onPress ? "button" : "text"}
+                accessibilityLiveRegion="polite"
+                disabled={!onPress}
+                onPress={onPress}
+                style={({ pressed }) => ({
+                    flex: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: onPress || action ? MIN_TOUCH : undefined,
+                    opacity: pressed ? 0.6 : 1,
+                })}
+            >
+                <SymbolView name={icon} tintColor={color} size={16} />
+                <ThemedText
+                    variant="footnote"
+                    numberOfLines={3}
+                    style={{ flexShrink: 1, fontWeight: "500", color }}
+                >
+                    {text}
+                </ThemedText>
+                {onPress ? <SymbolView name="chevron.right" tintColor={color} size={11} /> : null}
+            </Pressable>
+            {action ? <UndoButton title={action.title} onPress={action.run} /> : null}
+        </View>
+    );
+}

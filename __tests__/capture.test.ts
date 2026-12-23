@@ -1,0 +1,516 @@
+/** Quick capture against a server that keeps what it is sent, with the real store. */
+import { migrate, createStore } from "@/features/offline/store";
+import { type Api, ApiError } from "@shared/api";
+import { type Capture, createCapture } from "@shared/capture";
+import { createCaptureServer, titleOf } from "@shared/capture-server";
+
+import { nodeDatabase } from "./helpers/node-database";
+
+const START = Date.parse("2026-12-24T09:00:00Z");
+const MINUTE = 60_000;
+const me = { userId: "me", name: "Mika" };
+
+type Row = { id: number; title: string; at: string; body: Record<string, unknown> };
+type Trouble = (api: { path: string; make: () => unknown }) => unknown;
+
+/** Keeps everything it is sent, as genos-api does: it cannot tell a second try from a new one. */
+function fakeServer() {
+    const rows: Record<string, Row[]> = { todo: [], task: [], note: [] };
+    const calls: string[] = [];
+    const reminders: { path: string; body: unknown }[] = [];
+    let trouble: Trouble | null = null;
+    let offline = false;
+    let ids = 0;
+    const make = (kind: string, body: Record<string, unknown>) => {
+        const row = {
+            id: (ids += 1),
+            title: String(body.title),
+            at: new Date(Date.now()).toISOString(),
+            body,
+        };
+        rows[kind]!.push(row);
+        return row;
+    };
+    const down = () => {
+        if (offline) throw new ApiError("offline");
+    };
+    const api: Api = {
+        async get<T>(path: string) {
+            calls.push(`GET ${path}`);
+            down();
+            const answers: Record<string, () => unknown> = {
+                "/api/v2/todo/groups/": () => ({
+                    groups: [
+                        {
+                            items: rows.todo!.map((row) => ({
+                                itemId: row.id,
+                                title: row.title,
+                                tsCreatedAt: row.at,
+                            })),
+                        },
+                    ],
+                }),
+                "/api/v2/task/getProjectTasks/": () => ({
+                    data: {
+                        tasks: rows.task!.map((row) => ({
+                            id: row.id,
+                            title: row.title,
+                            createdDate: row.at.slice(0, 10),
+                            updatedAt: row.at,
+                        })),
+                    },
+                }),
+                "/api/v2/note/personal/meta/": () =>
+                    rows.note!.map((row) => ({
+                        noteId: row.id,
+                        title: row.title,
+                        tsCreated: row.at,
+                    })),
+                "/api/v2/project/projects/": () => [
+                    { projectId: 1, projectName: "Kiosk launch", isJoined: true },
+                    { projectId: 2, projectName: "Not mine", isJoined: false },
+                    { projectId: 3, projectName: "Old", isJoined: true, archived: true },
+                    { projectId: 4, projectName: "Shared", isJoined: true, hostTeamId: "t9" },
+                ],
+                "/api/v2/project/members/": () => ({
+                    project_members: [
+                        { attendee__id: "me", attendee__username: "Mika" },
+                        { attendee__id: "ben", attendee__username: "Ben" },
+                    ],
+                }),
+            };
+            return answers[path]!() as T;
+        },
+        async post<T>(path: string, body: unknown) {
+            calls.push(`POST ${path}`);
+            down();
+            if (path.endsWith("/reminder/")) {
+                reminders.push({ path, body });
+                return {} as T;
+            }
+            const data = body as Record<string, unknown>;
+            const create = () => {
+                if (path === "/api/v2/task/") return { task: { task_id: make("task", data).id } };
+                if (path === "/api/v2/note/personal/") return { noteId: make("note", data).id };
+                return { itemId: make("todo", data).id };
+            };
+            const now = trouble;
+            trouble = null;
+            return (now ? now({ path, make: create }) : create()) as T;
+        },
+        async delete(path, query) {
+            calls.push(`DELETE ${path}`);
+            down();
+            const kind = path.includes("note") ? "note" : "todo";
+            const id = Number(query?.note_id ?? path.split("/").at(-2));
+            rows[kind] = rows[kind]!.filter((row) => row.id !== id);
+        },
+    };
+    return {
+        api,
+        rows,
+        calls,
+        reminders,
+        /** What happens to the next thing that is sent. */
+        next: (what: Trouble) => void (trouble = what),
+        offline: (value: boolean) => void (offline = value),
+        made: () => Object.values(rows).flatMap((list) => list.map((row) => row.title)),
+    };
+}
+type Server = ReturnType<typeof fakeServer>;
+
+/** It was made, and the answer did not arrive. */
+const lostAnswer: Trouble = ({ make }) => {
+    make();
+    throw new ApiError("offline");
+};
+/** It did not arrive, which looks the same from here. */
+const lostRequest: Trouble = () => {
+    throw new ApiError("offline");
+};
+const answersWith =
+    (error: ApiError): Trouble =>
+    () => {
+        throw error;
+    };
+
+let capture: Capture;
+const openCaptures: Capture[] = [];
+
+async function setup(server: Server | null = fakeServer()) {
+    const database = nodeDatabase();
+    await migrate(database);
+    const store = createStore(database);
+    let ids = 0;
+    const start = async () => {
+        const made = createCapture({
+            store,
+            server: server ? createCaptureServer(server.api, "me", "t1") : null,
+            me,
+            newId: () => `c${(ids += 1)}`,
+            today: () => new Date(Date.now()).toISOString().slice(0, 10),
+        });
+        openCaptures.push(made);
+        await made.open();
+        return made;
+    };
+    capture = await start();
+    return {
+        server: server!,
+        store,
+        /** The app is ended at any moment, and opened again. */
+        async restart() {
+            capture.stop();
+            capture = await start();
+        },
+    };
+}
+const open = () => true;
+const closed = () => false;
+const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+    jest.useFakeTimers({ now: START });
+});
+afterEach(() => {
+    openCaptures.splice(0).forEach((one) => one.stop());
+    jest.useRealTimers();
+});
+
+test("a to-do for today, saved at once", async () => {
+    const { server, store } = await setup();
+    await capture.change({ text: "Call the print shop\nAsk for 80 mm" });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.todo).toMatchObject([
+        {
+            title: "Call the print shop",
+            body: {
+                team_id: "t1",
+                local_date: "2026-12-24",
+                notes: [{ type: "paragraph", content: [{ text: "Ask for 80 mm" }] }],
+            },
+        },
+    ]);
+    expect(capture.get()).toMatchObject({
+        draft: { text: "" },
+        items: [],
+        notice: { kind: "saved", canUndo: true },
+    });
+    expect(await store.captured()).toEqual([]);
+    await pass(4_000);
+    expect(capture.get().notice).toBeNull();
+});
+
+test("a task goes to the project used last, and a note keeps its lines", async () => {
+    const { server, restart } = await setup();
+    await capture.refreshProjects();
+    expect(capture.get().projects.map(({ name }) => name)).toEqual(["Kiosk launch", "Shared"]);
+    expect((await capture.people()).map(({ name }) => name)).toEqual(["Mika", "Ben"]);
+    await capture.change({
+        kind: "task",
+        text: "Danish version",
+        project: capture.get().projects[1]!,
+        person: { userId: "ben", name: "Ben" },
+        due: "2026-12-26",
+    });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.task![0]!.body).toMatchObject({
+        team: "t9",
+        project: 4,
+        assignee: "ben",
+        reporter: "me",
+        due_date: "2026-12-26",
+        status: "Open",
+    });
+    // A task cannot be taken back: the server would delete it for good.
+    expect(capture.get().notice).toMatchObject({ kind: "saved", canUndo: false });
+
+    await restart();
+    expect(capture.get().project).toMatchObject({ name: "Shared" });
+    await capture.change({ kind: "note", text: "One\nTwo" });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.note![0]).toMatchObject({ title: "One", body: { user_id: "me" } });
+});
+
+test("a long first line is cut for the title and kept whole below it", async () => {
+    const { server } = await setup();
+    const text = `${"a".repeat(198)}😀 end`;
+    expect(titleOf(text)).toBe(`${"a".repeat(198)}…`);
+    await capture.change({ text });
+    await capture.save(open);
+    expect(server.rows.todo![0]!.body.notes).toMatchObject([{ content: [{ text }] }]);
+});
+
+test("the text is there again after the app was ended while it was typed", async () => {
+    const { restart, store } = await setup();
+    void capture.change({ text: "Call" });
+    void capture.change({ text: "Call the" });
+    await capture.change({ text: "Call the print shop", kind: "note" });
+    await restart();
+    expect(capture.get().draft).toMatchObject({ text: "Call the print shop", kind: "note" });
+    await capture.change({ text: "" });
+    expect(await store.captureDraft()).toBeNull();
+});
+
+test("without a network it is kept, not sent, and sent once when there is one", async () => {
+    const { server, restart } = await setup();
+    server.offline(true);
+    await capture.change({ text: "Buy tape" });
+    expect(await capture.save(open)).toBe("kept");
+    expect(capture.get().notice).toMatchObject({ kind: "kept", canUndo: true });
+    // Nothing was sent, so nothing can be there twice.
+    expect(server.calls.filter((call) => call.startsWith("POST"))).toEqual([]);
+    await restart();
+    expect(capture.get().items).toHaveLength(1);
+    // The next day: it still belongs to the day it was written for.
+    await pass(24 * 60 * MINUTE);
+    server.offline(false);
+    await capture.onConnected();
+    await capture.onConnected();
+    await pass(10 * MINUTE);
+    expect(server.made()).toEqual(["Buy tape"]);
+    expect(server.rows.todo![0]!.body.local_date).toBe("2026-12-24");
+    expect(capture.get().items).toEqual([]);
+});
+
+test.each(["todo", "task", "note"] as const)(
+    "%s: made, but the answer was lost: it is found and not sent again",
+    async (kind) => {
+        const { server } = await setup();
+        await capture.refreshProjects();
+        await capture.change({ kind, text: "Once" });
+        server.next(lostAnswer);
+        expect(await capture.save(open)).toBe("saved");
+        await pass(20 * MINUTE);
+        expect(server.made()).toEqual(["Once"]);
+        expect(capture.get().items).toEqual([]);
+    }
+);
+
+test("the answer and the network were lost, and the app was ended: still once", async () => {
+    const { server, restart } = await setup();
+    await capture.change({ text: "Once" });
+    server.next(({ make }) => {
+        make();
+        server.offline(true);
+        throw new ApiError("offline");
+    });
+    expect(await capture.save(open)).toBe("kept");
+    // It may be there, so it cannot just be taken back.
+    expect(capture.get().notice).toMatchObject({ kind: "kept", canUndo: false });
+    await restart();
+    server.offline(false);
+    await capture.onConnected();
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual(["Once"]);
+    expect(capture.get().items).toEqual([]);
+});
+
+test("the app was ended while it was being sent: still once", async () => {
+    const { server, restart } = await setup();
+    await capture.change({ text: "Once" });
+    server.next(({ make }) => {
+        make();
+        return new Promise(() => {});
+    });
+    void capture.save(open);
+    await pass(1_000);
+    await restart();
+    await capture.onConnected();
+    expect(server.made()).toEqual(["Once"]);
+    expect(capture.get().items).toEqual([]);
+});
+
+test("a request that never arrived is sent again, but not before the server must be done", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Late" });
+    server.next(lostRequest);
+    expect(await capture.save(open)).toBe("kept");
+    await pass(MINUTE);
+    expect(server.made()).toEqual([]);
+    await pass(10 * MINUTE);
+    expect(server.made()).toEqual(["Late"]);
+});
+
+test("a request the server finishes after the phone stopped waiting is not doubled", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Slow" });
+    server.next(({ make }) => {
+        setTimeout(make, 50_000);
+        throw new ApiError("offline");
+    });
+    expect(await capture.save(open)).toBe("kept");
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual(["Slow"]);
+});
+
+test("one of the same title from another day: the person is asked, nothing is guessed", async () => {
+    const { server } = await setup();
+    server.rows.todo!.push({ id: 90, title: "Water", at: "2026-12-20T09:00:00Z", body: {} });
+    await capture.change({ text: "Water" });
+    server.next(lostRequest);
+    expect(await capture.save(open)).toBe("kept");
+    const [item] = capture.get().items;
+    expect(item).toMatchObject({ stopped: "unsure" });
+    expect(capture.get().notice).toBeNull();
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual(["Water"]);
+    await capture.retry(item!.id);
+    expect(server.made()).toEqual(["Water", "Water"]);
+    expect(capture.get().items).toEqual([]);
+});
+
+test("the same words twice on purpose are two, also when the first answer was lost", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Water" });
+    await capture.save(open);
+    await capture.change({ text: "Water" });
+    server.next(lostAnswer);
+    expect(await capture.save(open)).toBe("saved");
+    server.offline(true);
+    for (let i = 0; i < 2; i += 1) {
+        await capture.change({ text: "Water" });
+        await capture.save(open);
+    }
+    server.offline(false);
+    server.next(lostAnswer);
+    await capture.onConnected();
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual(["Water", "Water", "Water", "Water"]);
+});
+
+test("the server had a problem: the text is in the sheet again, and nowhere else", async () => {
+    const { server, store } = await setup();
+    await capture.change({ text: "Again" });
+    server.next(answersWith(new ApiError("server", 500)));
+    expect(await capture.save(open)).toBe("failed");
+    expect(capture.get()).toMatchObject({ draft: { text: "Again" }, items: [], notice: null });
+    expect(await store.captured()).toEqual([]);
+    expect(await store.captureDraft()).toMatchObject({ text: "Again" });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.made()).toEqual(["Again"]);
+});
+
+test.each([
+    ["refused", new ApiError("rejected", 400)],
+    ["refused", new ApiError("forbidden", 403, true)],
+    ["limit", new ApiError("server", 429, false, false, true)],
+] as const)("the server says no (%s)", async (outcome, error) => {
+    const { server } = await setup();
+    await capture.change({ text: "No" });
+    server.next(answersWith(error));
+    expect(await capture.save(open)).toBe(outcome);
+    expect(capture.get().draft.text).toBe("No");
+
+    // With the sheet closed it waits for the person, and is not sent again and again.
+    server.next(answersWith(error));
+    expect(await capture.save(closed)).toBe("kept");
+    const [item] = capture.get().items;
+    expect(item).toMatchObject({ stopped: "refused", text: "No" });
+    expect(capture.get().notice).toBeNull();
+    const calls = server.calls.length;
+    await pass(60 * MINUTE);
+    expect(server.calls).toHaveLength(calls);
+    await capture.change({ text: "typed since" });
+    await capture.edit(item!.id);
+    expect(capture.get()).toMatchObject({ draft: { text: "No\ntyped since" }, items: [] });
+});
+
+test("a long wait does not hold the person up", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Slow" });
+    server.next(({ make }) => new Promise((resolve) => setTimeout(() => resolve(make()), 12_000)));
+    const saving = capture.save(open);
+    await pass(8_000);
+    expect(await saving).toBe("kept");
+    await pass(4_000);
+    expect(server.made()).toEqual(["Slow"]);
+    expect(capture.get().items).toEqual([]);
+});
+
+test.each(["todo", "note"] as const)("%s: undo takes it back into the sheet", async (kind) => {
+    const { server } = await setup();
+    await capture.change({ kind, text: "Oops" });
+    await capture.save(open);
+    await capture.change({ text: "new" });
+    expect(await capture.undo()).toBe(true);
+    expect(server.made()).toEqual([]);
+    expect(capture.get().draft).toMatchObject({ kind, text: "Oops\nnew" });
+});
+
+test("undo that did not work says so, and the text is not in two places", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Stays" });
+    await capture.save(open);
+    server.offline(true);
+    expect(await capture.undo()).toBe(false);
+    expect(capture.get()).toMatchObject({ draft: { text: "" }, notice: { kind: "not-undone" } });
+    expect(server.made()).toEqual(["Stays"]);
+});
+
+test("undo of what was not sent yet", async () => {
+    const { server } = await setup();
+    server.offline(true);
+    await capture.change({ text: "Wait" });
+    await capture.save(open);
+    expect(await capture.undo()).toBe(true);
+    server.offline(false);
+    await capture.onConnected();
+    await pass(10 * MINUTE);
+    expect(server.made()).toEqual([]);
+    expect(capture.get().draft.text).toBe("Wait");
+});
+
+test("a reminder is set after the to-do, and tried again on its own", async () => {
+    const { server, restart } = await setup();
+    const at = START + 60 * MINUTE;
+    await capture.change({ text: "Call", remindAt: at });
+    const post = server.api.post;
+    server.api.post = async (path, body) => {
+        if (path.endsWith("/reminder/")) throw new ApiError("offline");
+        return post(path, body);
+    };
+    expect(await capture.save(open)).toBe("saved");
+    // It is saved, so nothing is shown as waiting.
+    expect(capture.get().items).toEqual([]);
+    server.api.post = post;
+    await restart();
+    await capture.onConnected();
+    expect(server.made()).toEqual(["Call"]);
+    expect(server.reminders).toEqual([
+        {
+            path: "/api/v2/todo/items/1/reminder/",
+            body: { remindAt: new Date(at).toISOString() },
+        },
+    ]);
+    await pass(20 * MINUTE);
+    expect(server.reminders).toHaveLength(1);
+});
+
+test("a reminder whose time passed without a network comes as soon as it can", async () => {
+    const { server } = await setup();
+    server.offline(true);
+    await capture.change({ text: "Call", remindAt: START + 20 * MINUTE });
+    await capture.save(open);
+    await pass(60 * MINUTE);
+    server.offline(false);
+    await capture.onConnected();
+    const { remindAt } = server.reminders[0]!.body as { remindAt: string };
+    expect(Date.parse(remindAt)).toBeGreaterThan(Date.now());
+});
+
+test("a device that cannot keep it says so, and the text stays in the sheet", async () => {
+    const { store, server } = await setup();
+    await capture.change({ text: "Full" });
+    jest.spyOn(store, "moveCapture").mockRejectedValueOnce(new Error("full"));
+    await expect(capture.save(open)).rejects.toThrow("full");
+    expect(capture.get().draft.text).toBe("Full");
+    expect(server.made()).toEqual([]);
+});
+
+test("a build with no servers keeps everything", async () => {
+    await setup(null);
+    await capture.change({ text: "Here" });
+    expect(await capture.save(open)).toBe("kept");
+    expect(capture.get().items).toHaveLength(1);
+});

@@ -114,8 +114,9 @@ shoot thread-light light thread "${thread[@]}"
 shoot thread-dark dark thread "${thread[@]}"
 shoot thread-japanese light thread "${thread[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 # Screens behind a button: the test build opens them itself.
-shoot capture-light light capture -genosTestSession 1 -genosTestPath /capture
-shoot capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
-    -AppleLanguages '(ja)' -AppleLocale ja_JP
+capture=(-genosTestSession 1 -genosTestPath /capture)
+shoot capture-light light capture "${capture[@]}"
+shoot capture-dark dark capture "${capture[@]}"
+shoot capture-japanese light capture "${capture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot ask-light light ask -genosTestSession 1 -genosTestPath /ask
 shoot account-dark dark account -genosTestSession 1 -genosTestPath /account

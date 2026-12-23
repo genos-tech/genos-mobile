@@ -5,6 +5,7 @@
  */
 import { getLocales } from "expo-localization";
 
+import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore } from "@shared/chats";
 import type { ChatStore, Message } from "@shared/messages";
 
@@ -323,6 +324,15 @@ const toMessage =
             deletedAt: null,
         };
     };
+
+/** Something half written in quick capture. */
+export const fillWithTestCapture = (capture: Capture): Promise<void> =>
+    capture.change({
+        text:
+            getLocales()[0]?.languageCode === "ja"
+                ? "印刷会社に電話して、用紙の納期を確認する"
+                : "Call the print shop about the paper for Thursday",
+    });
 
 export async function fillWithTestChats(
     store: ChatListStore & Pick<ChatStore, "applyDelta">,

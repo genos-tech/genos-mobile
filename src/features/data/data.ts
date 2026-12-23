@@ -8,11 +8,15 @@ import { AppState } from "react-native";
 
 import { api, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
+import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
 import { log } from "@/platform/log";
+import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
+import { type Capture, createCapture } from "@shared/capture";
+import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
 import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
@@ -27,6 +31,8 @@ import { createSync } from "@shared/sync";
 export interface Data {
     store: ReturnType<typeof createStore>;
     chats: Chats;
+    /** Quick capture: what is written there, and what waits to be saved. */
+    capture: Capture;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -82,11 +88,22 @@ async function start(account: OpenAccount): Promise<Running> {
         return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
     };
     const me = { userId, userName: account.name };
+    const capture = createCapture({
+        store,
+        server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
+        me: { userId, name: account.name },
+        newId: () => Crypto.randomUUID(),
+        today: () => dateOf(Date.now()),
+        noticeMs,
+        onError,
+    });
+    await capture.open();
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { fillWithTestChats } = await import("./test-chats");
+            const { fillWithTestCapture, fillWithTestChats } = await import("./test-chats");
             await fillWithTestChats(store, userId);
+            await fillWithTestCapture(capture);
         }
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
@@ -113,6 +130,7 @@ async function start(account: OpenAccount): Promise<Running> {
         return {
             store,
             chats,
+            capture,
             sync: null,
             reads: null,
             room,
@@ -121,7 +139,7 @@ async function start(account: OpenAccount): Promise<Running> {
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
             userId,
-            stop: () => {},
+            stop: () => capture.stop(),
         };
     }
 
@@ -131,9 +149,13 @@ async function start(account: OpenAccount): Promise<Running> {
         onConnected: () => {
             void chats.onConnected();
             void sync.onConnected().catch(onError);
+            void capture.onConnected();
             rooms.forEach((room) => void room.onConnected());
         },
-        onDropped: () => chats.onDropped(),
+        onDropped: () => {
+            chats.onDropped();
+            capture.onDropped();
+        },
         onOffline: () => chats.onOffline(),
         onEvent: (name, payload) => {
             // The message is stored first: the list counts unread ones from the store.
@@ -184,6 +206,7 @@ async function start(account: OpenAccount): Promise<Running> {
         sync.stop();
         chats.stop();
         reads.stop();
+        capture.stop();
         subscription.remove();
         live.stop();
     };
@@ -207,7 +230,20 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const from = api;
     const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
-    return { store, chats, sync, reads, room, thread, rooms, actions, people, userId, stop };
+    return {
+        store,
+        chats,
+        capture,
+        sync,
+        reads,
+        room,
+        thread,
+        rooms,
+        actions,
+        people,
+        userId,
+        stop,
+    };
 }
 
 export function startData(account: OpenAccount): Promise<Data | null> {

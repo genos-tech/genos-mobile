@@ -1,4 +1,5 @@
 /** Chats, typed text and unsent messages on the device. */
+import type { CaptureStore } from "@shared/capture";
 import type { Chat, ChatListStore } from "@shared/chats";
 import {
     type ChatStore,
@@ -16,6 +17,7 @@ import {
 import { applyReaction, reactionsOf } from "@shared/reactions";
 import type { ThreadStore } from "@shared/thread";
 
+import { captureStore } from "./capture-store";
 import type { Database, Tx } from "./database";
 
 /** One entry per version of the tables. Add to the end; never change a released one. */
@@ -49,6 +51,7 @@ const MIGRATIONS: string[][] = [
         `CREATE INDEX message_root ON message (json_extract(json, '$.threadRootId'))
             WHERE thread = 1`,
     ],
+    [`CREATE TABLE capture (id TEXT PRIMARY KEY, created INTEGER NOT NULL, json TEXT NOT NULL)`],
 ];
 
 export async function migrate(db: Database): Promise<void> {
@@ -123,11 +126,15 @@ async function oldestKept(tx: Pick<Tx, "all">, channelId: string) {
 const oldestOf = (messages: Message[]): Message | null =>
     messages.reduce<Message | null>((a, b) => (a && isOlder(a, b) ? a : b), null);
 
-export function createStore(db: Database): ChatStore & ChatListStore & RoomStore & ThreadStore {
+export function createStore(
+    db: Database
+): ChatStore & ChatListStore & RoomStore & ThreadStore & CaptureStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
     return {
+        ...captureStore(db),
+
         onChange(listener) {
             listeners.add(listener);
             return () => void listeners.delete(listener);

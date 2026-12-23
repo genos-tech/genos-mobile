@@ -223,6 +223,39 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(mockSent).toEqual([]);
 });
 
+test("what was written in quick capture is sent once, and goes with the sign-out", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    const mine = (path: string) =>
+        mockFetch.mock.calls.filter(([url, init]) => url === API + path && init.method === "POST");
+    answers["/api/v2/todo/items/"] = { itemId: 7 };
+    await act(async () => router.push("/capture"));
+    const field = await screen.findByLabelText("Quick capture");
+    await fireEvent.changeText(field, "Call the print shop");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mine("/api/v2/todo/items/")).toHaveLength(1));
+    const body = JSON.parse(String(mine("/api/v2/todo/items/")[0]![1].body));
+    expect(body).toMatchObject({ team_id: "t1", title: "Call the print shop" });
+    await waitFor(() => expect(data.capture.get().items).toEqual([]));
+
+    // One that waits, and one that is half written.
+    mockFetch.mockRejectedValueOnce(new Error("no network"));
+    await data.capture.change({ text: "A private to-do" });
+    await data.capture.save(() => false);
+    await data.capture.change({ text: "A private thought" });
+    expect(await data.store.captureDraft()).toMatchObject({ text: "A private thought" });
+
+    await act(async () => session.signOut());
+    expect(files.size).toBe(0);
+    await act(async () => session.start({ ...grant, account: { ...account, userId: "u2" } }));
+    const next = (await startData(account))!;
+    expect(next.capture.get()).toMatchObject({ draft: { text: "" }, items: [], notice: null });
+    expect(next.capture.get().projects).toEqual([]);
+    mockFetch.mockClear();
+    await data.capture.flush();
+    expect(mine("/api/v2/todo/items/")).toEqual([]);
+});
+
 test("what was read just before the app is left is kept", async () => {
     const listen = jest.spyOn(AppState, "addEventListener");
     await openChats();

@@ -144,7 +144,11 @@ test("the filters", () => {
 
 test("times: today, yesterday, this week, before", () => {
     const now = new Date(2026, 5, 10, 8, 0).getTime();
-    const times = createTimes("en-GB", false, { today: "Today", yesterday: "Yesterday" });
+    const times = createTimes("en-GB", false, {
+        today: "Today",
+        yesterday: "Yesterday",
+        tomorrow: "Tomorrow",
+    });
     const short = (...date: [number, number, number, number, number]) =>
         times.short(new Date(...date).getTime(), now);
     expect(short(2026, 5, 10, 7, 38)).toBe("7:38");
@@ -154,18 +158,26 @@ test("times: today, yesterday, this week, before", () => {
     expect(short(2025, 4, 2, 12, 0)).toBe("2 May 2025");
     expect(times.moment(new Date(2026, 5, 9, 9, 38).getTime(), now)).toBe("Yesterday 9:38");
     const sent = Date.UTC(2026, 5, 10, 8, 0);
-    const words = { today: "Today", yesterday: "Yesterday" };
+    const words = { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" };
     const there = createTimes("en-GB", false, words, "Asia/Tokyo").clock(sent);
     const here = createTimes("en-GB", false, words, "Europe/London").clock(sent);
     expect([there, here]).toEqual(["17:00", "9:00"]);
     expect(createTimes("en-GB", false, words, "Not/AZone").clock(sent)).toMatch(/:00$/);
-    const ja = createTimes("ja-JP", false, { today: "Today", yesterday: "昨日" });
+    const ja = createTimes("ja-JP", false, {
+        today: "Today",
+        yesterday: "昨日",
+        tomorrow: "明日",
+    });
     expect(ja.short(new Date(2026, 4, 2).getTime(), now)).toBe("5月2日");
 });
 
 test("the heading of a day", () => {
     const now = new Date(2026, 5, 10, 8, 0).getTime();
-    const times = createTimes("en-GB", false, { today: "Today", yesterday: "Yesterday" });
+    const times = createTimes("en-GB", false, {
+        today: "Today",
+        yesterday: "Yesterday",
+        tomorrow: "Tomorrow",
+    });
     const day = (...date: [number, number, number]) =>
         times.day(new Date(...date, 23, 59).getTime(), now);
     expect(day(2026, 5, 10)).toBe("Today");

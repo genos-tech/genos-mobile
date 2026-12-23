@@ -28,6 +28,13 @@ const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 export const daysBetween = (from: number, to: number) =>
     Math.round((midnight(to) - midnight(from)) / 86_400_000);
 
+/** A moment's day by the person's own calendar, such as "2026-03-04". */
+export function dateOf(at: number): string {
+    const day = new Date(at);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
+
 export interface Times {
     /** 9:38 */
     clock(at: number): string;
@@ -37,12 +44,14 @@ export interface Times {
     moment(at: number, now: number): string;
     /** The heading of a day in a chat: "Today", "Yesterday", "Monday, 2 March". */
     day(at: number, now: number): string;
+    /** A day to come: "Today", "Tomorrow", "Fri", and the date when it is a week away or more. */
+    coming(at: number, now: number): string;
 }
 
 export function createTimes(
     locale: string,
     hour12: boolean | undefined,
-    words: { today: string; yesterday: string },
+    words: { today: string; yesterday: string; tomorrow: string },
     /** Part of every format: a formatter keeps the zone it was made in, and people travel. */
     timeZone?: string
 ): Times {
@@ -66,6 +75,13 @@ export function createTimes(
                 month: "long",
                 ...(thisYear ? {} : { year: "numeric" }),
             });
+        },
+        coming(at, now) {
+            const days = daysBetween(now, at);
+            if (days === 0) return words.today;
+            if (days === 1) return words.tomorrow;
+            if (days > 1 && days < 7) return written(at, { weekday: "short" });
+            return written(at, { day: "numeric", month: "short" });
         },
         short(at, now) {
             const days = daysBetween(at, now);
