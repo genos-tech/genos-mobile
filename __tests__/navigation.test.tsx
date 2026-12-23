@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { TABS } from "@/features/navigation/tabs";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
@@ -90,4 +91,8 @@ test("the error screen shows no detail and can try again", async () => {
     expect(retry).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls.flat().join(" ")).not.toContain("secret detail");
     spy.mockRestore();
+});
+
+test("the four tabs are in the web app's order", () => {
+    expect(TABS.map((tab) => tab.name)).toEqual(["inbox", "chats", "tasks", "notes"]);
 });

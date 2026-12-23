@@ -2,8 +2,9 @@ import { Stack, useRouter } from "expo-router";
 
 import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
+import { hasTabBarAccessory } from "@/platform/system";
 
-/** PLACEHOLDER content of a tab's first screen, with the quick capture button. */
+/** PLACEHOLDER content of a tab's first screen, with the account button. */
 export function TabRoot({ onLayout }: { onLayout?: () => void }) {
     const t = useMessages();
     const router = useRouter();
@@ -16,13 +17,16 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
                     onPress={() => router.push("/account")}
                 />
             </Stack.Toolbar>
-            <Stack.Toolbar placement="right">
-                <Stack.Toolbar.Button
-                    icon="square.and.pencil"
-                    accessibilityLabel={t.capture.open}
-                    onPress={() => router.push("/capture")}
-                />
-            </Stack.Toolbar>
+            {/* Where the system has no line above the tab bar, writing down is here. */}
+            {hasTabBarAccessory ? null : (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button
+                        icon="pencil.line"
+                        accessibilityLabel={t.capture.open}
+                        onPress={() => router.push("/capture")}
+                    />
+                </Stack.Toolbar>
+            )}
             <MessageView
                 onLayout={onLayout}
                 title={t.placeholder.title}

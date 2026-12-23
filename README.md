@@ -36,8 +36,9 @@ Rules the tools check: no colors outside `src/theme/`; Start and End instead of 
 right-to-left languages work; no `console` outside `src/platform/log.ts`; exact dependency
 versions; `shared/` imports nothing from outside.
 
-Tabs are listed in `src/features/navigation/tabs.ts`. The tabs and the theme are placeholders
-until the design is done.
+Tabs are listed in `src/features/navigation/tabs.ts`, colors and text styles in `src/theme/`. On
+iOS 26 and later a line above the tab bar (`genos-line.tsx`) opens quick capture and Ask Genos.
+The screens are still placeholders.
 
 ## The session
 
@@ -70,6 +71,7 @@ data, in development builds and CI. A release build refuses its switch.
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
+| `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                       |
 | `expo-localization`                                                                                                                    | The device's language and right-to-left                    |
 | `expo-splash-screen`                                                                                                                   | No blank frame at start                                    |
 
