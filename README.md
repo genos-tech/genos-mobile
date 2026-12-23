@@ -97,8 +97,7 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
   too. A break starts only the file it hit again. It goes on while the app is open, not in the
   background.
 - A chosen picture is written anew before it is sent ([`src/platform/pick.ts`](src/platform/pick.ts)),
-  so it does not carry where it was taken. The server does this too; here nothing of it leaves the
-  phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
+  so where it was taken does not leave the phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
   is told before anything is sent.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
