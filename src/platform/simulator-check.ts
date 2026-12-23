@@ -6,7 +6,7 @@ import { Settings } from "react-native";
  * which `app.config.ts` refuses for a release.
  */
 export function markCheck(
-    key: "genosOpenedScreen" | "genosStore" | "genosWebPart",
+    key: "genosOpenedScreen" | "genosStore" | "genosWebPart" | "genosLine",
     value: string
 ) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {

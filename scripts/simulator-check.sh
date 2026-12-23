@@ -68,6 +68,11 @@ shoot() {
         echo "FAIL $name: the app is not running any more." >&2
         return 1
     fi
+    # The line above the tab bar is a system part: a screenshot shows it, this proves it was built.
+    if [ "$screen" = "chats" ] && [ -z "$(preference genosLine)" ]; then
+        echo "FAIL $name: the line above the tab bar did not appear." >&2
+        return 1
+    fi
     echo "PASS $name: '$screen' opened and the app is running."
 }
 

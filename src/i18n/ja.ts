@@ -11,7 +11,11 @@ export const ja: Messages = {
         open: "クイックメモ",
         title: "クイックメモ",
         close: "閉じる",
-        placeholder: "内容を入力",
+        placeholder: "何を書き留めますか？",
+        line: "書き留める…",
+    },
+    ask: {
+        open: "Genosに質問",
     },
     signIn: {
         title: "Genos",

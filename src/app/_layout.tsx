@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
@@ -7,6 +7,7 @@ import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
+import { navigationTheme } from "@/theme/navigation";
 
 export { ErrorScreen as ErrorBoundary };
 
@@ -51,10 +52,11 @@ export default function RootLayout() {
         sheetAllowedDetents: [0.5, 1],
     } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
-        <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <Stack>
                 <Stack.Protected guard={signedIn}>
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="ask" options={{ title: t.ask.open }} />
                     <Stack.Screen name="capture" options={{ ...sheet, title: t.capture.title }} />
                     <Stack.Screen name="account" options={{ ...sheet, title: t.account.open }} />
                 </Stack.Protected>
