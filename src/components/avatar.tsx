@@ -46,7 +46,7 @@ export function Avatar({
                 </ThemedText>
             ) : (
                 <SymbolView
-                    name={kind === "group" ? "person.2.fill" : "checklist"}
+                    name={kind === "group" ? "person.2.fill" : "list.bullet.rectangle.fill"}
                     tintColor={colors.textSecondary}
                     size={Math.round(size * 0.46)}
                 />

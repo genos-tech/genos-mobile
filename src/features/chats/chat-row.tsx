@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -13,6 +13,7 @@ import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
 
 const AVATAR = 48;
+const LARGE_AVATAR = 64;
 const GAP = 12;
 
 const MEDIA_ICON: Record<MediaKind, SymbolViewProps["name"]> = {
@@ -70,7 +71,7 @@ export const ChatListRow = memo(function ChatListRow({
             })}
         >
             <View style={{ paddingTop: large ? 0 : GAP }}>
-                <Avatar name={row.name} kind={row.kind} size={AVATAR} />
+                <Avatar name={row.name} kind={row.kind} size={large ? LARGE_AVATAR : AVATAR} />
             </View>
             <View
                 style={{
@@ -126,7 +127,7 @@ export const ChatListRow = memo(function ChatListRow({
                     ) : null}
                     <ThemedText
                         variant="secondary"
-                        numberOfLines={large ? 3 : 2}
+                        numberOfLines={2}
                         style={{
                             flex: large ? undefined : 1,
                             color: unread ? colors.text : colors.textSecondary,
@@ -142,11 +143,13 @@ export const ChatListRow = memo(function ChatListRow({
 });
 
 function Badge({ label, mentioned }: { label: string; mentioned: boolean }) {
+    // It grows with its number, and one digit stays in a circle.
+    const size = 20 * Math.max(1, useWindowDimensions().fontScale);
     return (
         <View
             style={{
-                minWidth: 20,
-                minHeight: 20,
+                minWidth: size,
+                minHeight: size,
                 paddingHorizontal: 6,
                 borderRadius: radius.full,
                 alignItems: "center",
