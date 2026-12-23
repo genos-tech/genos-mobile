@@ -9,6 +9,7 @@ import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { navigationTheme } from "@/theme/navigation";
+import { isOpen } from "@shared/session";
 
 export { ErrorScreen as ErrorBoundary };
 
@@ -25,14 +26,16 @@ export default function RootLayout() {
     const [failure, setFailure] = useState<Error | null>(null);
     const restoring = session.status === "restoring";
     const account = session.status === "signed-in" ? session.account : null;
+    /** The app itself opens, and loads anything, only once it is clear for whom. */
+    const open = account && isOpen(account) ? account : null;
 
-    useTestPath(account !== null);
+    useTestPath(open !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);
     useEffect(() => {
-        if (account) void startData(account);
-    }, [account]);
+        if (open) void startData(open);
+    }, [open]);
     useEffect(() => {
         if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
     }, [restoring, failure]);
@@ -47,7 +50,6 @@ export default function RootLayout() {
     // The launch screen stays up until it is known who is signed in.
     if (restoring) return null;
 
-    const signedIn = session.status === "signed-in";
     const sheet = {
         presentation: "formSheet",
         sheetGrabberVisible: true,
@@ -56,7 +58,7 @@ export default function RootLayout() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <Stack>
-                <Stack.Protected guard={signedIn}>
+                <Stack.Protected guard={open !== null}>
                     {/* The title is what the back button of a screen over the tabs says. */}
                     <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t.back }} />
                     <Stack.Screen
@@ -66,8 +68,15 @@ export default function RootLayout() {
                     <Stack.Screen name="capture" options={{ ...sheet, title: t.capture.title }} />
                     <Stack.Screen name="account" options={{ ...sheet, title: t.account.open }} />
                 </Stack.Protected>
-                <Stack.Protected guard={!signedIn}>
-                    <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+                <Stack.Protected guard={account !== null && open === null}>
+                    <Stack.Screen name="welcome" options={{ headerShown: false }} />
+                </Stack.Protected>
+                <Stack.Protected guard={account === null}>
+                    <Stack.Screen
+                        name="sign-in"
+                        options={{ headerShown: false, title: t.signIn.submit }}
+                    />
+                    <Stack.Screen name="two-step" options={{ title: t.twoStep.title }} />
                 </Stack.Protected>
             </Stack>
         </ThemeProvider>

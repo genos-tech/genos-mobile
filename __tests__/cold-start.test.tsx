@@ -24,7 +24,10 @@ jest.mock("@/platform/key-store", () => {
 test("a link that starts the app is still followed after the session is read", async () => {
     const { keyStore } = jest.requireMock("@/platform/key-store");
     await keyStore.set(SESSION_KEYS.renewalToken, "test-renewal-0");
-    await keyStore.set(SESSION_KEYS.account, '{"userId":"u","teamId":"t","name":"Sample"}');
+    await keyStore.set(
+        SESSION_KEYS.account,
+        '{"userId":"u","teamId":"t","name":"Sample","email":"s@example.com"}'
+    );
     await renderRouter("./src/app", { initialUrl: "/task/57" });
     expect(await screen.findByText("Reference 57")).toBeOnTheScreen();
 });

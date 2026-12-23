@@ -1,6 +1,6 @@
 import { Session, SESSION_KEYS } from "@shared/session";
 
-import { deferred, grant, setup, storedToken } from "./helpers/fake-session";
+import { account, deferred, grant, setup, storedToken } from "./helpers/fake-session";
 
 /** Lets the queued store writes and pending promises run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -78,20 +78,216 @@ test("when the server ends the session, the device is cleared", async () => {
     expect(wiper).toHaveBeenCalledTimes(1);
 });
 
-test("sign-out clears the device and tells the server, also with an unreachable server", async () => {
+test("sign-out clears the device before the server is asked", async () => {
     const { session, store, server } = setup();
     const wiper = jest.fn(async () => {});
     session.addWiper(wiper);
     await session.start(grant);
     wiper.mockClear();
     server.end = async () => {
-        throw new Error("offline");
+        expect(wiper).toHaveBeenCalledTimes(1);
+        expect(storedToken(store)).toBeUndefined();
+        expect(store.values.has(SESSION_KEYS.account)).toBe(false);
+        return "ended";
     };
     await session.signOut();
     expect(session.state).toEqual({ status: "signed-out", ended: false });
+    expect(session.signOutUnconfirmed).toBe(false);
     expect(await session.accessToken()).toBeNull();
     expect(store.values.size).toBe(0);
-    expect(wiper).toHaveBeenCalledTimes(1);
+});
+
+test.each(["unavailable", "throws"] as const)(
+    "a sign-out the server did not confirm (%s) clears the device, says so and is asked again",
+    async (mode) => {
+        const { session, store, server, clock } = setup();
+        const wiper = jest.fn(async () => {});
+        session.addWiper(wiper);
+        await session.start(grant);
+        wiper.mockClear();
+        const end = server.end;
+        server.end = async () => {
+            if (mode === "throws") throw new Error("offline");
+            return "unavailable";
+        };
+        await session.signOut();
+        expect(session.state).toEqual({ status: "signed-out", ended: false });
+        expect(session.signOutUnconfirmed).toBe(true);
+        expect(wiper).toHaveBeenCalledTimes(1);
+        expect([...store.values.keys()]).toEqual([SESSION_KEYS.ending]);
+
+        // After a restart the token is good for ending the session, not for using it.
+        const again = new Session(store, server, () => clock.now);
+        await again.restore();
+        expect(again.state.status).toBe("signed-out");
+        expect(await again.accessToken()).toBeNull();
+        server.end = end;
+        await again.finishSignOut();
+        expect(server.ended).toEqual(["r1"]);
+        expect(server.renewals).toBe(0);
+        expect(again.signOutUnconfirmed).toBe(false);
+        expect(store.values.size).toBe(0);
+    }
+);
+
+test("a sign-out waiting for the server survives the next sign-in and does not touch it", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    server.endAnswers = false;
+    await session.signOut();
+    await session.start({ ...grant, renewalToken: "s1" });
+    server.endAnswers = true;
+    await session.finishSignOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(storedToken(store)).toBe("s1");
+    expect(session.state.status).toBe("signed-in");
+    expect(store.values.has(SESSION_KEYS.ending)).toBe(false);
+});
+
+test("a sign-out is not asked for longer than the server keeps the session", async () => {
+    const { session, store, server, clock } = setup();
+    await session.start(grant);
+    server.endAnswers = false;
+    await session.signOut();
+    clock.now += 31 * 24 * 60 * 60 * 1000;
+    server.endAnswers = true;
+    await session.finishSignOut();
+    expect(server.ended).toEqual([]);
+    expect(session.signOutUnconfirmed).toBe(false);
+    expect(store.values.size).toBe(0);
+});
+
+test("a sign-out during an earlier attempt gets its own attempt", async () => {
+    const { session, server } = setup();
+    await session.start(grant);
+    server.endAnswers = false;
+    await session.signOut();
+    await session.start({ ...grant, renewalToken: "s1" });
+    server.endAnswers = true;
+    await Promise.all([session.finishSignOut(), session.signOut()]);
+    expect([...server.ended].sort()).toEqual(["r1", "s1"]);
+    expect(session.signOutUnconfirmed).toBe(false);
+});
+
+test("the server is told even when the token cannot be kept for later", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    store.failingWrites.add(SESSION_KEYS.ending);
+    await session.signOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(store.values.size).toBe(0);
+});
+
+test("a sign-in this device cannot keep is not left open on the server", async () => {
+    const { session, store, server } = setup();
+    store.failingWrites.add(SESSION_KEYS.renewalToken);
+    await expect(session.start(grant)).rejects.toThrow();
+    expect(server.ended).toEqual(["r1"]);
+    expect(session.state.status).not.toBe("signed-in");
+    expect(store.values.size).toBe(0);
+});
+
+test("offline, with a key store that keeps no note: the person is told and it is tried again", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    store.failingWrites.add(SESSION_KEYS.ending);
+    server.endAnswers = false;
+    await session.signOut();
+    expect(session.signOutUnconfirmed).toBe(true);
+    expect(storedToken(store)).toBeUndefined();
+    server.endAnswers = true;
+    await session.finishSignOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(session.signOutUnconfirmed).toBe(false);
+});
+
+test("a key store that cannot be read at sign-out is asked again, and nobody comes back", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    const read = store.get;
+    store.get = async () => {
+        throw new Error("locked");
+    };
+    await session.signOut();
+    expect(session.signOutUnconfirmed).toBe(true);
+    expect(store.values.has(SESSION_KEYS.account)).toBe(false);
+    store.get = read;
+    const again = new Session(store, server);
+    await again.restore();
+    expect(again.state.status).toBe("signed-out");
+    await again.finishSignOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(store.values.size).toBe(0);
+});
+
+test("a token that cannot be removed is noted once, and pushes out no other sign-out", async () => {
+    const { session, store, server } = setup();
+    server.endAnswers = false;
+    await session.start(grant);
+    await session.signOut();
+    await session.start({ ...grant, renewalToken: "r2" });
+    const remove = store.delete;
+    store.delete = async (key) => {
+        if (key === SESSION_KEYS.renewalToken) throw new Error("locked");
+        return remove.call(store, key);
+    };
+    await session.signOut();
+    for (let i = 0; i < 6; i++) await session.finishSignOut();
+    const stored = JSON.parse(store.values.get(SESSION_KEYS.ending)!) as { token: string }[];
+    expect(stored.map((e) => e.token)).toEqual(["r1", "r2"]);
+});
+
+test("the first answer to which team counts", async () => {
+    const { session } = setup();
+    await session.start({ ...grant, account: { ...account, teamId: null } });
+    const seen: unknown[] = [];
+    session.subscribe(() => {
+        if (session.state.status === "signed-in") seen.push(session.state.account.teamId);
+    });
+    await Promise.all([session.confirm("t1"), session.confirm("t2")]);
+    expect(seen).toEqual(["t1"]);
+});
+
+test("an account not yet accepted is still to be accepted after a restart", async () => {
+    const { session, store, server } = setup();
+    await session.start({ ...grant, account: { ...account, toConfirm: true } });
+    const again = new Session(store, server);
+    await again.restore();
+    expect(again.state).toEqual({
+        status: "signed-in",
+        account: { ...account, toConfirm: true },
+    });
+    await again.confirm();
+    expect(again.state).toEqual({ status: "signed-in", account });
+    const after = new Session(store, server);
+    await after.restore();
+    expect(after.state).toEqual({ status: "signed-in", account });
+});
+
+test("the chosen team is kept, also after a restart", async () => {
+    const { session, store, server } = setup();
+    await session.start({ ...grant, account: { ...account, teamId: null } });
+    const before = new Session(store, server);
+    await before.restore();
+    expect(before.state).toEqual({
+        status: "signed-in",
+        account: { ...account, teamId: null },
+    });
+    await session.confirm("t9");
+    expect(session.state).toEqual({ status: "signed-in", account: { ...account, teamId: "t9" } });
+    const after = new Session(store, server);
+    await after.restore();
+    expect(after.state).toEqual(session.state);
+});
+
+test("a team chosen while signing out changes nothing", async () => {
+    const { session, store } = setup();
+    await session.start({ ...grant, account: { ...account, teamId: null } });
+    const choosing = session.confirm("t9");
+    await session.signOut();
+    await choosing;
+    expect(session.state.status).toBe("signed-out");
+    expect(store.values.size).toBe(0);
 });
 
 test("a renewal answered after sign-out saves nothing and ends the new token", async () => {
@@ -140,6 +336,7 @@ test("a clearing that failed is finished at the next start", async () => {
     again.addWiper(wiper);
     await again.restore();
     expect(again.state.status).toBe("signed-out");
+    await again.finishSignOut();
     expect(store.values.size).toBe(0);
     expect(wiper).toHaveBeenCalled();
 });
@@ -261,19 +458,50 @@ test("a sign-in is refused while an earlier account's data cannot be removed", a
     expect(store.values.has(SESSION_KEYS.wipePending)).toBe(false);
 });
 
-test("a renewed token that cannot be saved is used from memory, not the used one", async () => {
+test("a new access token is used only after its renewal token is saved", async () => {
+    const { session, store, clock } = setup();
+    await session.start(grant);
+    clock.now += later;
+    const save = store.set;
+    const gate = deferred();
+    store.set = async (key, value) => {
+        await gate.promise;
+        await save(key, value);
+    };
+    let token: string | null | undefined;
+    const waiting = session.accessToken().then((value) => (token = value));
+    await settle();
+    await settle();
+    expect(token).toBeUndefined();
+    gate.release();
+    await waiting;
+    expect(token).toBe("a2");
+    expect(storedToken(store)).toBe("r2");
+});
+
+test("a renewed token that cannot be saved is not used; the stored one renews later", async () => {
     const { session, store, server, clock } = setup();
     await session.start(grant);
     store.failingWrites.add(SESSION_KEYS.renewalToken);
     clock.now += later;
-    expect(await session.accessToken()).toBe("a2");
-    clock.now += later;
-    expect(await session.accessToken()).toBe("a3");
-    store.failingWrites.clear();
-    clock.now += later;
-    expect(await session.accessToken()).toBe("a4");
-    expect(storedToken(store)).toBe("r4");
+    expect(await session.accessToken()).toBeNull();
+    expect(session.state.status).toBe("signed-in");
+    expect(storedToken(store)).toBe("r1");
+    // Ending the lost one would end the session itself.
     expect(server.ended).toEqual([]);
+
+    store.failingWrites.clear();
+    const seen: string[] = [];
+    const renew = server.renew;
+    // The server still takes the stored one: it never saw the next one arrive.
+    server.current = "r1";
+    server.renew = async (token) => {
+        seen.push(token);
+        return renew(token);
+    };
+    expect(await session.accessToken()).toBe("a3");
+    expect(seen).toEqual(["r1"]);
+    expect(storedToken(store)).toBe("r3");
 });
 
 test("a key store that cannot be read gives no token and signs nobody out", async () => {

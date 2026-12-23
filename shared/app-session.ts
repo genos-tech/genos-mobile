@@ -1,0 +1,202 @@
+/**
+ * The server's routes for the session of the phone app: signing in, renewing and signing out.
+ *
+ * "This session is over" is one answer only, 401 with `session_ended`. Everything else that is
+ * not a success, no answer included, means "try again later".
+ */
+import type { Reply, Transport } from "./api";
+import type { Account, Grant, RenewAnswer, SessionServer, Tokens } from "./session";
+
+/** Why a sign-in did not work, as far as the server says. */
+export type SignInProblem =
+    /** The address and the password do not match. It does not say whether the address is known. */
+    | "credentials"
+    | "email-not-verified"
+    | "human-check"
+    | "wrong-code"
+    /** The password step was too long ago, or the password changed since. */
+    | "expired"
+    | "too-many-tries"
+    /** The account uses two-step verification, which works with the password only. */
+    | "two-step-needed"
+    | "suspended"
+    /** The browser sign-in was closed, cancelled, or its answer was not for this app. */
+    | "not-finished"
+    | "offline"
+    /** Signing in from the app is not switched on. */
+    | "not-ready"
+    | "server"
+    /** The device could not keep the session. */
+    | "device";
+
+export interface Refused {
+    kind: "refused";
+    problem: SignInProblem;
+    /** With "too-many-tries", when the server says how long. */
+    retryAfterSeconds?: number;
+}
+
+export type SignInAnswer =
+    | { kind: "signed-in"; grant: Grant }
+    /** The password is right and a second step is needed. The token is good for that alone. */
+    | { kind: "code-needed"; pending: string }
+    | Refused;
+
+export type Provider = "google" | "github";
+
+/** What the browser sign-in ends with (`browser-sign-in.ts`). */
+export interface BrowserCode {
+    code: string;
+    verifier: string;
+}
+
+export const APP_CLIENT_ID = "phone";
+export const APP_REDIRECT_URI = "dev.genosai.app:/oauth";
+
+const SESSION = "/api/v2/app/session";
+const BROWSER = "/api/v2/oauth/app";
+
+type Body = Record<string, unknown>;
+
+export function createAppSession({ base, send }: { base: string; send: Transport }) {
+    /** Null when there is no answer. */
+    async function post(path: string, body: Body): Promise<{ reply: Reply; body: Body } | null> {
+        const reply = await send(`${base}${path}`, {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        }).catch(() => null);
+        if (!reply) return null;
+        const answer = await reply.json().catch(() => null);
+        return { reply, body: isObject(answer) ? answer : {} };
+    }
+
+    async function signIn(path: string, body: Body): Promise<SignInAnswer> {
+        const answer = await post(path, body);
+        if (!answer) return refused("offline");
+        if (answer.reply.status !== 200) return refusal(answer.reply, answer.body);
+        if (answer.body.mfa_required === true && typeof answer.body.mfa_token === "string") {
+            return { kind: "code-needed", pending: answer.body.mfa_token };
+        }
+        const grant = readGrant(answer.body);
+        return grant ? { kind: "signed-in", grant } : refused("server");
+    }
+
+    const server: SessionServer = {
+        async renew(renewalToken): Promise<RenewAnswer> {
+            const answer = await post(`${SESSION}/renew/`, { renewal_token: renewalToken });
+            if (!answer) return { kind: "unavailable" };
+            const { reply, body } = answer;
+            if (reply.status === 401 && body.error === "session_ended") return { kind: "ended" };
+            const tokens = reply.status === 200 ? readTokens(body) : null;
+            return tokens ? { kind: "renewed", tokens } : { kind: "unavailable" };
+        },
+        async end(renewalToken) {
+            const answer = await post(`${SESSION}/end/`, { renewal_token: renewalToken });
+            // A 404 or a page from something in between is not a sign-out.
+            return answer?.reply.status === 200 && answer.body.ended === true
+                ? "ended"
+                : "unavailable";
+        },
+    };
+
+    return {
+        ...server,
+        password: (email: string, password: string, humanCheck?: string) =>
+            signIn(`${SESSION}/password/`, {
+                email,
+                password,
+                ...(humanCheck ? { turnstile_token: humanCheck } : {}),
+            }),
+        /** `code` is one from the authenticator app, or a recovery code. */
+        secondStep: (pending: string, code: string) =>
+            signIn(`${SESSION}/mfa/`, { mfa_token: pending, code }),
+        /**
+         * Whether the browser sign-in can be used now, asked before a browser is opened: there
+         * the person would only see an error page. With no code this signs nobody in.
+         */
+        async browserReady(): Promise<Refused | null> {
+            const answer = await post(`${BROWSER}/exchange/`, { client_id: APP_CLIENT_ID });
+            if (!answer) return refused("offline");
+            if (answer.body.error === "invalid_grant") return null;
+            if (answer.body.error === "invalid_client") return refused("not-ready");
+            return refusal(answer.reply, answer.body);
+        },
+        browserStartUrl: (provider: Provider, request: { challenge: string; state: string }) =>
+            `${base}${BROWSER}/${provider}/start/?` +
+            Object.entries({
+                client_id: APP_CLIENT_ID,
+                redirect_uri: APP_REDIRECT_URI,
+                code_challenge: request.challenge,
+                code_challenge_method: "S256",
+                state: request.state,
+            })
+                .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+                .join("&"),
+        browserExchange: ({ code, verifier }: BrowserCode) =>
+            signIn(`${BROWSER}/exchange/`, {
+                client_id: APP_CLIENT_ID,
+                redirect_uri: APP_REDIRECT_URI,
+                code,
+                code_verifier: verifier,
+            }),
+    };
+}
+
+export type AppSessionServer = ReturnType<typeof createAppSession>;
+
+export const refused = (problem: SignInProblem): Refused => ({ kind: "refused", problem });
+
+function refusal(reply: Reply, body: Body): Refused {
+    const { status } = reply;
+    // The routes are older and newer ones, and name the reason under one of three keys.
+    const reasons = [body.code, body.error, body.detail];
+    const says = (reason: string) => reasons.includes(reason);
+    if (status === 429) {
+        const wait = Number(body.retry_after ?? reply.header?.("Retry-After"));
+        return Number.isFinite(wait) && wait > 0
+            ? { ...refused("too-many-tries"), retryAfterSeconds: wait }
+            : refused("too-many-tries");
+    }
+    if (says("human_check_failed")) return refused("human-check");
+    if (says("email_not_verified")) return refused("email-not-verified");
+    if (says("mfa_token_invalid")) return refused("expired");
+    if (says("invalid_code")) return refused("wrong-code");
+    if (says("mfa_password_only")) return refused("two-step-needed");
+    if (says("account_inactive")) return refused("suspended");
+    if (says("invalid_grant")) return refused("not-finished");
+    if (status === 401) return refused("credentials");
+    if (status === 404) return refused("not-ready");
+    return refused("server");
+}
+
+const isObject = (value: unknown): value is Body =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readTokens(body: Body): Tokens | null {
+    const { access, expires_in, renewal_token } = body;
+    return typeof access === "string" &&
+        access &&
+        typeof expires_in === "number" &&
+        typeof renewal_token === "string" &&
+        renewal_token
+        ? { accessToken: access, expiresIn: expires_in, renewalToken: renewal_token }
+        : null;
+}
+
+function readGrant(body: Body): Grant | null {
+    const tokens = readTokens(body);
+    const account = isObject(body.account) ? readAccount(body.account) : null;
+    return tokens && account ? { ...tokens, account } : null;
+}
+
+function readAccount({ user_id, name, email, team_id }: Body): Account | null {
+    return typeof user_id === "string" && user_id
+        ? {
+              userId: user_id,
+              teamId: typeof team_id === "string" && team_id ? team_id : null,
+              name: typeof name === "string" ? name : "",
+              email: typeof email === "string" ? email : "",
+          }
+        : null;
+}

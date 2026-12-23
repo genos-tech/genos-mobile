@@ -17,6 +17,14 @@ test("a release refuses the switches that exist for tests", () => {
     });
 });
 
+test("a build refuses a human check key that is none", () => {
+    jest.isolateModules(() => {
+        process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY = "not a key";
+        expect(() => jest.requireActual("../app.config")).toThrow(/does not look like/);
+        delete process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
+    });
+});
+
 test("a local build uses its own identifier, never the App Store one", () => {
     expect(appConfig.ios?.bundleIdentifier).toBe("dev.genosai.app.dev");
 });

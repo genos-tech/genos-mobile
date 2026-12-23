@@ -28,6 +28,12 @@ if (production && set.length) {
     if (set.length === 1) throw new Error("Set both server addresses, or neither.");
 }
 
+// The human check at sign-in is left out without a key. A key that is set must look like one.
+const siteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
+if (siteKey && !/^[0-9A-Za-z_-]{10,64}$/.test(siteKey)) {
+    throw new Error("EXPO_PUBLIC_TURNSTILE_SITE_KEY does not look like a site key.");
+}
+
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 const config: ExpoConfig = {

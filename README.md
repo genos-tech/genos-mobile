@@ -38,16 +38,38 @@ versions; `shared/` imports nothing from outside.
 
 Tabs are listed in `src/features/navigation/tabs.ts`, colors and text styles in `src/theme/`. On
 iOS 26 and later a line above the tab bar (`genos-line.tsx`) opens quick capture and Ask Genos.
-The chat list is built; the other screens are still placeholders.
+Signing in and the chat list are built; the other screens are still placeholders.
 
 ## The session
 
 The rules are in [`shared/session.ts`](shared/session.ts): the renewal token is only in the key
 store, the access token only in memory, one renewal at a time, only the server can end a session,
-and sign-out clears the device. Whatever keeps a person's data registers a wiper there.
+and sign-out clears the device. A new renewal token is saved before its access token is used.
+Whatever keeps a person's data registers a wiper there.
 
-The server has no app sessions yet, so only a test session exists: a local fake that reaches no
-data, in development builds and CI. A release build refuses its switch.
+A sign-out that the server did not confirm is asked again until it did. Only the renewal token
+stays for that, under its own name in the key store, and the sign-in screen says so.
+
+Development builds and CI can also use a test session: a local fake that reaches no data. A
+release build refuses its switch.
+
+## Signing in
+
+The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the screens in
+`src/features/session/`.
+
+- **Email and password**, then a code from the authenticator app or a recovery code when the
+  account has two-step verification.
+- **The human check** at password sign-in ([`shared/human-check.ts`](shared/human-check.ts)) runs
+  in a small web view of its own, which shows that one page and is given nothing.
+  `EXPO_PUBLIC_TURNSTILE_SITE_KEY` is its public key, set at build time. With none there is no
+  check, and the server decides whether it needs one.
+- **Google and GitHub** open in the system's sign-in browser, never in a web view. The app gets a
+  code that works once, and only with a secret the browser never saw
+  ([`shared/browser-sign-in.ts`](shared/browser-sign-in.ts)). The app then shows which account it
+  is before it opens.
+- A person whose team the server does not know chooses it once. Nothing is loaded before that.
+- New accounts and forgotten passwords are for the website, in the browser.
 
 ## Data and the network
 
@@ -65,7 +87,7 @@ data, in development builds and CI. A release build refuses its switch.
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
-the app (the note editor, screens not built for phones). It shows a page that ships with the app,
+the app (the note editor, screens not built for phones), except for the human check at sign-in. It shows a page that ships with the app,
 or a page of `https://genosai.dev`, and no other address; it keeps no cookies or storage. A tapped
 link to elsewhere opens in the browser. The messages it may exchange are listed in
 [`shared/web-part.ts`](shared/web-part.ts): a web part can get the short-lived access token, never
@@ -81,6 +103,7 @@ the renewal token. Pages of the web app need to learn to take that token before 
 | `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                |
+| `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub        |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages   |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                       |
