@@ -17,13 +17,18 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
                     onPress={() => router.push("/account")}
                 />
             </Stack.Toolbar>
-            {/* Where the system has no line above the tab bar, writing down is here. */}
+            {/* Where the system has no line above the tab bar, its two buttons are here. */}
             {hasTabBarAccessory ? null : (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         icon="pencil.line"
                         accessibilityLabel={t.capture.open}
                         onPress={() => router.push("/capture")}
+                    />
+                    <Stack.Toolbar.Button
+                        icon="sparkles"
+                        accessibilityLabel={t.ask.open}
+                        onPress={() => router.push("/ask")}
                     />
                 </Stack.Toolbar>
             )}

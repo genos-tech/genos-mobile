@@ -13,6 +13,7 @@ export const en = {
         placeholder: "What do you want to remember?",
         line: "Write something down…",
     },
+    back: "Back",
     ask: {
         open: "Ask Genos",
     },

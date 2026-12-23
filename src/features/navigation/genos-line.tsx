@@ -22,8 +22,8 @@ export function GenosLine() {
             style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
         >
             <Pressable
+                // Named by what it shows, so Voice Control can press it by saying that.
                 accessibilityRole="button"
-                accessibilityLabel={t.capture.open}
                 onPress={() => router.push("/capture")}
                 style={({ pressed }) => ({
                     flex: 1,

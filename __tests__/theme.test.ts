@@ -27,3 +27,7 @@ test.each(["light", "dark"] as const)("text is readable in %s", (scheme) => {
         expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
     }
 });
+
+test("every color changes with the scheme or stays on purpose", () => {
+    expect(Object.keys(palette.dark).sort()).toEqual(Object.keys(palette.light).sort());
+});

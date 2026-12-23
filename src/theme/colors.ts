@@ -56,25 +56,57 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
     },
 };
 
-/** PLACEHOLDER for Android, which is not designed yet: the system's own colors. */
-const android: Partial<Record<ColorName, ColorValue>> =
-    Platform.OS === "android"
-        ? {
-              background: Color.android.dynamic.surface,
-              surface: Color.android.dynamic.surfaceVariant,
-              text: Color.android.dynamic.onSurface,
-              textSecondary: Color.android.dynamic.onSurfaceVariant,
-              separator: Color.android.dynamic.outlineVariant,
-              accentText: Color.android.dynamic.primary,
-          }
-        : {};
+/**
+ * PLACEHOLDER for Android, which is not designed yet: the system's own colors. Every name must be
+ * here, because there is no way to fall back to our dark values.
+ */
+const android = (): Record<ColorName, ColorValue> => {
+    const c = Color.android.dynamic;
+    return {
+        background: c.surface,
+        grouped: c.surface,
+        surface: c.surfaceContainer,
+        raised: c.surfaceContainerHigh,
+        fill: c.surfaceContainerHigh,
+        fill2: c.surfaceContainerHighest,
+        text: c.onSurface,
+        textSecondary: c.onSurfaceVariant,
+        textTertiary: c.onSurfaceVariant,
+        separator: c.outlineVariant,
+        accent: c.primary,
+        onAccent: c.onPrimary,
+        accentText: c.primary,
+        selectedTab: c.primary,
+        accentSubtle: c.primaryContainer,
+        danger: c.error,
+        ok: c.tertiary,
+        warn: c.tertiary,
+        info: c.primary,
+        online: c.tertiary,
+    };
+};
 
-const adaptive = (name: ColorName): ColorValue =>
-    Platform.OS === "ios"
-        ? DynamicColorIOS({ light: palette.light[name], dark: palette.dark[name] })
-        : (android[name] ?? palette.light[name]);
+/** With Increase Contrast on, these take the next stronger color of the same palette. */
+const stronger: Partial<Record<ColorName, ColorName>> = {
+    textSecondary: "text",
+    textTertiary: "textSecondary",
+    separator: "textTertiary",
+};
+
+const ios = (name: ColorName): ColorValue =>
+    DynamicColorIOS({
+        light: palette.light[name],
+        dark: palette.dark[name],
+        highContrastLight: palette.light[stronger[name] ?? name],
+        highContrastDark: palette.dark[stronger[name] ?? name],
+    });
+
+const names = Object.keys(light) as ColorName[];
 
 /** Follow light and dark by themselves. */
-export const colors = Object.fromEntries(
-    (Object.keys(light) as ColorName[]).map((name) => [name, adaptive(name)])
-) as Record<ColorName, ColorValue>;
+export const colors: Record<ColorName, ColorValue> =
+    Platform.OS === "android"
+        ? android()
+        : (Object.fromEntries(
+              names.map((name) => [name, Platform.OS === "ios" ? ios(name) : light[name]])
+          ) as Record<ColorName, ColorValue>);
