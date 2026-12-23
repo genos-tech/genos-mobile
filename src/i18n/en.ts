@@ -57,7 +57,7 @@ export const en = {
         },
         undo: "Undo",
         notUndone: "Not undone. It is still saved",
-        kept: "Kept on this iPhone until it is saved",
+        kept: "Kept on this iPhone",
         offline: "Offline. Kept on this iPhone until you’re back online",
         failed: "Not saved. Genos didn’t answer. Your text is still here",
         refused: "Not saved. Genos didn’t accept it. Your text is still here",

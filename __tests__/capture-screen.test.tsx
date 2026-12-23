@@ -167,7 +167,7 @@ test("offline: said before, kept, and never called saved", async () => {
     expect(Haptics.notificationAsync).not.toHaveBeenCalled();
     expect(capture.get().items).toHaveLength(1);
     await render(<GenosLine />);
-    expect(screen.getByText("Kept on this iPhone until it is saved")).toBeOnTheScreen();
+    expect(screen.getByText("Kept on this iPhone")).toBeOnTheScreen();
 });
 
 test("a task without a known project is not lost", async () => {

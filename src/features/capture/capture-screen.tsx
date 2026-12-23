@@ -188,7 +188,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
             />
             <View style={{ gap: 10, paddingTop: 10, paddingBottom: insets.bottom + spacing.xs }}>
                 <Slot capture={capture} state={state} problem={problem} />
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                         <CaptureChips
                             capture={capture}
