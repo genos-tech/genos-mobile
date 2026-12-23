@@ -6,8 +6,7 @@ const flat = (value: object, prefix = ""): [string, string][] =>
     );
 
 /** The words of a plural's branches, such as `one {Photo}`, are text, not placeholders. */
-const placeholders = (text: string) =>
-    (text.replace(/\b(one|other)\s*\{/g, "").match(/\{\w+/g) ?? []).sort();
+const placeholders = (text: string) => (text.match(/(?<!\b(?:one|other)\s*)\{\w+/g) ?? []).sort();
 
 test.each(Object.entries(CATALOGS))("%s has every string, with the same placeholders", (_, m) => {
     const english = Object.fromEntries(flat(CATALOGS.en));
