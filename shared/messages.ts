@@ -41,6 +41,31 @@ export function isMessage(value: unknown): value is Message {
 export const inMainTimeline = (message: Message): boolean =>
     !message.isThreadReply || message.alsoInChannel === true;
 
+/** A picture or file that was chosen on this device for a message. */
+export interface Attachment {
+    /** Its place on the device. */
+    id: string;
+    name: string;
+    mime: string;
+    /** In bytes. */
+    size: number;
+    /** In pixels. */
+    width?: number;
+    height?: number;
+    /** By its content: whether it can be drawn, and whether the system's viewer may show it. */
+    picture: boolean;
+    viewable: boolean;
+    /** Where the server has it, once it is there. */
+    url?: string;
+}
+
+/** Why a file will not be taken, however often it is sent. */
+export type SendProblem =
+    | { kind: "too-large"; limitMb: number | null }
+    /** It is no longer on the device. */
+    | { kind: "missing" }
+    | { kind: "refused" };
+
 /** A message written on this device that the server has not confirmed yet. */
 export interface Unsent {
     /** Sent with every attempt. The server keeps one message for one id, so a repeat is safe. */
@@ -52,6 +77,10 @@ export interface Unsent {
     createdAt: number;
     /** It will not be sent: refused, or its chat left the device. The text stays. */
     failed: boolean;
+    /** They go to the server first, one by one, and only then the message. */
+    attachments?: Attachment[];
+    /** Why it failed, if that was a file. */
+    problem?: SendProblem;
 }
 
 /** What just changed on the device, so an open screen reads only that again. */
@@ -92,8 +121,14 @@ export interface ChatStore {
     unsent(): Promise<Unsent[]>;
     /** The server has it: the message takes the place of the unsent one, in one step. */
     confirm(message: Message, correlationId: string): Promise<void>;
-    removeUnsent(correlationId: string): Promise<void>;
-    failUnsent(correlationId: string): Promise<void>;
+    /**
+     * The person does not want to send it after all. `always` is for a failed one: any other can be
+     * on its way as soon as its files are on the server, and then it stays.
+     */
+    removeUnsent(correlationId: string, always?: boolean): Promise<void>;
+    failUnsent(correlationId: string, problem?: SendProblem): Promise<void>;
+    /** One of its files is on the server. */
+    fileUploaded(correlationId: string, fileId: string, url: string): Promise<void>;
     /** A failed one waits to be sent again. */
     retryUnsent(correlationId: string): Promise<void>;
     /** One remembered value, such as when something was last fetched. */

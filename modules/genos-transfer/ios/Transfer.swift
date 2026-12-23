@@ -11,13 +11,17 @@ import FoundationNetworking
 /// Only Foundation is used, so `scripts/test-transfer.sh` can try it on Linux.
 final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum Problem: String {
-        case cancelled, network, tooLarge = "too-large", disk
+        case cancelled, network, tooLarge = "too-large", disk, missing
     }
 
     struct Answer {
         var status = 0
         var problem: Problem?
+        /// What the server said to an upload.
+        var body = Data()
     }
+    /// The answer to an upload is a few words. More than this is not from our server.
+    private static let mostSaid = 64 * 1024
 
     private let onProgress: (Double) -> Void
     private let onEnd: (Answer) -> Void
@@ -32,6 +36,8 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var most: Int64 = 0
     private var file: FileHandle?
     private var received: Int64 = 0
+    /// The form that is being sent, deleted at the end.
+    private var form: URL?
 
     init(onProgress: @escaping (Double) -> Void, onEnd: @escaping (Answer) -> Void) {
         self.onProgress = onProgress
@@ -58,10 +64,78 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         start { $0.dataTask(with: request) }
     }
 
+    /// Sends the file as the field `file` of a form. The form is put together next to the file, in
+    /// `form`, piece by piece.
+    func upload(_ request: URLRequest, from source: URL, name: String, mime: String, form: URL) {
+        self.form = form
+        let boundary = "genos-\(UUID().uuidString)"
+        do {
+            guard FileManager.default.fileExists(atPath: source.path) else {
+                return end(with: .missing)
+            }
+            try Transfer.write(
+                to: form, source: source, name: name, mime: mime, boundary: boundary)
+        } catch {
+            return end(with: .disk)
+        }
+        var request = request
+        request.httpMethod = "POST"
+        request.setValue(
+            "multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        start { $0.uploadTask(with: request, fromFile: form) }
+    }
+
+    private static func write(
+        to form: URL, source: URL, name: String, mime: String, boundary: String
+    ) throws {
+        // A name or a type cannot end its line or its quotes, and so not add a field of its own.
+        let safe = { (text: String) in
+            text.replacingOccurrences(of: "\\", with: "_")
+                .replacingOccurrences(of: "\"", with: "%22")
+                .components(separatedBy: .controlCharacters.union(.newlines)).joined()
+        }
+        try Data().write(to: form)
+        let output = try FileHandle(forWritingTo: form)
+        defer { try? output.close() }
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let head = """
+            --\(boundary)\r
+            Content-Disposition: form-data; name="file"; filename="\(safe(name))"\r
+            Content-Type: \(safe(mime))\r
+            \r
+
+            """
+        try output.write(contentsOf: Data(head.utf8))
+        while try autoreleasing({
+            guard let piece = try input.read(upToCount: 1024 * 1024), !piece.isEmpty else {
+                return false
+            }
+            try output.write(contentsOf: piece)
+            return true
+        }) {}
+        try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+    }
+
+    /// On Apple's systems each piece gives its memory back at once.
+    private static func autoreleasing(_ work: () throws -> Bool) throws -> Bool {
+        #if canImport(ObjectiveC)
+        return try autoreleasepool(invoking: work)
+        #else
+        return try work()
+        #endif
+    }
+
+    /// Without having started.
+    private func end(with problem: Problem) {
+        if let form { try? FileManager.default.removeItem(at: form) }
+        onEnd(Answer(problem: problem))
+    }
+
     private func start(_ task: (URLSession) -> URLSessionTask) {
         lock.lock()
         defer { lock.unlock() }
-        if cancelled { return onEnd(Answer(problem: .cancelled)) }
+        if cancelled { return end(with: .cancelled) }
         let session = URLSession(
             configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
         self.session = session
@@ -102,12 +176,13 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
         answer.status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if form != nil { return completionHandler(.allow) }
         guard (200...299).contains(answer.status) else { return completionHandler(.cancel) }
         if response.expectedContentLength > most {
             answer.problem = .tooLarge
             return completionHandler(.cancel)
         }
-        guard let destination else { return completionHandler(.allow) }
+        guard let destination else { return completionHandler(.cancel) }
         do {
             try Data().write(to: destination)
             file = try FileHandle(forWritingTo: destination)
@@ -119,6 +194,10 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if form != nil {
+            if answer.body.count + data.count <= Transfer.mostSaid { answer.body.append(data) }
+            return
+        }
         guard answer.problem == nil, let file else { return }
         received += Int64(data.count)
         do {
@@ -138,7 +217,7 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         _ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?
     ) {
         // An answer other than a file was cut off here, which is no problem of the connection.
-        let refused = answer.status != 0 && !(200...299).contains(answer.status)
+        let refused = form == nil && answer.status != 0 && !(200...299).contains(answer.status)
         if let error, answer.problem == nil, !refused {
             let code = (error as? URLError)?.code
             answer.problem = code == .cancelled ? .cancelled : .network
@@ -149,6 +228,17 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             answer.problem = answer.problem ?? .disk
         }
         if answer.problem != nil, let destination { try? FileManager.default.removeItem(at: destination) }
+        if let form { try? FileManager.default.removeItem(at: form) }
         onEnd(answer)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        if form != nil { report(totalBytesSent, of: totalBytesExpectedToSend) }
     }
 }

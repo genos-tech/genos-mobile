@@ -48,6 +48,10 @@ export class File extends Entry {
         fs.renameSync(this.path, to);
         this.path = to;
     }
+    moveSync(to: Entry) {
+        fs.renameSync(this.path, to.path);
+        this.path = to.path;
+    }
     copySync(to: Entry) {
         fs.copyFileSync(this.path, to.path);
     }

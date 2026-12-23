@@ -15,6 +15,8 @@ const SCREENS = [
     "/capture",
     "/chat/test-chat-2",
     "/chat/test-chat-2/thread/test-chat-2-2",
+    // With a picture and a file chosen for its next message.
+    "/chat/test-chat-3",
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */

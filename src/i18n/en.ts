@@ -138,6 +138,31 @@ export const en = {
         tooLarge: "Large file. Tap to load it",
         failed: "Couldn’t load it. Tap to try again",
         notOpened: { title: "Couldn’t open the file", body: "Try again in a moment." },
+        add: {
+            title: "Add to your message",
+            photos: "Photos",
+            camera: "Camera",
+            files: "Files",
+            remove: "Remove {name}",
+            tooLarge: {
+                title: "Too large to send",
+                body: "{names}\n\nUp to {limit} MB per file.",
+            },
+            tooMany: "Up to {count} files in one message",
+            notAdded: { title: "Couldn’t add it", body: "Try again, or choose another one." },
+            noCamera: {
+                title: "Genos can’t use the camera",
+                body: "You can allow it in Settings.",
+                settings: "Open Settings",
+            },
+        },
+        sending: "Sending, {percent}%",
+        waiting: "Not sent yet",
+        problem: {
+            tooLarge: "Not sent: a file is larger than {limit} MB",
+            tooLargePlain: "Not sent: a file is too large",
+            missing: "Not sent: a file is no longer on this iPhone",
+        },
     },
     ask: {
         open: "Ask Genos",

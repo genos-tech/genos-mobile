@@ -8,6 +8,8 @@ import { log } from "@/platform/log";
 import { share, view } from "@/platform/viewer";
 import { shownName } from "@shared/file-kind";
 import type { FileProblem, Files, FileState } from "@shared/files";
+import type { Attachment } from "@shared/messages";
+import type { Outgoing } from "@shared/outgoing";
 import { openable } from "@shared/safe-link";
 
 const never = () => () => {};
@@ -16,6 +18,20 @@ const NONE: FileState = { status: "none" };
 export function useFiles(): Files | null {
     const state = useDataState();
     return state.status === "ready" ? state.data.files : null;
+}
+
+export function useOutgoing(): Outgoing | null {
+    const state = useDataState();
+    return state.status === "ready" ? state.data.outgoing : null;
+}
+
+/** How much of a waiting message is on the server, from 0 to 100, or null while nothing is sent. */
+export function useSending(files: Attachment[]): number | null {
+    const outgoing = useOutgoing();
+    return useSyncExternalStore(outgoing?.subscribe ?? never, () => {
+        const done = outgoing?.progress(files) ?? null;
+        return done === null ? null : Math.floor(done * 100);
+    });
 }
 
 /** What a file of a message is doing. A picture (`wanted`) loads while it is on the screen. */
@@ -52,15 +68,17 @@ export const stopOpening = () => void (last += 1);
  */
 export function useOpenFile() {
     const files = useFiles();
+    const outgoing = useOutgoing();
     const t = useMessages();
     return useCallback(
         async (address: string, name: string) => {
             const mine = ++last;
-            if (!files?.source(address)) return openAddress(address);
-            const file = await files.load(address, name);
+            const waiting = outgoing?.here(address);
+            if (!waiting && !files?.source(address)) return openAddress(address);
+            const file = waiting ?? (await files!.load(address, name));
             if (mine !== last) return;
             if (!file) {
-                const state = files.state(address);
+                const state = files!.state(address);
                 if (state.status === "failed") {
                     AccessibilityInfo.announceForAccessibility(problemText(state.problem, t));
                 }
@@ -75,10 +93,10 @@ export function useOpenFile() {
                 Alert.alert(t.file.notOpened.title, t.file.notOpened.body);
             }
         },
-        [files, t]
+        [files, outgoing, t]
     );
 }
 
 /** Whether a tap on it does anything. */
-export const canOpen = (address: string, files: Files | null) =>
-    !!files?.source(address) || !!openable(address);
+export const canOpen = (address: string, files: Files | null, outgoing: Outgoing | null) =>
+    !!outgoing?.here(address) || !!files?.source(address) || !!openable(address);

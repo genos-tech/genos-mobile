@@ -21,11 +21,12 @@ import type { Person } from "@shared/mentions";
 import { peopleOf } from "@shared/people";
 import type { Files } from "@shared/files";
 import { createThread, type Thread } from "@shared/thread";
+import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
-import { deleteMessageFiles, openMessageFiles } from "./message-files";
+import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-files";
 
 export interface Data {
     store: ReturnType<typeof createStore>;
@@ -42,6 +43,8 @@ export interface Data {
     actions: Actions;
     /** The pictures and files of messages. */
     files: Files;
+    /** Those on their way to the server. */
+    outgoing: Outgoing;
     /** Who can be named in a chat, or null without an answer. */
     people: (channelId: string) => Promise<Person[] | null>;
     userId: string;
@@ -89,8 +92,16 @@ async function start(account: OpenAccount): Promise<Running> {
             files.clear();
         },
     };
+    const outgoing = openOutgoing(store, files, onError);
+    await outgoing.open();
+    store.onChange(({ kind }) => {
+        if (kind === "confirmed" || kind === "unsent") void outgoing.tidy();
+    });
     const { userId, teamId } = account;
     const rooms = new Set<Room | Thread>();
+    const stopFiles = async () => {
+        await Promise.all([files.stop(), outgoing.stop()]);
+    };
     const unreadIn = (chats: Chats, channelId: string) => {
         const chat = chats.get().chats.find((one) => one.id === channelId);
         return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
@@ -101,6 +112,8 @@ async function start(account: OpenAccount): Promise<Running> {
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { fillWithTestChats } = await import("./test-chats");
             await fillWithTestChats(store, userId);
+            const { chooseTestFiles } = await import("./test-files");
+            await chooseTestFiles(outgoing);
         }
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
@@ -135,8 +148,9 @@ async function start(account: OpenAccount): Promise<Running> {
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
             files,
+            outgoing,
             userId,
-            stop: () => files.stop(),
+            stop: () => stopFiles(),
         };
     }
 
@@ -179,6 +193,7 @@ async function start(account: OpenAccount): Promise<Running> {
         send: (name, payload) => live.request(name, payload),
         userId,
         newId: () => Crypto.randomUUID(),
+        upload: outgoing.upload,
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
@@ -202,7 +217,7 @@ async function start(account: OpenAccount): Promise<Running> {
         reads.stop();
         subscription.remove();
         live.stop();
-        return files.stop();
+        return stopFiles();
     };
     const room = (channelId: string) =>
         createRoom({
@@ -235,6 +250,7 @@ async function start(account: OpenAccount): Promise<Running> {
         actions,
         people,
         files,
+        outgoing,
         userId,
         stop,
     };

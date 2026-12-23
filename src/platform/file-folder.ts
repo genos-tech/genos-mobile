@@ -41,6 +41,8 @@ export const messageFiles: FileFolder = {
 
     remove: (key) => remove(place(key)),
 
+    copy: (from, to) => new File(from).copySync(new File(to)),
+
     clear: () => remove(root()),
 
     trim(most) {

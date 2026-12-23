@@ -13,9 +13,24 @@ public final class TransferModule: Module {
 
         AsyncFunction("download") {
             (id: String, url: URL, headers: [String: String], to: URL, most: Double, promise: Promise) in
-            var request = URLRequest(url: url)
-            headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+            let request = self.request(url, headers)
             self.transfer(id, promise).download(request, to: to, most: Int64(most))
+        }
+
+        AsyncFunction("upload") {
+            (id: String, url: URL, headers: [String: String], from: URL, form: URL,
+                name: String, mime: String, promise: Promise) in
+            let request = self.request(url, headers)
+            self.transfer(id, promise)
+                .upload(request, from: from, name: name, mime: mime, form: form)
+        }
+
+        // A folder whose files are in no backup of the device.
+        Function("keepOutOfBackup") { (folder: URL) in
+            var folder = folder
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
         }
 
         Function("cancel") { (id: String) in
@@ -29,6 +44,12 @@ public final class TransferModule: Module {
         OnDestroy {
             self.lock.withLock { Array(self.running.values) }.forEach { $0.cancel() }
         }
+    }
+
+    private func request(_ url: URL, _ headers: [String: String]) -> URLRequest {
+        var request = URLRequest(url: url)
+        headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+        return request
     }
 
     /// One that `cancel` can find from now on.
@@ -54,6 +75,7 @@ public final class TransferModule: Module {
             promise.resolve([
                 "status": answer.status,
                 "problem": answer.problem?.rawValue ?? "",
+                "body": String(decoding: answer.body, as: UTF8.self),
             ])
         }
     }

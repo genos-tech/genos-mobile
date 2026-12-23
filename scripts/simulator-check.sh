@@ -114,6 +114,11 @@ shoot picture-light light picture "${picture[@]}"
 shoot picture-dark dark picture "${picture[@]}"
 shoot picture-japanese light picture "${picture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot file-light light file -genosTestSession 1 -genosTestPath /open-file
+# The field with a picture and a file that were chosen.
+chosen=(-genosTestSession 1 -genosTestPath /chat/test-chat-3)
+shoot chosen-light light chat "${chosen[@]}"
+shoot chosen-dark dark chat "${chosen[@]}"
+shoot chosen-japanese light chat "${chosen[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 shoot thread-light light thread "${thread[@]}"

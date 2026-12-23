@@ -1,8 +1,9 @@
 // The two servers of `scripts/test-transfer.sh`: the app's own, and another one it sends us to.
 // The other one must never hear from us. At the end, /report tells what both saw.
+import { Buffer } from "node:buffer";
 import { createServer } from "node:http";
 
-const seen = { own: [], other: 0 };
+const seen = { own: [], other: 0, uploads: [] };
 const other = createServer((_, answer) => {
     seen.other += 1;
     answer.end("from the other server");
@@ -35,6 +36,16 @@ const other = createServer((_, answer) => {
                 answer.writeHead(200, { "Content-Length": "1000" });
                 answer.write("half");
                 return setTimeout(() => request.socket.destroy(), 50);
+            }
+            if (request.url.startsWith("/upload")) {
+                seen.uploads.push({
+                    type: request.headers["content-type"],
+                    size: Number(request.headers["content-length"]),
+                    body: Buffer.concat(chunks).toString("latin1").slice(0, 400),
+                    received: Buffer.concat(chunks).length,
+                });
+                answer.writeHead(request.url === "/upload" ? 201 : 413);
+                return answer.end('{"said":"yes"}');
             }
             if (request.url === "/slow") return;
             if (request.url === "/slow-end") {

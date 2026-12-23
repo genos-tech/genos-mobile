@@ -43,6 +43,7 @@ export interface FileFolder {
     /** Gives what was saved its name. */
     finish(key: string, fileName: string): string;
     remove(key: string): void;
+    copy(from: string, to: string): void;
     clear(): void;
     /** Removes the oldest until it holds no more than this. */
     trim(most: number): void;
@@ -250,6 +251,20 @@ export function createFiles(options: FilesOptions) {
             set(url, { status: "loading", done: null });
             next();
             return done;
+        },
+
+        /** One that this device just sent: it is here already. */
+        async keep(address: string, name: string, from: string) {
+            const url = sourceOf(address, base)?.url;
+            if (!url || stopped || jobs.has(url)) return;
+            const key = await keyOf(url);
+            if (stopped || folder.find(key)) return;
+            const part = folder.begin(key);
+            folder.copy(from, part);
+            const kind = fileKind(await folder.head(part, HEAD_BYTES), name);
+            if (stopped) return;
+            const uri = folder.finish(key, kind.fileName);
+            set(url, { status: "ready", file: { ...kind, uri } });
         },
 
         /** It moved out of sight. What did not start yet is left alone. */

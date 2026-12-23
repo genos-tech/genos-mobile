@@ -3,9 +3,10 @@
  * same way as real ones, only that they come from here instead of a server. In the bundle under the
  * same condition as `test-chats.ts`.
  */
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 
 import type { Downloader } from "@shared/files";
+import type { Outgoing } from "@shared/outgoing";
 
 const CONTENT: Record<string, string> = {
     // Two small screens on a table.
@@ -57,3 +58,18 @@ export const TEST_FILES = {
     token: async () => "test",
     download,
 };
+
+/** Chosen for the third chat, and not sent. */
+export async function chooseTestFiles(outgoing: Outgoing): Promise<void> {
+    const key = "test-chat-3";
+    if (outgoing.chosen(key).length) return;
+    const copy = (name: string) => {
+        const file = new File(Paths.cache, name);
+        file.writeSync(CONTENT[name]!, { encoding: "base64" });
+        return file.uri;
+    };
+    await outgoing.add(key, [
+        { uri: copy("test-chat-kiosks.png"), name: "kiosk-versions.png", mime: "image/png" },
+        { uri: copy("test-chat-hours.pdf"), name: "opening-hours.pdf", mime: "application/pdf" },
+    ]);
+}

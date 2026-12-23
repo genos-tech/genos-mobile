@@ -1,11 +1,13 @@
 /** The pictures and files of messages: where this build gets them, and where it keeps them. */
 import * as Crypto from "expo-crypto";
 
-import { session } from "@/features/session/session";
+import { api, session } from "@/features/session/session";
 import { messageFiles } from "@/platform/file-folder";
 import { servers } from "@/platform/servers";
-import { download } from "@/platform/transfer";
+import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
+import { download, upload } from "@/platform/transfer";
 import { createFiles, type Files } from "@shared/files";
+import { createOutgoing, type OutgoingOptions } from "@shared/outgoing";
 
 const keyOf = (url: string) =>
     Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, url, {
@@ -29,4 +31,31 @@ export async function openMessageFiles(onError: (error: unknown) => void): Promi
     return createFiles(options);
 }
 
-export const deleteMessageFiles = () => messageFiles.clear();
+export const openOutgoing = (
+    store: OutgoingOptions["store"],
+    files: Files,
+    onError: (error: unknown) => void
+) =>
+    createOutgoing({
+        base: servers.api,
+        token: (refused) => session.accessToken(refused),
+        upload,
+        folder: outgoingFiles,
+        store,
+        newId: () => Crypto.randomUUID(),
+        async limitMb() {
+            const plan = await api?.get<{ upload_max_mb?: unknown }>("/api/v2/agent/features/");
+            return typeof plan?.upload_max_mb === "number" ? plan.upload_max_mb : null;
+        },
+        // Shown from here when the message is there: it is not fetched again.
+        onUploaded: (url, uri, name) => void files.keep(url, name, uri).catch(onError),
+        onError,
+    });
+
+export function deleteMessageFiles(): void {
+    try {
+        messageFiles.clear();
+    } finally {
+        deleteOutgoingFiles();
+    }
+}

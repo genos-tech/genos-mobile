@@ -12,7 +12,7 @@ import { shownName, sizeIn } from "@shared/file-kind";
 import type { FileState } from "@shared/files";
 import { format } from "@shared/format";
 
-import { canOpen, problemText, useFile, useFiles, useOpenFile } from "./use-files";
+import { canOpen, problemText, useFile, useFiles, useOpenFile, useOutgoing } from "./use-files";
 
 type MediaBlock = Extract<Block, { kind: "media" }>;
 
@@ -35,16 +35,21 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
     const { url, name, media } = block;
     const still = useReducedMotion();
     const files = useFiles();
+    const outgoing = useOutgoing();
+    // Of a message that is not sent yet: it is on this device.
+    const waiting = outgoing?.here(url);
     const open = useOpenFile();
     // A moving one would start by itself.
-    const drawn = !!files?.source(url) && (media === "image" || (media === "gif" && !still));
-    const state = useFile(url, name, drawn);
+    const drawn =
+        (!!waiting || !!files?.source(url)) && (media === "image" || (media === "gif" && !still));
+    const loaded = useFile(url, name, drawn && !waiting);
+    const state: FileState = waiting ? { status: "ready", file: waiting } : loaded;
     // The address of one that the system could not draw after all.
     const [broken, setBroken] = useState<string | null>(null);
 
-    const onPress = canOpen(url, files) ? () => void open(url, name) : undefined;
-    const waiting = state.status === "none" || state.status === "loading";
-    if (drawn && broken !== url && (waiting || (state.status === "ready" && state.file.picture))) {
+    const onPress = canOpen(url, files, outgoing) ? () => void open(url, name) : undefined;
+    const loading = state.status === "none" || state.status === "loading";
+    if (drawn && broken !== url && (loading || (state.status === "ready" && state.file.picture))) {
         const file = state.status === "ready" ? state.file : null;
         const size = sizeIn(url) ?? file?.size;
         return (

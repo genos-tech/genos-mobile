@@ -127,6 +127,23 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
+    /** Does nothing when it was sent or deleted in the meantime. */
+    async function changeUnsent(id: string, failed: boolean, change: (unsent: Unsent) => Unsent) {
+        await db.transaction(async (tx) => {
+            const [row] = await tx.all<{ json: string }>(
+                "SELECT json FROM unsent WHERE correlation_id = ?",
+                [id]
+            );
+            if (!row) return;
+            await tx.run("UPDATE unsent SET failed = ?, json = ? WHERE correlation_id = ?", [
+                failed ? 1 : 0,
+                JSON.stringify(change(JSON.parse(row.json) as Unsent)),
+                id,
+            ]);
+        });
+        tell({ kind: "unsent" });
+    }
+
     return {
         onChange(listener) {
             listeners.add(listener);
@@ -362,19 +379,31 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
             tell({ kind: "confirmed", id: message.id, correlationId });
         },
 
-        async removeUnsent(correlationId) {
-            await db.run("DELETE FROM unsent WHERE correlation_id = ?", [correlationId]);
+        async removeUnsent(correlationId, always = true) {
+            await db.run(
+                `DELETE FROM unsent WHERE correlation_id = ? AND (? OR failed = 1 OR EXISTS (
+                    SELECT 1 FROM json_each(unsent.json, '$.attachments') AS file
+                    WHERE json_extract(file.value, '$.url') IS NULL))`,
+                [correlationId, always ? 1 : 0]
+            );
             tell({ kind: "unsent" });
         },
 
-        async failUnsent(correlationId) {
-            await db.run("UPDATE unsent SET failed = 1 WHERE correlation_id = ?", [correlationId]);
-            tell({ kind: "unsent" });
+        async failUnsent(correlationId, problem) {
+            await changeUnsent(correlationId, true, (unsent) => ({ ...unsent, problem }));
         },
 
         async retryUnsent(correlationId) {
-            await db.run("UPDATE unsent SET failed = 0 WHERE correlation_id = ?", [correlationId]);
-            tell({ kind: "unsent" });
+            await changeUnsent(correlationId, false, ({ problem: _, ...unsent }) => unsent);
+        },
+
+        async fileUploaded(correlationId, fileId, url) {
+            await changeUnsent(correlationId, false, (unsent) => ({
+                ...unsent,
+                attachments: unsent.attachments?.map((file) =>
+                    file.id === fileId ? { ...file, url } : file
+                ),
+            }));
         },
 
         async chats() {

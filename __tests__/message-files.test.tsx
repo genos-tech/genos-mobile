@@ -49,7 +49,7 @@ beforeEach(() => {
         folder: messageFiles,
         keyOf: async (url) => Buffer.from(url).toString("hex").padEnd(64, "0").slice(-64),
     });
-    const state = { status: "ready", data: { files } } as unknown as DataState;
+    const state = { status: "ready", data: { files, outgoing: null } } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
 });
 
@@ -159,10 +159,12 @@ test("what the system cannot show is handed on; when that fails too, it is said"
 
 test("a picture that did not load says why, and a tap tries again", async () => {
     answers["a.png"] = { status: 500 };
-    slow = new Promise((done) => setTimeout(done, 10));
+    let answer = () => {};
+    slow = new Promise<void>((done) => (answer = done));
     const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation();
     await render(row(media("image", "/media/a.png", "a.png")));
     expect(drawn("ActivityIndicator")).toHaveLength(1);
+    answer();
     await settle();
     await fireEvent.press(screen.getByText("Couldn’t load it. Tap to try again"));
     await settle();

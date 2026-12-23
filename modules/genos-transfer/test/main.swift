@@ -48,6 +48,54 @@ func download(
     return (answer, file, progress)
 }
 
+func upload(
+    _ path: String, _ name: String = "a.png", size: Int = 3_000_000, cancelAfter: Double? = nil
+) -> (Transfer.Answer, [Double], Bool) {
+    let source = folder.appendingPathComponent(UUID().uuidString)
+    if size > 0 { try? Data(repeating: 120, count: size).write(to: source) }
+    let form = folder.appendingPathComponent("form")
+    let done = DispatchSemaphore(value: 0)
+    var answer = Transfer.Answer()
+    var progress: [Double] = []
+    let transfer = Transfer(
+        onProgress: { progress.append($0) },
+        onEnd: {
+            answer = $0
+            done.signal()
+        })
+    transfer.upload(request(path), from: source, name: name, mime: "image/png", form: form)
+    if let cancelAfter {
+        Thread.sleep(forTimeInterval: cancelAfter)
+        transfer.cancel()
+    }
+    if done.wait(timeout: .now() + 15) == .timedOut { check("\(path) ends", false) }
+    return (answer, progress, FileManager.default.fileExists(atPath: form.path))
+}
+
+do {
+    let (answer, progress, left) = upload("/upload", "a\"\r\nX: y\\写真.png")
+    let said = String(decoding: answer.body, as: UTF8.self)
+    check("a file is sent", answer.status == 201 && said == "{\"said\":\"yes\"}", answer)
+    check("and its progress told", progress.allSatisfy { $0 > 0 && $0 <= 1 }, progress)
+    check("its form is deleted", !left)
+}
+do {
+    let (answer, _, _) = upload("/upload-refused")
+    check("a refusal has its words", answer.status == 413 && !answer.body.isEmpty, answer)
+}
+do {
+    let (answer, _, left) = upload("/redirect/307")
+    check("an upload goes nowhere else", answer.status == 307 && !left, answer)
+}
+do {
+    let (answer, _, left) = upload("/slow", cancelAfter: 0.3)
+    check("an upload is cancelled", answer.problem == .cancelled && !left, answer)
+}
+do {
+    let (answer, _, _) = upload("/upload", size: 0)
+    check("a file that is gone is told", answer.problem == .missing, answer)
+}
+
 for _ in 1...2 {
     let (answer, file, progress) = download("/file")
     check("a file is saved", answer.status == 200 && size(file) == 300_000, answer)
@@ -92,11 +140,30 @@ struct Report: Decodable {
         let authorization: String?
         let cookie: String?
     }
+    struct Upload: Decodable {
+        let type: String
+        let size: Int
+        let received: Int
+        let body: String
+    }
+    let uploads: [Upload]
     let own: [Seen]
     let other: Int
 }
 let report = try JSONDecoder().decode(
     Report.self, from: Data(contentsOf: URL(string: base + "/report")!))
+if let form = report.uploads.first {
+    let lines = form.body.components(separatedBy: "\r\n")
+    let boundary = form.type.components(separatedBy: "boundary=").last ?? "?"
+    check("the form is whole", form.received == form.size && form.size > 3_000_000, form)
+    check("the form starts right", lines[0] == "--" + boundary, form)
+    check(
+        "a name cannot add a line",
+        lines[1].hasPrefix("Content-Disposition: form-data; name=\"file\"; filename=\"a%22X: y_")
+            && lines[1].hasSuffix(".png\"") && lines[2] == "Content-Type: image/png"
+            && lines[3].isEmpty && lines[4].hasPrefix("xxx"), lines)
+}
+check("only what was meant arrived", report.uploads.count == 2, report.uploads.count)
 check("the other server heard nothing", report.other == 0, report.other)
 check("nothing was asked after a cancel", !report.own.contains { $0.url == "/never" }, report)
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
