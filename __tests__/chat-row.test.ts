@@ -84,6 +84,9 @@ test("pictures and files are named, with the words after them", () => {
     expect(row({ body: [image, paragraph(text("Look"))] }).text).toBe("Photo\nLook");
     const gif = { type: "image", props: { url: "https://example.com/a.gif?x=1" } };
     expect(row({ body: [gif] })).toMatchObject({ media: "gif", text: "GIF" });
+    // Indented under a line, in either order.
+    const nested = { ...paragraph(), children: [image, image] };
+    expect(row({ body: [nested], bodyText: "" }).text).toBe("2 photos");
     // Words first: they are the preview.
     expect(row({ body: [paragraph(text("Look")), image] })).toMatchObject({
         media: null,
@@ -115,7 +118,7 @@ test("a body that is not what it should be never breaks a row", () => {
 
 test("unread, as many as the server counts", () => {
     expect(row({}).unread).toBeNull();
-    expect(row({}, { unreadCount: 7, mentioned: true })).toMatchObject({
+    expect(row({}, { unreadCount: 7, mentionedAt: 3 })).toMatchObject({
         unread: "7",
         mentioned: true,
     });
@@ -144,6 +147,12 @@ test("times: today, yesterday, this week, before", () => {
     expect(short(2026, 4, 2, 12, 0)).toBe("2 May");
     expect(short(2025, 4, 2, 12, 0)).toBe("2 May 2025");
     expect(times.moment(new Date(2026, 5, 9, 9, 38).getTime(), now)).toBe("Yesterday 9:38");
+    const sent = Date.UTC(2026, 5, 10, 8, 0);
+    const words = { yesterday: "Yesterday" };
+    const there = createTimes("en-GB", false, words, "Asia/Tokyo").clock(sent);
+    const here = createTimes("en-GB", false, words, "Europe/London").clock(sent);
+    expect([there, here]).toEqual(["17:00", "9:00"]);
+    expect(createTimes("en-GB", false, words, "Not/AZone").clock(sent)).toMatch(/:00$/);
     const ja = createTimes("ja-JP", false, { yesterday: "昨日" });
     expect(ja.short(new Date(2026, 4, 2).getTime(), now)).toBe("5月2日");
 });

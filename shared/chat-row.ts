@@ -88,7 +88,7 @@ export function chatRow(chat: Chat, userId: string, words: RowWords): ChatRow {
             : chat.unreadCount > MOST_UNREAD
               ? `${MOST_UNREAD}+`
               : String(chat.unreadCount),
-        mentioned: chat.unreadCount > 0 && !!chat.mentioned,
+        mentioned: chat.unreadCount > 0 && chat.mentionedAt != null,
     };
 }
 
@@ -101,11 +101,8 @@ function lastLine(chat: Chat, words: RowWords): Pick<ChatRow, "text" | "media"> 
     if ((last.taskId != null && !last.isThreadReply) || systemNotice != null) {
         return { text: stored, media: null };
     }
-    const { media, lines } = previewOf(last.body, words.refs);
+    const { media, images, lines } = previewOf(last.body, words.refs);
     if (!media) return { text: lines.join("\n") || stored, media: null };
-    const count = (Array.isArray(last.body) ? last.body : []).filter(
-        (block: { type?: unknown } | null) => block?.type === "image"
-    ).length;
-    const label = media === "image" ? format(words.images, { count }) : words.media[media];
+    const label = media === "image" ? format(words.images, { count: images }) : words.media[media];
     return { text: [label, lines[0]].filter(Boolean).join("\n"), media };
 }

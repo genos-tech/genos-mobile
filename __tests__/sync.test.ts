@@ -494,6 +494,7 @@ describe("after being away", () => {
         const all = await setup();
         const { store, api, sync, log } = all;
         for (const channelId of ["c1", "c2", "c3"]) await sync.catchUp(channelId);
+        await store.setMark("sync.full_round", "1");
         const question = { answer: {} as Record<string, unknown> | Error, since: "" };
         const get = api.get;
         const failing = new Set<string>();
@@ -530,6 +531,16 @@ describe("after being away", () => {
         await sync.onConnected();
         // The next question starts a little before the last answer.
         expect(question.since).toBe("2026-01-01T23:59:55.000Z");
+    });
+
+    test("once a day every chat is asked, for history that only grew too old", async () => {
+        const { sync, question, tells, fetched, store } = await away();
+        question.answer = tells([]);
+        await store.setMark("sync.full_round", String(-24 * 60 * 60_000));
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c1", "c2", "c3"]);
+        await sync.onConnected();
+        expect(fetched()).toEqual([]);
     });
 
     test("one the server does not know, and one never fetched, are asked for", async () => {

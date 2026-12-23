@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -42,6 +42,9 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     );
 
     const ready = list?.status === "ready";
+    useEffect(() => {
+        if (ready) onReady?.();
+    }, [ready, onReady]);
     const chats = list?.chats ?? NO_CHATS;
     const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
     const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
@@ -57,7 +60,6 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
             data={shown}
             keyExtractor={keyOf}
             renderItem={renderItem}
-            onLayout={ready ? onReady : undefined}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{ flexGrow: 1 }}
