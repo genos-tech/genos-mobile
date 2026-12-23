@@ -33,13 +33,18 @@ shoot() {
     xcrun simctl install "$device" "$app"
     xcrun simctl ui "$device" appearance "$appearance"
     xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
-    # Signed in, the app must also have opened its encrypted database.
-    local seen="" store="" wanted=""
-    [ "$screen" = "sign-in" ] || wanted="encrypted"
+    # Signed in, the app must also have opened its encrypted database and exchanged messages
+    # with a web part.
+    local seen="" store="" part="" wanted="" wanted_part=""
+    if [ "$screen" != "sign-in" ]; then
+        wanted="encrypted"
+        wanted_part="ready"
+    fi
     for _ in $(seq 1 90); do
         seen="$(preference genosOpenedScreen)"
         store="$(preference genosStore)"
-        [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && break
+        part="$(preference genosWebPart)"
+        [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && [ "$part" = "$wanted_part" ] && break
         sleep 1
     done
     sleep 3 # let the launch screen fade
@@ -50,6 +55,10 @@ shoot() {
     fi
     if [ "$store" != "$wanted" ]; then
         echo "FAIL $name: the encrypted database did not open." >&2
+        return 1
+    fi
+    if [ "$part" != "$wanted_part" ]; then
+        echo "FAIL $name: the web part did not answer." >&2
         return 1
     fi
     # Read the whole list first: `grep -q` on a pipe can fail under `pipefail`.

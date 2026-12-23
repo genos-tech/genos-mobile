@@ -5,7 +5,10 @@ import { Settings } from "react-native";
  * preferences, which the job reads. Off unless the build sets `EXPO_PUBLIC_SIMULATOR_CHECK=1`,
  * which `app.config.ts` refuses for a release.
  */
-export function markCheck(key: "genosOpenedScreen" | "genosStore", value: string) {
+export function markCheck(
+    key: "genosOpenedScreen" | "genosStore" | "genosWebPart",
+    value: string
+) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
         Settings.set({ [key]: value });
     }
