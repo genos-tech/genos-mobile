@@ -30,6 +30,16 @@ module.exports = defineConfig([
     },
     { files: ["src/platform/log.ts"], rules: { "no-console": "off" } },
     {
+        files: ["src/**/*.{ts,tsx}"],
+        ignores: ["src/platform/http.ts"],
+        rules: {
+            "no-restricted-globals": [
+                "error",
+                { name: "fetch", message: "Use `api` of the session, or `send` of http.ts." },
+            ],
+        },
+    },
+    {
         files: ["shared/**/*.ts"],
         rules: {
             "no-restricted-imports": [

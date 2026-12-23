@@ -1,0 +1,194 @@
+/**
+ * The whole app with its own session, data layer and database code: when it may load something,
+ * how it asks the server, and what is left after a sign-out. The network and the socket are fakes.
+ */
+import {
+    act,
+    fireEvent,
+    renderHook,
+    renderRouter,
+    screen,
+    waitFor,
+} from "expo-router/testing-library";
+
+import { startData, useDataState } from "@/features/data/data";
+import { session } from "@/features/session/session";
+import type { Account } from "@shared/session";
+
+import { account, grant } from "./helpers/fake-session";
+import { files } from "./helpers/fake-sqlite";
+
+const API = "https://api.example.test";
+const TEAMS = "/api/v2/team/getMyTeams/";
+
+interface FakeSocket {
+    account: Account;
+    connect: () => void;
+    event: (name: string, payload: unknown) => void;
+    close: jest.Mock;
+}
+const mockSockets: FakeSocket[] = [];
+
+jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
+jest.mock("expo-crypto", () => ({
+    getRandomBytes: (length: number) => new Uint8Array(length),
+    randomUUID: () => "id",
+}));
+jest.mock("@/platform/servers", () => ({
+    servers: { api: "https://api.example.test", live: "https://live.example.test" },
+}));
+jest.mock("@/platform/socket", () => ({
+    connectSocket: (_base: string, who: Account) => {
+        const socket: Partial<FakeSocket> = { account: who, close: jest.fn() };
+        mockSockets.push(socket as FakeSocket);
+        return {
+            onConnect: (handler: () => void) => void (socket.connect = handler),
+            onClose: () => {},
+            onEvent: (handler: FakeSocket["event"]) => void (socket.event = handler),
+            request: async () => ({ ok: true }),
+            close: socket.close,
+        };
+    },
+}));
+jest.mock("@/platform/key-store", () => {
+    const { MemoryStore } = jest.requireActual("./helpers/fake-session");
+    return {
+        keyStore: new MemoryStore(),
+        installMark: { isFreshInstall: () => false, set: () => {} },
+    };
+});
+
+const TIME = "2026-12-01T10:00:00.000Z";
+const message = {
+    id: "m1",
+    channelId: "c1",
+    seq: 1,
+    isThreadReply: false,
+    sender: { userId: "ben", userName: "Ben" },
+    body: [{ type: "paragraph", content: [{ type: "text", text: "A private line", styles: {} }] }],
+    tsSent: TIME,
+    tsUpdated: TIME,
+    deletedAt: null,
+};
+const chat = {
+    id: "c1",
+    kind: 2,
+    title: "Private chat",
+    unreadCount: 1,
+    latestMessage: message,
+    tsCreated: TIME,
+};
+
+const answers: Record<string, unknown> = {
+    [TEAMS]: [
+        { teamId: "t1", teamName: "One" },
+        { teamId: "t2", teamName: "Two" },
+    ],
+    "/api/v3/channels/": { channels: [chat] },
+    "/api/v2/app/session/end/": { ended: true },
+};
+const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
+    status: 200,
+    text: async () => JSON.stringify(answers[new URL(url).pathname] ?? {}),
+    headers: new Headers(),
+}));
+/** What was asked for, without the calls that end a session. */
+const asked = () =>
+    mockFetch.mock.calls
+        .map(([url]) => url.replace(API, ""))
+        .filter((path) => !path.includes("/session/"));
+
+async function openAs(over: Partial<Account>) {
+    await renderRouter("./src/app", { initialUrl: "/" });
+    await act(async () => session.start({ ...grant, account: { ...account, ...over } }));
+}
+async function openChats() {
+    await openAs({});
+    await waitFor(() => expect(mockSockets).toHaveLength(1));
+    await act(async () => mockSockets[0]!.connect());
+    expect(await screen.findByText("Private chat")).toBeOnTheScreen();
+}
+
+const systemFetch = globalThis.fetch;
+beforeEach(() => {
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+    mockFetch.mockClear();
+    mockSockets.length = 0;
+});
+afterEach(async () => {
+    await act(async () => session.signOut());
+    globalThis.fetch = systemFetch;
+});
+
+test("nothing is loaded or opened before the person confirmed the account", async () => {
+    await openAs({ toConfirm: true });
+    await screen.findByRole("button", { name: "Open Genos" });
+    expect(asked()).toEqual([]);
+    expect(files.size).toBe(0);
+    expect(mockSockets).toHaveLength(0);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Open Genos" }));
+    await waitFor(() => expect(mockSockets).toHaveLength(1));
+    expect(files.size).toBe(1);
+});
+
+test("only the list of teams is loaded before the team is known, then that team's chats", async () => {
+    await openAs({ teamId: null });
+    await screen.findByText("Two");
+    expect(asked()).toEqual([TEAMS]);
+    expect(files.size).toBe(0);
+    expect(mockSockets).toHaveLength(0);
+
+    await fireEvent.press(screen.getByText("Two"));
+    await waitFor(() => expect(mockSockets).toHaveLength(1));
+    expect(mockSockets[0]!.account.teamId).toBe("t2");
+    await act(async () => mockSockets[0]!.connect());
+    expect(await screen.findByText("Private chat")).toBeOnTheScreen();
+    expect(asked()).toContain("/api/v3/channels/?team_id=t2");
+});
+
+test("every request goes out the session's way: no cookies, no redirects, a time limit", async () => {
+    await openChats();
+    expect(asked()).toContain("/api/v3/channels/?team_id=t1");
+    for (const [, init] of mockFetch.mock.calls) {
+        expect(init).toMatchObject({ credentials: "omit", redirect: "error" });
+        expect(init.signal).toBeInstanceOf(AbortSignal);
+    }
+});
+
+test("a sign-out stops the connection and leaves nothing on the device or in memory", async () => {
+    await openChats();
+    const old = (await startData(account))!;
+    const [socket] = mockSockets;
+    await act(async () => session.signOut());
+
+    expect(await screen.findByText("Sign in to Genos")).toBeOnTheScreen();
+    expect(socket!.close).toHaveBeenCalled();
+    expect(files.size).toBe(0);
+    const { result } = await renderHook(() => useDataState());
+    expect(result.current).toEqual({ status: "starting" });
+    // What still comes in reaches nobody.
+    mockFetch.mockClear();
+    socket!.event("message.created", { ...message, id: "m2", seq: 2 });
+    await old.sync!.catchUp("c1");
+    expect(asked()).toEqual([]);
+});
+
+test("the next person sees nothing of the one before", async () => {
+    await openChats();
+    const old = (await startData(account))!;
+    await act(async () => session.signOut());
+
+    answers["/api/v3/channels/"] = { channels: [{ ...chat, id: "c9", title: "Another's chat" }] };
+    await act(async () => session.start({ ...grant, account: { ...account, userId: "u2" } }));
+    await waitFor(() => expect(mockSockets).toHaveLength(2));
+    expect((await startData(account))!.chats.get().chats).toEqual([]);
+    expect(screen.queryByText("Private chat")).toBeNull();
+    // A list that is still asked for does not go out in the name of the new person.
+    mockFetch.mockClear();
+    await old.chats.refresh();
+    expect(asked()).toEqual([]);
+    await act(async () => mockSockets[1]!.connect());
+    expect(await screen.findByText("Another's chat")).toBeOnTheScreen();
+    expect(screen.queryByText("Private chat")).toBeNull();
+});
