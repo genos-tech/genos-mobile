@@ -4,7 +4,7 @@
  */
 import { View } from "react-native";
 
-import { markCheck } from "@/platform/simulator-check";
+import { markCheck, omitted } from "@/platform/simulator-check";
 import { WebPart } from "@/platform/web-part";
 
 const html = `<!doctype html><meta http-equiv="Content-Security-Policy"
@@ -16,7 +16,7 @@ window.ReactNativeWebView.postMessage('{"type":"need-token"}');
 </script>`;
 
 export function WebPartCheck() {
-    if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return null;
+    if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1" || omitted("web")) return null;
     return (
         <View
             accessibilityElementsHidden

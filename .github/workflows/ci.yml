@@ -81,7 +81,7 @@ jobs:
         if: github.event_name == 'push' || !github.event.pull_request.draft
         needs: [checks, ios-project]
         runs-on: macos-26
-        timeout-minutes: 45
+        timeout-minutes: 60
         env:
             # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
@@ -110,6 +110,13 @@ jobs:
                       -destination 'generic/platform=iOS Simulator' \
                       -derivedDataPath "$RUNNER_TEMP/build" \
                       CODE_SIGN_IDENTITY=- build
+            - name: Pack the app
+              run: tar -C "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator" -czf "$RUNNER_TEMP/app.tgz" GenosDev.app
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: simulator-app
+                  path: ${{ runner.temp }}/app.tgz
+                  retention-days: 3
             - name: Open the app and take screenshots
               run: |
                   scripts/simulator-check.sh \

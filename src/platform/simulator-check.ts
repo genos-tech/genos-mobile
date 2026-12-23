@@ -20,3 +20,7 @@ export function markCheck(
 export function markScreenOpened(screen: string) {
     if (Settings.get("genosExpectedScreen") === screen) markCheck("genosOpenedScreen", screen);
 }
+
+/** DIAGNOSIS: leaves out one part of the app, to see which one is at fault. */
+export const omitted = (part: "web" | "store" | "line") =>
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && Settings.get("genosTestOmit") === part;

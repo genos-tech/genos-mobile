@@ -8,6 +8,7 @@ import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
+import { omitted } from "@/platform/simulator-check";
 import { navigationTheme } from "@/theme/navigation";
 
 export { ErrorScreen as ErrorBoundary };
@@ -31,7 +32,7 @@ export default function RootLayout() {
         startSession().catch(setFailure);
     }, []);
     useEffect(() => {
-        if (account) void startData(account);
+        if (account && !omitted("store")) void startData(account);
     }, [account]);
     useEffect(() => {
         if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
