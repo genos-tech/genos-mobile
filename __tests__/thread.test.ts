@@ -372,7 +372,9 @@ test("a thread is read on its own, next to its chat", async () => {
         store: {
             mark: async (key) => marks.get(key) ?? null,
             setMark: async (key, value) => void marks.set(key, value),
+            unreadAfter: async () => null,
         },
+        userId: "me",
         send: async (_, payload) => {
             sent.push(payload);
             return { ok: true };

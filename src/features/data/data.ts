@@ -143,6 +143,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const reads = createReads({
         store,
+        userId,
         send: (name, payload) => live.request(name, payload) as Promise<{ ok?: boolean } | null>,
         onError,
     });
@@ -162,6 +163,7 @@ async function start(account: OpenAccount): Promise<Running> {
         send: (name, payload) => live.request(name, payload),
         userId,
         newId: () => Crypto.randomUUID(),
+        onSent: (message) => void reads.wrote(message),
         onError,
     });
 
