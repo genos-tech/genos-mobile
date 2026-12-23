@@ -5,6 +5,7 @@ import { useColorScheme } from "react-native";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
+import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { navigationTheme } from "@/theme/navigation";
@@ -25,6 +26,7 @@ export default function RootLayout() {
     const restoring = session.status === "restoring";
     const account = session.status === "signed-in" ? session.account : null;
 
+    useTestPath(account !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);

@@ -6,12 +6,14 @@
 import { router } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { markCheck } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+
+import genosMark from "../../../assets/genos-mark.png";
 
 export function GenosLine() {
     const t = useMessages();
@@ -58,8 +60,8 @@ export function GenosLine() {
                     opacity: pressed ? 0.6 : 1,
                 })}
             >
-                {/* PLACEHOLDER symbol until the app has the Genos mark as a picture. */}
-                <SymbolView name="sparkles" tintColor={colors.accentText} size={22} />
+                {/* The mark has its own colors and is never tinted. */}
+                <Image source={genosMark} style={{ width: 24, height: 23 }} />
             </Pressable>
         </View>
     );

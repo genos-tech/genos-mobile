@@ -3,7 +3,7 @@ import type { Messages } from "./types";
 export const ja: Messages = {
     tabs: {
         chats: "チャット",
-        inbox: "受信トレイ",
+        inbox: "受信箱",
         tasks: "タスク",
         notes: "ノート",
     },
