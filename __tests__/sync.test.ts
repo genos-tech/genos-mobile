@@ -71,6 +71,8 @@ async function setup() {
     };
     let ids = 0;
     const errors: unknown[] = [];
+    /** The chats that were reported as complete, and how much had been asked by then. */
+    const complete: [string, number][] = [];
     const sync = createSync({
         store,
         api,
@@ -78,7 +80,8 @@ async function setup() {
         userId: "me",
         newId: () => `id-${++ids}`,
         now: () => ids,
-        onSent: (sent) => log.push(`sent ${sent.id}`),
+        onOwn: (own) => log.push(`own ${own.id}`),
+        onCaughtUp: (channelId) => complete.push([channelId, log.length]),
         onError: (error) => errors.push(error),
     });
     syncs.push(sync);
@@ -108,6 +111,7 @@ async function setup() {
         link,
         answered,
         errors,
+        complete,
         write,
         shown,
         waiting,
@@ -176,14 +180,35 @@ test("moved messages, new reactions and history past the plan's limit are applie
 });
 
 /** A copy of chat c1 with one message, and one written here that has not gone out. */
-test("who writes hears of a message once the server has it, not before", async () => {
+test("one's own message is reported once the server has it, not before", async () => {
     const { sync, link, log, write } = await setup();
     link.up = false;
     await write("one");
     expect(log).toEqual(["send one"]);
     link.up = true;
     await sync.flush();
-    expect(log).toEqual(["send one", "send one", "sent m1"]);
+    expect(log).toEqual(["send one", "send one", "own m1"]);
+});
+
+test("also when only the live event tells of it, and not for others' messages", async () => {
+    const { sync, link, log, write } = await setup();
+    link.loseAnswer = true;
+    await write("one");
+    log.length = 0;
+    const event = (id: string, userId: string) => ({ ...message(id), sender: { userId } });
+    await sync.onEvent("message.created", { ...event("m1", "me"), correlation_id: "id-1" });
+    await sync.onEvent("message.created", event("m2", "ben"));
+    await sync.onEvent("message.updated", event("m1", "me"));
+    expect(log).toEqual(["own m1"]);
+});
+
+test("a chat is reported as complete after its main timeline and its threads", async () => {
+    const { sync, complete, refuse } = await setup();
+    await sync.catchUp("c1");
+    expect(complete).toEqual([["c1", 2]]);
+    refuse(500, () => ({}));
+    await sync.catchUp("c1");
+    expect(complete).toHaveLength(1);
 });
 
 async function withUnsent() {

@@ -12,6 +12,8 @@ import {
     waitFor,
 } from "expo-router/testing-library";
 
+import { AppState } from "react-native";
+
 import { startData, useDataState } from "@/features/data/data";
 import { session } from "@/features/session/session";
 import type { Account } from "@shared/session";
@@ -219,6 +221,15 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(await next.store.unsent()).toEqual([]);
     await act(async () => data.reads!.flush());
     expect(mockSent).toEqual([]);
+});
+
+test("what was read just before the app is left is kept", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    await openChats();
+    const data = (await startData(account))!;
+    data.reads!.seen(message);
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
+    expect(await data.store.mark("reads.last")).toBe('{"c1":"m1"}');
 });
 
 test("the next person sees nothing of the one before", async () => {

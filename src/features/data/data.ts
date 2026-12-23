@@ -163,7 +163,8 @@ async function start(account: OpenAccount): Promise<Running> {
         send: (name, payload) => live.request(name, payload),
         userId,
         newId: () => Crypto.randomUUID(),
-        onSent: (message) => void reads.wrote(message),
+        onOwn: (message) => void reads.wrote(message),
+        onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
     });
 
@@ -173,7 +174,11 @@ async function start(account: OpenAccount): Promise<Running> {
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
         if (state === "active") live.start();
-        else if (state === "background") live.stop();
+        else if (state === "background") {
+            // Kept on the device at least: the app may not wake up again.
+            void reads.flush();
+            live.stop();
+        }
     });
     const stop = () => {
         sync.stop();
