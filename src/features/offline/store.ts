@@ -128,18 +128,25 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
     /** Does nothing when it was sent or deleted in the meantime. */
-    async function changeUnsent(id: string, failed: boolean, change: (unsent: Unsent) => Unsent) {
+    async function changeUnsent(
+        id: string,
+        failed: boolean | null,
+        change: (unsent: Unsent) => Unsent
+    ) {
         await db.transaction(async (tx) => {
             const [row] = await tx.all<{ json: string }>(
                 "SELECT json FROM unsent WHERE correlation_id = ?",
                 [id]
             );
             if (!row) return;
-            await tx.run("UPDATE unsent SET failed = ?, json = ? WHERE correlation_id = ?", [
-                failed ? 1 : 0,
-                JSON.stringify(change(JSON.parse(row.json) as Unsent)),
-                id,
-            ]);
+            await tx.run(
+                "UPDATE unsent SET failed = COALESCE(?, failed), json = ? WHERE correlation_id = ?",
+                [
+                    failed === null ? null : Number(failed),
+                    JSON.stringify(change(JSON.parse(row.json) as Unsent)),
+                    id,
+                ]
+            );
         });
         tell({ kind: "unsent" });
     }
@@ -398,7 +405,8 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
         },
 
         async fileUploaded(correlationId, fileId, url) {
-            await changeUnsent(correlationId, false, (unsent) => ({
+            // It stays failed if it became that meanwhile, such as with its chat gone.
+            await changeUnsent(correlationId, null, (unsent) => ({
                 ...unsent,
                 attachments: unsent.attachments?.map((file) =>
                     file.id === fileId ? { ...file, url } : file

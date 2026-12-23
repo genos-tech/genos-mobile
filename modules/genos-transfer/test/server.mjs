@@ -10,6 +10,12 @@ const other = createServer((_, answer) => {
 }).listen(0, "127.0.0.1", () => {
     const elsewhere = `http://127.0.0.1:${other.address().port}/file`;
     const own = createServer((request, answer) => {
+        if (request.url === "/early") {
+            // Says no before it has read everything, and hangs up.
+            answer.writeHead(404, { Connection: "close" });
+            answer.end('{"error":"no"}');
+            return setTimeout(() => request.socket.destroy(), 100);
+        }
         const chunks = [];
         request.on("data", (chunk) => chunks.push(chunk));
         request.on("end", () => {

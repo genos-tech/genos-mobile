@@ -216,11 +216,14 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?
     ) {
-        // An answer other than a file was cut off here, which is no problem of the connection.
-        let refused = form == nil && answer.status != 0 && !(200...299).contains(answer.status)
-        if let error, answer.problem == nil, !refused {
-            let code = (error as? URLError)?.code
-            answer.problem = code == .cancelled ? .cancelled : .network
+        if error != nil, answer.problem == nil {
+            lock.lock()
+            let cancelled = self.cancelled
+            lock.unlock()
+            // A refusal is no problem of the connection: a download is cut off here then, and an
+            // upload by the server, which may not wait for all of it.
+            let refused = answer.status != 0 && !(200...299).contains(answer.status)
+            if cancelled { answer.problem = .cancelled } else if !refused { answer.problem = .network }
         }
         do {
             try file?.close()

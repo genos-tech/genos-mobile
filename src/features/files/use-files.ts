@@ -73,7 +73,7 @@ export function useOpenFile() {
     return useCallback(
         async (address: string, name: string) => {
             const mine = ++last;
-            const waiting = outgoing?.here(address);
+            const waiting = outgoing?.lend(address);
             if (!waiting && !files?.source(address)) return openAddress(address);
             const file = waiting ?? (await files!.load(address, name));
             if (mine !== last) return;

@@ -841,4 +841,23 @@ describe("photos and files", () => {
         await send();
         expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
     });
+
+    test("a photo that is still being made ready holds the message, also after coming back", async () => {
+        await setup([message(1)]);
+        const { unmount } = await show();
+        jest.mocked(picker.pickPhotos).mockResolvedValue([original("sign.png")]);
+        let ready = () => {};
+        jest.mocked(picker.prepare).mockImplementationOnce(
+            (one) => new Promise((done) => (ready = () => done(one)))
+        );
+        await add(0);
+        await unmount();
+        await show();
+        await fireEvent.changeText(field(), "Here");
+        expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        ready();
+        await settle();
+        expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    });
 });

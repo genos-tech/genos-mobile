@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Alert, Linking } from "react-native";
 
 import type { Data } from "@/features/data/data";
@@ -31,11 +31,11 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
     const t = useMessages();
     const { outgoing } = data;
     const files = useSyncExternalStore(outgoing.subscribe, () => outgoing.chosen(key));
-    const [arriving, setArriving] = useState(0);
+    const arriving = useSyncExternalStore(outgoing.subscribe, () => outgoing.coming(key));
 
     const addAll = async (originals: Original[]) => {
         if (!originals.length) return;
-        setArriving((now) => now + originals.length);
+        const oneDone = outgoing.expect(key, originals.length);
         const large: string[] = [];
         let [failed, tooMany, most] = [false, false, 0];
         // One after the other: a photo needs much memory while it is written anew.
@@ -54,7 +54,7 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
             // What was added has moved away.
             discard(original.uri);
             if (picked) discard(picked.uri);
-            setArriving((now) => now - 1);
+            oneDone();
         }
         const { tooLarge, tooMany: full, notAdded } = t.file.add;
         if (large.length) {

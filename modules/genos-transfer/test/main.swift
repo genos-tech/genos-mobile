@@ -84,6 +84,10 @@ do {
     check("a refusal has its words", answer.status == 413 && !answer.body.isEmpty, answer)
 }
 do {
+    let (answer, _, left) = upload("/early", size: 80_000_000)
+    check("a refusal half way is a refusal", answer.status == 404 && answer.problem == nil && !left, answer)
+}
+do {
     let (answer, _, left) = upload("/redirect/307")
     check("an upload goes nowhere else", answer.status == 307 && !left, answer)
 }

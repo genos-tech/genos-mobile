@@ -50,19 +50,21 @@ async function setup(db = nodeDatabase()) {
         answers: [] as [number, unknown][],
         hold: false,
         limit: 25 as number | null,
+        failing: "",
     };
     const held: (() => void)[] = [];
     const headers: Record<string, string>[] = [];
     const upload: Uploader = ({ url, name, headers: sent, onProgress }) => {
         log.push(`upload ${name}`);
         headers.push(sent);
-        expect(url).toBe(`${BASE}/api/v3/channels/c1/uploads/`);
+        expect(url).toMatch(/^https:\/\/api\.example\.test\/api\/v3\/channels\/c[12]\/uploads\/$/);
         let end = (_: { status: number; problem: string; body: string }) => {};
         const answer = new Promise<{ status: number; problem: string; body: string }>((done) => {
             end = done;
         });
         const go = () => {
-            if (!net.up) return end({ status: 0, problem: "network", body: "" });
+            if (!net.up || net.failing === name)
+                return end({ status: 0, problem: "network", body: "" });
             const [status, body] = net.answers.shift() ?? [
                 201,
                 { url: `${BASE}/media/chats/c1/${name}` },
@@ -283,6 +285,8 @@ test("the server's own limit ends it, and says how much; the text after it still
 test.each([
     [404, { error: "Not found" }, true],
     [403, { detail: "No" }, true],
+    // An archived chat.
+    [409, { error: "Archived" }, true],
     // Something between the app and the server.
     [404, "<html>", false],
     [302, "", false],
@@ -348,8 +352,7 @@ test("a file that is gone from the device ends its message, and says so", async 
     await sync.write({ ...write, attachments: chosen.files }, chosen.kept);
     await next(0);
     deleteOutgoingFiles();
-    await sync.flush();
-    await next(0);
+    await next(5_000);
     expect(await store.unsent()).toMatchObject([{ failed: true, problem: { kind: "missing" } }]);
 });
 
@@ -383,4 +386,65 @@ test("at sign-out nothing goes on, and what the pickers left is deleted too", as
     expect(log).toEqual(["upload one.png"]);
     expect(outgoingFiles.ids()).toEqual([]);
     expect(new Directory(Paths.cache, "ImagePicker").exists).toBe(false);
+});
+
+test("one that never gets through does not stop the files of other chats", async () => {
+    const { outgoing, write, net, log, sent, next } = await setup();
+    await outgoing.add("c1", [picked("huge.png")]);
+    await outgoing.add("c2", [picked("small.png")]);
+    net.failing = "huge.png";
+    await write("Huge");
+    await write("Small", "c2");
+    await next(0);
+    expect(sent.map(({ body_text: text }) => text)).toEqual(["Small"]);
+    expect(log).toEqual(["upload huge.png", "upload small.png", "send Small"]);
+});
+
+test("writing on does not send a failing file again and again; a new connection does", async () => {
+    const { outgoing, write, net, log, sync, next, sent } = await setup();
+    await outgoing.add("c1", [picked("one.png")]);
+    net.answers = [[502, ""]];
+    await write("Picture");
+    await write("Text", "c2");
+    await write("More", "c2");
+    const uploads = () => log.filter((line) => line === "upload one.png").length;
+    expect(uploads()).toBe(1);
+    void sync.onConnected();
+    await next(0);
+    expect(uploads()).toBe(2);
+    expect(sent.map(({ body_text: text }) => text)).toEqual(["Text", "More", "Picture"]);
+});
+
+test("a message that failed while its file was sent stays failed", async () => {
+    const { outgoing, write, net, held, store, next, sent } = await setup();
+    await outgoing.add("c1", [picked("one.png")]);
+    net.hold = true;
+    await write("Picture");
+    // The person was removed from the chat.
+    await store.forget("c1");
+    held[0]!();
+    await next(0);
+    expect(await store.unsent()).toMatchObject([{ failed: true }]);
+    expect(sent).toEqual([]);
+});
+
+test("the limit is asked again before a file is refused", async () => {
+    const { outgoing, net } = await setup();
+    net.limit = 1;
+    await outgoing.add("c1", [picked("small.png")]);
+    net.limit = 25;
+    const large = picked("large.bin", Buffer.alloc(1024 * 1024 + 1), "application/octet-stream");
+    expect(await outgoing.add("c1", [large])).toMatchObject({ tooLarge: [], limit: 25 });
+});
+
+test("one that was opened stays for the other app when its message is sent", async () => {
+    const { outgoing, write, net, held, next } = await setup();
+    await outgoing.add("c1", [picked("one.zip", "PK", "application/zip")]);
+    const [file] = outgoing.chosen("c1");
+    net.hold = true;
+    await write();
+    const lent = outgoing.lend(`outgoing:${file!.id}`);
+    held[0]!();
+    await next(0);
+    expect(new File(lent!.uri).exists).toBe(true);
 });

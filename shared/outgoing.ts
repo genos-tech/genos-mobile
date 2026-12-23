@@ -109,6 +109,10 @@ export function createOutgoing(options: OutgoingOptions) {
     const arriving = new Set<string>();
     /** What is known of each file here, for the screen. */
     const here = new Map<string, Attachment>();
+    /** Opened from a waiting message: another app may still read it, until the next start. */
+    const lent = new Set<string>();
+    /** How many are being made ready for a field. */
+    const coming = new Map<string, number>();
     const progress = new Map<string, number>();
     const transfers = new Map<string, Upload>();
     const listeners = new Set<() => void>();
@@ -129,6 +133,7 @@ export function createOutgoing(options: OutgoingOptions) {
         // First the fields: a file goes from there into a message, never back.
         const used = new Set([
             ...arriving,
+            ...lent,
             ...Object.values(chosen)
                 .flat()
                 .map(({ id }) => id),
@@ -145,8 +150,8 @@ export function createOutgoing(options: OutgoingOptions) {
         }
     }
 
-    async function askLimit(): Promise<number> {
-        known ??= await limitMb().catch(() => null);
+    async function askLimit(again = false): Promise<number> {
+        if (known === null || again) known = (await limitMb().catch(() => null)) ?? known;
         return Math.min(known ?? MOST_MB, MOST_MB);
     }
 
@@ -205,8 +210,19 @@ export function createOutgoing(options: OutgoingOptions) {
             return { problem: { kind: "too-large", limitMb: limit } };
         }
         // Without the API's own words, something in between may have answered.
-        const refused = [400, 403, 404].includes(status) && ("error" in said || "detail" in said);
+        const passes = status < 400 || status >= 500 || [401, 408, 429].includes(status);
+        const refused = !passes && ("error" in said || "detail" in said);
         return { problem: refused ? { kind: "refused" } : "server" };
+    }
+
+    /** The file of a waiting message, by the address its block has. */
+    function shown(address: string): OpenedFile | null {
+        const file = address.startsWith(HERE) ? here.get(address.slice(HERE.length)) : null;
+        const uri = file && folder.uri(file.id);
+        if (!uri) return null;
+        const { picture, viewable, width, height } = file;
+        const size = width && height ? { size: { width, height } } : {};
+        return { uri, fileName: file.name, picture, viewable, ...size };
     }
 
     return {
@@ -238,14 +254,28 @@ export function createOutgoing(options: OutgoingOptions) {
         chosen: (key: string): Attachment[] => chosen[key] ?? NOTHING,
 
         /** The largest file that is taken now, in MB. */
-        limit: askLimit,
+        limit: () => askLimit(),
+
+        /** How many more will come to this field: its message waits for them. */
+        coming: (key: string): number => coming.get(key) ?? 0,
+
+        /** Some are being made ready. To be called back for each one that is done, or was not. */
+        expect(key: string, count: number): () => void {
+            const change = (by: number) => {
+                coming.set(key, (coming.get(key) ?? 0) + by);
+                tell();
+            };
+            change(count);
+            return () => change(-1);
+        },
 
         /**
          * Adds files to what is chosen for a message, and says which are larger than the server
          * takes, or do not fit into one message.
          */
         async add(key: string, picked: Picked[]) {
-            const limit = await askLimit();
+            let limit = await askLimit();
+            let sure = false;
             const tooLarge: string[] = [];
             let tooMany = false;
             for (const { uri, name, mime, width, height } of picked) {
@@ -259,6 +289,11 @@ export function createOutgoing(options: OutgoingOptions) {
                 try {
                     folder.add(id, uri);
                     const size = folder.size(id);
+                    if (size > limit * MB && !sure) {
+                        // The plan may have changed since it was asked.
+                        limit = await askLimit(true);
+                        sure = true;
+                    }
                     if (size > limit * MB) {
                         tooLarge.push(name);
                         folder.remove(id);
@@ -310,14 +345,13 @@ export function createOutgoing(options: OutgoingOptions) {
             };
         },
 
-        /** The file of a waiting message, by the address its block has. */
-        here(address: string): OpenedFile | null {
-            const file = address.startsWith(HERE) ? here.get(address.slice(HERE.length)) : null;
-            const uri = file && folder.uri(file.id);
-            if (!uri) return null;
-            const { picture, viewable, width, height } = file;
-            const size = width && height ? { size: { width, height } } : {};
-            return { uri, fileName: file.name, picture, viewable, ...size };
+        here: shown,
+
+        /** The same to hand it on: then it stays, also when its message is sent meanwhile. */
+        lend(address: string): OpenedFile | null {
+            const file = shown(address);
+            if (file) lent.add(address.slice(HERE.length));
+            return file;
         },
 
         /** Where a chosen file is, for its small picture in the field. */

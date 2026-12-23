@@ -5,7 +5,8 @@
  * Every picture is written anew before it is used. So it carries nothing of what the camera noted
  * in it, above all not where it was taken.
  */
-import { File } from "expo-file-system";
+import { requireNativeModule } from "expo";
+import { Directory, File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
@@ -23,8 +24,11 @@ export interface Original {
 
 /** Enough to read a page, and the system can hold it in memory. */
 const LONGEST = 4096;
-/** Written anew as a picture without loss, because they can be see-through or have fine lines. */
-const EXACT = ["image/png", "image/webp"];
+/** These can be see-through. Every other picture becomes a JPEG. */
+const SAME: Record<string, [SaveFormat, string]> = {
+    "image/png": [SaveFormat.PNG, "png"],
+    "image/webp": [SaveFormat.WEBP, "webp"],
+};
 /** A GIF would stop moving, and has no place for a place. An SVG is a text. */
 const AS_IT_IS = ["image/gif", "image/svg+xml"];
 
@@ -58,20 +62,37 @@ export async function takePhoto(): Promise<Original[] | null> {
     return (assets ?? []).map(originalOf);
 }
 
+/**
+ * `File.pickFileAsync` of the library, without its last step: that one takes a document that is
+ * really a folder, such as some presentations, for a cancelled choice and drops the others too.
+ */
+const system = requireNativeModule<{
+    pickFileAsync(options: { multipleFiles: true }): Promise<{ uri: string }[]>;
+}>("FileSystem");
+
+const isFolder = (uri: string) => uri.endsWith("/");
+
 export async function pickFiles(): Promise<Original[]> {
-    const { result } = await File.pickFileAsync({ multipleFiles: true });
-    return (result ?? []).map((file) => ({
-        uri: file.uri,
-        name: file.name,
-        mime: file.type || "application/octet-stream",
-    }));
+    const picked = await system.pickFileAsync({ multipleFiles: true }).catch((error: unknown) => {
+        if ((error as { code?: string }).code === "ERR_FILE_PICKING_CANCELLED") return [];
+        throw error;
+    });
+    return picked.map(({ uri }) => {
+        if (isFolder(uri)) return { uri, name: new Directory(uri).name, mime: "" };
+        const file = new File(uri);
+        return { uri, name: file.name, mime: file.type || "application/octet-stream" };
+    });
 }
 
-/** Rejects for a picture the system cannot read: it is not sent with what may be in it. */
+/**
+ * Rejects for a picture the system cannot read: it is not sent with what may be in it. Also for a
+ * document that is a folder.
+ */
 export async function prepare(original: Original): Promise<Picked> {
     const { uri, name, mime, width, height } = original;
+    if (isFolder(uri)) throw new Error("a folder");
     if (!mime.startsWith("image/") || AS_IT_IS.includes(mime)) return original;
-    const exact = EXACT.includes(mime);
+    const [format, ending] = SAME[mime] ?? [SaveFormat.JPEG, "jpg"];
     const context = ImageManipulator.manipulate(uri);
     let image = await context.renderAsync();
     try {
@@ -81,16 +102,12 @@ export async function prepare(original: Original): Promise<Picked> {
             context.resize(across > down ? { width: LONGEST } : { height: LONGEST });
             image = await context.renderAsync();
         }
-        const saved = await image.saveAsync({
-            format: exact ? SaveFormat.PNG : SaveFormat.JPEG,
-            compress: exact ? 1 : 0.85,
-        });
+        const saved = await image.saveAsync({ format, compress: 0.85 });
         discard(uri);
-        const ending = exact ? "png" : "jpg";
         return {
             uri: saved.uri,
             name: `${name.replace(/\.[^.]*$/, "") || "photo"}.${ending}`,
-            mime: exact ? "image/png" : "image/jpeg",
+            mime: mime in SAME ? mime : "image/jpeg",
             width: saved.width || width,
             height: saved.height || height,
         };
@@ -102,6 +119,6 @@ export async function prepare(original: Original): Promise<Picked> {
 
 /** A copy of a picker that is not needed any more. */
 export function discard(uri: string): void {
-    const file = new File(uri);
-    if (file.exists) file.delete();
+    const copy = isFolder(uri) ? new Directory(uri) : new File(uri);
+    if (copy.exists) copy.delete();
 }

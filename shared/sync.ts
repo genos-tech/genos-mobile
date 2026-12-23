@@ -95,6 +95,8 @@ export function createSync(options: SyncOptions) {
     let pause = FIRST_PAUSE_MS;
     let uploading: Promise<void> | null = null;
     let uploadAgain = false;
+    /** Messages whose files wait for the next try. */
+    const resting = new Set<string>();
     let uploadRetry: number | undefined;
     let uploadPause = FIRST_PAUSE_MS;
     let round: Promise<void> | null = null;
@@ -227,7 +229,7 @@ export function createSync(options: SyncOptions) {
     }
 
     /** Sends the files of one message. True when all of them are on the server. */
-    async function uploadFiles(message: Unsent): Promise<boolean | "later" | "offline"> {
+    async function uploadFiles(message: Unsent): Promise<boolean | "later"> {
         for (const file of filesToSend(message)) {
             if (!upload || stopped) return false;
             const result = await upload(file, message.channelId);
@@ -238,46 +240,53 @@ export function createSync(options: SyncOptions) {
             const { problem } = result;
             // Its message was deleted, or this is a sign-out.
             if (problem === "cancelled") return false;
-            if (problem === "offline") return problem;
-            if (problem === "server") return "later";
+            if (problem === "offline" || problem === "server") return "later";
             await store.failUnsent(message.correlationId, problem);
             return false;
         }
         return true;
     }
 
-    /** One file at a time, so a large one does not hold back the messages of other chats. */
+    /**
+     * One file at a time, so a large one does not hold back the messages of other chats. One that
+     * did not get through rests until the next try, and those after it have their turn.
+     */
     async function uploadWaiting() {
-        const tried = new Set<string>();
         let late = false;
         for (;;) {
             uploadAgain = false;
             const next = (await store.unsent()).find(
-                (u) => !u.failed && !tried.has(u.correlationId) && filesToSend(u).length
+                (u) => !u.failed && !resting.has(u.correlationId) && filesToSend(u).length
             );
             if (!next || stopped) {
                 if (uploadAgain && !stopped) continue;
                 break;
             }
-            tried.add(next.correlationId);
             const done = await uploadFiles(next);
-            if (done === "offline") return uploadLater();
+            if (done !== true) resting.add(next.correlationId);
             if (done === "later") late = true;
             // The current pass may have gone past its chat already. Also after a refusal: it no
             // longer holds back what was written after it.
             else void (flushing ?? Promise.resolve()).then(flush);
         }
-        if (late) return uploadLater();
-        uploadPause = FIRST_PAUSE_MS;
+        if (late) uploadLater();
+        else if (uploadRetry === undefined) uploadPause = FIRST_PAUSE_MS;
     }
 
     function uploadLater() {
         if (uploadRetry !== undefined || stopped) return;
         uploadRetry = setTimeout(() => {
-            uploadRetry = undefined;
+            wakeUploads();
             startUploads();
         }, uploadPause);
         uploadPause = Math.min(uploadPause * 2, LONGEST_PAUSE_MS);
+    }
+
+    /** Those that rest are tried again with the next pass. */
+    function wakeUploads() {
+        clearTimeout(uploadRetry);
+        uploadRetry = undefined;
+        resting.clear();
     }
 
     function startUploads() {
@@ -381,11 +390,13 @@ export function createSync(options: SyncOptions) {
         /** The person wants a failed message sent after all. */
         async retry(correlationId: string) {
             await store.retryUnsent(correlationId);
+            resting.delete(correlationId);
             await flush();
         },
 
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
+            wakeUploads();
             await flush();
             await startRound();
         },
