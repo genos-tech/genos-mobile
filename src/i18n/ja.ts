@@ -17,6 +17,7 @@ export const ja: Messages = {
     back: "戻る",
     loading: "読み込み中",
     time: {
+        today: "今日",
         yesterday: "昨日",
     },
     chats: {
@@ -42,6 +43,13 @@ export const ja: Messages = {
             unread: "未読{count}件",
             mentioned: "あなたへのメンションがあります",
             refs: { note: "ノート", chat: "チャット", project: "プロジェクト" },
+            draft: "下書き",
+            notices: {
+                movedTask: "ルール「{rule}」がタスクを別のプロジェクトに移動しました。",
+                movedMilestone:
+                    "ルール「{rule}」がマイルストーンを別のプロジェクトに移動しました。",
+                closedTask: "タスク {task} は完了になりました。",
+            },
             images: "{count, plural, one {写真} other {写真#枚}}",
             media: {
                 image: "写真",
@@ -53,6 +61,35 @@ export const ja: Messages = {
                 diagram: "図",
             },
         },
+    },
+    chat: {
+        members: "{count, plural, one {メンバー#人} other {メンバー#人}}",
+        write: "メッセージを入力…",
+        writeShort: "メッセージ",
+        send: "送信",
+        new: "新着",
+        edited: "編集済み",
+        someone: "以前のメンバー",
+        offline: "オフライン。{time}までのメッセージ",
+        waiting: "接続を待っています",
+        notSent: "送信できませんでした。タップして再試行",
+        notSentTitle: "このメッセージは送信されていません",
+        copy: "コピー",
+        delete: "削除",
+        cancel: "キャンセル",
+        openTask: "タスク {id} を開く",
+        openLink: "{name} を開く",
+        emptyDirect: "{name}さんとのチャットの始まりです。",
+        emptyGroup: "「{name}」の始まりです。",
+        failed: {
+            title: "このチャットを読み込めませんでした",
+            body: "このまま入力できます。接続が戻ると送信されます。",
+        },
+        gone: {
+            title: "このチャットは表示できません",
+            body: "削除されたか、メンバーではなくなりました。",
+        },
+        olderFailed: "以前のメッセージを読み込めませんでした",
     },
     ask: {
         open: "Genosに質問",

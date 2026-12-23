@@ -3,8 +3,12 @@ import type { Chat, ChatListStore } from "@shared/chats";
 import {
     type ChatStore,
     type Delta,
+    inMainTimeline,
     isMessage,
+    isOlder,
     type Message,
+    type RoomStore,
+    type StoreChange,
     type Unsent,
 } from "@shared/messages";
 
@@ -28,6 +32,14 @@ const MIGRATIONS: string[][] = [
     [
         `CREATE TABLE chat (id TEXT PRIMARY KEY, json TEXT NOT NULL)`,
         `CREATE TABLE mark (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+    ],
+    [
+        `CREATE INDEX message_order ON message (channel_id, ts_sent, id)`,
+        `DROP INDEX message_channel`,
+        // From here on a chat's main timeline has no gap; at_end: there is nothing older either.
+        `CREATE TABLE floor (
+            channel_id TEXT PRIMARY KEY, ts_sent TEXT NOT NULL, id TEXT NOT NULL,
+            at_end INTEGER NOT NULL)`,
     ],
 ];
 
@@ -69,12 +81,48 @@ async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>)
     ]);
 }
 
-export function createStore(db: Database): ChatStore &
-    ChatListStore & {
-        draft(key: string): Promise<string>;
-        setDraft(key: string, text: string): Promise<void>;
-    } {
+/** Rows of the main timeline that are shown. */
+const SHOWN = `(message.thread = 0 OR json_extract(message.json, '$.alsoInChannel') = 1)
+    AND json_extract(message.json, '$.deletedAt') IS NULL`;
+
+async function setFloor(tx: Tx, channelId: string, oldest: Message | null, end: boolean) {
+    await tx.run(
+        `INSERT INTO floor (channel_id, ts_sent, id, at_end) VALUES (?, ?, ?, ?)
+         ON CONFLICT (channel_id) DO UPDATE SET
+            ts_sent = excluded.ts_sent, id = excluded.id, at_end = excluded.at_end`,
+        [channelId, oldest?.tsSent ?? "", oldest?.id ?? "", end ? 1 : 0]
+    );
+}
+
+/** The oldest message of the part without a gap. The floor's own message can be gone. */
+async function oldestKept(tx: Pick<Tx, "all">, channelId: string) {
+    const [floor] = await tx.all<{ ts_sent: string; id: string; at_end: number }>(
+        "SELECT ts_sent, id, at_end FROM floor WHERE channel_id = ?",
+        [channelId]
+    );
+    const [row] = await tx.all<{ id: string }>(
+        `SELECT id FROM message WHERE channel_id = ?
+            AND (thread = 0 OR json_extract(json, '$.alsoInChannel') = 1)
+            AND (ts_sent, id) >= (?, ?)
+         ORDER BY ts_sent, id LIMIT 1`,
+        [channelId, floor?.ts_sent ?? "", floor?.id ?? ""]
+    );
+    return { id: row?.id ?? null, end: floor?.at_end === 1 };
+}
+
+const oldestOf = (messages: Message[]): Message | null =>
+    messages.reduce<Message | null>((a, b) => (a && isOlder(a, b) ? a : b), null);
+
+export function createStore(db: Database): ChatStore & ChatListStore & RoomStore {
+    const listeners = new Set<(change: StoreChange) => void>();
+    const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
+
     return {
+        onChange(listener) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+
         async channels() {
             const rows = await db.all<{ channel_id: string }>(
                 `SELECT channel_id FROM cursor UNION SELECT channel_id FROM message
@@ -93,7 +141,15 @@ export function createStore(db: Database): ChatStore &
 
         async applyDelta(channelId, timeline, delta: Delta) {
             const thread = timeline === "threads" ? 1 : 0;
+            const messages = (delta.data.messages ?? []).filter(isMessage);
+            const changed = messages.map((message) => message.id);
+            let whole = !!delta.force_full_reload;
             await db.transaction(async (tx) => {
+                const [known] = await tx.all(
+                    "SELECT 1 FROM cursor WHERE channel_id = ? AND timeline = ?",
+                    [channelId, timeline]
+                );
+                whole ||= !known;
                 // Too long away, or too much changed: the answer replaces the copy.
                 if (delta.force_full_reload) {
                     await tx.run("DELETE FROM message WHERE channel_id = ? AND thread = ?", [
@@ -101,11 +157,15 @@ export function createStore(db: Database): ChatStore &
                         thread,
                     ]);
                 }
-                for (const message of delta.data.messages ?? []) {
-                    if (isMessage(message)) await upsert(tx, message);
+                for (const message of messages) await upsert(tx, message);
+                if (whole && timeline === "main") {
+                    // The newest part only when the server says so, else all there is.
+                    const all = !delta.force_full_reload || !messages.length;
+                    await setFloor(tx, channelId, oldestOf(messages), all);
                 }
                 for (const id of delta.data.deletes ?? []) {
                     if (typeof id === "string") {
+                        changed.push(id);
                         await tx.run("DELETE FROM message WHERE id = ?", [id]);
                     }
                 }
@@ -115,6 +175,7 @@ export function createStore(db: Database): ChatStore &
                         unknown
                     >;
                     if (typeof id === "string" && Array.isArray(reactions)) {
+                        changed.push(id);
                         await patchMessage(tx, id, { reactions });
                     }
                 }
@@ -127,6 +188,7 @@ export function createStore(db: Database): ChatStore &
                     );
                     for (const row of rows) {
                         if (Date.parse(row.ts_sent) < cutoff) {
+                            changed.push(row.id);
                             await tx.run("DELETE FROM message WHERE id = ?", [row.id]);
                         }
                     }
@@ -137,9 +199,52 @@ export function createStore(db: Database): ChatStore &
                     [channelId, timeline, delta.server_time]
                 );
             });
+            if (whole) tell({ kind: "chat", channelId });
+            else if (changed.length) tell({ kind: "messages", ids: changed });
         },
 
-        save: (message) => db.transaction((tx) => upsert(tx, message)),
+        async save(message) {
+            await db.transaction((tx) => upsert(tx, message));
+            tell({ kind: "messages", ids: [message.id] });
+        },
+
+        async page(channelId, before, limit) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT message.json FROM message LEFT JOIN floor USING (channel_id)
+                 WHERE channel_id = ? AND ${SHOWN}
+                    AND (message.ts_sent, message.id)
+                        >= (ifnull(floor.ts_sent, ''), ifnull(floor.id, ''))
+                    AND (? IS NULL OR (message.ts_sent, message.id) < (?, ?))
+                 ORDER BY message.ts_sent DESC, message.id DESC LIMIT ?`,
+                [channelId, before ? 1 : null, before?.tsSent ?? "", before?.id ?? "", limit]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message);
+        },
+
+        async byIds(ids) {
+            const rows = await db.all<{ json: string }>(
+                "SELECT json FROM message WHERE id IN (SELECT value FROM json_each(?))",
+                [JSON.stringify(ids)]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message);
+        },
+
+        oldest: (channelId) => oldestKept(db, channelId),
+
+        async addOlder(channelId, before, messages, end) {
+            let fits = false;
+            await db.transaction(async (tx) => {
+                // Not when the copy was replaced meanwhile: this would leave a gap after it.
+                fits = (await oldestKept(tx, channelId)).id === before;
+                if (!fits) return;
+                const older = messages.filter(inMainTimeline);
+                for (const message of older) await upsert(tx, message);
+                const oldest = oldestOf(older);
+                if (oldest) await setFloor(tx, channelId, oldest, end);
+                else await tx.run("UPDATE floor SET at_end = 1 WHERE channel_id = ?", [channelId]);
+            });
+            return fits;
+        },
 
         async messages(channelId) {
             const rows = await db.all<{ json: string }>(
@@ -153,17 +258,23 @@ export function createStore(db: Database): ChatStore &
             await db.transaction(async (tx) => {
                 for (const id of ids) await tx.run("DELETE FROM message WHERE id = ?", [id]);
             });
+            tell({ kind: "messages", ids });
         },
 
-        patch: (id, fields) => db.transaction((tx) => patchMessage(tx, id, fields)),
+        async patch(id, fields) {
+            await db.transaction((tx) => patchMessage(tx, id, fields));
+            tell({ kind: "messages", ids: [id] });
+        },
 
         async forget(channelId) {
             await db.transaction(async (tx) => {
-                for (const table of ["message", "cursor"]) {
+                for (const table of ["message", "cursor", "floor"]) {
                     await tx.run(`DELETE FROM ${table} WHERE channel_id = ?`, [channelId]);
                 }
                 await tx.run("UPDATE unsent SET failed = 1 WHERE channel_id = ?", [channelId]);
             });
+            tell({ kind: "forgotten", channelId });
+            tell({ kind: "unsent" });
         },
 
         async addUnsent(unsent) {
@@ -172,6 +283,7 @@ export function createStore(db: Database): ChatStore &
                  VALUES (?, ?, ?, 0, ?)`,
                 [unsent.correlationId, unsent.channelId, unsent.createdAt, JSON.stringify(unsent)]
             );
+            tell({ kind: "unsent" });
         },
 
         async unsent() {
@@ -184,12 +296,27 @@ export function createStore(db: Database): ChatStore &
             }));
         },
 
+        async confirm(message, correlationId) {
+            await db.transaction(async (tx) => {
+                await upsert(tx, message);
+                await tx.run("DELETE FROM unsent WHERE correlation_id = ?", [correlationId]);
+            });
+            tell({ kind: "confirmed", id: message.id, correlationId });
+        },
+
         async removeUnsent(correlationId) {
             await db.run("DELETE FROM unsent WHERE correlation_id = ?", [correlationId]);
+            tell({ kind: "unsent" });
         },
 
         async failUnsent(correlationId) {
             await db.run("UPDATE unsent SET failed = 1 WHERE correlation_id = ?", [correlationId]);
+            tell({ kind: "unsent" });
+        },
+
+        async retryUnsent(correlationId) {
+            await db.run("UPDATE unsent SET failed = 0 WHERE correlation_id = ?", [correlationId]);
+            tell({ kind: "unsent" });
         },
 
         async chats() {
@@ -246,11 +373,11 @@ export function createStore(db: Database): ChatStore &
             );
         },
 
-        async draft(key) {
-            const [row] = await db.all<{ text: string }>("SELECT text FROM draft WHERE key = ?", [
-                key,
-            ]);
-            return row?.text ?? "";
+        async drafts() {
+            const rows = await db.all<{ key: string; text: string }>(
+                "SELECT key, text FROM draft"
+            );
+            return Object.fromEntries(rows.map((r) => [r.key, r.text]));
         },
 
         async setDraft(key, text) {

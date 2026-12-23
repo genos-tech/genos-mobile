@@ -52,6 +52,23 @@ export interface Unsent {
     failed: boolean;
 }
 
+/** What just changed on the device, so an open screen reads only that again. */
+export type StoreChange =
+    | { kind: "messages"; ids: string[] }
+    /** Any message of the chat may have changed. */
+    | { kind: "chat"; channelId: string }
+    /** The chat's copy is gone, because the person is no longer in it. */
+    | { kind: "forgotten"; channelId: string }
+    | { kind: "unsent" }
+    /** An unsent message became this one. */
+    | { kind: "confirmed"; id: string; correlationId: string };
+
+/** The order of a timeline. Two messages can have the same time. */
+export const isOlder = (
+    a: Pick<Message, "tsSent" | "id">,
+    b: Pick<Message, "tsSent" | "id">
+): boolean => a.tsSent < b.tsSent || (a.tsSent === b.tsSent && a.id < b.id);
+
 /** Where messages are kept on the device. */
 export interface ChatStore {
     channels(): Promise<string[]>;
@@ -69,9 +86,36 @@ export interface ChatStore {
     forget(channelId: string): Promise<void>;
     addUnsent(unsent: Unsent): Promise<void>;
     unsent(): Promise<Unsent[]>;
+    /** The server has it: the message takes the place of the unsent one, in one step. */
+    confirm(message: Message, correlationId: string): Promise<void>;
     removeUnsent(correlationId: string): Promise<void>;
     failUnsent(correlationId: string): Promise<void>;
+    /** A failed one waits to be sent again. */
+    retryUnsent(correlationId: string): Promise<void>;
     /** One remembered value, such as when something was last fetched. */
     mark(key: string): Promise<string | null>;
     setMark(key: string, value: string): Promise<void>;
+}
+
+/** What an open chat reads. */
+export interface RoomStore {
+    cursor(channelId: string, timeline: Timeline): Promise<string | null>;
+    /**
+     * The main timeline without deleted messages, newest first, before a message or from the end.
+     * Only the part that is known to have no gap: a reply also sent to the chat can be on the
+     * device although the messages around it are not.
+     */
+    page(channelId: string, before: Message | null, limit: number): Promise<Message[]>;
+    byIds(ids: string[]): Promise<Message[]>;
+    /** The message before which the server has to be asked. `end`: there is nothing older. */
+    oldest(channelId: string): Promise<{ id: string | null; end: boolean }>;
+    /** An answer about what comes before that message. False when it no longer fits the copy. */
+    addOlder(
+        channelId: string,
+        before: string,
+        messages: Message[],
+        end: boolean
+    ): Promise<boolean>;
+    unsent(): Promise<Unsent[]>;
+    onChange(listener: (change: StoreChange) => void): () => void;
 }

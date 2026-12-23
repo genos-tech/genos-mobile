@@ -17,6 +17,8 @@ import { createApi } from "@shared/api";
 import { type Chats, createChats } from "@shared/chats";
 import { LiveConnection } from "@shared/live";
 import type { Account } from "@shared/session";
+import { createReads, type Reads } from "@shared/reads";
+import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
 export interface Data {
@@ -24,6 +26,11 @@ export interface Data {
     chats: Chats;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
+    reads: Reads | null;
+    /** The chat, not opened yet. */
+    room: (channelId: string) => Room;
+    /** Open on a screen, so they hear of a new connection. */
+    rooms: Set<Room>;
 }
 
 type Running = Data & { stop: () => void };
@@ -60,6 +67,9 @@ async function start(account: Account): Promise<Running> {
     const { api: apiBase, live: liveBase } = servers;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const { userId, teamId } = account;
+    const rooms = new Set<Room>();
+    const unreadIn = (chats: Chats, channelId: string) =>
+        chats.get().chats.find((chat) => chat.id === channelId)?.unreadCount ?? 0;
     if (!apiBase || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -68,7 +78,17 @@ async function start(account: Account): Promise<Running> {
         }
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
-        return { store, chats, sync: null, stop: () => {} };
+        const room = (channelId: string) =>
+            createRoom({
+                channelId,
+                store,
+                api: null,
+                catchUp: async () => true,
+                userId,
+                unread: unreadIn(chats, channelId),
+                onError,
+            });
+        return { store, chats, sync: null, reads: null, room, rooms, stop: () => {} };
     }
 
     const api = createApi({
@@ -82,6 +102,7 @@ async function start(account: Account): Promise<Running> {
         onConnected: () => {
             void chats.onConnected();
             void sync.onConnected().catch(onError);
+            rooms.forEach((room) => void room.onConnected());
         },
         onDropped: () => chats.onDropped(),
         onOffline: () => chats.onOffline(),
@@ -91,9 +112,15 @@ async function start(account: Account): Promise<Running> {
             chats.onEvent(name, payload);
         },
     });
+    const reads = createReads({
+        store,
+        send: (name, payload) => live.request(name, payload) as Promise<{ ok?: boolean } | null>,
+        onError,
+    });
     const chats = createChats({
         store,
         api,
+        sendReads: () => reads.flush(),
         userId,
         teamId,
         subscribe: (channelId) =>
@@ -109,6 +136,7 @@ async function start(account: Account): Promise<Running> {
         onError,
     });
 
+    await reads.open();
     await chats.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
@@ -119,10 +147,21 @@ async function start(account: Account): Promise<Running> {
     const stop = () => {
         sync.stop();
         chats.stop();
+        reads.stop();
         subscription.remove();
         live.stop();
     };
-    return { store, chats, sync, stop };
+    const room = (channelId: string) =>
+        createRoom({
+            channelId,
+            store,
+            api,
+            catchUp: sync.catchUp,
+            userId,
+            unread: unreadIn(chats, channelId),
+            onError,
+        });
+    return { store, chats, sync, reads, room, rooms, stop };
 }
 
 export function startData(account: Account): Promise<Data | null> {

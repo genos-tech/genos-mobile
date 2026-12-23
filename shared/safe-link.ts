@@ -9,7 +9,6 @@ import { type AppLink, parseLink } from "./links";
 export function openable(href: string): { app: AppLink } | { url: string } | null {
     const url = href.trim();
     // Control characters are dropped by whoever opens it, so what was checked would not be opened.
-    // eslint-disable-next-line no-control-regex
     if (!url || /[\u0000-\u0020\u007f\\]/.test(url)) return null;
     const app = /^https:/i.test(url) ? parseLink(url) : null;
     if (app) return { app };

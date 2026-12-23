@@ -2,6 +2,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
@@ -55,21 +56,32 @@ export default function RootLayout() {
     } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
-            <Stack>
-                <Stack.Protected guard={signedIn}>
-                    {/* The title is what the back button of a screen over the tabs says. */}
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t.back }} />
-                    <Stack.Screen
-                        name="ask"
-                        options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
-                    />
-                    <Stack.Screen name="capture" options={{ ...sheet, title: t.capture.title }} />
-                    <Stack.Screen name="account" options={{ ...sheet, title: t.account.open }} />
-                </Stack.Protected>
-                <Stack.Protected guard={!signedIn}>
-                    <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-                </Stack.Protected>
-            </Stack>
+            <KeyboardProvider>
+                <Stack>
+                    <Stack.Protected guard={signedIn}>
+                        {/* The title is what the back button of a screen over the tabs says. */}
+                        <Stack.Screen
+                            name="(tabs)"
+                            options={{ headerShown: false, title: t.back }}
+                        />
+                        <Stack.Screen
+                            name="ask"
+                            options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
+                        />
+                        <Stack.Screen
+                            name="capture"
+                            options={{ ...sheet, title: t.capture.title }}
+                        />
+                        <Stack.Screen
+                            name="account"
+                            options={{ ...sheet, title: t.account.open }}
+                        />
+                    </Stack.Protected>
+                    <Stack.Protected guard={!signedIn}>
+                        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+                    </Stack.Protected>
+                </Stack>
+            </KeyboardProvider>
         </ThemeProvider>
     );
 }

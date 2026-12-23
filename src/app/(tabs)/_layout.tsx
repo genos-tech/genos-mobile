@@ -1,3 +1,4 @@
+import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 
 import { useUnreadChats } from "@/features/chats/use-chats";
@@ -11,13 +12,16 @@ import { colors } from "@/theme";
 export default function TabsLayout() {
     const t = useMessages();
     const unread = useUnreadChats();
+    // The bottom of a chat belongs to its message field.
+    const inChat = useSegments().some((segment) => segment === "chat");
     return (
         <NativeTabs
             tintColor={colors.selectedTab}
             badgeBackgroundColor={colors.accent}
+            hidden={inChat}
             minimizeBehavior="onScrollDown"
         >
-            {hasTabBarAccessory ? (
+            {hasTabBarAccessory && !inChat ? (
                 <NativeTabs.BottomAccessory>
                     <GenosLine />
                 </NativeTabs.BottomAccessory>

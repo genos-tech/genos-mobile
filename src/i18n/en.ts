@@ -16,6 +16,7 @@ export const en = {
     back: "Back",
     loading: "Loading",
     time: {
+        today: "Today",
         yesterday: "Yesterday",
     },
     chats: {
@@ -41,6 +42,12 @@ export const en = {
             unread: "{count} unread",
             mentioned: "Mentions you",
             refs: { note: "note", chat: "chat", project: "project" },
+            draft: "Draft",
+            notices: {
+                movedTask: "Rule “{rule}” moved a task to another project.",
+                movedMilestone: "Rule “{rule}” moved a milestone to another project.",
+                closedTask: "Task {task} is now closed.",
+            },
             images: "{count, plural, one {Photo} other {# photos}}",
             media: {
                 image: "Photo",
@@ -52,6 +59,35 @@ export const en = {
                 diagram: "Diagram",
             },
         },
+    },
+    chat: {
+        members: "{count, plural, one {# member} other {# members}}",
+        write: "Type a message…",
+        writeShort: "Message",
+        send: "Send",
+        new: "New",
+        edited: "edited",
+        someone: "Former member",
+        offline: "Offline. Messages up to {time}",
+        waiting: "Waiting for a connection",
+        notSent: "Not sent. Tap to try again",
+        notSentTitle: "This message was not sent",
+        copy: "Copy",
+        delete: "Delete",
+        cancel: "Cancel",
+        openTask: "Open task {id}",
+        openLink: "Open {name}",
+        emptyDirect: "This is the start of your chat with {name}.",
+        emptyGroup: "This is the start of {name}.",
+        failed: {
+            title: "Couldn’t load this chat",
+            body: "Genos didn’t answer. You can still write; it’s sent when Genos is back.",
+        },
+        gone: {
+            title: "This chat isn’t available",
+            body: "It was deleted, or you are no longer in it.",
+        },
+        olderFailed: "Couldn’t load older messages",
     },
     ask: {
         open: "Ask Genos",

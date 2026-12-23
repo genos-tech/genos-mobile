@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useEffect } from "react";
 import { Settings } from "react-native";
 
-const SCREENS = ["/account", "/ask", "/capture"] as const;
+const SCREENS = ["/account", "/ask", "/capture", "/chat/test-chat-2"] as const;
 
 export function useTestPath(signedIn: boolean) {
     useEffect(() => {

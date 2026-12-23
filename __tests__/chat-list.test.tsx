@@ -55,6 +55,8 @@ function setup(answer: () => Chat[]) {
     const chats = createChats({
         store: {
             chats: async () => [],
+            drafts: async () => ({}),
+            setDraft: async () => {},
             putChats: async () => {},
             mark: async (key) => marks.get(key) ?? null,
             setMark: async (key, value) => void marks.set(key, value),

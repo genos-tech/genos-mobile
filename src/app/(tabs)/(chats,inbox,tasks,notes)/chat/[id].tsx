@@ -1,5 +1,11 @@
-import { Detail } from "@/features/navigation/detail";
+import { useLocalSearchParams } from "expo-router";
 
-export default function ChatScreen() {
-    return <Detail kind="chat" />;
+import { ChatScreen } from "@/features/chat/chat-screen";
+import { markScreenOpened } from "@/platform/simulator-check";
+
+const onReady = () => markScreenOpened("chat");
+
+export default function Chat() {
+    const { id } = useLocalSearchParams<{ id: string }>();
+    return <ChatScreen key={id} id={id} onReady={onReady} />;
 }

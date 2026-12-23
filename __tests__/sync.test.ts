@@ -302,9 +302,9 @@ test("a refused message keeps its text and does not hold up the next", async () 
 test("typed text is kept until it is cleared", async () => {
     const { store } = await setup();
     await store.setDraft("c1", "half a sentence");
-    expect(await store.draft("c1")).toBe("half a sentence");
+    expect(await store.drafts()).toEqual({ c1: "half a sentence" });
     await store.setDraft("c1", "");
-    expect(await store.draft("c1")).toBe("");
+    expect(await store.drafts()).toEqual({});
 });
 
 test.each([

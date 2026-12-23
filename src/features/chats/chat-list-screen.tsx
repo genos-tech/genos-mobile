@@ -34,11 +34,19 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const [pulled, setPulled] = useState(false);
 
     const open = useCallback((id: string) => router.push(`/chat/${id}`), [router]);
+    const drafts = list?.drafts;
     const renderItem = useCallback(
         ({ item }: { item: Chat }) => (
-            <ChatListRow chat={item} userId={userId} times={times} now={now} onOpen={open} />
+            <ChatListRow
+                chat={item}
+                draft={drafts?.[item.id]}
+                userId={userId}
+                times={times}
+                now={now}
+                onOpen={open}
+            />
         ),
-        [userId, times, now, open]
+        [drafts, userId, times, now, open]
     );
 
     const ready = list?.status === "ready";

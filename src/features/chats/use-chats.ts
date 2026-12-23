@@ -29,6 +29,13 @@ export function useChats() {
     };
 }
 
+/** One chat's row, or null when the list does not have it. */
+export const useChat = (id: string) =>
+    useChatList((list) => list.chats.find((chat) => chat.id === id) ?? null);
+
+/** When the device's copy was last right, or null while connected. */
+export const useOfflineSince = () => useChatList((list) => (list.offline ? list.asOf : null));
+
 /** How many chats have something new, for the tab. */
 export const useUnreadChats = (): number =>
     useChatList((list) => list.chats.filter((chat) => chat.unreadCount > 0).length) ?? 0;

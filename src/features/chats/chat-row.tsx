@@ -1,13 +1,13 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { MEDIA_ICON } from "@/components/media-icon";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
-import type { MediaKind } from "@shared/body";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
@@ -16,25 +16,17 @@ const AVATAR = 48;
 const LARGE_AVATAR = 64;
 const GAP = 12;
 
-const MEDIA_ICON: Record<MediaKind, SymbolViewProps["name"]> = {
-    image: "photo",
-    gif: "photo",
-    video: "video",
-    audio: "waveform",
-    file: "doc",
-    table: "tablecells",
-    diagram: "flowchart",
-};
-
 /** Drawn again only when its own chat, the day or the language changes. */
 export const ChatListRow = memo(function ChatListRow({
     chat,
+    draft,
     userId,
     times,
     now,
     onOpen,
 }: {
     chat: Chat;
+    draft: string | undefined;
     userId: string;
     times: Times;
     /** Any moment of the current day. */
@@ -43,7 +35,7 @@ export const ChatListRow = memo(function ChatListRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
-    const row = chatRow(chat, userId, t.chats.row);
+    const row = chatRow(chat, userId, t.chats.row, draft);
     const unread = row.unread !== null;
     const time = row.at === null ? "" : times.short(row.at, now);
     const line = row.from
@@ -117,9 +109,9 @@ export const ChatListRow = memo(function ChatListRow({
                         gap: large ? spacing.xs : GAP,
                     }}
                 >
-                    {row.media ? (
+                    {row.media || row.draft ? (
                         <SymbolView
-                            name={MEDIA_ICON[row.media]}
+                            name={row.media ? MEDIA_ICON[row.media] : "pencil"}
                             tintColor={colors.textSecondary}
                             size={17}
                             style={{ marginTop: 2, marginEnd: large ? 0 : spacing.xs - GAP }}

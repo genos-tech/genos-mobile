@@ -2,6 +2,7 @@
 import { type MediaKind, previewOf, type RefWords } from "./body";
 import { type Chat, ChatKind } from "./chats";
 import { format } from "./format";
+import { noticeOf, type NoticeWords } from "./notice";
 
 export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
 
@@ -22,6 +23,9 @@ export interface RowWords {
     media: Record<MediaKind, string>;
     /** "{count, plural, ...}" */
     images: string;
+    /** Text typed here and not sent. */
+    draft: string;
+    notices: NoticeWords;
 }
 
 export interface ChatRow {
@@ -36,6 +40,8 @@ export interface ChatRow {
     at: number | null;
     unread: string | null;
     mentioned: boolean;
+    /** The line is what the person typed and has not sent. */
+    draft: boolean;
 }
 
 /** The server counts to 100 and no further. */
@@ -64,7 +70,7 @@ export function chatName(
     return title || words.unnamed;
 }
 
-export function chatRow(chat: Chat, userId: string, words: RowWords): ChatRow {
+export function chatRow(chat: Chat, userId: string, words: RowWords, draft = ""): ChatRow {
     const last = chat.latestMessage;
     const sender = last?.sender as (Person & { isSystemUser?: boolean }) | undefined;
     const direct = chat.kind === ChatKind.direct;
@@ -74,14 +80,17 @@ export function chatRow(chat: Chat, userId: string, words: RowWords): ChatRow {
         name: chatName(chat, userId, words),
         kind: direct ? "person" : chat.kind === ChatKind.project ? "project" : "group",
         // The first word is enough here, in either order of names.
-        from: !known
-            ? null
-            : fromMe
-              ? words.you
-              : direct
-                ? null
-                : (sender.userName?.split(/\s/)[0] ?? null),
-        ...lastLine(chat, words),
+        from: draft
+            ? words.draft
+            : !known
+              ? null
+              : fromMe
+                ? words.you
+                : direct
+                  ? null
+                  : (sender.userName?.split(/\s/)[0] ?? null),
+        ...(draft ? { text: draft, media: null } : lastLine(chat, words)),
+        draft: !!draft,
         at: last ? Date.parse(last.tsSent) || null : null,
         unread: !chat.unreadCount
             ? null
@@ -95,6 +104,8 @@ export function chatRow(chat: Chat, userId: string, words: RowWords): ChatRow {
 function lastLine(chat: Chat, words: RowWords): Pick<ChatRow, "text" | "media"> {
     const last = chat.latestMessage;
     if (!last || last.deletedAt) return { text: "", media: null };
+    const notice = noticeOf(last, words.notices);
+    if (notice) return { text: notice.text, media: null };
     const stored = typeof last.bodyText === "string" ? last.bodyText : "";
     const { systemNotice } = (last.metadata ?? {}) as { systemNotice?: unknown };
     // A task card or a line written by Genos has its words in the stored text only.

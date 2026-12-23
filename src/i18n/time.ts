@@ -35,12 +35,14 @@ export interface Times {
     short(at: number, now: number): string;
     /** The time, with the day when that is not today. */
     moment(at: number, now: number): string;
+    /** The heading of a day in a chat: "Today", "Yesterday", "Monday, 2 March". */
+    day(at: number, now: number): string;
 }
 
 export function createTimes(
     locale: string,
     hour12: boolean | undefined,
-    words: { yesterday: string },
+    words: { today: string; yesterday: string },
     /** Part of every format: a formatter keeps the zone it was made in, and people travel. */
     timeZone?: string
 ): Times {
@@ -52,6 +54,18 @@ export function createTimes(
         moment(at, now) {
             const day = daysBetween(at, now) > 0 ? `${this.short(at, now)} ` : "";
             return day + clock(at);
+        },
+        day(at, now) {
+            const days = daysBetween(at, now);
+            if (days <= 0) return words.today;
+            if (days === 1) return words.yesterday;
+            const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+            return written(at, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                ...(thisYear ? {} : { year: "numeric" }),
+            });
         },
         short(at, now) {
             const days = daysBetween(at, now);

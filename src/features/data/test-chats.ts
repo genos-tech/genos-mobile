@@ -6,7 +6,7 @@
 import { getLocales } from "expo-localization";
 
 import { type Chat, ChatKind, type ChatListStore } from "@shared/chats";
-import type { Message } from "@shared/messages";
+import type { ChatStore, Message } from "@shared/messages";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -140,7 +140,133 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
     ],
 };
 
-export async function fillWithTestChats(store: ChatListStore, userId: string): Promise<void> {
+type Talk = {
+    /** Who wrote it; "me" for the person themselves. */
+    by: string;
+    ago: number;
+    blocks?: unknown[];
+    task?: { title: string; id: string; status: string };
+};
+
+const words = (text: string, styles = {}) => ({ type: "text", text, styles });
+const line = (...content: unknown[]) => ({ type: "paragraph", content });
+const mika = { type: "mention", props: { userId: "me", userName: "Mika" } };
+
+const TALK: Record<"en" | "ja", Talk[]> = {
+    en: [
+        {
+            by: "Clara Lind",
+            ago: day + 40,
+            blocks: [
+                line(words("Two things are left before "), words("Thursday", { bold: true })),
+                { type: "checkListItem", props: { checked: true }, content: "Print the signs" },
+                { type: "checkListItem", props: {}, content: "Test the card reader offline" },
+            ],
+        },
+        {
+            by: "Clara Lind",
+            ago: 45,
+            task: { title: "Opening hours text is cut off", id: "KSK-214", status: "WIP" },
+        },
+        {
+            by: "Daniel Reyes",
+            ago: 36,
+            blocks: [
+                line(
+                    words(
+                        "I tried it at the front desk with three visitors. Two of them read the " +
+                            "hours first and only then looked for the ticket button."
+                    )
+                ),
+                line(words("Notes are here: "), {
+                    type: "link",
+                    href: "https://example.com/visits",
+                    content: [words("example.com/visits")],
+                }),
+            ],
+        },
+        { by: "نادية حداد", ago: 28, blocks: [line(words("شكراً، سأراجع النص العربي اليوم."))] },
+        {
+            by: "Ben Okafor",
+            ago: 20,
+            blocks: [
+                line(mika, words(" can you check the wording before the demo? Two versions:")),
+                { type: "image", props: { name: "kiosk-versions.png" } },
+            ],
+        },
+        { by: "me", ago: 17, blocks: [line(words("Looking at it now, on the train."))] },
+    ],
+    ja: [
+        {
+            by: "森 愛子",
+            ago: day + 40,
+            blocks: [
+                line(words("木曜日までに残っているのは", { bold: true }), words("2つです")),
+                { type: "checkListItem", props: { checked: true }, content: "案内板を印刷する" },
+                {
+                    type: "checkListItem",
+                    props: {},
+                    content: "カードリーダーをオフラインで試す",
+                },
+            ],
+        },
+        {
+            by: "森 愛子",
+            ago: 45,
+            task: { title: "開館時間の文字が切れている", id: "KSK-214", status: "WIP" },
+        },
+        {
+            by: "Daniel Reyes",
+            ago: 36,
+            blocks: [
+                line(
+                    words(
+                        "受付で3人の来館者に試してもらいました。2人は先に開館時間を読み、" +
+                            "そのあとでチケットのボタンを探していました。"
+                    )
+                ),
+                line(words("メモはこちらです："), {
+                    type: "link",
+                    href: "https://example.com/visits",
+                    content: [words("example.com/visits")],
+                }),
+            ],
+        },
+        {
+            by: "高橋 健一",
+            ago: 20,
+            blocks: [
+                line(mika, words(" デモの前に文面を確認してもらえますか？2つの案があります。")),
+                { type: "image", props: { name: "kiosk-versions.png" } },
+            ],
+        },
+        { by: "me", ago: 17, blocks: [line(words("いま電車の中で見ています。"))] },
+    ],
+};
+
+const toMessage =
+    (channelId: string, now: number, userId: string) =>
+    ({ by, ago, blocks, task }: Talk, index: number): Message => {
+        const sent = new Date(now - ago * MINUTE).toISOString();
+        return {
+            id: `${channelId}-${index}`,
+            channelId,
+            seq: index + 1,
+            isThreadReply: false,
+            sender: by === "me" ? { userId, userName: "Mika" } : { userId: by, userName: by },
+            body: blocks ?? [],
+            bodyText: task?.title ?? "",
+            ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
+            tsSent: sent,
+            tsUpdated: sent,
+            deletedAt: null,
+        };
+    };
+
+export async function fillWithTestChats(
+    store: ChatListStore & Pick<ChatStore, "applyDelta">,
+    userId: string
+): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
     const now = Date.now();
     const rows = CHATS[language].map((chat, index): Chat => {
@@ -183,4 +309,10 @@ export async function fillWithTestChats(store: ChatListStore, userId: string): P
         };
     });
     await store.putChats(rows, []);
+    // The chat that the pictures show from the inside.
+    const channelId = "test-chat-2";
+    await store.applyDelta(channelId, "main", {
+        server_time: new Date(now).toISOString(),
+        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+    });
 }

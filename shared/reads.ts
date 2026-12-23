@@ -1,0 +1,107 @@
+/**
+ * Tells the server how far the person has read. Kept on the device until the server has it, so a
+ * chat read without a connection is not unread again afterwards.
+ */
+import { isOlder, type Message } from "./messages";
+
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
+const WAITING = "reads.waiting";
+/** Scrolling passes many messages; the last one says it all. As on the web. */
+const PAUSE_MS = 500;
+const MOST_REFUSALS = 3;
+
+export interface ReadsOptions {
+    store: {
+        mark(key: string): Promise<string | null>;
+        setMark(key: string, value: string): Promise<void>;
+    };
+    send: (name: string, payload: unknown) => Promise<{ ok?: boolean } | null>;
+    onError?: (error: unknown) => void;
+}
+
+export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
+    /** The message a chat was read up to, by chat. */
+    let waiting: Record<string, string> = {};
+    const newest = new Map<string, Message>();
+    const refused = new Map<string, number>();
+    let sending: Promise<void> | null = null;
+    let timer: number | undefined;
+    let stopped = false;
+    /** Something was read while the last answer was on its way. */
+    let again = false;
+
+    const keep = () => store.setMark(WAITING, JSON.stringify(waiting));
+
+    async function sendAll() {
+        again = false;
+        await keep();
+        for (const [channelId, messageId] of Object.entries(waiting)) {
+            const answer = await send("read.advance", {
+                channel_id: channelId,
+                last_read_message_id: messageId,
+                thread_root_id: null,
+            });
+            // No answer: all of it waits for the next connection.
+            if (!answer) break;
+            const times = answer.ok ? 0 : (refused.get(channelId) ?? 0) + 1;
+            refused.set(channelId, times);
+            // Refused again and again, such as in a chat that is gone: it will not get better.
+            if (times > 0 && times < MOST_REFUSALS) continue;
+            if (waiting[channelId] === messageId) delete waiting[channelId];
+        }
+        await keep();
+    }
+
+    function flush(): Promise<void> {
+        clearTimeout(timer);
+        timer = undefined;
+        if (sending) {
+            again = true;
+            return sending;
+        }
+        sending = (async () => {
+            do await sendAll();
+            while (again);
+        })()
+            .catch(onError)
+            .finally(() => {
+                sending = null;
+            });
+        return sending;
+    }
+
+    return {
+        async open() {
+            try {
+                const kept: unknown = JSON.parse((await store.mark(WAITING)) ?? "{}");
+                waiting = { ...(kept as Record<string, string>), ...waiting };
+            } catch (error) {
+                onError(error);
+            }
+        },
+
+        /** Whether this is further than before. */
+        seen(message: Message): boolean {
+            const { channelId } = message;
+            const before = newest.get(channelId);
+            if (before && !isOlder(before, message)) return false;
+            newest.set(channelId, message);
+            waiting[channelId] = message.id;
+            if (timer === undefined && !stopped) timer = setTimeout(() => void flush(), PAUSE_MS);
+            return true;
+        },
+
+        flush,
+
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+            timer = undefined;
+        },
+    };
+}
+
+export type Reads = ReturnType<typeof createReads>;

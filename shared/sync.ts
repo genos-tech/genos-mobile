@@ -216,8 +216,7 @@ export function createSync(options: SyncOptions) {
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
-                await store.save(ack.data);
-                await store.removeUnsent(next.correlationId);
+                await store.confirm(ack.data, next.correlationId);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else if (!ack || isAboutConnection(ack)) {
@@ -264,6 +263,12 @@ export function createSync(options: SyncOptions) {
             await flush();
         },
 
+        /** The person wants a failed message sent after all. */
+        async retry(correlationId: string) {
+            await store.retryUnsent(correlationId);
+            await flush();
+        },
+
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
             await flush();
@@ -278,8 +283,11 @@ export function createSync(options: SyncOptions) {
                 const { correlation_id: correlationId, ...message } = event as typeof event & {
                     correlation_id?: unknown;
                 };
-                await store.save(message as typeof event);
-                if (typeof correlationId === "string") await store.removeUnsent(correlationId);
+                if (typeof correlationId === "string") {
+                    await store.confirm(message as typeof event, correlationId);
+                } else {
+                    await store.save(message as typeof event);
+                }
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);
             } else if (name === "membership.removed") {

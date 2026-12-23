@@ -73,19 +73,22 @@ the renewal token. Pages of the web app need to learn to take that token before 
 
 ## Libraries, and why
 
-| Library                                                                                                                                | Why                                                        |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `expo`, `react`, `react-native`                                                                                                        | The framework                                              |
-| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                      |
-| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions       |
-| `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
-| `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
-| `expo-crypto`                                                                                                                          | Random keys and message ids                                |
-| `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages   |
-| `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
-| `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                       |
-| `expo-localization`                                                                                                                    | The device's language and right-to-left                    |
-| `expo-splash-screen`                                                                                                                   | No blank frame at start                                    |
+| Library                                                                                                                                | Why                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `expo`, `react`, `react-native`                                                                                                        | The framework                                               |
+| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                       |
+| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions        |
+| `expo-secure-store`                                                                                                                    | The device's key store, for the session                     |
+| `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption  |
+| `expo-crypto`                                                                                                                          | Random keys and message ids                                 |
+| `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
+| `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
+| `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |
+| `react-native-keyboard-controller`                                                                                                     | The message field follows the keyboard, also under a finger |
+| `expo-glass-effect`                                                                                                                    | The system's glass behind the message field                 |
+| `expo-clipboard`                                                                                                                       | Copying a message                                           |
+| `expo-localization`                                                                                                                    | The device's language and right-to-left                     |
+| `expo-splash-screen`                                                                                                                   | No blank frame at start                                     |
 
 No crash reporting service and no analytics: adding one is a decision still to be made.
 

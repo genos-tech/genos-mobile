@@ -37,6 +37,9 @@ export function isChat(value: unknown): value is Chat {
 }
 
 export interface ChatListStore {
+    /** Text typed and not sent, by chat. */
+    drafts(): Promise<Record<string, string>>;
+    setDraft(channelId: string, text: string): Promise<void>;
     chats(): Promise<Chat[]>;
     /** Rows that are new or changed, and the ids of rows that are gone, all or nothing. */
     putChats(changed: Chat[], gone: string[]): Promise<void>;
@@ -62,6 +65,7 @@ export interface ChatList {
     /** When the copy was last known to be right. */
     asOf: number | null;
     offline: boolean;
+    drafts: Record<string, string>;
 }
 
 export interface ChatsOptions {
@@ -72,6 +76,8 @@ export interface ChatsOptions {
     teamId: string;
     /** Asks for the live events of a chat that appeared while connected. */
     subscribe?: (channelId: string) => void;
+    /** What was read here reaches the server before it is asked for its counts. */
+    sendReads?: () => Promise<void>;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -94,12 +100,12 @@ const sender = (message: Message | null): string | undefined =>
 
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
-    const { now = Date.now, onError = () => {} } = options;
+    const { sendReads, now = Date.now, onError = () => {} } = options;
     const rows = new Map<string, Chat>();
     /** The messages counted as unread since the row came from the server, so none counts twice. */
     const counted = new Map<string, { upTo: number; ids: Set<string> }>();
     const listeners = new Set<() => void>();
-    let state: ChatList = { chats: [], status: "loading", asOf: null, offline: false };
+    let state: ChatList = { chats: [], status: "loading", asOf: null, offline: false, drafts: {} };
     let running: Promise<void> | null = null;
     let again = false;
     /** What happened while the list was being fetched: the answer may be from before it. */
@@ -275,6 +281,7 @@ export function createChats(options: ChatsOptions) {
             left.clear();
             deleted.clear();
             const asked = [...wanted];
+            await sendReads?.();
             const answer = await from.get<{ channels?: unknown }>("/api/v3/channels/", {
                 team_id: teamId,
             });
@@ -413,13 +420,21 @@ export function createChats(options: ChatsOptions) {
 
         /** The device's copy, before anything else happens. */
         async open() {
-            const [chats, asOf] = await Promise.all([store.chats(), store.mark(AS_OF)]);
+            const [chats, asOf, drafts] = await Promise.all([
+                store.chats(),
+                store.mark(AS_OF),
+                store.drafts(),
+            ]);
             for (const chat of chats) {
                 rows.set(chat.id, chat);
                 startCount(chat);
             }
             const known = asOf !== null || !api;
-            publish({ status: known ? "ready" : "loading", asOf: Number(asOf) || null });
+            publish({
+                status: known ? "ready" : "loading",
+                asOf: Number(asOf) || null,
+                drafts,
+            });
         },
 
         refresh,
@@ -434,6 +449,14 @@ export function createChats(options: ChatsOptions) {
         /** The person has seen the chat up to this message, on this device. */
         read: (channelId: string, messageId: string) =>
             readUpTo(channelId, messageId).catch(onError),
+
+        /** Kept on the device and shown in the list. An empty text removes it. */
+        async saveDraft(channelId: string, text: string) {
+            if ((state.drafts[channelId] ?? "") === text) return;
+            const { [channelId]: _, ...others } = state.drafts;
+            publish({ drafts: text ? { ...others, [channelId]: text } : others });
+            await store.setDraft(channelId, text).catch(onError);
+        },
 
         /** The live connection is up. What happened before that is in the new list. */
         onConnected() {
