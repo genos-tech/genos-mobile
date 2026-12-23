@@ -32,7 +32,7 @@ shoot() {
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl install "$device" "$app"
     xcrun simctl ui "$device" appearance "$appearance"
-    xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
+    xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null
     # Signed in, the app must also have opened its encrypted database.
     local seen="" store="" wanted=""
     [ "$screen" = "sign-in" ] || wanted="encrypted"
