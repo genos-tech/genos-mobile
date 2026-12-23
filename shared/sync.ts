@@ -16,7 +16,7 @@ const OVERLAP_MS = 5_000;
 const FINAL_CODES = ["VALIDATION_FAILED", "FORBIDDEN", "NOT_FOUND"];
 /** 4xx answers about the whole connection, not one message: sign-in to renew, too slow, too many. */
 const CONNECTION_STATUSES = ["401", "408", "429"];
-/** The pauses before a message the server failed on is sent again: doubled, up to the longest. */
+/** The pauses before a message held back with its chat is sent again: doubled, up to the longest. */
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
@@ -25,7 +25,7 @@ type Ack = {
     code?: string;
     message?: string;
     data?: unknown;
-    /** On a failed API call: whether genos-api wrote the answer. An older genos-sockets says nothing. */
+    /** On a 403 or 404: whether genos-api wrote the answer. An older genos-sockets does not say. */
     api_refusal?: boolean;
 };
 
