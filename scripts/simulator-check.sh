@@ -118,5 +118,17 @@ capture=(-genosTestSession 1 -genosTestPath /capture)
 shoot capture-light light capture "${capture[@]}"
 shoot capture-dark dark capture "${capture[@]}"
 shoot capture-japanese light capture "${capture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+# What waits for the person, and an inbox with nothing in it.
+inbox=(-genosTestSession 1 -genosTestPath /inbox)
+shoot inbox-light light inbox "${inbox[@]}"
+shoot inbox-dark dark inbox "${inbox[@]}"
+shoot inbox-japanese light inbox "${inbox[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+xcrun simctl ui "$device" content_size accessibility-large
+shoot inbox-large-text light inbox "${inbox[@]}"
+xcrun simctl ui "$device" content_size large
+shoot inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
+shoot inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
+shoot inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty \
+    -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot ask-light light ask -genosTestSession 1 -genosTestPath /ask
 shoot account-dark dark account -genosTestSession 1 -genosTestPath /account

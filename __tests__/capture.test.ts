@@ -118,6 +118,7 @@ function fakeServer() {
             if (!lasting) trouble = null;
             return (now ? now({ path, make: create }) : create()) as T;
         },
+        put: async <T>() => ({}) as T,
         async delete(path, query) {
             calls.push(`DELETE ${path}`);
             down();

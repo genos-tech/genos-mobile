@@ -39,6 +39,7 @@ export type Transport = (
 export interface Api {
     get<T>(path: string, query?: Record<string, string | undefined>): Promise<T>;
     post<T>(path: string, body: unknown): Promise<T>;
+    put<T>(path: string, body: unknown): Promise<T>;
     delete(path: string, query?: Record<string, string>): Promise<void>;
 }
 
@@ -101,6 +102,7 @@ export function createApi(options: {
         get: (path, query = {}) => request("GET", withQuery(path, query)),
         delete: (path, query = {}) => request("DELETE", withQuery(path, query)),
         post: (path, body) => request("POST", path, body),
+        put: (path, body) => request("PUT", path, body),
     };
 }
 

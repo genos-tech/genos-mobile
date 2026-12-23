@@ -54,6 +54,7 @@ async function setup() {
             return (path.endsWith("/threads/") ? answers.threads : answers.main) as T;
         },
         post: async <T>() => ({}) as T,
+        put: async <T>() => ({}) as T,
         delete: async () => {},
     };
     /** A server that keeps one message for one correlation id. */

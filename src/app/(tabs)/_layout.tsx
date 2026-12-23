@@ -2,6 +2,7 @@ import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 
 import { useUnreadChats } from "@/features/chats/use-chats";
+import { useInboxCount } from "@/features/inbox/use-inbox";
 import { GenosLine } from "@/features/navigation/genos-line";
 import { TABS } from "@/features/navigation/tabs";
 import { useMessages } from "@/i18n";
@@ -11,7 +12,10 @@ import { colors } from "@/theme";
 /** The system's own tab bar, with the Genos line above it. */
 export default function TabsLayout() {
     const t = useMessages();
-    const unread = useUnreadChats();
+    const news: Partial<Record<string, number>> = {
+        chats: useUnreadChats(),
+        inbox: useInboxCount(),
+    };
     // The bottom of a chat belongs to its message field.
     const inChat = useSegments().some((segment) => segment === "chat");
     return (
@@ -33,8 +37,10 @@ export default function TabsLayout() {
                         md={tab.md}
                     />
                     <NativeTabs.Trigger.Label>{t.tabs[tab.name]}</NativeTabs.Trigger.Label>
-                    {tab.name === "chats" && unread ? (
-                        <NativeTabs.Trigger.Badge>{String(unread)}</NativeTabs.Trigger.Badge>
+                    {news[tab.name] ? (
+                        <NativeTabs.Trigger.Badge>
+                            {String(news[tab.name])}
+                        </NativeTabs.Trigger.Badge>
                     ) : null}
                 </NativeTabs.Trigger>
             ))}

@@ -1,0 +1,499 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { memo, type ReactNode, useEffect, useRef } from "react";
+import { Pressable, TextInput, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { Button } from "@/components/button";
+import { ThemedText } from "@/components/themed-text";
+import { noonOf } from "@/features/capture/use-capture";
+import { useMessages } from "@/i18n";
+import type { Times } from "@/i18n/time";
+import { announce } from "@/platform/screen-reader";
+import { colors, MIN_TOUCH, spacing, type, useLargeText } from "@/theme";
+import { format } from "@shared/format";
+import type { Request, Verdict } from "@shared/inbox";
+import {
+    type ChatNames,
+    INBOX_PATH,
+    isRecommended,
+    questionTarget,
+    requestRow,
+    type Sentence,
+    spoken,
+    type Target,
+} from "@shared/inbox-row";
+import { canAnswer, type Item, ItemType, type Question } from "@shared/inbox-server";
+
+import { CORNER } from "./activity-card";
+import { Tile } from "./picture";
+import { SentenceText } from "./sentence-text";
+
+/** The server takes no longer answer. */
+const MOST_LETTERS = 1000;
+const AVATAR = 40;
+const GAP = 12;
+
+export interface RequestActions {
+    open: (target: Target) => void;
+    answer: (key: string, answer: { choice: string } | { text: string }) => void;
+    decide: (key: string, verdict: Verdict) => void;
+    type: (key: string, text: string) => void;
+}
+
+interface Props {
+    request: Request;
+    userId: string;
+    names: ChatNames;
+    times: Times;
+    now: number;
+    draft: string;
+    offline: boolean;
+    actions: RequestActions;
+}
+
+/** Something that waits for this person's answer. The answer takes the place of the buttons. */
+export const RequestCard = memo(function RequestCard(props: Props) {
+    return props.request.entry.kind === "question" ? (
+        <QuestionCard {...props} question={props.request.entry} />
+    ) : (
+        <ItemCard {...props} item={props.request.entry} />
+    );
+});
+
+function QuestionCard({
+    question,
+    request,
+    userId,
+    times,
+    now,
+    draft,
+    offline,
+    actions,
+}: Props & { question: Question }) {
+    const t = useMessages();
+    const { key, askedBy, options } = question;
+    const target = questionTarget(question);
+    const task = [question.displayId, question.title].filter(Boolean).join(" ");
+    const day = question.due && times.coming(noonOf(question.due), now);
+    const recommended = options.find((option) => isRecommended(question, option));
+    return (
+        <Card
+            picture={<Tile icon="questionmark.circle.fill" size={24} />}
+            sentence={{ before: question.text, name: "", after: "" }}
+            meta={[
+                [
+                    {
+                        text:
+                            askedBy && askedBy.userId !== userId && askedBy.name
+                                ? format(t.inbox.question.from, { name: askedBy.name })
+                                : t.inbox.question.own,
+                    },
+                    // The star is on the button, too. This says what it means.
+                    ...(recommended
+                        ? [{ icon: "star.fill" as const, text: t.inbox.question.recommended }]
+                        : []),
+                ],
+                [
+                    ...(task ? [{ icon: "list.bullet.rectangle" as const, text: task }] : []),
+                    ...(day
+                        ? [
+                              {
+                                  icon: "clock" as const,
+                                  text: format(t.inbox.question.due, { day }),
+                              },
+                          ]
+                        : []),
+                ],
+            ]}
+            opens={task}
+            onOpen={target ? () => actions.open(target) : undefined}
+        >
+            <Outcome request={request} person="" offline={offline}>
+                {options.length ? (
+                    options.map((option) => (
+                        <Button
+                            key={option}
+                            small
+                            variant={option === recommended ? "primary" : "neutral"}
+                            icon={
+                                option === recommended ? (
+                                    <SymbolView
+                                        name="star.fill"
+                                        tintColor={colors.onAccent}
+                                        size={15}
+                                    />
+                                ) : undefined
+                            }
+                            title={option}
+                            accessibilityHint={
+                                option === recommended ? t.inbox.question.recommended : undefined
+                            }
+                            onPress={() => actions.answer(key, { choice: option })}
+                        />
+                    ))
+                ) : (
+                    <OwnWords
+                        text={draft}
+                        onChange={(text) => actions.type(key, text)}
+                        onSend={() => actions.answer(key, { text: draft.trim() })}
+                    />
+                )}
+            </Outcome>
+        </Card>
+    );
+}
+
+const ABOUT_ICON: Record<number, SymbolViewProps["name"]> = {
+    [ItemType.project]: "list.bullet.rectangle",
+    [ItemType.note]: "doc.text",
+};
+
+function ItemCard({ item, request, names, offline, actions }: Props & { item: Item }) {
+    const t = useMessages();
+    const row = requestRow(item, t.inbox.words, t.chats.row, names);
+    const { target } = row;
+    return (
+        <Card
+            picture={<Avatar name={row.person} size={AVATAR} />}
+            sentence={row.sentence}
+            meta={
+                row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []
+            }
+            opens={row.about}
+            onOpen={target ? () => actions.open(target) : undefined}
+        >
+            <Outcome request={request} person={row.person} offline={offline}>
+                {canAnswer(item) ? (
+                    <>
+                        <Button
+                            small
+                            variant="primary"
+                            title={t.inbox.approve}
+                            onPress={() => actions.decide(item.key, "approved")}
+                        />
+                        <Button
+                            small
+                            variant="neutral"
+                            title={t.inbox.reject}
+                            onPress={() => actions.decide(item.key, "rejected")}
+                        />
+                    </>
+                ) : (
+                    // It needs more explaining than a card has room for.
+                    <Button
+                        small
+                        variant="neutral"
+                        accessibilityRole="link"
+                        title={t.inbox.website}
+                        onPress={() => actions.open({ web: INBOX_PATH })}
+                    />
+                )}
+            </Outcome>
+        </Card>
+    );
+}
+
+type Fact = { icon?: SymbolViewProps["name"]; text: string };
+
+function Card({
+    picture,
+    sentence,
+    meta,
+    opens,
+    onOpen,
+    children,
+}: {
+    picture: ReactNode;
+    sentence: Sentence;
+    /** Lines of small facts. */
+    meta: Fact[][];
+    /** The name of what a tap opens. */
+    opens: string;
+    onOpen: (() => void) | undefined;
+    children: ReactNode;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    const facts = meta.filter((line) => line.length);
+    return (
+        <View
+            style={{
+                gap: GAP,
+                marginBottom: 10,
+                marginHorizontal: spacing.md,
+                padding: 14,
+                borderRadius: CORNER,
+                borderCurve: "continuous",
+                backgroundColor: colors.surface,
+            }}
+        >
+            <Pressable
+                accessible
+                accessibilityRole={onOpen ? "button" : "text"}
+                accessibilityLabel={[
+                    spoken(sentence),
+                    ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
+                ].join(". ")}
+                accessibilityHint={
+                    onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
+                }
+                disabled={!onOpen}
+                onPress={onOpen}
+                style={({ pressed }) => ({
+                    flexDirection: large ? "column" : "row",
+                    gap: GAP,
+                    opacity: pressed ? 0.6 : 1,
+                })}
+            >
+                {picture}
+                <View style={{ flex: large ? undefined : 1 }}>
+                    <SentenceText
+                        sentence={sentence}
+                        nameWeight="700"
+                        style={{ fontWeight: "500" }}
+                    />
+                    {facts.map((line, index) => (
+                        <View
+                            key={index}
+                            style={{
+                                flexDirection: "row",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                                rowGap: 2,
+                                columnGap: spacing.sm,
+                                marginTop: 3,
+                            }}
+                        >
+                            {line.map(({ icon, text }) => (
+                                <View
+                                    key={text}
+                                    style={{
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        gap: spacing.xs,
+                                        maxWidth: "100%",
+                                    }}
+                                >
+                                    {icon ? (
+                                        <SymbolView
+                                            name={icon}
+                                            tintColor={colors.textTertiary}
+                                            size={icon === "star.fill" ? 12 : 14}
+                                        />
+                                    ) : null}
+                                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                                        {text}
+                                    </ThemedText>
+                                </View>
+                            ))}
+                        </View>
+                    ))}
+                </View>
+            </Pressable>
+            <View style={{ gap: spacing.sm, paddingStart: large ? 0 : AVATAR + GAP }}>
+                {children}
+            </View>
+        </View>
+    );
+}
+
+/** The buttons, or what came of them. */
+function Outcome({
+    request,
+    person,
+    offline,
+    children,
+}: {
+    request: Request;
+    person: string;
+    offline: boolean;
+    children: ReactNode;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    // What was there when the card came is read with the card. Only news is spoken by itself.
+    const shown = useRef(false);
+    useEffect(() => {
+        shown.current = true;
+    }, []);
+    const { waiting, refused, result } = request;
+    if (!waiting && !result) {
+        return (
+            <>
+                {refused ? (
+                    <Said
+                        shown={shown}
+                        icon="exclamationmark.circle.fill"
+                        text={t.inbox.result.refused}
+                    />
+                ) : null}
+                <View
+                    style={{
+                        flexDirection: large ? "column" : "row",
+                        flexWrap: large ? "nowrap" : "wrap",
+                        gap: spacing.sm,
+                    }}
+                >
+                    {children}
+                </View>
+            </>
+        );
+    }
+    return <Line request={request} person={person} offline={offline} shown={shown} />;
+}
+
+function Line({
+    request: { waiting, result },
+    person,
+    offline,
+    shown,
+}: {
+    request: Request;
+    person: string;
+    offline: boolean;
+    shown: Shown;
+}) {
+    const words = useMessages().inbox;
+    const t = words.result;
+    if (waiting) {
+        const what =
+            waiting.do === "answer"
+                ? (waiting.choice ?? waiting.text ?? "")
+                : waiting.verdict === "approved"
+                  ? words.approve
+                  : words.reject;
+        return (
+            <Said shown={shown} icon="clock" text={`${what}. ${offline ? t.later : t.sending}`} />
+        );
+    }
+    switch (result?.is) {
+        case "answered":
+            return (
+                <Said
+                    shown={shown}
+                    icon="checkmark.circle.fill"
+                    text={format(t.answered, result)}
+                />
+            );
+        case "approved":
+        case "rejected":
+            return result.notTold ? (
+                <Said
+                    shown={shown}
+                    icon="exclamationmark.circle.fill"
+                    text={`${t[result.is]}. ${format(t.notTold, { name: person })}`}
+                />
+            ) : (
+                <Said shown={shown} icon="checkmark.circle.fill" text={t[result.is]} />
+            );
+        case "already":
+            return (
+                <Said
+                    shown={shown}
+                    icon="info.circle.fill"
+                    text={format(result.by ? t.alreadyBy : t.already, {
+                        name: result.by,
+                        answer: result.answer,
+                    })}
+                />
+            );
+        case "already-decided":
+            return (
+                <Said
+                    shown={shown}
+                    icon="info.circle.fill"
+                    text={result.verdict === "approved" ? t.alreadyApproved : t.alreadyRejected}
+                />
+            );
+        default:
+            return <Said shown={shown} icon="info.circle.fill" text={t.closed} />;
+    }
+}
+
+const TONE = {
+    "checkmark.circle.fill": colors.ok,
+    "exclamationmark.circle.fill": colors.danger,
+    "info.circle.fill": colors.info,
+    clock: colors.textTertiary,
+} as const;
+
+type Shown = { readonly current: boolean };
+
+/** Appears where the buttons were, so it is also read aloud. */
+function Said({
+    icon,
+    text,
+    shown,
+}: {
+    icon: keyof typeof TONE;
+    text: string;
+    /** Whether the card was there before. */
+    shown: Shown;
+}) {
+    useEffect(() => {
+        if (shown.current) announce(text);
+    }, [text, shown]);
+    return (
+        <View
+            accessible
+            accessibilityRole="text"
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                minHeight: MIN_TOUCH,
+            }}
+        >
+            <SymbolView name={icon} tintColor={TONE[icon]} size={17} />
+            <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
+                {text}
+            </ThemedText>
+        </View>
+    );
+}
+
+/** For a question without options. What is typed is kept until it is sent. */
+function OwnWords({
+    text,
+    onChange,
+    onSend,
+}: {
+    text: string;
+    onChange: (text: string) => void;
+    onSend: () => void;
+}) {
+    const t = useMessages().inbox.question;
+    return (
+        <View style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
+            <TextInput
+                accessibilityLabel={t.write}
+                placeholder={t.write}
+                placeholderTextColor={colors.textTertiary}
+                selectionColor={colors.accent}
+                multiline
+                maxLength={MOST_LETTERS}
+                defaultValue={text}
+                onChangeText={onChange}
+                style={[
+                    type.body.style,
+                    {
+                        alignSelf: "stretch",
+                        minHeight: MIN_TOUCH,
+                        paddingHorizontal: GAP,
+                        paddingVertical: 10,
+                        borderRadius: GAP,
+                        borderCurve: "continuous",
+                        backgroundColor: colors.fill,
+                    },
+                ]}
+            />
+            <Button
+                small
+                variant="primary"
+                title={t.send}
+                disabled={!text.trim()}
+                onPress={onSend}
+            />
+        </View>
+    );
+}

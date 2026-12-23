@@ -18,6 +18,8 @@ import { connectSocket } from "@/platform/socket";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
+import { createInbox, type Inbox } from "@shared/inbox";
+import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
@@ -33,6 +35,8 @@ export interface Data {
     chats: Chats;
     /** Quick capture: what is written there, and what waits to be saved. */
     capture: Capture;
+    /** Requests, mentions and reminders. */
+    inbox: Inbox;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -98,13 +102,24 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await capture.open();
+    const inbox = createInbox({
+        store,
+        server: api && liveBase ? createInboxServer(api, teamId) : null,
+        userId,
+        teamId,
+        onError,
+    });
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { fillWithTestCapture, fillWithTestChats } = await import("./test-chats");
+            const { fillWithTestCapture, fillWithTestChats, fillWithTestInbox } = await import(
+                "./test-chats"
+            );
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
+            await fillWithTestInbox(store, userId);
         }
+        await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
         const room = (channelId: string) =>
@@ -131,6 +146,7 @@ async function start(account: OpenAccount): Promise<Running> {
             store,
             chats,
             capture,
+            inbox,
             sync: null,
             reads: null,
             room,
@@ -139,7 +155,10 @@ async function start(account: OpenAccount): Promise<Running> {
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
             userId,
-            stop: () => capture.stop(),
+            stop: () => {
+                capture.stop();
+                inbox.stop();
+            },
         };
     }
 
@@ -150,17 +169,23 @@ async function start(account: OpenAccount): Promise<Running> {
             void chats.onConnected();
             void sync.onConnected().catch(onError);
             void capture.onConnected();
+            void inbox.onConnected();
             rooms.forEach((room) => void room.onConnected());
         },
         onDropped: () => {
             chats.onDropped();
             capture.onDropped();
+            inbox.onDropped();
         },
-        onOffline: () => chats.onOffline(),
+        onOffline: () => {
+            chats.onOffline();
+            inbox.onOffline();
+        },
         onEvent: (name, payload) => {
             // The message is stored first: the list counts unread ones from the store.
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
+            inbox.onEvent(name, payload);
         },
     });
     const reads = createReads({
@@ -192,6 +217,7 @@ async function start(account: OpenAccount): Promise<Running> {
 
     await reads.open();
     await chats.open();
+    await inbox.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
@@ -207,6 +233,7 @@ async function start(account: OpenAccount): Promise<Running> {
         chats.stop();
         reads.stop();
         capture.stop();
+        inbox.stop();
         subscription.remove();
         live.stop();
     };
@@ -234,6 +261,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         chats,
         capture,
+        inbox,
         sync,
         reads,
         room,

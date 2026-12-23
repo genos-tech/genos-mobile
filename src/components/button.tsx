@@ -25,6 +25,7 @@ export function Button({
     title,
     onPress,
     variant = "secondary",
+    small,
     icon,
     busy,
     disabled,
@@ -34,6 +35,8 @@ export function Button({
     title: string;
     onPress: () => void;
     variant?: keyof typeof VARIANTS;
+    /** Smaller words, one of several next to each other. As high as any other. */
+    small?: boolean;
     icon?: ReactNode;
     /** The action runs: the button shows it and takes no second press. */
     busy?: boolean;
@@ -51,11 +54,14 @@ export function Button({
             style={({ pressed }) => [
                 {
                     minHeight: MIN_TOUCH,
+                    // Long titles wrap instead of leaving the row.
+                    maxWidth: "100%",
                     flexDirection: "row",
                     justifyContent: "center",
                     alignItems: "center",
                     gap: spacing.sm,
-                    paddingHorizontal: variant === "link" ? spacing.sm : spacing.lg,
+                    paddingHorizontal:
+                        variant === "link" ? spacing.sm : small ? spacing.md : spacing.lg,
                     paddingVertical: spacing.sm,
                     borderRadius: radius.full,
                     borderCurve: "continuous",
@@ -69,8 +75,11 @@ export function Button({
             {/* In the icon's place, so the title stays where it is read. */}
             {busy ? <ActivityIndicator color={text} /> : icon ? <View>{icon}</View> : null}
             <ThemedText
-                variant={variant === "link" ? "body" : "headline"}
-                style={{ color: text, textAlign: "center", flexShrink: 1 }}
+                variant={variant === "link" ? "body" : small ? "secondary" : "headline"}
+                style={[
+                    { color: text, textAlign: "center", flexShrink: 1 },
+                    small && { fontWeight: "600" },
+                ]}
             >
                 {title}
             </ThemedText>

@@ -6,7 +6,16 @@ import { colors } from "@/theme";
 import { ThemedText } from "./themed-text";
 
 /** One quiet line about the state of a screen, such as being offline. */
-export function Pill({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
+export function Pill({
+    icon,
+    text,
+    grouped,
+}: {
+    icon: SymbolViewProps["name"];
+    text: string;
+    /** On the darker ground of a screen with cards. */
+    grouped?: boolean;
+}) {
     return (
         <View
             accessible
@@ -21,7 +30,7 @@ export function Pill({ icon, text }: { icon: SymbolViewProps["name"]; text: stri
                 paddingHorizontal: 14,
                 borderRadius: 17,
                 borderCurve: "continuous",
-                backgroundColor: colors.fill,
+                backgroundColor: grouped ? colors.fill2 : colors.fill,
             }}
         >
             <SymbolView name={icon} tintColor={colors.textSecondary} size={17} />

@@ -1,4 +1,4 @@
-// Proves that a bundle built without the simulator check has none of its invented chats.
+// Proves that a bundle built without the simulator check has none of its invented chats and inbox.
 // Usage: check-bundle.mjs [folder], after `npm run bundle:ios`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,8 +14,8 @@ if (!has("Quick capture")) {
     console.error(`Bundle check failed: no readable bundle in ${folder}.`);
     process.exit(1);
 }
-if (has("test-chat-")) {
-    console.error("Bundle check failed: the invented chats are in the bundle.");
+if (has("test-chat-") || has("test-inbox-")) {
+    console.error("Bundle check failed: the invented chats or inbox are in the bundle.");
     process.exit(1);
 }
-console.log("Bundle check passed: no invented chats.");
+console.log("Bundle check passed: no invented chats or inbox.");

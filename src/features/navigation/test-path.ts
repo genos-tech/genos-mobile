@@ -11,6 +11,7 @@ const SCREENS = [
     "/ask",
     "/capture",
     "/chat/test-chat-2",
+    "/inbox",
     "/chat/test-chat-2/thread/test-chat-2-2",
 ] as const;
 

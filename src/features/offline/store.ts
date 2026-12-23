@@ -1,6 +1,7 @@
 /** Chats, typed text and unsent messages on the device. */
 import type { CaptureStore } from "@shared/capture";
 import type { Chat, ChatListStore } from "@shared/chats";
+import type { InboxStore } from "@shared/inbox";
 import {
     type ChatStore,
     type Delta,
@@ -19,6 +20,7 @@ import type { ThreadStore } from "@shared/thread";
 
 import { captureStore } from "./capture-store";
 import type { Database, Tx } from "./database";
+import { inboxStore } from "./inbox-store";
 
 /** One entry per version of the tables. Add to the end; never change a released one. */
 const MIGRATIONS: string[][] = [
@@ -52,6 +54,11 @@ const MIGRATIONS: string[][] = [
             WHERE thread = 1`,
     ],
     [`CREATE TABLE capture (id TEXT PRIMARY KEY, created INTEGER NOT NULL, json TEXT NOT NULL)`],
+    [
+        `CREATE TABLE inbox (key TEXT PRIMARY KEY, json TEXT NOT NULL)`,
+        `CREATE TABLE inbox_waiting (
+            key TEXT PRIMARY KEY, created INTEGER NOT NULL, json TEXT NOT NULL)`,
+    ],
 ];
 
 export async function migrate(db: Database): Promise<void> {
@@ -128,12 +135,13 @@ const oldestOf = (messages: Message[]): Message | null =>
 
 export function createStore(
     db: Database
-): ChatStore & ChatListStore & RoomStore & ThreadStore & CaptureStore {
+): ChatStore & ChatListStore & RoomStore & ThreadStore & CaptureStore & InboxStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
     return {
         ...captureStore(db),
+        ...inboxStore(db),
 
         onChange(listener) {
             listeners.add(listener);

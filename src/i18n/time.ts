@@ -80,7 +80,9 @@ export function createTimes(
             const days = daysBetween(now, at);
             if (days === 0) return words.today;
             if (days === 1) return words.tomorrow;
-            if (days > 1 && days < 7) return written(at, { weekday: "short" });
+            // One letter, as Japanese writes it, does not read as a day in a sentence.
+            const weekday = locale.startsWith("ja") ? "long" : "short";
+            if (days > 1 && days < 7) return written(at, { weekday });
             return written(at, { day: "numeric", month: "short" });
         },
         short(at, now) {

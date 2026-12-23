@@ -9,6 +9,8 @@ import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore } from "@shared/chats";
 import type { ChatStore, Message } from "@shared/messages";
 
+export { fillWithTestInbox } from "./test-inbox";
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 

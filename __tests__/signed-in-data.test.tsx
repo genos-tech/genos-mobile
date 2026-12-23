@@ -20,6 +20,7 @@ import type { Account } from "@shared/session";
 
 import { account, grant } from "./helpers/fake-session";
 import { files } from "./helpers/fake-sqlite";
+import { activity, question } from "./helpers/inbox";
 
 const API = "https://api.example.test";
 const TEAMS = "/api/v2/team/getMyTeams/";
@@ -107,6 +108,9 @@ const answers: Record<string, unknown> = {
     "/api/v3/channels/c1/messages/": { server_time: TIME, data: { messages: [message] } },
     "/api/v3/channels/c1/threads/": { server_time: TIME, data: { messages: [reply] } },
     "/api/v2/app/session/end/": { ended: true },
+    "/api/v2/task/questions/open/": { questions: [], answered: [] },
+    "/api/v2/inbox/": { server_time: TIME, data: { items: [] } },
+    "/api/v3/activities/": { server_time: TIME, activities: [] },
 };
 const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
     status: 200,
@@ -254,6 +258,38 @@ test("what was written in quick capture is sent once, and goes with the sign-out
     mockFetch.mockClear();
     await data.capture.flush();
     expect(mine("/api/v2/todo/items/")).toEqual([]);
+});
+
+test("the inbox is counted on its tab, and goes with the sign-out", async () => {
+    answers["/api/v2/task/questions/open/"] = { questions: [question(1)], answered: [] };
+    answers["/api/v3/activities/"] = { server_time: TIME, activities: [activity("a")] };
+    await openChats();
+    const data = (await startData(account))!;
+    await waitFor(() => expect(data.inbox.get()).toMatchObject({ open: 1, unread: 1 }));
+    await act(async () => router.navigate("/inbox"));
+    expect(await screen.findByText("Which paper width?")).toBeOnTheScreen();
+    expect(screen.getByText(/Words of a/)).toBeOnTheScreen();
+
+    // An answer that waits, and one that is half written.
+    mockFetch.mockRejectedValueOnce(new Error("no network"));
+    await act(() => data.inbox.answer("question:1", { choice: "80 mm" }));
+    await data.inbox.saveDraft("question:2", "A private answer");
+    expect(await data.store.waiting()).toHaveLength(1);
+
+    await act(async () => session.signOut());
+    expect(files.size).toBe(0);
+    expect(screen.queryByText("Which paper width?", { includeHiddenElements: true })).toBeNull();
+    answers["/api/v2/task/questions/open/"] = { questions: [], answered: [] };
+    answers["/api/v3/activities/"] = { server_time: TIME, activities: [] };
+    await act(async () => session.start({ ...grant, account: { ...account, userId: "u2" } }));
+    const next = (await startData(account))!;
+    expect(next.inbox.get()).toMatchObject({ requests: [], activities: [], drafts: {}, open: 0 });
+    expect(await next.store.waiting()).toEqual([]);
+    // The answer of the person before goes to nobody.
+    mockFetch.mockClear();
+    await data.inbox.refresh();
+    await act(async () => mockSockets.at(-1)!.connect());
+    expect(asked().filter((path) => path.includes("/answer/"))).toEqual([]);
 });
 
 test("what was read just before the app is left is kept", async () => {
