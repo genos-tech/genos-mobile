@@ -2,7 +2,9 @@
 import { startData } from "@/features/data/data";
 import { session } from "@/features/session/session";
 
-import { grant } from "./helpers/fake-session";
+import { testGrant } from "@/features/session/test-session";
+
+import { account } from "./helpers/fake-session";
 
 /** Database files that exist, by name. */
 const mockFiles = new Map<string, import("node:sqlite").DatabaseSync>();
@@ -51,8 +53,8 @@ const unsent = (correlationId: string, channelId: string) => ({
 
 test("sign-out leaves nothing on the device, unsent text of removed chats too", async () => {
     const { keyStore } = jest.requireMock("@/platform/key-store");
-    await session.start(grant);
-    const data = await startData(grant.account);
+    await session.start(testGrant());
+    const data = await startData(account);
     await data!.store.addUnsent(unsent("u1", "c1"));
     await data!.store.addUnsent(unsent("u2", "c2"));
     await data!.store.forget("c1");
@@ -64,8 +66,8 @@ test("sign-out leaves nothing on the device, unsent text of removed chats too", 
     expect(forget).not.toHaveBeenCalled();
     expect(mockFiles.size).toBe(0);
     expect([...keyStore.values.keys()]).toEqual([]);
-    await session.start(grant);
-    const next = await startData(grant.account);
+    await session.start(testGrant());
+    const next = await startData(account);
     expect(await next!.store.unsent()).toEqual([]);
     await session.signOut();
 });

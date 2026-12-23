@@ -1,40 +1,252 @@
-import { useState } from "react";
+import { useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { Image, Pressable, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { MessageView } from "@/components/message-view";
+import { FormScreen } from "@/components/form-screen";
+import { Notice } from "@/components/notice";
+import { TextField, type TextFieldRef } from "@/components/text-field";
+import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
-import { log } from "@/platform/log";
+import { openWebsite } from "@/platform/browser";
+import { HumanCheck, type HumanCheckHandle, humanCheckKey } from "@/platform/human-check";
 import { markScreenOpened } from "@/platform/simulator-check";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
+import type { Refused } from "@shared/app-session";
 
-import { session, useSessionState } from "./session";
-import { TEST_SESSION_ENABLED, testGrant } from "./test-session";
+import { flow, useFlow } from "./flow";
+import { problemText } from "./problem";
+import { session, useSessionState, useSignOutUnconfirmed } from "./session";
+import { signInForTest, signInWithBrowser, signInWithPassword } from "./sign-in";
+import { TEST_SESSION_ENABLED } from "./test-session";
 
-/** PLACEHOLDER sign-in screen. The real sign-in comes with the server's app sessions. */
+type Way = "password" | "google" | "github" | "test";
+
+const google = <Image source={require("../../../assets/google.png")} />;
+const github = (
+    <Image source={require("../../../assets/github.png")} style={{ tintColor: colors.text }} />
+);
+
 export function SignInScreen() {
     const t = useMessages();
-    const state = useSessionState();
-    const [busy, setBusy] = useState(false);
-    const ended = state.status === "signed-out" && state.ended;
+    const router = useRouter();
+    const { pending, refused } = useFlow();
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [missing, setMissing] = useState<"email" | "password" | null>(null);
+    const [running, setRunning] = useState<Way | null>(null);
+    const emailField = useRef<TextFieldRef>(null);
+    const passwordField = useRef<TextFieldRef>(null);
+    const check = useRef<HumanCheckHandle>(null);
 
-    const useTestSession = async () => {
-        setBusy(true);
-        try {
-            await session.start(testGrant());
-        } catch (error) {
-            log.error("session.start_failed", { name: (error as Error).name });
-            setBusy(false);
-        }
+    useEffect(() => {
+        if (pending) router.push("/two-step");
+    }, [pending, router]);
+
+    const run = async (way: Way, signIn: () => Promise<Refused | null>) => {
+        if (running) return;
+        setRunning(way);
+        setMissing(null);
+        flow.set({ refused: null });
+        const problem = await signIn();
+        setRunning(null);
+        flow.set({ refused: problem });
     };
 
+    const submit = () => {
+        const address = email.trim();
+        if (!address || !password) {
+            setMissing(address ? "password" : "email");
+            (address ? passwordField : emailField).current?.focus();
+            return;
+        }
+        void run("password", async () => {
+            const problem = await signInWithPassword(
+                address,
+                password,
+                await check.current?.take()
+            );
+            // Not kept longer than needed. The person types it again after a wrong one.
+            if (!problem || problem.problem === "credentials") setPassword("");
+            return problem;
+        });
+    };
+
+    const problem =
+        missing === "email"
+            ? t.signInProblem.noEmail
+            : missing === "password"
+              ? t.signInProblem.noPassword
+              : refused && problemText(t, refused);
+
     return (
-        <MessageView
-            title={t.signIn.title}
-            body={ended ? t.signIn.ended : t.signIn.notYet}
-            onLayout={() => markScreenOpened("sign-in")}
-        >
-            {TEST_SESSION_ENABLED ? (
-                <Button title={t.signIn.test} disabled={busy} onPress={useTestSession} />
+        <FormScreen onLayout={() => markScreenOpened("sign-in")}>
+            <ThemedText
+                variant="largeTitle"
+                accessibilityRole="header"
+                style={{ fontWeight: "700" }}
+            >
+                {t.signIn.title}
+            </ThemedText>
+            <SignedOutNotice />
+            <TextField
+                ref={emailField}
+                label={t.signIn.email}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                textContentType="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => passwordField.current?.focus()}
+                testID="email"
+            />
+            <PasswordField
+                ref={passwordField}
+                value={password}
+                onChangeText={setPassword}
+                onSubmitEditing={submit}
+            />
+            {humanCheckKey ? (
+                <HumanCheck ref={check} siteKey={humanCheckKey} language={t.languageCode} />
             ) : null}
-        </MessageView>
+            {problem ? <Notice kind="error" text={problem} /> : null}
+            <Button
+                variant="primary"
+                title={t.signIn.submit}
+                busy={running === "password"}
+                disabled={running !== null && running !== "password"}
+                onPress={submit}
+            />
+            <Button
+                variant="link"
+                title={t.signIn.forgot}
+                accessibilityRole="link"
+                accessibilityHint={t.signIn.opensBrowser}
+                onPress={() => void openWebsite("/signin")}
+            />
+            <Divider>{t.signIn.or}</Divider>
+            {(["google", "github"] as const).map((provider) => (
+                <Button
+                    key={provider}
+                    variant="neutral"
+                    icon={provider === "google" ? google : github}
+                    title={t.signIn[provider]}
+                    busy={running === provider}
+                    disabled={running !== null && running !== provider}
+                    onPress={() => void run(provider, () => signInWithBrowser(provider))}
+                />
+            ))}
+            <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
+                <ThemedText variant="secondary">{t.signIn.newHere}</ThemedText>
+                <Button
+                    variant="link"
+                    title={t.signIn.create}
+                    accessibilityRole="link"
+                    accessibilityHint={t.signIn.opensBrowser}
+                    onPress={() => void openWebsite("/signup")}
+                />
+            </View>
+            {TEST_SESSION_ENABLED ? (
+                <Button
+                    variant="link"
+                    title={t.signIn.test}
+                    disabled={running !== null}
+                    onPress={() => void run("test", signInForTest)}
+                />
+            ) : null}
+        </FormScreen>
+    );
+}
+
+function PasswordField({
+    ref,
+    ...props
+}: {
+    ref: Ref<TextFieldRef>;
+    value: string;
+    onChangeText: (text: string) => void;
+    onSubmitEditing: () => void;
+}) {
+    const t = useMessages();
+    const [shown, setShown] = useState(false);
+    return (
+        <TextField
+            ref={ref}
+            label={t.signIn.password}
+            secureTextEntry={!shown}
+            textContentType="password"
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            returnKeyType="go"
+            submitBehavior="submit"
+            testID="password"
+            {...props}
+        >
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={shown ? t.signIn.hidePassword : t.signIn.showPassword}
+                onPress={() => setShown(!shown)}
+                style={({ pressed }) => ({
+                    minWidth: MIN_TOUCH,
+                    minHeight: MIN_TOUCH,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: pressed ? 0.6 : 1,
+                })}
+            >
+                <SymbolView
+                    name={shown ? "eye.slash" : "eye"}
+                    size={22}
+                    tintColor={colors.textSecondary}
+                />
+            </Pressable>
+        </TextField>
+    );
+}
+
+/** Why the person is here, when they did not just open the app for the first time. */
+function SignedOutNotice() {
+    const t = useMessages();
+    const state = useSessionState();
+    const unconfirmed = useSignOutUnconfirmed();
+    const [trying, setTrying] = useState(false);
+    if (unconfirmed) {
+        const tryNow = async () => {
+            setTrying(true);
+            await session.finishSignOut();
+            setTrying(false);
+        };
+        return (
+            <Notice kind="info" text={t.signIn.unconfirmed}>
+                <Button
+                    variant="link"
+                    title={t.signIn.tryNow}
+                    busy={trying}
+                    onPress={() => void tryNow()}
+                />
+            </Notice>
+        );
+    }
+    return state.status === "signed-out" && state.ended ? (
+        <Notice kind="info" text={t.signIn.ended} />
+    ) : null;
+}
+
+function Divider({ children }: { children: ReactNode }) {
+    const line = <View style={{ flex: 1, height: 1, backgroundColor: colors.separator }} />;
+    return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            {line}
+            <ThemedText variant="footnote">{children}</ThemedText>
+            {line}
+        </View>
     );
 }

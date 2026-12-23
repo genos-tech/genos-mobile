@@ -5,16 +5,15 @@
 import * as Crypto from "expo-crypto";
 import { AppState } from "react-native";
 
-import { session } from "@/features/session/session";
+import { api, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { openDatabase, removeDatabase } from "@/platform/database";
 import { log } from "@/platform/log";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
-import { createApi } from "@shared/api";
 import { LiveConnection } from "@shared/live";
-import type { Account } from "@shared/session";
+import type { TeamAccount } from "@shared/session";
 import { createSync } from "@shared/sync";
 
 export interface Data {
@@ -27,13 +26,13 @@ type Running = Data & { stop: () => void };
 
 let running: Promise<Running | null> | null = null;
 
-async function start(account: Account): Promise<Running> {
+async function start(account: TeamAccount): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const store = createStore(database);
-    const { api: apiBase, live: liveBase } = servers;
-    if (!apiBase || !liveBase) return { store, sync: null, stop: () => {} };
+    const liveBase = servers.live;
+    if (!api || !liveBase) return { store, sync: null, stop: () => {} };
 
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const live: LiveConnection = new LiveConnection({
@@ -44,11 +43,7 @@ async function start(account: Account): Promise<Running> {
     });
     const sync = createSync({
         store,
-        api: createApi({
-            base: apiBase,
-            send: (url, init) => fetch(url, init),
-            token: (options) => session.accessToken(options),
-        }),
+        api,
         send: (name, payload) => live.request(name, payload),
         userId: account.userId,
         newId: () => Crypto.randomUUID(),
@@ -69,7 +64,7 @@ async function start(account: Account): Promise<Running> {
     return { store, sync, stop };
 }
 
-export function startData(account: Account): Promise<Data | null> {
+export function startData(account: TeamAccount): Promise<Data | null> {
     running ??= start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
         running = null;
