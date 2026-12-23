@@ -36,10 +36,13 @@ shoot() {
     # Signed in, the app must also have opened its encrypted database and exchanged messages
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
-    if [ "$screen" != "sign-in" ]; then
-        wanted="encrypted"
-        wanted_part="ready"
-    fi
+    case "$screen" in
+        sign-in | two-step | welcome) ;; # nothing is opened before it is clear for whom
+        *)
+            wanted="encrypted"
+            wanted_part="ready"
+            ;;
+    esac
     for _ in $(seq 1 90); do
         seen="$(preference genosOpenedScreen)"
         store="$(preference genosStore)"
@@ -80,6 +83,17 @@ shoot() {
 shoot sign-in-light light sign-in
 shoot sign-in-dark dark sign-in
 shoot sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot sign-in-error light sign-in -genosTestPath /sign-in-error
+shoot sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
+shoot two-step-light light two-step -genosTestPath /two-step
+shoot two-step-japanese dark two-step -genosTestPath /two-step \
+    -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot welcome-light light welcome -genosTestSession 1 -genosTestPath /welcome
+# The human check, with its provider's public key for tests that always passes. It needs the
+# provider's server, so a check that did not answer is only reported.
+shoot sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
+[ "$(preference genosHumanCheckResult)" = "passed" ] ||
+    echo "NOTE sign-in-human-check: the check did not answer." >&2
 shoot chats-light light chats -genosTestSession 1
 shoot chats-dark dark chats -genosTestSession 1
 shoot chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP

@@ -6,17 +6,16 @@ import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { session } from "@/features/session/session";
+import { api, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { openDatabase, removeDatabase } from "@/platform/database";
 import { log } from "@/platform/log";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
-import { createApi } from "@shared/api";
 import { type Chats, createChats } from "@shared/chats";
 import { LiveConnection } from "@shared/live";
-import type { Account } from "@shared/session";
+import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { peopleOf } from "@shared/people";
@@ -54,7 +53,7 @@ export type DataState =
     | { status: "failed" };
 
 let shown: DataState = { status: "starting" };
-let lastAccount: Account | null = null;
+let lastAccount: OpenAccount | null = null;
 const listeners = new Set<() => void>();
 
 function show(state: DataState) {
@@ -69,12 +68,12 @@ const subscribe = (listener: () => void) => {
 
 export const useDataState = (): DataState => useSyncExternalStore(subscribe, () => shown);
 
-async function start(account: Account): Promise<Running> {
+async function start(account: OpenAccount): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const store = createStore(database);
-    const { api: apiBase, live: liveBase } = servers;
+    const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const { userId, teamId } = account;
     const rooms = new Set<Room | Thread>();
@@ -83,7 +82,7 @@ async function start(account: Account): Promise<Running> {
         return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
     };
     const me = { userId, userName: account.name };
-    if (!apiBase || !liveBase) {
+    if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { fillWithTestChats } = await import("./test-chats");
@@ -126,11 +125,6 @@ async function start(account: Account): Promise<Running> {
         };
     }
 
-    const api = createApi({
-        base: apiBase,
-        send: (url, init) => fetch(url, init),
-        token: (options) => session.accessToken(options),
-    });
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
@@ -204,11 +198,12 @@ async function start(account: Account): Promise<Running> {
         me,
         refresh: sync.catchUp,
     });
-    const people = (channelId: string) => peopleOf(api, channelId, userId, onError);
+    const from = api;
+    const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
     return { store, chats, sync, reads, room, thread, rooms, actions, people, userId, stop };
 }
 
-export function startData(account: Account): Promise<Data | null> {
+export function startData(account: OpenAccount): Promise<Data | null> {
     if (running) return running;
     lastAccount = account;
     show({ status: "starting" });
