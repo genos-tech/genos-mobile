@@ -12,6 +12,7 @@ import {
     type Message,
     type RoomStore,
     type StoreChange,
+    type ThreadSummary,
     type Unsent,
 } from "./messages";
 
@@ -29,6 +30,8 @@ export interface RoomState {
     older: "more" | "loading" | "failed" | "end";
     /** The first message that was unread when the chat was opened. */
     newFrom: string | null;
+    /** Who answered, by message. */
+    threads: Record<string, ThreadSummary>;
 }
 
 export interface RoomOptions {
@@ -55,6 +58,7 @@ export function createRoom(options: RoomOptions) {
         status: "loading",
         older: "more",
         newFrom: null,
+        threads: {},
     };
     const listeners = new Set<() => void>();
     /** A sent message stays the same row on the screen as when it was waiting. */
@@ -111,6 +115,24 @@ export function createRoom(options: RoomOptions) {
     const same = (a: Message | undefined, b: Message) =>
         a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
+    /** The summaries with these messages read again. The others, and equal ones, stay the same. */
+    async function threadsWith(messages: Message[], roots: Iterable<string> = []) {
+        const answered = messages.filter((m) => Number(m.replyCount) > 0).map((m) => m.id);
+        const ids = [...new Set([...answered, ...roots])];
+        if (!ids.length) return state.threads;
+        const found = await store.threads(ids);
+        const changed = ids.filter(
+            (id) => JSON.stringify(found[id]) !== JSON.stringify(state.threads[id])
+        );
+        if (!changed.length) return state.threads;
+        const threads = { ...state.threads };
+        for (const id of changed) {
+            if (found[id]) threads[id] = found[id];
+            else delete threads[id];
+        }
+        return threads;
+    }
+
     async function readAll() {
         const [messages, known] = await Promise.all([
             store.page(channelId, null, Math.max(PAGE, state.messages.length)),
@@ -118,6 +140,7 @@ export function createRoom(options: RoomOptions) {
         ]);
         const before = new Map(state.messages.map((message) => [message.id, message]));
         publish({
+            threads: await threadsWith(messages),
             messages: messages.map((message) => {
                 const old = before.get(message.id);
                 return old && same(old, message) ? old : message;
@@ -127,7 +150,7 @@ export function createRoom(options: RoomOptions) {
         });
     }
 
-    async function readSome(ids: string[]): Promise<Message[]> {
+    async function readSome(ids: string[]): Promise<Pick<RoomState, "messages" | "threads">> {
         const rows = new Map((await store.byIds(ids)).map((row) => [row.id, row]));
         const about = new Set(ids);
         const known = new Map(
@@ -144,29 +167,37 @@ export function createRoom(options: RoomOptions) {
         );
         const unchanged =
             shown.length === known.size && shown.every((row) => same(known.get(row.id), row));
-        if (unchanged) return state.messages;
+        const roots = [...rows.values()].flatMap((row) =>
+            row.channelId === channelId && typeof row.threadRootId === "string"
+                ? row.threadRootId
+                : []
+        );
+        const threads = await threadsWith(shown, roots);
+        if (unchanged) return { messages: state.messages, threads };
         const messages = state.messages.filter((message) => !known.has(message.id));
         for (const row of shown) {
             // Nearly always at the start, where the newest are.
             const at = messages.findIndex((message) => isOlder(message, row));
             messages.splice(at < 0 ? messages.length : at, 0, row);
         }
-        return messages;
+        return { messages, threads };
     }
 
     async function apply(change: StoreChange) {
         switch (change.kind) {
             case "messages": {
-                const messages = await readSome(change.ids);
-                if (messages !== state.messages) publish({ messages });
+                const read = await readSome(change.ids);
+                if (read.messages !== state.messages || read.threads !== state.threads) {
+                    publish(read);
+                }
                 return;
             }
             case "confirmed": {
                 if (state.unsent.some((u) => u.correlationId === change.correlationId)) {
                     keys.set(change.id, change.correlationId);
                 }
-                const messages = await readSome([change.id]);
-                publish({ messages, unsent: await readUnsent() });
+                const read = await readSome([change.id]);
+                publish({ ...read, unsent: await readUnsent() });
                 return;
             }
             case "unsent":
@@ -209,7 +240,10 @@ export function createRoom(options: RoomOptions) {
     const readOlder = () =>
         next(async () => {
             const page = await store.page(channelId, state.messages.at(-1) ?? null, PAGE);
-            if (page.length) publish({ messages: [...state.messages, ...page], older: "more" });
+            if (page.length) {
+                const threads = await threadsWith(page);
+                publish({ messages: [...state.messages, ...page], older: "more", threads });
+            }
             return page.length > 0;
         });
 

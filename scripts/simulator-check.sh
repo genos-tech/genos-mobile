@@ -94,6 +94,11 @@ shoot chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale 
 xcrun simctl ui "$device" content_size accessibility-large
 shoot chat-large-text light chat "${chat[@]}"
 xcrun simctl ui "$device" content_size large
+# The answers to one of its messages.
+thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
+shoot thread-light light thread "${thread[@]}"
+shoot thread-dark dark thread "${thread[@]}"
+shoot thread-japanese light thread "${thread[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 # Screens behind a button: the test build opens them itself.
 shoot capture-light light capture -genosTestSession 1 -genosTestPath /capture
 shoot capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \

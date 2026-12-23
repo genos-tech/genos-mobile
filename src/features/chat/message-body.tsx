@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use } from "react";
 import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
 
 import { MEDIA_ICON } from "@/components/media-icon";
@@ -9,6 +9,9 @@ import { useMessages } from "@/i18n";
 import { colors, radius, spacing, type TypeVariant } from "@/theme";
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
+
+/** A link takes the touch from its message, so it passes on a long one. */
+const LongPress = createContext<(() => void) | undefined>(undefined);
 
 const MONO = "Menlo";
 /** Deeper lists do not move further in: the text would get too narrow. */
@@ -61,6 +64,7 @@ function Runs({
     style?: TextStyle;
     onFill?: boolean;
 }) {
+    const onLongPress = use(LongPress);
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
         <ThemedText variant={variant} style={[{ writingDirection: "auto", flexShrink: 1 }, style]}>
@@ -71,6 +75,7 @@ function Runs({
                         key={index}
                         variant={variant}
                         onPress={open ?? undefined}
+                        onLongPress={open ? onLongPress : undefined}
                         style={[style, styleOf(run, !!open, onFill)]}
                     >
                         {run.text}
@@ -286,16 +291,27 @@ function Content({ block }: { block: Block }) {
 }
 
 /** Everything a message can hold, from top to bottom. */
-export function MessageBody({ blocks }: { blocks: Block[] }) {
-    return blocks.map((block) => (
-        <View
-            key={block.key}
-            style={{
-                paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
-                marginTop: block.kind === "text" && block.role !== "alert" ? 0 : spacing.xs,
-            }}
-        >
-            <Content block={block} />
-        </View>
-    ));
+export function MessageBody({
+    blocks,
+    onLongPress,
+}: {
+    blocks: Block[];
+    onLongPress?: () => void;
+}) {
+    return (
+        <LongPress value={onLongPress}>
+            {blocks.map((block) => (
+                <View
+                    key={block.key}
+                    style={{
+                        paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
+                        marginTop:
+                            block.kind === "text" && block.role !== "alert" ? 0 : spacing.xs,
+                    }}
+                >
+                    <Content block={block} />
+                </View>
+            ))}
+        </LongPress>
+    );
 }

@@ -3,14 +3,17 @@ import * as Clipboard from "expo-clipboard";
 import { ActionSheetIOS, Alert, AppState, Linking } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
+import { ThreadScreen } from "@/features/chat/thread-screen";
 import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
 import { createStore, migrate } from "@/features/offline/store";
+import { createActions } from "@shared/actions";
 import type { Api } from "@shared/api";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
 import { createRoom } from "@shared/room";
+import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -37,6 +40,20 @@ jest.mock("@/features/session/session", () => ({
         account: { userId: "me", teamId: "t", name: "Mika Lund" },
     }),
 }));
+// The system tells when a sheet is gone; its stand-in for tests does not.
+jest.mock("react-native/Libraries/Modal/Modal", () => {
+    const { useEffect, useRef } = jest.requireActual("react");
+    function MockModal(props: { visible: boolean; onDismiss?: () => void; children: unknown }) {
+        const { visible, onDismiss, children } = props;
+        const before = useRef(visible);
+        useEffect(() => {
+            if (before.current && !visible) onDismiss?.();
+            before.current = visible;
+        }, [visible, onDismiss]);
+        return visible ? children : null;
+    }
+    return { __esModule: true, default: MockModal };
+});
 // Every call is one row drawn.
 jest.mock("@shared/notice", () => {
     const actual = jest.requireActual("@shared/notice");
@@ -80,7 +97,10 @@ beforeEach(() => {
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
 
-async function setup(history: Message[], { down = false, unread = 0 } = {}) {
+async function setup(
+    history: Message[],
+    { down = false, unread = 0, replies = [] as Message[] } = {}
+) {
     const db = nodeDatabase();
     await migrate(db);
     const store = createStore(db);
@@ -89,21 +109,24 @@ async function setup(history: Message[], { down = false, unread = 0 } = {}) {
         get: async (path: string) => {
             if (down) throw new Error("down");
             if (path.endsWith("/older/")) return { messages: [], hasMore: false };
-            const messages = path.endsWith("/messages/") ? history : [];
+            const messages = path.endsWith("/messages/") ? history : replies;
             return { server_time: new Date(START).toISOString(), data: { messages } };
         },
     } as unknown as Api;
     await store.putChats([{ ...chat, unreadCount: unread }], []);
     let ids = 0;
+    const sent: unknown[] = [];
     const sync = createSync({
         store,
         api,
         send: async (_, payload) => {
             if (!link.up) return null;
             if (link.answer) return link.answer;
-            const { body, body_text: bodyText } = payload as Record<string, unknown>;
+            const { body, body_text: bodyText, parent_id: root } = payload as Partial<Message>;
+            sent.push(payload);
             const mine = { sender: { userId: "me", userName: "Mika Lund" }, body, bodyText };
-            return { ok: true, data: message(50_000 + ids, mine) };
+            const under = root ? { isThreadReply: true, threadRootId: root } : {};
+            return { ok: true, data: message(50_000 + ids, { ...mine, ...under }) };
         },
         userId: "me",
         newId: () => `u${++ids}`,
@@ -121,10 +144,22 @@ async function setup(history: Message[], { down = false, unread = 0 } = {}) {
             userId: "me",
             unread: { count: unread, upTo: null },
         });
-    const data = { store, sync, chats, room, rooms: new Set(), reads };
+    const thread = (channelId: string, rootId: string) =>
+        createThread({ channelId, rootId, store, api, catchUp: sync.catchUp });
+    const did = jest.fn(async (_name: string, _payload: unknown): Promise<unknown> => {
+        return link.up ? { ok: true } : null;
+    });
+    const me = { userId: "me", userName: "Mika Lund" };
+    const actions = createActions({ store, send: did, me, refresh: async () => true });
+    const people = async () => [
+        { userId: "ben", name: "Ben Okafor" },
+        { userId: "misaki", name: "佐藤 美咲" },
+    ];
+    const rooms = new Set();
+    const data = { store, sync, chats, room, thread, rooms, reads, actions, people, userId: "me" };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
-    return { store, sync, chats, link, reads, data };
+    return { store, sync, chats, link, reads, data, did, sent };
 }
 
 const show = async () => {
@@ -243,8 +278,11 @@ test("only a safe address in a message can be tapped", async () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/task/57");
     const actions = screen.getByLabelText(/^Ben Okafor/).props.accessibilityActions;
     expect(actions).toEqual([
+        { name: "activate" },
         { name: "open-0", label: "Open site" },
         { name: "open-1", label: "Open task" },
+        { name: "open-2", label: "Reply in thread" },
+        { name: "open-3", label: "Message actions" },
     ]);
 });
 
@@ -309,7 +347,7 @@ test("read is only what is in front of the person", async () => {
     expect(reads.seen).not.toHaveBeenCalled();
     mockFocused = true;
     await view.rerender(<Probe />);
-    expect(reads.seen).toHaveBeenCalledWith(message(1));
+    expect(reads.seen).toHaveBeenCalledWith(message(1), undefined);
     expect(read).toHaveBeenCalledWith("c1", "m00001");
 });
 
@@ -362,4 +400,210 @@ test("links with the same words, also in a table, each open their own address", 
     const row = screen.getByLabelText(/^Ben Okafor/);
     await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "open-1" } });
     expect(open).toHaveBeenLastCalledWith("https://example.com/2");
+});
+
+const own = { sender: { userId: "me", userName: "Mika Lund" } };
+const openMenu = async (text: string) => {
+    await fireEvent(screen.getByText(text), "longPress");
+    await settle();
+};
+const choice = (name: string) => screen.queryByRole("menuitem", { name });
+const pick = async (name: string) => {
+    await fireEvent.press(choice(name)!);
+    await settle();
+};
+
+test("the menu of a message has what this person can do with it", async () => {
+    await setup([
+        message(1),
+        message(2, own),
+        message(3, { ...own, replyCount: 2 }),
+        message(4, { ...own, taskId: 7, displayId: "KSK-7", bodyText: "Print signs" }),
+    ]);
+    await show();
+    const offered = async (text: string) => {
+        await openMenu(text);
+        const names = screen
+            .getAllByRole("menuitem")
+            .map((one) => one.props.accessibilityLabel as string);
+        await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+        await settle();
+        expect(screen.queryAllByRole("menuitem")).toEqual([]);
+        return names;
+    };
+    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy"]);
+    expect(await offered("Text 2")).toEqual(["Reply in thread", "Copy", "Edit", "Delete"]);
+    // Others have answered it.
+    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit"]);
+    expect(await offered("Print signs")).toEqual(["Copy"]);
+});
+
+test("a tap opens the thread, and a reply sent to the chat opens the one it is in", async () => {
+    const both = { isThreadReply: true, alsoInChannel: true, threadRootId: "m00009" };
+    await setup([message(1), message(2, both)]);
+    await show();
+    await fireEvent.press(screen.getByText("Text 1"));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00001");
+    await fireEvent.press(screen.getByText("Text 2"));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00009");
+    await openMenu("Text 1");
+    await pick("Reply in thread");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00001");
+});
+
+test("reactions: from the menu and on the message, and a failed one is taken back", async () => {
+    const { did, link } = await setup([message(1)]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show();
+    await openMenu("Text 1");
+    await fireEvent.press(screen.getByRole("button", { name: "React with 🎉" }));
+    await settle();
+    expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🎉" }));
+    const chip = () => screen.queryByRole("button", { name: "🎉 1" });
+    expect(chip()).toBeSelected();
+    expect(screen.getByLabelText(/Text 1\. 🎉 Mika Lund$/)).toBeOnTheScreen();
+    link.up = false;
+    await fireEvent.press(chip()!);
+    await settle();
+    expect(chip()).toBeSelected();
+    expect(alert).toHaveBeenCalledWith("No connection", expect.any(String));
+    link.up = true;
+    await fireEvent.press(chip()!);
+    await settle();
+    expect(chip()).toBeNull();
+});
+
+test("editing: the text is in the field, and what was being written comes back", async () => {
+    const { did, link } = await setup([message(1, own), message(2, own)]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show();
+    await fireEvent.changeText(field(), "half a sen");
+    await openMenu("Text 1");
+    await pick("Edit");
+    const editor = screen.getByLabelText("Edit message");
+    expect(editor.props.value).toBe("Text 1");
+    await fireEvent.changeText(editor, "Text one");
+    link.up = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(alert).toHaveBeenCalledWith("Not saved", expect.any(String));
+    expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
+    link.up = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(did).toHaveBeenLastCalledWith("message.edit", {
+        message_id: "m00001",
+        body: [expect.objectContaining({ type: "paragraph" })],
+        body_text: "Text one",
+    });
+    expect(field().props.value).toBe("half a sen");
+});
+
+test("a message the field cannot hold is not edited here", async () => {
+    await setup([message(1, { ...own, body: [{ type: "bulletListItem", content: "Milk" }] })]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show();
+    await openMenu("Milk");
+    await pick("Edit");
+    expect(alert).toHaveBeenCalledWith("Edit this message on the web", expect.any(String));
+    expect(field()).toBeOnTheScreen();
+});
+
+test("deleting asks first, and the message leaves", async () => {
+    const { did } = await setup([message(1), message(2, own)]);
+    const sheet = jest
+        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+        .mockImplementation(() => {});
+    await show();
+    await openMenu("Text 2");
+    await pick("Delete");
+    expect(did).not.toHaveBeenCalled();
+    const [options, chosen] = sheet.mock.calls.at(-1)!;
+    expect(options.title).toBe("Delete this message for everyone?");
+    chosen(0);
+    await settle();
+    expect(screen.queryByText("Text 2")).toBeNull();
+    expect(screen.getByText("Text 1")).toBeOnTheScreen();
+});
+
+test("naming someone: offered after @, and sent as the web does", async () => {
+    const { sent } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "Hi @be");
+    await settle();
+    expect(screen.queryByRole("button", { name: "Mention 佐藤 美咲" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Mention Ben Okafor" }));
+    expect(field().props.value).toBe("Hi @Ben Okafor ");
+    expect(screen.queryByRole("button", { name: /^Mention/ })).toBeNull();
+    await type("Hi @Ben Okafor see you");
+    expect(sent.at(-1)).toMatchObject({
+        body: [
+            {
+                content: [
+                    { text: "Hi " },
+                    { type: "mention", props: { userId: "ben", userName: "Ben Okafor" } },
+                    { text: " see you" },
+                ],
+            },
+        ],
+    });
+});
+
+const reply = (n: number, over: Partial<Message> = {}) =>
+    message(n, { isThreadReply: true, parentId: "m00001", threadRootId: "m00001", ...over });
+const showThread = async () => {
+    const view = await render(<ThreadScreen chatId="c1" rootId="m00001" />);
+    await settle();
+    return view;
+};
+
+test("the replies under a message open its thread", async () => {
+    await setup([message(1, { replyCount: 2 })], { replies: [reply(2), reply(3)] });
+    await show();
+    expect(screen.getByText(/^Last at Yesterday/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("2 replies"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c1/thread/m00001");
+});
+
+test("a thread: the message, its replies from the oldest on, and an answer", async () => {
+    const { sent, chats } = await setup([message(1, { replyCount: 2 })], {
+        replies: [reply(2), reply(3)],
+    });
+    await showThread();
+    const texts = () => screen.getAllByText(/^Text \d$/).map((one) => one.props.children);
+    expect(texts().flat()).toHaveLength(3);
+    expect(screen.getByLabelText("2 replies")).toBeOnTheScreen();
+    await fireEvent.changeText(field(), "On it");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent.at(-1)).toMatchObject({ parent_id: "m00001", body_text: "On it" });
+    expect(screen.getAllByText("On it")).toHaveLength(1);
+    expect(chats.get().drafts).toEqual({});
+    // A tap on a reply has no thread to open, so it shows what can be done.
+    await fireEvent.press(screen.getByText("Text 2"));
+    await settle();
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(choice("Reply in thread")).toBeNull();
+});
+
+test("a thread without replies, and one that could not be loaded", async () => {
+    await setup([message(1)]);
+    const first = await showThread();
+    expect(screen.getByText("No replies yet")).toBeOnTheScreen();
+    await act(async () => first.unmount());
+    await setup([message(1)], { down: true });
+    await showThread();
+    expect(screen.getByText("Couldn’t load the replies")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
+    expect(field()).toBeOnTheScreen();
+});
+
+test("a new reply draws its own row and nothing else in a long thread", async () => {
+    const replies = Array.from({ length: 300 }, (_, i) => reply(i + 2));
+    const { store } = await setup([message(1, { replyCount: 300 })], { replies });
+    await showThread();
+    drawn.mockClear();
+    await act(() => store.save(reply(900)));
+    await settle();
+    expect(drawn.mock.calls.length).toBeLessThanOrEqual(1);
 });

@@ -9,8 +9,12 @@ import {
     type Message,
     type RoomStore,
     type StoreChange,
+    type ThreadSummary,
     type Unsent,
 } from "@shared/messages";
+
+import { applyReaction, reactionsOf } from "@shared/reactions";
+import type { ThreadStore } from "@shared/thread";
 
 import type { Database, Tx } from "./database";
 
@@ -40,6 +44,10 @@ const MIGRATIONS: string[][] = [
         `CREATE TABLE floor (
             channel_id TEXT PRIMARY KEY, ts_sent TEXT NOT NULL, id TEXT NOT NULL,
             at_end INTEGER NOT NULL)`,
+    ],
+    [
+        `CREATE INDEX message_root ON message (json_extract(json, '$.threadRootId'))
+            WHERE thread = 1`,
     ],
 ];
 
@@ -72,13 +80,15 @@ async function upsert(tx: Tx, message: Message) {
     );
 }
 
+/** Whether there was such a message. */
 async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>) {
     const [row] = await tx.all<{ json: string }>("SELECT json FROM message WHERE id = ?", [id]);
-    if (!row) return;
+    if (!row) return false;
     await tx.run("UPDATE message SET json = ? WHERE id = ?", [
         JSON.stringify({ ...(JSON.parse(row.json) as Message), ...fields }),
         id,
     ]);
+    return true;
 }
 
 /** Rows of the main timeline that are shown. */
@@ -113,7 +123,7 @@ async function oldestKept(tx: Pick<Tx, "all">, channelId: string) {
 const oldestOf = (messages: Message[]): Message | null =>
     messages.reduce<Message | null>((a, b) => (a && isOlder(a, b) ? a : b), null);
 
-export function createStore(db: Database): ChatStore & ChatListStore & RoomStore {
+export function createStore(db: Database): ChatStore & ChatListStore & RoomStore & ThreadStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
@@ -177,8 +187,7 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
                         unknown
                     >;
                     if (typeof id === "string" && Array.isArray(reactions)) {
-                        changed.push(id);
-                        await patchMessage(tx, id, { reactions });
+                        if (await patchMessage(tx, id, { reactions })) changed.push(id);
                     }
                 }
                 // History the plan no longer shows leaves the device too.
@@ -264,8 +273,55 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
         },
 
         async patch(id, fields) {
-            await db.transaction((tx) => patchMessage(tx, id, fields));
-            tell({ kind: "messages", ids: [id] });
+            let found = false;
+            await db.transaction(async (tx) => {
+                found = await patchMessage(tx, id, fields);
+            });
+            if (found) tell({ kind: "messages", ids: [id] });
+        },
+
+        async react(id, change) {
+            let found = false;
+            await db.transaction(async (tx) => {
+                const [row] = await tx.all<{ json: string }>(
+                    "SELECT json FROM message WHERE id = ?",
+                    [id]
+                );
+                if (!row) return;
+                const before = reactionsOf(JSON.parse(row.json) as Message);
+                const reactions = applyReaction(before, change);
+                found = await patchMessage(tx, id, { reactions });
+            });
+            if (found) tell({ kind: "messages", ids: [id] });
+        },
+
+        async replies(rootId) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT json FROM message WHERE thread = 1
+                    AND json_extract(json, '$.threadRootId') = ?
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 ORDER BY ts_sent DESC, id DESC`,
+                [rootId]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message);
+        },
+
+        async threads(rootIds) {
+            const rows = await db.all<{ root: string; name: string | null; last: string }>(
+                `SELECT json_extract(json, '$.threadRootId') AS root,
+                    json_extract(json, '$.sender.userName') AS name, max(ts_sent) AS last
+                 FROM message WHERE thread = 1
+                    AND json_extract(json, '$.threadRootId') IN (SELECT value FROM json_each(?))
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 GROUP BY root, json_extract(json, '$.sender.userId') ORDER BY last DESC`,
+                [JSON.stringify(rootIds)]
+            );
+            const threads: Record<string, ThreadSummary> = {};
+            for (const { root, name, last } of rows) {
+                const thread = (threads[root] ??= { people: [], last });
+                if (thread.people.length < 3) thread.people.push(name ?? "");
+            }
+            return threads;
         },
 
         async forget(channelId) {

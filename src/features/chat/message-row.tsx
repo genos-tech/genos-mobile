@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useMemo } from "react";
-import { type AccessibilityActionEvent, Pressable, View } from "react-native";
+import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -10,10 +10,12 @@ import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { format } from "@shared/format";
-import type { Message, Unsent } from "@shared/messages";
+import type { Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
+import { groupReactions } from "@shared/reactions";
 
 import { MessageBody, targetOf } from "./message-body";
+import { Reactions, Replies } from "./reactions";
 
 const AVATAR = 36;
 
@@ -28,6 +30,16 @@ export interface Me {
     name: string;
 }
 
+/** What the rows of a screen call. The same object for as long as the screen is open. */
+export interface RowActions {
+    menu: (message: Message) => void;
+    /** Opens the thread. Left out inside of one. */
+    reply?: (message: Message) => void;
+    react: (message: Message, emoji: string) => void;
+    /** For one that was not sent. */
+    notSent: (item: Unsent, text: string) => void;
+}
+
 interface RowProps {
     item: Item;
     me: Me;
@@ -37,8 +49,13 @@ interface RowProps {
     /** The unread messages start here. */
     isNew: boolean;
     offline: boolean;
-    /** Only for one that was not sent. */
-    onNotSent: (item: Unsent, text: string) => void;
+    on?: RowActions;
+    /** Who answered it. */
+    thread?: ThreadSummary;
+    /** When it was answered last. */
+    lastReply?: string | null;
+    /** Only who wrote what: no reactions and no replies. */
+    bare?: boolean;
 }
 
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
@@ -115,7 +132,8 @@ const senderOf = (item: Item, me: Me) => {
     return { name: sender?.userName ?? "", mine: sender?.userId === me.userId };
 };
 
-function Content({ item, me, times, offline, onNotSent }: RowProps) {
+function Content(props: RowProps) {
+    const { item, me, times, offline, on, thread, lastReply, bare } = props;
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
@@ -145,6 +163,20 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
         };
     }, [item, task, t]);
 
+    const message = unsent ? null : (item as Message);
+    const groups = message && !bare ? groupReactions(message, me.userId) : [];
+    // The answers to a task are its comments, which belong to the task.
+    const reply = message && !task ? on?.reply : undefined;
+    const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
+    const openMenu = message && on ? () => on.menu(message) : undefined;
+    const press = () => {
+        // The first tap beside the field only puts the keyboard away.
+        if (Keyboard.isVisible()) return Keyboard.dismiss();
+        if (task) return task.open();
+        if (message) return reply ? reply(message) : openMenu?.();
+        if (unsent && failed) on?.notSent(unsent, text);
+    };
+
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
@@ -152,6 +184,10 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
         [shownName, time, edited && t.chat.edited].filter(Boolean).join(", "),
         task ? [task.title, task.detail].join(", ") : text,
         failed ? t.chat.notSent : waiting,
+        groups
+            .map(({ emoji, count, names }) => [emoji, names.join(", ") || count].join(" "))
+            .join(", "),
+        replies ? format(t.chat.thread.replies, { count: replies }) : null,
     ];
     // The whole message is one stop for VoiceOver; what can be opened in it is an action.
     const actions = [
@@ -160,31 +196,35 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
             name: format(t.chat.openLink, { name: label }),
             open,
         })),
+        ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
+        ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
     ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
     const act = ({ nativeEvent }: AccessibilityActionEvent) => {
         if (nativeEvent.actionName !== "activate") {
             return actions.find((one) => one.name === nativeEvent.actionName)?.open();
         }
-        if (unsent && failed) onNotSent(unsent, text);
-        else if (actions.length === 1) actions[0]!.open();
+        press();
     };
 
     return (
-        <View
+        <Pressable
             accessible
+            onPress={press}
+            onLongPress={openMenu}
             accessibilityLabel={spoken.filter(Boolean).join(". ")}
             accessibilityActions={[
-                ...(failed || actions.length === 1 ? [{ name: "activate" }] : []),
+                ...(message || failed ? [{ name: "activate" }] : []),
                 ...actions.map((one) => ({ name: one.name, label: one.label })),
             ]}
             onAccessibilityAction={act}
-            style={{
+            style={({ pressed }) => ({
                 flexDirection: large ? "column" : "row",
                 gap: large ? spacing.xs : 10,
                 paddingVertical: 7,
                 paddingHorizontal: spacing.md,
-            }}
+                backgroundColor: pressed && message ? colors.fill : undefined,
+            })}
         >
             <Avatar name={shownName} size={AVATAR} />
             <View style={{ flex: large ? undefined : 1 }}>
@@ -219,10 +259,10 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
                     </ThemedText>
                 </View>
                 {task ? (
-                    <TaskCard {...task} />
+                    <TaskCard {...task} onLongPress={openMenu} />
                 ) : (
                     <View style={{ opacity: unsent && !failed ? 0.62 : 1 }}>
-                        <MessageBody blocks={blocks} />
+                        <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
                 {waiting ? (
@@ -230,7 +270,7 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
                 ) : null}
                 {unsent && failed ? (
                     <Pressable
-                        onPress={() => onNotSent(unsent, text)}
+                        onPress={() => on?.notSent(unsent, text)}
                         hitSlop={10}
                         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
                     >
@@ -242,8 +282,24 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
                         />
                     </Pressable>
                 ) : null}
+                {message && groups.length ? (
+                    <Reactions
+                        groups={groups}
+                        onPress={(emoji) => on?.react(message, emoji)}
+                        onLongPress={() => openMenu?.()}
+                    />
+                ) : null}
+                {message && replies ? (
+                    <Replies
+                        count={replies}
+                        thread={thread}
+                        last={lastReply ?? null}
+                        onPress={() => reply?.(message)}
+                        onLongPress={() => openMenu?.()}
+                    />
+                ) : null}
             </View>
-        </View>
+        </Pressable>
     );
 }
 
@@ -306,10 +362,18 @@ function taskOf(item: Item) {
     };
 }
 
-function TaskCard({ title, detail, icon, color, open }: NonNullable<ReturnType<typeof taskOf>>) {
+function TaskCard({
+    title,
+    detail,
+    icon,
+    color,
+    open,
+    onLongPress,
+}: NonNullable<ReturnType<typeof taskOf>> & { onLongPress?: () => void }) {
     return (
         <Pressable
             onPress={open}
+            onLongPress={onLongPress}
             style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",

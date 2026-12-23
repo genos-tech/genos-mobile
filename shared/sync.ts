@@ -3,6 +3,7 @@
  * and what was written here is sent until the server has it.
  */
 import { type Api, ApiError } from "./api";
+import { isReaction, type ReactionChange } from "./reactions";
 import { type ChatStore, type Delta, isMessage, type Timeline, type Unsent } from "./messages";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
@@ -55,6 +56,14 @@ export interface SyncOptions {
     newId: () => string;
     now?: () => number;
     onError?: (error: unknown) => void;
+}
+
+/** What a live reaction event says, or null when it says nothing usable. */
+function reactionOf(name: string, event: Record<string, unknown>): ReactionChange | null {
+    const { reaction, userId, emoji } = event;
+    if (name === "reaction.added") return isReaction(reaction) ? { kind: "add", reaction } : null;
+    const usable = typeof userId === "string" && typeof emoji === "string";
+    return usable ? { kind: "remove", userId, emoji } : null;
 }
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -303,7 +312,13 @@ export function createSync(options: SyncOptions) {
                 if (typeof id === "string" && typeof replyCount === "number") {
                     await store.patch(id, { replyCount });
                 }
-            } else if (channelId && /^(message\.deleted|reaction\.)/.test(name)) {
+            } else if (name === "reaction.added" || name === "reaction.removed") {
+                const change = reactionOf(name, event);
+                if (!change || typeof event.messageId !== "string") return;
+                // An answer already on its way may not have it and would undo it.
+                if (channelId && running.has(channelId)) again.add(channelId);
+                await store.react(event.messageId, change);
+            } else if (channelId && name === "message.deleted") {
                 await catchUp(channelId);
             }
         },

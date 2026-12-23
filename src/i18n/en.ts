@@ -92,6 +92,41 @@ export const en = {
             body: "It was deleted, or you are no longer in it.",
         },
         olderFailed: "Couldn’t load older messages",
+        thread: {
+            title: "Thread",
+            reply: "Reply in thread",
+            replies: "{count, plural, one {# reply} other {# replies}}",
+            last: "Last at {time}",
+            none: "No replies yet",
+            missing:
+                "{count, plural, one {# older reply} other {# older replies}} can only be read on the web",
+            failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
+            gone: {
+                title: "This thread isn’t available",
+                body: "Its message was deleted, or you are no longer in the chat.",
+            },
+        },
+        menu: "Message actions",
+        close: "Close",
+        react: "React with {emoji}",
+        edit: "Edit",
+        editing: "Edit message",
+        save: "Save",
+        deleteTitle: "Delete this message for everyone?",
+        cannotEdit: {
+            title: "Edit this message on the web",
+            body: "It has formatting or files that this field can’t keep.",
+        },
+        offlineAction: {
+            title: "No connection",
+            body: "Nothing was changed. Try again when you are back online.",
+        },
+        refused: {
+            title: "That didn’t work",
+            body: "Genos didn’t accept it. Nothing was changed.",
+        },
+        notSaved: { title: "Not saved", body: "Your text is still here. Try again." },
+        mention: "Mention {name}",
     },
     ask: {
         open: "Ask Genos",

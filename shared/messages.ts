@@ -1,4 +1,6 @@
 /** The shape of chat messages as genos-api and genos-sockets send them. */
+import type { ReactionChange } from "./reactions";
+
 export interface Message {
     id: string;
     channelId: string;
@@ -82,6 +84,8 @@ export interface ChatStore {
     remove(ids: string[]): Promise<void>;
     /** New values for some fields of a stored message, if it is stored. */
     patch(id: string, fields: Record<string, unknown>): Promise<void>;
+    /** One reaction added or taken back, if the message is stored. */
+    react(id: string, change: ReactionChange): Promise<void>;
     /** The chat's copy leaves the device. What was not sent stays, marked failed. */
     forget(channelId: string): Promise<void>;
     addUnsent(unsent: Unsent): Promise<void>;
@@ -95,6 +99,12 @@ export interface ChatStore {
     /** One remembered value, such as when something was last fetched. */
     mark(key: string): Promise<string | null>;
     setMark(key: string, value: string): Promise<void>;
+}
+
+/** Who answered a message last, newest first, and when. How many is on the message itself. */
+export interface ThreadSummary {
+    people: string[];
+    last: string;
 }
 
 /** What an open chat reads. */
@@ -117,5 +127,7 @@ export interface RoomStore {
         end: boolean
     ): Promise<boolean>;
     unsent(): Promise<Unsent[]>;
+    /** By the message that was answered. Only from the replies on the device. */
+    threads(rootIds: string[]): Promise<Record<string, ThreadSummary>>;
     onChange(listener: (change: StoreChange) => void): () => void;
 }

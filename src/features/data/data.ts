@@ -17,6 +17,10 @@ import { createApi } from "@shared/api";
 import { type Chats, createChats } from "@shared/chats";
 import { LiveConnection } from "@shared/live";
 import type { Account } from "@shared/session";
+import { type Actions, createActions } from "@shared/actions";
+import type { Person } from "@shared/mentions";
+import { peopleOf } from "@shared/people";
+import { createThread, type Thread } from "@shared/thread";
 import { createReads, type Reads } from "@shared/reads";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
@@ -29,8 +33,14 @@ export interface Data {
     reads: Reads | null;
     /** The chat, not opened yet. */
     room: (channelId: string) => Room;
+    /** One thread of a chat, not opened yet. */
+    thread: (channelId: string, rootId: string) => Thread;
     /** Open on a screen, so they hear of a new connection. */
-    rooms: Set<Room>;
+    rooms: Set<Room | Thread>;
+    actions: Actions;
+    /** Who can be named in a chat, or null without an answer. */
+    people: (channelId: string) => Promise<Person[] | null>;
+    userId: string;
 }
 
 type Running = Data & { stop: () => void };
@@ -67,11 +77,12 @@ async function start(account: Account): Promise<Running> {
     const { api: apiBase, live: liveBase } = servers;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const { userId, teamId } = account;
-    const rooms = new Set<Room>();
+    const rooms = new Set<Room | Thread>();
     const unreadIn = (chats: Chats, channelId: string) => {
         const chat = chats.get().chats.find((one) => one.id === channelId);
         return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
     };
+    const me = { userId, userName: account.name };
     if (!apiBase || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -90,7 +101,29 @@ async function start(account: Account): Promise<Running> {
                 unread: unreadIn(chats, channelId),
                 onError,
             });
-        return { store, chats, sync: null, reads: null, room, rooms, stop: () => {} };
+        const thread = (channelId: string, rootId: string) =>
+            createThread({
+                channelId,
+                rootId,
+                store,
+                api: null,
+                catchUp: async () => true,
+                onError,
+            });
+        const nothing = async () => null;
+        return {
+            store,
+            chats,
+            sync: null,
+            reads: null,
+            room,
+            thread,
+            rooms,
+            actions: createActions({ store, send: nothing, me, refresh: nothing }),
+            people: nothing,
+            userId,
+            stop: () => {},
+        };
     }
 
     const api = createApi({
@@ -163,7 +196,16 @@ async function start(account: Account): Promise<Running> {
             unread: unreadIn(chats, channelId),
             onError,
         });
-    return { store, chats, sync, reads, room, rooms, stop };
+    const thread = (channelId: string, rootId: string) =>
+        createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
+    const actions = createActions({
+        store,
+        send: (name, payload) => live.request(name, payload),
+        me,
+        refresh: sync.catchUp,
+    });
+    const people = (channelId: string) => peopleOf(api, channelId, userId, onError);
+    return { store, chats, sync, reads, room, thread, rooms, actions, people, userId, stop };
 }
 
 export function startData(account: Account): Promise<Data | null> {

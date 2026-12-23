@@ -27,7 +27,7 @@ export interface ReadsOptions {
 }
 
 export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
-    /** The message a chat was read up to, by chat. */
+    /** The message a chat was read up to, by chat, or by "chat/message" for a thread. */
     let waiting: Record<string, string> = {};
     const newest = new Map<string, Message>();
     const refused = new Map<string, number>();
@@ -42,24 +42,25 @@ export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
     async function sendAll() {
         again = false;
         await keep();
-        for (const [channelId, messageId] of Object.entries(waiting)) {
+        for (const [place, messageId] of Object.entries(waiting)) {
+            const [channelId, rootId = null] = place.split("/");
             const answer = await send("read.advance", {
                 channel_id: channelId,
                 last_read_message_id: messageId,
-                thread_root_id: null,
+                thread_root_id: rootId,
             });
             // No answer: all of it waits for the next connection.
             if (!answer) break;
             if (!answer.ok) {
                 // A server in trouble gets better; it is asked again with the next list.
                 if (!isFinal(answer)) continue;
-                const times = (refused.get(channelId) ?? 0) + 1;
-                refused.set(channelId, times);
+                const times = (refused.get(place) ?? 0) + 1;
+                refused.set(place, times);
                 // Refused again and again, such as in a chat that is gone.
                 if (times < MOST_REFUSALS) continue;
             }
-            refused.delete(channelId);
-            if (waiting[channelId] === messageId) delete waiting[channelId];
+            refused.delete(place);
+            if (waiting[place] === messageId) delete waiting[place];
         }
         await keep();
     }
@@ -93,12 +94,13 @@ export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
         },
 
         /** Whether this is further than before. */
-        seen(message: Message): boolean {
+        seen(message: Message, threadRootId?: string): boolean {
             const { channelId } = message;
-            const before = newest.get(channelId);
+            const place = threadRootId ? `${channelId}/${threadRootId}` : channelId;
+            const before = newest.get(place);
             if (before && !isOlder(before, message)) return false;
-            newest.set(channelId, message);
-            waiting[channelId] = message.id;
+            newest.set(place, message);
+            waiting[place] = message.id;
             if (timer === undefined && !stopped) timer = setTimeout(() => void flush(), PAUSE_MS);
             return true;
         },

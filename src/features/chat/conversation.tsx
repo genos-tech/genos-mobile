@@ -1,0 +1,94 @@
+import { type ReactNode, useState } from "react";
+import { View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Pill } from "@/components/pill";
+import { ThemedText } from "@/components/themed-text";
+import { useOfflineSince } from "@/features/chats/use-chats";
+import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
+import { colors, spacing } from "@/theme";
+import { format } from "@shared/format";
+
+/** Messages with the field to write one over their end. Both move up with the keyboard. */
+export function Conversation({
+    field,
+    children,
+}: {
+    field: ReactNode;
+    /** Gets the height that the field covers. */
+    children: (covered: number) => ReactNode;
+}) {
+    const t = useMessages();
+    const times = useTimes();
+    const now = useToday();
+    const insets = useSafeAreaInsets();
+    const offlineSince = useOfflineSince();
+    const [height, setHeight] = useState(0);
+    return (
+        <KeyboardAvoidingView
+            behavior="padding"
+            automaticOffset
+            // The room under the field for the home indicator is not needed with a keyboard.
+            keyboardVerticalOffset={spacing.sm - insets.bottom}
+            style={{ flex: 1, backgroundColor: colors.background }}
+        >
+            {offlineSince === null ? null : (
+                // Above the list, not over it: it would hide a name.
+                <View
+                    style={{
+                        alignItems: "center",
+                        paddingVertical: spacing.sm,
+                        paddingHorizontal: spacing.md,
+                    }}
+                >
+                    <Pill
+                        icon="wifi.slash"
+                        text={format(t.chat.offline, { time: times.moment(offlineSince, now) })}
+                    />
+                </View>
+            )}
+            <View style={{ flex: 1 }}>
+                {children(height + spacing.sm)}
+                {field ? (
+                    <View
+                        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+                        style={{
+                            position: "absolute",
+                            bottom: 0,
+                            start: 0,
+                            end: 0,
+                            paddingHorizontal: 12,
+                            paddingTop: spacing.sm,
+                            paddingBottom: Math.max(insets.bottom, spacing.sm),
+                        }}
+                    >
+                        {field}
+                    </View>
+                ) : null}
+            </View>
+        </KeyboardAvoidingView>
+    );
+}
+
+/** A small title with a second line, for the bar at the top. */
+export function BarTitle({ name, detail }: { name: string; detail: string }) {
+    return (
+        <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={`${name}, ${detail}`}
+            style={{ alignItems: "center" }}
+        >
+            {/* The bar has a fixed height, as the system's own title has. */}
+            <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {name}
+            </ThemedText>
+            <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {detail}
+            </ThemedText>
+        </View>
+    );
+}

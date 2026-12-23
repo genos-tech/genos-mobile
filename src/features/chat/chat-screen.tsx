@@ -1,32 +1,30 @@
-import * as Clipboard from "expo-clipboard";
-import { Stack } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router, Stack } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
-import { Pill } from "@/components/pill";
 import { ThemedText } from "@/components/themed-text";
-import { useChat, useDraft, useOfflineSince } from "@/features/chats/use-chats";
+import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
-import { choose } from "@/platform/choose";
 import { useToday } from "@/platform/use-today";
-import { colors, spacing } from "@/theme";
+import { spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose } from "@shared/compose";
 import { format } from "@shared/format";
-import type { Unsent } from "@shared/messages";
+import type { Person } from "@shared/mentions";
+import type { Message } from "@shared/messages";
 
 import { ChatSkeleton } from "./chat-skeleton";
-import { Composer } from "./composer";
+import { MessageField } from "./composer";
+import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { useMessageActions } from "./use-message-actions";
 import { useRead, useRoom } from "./use-room";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
@@ -38,19 +36,16 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
-    const insets = useSafeAreaInsets();
     const session = useSessionState();
     const account = session.status === "signed-in" ? session.account : null;
     const userId = account?.userId ?? "";
     const { room, state, data, broken } = useRoom(id);
     const chat = useChat(id);
     const offlineSince = useOfflineSince();
-    const draft = useDraft(id);
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
-    const [fieldHeight, setFieldHeight] = useState(0);
 
-    const { messages, unsent, status, older, newFrom } = state;
+    const { messages, unsent, status, older, newFrom, threads } = state;
     const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
@@ -63,30 +58,16 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         if (ready) onReady?.();
     }, [ready, onReady]);
 
-    const notSent = useCallback(
-        (item: Unsent, text: string) =>
-            choose(
-                t.chat.notSentTitle,
-                [
-                    {
-                        title: t.error.retry,
-                        run: () => void data?.sync?.retry(item.correlationId),
-                    },
-                    { title: t.chat.copy, run: () => void Clipboard.setStringAsync(text) },
-                    {
-                        title: t.chat.delete,
-                        destructive: true,
-                        run: () => void data?.store.removeUnsent(item.correlationId),
-                    },
-                ],
-                t.chat.cancel
-            ),
-        [t, data]
+    const openThread = useCallback(
+        (message: Message) =>
+            router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
+        [id]
     );
+    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
 
     const toEnd = useRef(false);
-    const send = async (text: string) => {
-        const message = compose(text);
+    const send = async (text: string, people: Person[]) => {
+        const message = compose(text, people);
         if (!message) return;
         toEnd.current = true;
         await data?.sync?.write({ channelId: id, parentId: null, ...message });
@@ -105,6 +86,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         const startsDay = before
             ? daysBetween(sentAt(before), at) !== 0
             : older === "end" || isUnsent(item);
+        const thread = isUnsent(item) ? undefined : threads[item.id];
         return (
             <MessageRow
                 item={item}
@@ -113,7 +95,9 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 day={startsDay ? times.day(at, now) : null}
                 isNew={!isUnsent(item) && item.id === newFrom}
                 offline={offlineSince !== null}
-                onNotSent={notSent}
+                on={rows}
+                thread={thread}
+                lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
             />
         );
     };
@@ -134,7 +118,10 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 title: name,
                 ...(members > 1 && {
                     headerTitle: () => (
-                        <Title name={name} detail={format(t.chat.members, { count: members })} />
+                        <BarTitle
+                            name={name}
+                            detail={format(t.chat.members, { count: members })}
+                        />
                     ),
                 }),
             }}
@@ -166,36 +153,28 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
             />
         </Notice>
     );
-    const bottom = fieldHeight + spacing.sm;
     return (
         <>
             {title}
-            <KeyboardAvoidingView
-                behavior="padding"
-                automaticOffset
-                // The room under the field for the home indicator is not needed with a keyboard.
-                keyboardVerticalOffset={spacing.sm - insets.bottom}
-                style={{ flex: 1, backgroundColor: colors.background }}
-            >
-                {offlineSince === null ? null : (
-                    // Above the list, not over it: it would hide a name.
-                    <View
-                        style={{
-                            alignItems: "center",
-                            paddingVertical: spacing.sm,
-                            paddingHorizontal: spacing.md,
-                        }}
-                    >
-                        <Pill
-                            icon="wifi.slash"
-                            text={format(t.chat.offline, {
-                                time: times.moment(offlineSince, now),
-                            })}
+            <Conversation
+                field={
+                    data ? (
+                        <MessageField
+                            data={data}
+                            channelId={id}
+                            draftKey={id}
+                            messages={messages}
+                            placeholder={t.chat.write}
+                            onSend={send}
+                            editing={editing}
+                            onSave={save}
+                            onStopEditing={stopEditing}
                         />
-                    </View>
-                )}
-                <View style={{ flex: 1 }}>
-                    {items.length ? (
+                    ) : null
+                }
+            >
+                {(bottom) =>
+                    items.length ? (
                         <FlatList
                             ref={list}
                             inverted
@@ -261,49 +240,11 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                                 <ChatSkeleton />
                             )}
                         </View>
-                    )}
-                    {data ? (
-                        <View
-                            onLayout={(event) => setFieldHeight(event.nativeEvent.layout.height)}
-                            style={{
-                                position: "absolute",
-                                bottom: 0,
-                                start: 0,
-                                end: 0,
-                                paddingHorizontal: 12,
-                                paddingTop: spacing.sm,
-                                paddingBottom: Math.max(insets.bottom, spacing.sm),
-                            }}
-                        >
-                            <Composer
-                                draft={draft}
-                                onDraft={(text) => void data.chats.saveDraft(id, text)}
-                                onSend={send}
-                            />
-                        </View>
-                    ) : null}
-                </View>
-            </KeyboardAvoidingView>
+                    )
+                }
+            </Conversation>
+            {menu}
         </>
-    );
-}
-
-function Title({ name, detail }: { name: string; detail: string }) {
-    return (
-        <View
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel={`${name}, ${detail}`}
-            style={{ alignItems: "center" }}
-        >
-            {/* The bar has a fixed height, as the system's own title has. */}
-            <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {name}
-            </ThemedText>
-            <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {detail}
-            </ThemedText>
-        </View>
     );
 }
 

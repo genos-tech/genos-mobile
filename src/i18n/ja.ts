@@ -94,6 +94,46 @@ export const ja: Messages = {
             body: "削除されたか、メンバーではなくなりました。",
         },
         olderFailed: "以前のメッセージを読み込めませんでした",
+        thread: {
+            title: "スレッド",
+            reply: "スレッドで返信",
+            replies: "{count}件の返信",
+            last: "最新 {time}",
+            none: "返信はまだありません。",
+            missing: "これより前の返信{count}件はウェブで確認できます",
+            failed: {
+                title: "返信を読み込めませんでした",
+                body: "Genosから応答がありません。",
+            },
+            gone: {
+                title: "このスレッドは表示できません",
+                body: "メッセージが削除されたか、チャットのメンバーではなくなりました。",
+            },
+        },
+        menu: "メッセージの操作",
+        close: "閉じる",
+        react: "{emoji}でリアクション",
+        edit: "編集",
+        editing: "メッセージを編集",
+        save: "保存",
+        deleteTitle: "このメッセージを全員から削除しますか？",
+        cannotEdit: {
+            title: "このメッセージはウェブで編集してください",
+            body: "この入力欄では保てない書式やファイルが含まれています。",
+        },
+        offlineAction: {
+            title: "接続がありません",
+            body: "何も変更されていません。オンラインに戻ってからもう一度お試しください。",
+        },
+        refused: {
+            title: "完了できませんでした",
+            body: "Genosが受け付けませんでした。何も変更されていません。",
+        },
+        notSaved: {
+            title: "保存できませんでした",
+            body: "入力した内容は残っています。もう一度お試しください。",
+        },
+        mention: "{name}をメンション",
     },
     ask: {
         open: "Genosに質問",

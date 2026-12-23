@@ -146,6 +146,9 @@ type Talk = {
     ago: number;
     blocks?: unknown[];
     task?: { title: string; id: string; status: string };
+    /** Each emoji with the people who chose it. */
+    reactions?: Record<string, string[]>;
+    replies?: Talk[];
 };
 
 const words = (text: string, styles = {}) => ({ type: "text", text, styles });
@@ -171,6 +174,30 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            reactions: { "👍": ["Clara Lind", "me"], "🎉": ["Ben Okafor"] },
+            replies: [
+                {
+                    by: "Clara Lind",
+                    ago: 32,
+                    blocks: [line(words("Then the title needs a shorter version."))],
+                },
+                {
+                    by: "Ben Okafor",
+                    ago: 29,
+                    blocks: [line(mika, words(" how long can the title be on the small kiosk?"))],
+                },
+                {
+                    by: "me",
+                    ago: 25,
+                    blocks: [line(words("Up to 28 characters at the largest text size."))],
+                },
+                {
+                    by: "佐藤 美咲",
+                    ago: 23,
+                    blocks: [line(words("了解です。28文字以内で3案つくります。"))],
+                    reactions: { "🙏": ["me", "Clara Lind"] },
+                },
+            ],
             blocks: [
                 line(
                     words(
@@ -218,6 +245,32 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            reactions: { "👍": ["森 愛子", "me"], "🎉": ["高橋 健一"] },
+            replies: [
+                {
+                    by: "森 愛子",
+                    ago: 32,
+                    blocks: [line(words("それなら短いタイトルも必要ですね。"))],
+                },
+                {
+                    by: "高橋 健一",
+                    ago: 29,
+                    blocks: [
+                        line(mika, words(" 小さいキオスクではタイトルは何文字まで入りますか？")),
+                    ],
+                },
+                {
+                    by: "me",
+                    ago: 25,
+                    blocks: [line(words("いちばん大きい文字で28文字までです。"))],
+                },
+                {
+                    by: "佐藤 美咲",
+                    ago: 23,
+                    blocks: [line(words("了解です。28文字以内で3案つくります。"))],
+                    reactions: { "🙏": ["me", "森 愛子"] },
+                },
+            ],
             blocks: [
                 line(
                     words(
@@ -245,18 +298,26 @@ const TALK: Record<"en" | "ja", Talk[]> = {
 };
 
 const toMessage =
-    (channelId: string, now: number, userId: string) =>
-    ({ by, ago, blocks, task }: Talk, index: number): Message => {
+    (channelId: string, now: number, userId: string, root?: string) =>
+    ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
+        const person = (name: string) =>
+            name === "me" ? { userId, userName: "Mika" } : { userId: name, userName: name };
+        const id = `${root ?? channelId}-${index}`;
         return {
-            id: `${channelId}-${index}`,
+            id,
             channelId,
             seq: index + 1,
-            isThreadReply: false,
-            sender: by === "me" ? { userId, userName: "Mika" } : { userId: by, userName: by },
+            isThreadReply: !!root,
+            threadRootId: root ?? null,
+            replyCount: replies.length,
+            sender: person(by),
             body: blocks ?? [],
             bodyText: task?.title ?? "",
             ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
+            reactions: Object.entries(reactions).flatMap(([emoji, names]) =>
+                names.map((name) => ({ id: `${id}-${emoji}-${name}`, emoji, user: person(name) }))
+            ),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,
@@ -314,5 +375,13 @@ export async function fillWithTestChats(
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
         data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+    });
+    await store.applyDelta(channelId, "threads", {
+        server_time: new Date(now).toISOString(),
+        data: {
+            messages: TALK[language].flatMap(({ replies = [] }, index) =>
+                replies.map(toMessage(channelId, now, userId, `${channelId}-${index}`))
+            ),
+        },
     });
 }
