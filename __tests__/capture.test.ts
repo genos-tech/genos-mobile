@@ -408,6 +408,36 @@ test("the same words twice on purpose are two, also when the first answer was lo
     expect(server.made()).toEqual(["Water", "Water", "Water", "Water"]);
 });
 
+test("the same title twice, and the second never arrived: the first is not taken for it", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Water" });
+    await capture.save(open);
+    await capture.change({ text: "Water" });
+    server.next(lostRequest);
+    expect(await capture.save(open)).toBe("kept");
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual(["Water", "Water"]);
+});
+
+test("the same title with other words below: neither is taken for the other", async () => {
+    const { server } = await setup();
+    server.offline(true);
+    for (const text of ["Water\nthe plants", "Water\nthe dog"]) {
+        await capture.change({ text });
+        await capture.save(open);
+    }
+    server.offline(false);
+    server.next((call) => {
+        server.next(lostAnswer);
+        return lostRequest(call);
+    });
+    await capture.onConnected();
+    await pass(20 * MINUTE);
+    const bodies = JSON.stringify(server.rows.todo!.map((row) => row.body.notes));
+    expect(server.made()).toHaveLength(2);
+    expect(bodies).toMatch(/the plants.*the dog/);
+});
+
 test("the server had a problem: the text is in the sheet again, and nowhere else", async () => {
     const { server, store } = await setup();
     await capture.change({ text: "Again" });

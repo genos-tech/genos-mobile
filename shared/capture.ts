@@ -378,7 +378,6 @@ export function createCapture(options: CaptureOptions) {
             const next = all.find(
                 (item) =>
                     !item.stopped &&
-                    !taken.has(item.id) &&
                     !tried.has(item.id) &&
                     !active.has(item.id) &&
                     !waitsForTwin(item)
