@@ -65,16 +65,27 @@ jest.mock("@/platform/key-store", () => {
 });
 
 const TIME = "2026-12-01T10:00:00.000Z";
+const text = (value: string) => [{ type: "text", text: value, styles: {} }];
 const message = {
     id: "m1",
     channelId: "c1",
     seq: 1,
+    replyCount: 1,
     isThreadReply: false,
     sender: { userId: "ben", userName: "Ben" },
-    body: [{ type: "paragraph", content: [{ type: "text", text: "A private line", styles: {} }] }],
+    body: [{ type: "paragraph", content: text("A private line") }],
     tsSent: TIME,
     tsUpdated: TIME,
     deletedAt: null,
+};
+const reply = {
+    ...message,
+    id: "m2",
+    seq: 2,
+    isThreadReply: true,
+    parentId: "m1",
+    threadRootId: "m1",
+    body: [{ type: "paragraph", content: text("A private reply") }],
 };
 const chat = {
     id: "c1",
@@ -92,7 +103,7 @@ const answers: Record<string, unknown> = {
     ],
     "/api/v3/channels/": { channels: [chat] },
     "/api/v3/channels/c1/messages/": { server_time: TIME, data: { messages: [message] } },
-    "/api/v3/channels/c1/threads/": { server_time: TIME, data: {} },
+    "/api/v3/channels/c1/threads/": { server_time: TIME, data: { messages: [reply] } },
     "/api/v2/app/session/end/": { ended: true },
 };
 const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
@@ -187,14 +198,16 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     const data = (await startData(account))!;
     await act(async () => router.push("/chat/c1"));
     expect(await screen.findByText("A private line")).toBeOnTheScreen();
-    expect(data.rooms.size).toBe(1);
+    await act(async () => router.push("/chat/c1/thread/m1"));
+    expect(await screen.findByText("A private reply")).toBeOnTheScreen();
+    expect(data.rooms.size).toBe(2);
     await fireEvent.changeText(screen.getByLabelText("Message"), "half a thought");
     data.reads!.seen(message);
 
     mockSent.length = 0;
     await act(async () => session.signOut());
     expect(await screen.findByText("Sign in to Genos")).toBeOnTheScreen();
-    expect(screen.queryByText("A private line", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText(/A private/, { includeHiddenElements: true })).toBeNull();
     expect(data.rooms.size).toBe(0);
     expect(files.size).toBe(0);
 
