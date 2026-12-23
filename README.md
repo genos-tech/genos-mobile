@@ -39,12 +39,22 @@ versions; `shared/` imports nothing from outside.
 Tabs are listed in `src/features/navigation/tabs.ts`. The tabs and the theme are placeholders
 until the design is done.
 
+## The session
+
+The rules are in [`shared/session.ts`](shared/session.ts): the renewal token is only in the key
+store, the access token only in memory, one renewal at a time, only the server can end a session,
+and sign-out clears the device. Whatever keeps a person's data registers a wiper there.
+
+The server has no app sessions yet, so only a test session exists: a local fake that reaches no
+data, in development builds and CI. A release build refuses its switch.
+
 ## Libraries, and why
 
 | Library                                                                                                                                | Why                                     |
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `expo`, `react`, `react-native`                                                                                                        | The framework                           |
 | `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links   |
+| `expo-secure-store`                                                                                                                    | The device's key store, for the session |
 | `expo-localization`                                                                                                                    | The device's language and right-to-left |
 | `expo-splash-screen`                                                                                                                   | No blank frame at start                 |
 

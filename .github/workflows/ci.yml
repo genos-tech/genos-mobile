@@ -85,6 +85,7 @@ jobs:
         env:
             # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+            EXPO_PUBLIC_TEST_SESSION: "1"
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:

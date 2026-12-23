@@ -13,6 +13,18 @@ export const ja: Messages = {
         close: "閉じる",
         placeholder: "内容を入力",
     },
+    signIn: {
+        title: "Genos",
+        notYet: "このバージョンではまだサインインできません。",
+        ended: "サインアウトしました。このバージョンではまだサインインできません。",
+        test: "テストセッションを使う",
+    },
+    account: {
+        open: "アカウント",
+        signedInAs: "{name} でサインイン中",
+        signOut: "サインアウト",
+        close: "閉じる",
+    },
     placeholder: {
         title: "準備中",
         body: "この画面は今後追加されます。",
