@@ -6,6 +6,11 @@ const mockPush = jest.fn();
 
 // An iPhone without the line above the tab bar: its buttons move to the navigation bar.
 jest.mock("@/platform/system", () => ({ hasTabBarAccessory: false }));
+const mockCapture = { get: () => mockState, subscribe: () => () => {} };
+let mockState = { items: [] as { stopped: string | null }[] };
+jest.mock("@/features/data/data", () => ({
+    useDataState: () => ({ status: "ready", data: { capture: mockCapture } }),
+}));
 jest.mock("expo-router", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- a mock cannot import
     const { Pressable } = require("react-native");
@@ -26,4 +31,12 @@ test.each([
     await render(<TabRoot />);
     await fireEvent.press(screen.getByRole("button", { name }));
     expect(mockPush).toHaveBeenLastCalledWith(path);
+});
+
+test("without the line, the button says that a text was not saved", async () => {
+    mockState = { items: [{ stopped: "refused" }, { stopped: null }] };
+    await render(<TabRoot />);
+    expect(
+        screen.getByRole("button", { name: "Quick capture, 1 text needs a look" })
+    ).toBeVisible();
 });

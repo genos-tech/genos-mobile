@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -79,6 +79,17 @@ export function CaptureChips({
     const t = useMessages().capture;
     const times = useTimes();
     const [busy, setBusy] = useState(false);
+    const shown = useRef(true);
+    const sending = useRef(disabled);
+    useEffect(() => {
+        shown.current = true;
+        return () => {
+            shown.current = false;
+        };
+    }, []);
+    useEffect(() => {
+        sending.current = disabled;
+    }, [disabled]);
     const now = useToday();
     const me = draft.person?.userId === capture.me.userId;
 
@@ -110,7 +121,10 @@ export function CaptureChips({
     const choosePerson = async () => {
         setBusy(true);
         const people = await capture.people();
+        if (!shown.current) return;
         setBusy(false);
+        // Meanwhile it may be on its way, or for another project with other people.
+        if (sending.current || capture.get().project?.id !== project?.id) return;
         choose(
             t.person.title,
             people.map((person) => ({

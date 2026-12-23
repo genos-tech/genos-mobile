@@ -8,7 +8,11 @@ jest.mock("expo-router/native-tabs", () => ({
     NativeTabs: { BottomAccessory: { usePlacement: () => "regular" } },
 }));
 jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Color: {} }));
+jest.mock("expo-router", () => ({
+    router: { push: jest.fn() },
+    usePathname: () => "/",
+    Color: {},
+}));
 
 test.each([
     ["Write something down…", "/capture"],

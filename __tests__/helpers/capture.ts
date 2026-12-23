@@ -10,13 +10,15 @@ export async function testCapture() {
     const db = nodeDatabase();
     await migrate(db);
     const sent: Captured[] = [];
-    const link = { up: true, refuse: null as ApiError | null };
+    const link = { up: true, refuse: null as ApiError | null, wait: null as Promise<void> | null };
     let ids = 0;
     const answer = async <T>(value: T): Promise<T> => {
+        await link.wait;
         if (!link.up) throw new ApiError("offline");
         return value;
     };
     const server: CaptureServer = {
+        reach: () => answer([]),
         async create(item) {
             await answer(null);
             if (link.refuse) throw link.refuse;
@@ -24,6 +26,7 @@ export async function testCapture() {
             return String(sent.length);
         },
         find: () => answer("none" as const),
+        has: () => answer(true),
         remind: () => answer({}),
         remove: () => answer(undefined),
         projects: () =>

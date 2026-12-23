@@ -10,11 +10,13 @@ import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
 
-const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockRouter = { navigate: jest.fn(), back: jest.fn() };
+let mockPath = "/";
 let mockOffline = false;
 jest.mock("expo-router", () => ({
     Color: {},
     useRouter: () => mockRouter,
+    usePathname: () => mockPath,
     get router() {
         return mockRouter;
     },
@@ -38,6 +40,7 @@ const running: { stop(): void }[] = [];
 beforeEach(() => {
     jest.clearAllMocks();
     mockOffline = false;
+    mockPath = "/";
     Object.assign(system, { hasTabBarAccessory: true });
 });
 afterEach(() => running.splice(0).forEach((one) => one.stop()));
@@ -80,9 +83,46 @@ test("written, saved, and the sheet closes; the line says it and takes it back",
     await render(<GenosLine />);
     expect(screen.getByText(/^Saved to To-Do for/)).toBeOnTheScreen();
     await fireEvent.press(button("Undo"));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/capture"));
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith("/capture"));
     expect(capture.get().draft.text).toBe("Call the print shop");
     expect(screen.getByText("Write something down…")).toBeOnTheScreen();
+});
+
+test("undo that takes long does not pull the person back from somewhere else", async () => {
+    const { capture, view, link } = await open();
+    await type("Call");
+    await fireEvent.press(button("Save"));
+    await view.unmount();
+    const line = await render(<GenosLine />);
+    let answer = () => {};
+    link.wait = new Promise<void>((resolve) => (answer = resolve));
+    await fireEvent.press(button("Undo"));
+    expect(screen.getByText("Undoing…")).toBeOnTheScreen();
+    mockPath = "/chat/c1";
+    await line.rerender(<GenosLine />);
+    await act(async () => answer());
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    expect(capture.get().draft.text).toBe("Call");
+});
+
+test("the list of people does not open for another project, or after the sheet closed", async () => {
+    const { capture, view, link } = await open();
+    await fireEvent.press(button("Task"));
+    const sheet = jest
+        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+        .mockImplementation(() => {});
+    sheet.mockClear();
+    for (const leave of [
+        () => capture.change({ project: { id: 2, name: "Museum visits" } }),
+        () => view.unmount(),
+    ]) {
+        let answer = () => {};
+        link.wait = new Promise<void>((resolve) => (answer = resolve));
+        await fireEvent.press(button("Assignee, Me"));
+        await act(async () => leave());
+        await act(async () => answer());
+    }
+    expect(sheet).not.toHaveBeenCalled();
 });
 
 test("the sheet closes and opens: the text and the choices are still there", async () => {

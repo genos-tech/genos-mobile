@@ -69,7 +69,7 @@ export interface CaptureStore {
 
 /** What is told after saving, for a few seconds. */
 export interface CaptureNotice {
-    kind: "saved" | "kept" | "not-undone";
+    kind: "saved" | "kept" | "undoing" | "not-undone";
     item: Captured;
     canUndo: boolean;
 }
@@ -114,6 +114,8 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 /** After this the person need not wait: the text is safe, and sending goes on. */
 const WAIT_MS = 8_000;
 const MOST_REFUSALS = 5;
+/** A phone notices late that its connection is gone, so an older answer proves nothing. */
+const REACHED_MS = 10_000;
 /** A reminder whose time passed while there was no network comes as soon as possible. */
 const SOONEST_REMINDER_MS = 60_000;
 
@@ -168,12 +170,15 @@ export function createCapture(options: CaptureOptions) {
     let all: Captured[] = [];
     /** Being sent at this moment. */
     const active = new Map<string, Promise<Step>>();
+    /** On their way back into the sheet: not to be sent any more. */
+    const taken = new Set<string>();
     /** What this phone saved, as "todo:12", the newest last. */
     let saved: string[] = [];
     /** The server's id of what was saved since the app started, by our own. */
     const made = new Map<string, string>();
     let lastProject: number | null = null;
-    let connected = false;
+    /** When the server answered last, over the connection there is now. */
+    let reachedAt: number | null = null;
     let stopped = false;
     let flushing: Promise<void> | null = null;
     let retry: number | undefined;
@@ -187,7 +192,9 @@ export function createCapture(options: CaptureOptions) {
         const next = { ...state, ...change };
         const { draft, projects } = next;
         const last = projects.find(({ id }) => id === lastProject);
-        const project = draft.project ?? last ?? projects[0] ?? null;
+        // The one that is shown stays, also when the server's list has another order by now.
+        const same = projects.find(({ id }) => id === state.project?.id);
+        const project = draft.project ?? last ?? same ?? projects[0] ?? null;
         state = { ...next, project, items: all.filter((item) => !item.savedAs) };
         listeners.forEach((listener) => listener());
     }
@@ -258,11 +265,19 @@ export function createCapture(options: CaptureOptions) {
 
     /** Asks the server for it after a lost answer. */
     async function look(from: CaptureServer, item: Captured, finished: boolean): Promise<Step> {
-        const found = await from.find(item, saved).catch((error: unknown) => {
+        let found: Awaited<ReturnType<CaptureServer["find"]>>;
+        try {
+            found = await from.find(item, saved);
+        } catch (error) {
             onError(error);
-            return null;
-        });
-        if (found === null) return "later";
+            const problem = kindOf(error);
+            if (!problem || !madeNothing(problem) || problem.kind === "signed-out") return "later";
+            // Such as a project the person has left: nobody can tell any more whether it is there.
+            const refusals = item.refusals + 1;
+            const over = refusals >= MOST_REFUSALS;
+            await put({ ...item, refusals, stopped: over ? "unsure" : null });
+            return "later";
+        }
         if (found === "unclear") {
             await put({ ...item, stopped: "unsure" });
             return "later";
@@ -272,9 +287,13 @@ export function createCapture(options: CaptureOptions) {
         return refused(item, "failed");
     }
 
-    async function refused(item: Captured, step: "failed" | "refused" | "limit") {
+    async function refused(
+        item: Captured,
+        step: "failed" | "refused" | "limit",
+        final = step !== "failed"
+    ) {
         const refusals = item.refusals + 1;
-        const over = step !== "failed" || refusals >= MOST_REFUSALS;
+        const over = final || refusals >= MOST_REFUSALS;
         await put({ ...item, triedAt: null, refusals, stopped: over ? "refused" : null });
         return step;
     }
@@ -286,10 +305,11 @@ export function createCapture(options: CaptureOptions) {
             const next = itemOf(item.id);
             if (step !== "failed" || !next || next.stopped) return step;
             item = next;
-        } else if (!connected) {
-            // A question first: with no network this fails, and nothing was sent.
+        } else if (reachedAt === null || now() - reachedAt > REACHED_MS) {
+            // A question first: without a network this fails, and surely nothing was sent.
             try {
-                await from.find(item, saved);
+                await from.reach();
+                reachedAt = now();
             } catch (error) {
                 onError(error);
                 return "later";
@@ -300,8 +320,10 @@ export function createCapture(options: CaptureOptions) {
         let serverId: string;
         try {
             serverId = await from.create(tried);
+            reachedAt = now();
         } catch (error) {
             onError(error);
+            reachedAt = null;
             const problem = kindOf(error);
             if (problem && madeNothing(problem)) {
                 if (problem.unsent || problem.kind === "signed-out") {
@@ -309,9 +331,9 @@ export function createCapture(options: CaptureOptions) {
                     return "later";
                 }
                 if (problem.limitReached) return refused(tried, "limit");
-                // Something between the app and the server can also answer 403, 404 and 429.
-                const final = problem.kind === "rejected" || problem.fromApi;
-                return refused(tried, final ? "refused" : "failed");
+                if (problem.kind === "server") return refused(tried, "failed");
+                // Something between the app and the server can also answer 403 and 404.
+                return refused(tried, "refused", problem.kind === "rejected" || problem.fromApi);
             }
             const ended = { ...tried, triedAt: now() };
             await put(ended);
@@ -325,6 +347,7 @@ export function createCapture(options: CaptureOptions) {
         if (current) return current;
         const item = itemOf(id);
         if (!item) return Promise.resolve("saved");
+        if (taken.has(id)) return Promise.resolve("later");
         const run = send(from, item)
             .catch((error: unknown): Step => {
                 // The device could not write: what is in its memory may be behind.
@@ -355,6 +378,7 @@ export function createCapture(options: CaptureOptions) {
             const next = all.find(
                 (item) =>
                     !item.stopped &&
+                    !taken.has(item.id) &&
                     !tried.has(item.id) &&
                     !active.has(item.id) &&
                     !waitsForTwin(item)
@@ -405,12 +429,51 @@ export function createCapture(options: CaptureOptions) {
 
     /** The text is in the sheet again, and nowhere else on the device. */
     async function takeBack(item: Captured) {
+        const before = state.draft;
         const draft = asDraft(item);
-        await writing?.catch(onError);
-        await store.moveCapture({ draft, remove: item.id });
+        taken.add(item.id);
+        // In the sheet at once: what is typed from now on comes after it.
+        publish({ draft });
+        try {
+            await writing?.catch(onError);
+            await store.moveCapture({ draft, remove: item.id });
+        } catch (error) {
+            if (state.draft === draft) publish({ draft: before });
+            throw error;
+        } finally {
+            taken.delete(item.id);
+        }
         written = draft;
         all = all.filter((one) => one.id !== item.id);
-        publish({ draft });
+        publish();
+        // Typed meanwhile.
+        void writeDraft().catch(onError);
+    }
+
+    /** A day or a time that passed while the text lay there is not what the person wants now. */
+    function upToDate(draft: CaptureDraft): CaptureDraft {
+        const past = (day: string | null) => day !== null && day < today();
+        return {
+            ...draft,
+            day: past(draft.day) ? null : draft.day,
+            due: past(draft.due) ? null : draft.due,
+            remindAt: draft.remindAt !== null && draft.remindAt <= now() ? null : draft.remindAt,
+        };
+    }
+
+    /** Whether it is gone from the server. Rejects when nobody can tell. */
+    async function takeOff(from: CaptureServer, item: Captured, id: string): Promise<boolean> {
+        try {
+            await from.remove(item.kind, id);
+            return true;
+        } catch (error) {
+            onError(error);
+            const problem = kindOf(error);
+            if (problem?.kind === "not-found") return true;
+            if (problem && madeNothing(problem)) return false;
+            // The answer was lost, not always the request.
+            return !(await from.has(item, id));
+        }
     }
 
     return {
@@ -434,17 +497,14 @@ export function createCapture(options: CaptureOptions) {
             all = items;
             saved = parse(ids, []);
             lastProject = Number(last) || null;
-            const kept = { ...empty(), ...draft };
-            // A time that passed while the text lay there is no reminder any more.
-            if (kept.remindAt !== null && kept.remindAt <= now()) kept.remindAt = null;
-            if (kept.day && kept.day < today()) kept.day = null;
+            const kept = upToDate({ ...empty(), ...draft });
             written = kept;
             publish({ draft: kept, projects: parse(projects, []) });
         },
 
         /** The sheet opens. What was chosen there without a text is forgotten. */
         begin() {
-            if (!state.draft.text.trim()) publish({ draft: empty() });
+            publish({ draft: state.draft.text.trim() ? upToDate(state.draft) : empty() });
         },
 
         /** Every change of the sheet. Rejects when the device could not keep it. */
@@ -462,7 +522,7 @@ export function createCapture(options: CaptureOptions) {
             const { draft, project } = state;
             const item: Captured = {
                 ...draft,
-                day: draft.day ?? today(),
+                day: draft.day && draft.day > today() ? draft.day : today(),
                 project: draft.kind === "task" ? project : draft.project,
                 id: newId(),
                 createdAt: now(),
@@ -527,7 +587,11 @@ export function createCapture(options: CaptureOptions) {
             if (!notice?.canUndo) return false;
             const { item } = notice;
             const id = made.get(item.id);
-            tell(null);
+            clearTimeout(noticeEnds);
+            publish({ notice: { kind: "undoing", item, canUndo: false } });
+            const over = () => {
+                if (state.notice?.kind === "undoing") tell(null);
+            };
             try {
                 if (notice.kind === "kept") {
                     const left = itemOf(item.id);
@@ -535,15 +599,18 @@ export function createCapture(options: CaptureOptions) {
                         throw new Error("on its way by now");
                     }
                     await takeBack(item);
+                    over();
                     return true;
                 }
-                if (!server || !id) throw new Error("nothing to undo");
-                await server.remove(item.kind, id);
+                if (!server || !id || !(await takeOff(server, item, id))) {
+                    throw new Error("still there");
+                }
                 await takeBack(item).catch((error: unknown) => {
                     onError(error);
                     // It is nowhere else any more, so at least the sheet has it.
                     publish({ draft: asDraft(item) });
                 });
+                over();
                 return true;
             } catch (error) {
                 onError(error);
@@ -572,6 +639,7 @@ export function createCapture(options: CaptureOptions) {
             if (!server) return;
             try {
                 const projects = await server.projects();
+                reachedAt = now();
                 publish({ projects });
                 await store.setMark(PROJECTS, JSON.stringify(projects));
             } catch (error) {
@@ -591,7 +659,6 @@ export function createCapture(options: CaptureOptions) {
         flush,
 
         onConnected() {
-            connected = true;
             clearTimeout(retry);
             retry = undefined;
             pause = FIRST_PAUSE_MS;
@@ -599,7 +666,7 @@ export function createCapture(options: CaptureOptions) {
         },
 
         onDropped() {
-            connected = false;
+            reachedAt = null;
         },
 
         stop() {

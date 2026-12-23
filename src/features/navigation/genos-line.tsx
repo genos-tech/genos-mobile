@@ -3,9 +3,10 @@
  * right. Two buttons, because asking uses AI credits and writing down does not. The system gives
  * it its glass and folds it into the tab bar while scrolling.
  */
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { SymbolView } from "expo-symbols";
+import { useEffect, useRef } from "react";
 import { Image, Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -27,10 +28,17 @@ export function GenosLine() {
     const noticeText = useNoticeText();
     const notice = state?.notice;
     const toCheck = state?.items.filter((item) => item.stopped).length ?? 0;
+    const path = usePathname();
+    const shownPath = useRef(path);
+    useEffect(() => {
+        shownPath.current = path;
+    }, [path]);
     const undo = async () => {
-        // The text is in the sheet again, so that is what the person sees.
-        if (await capture?.undo()) router.push("/capture");
-        else announce(t.capture.notUndone);
+        // The text is in the sheet again, so that is what the person sees. Not when they went
+        // somewhere else meanwhile.
+        if (await capture?.undo()) {
+            if (shownPath.current === path) router.navigate("/capture");
+        } else announce(t.capture.notUndone);
     };
     return (
         <View

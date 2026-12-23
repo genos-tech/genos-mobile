@@ -31,6 +31,7 @@ export function useNoticeText(): (notice: CaptureNotice) => string {
     const times = useTimes();
     return ({ kind, item }) => {
         if (kind === "kept") return t.kept;
+        if (kind === "undoing") return t.undoing;
         if (kind === "not-undone") return t.notUndone;
         if (item.kind === "note") return t.saved.note;
         if (item.kind === "task") {

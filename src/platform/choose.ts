@@ -1,4 +1,7 @@
-/** The system's own list of choices, from the bottom of the screen. */
+/**
+ * The system's own list of choices, from the bottom of the screen. PLACEHOLDER on Android, which
+ * shows three choices at most this way: a longer list needs a sheet of its own there.
+ */
 import { ActionSheetIOS, Alert, Platform } from "react-native";
 
 export interface Choice {

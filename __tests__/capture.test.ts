@@ -10,7 +10,17 @@ const START = Date.parse("2026-12-24T09:00:00Z");
 const MINUTE = 60_000;
 const me = { userId: "me", name: "Mika" };
 
-type Row = { id: number; title: string; at: string; body: Record<string, unknown> };
+type Row = {
+    id: number;
+    title: string;
+    at: string;
+    body: Record<string, unknown>;
+    /** Only for tasks. */
+    changed?: string;
+    by?: string;
+};
+/** As Python writes it. */
+const python = (iso: string) => iso.replace("T", " ").replace("Z", "456+00:00");
 type Trouble = (api: { path: string; make: () => unknown }) => unknown;
 
 /** Keeps everything it is sent, as genos-api does: it cannot tell a second try from a new one. */
@@ -19,6 +29,7 @@ function fakeServer() {
     const calls: string[] = [];
     const reminders: { path: string; body: unknown }[] = [];
     let trouble: Trouble | null = null;
+    let lasting = false;
     let offline = false;
     let ids = 0;
     const make = (kind: string, body: Record<string, unknown>) => {
@@ -35,10 +46,11 @@ function fakeServer() {
         if (offline) throw new ApiError("offline");
     };
     const api: Api = {
-        async get<T>(path: string) {
+        async get<T>(path: string, query?: Record<string, string | undefined>) {
             calls.push(`GET ${path}`);
             down();
             const answers: Record<string, () => unknown> = {
+                "/api/v2/team/getMyTeams/": () => [],
                 "/api/v2/todo/groups/": () => ({
                     groups: [
                         {
@@ -56,10 +68,18 @@ function fakeServer() {
                             id: row.id,
                             title: row.title,
                             createdDate: row.at.slice(0, 10),
-                            updatedAt: row.at,
+                            updatedAt: python(row.changed ?? row.at),
                         })),
                     },
                 }),
+                "/api/v2/task/activity/": () => {
+                    const row = rows.task!.find((one) => String(one.id) === query?.task_id)!;
+                    const actor = { userId: row.by ?? "me" };
+                    return [
+                        { actionType: "status_changed", actor, tsCreatedAt: row.changed },
+                        { actionType: "created", actor, tsCreatedAt: row.at },
+                    ];
+                },
                 "/api/v2/note/personal/meta/": () =>
                     rows.note!.map((row) => ({
                         noteId: row.id,
@@ -95,7 +115,7 @@ function fakeServer() {
                 return { itemId: make("todo", data).id };
             };
             const now = trouble;
-            trouble = null;
+            if (!lasting) trouble = null;
             return (now ? now({ path, make: create }) : create()) as T;
         },
         async delete(path, query) {
@@ -103,7 +123,11 @@ function fakeServer() {
             down();
             const kind = path.includes("note") ? "note" : "todo";
             const id = Number(query?.note_id ?? path.split("/").at(-2));
-            rows[kind] = rows[kind]!.filter((row) => row.id !== id);
+            const now = trouble;
+            if (!lasting) trouble = null;
+            const make = () => (rows[kind] = rows[kind]!.filter((row) => row.id !== id));
+            if (now) now({ path, make });
+            else make();
         },
     };
     return {
@@ -113,6 +137,11 @@ function fakeServer() {
         reminders,
         /** What happens to the next thing that is sent. */
         next: (what: Trouble) => void (trouble = what),
+        /** What happens to everything that is sent. */
+        always(what: Trouble) {
+            trouble = what;
+            lasting = true;
+        },
         offline: (value: boolean) => void (offline = value),
         made: () => Object.values(rows).flatMap((list) => list.map((row) => row.title)),
     };
@@ -394,6 +423,7 @@ test("the server had a problem: the text is in the sheet again, and nowhere else
 test.each([
     ["refused", new ApiError("rejected", 400)],
     ["refused", new ApiError("forbidden", 403, true)],
+    ["refused", new ApiError("not-found", 404, true)],
     ["limit", new ApiError("server", 429, false, false, true)],
 ] as const)("the server says no (%s)", async (outcome, error) => {
     const { server } = await setup();
@@ -414,6 +444,90 @@ test.each([
     await capture.change({ text: "typed since" });
     await capture.edit(item!.id);
     expect(capture.get()).toMatchObject({ draft: { text: "No\ntyped since" }, items: [] });
+});
+
+test("a connection that is gone without anybody knowing: nothing is sent into it", async () => {
+    const { server } = await setup();
+    await capture.onConnected();
+    await capture.change({ text: "One" });
+    await capture.save(open);
+    await pass(MINUTE);
+    server.offline(true);
+    await capture.change({ text: "Two" });
+    expect(await capture.save(open)).toBe("kept");
+    expect(server.calls.filter((call) => call.startsWith("POST"))).toHaveLength(1);
+    // So it does not have to wait either, and can be taken back.
+    expect(capture.get().notice).toMatchObject({ canUndo: true });
+    server.offline(false);
+    capture.onDropped();
+    await capture.onConnected();
+    expect(server.made()).toEqual(["One", "Two"]);
+});
+
+test("a 403 that may come from something in between is tried again, but not for ever", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "No" });
+    server.always(answersWith(new ApiError("forbidden", 403)));
+    expect(await capture.save(closed)).toBe("kept");
+    expect(capture.get().items).toMatchObject([{ stopped: null }]);
+    await pass(60 * MINUTE);
+    expect(capture.get().items).toMatchObject([{ stopped: "refused", refusals: 5 }]);
+    expect(server.made()).toEqual([]);
+});
+
+test("a task of the same title, changed a moment ago, is not taken for the new one", async () => {
+    const { server } = await setup();
+    await capture.refreshProjects();
+    const at = "2026-12-24T07:00:00.123Z";
+    const changed = "2026-12-24T08:59:00.123Z";
+    server.rows.task!.push(
+        { id: 91, title: "Update docs", at: changed, changed, by: "ben", body: {} },
+        { id: 92, title: "Update docs", at, changed, body: {} }
+    );
+    await capture.change({ kind: "task", text: "Update docs" });
+    server.next(lostRequest);
+    expect(await capture.save(open)).toBe("kept");
+    expect(capture.get().items).toMatchObject([{ stopped: "unsure" }]);
+});
+
+test("a task whose project cannot be read any more is shown after a while", async () => {
+    const { server } = await setup();
+    await capture.refreshProjects();
+    await capture.change({ kind: "task", text: "Left" });
+    const get = server.api.get;
+    server.next(lostRequest);
+    server.api.get = async (path, query) => {
+        if (path.includes("getProjectTasks")) throw new ApiError("not-found", 404);
+        return get(path, query);
+    };
+    expect(await capture.save(open)).toBe("kept");
+    await pass(60 * MINUTE);
+    expect(capture.get().items).toMatchObject([{ stopped: "unsure", text: "Left" }]);
+});
+
+test("the project that is shown stays when the server's list changes its order", async () => {
+    const { server } = await setup();
+    await capture.refreshProjects();
+    expect(capture.get().project).toMatchObject({ name: "Kiosk launch" });
+    const get = server.api.get;
+    server.api.get = async <T>(path: string) => {
+        const answer = await get<unknown[]>(path);
+        return (path.includes("projects") ? answer.toReversed() : answer) as T;
+    };
+    await capture.refreshProjects();
+    expect(capture.get().projects[0]).toMatchObject({ name: "Shared" });
+    expect(capture.get().project).toMatchObject({ name: "Kiosk launch" });
+});
+
+test("half written yesterday and saved today: it is for today, with no old reminder", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Call", day: "2026-12-24", remindAt: START + 60 * MINUTE });
+    await pass(24 * 60 * MINUTE);
+    capture.begin();
+    expect(capture.get().draft).toMatchObject({ text: "Call", day: null, remindAt: null });
+    await capture.save(open);
+    expect(server.rows.todo![0]!.body.local_date).toBe("2026-12-25");
+    expect(server.reminders).toEqual([]);
 });
 
 test("a long wait does not hold the person up", async () => {
@@ -446,6 +560,33 @@ test("undo that did not work says so, and the text is not in two places", async 
     expect(await capture.undo()).toBe(false);
     expect(capture.get()).toMatchObject({ draft: { text: "" }, notice: { kind: "not-undone" } });
     expect(server.made()).toEqual(["Stays"]);
+});
+
+test("undo whose answer was lost: gone is gone, and the text comes back", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Oops" });
+    await capture.save(open);
+    server.next(lostAnswer);
+    expect(await capture.undo()).toBe(true);
+    expect(server.made()).toEqual([]);
+    expect(capture.get()).toMatchObject({ draft: { text: "Oops" }, notice: null });
+});
+
+test("undo while the network comes back: it is not sent as well", async () => {
+    const { server } = await setup();
+    server.offline(true);
+    await capture.change({ text: "Wait" });
+    await capture.save(open);
+    server.offline(false);
+    const undone = capture.undo();
+    const connected = capture.onConnected();
+    // Typed while it is taken back.
+    void capture.change({ text: `${capture.get().draft.text} a bit` });
+    expect(await undone).toBe(true);
+    await connected;
+    await pass(20 * MINUTE);
+    expect(server.made()).toEqual([]);
+    expect(capture.get()).toMatchObject({ draft: { text: "Wait a bit" }, items: [] });
 });
 
 test("undo of what was not sent yet", async () => {
