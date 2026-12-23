@@ -2,8 +2,22 @@ import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { session } from "@/features/session/session";
+import { testGrant } from "@/features/session/test-session";
+
+jest.mock("@/platform/key-store", () => {
+    const { MemoryStore } = jest.requireActual("./helpers/fake-session");
+    return {
+        keyStore: new MemoryStore(),
+        installMark: { isFreshInstall: () => false, set: () => {} },
+    };
+});
 
 const app = "./src/app";
+
+beforeEach(async () => {
+    await session.start(testGrant());
+});
 
 test("the app opens on chats", async () => {
     await renderRouter(app, { initialUrl: "/" });
@@ -35,6 +49,24 @@ test("an unknown route inside the app says so and leads home", async () => {
 test("a link to the quick capture route is not followed from outside", async () => {
     await renderRouter(app, { initialUrl: "/capture" });
     expect(screen).toHavePathname("/");
+});
+
+test("signed out, only sign-in can be opened, whatever the link says", async () => {
+    await session.signOut();
+    await renderRouter(app, { initialUrl: "/task/57" });
+    expect(screen).toHavePathname("/sign-in");
+    expect(screen.queryByText("Reference 57")).toBeNull();
+});
+
+test("the test session signs in, and signing out leads back", async () => {
+    await session.signOut();
+    await renderRouter(app, { initialUrl: "/" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Use a test session" }));
+    expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
+    await act(async () => router.push("/account"));
+    expect(screen.getByText("Signed in as Test account")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    expect(screen).toHavePathname("/sign-in");
 });
 
 test("the error screen shows no detail and can try again", async () => {

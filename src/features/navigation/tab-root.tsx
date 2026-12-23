@@ -9,6 +9,13 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
     const router = useRouter();
     return (
         <>
+            <Stack.Toolbar placement="left">
+                <Stack.Toolbar.Button
+                    icon="person.crop.circle"
+                    accessibilityLabel={t.account.open}
+                    onPress={() => router.push("/account")}
+                />
+            </Stack.Toolbar>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
                     icon="square.and.pencil"

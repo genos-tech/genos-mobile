@@ -1,9 +1,10 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 
 export { ErrorScreen as ErrorBoundary };
@@ -17,22 +18,44 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
     const t = useMessages();
     const scheme = useColorScheme();
+    const session = useSessionState();
+    const [failure, setFailure] = useState<Error | null>(null);
+    const restoring = session.status === "restoring";
+
     useEffect(() => {
-        void SplashScreen.hideAsync().catch(() => {});
+        startSession().catch(setFailure);
     }, []);
+    useEffect(() => {
+        if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
+    }, [restoring, failure]);
+
+    if (failure) {
+        const retry = () => {
+            setFailure(null);
+            startSession().catch(setFailure);
+        };
+        return <ErrorScreen error={failure} retry={retry} />;
+    }
+    // The launch screen stays up until it is known who is signed in.
+    if (restoring) return null;
+
+    const signedIn = session.status === "signed-in";
+    const sheet = {
+        presentation: "formSheet",
+        sheetGrabberVisible: true,
+        sheetAllowedDetents: [0.5, 1],
+    } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
         <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
             <Stack>
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen
-                    name="capture"
-                    options={{
-                        title: t.capture.title,
-                        presentation: "formSheet",
-                        sheetGrabberVisible: true,
-                        sheetAllowedDetents: [0.5, 1],
-                    }}
-                />
+                <Stack.Protected guard={signedIn}>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="capture" options={{ ...sheet, title: t.capture.title }} />
+                    <Stack.Screen name="account" options={{ ...sheet, title: t.account.open }} />
+                </Stack.Protected>
+                <Stack.Protected guard={!signedIn}>
+                    <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+                </Stack.Protected>
             </Stack>
         </ThemeProvider>
     );

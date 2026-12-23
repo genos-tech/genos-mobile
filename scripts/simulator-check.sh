@@ -31,7 +31,7 @@ shoot() {
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl install "$device" "$app"
     xcrun simctl ui "$device" appearance "$appearance"
-    xcrun simctl launch "$device" "$bundle" "$@" >/dev/null
+    xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null
     local seen=""
     for _ in $(seq 1 90); do
         seen="$(opened)"
@@ -54,6 +54,10 @@ shoot() {
     echo "PASS $name: '$screen' opened and the app is running."
 }
 
-shoot first-screen-light light chats
-shoot first-screen-dark dark chats
-shoot first-screen-japanese light chats -AppleLanguages '(ja)' -AppleLocale ja_JP
+# A new install opens on sign-in. The signed-in screens need the test session.
+shoot sign-in-light light sign-in
+shoot sign-in-dark dark sign-in
+shoot sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot chats-light light chats -genosTestSession 1
+shoot chats-dark dark chats -genosTestSession 1
+shoot chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP

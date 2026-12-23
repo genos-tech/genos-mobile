@@ -12,6 +12,18 @@ export const en = {
         close: "Close",
         placeholder: "Write something",
     },
+    signIn: {
+        title: "Genos",
+        notYet: "Signing in is not available in this version yet.",
+        ended: "You were signed out. Signing in is not available in this version yet.",
+        test: "Use a test session",
+    },
+    account: {
+        open: "Account",
+        signedInAs: "Signed in as {name}",
+        signOut: "Sign out",
+        close: "Close",
+    },
     placeholder: {
         title: "Not built yet",
         body: "This screen comes in a later step.",

@@ -7,7 +7,7 @@ import type { ExpoConfig } from "expo/config";
 const production = process.env.APP_VARIANT === "production";
 
 // Switches that exist only so CI can check a simulator build. A release must not carry them.
-const TEST_ONLY_SWITCHES = ["EXPO_PUBLIC_SIMULATOR_CHECK"];
+const TEST_ONLY_SWITCHES = ["EXPO_PUBLIC_SIMULATOR_CHECK", "EXPO_PUBLIC_TEST_SESSION"];
 for (const name of TEST_ONLY_SWITCHES) {
     if (production && process.env[name]) {
         throw new Error(`${name} is for test builds and must not be set for a release.`);
@@ -40,6 +40,8 @@ const config: ExpoConfig = {
     },
     plugins: [
         "expo-router",
+        // No Face ID prompt: the app does not ask for biometrics.
+        ["expo-secure-store", { faceIDPermission: false }],
         ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
         [
             "expo-splash-screen",
