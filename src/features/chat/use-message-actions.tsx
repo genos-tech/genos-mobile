@@ -151,15 +151,17 @@ export function useMessageActions(
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people) {
-            if (!editing || !data) return;
+            // By the time there is an answer, another message can be in the field.
+            const saved = editing;
+            if (!saved || !data) return;
             const changed = compose(text, people);
             if (!changed) return;
-            if (text.trim() !== editing.text.trim()) {
+            if (text.trim() !== saved.text.trim()) {
                 const { body, bodyText } = changed;
-                const outcome = await data.actions.edit(editing.message, body, bodyText);
+                const outcome = await data.actions.edit(saved.message, body, bodyText);
                 if (outcome !== "done") throw new Error(outcome);
             }
-            setEditing(null);
+            setEditing((now) => (now === saved ? null : now));
         },
     };
 }

@@ -98,6 +98,7 @@ export const en = {
             replies: "{count, plural, one {# reply} other {# replies}}",
             last: "Last at {time}",
             none: "No replies yet",
+            notSent: "A reply was not sent",
             missing:
                 "{count, plural, one {# older reply} other {# older replies}} can only be read on the web",
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },

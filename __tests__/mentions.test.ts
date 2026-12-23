@@ -19,11 +19,13 @@ test.each([
     ["@ later", null],
     ["@ben\nnext", null],
     ["no name", null],
+    ["https://example.com/@be", null],
 ])("what is typed after an @: %s", (text, found) => {
     expect(mentionQuery(text, text.length)).toEqual(found);
 });
 
 test("the cursor decides, not the end of the text", () => {
+    expect(mentionQuery("@Ben hi", 0)).toBeNull();
     const text = "@be and @cl";
     expect(mentionQuery(text, 3)).toEqual({ from: 0, query: "be" });
     expect(insertMention(text, 3, ben)).toEqual({ text: "@Ben Okafor and @cl", cursor: 12 });
@@ -49,6 +51,30 @@ test("the longest name that is really there is meant", () => {
     expect(splitMentions("a@Ben", people)).toEqual(["a@Ben"]);
     const other = { userId: "9", name: "Ben" };
     expect(splitMentions("@Ben", [other, ...people])).toEqual([other]);
+});
+
+test("an address with a name in it stays an address and names nobody", () => {
+    const { body } = compose("@Ben see https://example.com/@Ben/post (@Ben)", people)!;
+    const [{ content }] = body as [{ content: { type: string; href?: string }[] }];
+    expect(content.map((part) => part.href ?? part.type)).toEqual([
+        "mention",
+        "text",
+        "https://example.com/@Ben/post",
+        "text",
+        "mention",
+        "text",
+    ]);
+});
+
+test("a message written on the web without any styling can be edited", () => {
+    const props = { textColor: "default", backgroundColor: "default", textAlignment: "left" };
+    const text = (words: string, styles = {}) => ({ type: "text", text: words, styles });
+    const paragraph = (content: unknown, own = props) => [
+        { id: "1", type: "paragraph", props: own, content, children: [] },
+    ];
+    expect(editable(paragraph([text("Hi")]), refs)?.text).toBe("Hi");
+    expect(editable(paragraph([text("Hi", { textColor: "red" })]), refs)).toBeNull();
+    expect(editable(paragraph([text("Hi")], { ...props, textColor: "red" }), refs)).toBeNull();
 });
 
 test("a message with names comes back to the field as it was typed", () => {
@@ -77,6 +103,19 @@ test.each([
         [{ type: "paragraph", content: [{ type: "mentionGroup", props: { groupName: "All" } }] }],
     ],
     ["nothing", []],
+    [
+        "an emoji of the team",
+        [{ type: "paragraph", content: [{ type: "customEmoji", props: { name: "party" } }] }],
+    ],
+    [
+        "a project",
+        [{ type: "paragraph", content: [{ type: "hashProject", props: { title: "Kiosk" } }] }],
+    ],
+    ["a block that is not known", [{ type: "poll", content: "Yes or no" }]],
+    [
+        "one block in another",
+        [{ type: "paragraph", content: "a", children: [{ type: "paragraph" }] }],
+    ],
 ])("what the field could not give back is not edited here: %s", (_, body) => {
     expect(editable(body, refs)).toBeNull();
 });

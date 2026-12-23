@@ -48,16 +48,22 @@ async function setup(main: Message[], replies: Message[]) {
     const store = createStore(db);
     const server = {
         down: false,
+        notThere: false,
         main,
         replies,
         single: {} as Record<string, Message>,
         onTheWay: async () => {},
     };
+    const asked: string[] = [];
     const api = {
         get: async (path: string) => {
             if (server.down) throw new ApiError("offline");
             const one = /\/messages\/([^/]+)\/$/.exec(path)?.[1];
-            if (path.includes("/api/v3/messages/") && one) return server.single[one];
+            if (path.includes("/api/v3/messages/") && one) {
+                asked.push(one);
+                if (server.notThere) throw new ApiError("not-found", 404, true);
+                return server.single[one];
+            }
             const messages = path.endsWith("/threads/") ? server.replies : server.main;
             const answer = { server_time: message(9e4).tsSent, data: { messages } };
             await server.onTheWay();
@@ -85,7 +91,7 @@ async function setup(main: Message[], replies: Message[]) {
     });
     open.push(thread, { close: () => sync.stop() });
     const texts = () => thread.get().replies.map((m) => m.bodyText);
-    return { store, server, sent, link, sync, actions, refresh, thread, texts, api };
+    return { store, server, sent, link, sync, actions, refresh, thread, texts, api, asked };
 }
 
 test("a thread: its message, its replies once, newest first", async () => {
@@ -129,6 +135,43 @@ test("the message of an old thread is fetched; replies that cannot be are counte
     await store.react("m1", { kind: "add", reaction: thumb("ben") });
     await settle();
     expect(reactionsOf(thread.get().root!)).toHaveLength(1);
+});
+
+test("a count that the server lowered without a word is asked for, not taken as a gap", async () => {
+    const { thread, server, store, asked } = await setup(
+        [message(1, { replyCount: 3 })],
+        [reply(2), reply(3)]
+    );
+    server.single.m1 = message(1, { replyCount: 2 });
+    await thread.open();
+    expect(thread.get()).toMatchObject({ status: "ready", missing: 0 });
+    expect((await store.byIds(["m1"]))[0]!.replyCount).toBe(2);
+    expect(asked).toEqual(["m1"]);
+    // A reply that is deleted now leaves before the new count is here.
+    await store.patch("m2", { deletedAt: "x" });
+    await settle();
+    expect(thread.get()).toMatchObject({ missing: 0, replies: [{ id: "m3" }] });
+});
+
+test("a thread whose message the server does not give is gone, not failed", async () => {
+    const { thread, server } = await setup([message(7)], [reply(8)]);
+    server.notThere = true;
+    await thread.open();
+    expect(thread.get().status).toBe("gone");
+});
+
+test("a first load that failed ends when the replies come another way", async () => {
+    const { thread, server, sync, texts } = await setup([message(1)], [reply(2)]);
+    server.down = true;
+    const opening = thread.open();
+    await thread.onConnected();
+    await opening;
+    expect(thread.get().status).toBe("failed");
+    server.down = false;
+    await sync.catchUp("c1");
+    await settle();
+    expect(thread.get().status).toBe("ready");
+    expect(texts()).toEqual(["text 2"]);
 });
 
 test("a reply written here is one row, and an edit does not make it another", async () => {
@@ -192,6 +235,22 @@ test("the row under a message: who answered last, live", async () => {
     expect(room.get().threads.m1!.people).toEqual(["Daniel", "Aiko", "Clara"]);
     // The message itself did not change, so only the row is drawn again.
     expect(room.get().messages.at(-1)).toBe(messages.at(-1));
+});
+
+test("a chat tells which message has a reply that could not be sent", async () => {
+    const { store, sync, api, link } = await setup([message(1)], []);
+    const catchUp = sync.catchUp;
+    const room = createRoom({ channelId: "c1", store, api, catchUp, userId: "me", unread: null });
+    open.push(room);
+    await room.open();
+    link.answer = () => null;
+    await sync.write({ channelId: "c1", parentId: "m1", body: [], bodyText: "mine" });
+    await settle();
+    expect(room.get()).toMatchObject({ unsent: [], failedIn: [] });
+    link.answer = () => ({ ok: false, code: "FORBIDDEN", status: 403 });
+    await sync.flush();
+    await settle();
+    expect(room.get()).toMatchObject({ unsent: [], failedIn: ["m1"] });
 });
 
 test("reactions: one for a person and an emoji, whatever comes twice", () => {
@@ -263,6 +322,23 @@ describe("what a person does to a message", () => {
             emoji: "👍",
         });
         expect(all.refresh).not.toHaveBeenCalled();
+    });
+
+    test("two taps without an answer leave what was there", async () => {
+        const all = await setup([], []);
+        const seen = async () =>
+            groupReactions(await now(all), "me").map((r) => [r.mine, r.count].join());
+        await all.store.save(message(1));
+        all.link.answer = () => null;
+        const first = all.actions.react(message(1), "👍");
+        await settle();
+        const second = all.actions.react(message(1, { reactions: [thumb("me")] }), "👍");
+        expect(await Promise.all([first, second])).toEqual(["offline", "offline"]);
+        expect(await seen()).toEqual([]);
+        const mine = message(2, { id: "m1", reactions: [thumb("me", "r1")] });
+        await all.store.save(mine);
+        expect(await all.actions.react(mine, "👍")).toBe("offline");
+        expect(reactionsOf(await now(all))).toEqual([thumb("me", "r1")]);
     });
 
     test("without an answer nothing is claimed, and the chat is asked", async () => {

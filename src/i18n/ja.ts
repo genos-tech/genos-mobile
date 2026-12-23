@@ -100,6 +100,7 @@ export const ja: Messages = {
             replies: "{count}件の返信",
             last: "最新 {time}",
             none: "返信はまだありません。",
+            notSent: "送信できなかった返信があります",
             missing: "これより前の返信{count}件はウェブで確認できます",
             failed: {
                 title: "返信を読み込めませんでした",

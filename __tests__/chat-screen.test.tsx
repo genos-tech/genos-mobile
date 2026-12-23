@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { ActionSheetIOS, Alert, AppState, Linking } from "react-native";
+import { ActionSheetIOS, Alert, FlatList, AppState, Linking } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { ThreadScreen } from "@/features/chat/thread-screen";
@@ -606,4 +606,83 @@ test("a new reply draws its own row and nothing else in a long thread", async ()
     await act(() => store.save(reply(900)));
     await settle();
     expect(drawn.mock.calls.length).toBeLessThanOrEqual(1);
+});
+
+test("a chat shows that a reply in one of its threads was not sent", async () => {
+    const { sync, link } = await setup([message(1)]);
+    link.answer = { ok: false, code: "FORBIDDEN", status: 403 };
+    await sync.write({ channelId: "c1", parentId: "m00001", body: [], bodyText: "late" });
+    await show();
+    await fireEvent.press(screen.getByText("A reply was not sent"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c1/thread/m00001");
+});
+
+test("a long thread opens at its message, and follows a new reply only at the end", async () => {
+    const replies = Array.from({ length: 40 }, (_, i) => reply(i + 2));
+    const { store } = await setup([message(1, { replyCount: 40 })], { replies });
+    const toEnd = jest.spyOn(FlatList.prototype, "scrollToEnd").mockImplementation(() => {});
+    await showThread();
+    const list = () => screen.getByTestId("thread");
+    const size = (height: number) => fireEvent(list(), "contentSizeChange", 400, height);
+    await fireEvent(list(), "layout", { nativeEvent: { layout: { height: 700 } } });
+    await size(600);
+    await size(4000);
+    expect(toEnd).not.toHaveBeenCalled();
+    await act(() => store.save(reply(900)));
+    await settle();
+    await size(4060);
+    expect(toEnd).not.toHaveBeenCalled();
+    await fireEvent.scroll(list(), {
+        nativeEvent: {
+            contentOffset: { y: 3360 },
+            contentSize: { height: 4060 },
+            layoutMeasurement: { height: 700 },
+        },
+    });
+    await act(() => store.save(reply(901)));
+    await settle();
+    await size(4120);
+    expect(toEnd).toHaveBeenCalledTimes(1);
+});
+
+test("the message shown in its menu cannot be opened there", async () => {
+    await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    // The chat behind the menu is hidden from VoiceOver.
+    const [preview] = screen.getAllByLabelText(/Text 1$/);
+    expect(preview!.props.accessibilityActions).toBeUndefined();
+    await fireEvent.press(preview!);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+test("saving one edit leaves the next one alone", async () => {
+    const { did } = await setup([message(1, own), message(2, own)]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Edit");
+    let answer = (_: unknown) => {};
+    did.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await fireEvent.changeText(screen.getByLabelText("Edit message"), "Text one");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await openMenu("Text 2");
+    await pick("Edit");
+    await fireEvent.changeText(screen.getByLabelText("Edit message"), "Text two");
+    await act(async () => answer({ ok: true }));
+    await settle();
+    expect(screen.getByLabelText("Edit message").props.value).toBe("Text two");
+});
+
+test("the people are asked for again when that failed", async () => {
+    const { data } = await setup([message(1)]);
+    const people = data.people;
+    data.people = jest.fn(async () => null) as never;
+    await show();
+    await fireEvent.changeText(field(), "@");
+    await settle();
+    expect(screen.queryByRole("button", { name: "Mention 佐藤 美咲" })).toBeNull();
+    data.people = people;
+    await fireEvent.changeText(field(), "@x @");
+    await settle();
+    expect(screen.getByRole("button", { name: "Mention 佐藤 美咲" })).toBeOnTheScreen();
 });

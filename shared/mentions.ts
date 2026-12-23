@@ -15,10 +15,13 @@ export function mentionQuery(
     text: string,
     cursor: number
 ): { from: number; query: string } | null {
+    if (cursor < 1) return null;
     const from = text.lastIndexOf("@", cursor - 1);
     if (from < 0 || cursor - from - 1 > LONGEST_QUERY) return null;
     // "ben@example.com" is an address.
     if (from > 0 && /[A-Za-z0-9._-]/.test(text[from - 1]!)) return null;
+    // Neither is "https://example.com/@ben" a name.
+    if (/https?:\/\/\S*$/i.test(text.slice(0, from))) return null;
     const query = text.slice(from + 1, cursor);
     return /^\s|[\n@]/.test(query) ? null : { from, query };
 }

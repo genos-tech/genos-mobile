@@ -10,6 +10,7 @@ export interface ActionStore {
     save(message: Message): Promise<void>;
     patch(id: string, fields: Record<string, unknown>): Promise<void>;
     react(id: string, change: ReactionChange): Promise<void>;
+    byIds(ids: string[]): Promise<Message[]>;
 }
 
 export type Outcome = "done" | "offline" | "refused";
@@ -65,18 +66,21 @@ export function createActions({ store, send, me, refresh, now = Date.now }: Acti
     return {
         /** Adds the person's reaction, or takes it back when it is there. */
         react(message: Message, emoji: string): Promise<Outcome> {
-            const before = reactionsOf(message).find(
-                (r) => r.emoji === emoji && r.user?.userId === me.userId
-            );
-            const mine: Reaction = before ?? { id: `mine-${emoji}`, emoji, user: me };
-            const add: ReactionChange = { kind: "add", reaction: mine };
-            const remove: ReactionChange = { kind: "remove", userId: me.userId, emoji };
-            const [change, back] = before ? [remove, add] : [add, remove];
+            const mineIn = (one: Message): Reaction | undefined =>
+                reactionsOf(one).find((r) => r.emoji === emoji && r.user?.userId === me.userId);
+            // What the person saw when they tapped says what they want.
+            const wanted = !mineIn(message);
             return inTurn(message.id, async () => {
-                await store.react(message.id, change);
-                const name = before ? "reaction.remove" : "reaction.add";
+                // An earlier tap can have ended differently, so what to undo is only known now.
+                const [now = message] = await store.byIds([message.id]);
+                const before = mineIn(now);
+                const reaction = before ?? { id: `mine-${emoji}`, emoji, user: me };
+                const add: ReactionChange = { kind: "add", reaction };
+                const remove: ReactionChange = { kind: "remove", userId: me.userId, emoji };
+                await store.react(message.id, wanted ? add : remove);
+                const name = wanted ? "reaction.add" : "reaction.remove";
                 const { outcome } = await ask(message, name, { ...place(message), emoji });
-                if (outcome !== "done") await store.react(message.id, back);
+                if (outcome !== "done") await store.react(message.id, before ? add : remove);
                 return outcome;
             });
         },

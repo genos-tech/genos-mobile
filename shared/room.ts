@@ -32,6 +32,8 @@ export interface RoomState {
     newFrom: string | null;
     /** Who answered, by message. */
     threads: Record<string, ThreadSummary>;
+    /** Messages with a reply from here that could not be sent. */
+    failedIn: string[];
 }
 
 export interface RoomOptions {
@@ -59,6 +61,7 @@ export function createRoom(options: RoomOptions) {
         older: "more",
         newFrom: null,
         threads: {},
+        failedIn: [],
     };
     const listeners = new Set<() => void>();
     /** A sent message stays the same row on the screen as when it was waiting. */
@@ -107,10 +110,13 @@ export function createRoom(options: RoomOptions) {
         return queue as Promise<T | undefined>;
     }
 
-    const readUnsent = async () =>
-        (await store.unsent())
-            .filter((unsent) => unsent.channelId === channelId && !unsent.parentId)
-            .reverse();
+    async function readUnsent(): Promise<Pick<RoomState, "unsent" | "failedIn">> {
+        const here = (await store.unsent()).filter((one) => one.channelId === channelId);
+        return {
+            unsent: here.filter((one) => !one.parentId).reverse(),
+            failedIn: here.flatMap((one) => (one.parentId && one.failed ? one.parentId : [])),
+        };
+    }
 
     const same = (a: Message | undefined, b: Message) =>
         a !== undefined && JSON.stringify(a) === JSON.stringify(b);
@@ -197,11 +203,11 @@ export function createRoom(options: RoomOptions) {
                     keys.set(change.id, change.correlationId);
                 }
                 const read = await readSome([change.id]);
-                publish({ ...read, unsent: await readUnsent() });
+                publish({ ...read, ...(await readUnsent()) });
                 return;
             }
             case "unsent":
-                return publish({ unsent: await readUnsent() });
+                return publish(await readUnsent());
             case "chat":
                 if (change.channelId === channelId) await readAll();
                 return;
@@ -261,7 +267,7 @@ export function createRoom(options: RoomOptions) {
             closed = false;
             detach = store.onChange((change) => void next(() => apply(change)));
             await next(async () => {
-                publish({ unsent: await readUnsent() });
+                publish(await readUnsent());
                 await readAll();
             });
             await update();

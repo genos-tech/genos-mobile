@@ -54,7 +54,9 @@ interface RowProps {
     thread?: ThreadSummary;
     /** When it was answered last. */
     lastReply?: string | null;
-    /** Only who wrote what: no reactions and no replies. */
+    /** A reply to it from here could not be sent. */
+    failedReply?: boolean;
+    /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
 }
 
@@ -133,7 +135,7 @@ const senderOf = (item: Item, me: Me) => {
 };
 
 function Content(props: RowProps) {
-    const { item, me, times, offline, on, thread, lastReply, bare } = props;
+    const { item, me, times, offline, on, thread, lastReply, failedReply, bare } = props;
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
@@ -170,6 +172,7 @@ function Content(props: RowProps) {
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
     const openMenu = message && on ? () => on.menu(message) : undefined;
     const press = () => {
+        if (bare) return;
         // The first tap beside the field only puts the keyboard away.
         if (Keyboard.isVisible()) return Keyboard.dismiss();
         if (task) return task.open();
@@ -188,6 +191,7 @@ function Content(props: RowProps) {
             .map(({ emoji, count, names }) => [emoji, names.join(", ") || count].join(" "))
             .join(", "),
         replies ? format(t.chat.thread.replies, { count: replies }) : null,
+        failedReply ? t.chat.thread.notSent : null,
     ];
     // The whole message is one stop for VoiceOver; what can be opened in it is an action.
     const actions = [
@@ -213,11 +217,15 @@ function Content(props: RowProps) {
             onPress={press}
             onLongPress={openMenu}
             accessibilityLabel={spoken.filter(Boolean).join(". ")}
-            accessibilityActions={[
-                ...(message || failed ? [{ name: "activate" }] : []),
-                ...actions.map((one) => ({ name: one.name, label: one.label })),
-            ]}
-            onAccessibilityAction={act}
+            accessibilityActions={
+                bare
+                    ? undefined
+                    : [
+                          ...(message || failed ? [{ name: "activate" }] : []),
+                          ...actions.map((one) => ({ name: one.name, label: one.label })),
+                      ]
+            }
+            onAccessibilityAction={bare ? undefined : act}
             style={({ pressed }) => ({
                 flexDirection: large ? "column" : "row",
                 gap: large ? spacing.xs : 10,
@@ -296,6 +304,14 @@ function Content(props: RowProps) {
                         last={lastReply ?? null}
                         onPress={() => reply?.(message)}
                         onLongPress={() => openMenu?.()}
+                    />
+                ) : null}
+                {failedReply ? (
+                    <State
+                        icon="exclamationmark.circle.fill"
+                        color={colors.danger}
+                        text={t.chat.thread.notSent}
+                        strong
                     />
                 ) : null}
             </View>

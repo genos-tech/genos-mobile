@@ -2,6 +2,7 @@ import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { useOfflineSince } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import type { Message } from "@shared/messages";
 import type { Person } from "@shared/mentions";
@@ -16,6 +17,7 @@ const LOADING: RoomState = {
     older: "more",
     newFrom: null,
     threads: {},
+    failedIn: [],
 };
 const LOADING_THREAD: ThreadState = {
     root: null,
@@ -69,14 +71,16 @@ export function useThread(channelId: string, rootId: string) {
 
 /**
  * The people who can be named in a chat, asked for when the first "@" is typed. Without an answer
- * they are those who wrote what is on the screen.
+ * they are those who wrote what is on the screen, and the next "@" or connection asks again.
  */
-export function usePeople(channelId: string, messages: Message[], wanted: boolean): Person[] {
+export function usePeople(channelId: string, messages: Message[], wanted: number): Person[] {
     const state = useDataState();
     const data = state.status === "ready" ? state.data : null;
+    const offline = useOfflineSince() !== null;
     const [members, setMembers] = useState<Person[] | null>(null);
+    const known = members !== null;
     useEffect(() => {
-        if (!wanted || !data) return;
+        if (!wanted || !data || known) return;
         let here = true;
         void data.people(channelId).then((people) => {
             if (here && people) setMembers(people);
@@ -84,7 +88,7 @@ export function usePeople(channelId: string, messages: Message[], wanted: boolea
         return () => {
             here = false;
         };
-    }, [wanted, data, channelId]);
+    }, [wanted, data, channelId, offline, known]);
     return useMemo(() => {
         if (members || !wanted) return members ?? [];
         const writers = new Map<string, Person>();

@@ -52,6 +52,9 @@ function Surface({ children }: { children: ReactNode }) {
     );
 }
 
+/** How many "@" there are: with each new one, the people of the chat are wanted. */
+const countSigns = (text: string) => text.split("@").length - 1;
+
 type Write = (text: string, people: Person[]) => Promise<void>;
 
 /**
@@ -83,9 +86,9 @@ export function MessageField({
 }) {
     const t = useMessages();
     const draft = useDraft(draftKey);
-    const [naming, setNaming] = useState(false);
-    const people = usePeople(channelId, messages, naming || draft.includes("@"));
-    const shared = { people, onNaming: () => setNaming(true) };
+    const [signs, setSigns] = useState(() => countSigns(draft));
+    const people = usePeople(channelId, messages, signs);
+    const shared = { people, onSigns: setSigns };
     if (editing) {
         return (
             <Composer
@@ -119,7 +122,7 @@ function Composer({
     chosen = NOBODY,
     placeholder,
     people,
-    onNaming,
+    onSigns,
     onDraft,
     onSend,
     onCancel,
@@ -129,8 +132,7 @@ function Composer({
     chosen?: Person[];
     placeholder: string;
     people: Person[];
-    /** The first "@" was typed. */
-    onNaming: () => void;
+    onSigns: (count: number) => void;
     /** Left out for a text that is not kept. */
     onDraft?: (text: string) => void;
     /** Rejects when it did not work. */
@@ -175,7 +177,7 @@ function Composer({
         // Also when the system never told about the last jump: it had nothing to move.
         setJump(undefined);
         setText(next);
-        if (next.includes("@")) onNaming();
+        onSigns(countSigns(next));
         kept.current.text = next;
         if (!onDraft) return;
         clearTimeout(timer.current);

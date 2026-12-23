@@ -15,14 +15,15 @@ type Part =
 
 const plain = (text: string): TextPart => ({ type: "text", text, styles: {} });
 
-const parts = (line: string, people: Person[]): Part[] =>
-    splitMentions(line, people).flatMap((part) =>
+const named = (text: string, people: Person[]): Part[] =>
+    splitMentions(text, people).map((part) =>
         typeof part === "string"
-            ? linked(part)
-            : [{ type: "mention", props: { userId: part.userId, userName: part.name } }]
+            ? plain(part)
+            : { type: "mention", props: { userId: part.userId, userName: part.name } }
     );
 
-function linked(line: string): Part[] {
+/** Addresses first: "https://example.com/@Ben" names nobody. */
+function parts(line: string, people: Person[]): Part[] {
     const found: Part[] = [];
     let from = 0;
     for (const match of line.matchAll(ADDRESS)) {
@@ -33,11 +34,11 @@ function linked(line: string): Part[] {
             address = address.slice(0, -1).replace(AFTER, "");
         }
         if (/^https?:\/\/$/i.test(address)) continue;
-        if (match.index > from) found.push(plain(line.slice(from, match.index)));
+        if (match.index > from) found.push(...named(line.slice(from, match.index), people));
         found.push({ type: "link", href: address, content: [plain(address)] });
         from = match.index + address.length;
     }
-    if (from < line.length) found.push(plain(line.slice(from)));
+    if (from < line.length) found.push(...named(line.slice(from), people));
     return found;
 }
 
@@ -64,6 +65,38 @@ export function compose(
     };
 }
 
+type Raw = Record<string, unknown>;
+
+/** What the web editor writes when nothing was chosen. */
+const unset = (values: unknown): boolean =>
+    Object.values((values ?? {}) as Raw).every(
+        (value) => !value || value === "default" || value === "left"
+    );
+
+const isPlainPart = (part: unknown): boolean => {
+    const { type, styles, content, props } = (part ?? {}) as Raw;
+    if (type === "text") return unset(styles);
+    if (type === "link") {
+        return (
+            typeof content === "string" || (Array.isArray(content) && content.every(isPlainPart))
+        );
+    }
+    return type === "mention" && !!(props as Raw | undefined)?.userId;
+};
+
+/** Looks at the block itself: what is read for the screen no longer tells everything apart. */
+const isPlainBlock = (block: unknown): boolean => {
+    const { type, props, content, children } = (block ?? {}) as Raw;
+    return (
+        type === "paragraph" &&
+        unset(props) &&
+        !(children as unknown[] | undefined)?.length &&
+        (content === undefined ||
+            typeof content === "string" ||
+            (Array.isArray(content) && content.every(isPlainPart)))
+    );
+};
+
 /**
  * The text of a message for the message field, with the people it names. Null when the field could
  * not give the same message back, such as one with a list or bold words: editing it here would
@@ -73,6 +106,7 @@ export function editable(
     body: unknown,
     words: RefWords
 ): { text: string; people: Person[] } | null {
+    if (!Array.isArray(body) || !body.every(isPlainBlock)) return null;
     const people: Person[] = [];
     const lines: string[] = [];
     for (const block of readBody(body, words)) {

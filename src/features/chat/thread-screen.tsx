@@ -72,16 +72,30 @@ export function ThreadScreen({
     }, [ready, onReady]);
 
     const list = useRef<FlatList<Item>>(null);
-    const place = useRef({ sent: false, atEnd: false, height: 0, content: 0 });
+    const place = useRef({
+        sent: false,
+        atEnd: false,
+        height: 0,
+        content: 0,
+        newest: undefined as string | undefined,
+    });
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
         const left = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
         place.current.atEnd = left < NEAR_END;
     };
+    const keyOf = (item: Item) =>
+        isUnsent(item) ? item.correlationId : (thread?.keyOf(item) ?? item.id);
+    const last = items.at(-1);
+    const newest = last ? keyOf(last) : "";
+    /** Follows a new reply. A thread that was just opened stays at the message it is about. */
     const onContentSize = (_: number, content: number) => {
-        const { sent, atEnd, height, content: before } = place.current;
-        const fitted = before > 0 && before <= height;
+        const { sent, atEnd, height, content: before, newest: known } = place.current;
+        const grew = content > before;
         place.current.content = content;
-        if (content <= before || !(sent || atEnd || fitted) || !ready) return;
+        if (!ready || (known !== undefined && !grew)) return;
+        place.current.newest = newest;
+        if (known === undefined || known === newest) return;
+        if (!(sent || atEnd || before <= height)) return;
         place.current.sent = false;
         list.current?.scrollToEnd({ animated: true });
     };
@@ -99,8 +113,6 @@ export function ThreadScreen({
         },
         [seen]
     );
-    const keyOf = (item: Item) =>
-        isUnsent(item) ? item.correlationId : (thread?.keyOf(item) ?? item.id);
 
     const renderItem = ({ item, index }: { item: Item; index: number }) => {
         const before = items[index - 1] ?? root;
@@ -205,6 +217,7 @@ export function ThreadScreen({
                 {(covered) => (
                     <FlatList
                         ref={list}
+                        testID="thread"
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}

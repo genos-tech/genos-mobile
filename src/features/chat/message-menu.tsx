@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -54,7 +54,10 @@ export function MessageMenu({
     const insets = useSafeAreaInsets();
     /** Another sheet can only come up when this one is gone. */
     const next = useRef<(() => void) | null>(null);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(timer.current), []);
     const runNext = () => {
+        clearTimeout(timer.current);
         const run = next.current;
         next.current = null;
         run?.();
@@ -63,7 +66,7 @@ export function MessageMenu({
         next.current = then ?? null;
         onClose();
         // Only iOS tells when it is gone, and what was chosen must happen in any case.
-        if (then) setTimeout(runNext, GONE_MS);
+        if (then) timer.current = setTimeout(runNext, GONE_MS);
     };
     const mine = new Set(
         message

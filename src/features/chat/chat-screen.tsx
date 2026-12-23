@@ -45,7 +45,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
 
-    const { messages, unsent, status, older, newFrom, threads } = state;
+    const { messages, unsent, status, older, newFrom, threads, failedIn } = state;
     const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
@@ -97,6 +97,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 offline={offlineSince !== null}
                 on={rows}
                 thread={thread}
+                failedReply={!isUnsent(item) && failedIn.includes(item.id)}
                 lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
             />
         );
