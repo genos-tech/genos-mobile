@@ -29,7 +29,7 @@ export function targetOf(run: Inline): (() => void) | null {
     return null;
 }
 
-function styleOf(run: Inline, opens: boolean): TextStyle {
+function styleOf(run: Inline, opens: boolean, onFill: boolean): TextStyle {
     const line = [
         run.underline || (opens && run.href) ? "underline" : "",
         run.strike ? "line-through" : "",
@@ -42,7 +42,8 @@ function styleOf(run: Inline, opens: boolean): TextStyle {
         ...(run.mention && {
             fontWeight: "600",
             color: colors.accentText,
-            backgroundColor: colors.accentSubtle,
+            // On a filled box the tint would leave too little contrast.
+            backgroundColor: onFill ? undefined : colors.accentSubtle,
         }),
         textDecorationLine: (line.filter(Boolean).join(" ") ||
             "none") as TextStyle["textDecorationLine"],
@@ -53,10 +54,12 @@ function Runs({
     content,
     variant = "body",
     style,
+    onFill = false,
 }: {
     content: Inline[];
     variant?: TypeVariant;
     style?: TextStyle;
+    onFill?: boolean;
 }) {
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
@@ -68,7 +71,7 @@ function Runs({
                         key={index}
                         variant={variant}
                         onPress={open ?? undefined}
-                        style={[style, styleOf(run, !!open)]}
+                        style={[style, styleOf(run, !!open, onFill)]}
                     >
                         {run.text}
                     </ThemedText>
@@ -150,7 +153,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
                             />
                         }
                     >
-                        <Runs content={content} />
+                        <Runs content={content} onFill />
                     </Marked>
                 </View>
             );

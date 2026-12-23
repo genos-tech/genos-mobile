@@ -157,6 +157,23 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 keyboardVerticalOffset={spacing.sm - insets.bottom}
                 style={{ flex: 1, backgroundColor: colors.background }}
             >
+                {offlineSince === null ? null : (
+                    // Above the list, not over it: it would hide a name.
+                    <View
+                        style={{
+                            alignItems: "center",
+                            paddingVertical: spacing.sm,
+                            paddingHorizontal: spacing.md,
+                        }}
+                    >
+                        <Pill
+                            icon="wifi.slash"
+                            text={format(t.chat.offline, {
+                                time: times.moment(offlineSince, now),
+                            })}
+                        />
+                    </View>
+                )}
                 <View style={{ flex: 1 }}>
                     {items.length ? (
                         <FlatList
@@ -222,25 +239,6 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             ) : (
                                 <ChatSkeleton />
                             )}
-                        </View>
-                    )}
-                    {offlineSince === null ? null : (
-                        <View
-                            pointerEvents="none"
-                            style={{
-                                position: "absolute",
-                                top: spacing.sm,
-                                start: spacing.md,
-                                end: spacing.md,
-                                alignItems: "center",
-                            }}
-                        >
-                            <Pill
-                                icon="wifi.slash"
-                                text={format(t.chat.offline, {
-                                    time: times.moment(offlineSince, now),
-                                })}
-                            />
                         </View>
                     )}
                     {data ? (

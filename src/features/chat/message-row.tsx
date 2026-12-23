@@ -279,7 +279,7 @@ const TASK_ICONS: Record<
     Blocked: { icon: "nosign", color: "danger" },
     Pending: { icon: "pause.circle", color: "textSecondary" },
     Closed: { icon: "checkmark.circle", color: "ok" },
-    Rejected: { icon: "xmark.circle", color: "textSecondary" },
+    Rejected: { icon: "minus.circle", color: "textSecondary" },
 };
 
 /** The task a message stands for: made in a project, and shown in the project's chat. */
