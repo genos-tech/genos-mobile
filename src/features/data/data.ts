@@ -145,6 +145,7 @@ async function start(account: OpenAccount): Promise<Running> {
         token: () => session.accessToken(),
         onConnected: () => {
             void chats.onConnected();
+            files.onConnected();
             void sync.onConnected().catch(onError);
             rooms.forEach((room) => void room.onConnected());
         },

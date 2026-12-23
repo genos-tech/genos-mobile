@@ -57,6 +57,8 @@ export const messageFiles: FileFolder = {
         }
     },
 
+    has: (uri) => new File(uri).exists,
+
     async head(uri, length) {
         const file = new File(uri).open(FileMode.ReadOnly);
         try {

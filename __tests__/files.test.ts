@@ -226,6 +226,32 @@ test("what is no longer allowed is gone from the device, and fetched again if ne
     expect(files.state(picture).status).toBe("none");
 });
 
+test("one on its way when the folder is emptied starts again", async () => {
+    const { files, asked } = setup();
+    const loading = files.load(picture, "");
+    await settle();
+    files.clear();
+    await settle();
+    expect(asked).toHaveLength(2);
+    await asked[1]!.reply(200, PNG);
+    expect(await loading).toMatchObject({ picture: true });
+});
+
+test("one that the system deleted is fetched again", async () => {
+    const { files, asked } = setup();
+    void files.load(picture, "");
+    await settle();
+    await asked[0]!.reply(200, PNG);
+    expect(files.lost(picture)).toBe(false);
+    messageFiles.clear();
+    void files.load(picture, "");
+    await settle();
+    await asked[1]!.reply(200, PNG);
+    messageFiles.clear();
+    expect(files.lost(picture)).toBe(true);
+    expect(files.state(picture).status).toBe("none");
+});
+
 test("after the stop at sign-out nothing is written any more", async () => {
     const { files, asked } = setup();
     const waiting = Array.from({ length: 5 }, (_, n) => files.load(`/media/${n}.png`, "", true));

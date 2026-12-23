@@ -16,8 +16,12 @@ export interface FileKind {
 
 /** Enough for the size of nearly every photo, which comes after its camera data. */
 export const HEAD_BYTES = 256 * 1024;
-/** Larger ones could use up the memory: they are not drawn in a message. */
+/**
+ * Larger ones could use up the memory: they are not drawn in a message. A moving picture is read
+ * at its full size, one frame after the other, and any other only as large as it is shown.
+ */
 const MOST_PIXELS = 100_000_000;
+const MOST_PIXELS_MOVING = 4_000_000;
 
 const at = (bytes: Uint8Array, start: number, text: string) =>
     bytes.length >= start + text.length &&
@@ -25,15 +29,35 @@ const at = (bytes: Uint8Array, start: number, text: string) =>
 const big = (b: Uint8Array, i: number) => (b[i]! << 8) | b[i + 1]!;
 const little = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
 
+/** Whether the camera was held upright: then the picture is stored lying on its side. */
+function isTurned(b: Uint8Array, start: number): boolean {
+    if (!at(b, start, "Exif\0\0")) return false;
+    const from = start + 6;
+    const two = b[from] === 0x49 ? little : big;
+    const four = (i: number) =>
+        b[from] === 0x49
+            ? little(b, i) + little(b, i + 2) * 65_536
+            : big(b, i) * 65_536 + big(b, i + 2);
+    const list = from + four(from + 4);
+    for (let i = 0; i < Math.min(two(b, list), 100); i += 1) {
+        const entry = list + 2 + i * 12;
+        if (two(b, entry) === 0x0112) return two(b, entry + 8) >= 5 && two(b, entry + 8) <= 8;
+    }
+    return false;
+}
+
 /** A JPEG is a list of parts; one of them starts with the size. */
 function jpegSize(b: Uint8Array) {
     let i = 2;
+    let turned = false;
     while (i + 9 < b.length && b[i] === 0xff) {
         const mark = b[i + 1]!;
         // C4, C8 and CC are tables, not a start of the picture.
         if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) {
-            return { width: big(b, i + 7), height: big(b, i + 5) };
+            const [height, width] = [big(b, i + 5), big(b, i + 7)];
+            return turned ? { width: height, height: width } : { width, height };
         }
+        if (mark === 0xe1) turned ||= isTurned(b, i + 4);
         i += mark === 0xff ? 1 : 2 + big(b, i + 2);
     }
     return undefined;
@@ -76,50 +100,57 @@ const ZIP = ["docx", "xlsx", "pptx", "pages", "numbers", "key"];
 const OLD_OFFICE = ["doc", "xls", "ppt"];
 const TEXT = ["txt", "csv", "tsv", "md", "log"];
 
-/** The ending of an MPEG-4 file, after its brand. */
-function mpegEnding(b: Uint8Array): string {
-    if (at(b, 8, "hei") || at(b, 8, "mif1")) return "heic";
-    if (at(b, 8, "M4A")) return "m4a";
-    return at(b, 8, "qt") ? "mov" : "mp4";
-}
+/** Endings for the kinds of file that share one container, by the start of their brand. */
+const BRANDS: Record<string, string[]> = {
+    heic: ["hei", "hev", "mif1", "msf1"],
+    avif: ["avif", "avis"],
+    m4a: ["M4A", "M4B"],
+    mov: ["qt"],
+    mp4: ["iso", "mp4", "avc", "M4V", "MSNV", "3g", "dash"],
+};
+const brandEnding = (b: Uint8Array): string | null =>
+    Object.keys(BRANDS).find((ending) => BRANDS[ending]!.some((brand) => at(b, 8, brand))) ?? null;
 
-function viewableEnding(b: Uint8Array, named: string): string | null {
+function viewableEnding(b: Uint8Array, named: string[]): string | null {
+    const one = (allowed: string[]) => named.find((ending) => allowed.includes(ending)) ?? null;
     if (at(b, 0, "%PDF-")) return "pdf";
-    if (at(b, 4, "ftyp")) return mpegEnding(b);
+    if (at(b, 4, "ftyp")) return brandEnding(b);
     if (at(b, 0, "RIFF") && at(b, 8, "WAVE")) return "wav";
     if (at(b, 0, "ID3") || (b[0] === 0xff && (b[1]! & 0xe6) === 0xe2)) return "mp3";
-    if (at(b, 0, "PK\u0003\u0004")) return ZIP.includes(named) ? named : null;
+    if (at(b, 0, "PK\u0003\u0004")) return one(ZIP);
     if (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0) {
-        return OLD_OFFICE.includes(named) ? named : null;
+        return one(OLD_OFFICE);
     }
     if (at(b, 0, "{\\rtf")) return "rtf";
     // Plain text has no sign of its own. As .txt it is shown letter by letter, also if it is a page.
-    if (TEXT.includes(named) && !b.subarray(0, 4096).includes(0)) {
-        return named === "csv" || named === "tsv" ? named : "txt";
-    }
-    return null;
+    const text = one(TEXT);
+    if (!text || b.subarray(0, 4096).includes(0)) return null;
+    return text === "csv" || text === "tsv" ? text : "txt";
 }
 
 /** The ending in a name, if it is a plain one. */
 const endingOf = (name: string): string =>
     /\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1]?.toLowerCase() ?? "";
 
-export function fileKind(head: Uint8Array, name: string): FileKind {
+/** `names`: what it is called, the best one first. The address has an ending when the name lost it. */
+export function fileKind(head: Uint8Array, ...names: string[]): FileKind {
     const picture = pictureOf(head);
     if (picture) {
         const { ending, size } = picture;
-        const pixels = size ? size.width * size.height : 1;
-        const drawn = pixels > 0 && pixels <= MOST_PIXELS;
+        const pixels = size ? size.width * size.height : 0;
+        const most = ending === "gif" ? MOST_PIXELS_MOVING : MOST_PIXELS;
+        const drawn = pixels > 0 && pixels <= most;
         return {
             fileName: `Genos photo.${ending}`,
             picture: drawn,
-            viewable: drawn,
+            // The system's viewer is a program of its own.
+            viewable: pixels <= MOST_PIXELS,
             ...(drawn && size && { size }),
         };
     }
-    const named = endingOf(name);
+    const named = names.map(endingOf);
     const viewable = viewableEnding(head, named);
-    const ending = viewable ?? named;
+    const ending = viewable ?? named.find(Boolean);
     return {
         fileName: ending ? `Genos file.${ending}` : "Genos file",
         picture: false,

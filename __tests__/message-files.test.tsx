@@ -5,12 +5,12 @@ import { writeFileSync } from "node:fs";
 import { AccessibilityInfo, Alert, Linking, Share } from "react-native";
 
 import { MessageRow } from "@/features/chat/message-row";
-import { useOfflineSince } from "@/features/chats/use-chats";
 import { type DataState, useDataState } from "@/features/data/data";
 import { frameOf } from "@/features/files/media";
+import { stopOpening } from "@/features/files/use-files";
 import type { Times } from "@/i18n/time";
 import { messageFiles } from "@/platform/file-folder";
-import { createFiles, type Downloader } from "@shared/files";
+import { createFiles, type Downloader, type Files } from "@shared/files";
 import type { Message } from "@shared/messages";
 
 const device = jest.mocked(FileSystem.File) as unknown as {
@@ -20,12 +20,12 @@ const device = jest.mocked(FileSystem.File) as unknown as {
 
 jest.mock("expo-router", () => ({ Color: {}, router: { push: jest.fn() } }));
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn() }));
-jest.mock("@/features/chats/use-chats", () => ({ useOfflineSince: jest.fn(() => null) }));
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000002c4000001bc", "hex");
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 15))));
 
 let answers: Record<string, { status?: number; content?: Buffer | string; problem?: string }>;
+let files: Files;
 let asked: string[];
 let slow: Promise<unknown>;
 const download: Downloader = ({ url, to }) => {
@@ -42,8 +42,7 @@ beforeEach(() => {
     slow = Promise.resolve();
     device.shown = [];
     device.previews = true;
-    jest.mocked(useOfflineSince).mockReturnValue(null);
-    const files = createFiles({
+    files = createFiles({
         base: "https://api.example.test",
         token: async () => "token",
         download,
@@ -177,14 +176,11 @@ test("a picture that did not load says why, and a tap tries again", async () => 
 
 test("offline: it says so and loads by itself when the connection is back", async () => {
     answers["a.png"] = { problem: "network" };
-    jest.mocked(useOfflineSince).mockReturnValue(1);
-    const picture = media("image", "/media/a.png", "a.png");
-    const view = await render(row(picture));
+    await render(row(media("image", "/media/a.png", "a.png")));
     await settle();
     expect(screen.getByText("No connection. Tap to try again")).toBeOnTheScreen();
     answers["a.png"] = { status: 200, content: PNG };
-    jest.mocked(useOfflineSince).mockReturnValue(null);
-    await act(async () => view.rerender(row(picture)));
+    await act(async () => files.onConnected());
     await settle();
     expect(pictures()).toHaveLength(1);
 });
@@ -218,4 +214,27 @@ test("only the last file that was tapped opens", async () => {
     await fireEvent.press(second);
     await settle();
     expect(device.shown.map(({ title }) => title)).toEqual(["2.pdf"]);
+});
+
+test("one that is still loading does not open over the next screen", async () => {
+    answers["1.pdf"] = { status: 200, content: "%PDF-1.7" };
+    let arrive = () => {};
+    slow = new Promise<void>((done) => (arrive = done));
+    await render(row(media("file", "/media/1.pdf", "1.pdf")));
+    await fireEvent.press(screen.getByText("1.pdf"));
+    stopOpening();
+    arrive();
+    await settle();
+    expect(device.shown).toEqual([]);
+});
+
+test("a picture that the system deleted loads again by itself", async () => {
+    answers["a.png"] = { status: 200, content: PNG };
+    await render(row(media("image", "/media/a.png", "a.png")));
+    await settle();
+    messageFiles.clear();
+    await fireEvent(pictures()[0]!, "error");
+    await settle();
+    expect(pictures()).toHaveLength(1);
+    expect(asked).toHaveLength(2);
 });

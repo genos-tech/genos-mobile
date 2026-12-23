@@ -68,7 +68,9 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                         source={{ uri: file.uri }}
                         // Read at the size of this frame, not at its own.
                         resizeMode="cover"
-                        onError={() => setBroken(url)}
+                        onError={() => {
+                            if (!files?.lost(url)) setBroken(url);
+                        }}
                         style={{ width: "100%", height: "100%" }}
                     />
                 ) : (

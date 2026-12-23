@@ -46,6 +46,8 @@ export interface FileFolder {
     clear(): void;
     /** Removes the oldest until it holds no more than this. */
     trim(most: number): void;
+    /** Whether a finished file is still there: the system may have deleted it. */
+    has(uri: string): boolean;
     /** The first bytes of a file. */
     head(uri: string, length: number): Promise<Uint8Array>;
 }
@@ -106,6 +108,8 @@ interface Job {
     name: string;
     byItself: boolean;
     started: boolean;
+    /** The folder was emptied under it. */
+    again?: boolean;
     done: Promise<OpenedFile | null>;
     end: (file: OpenedFile | null) => void;
 }
@@ -124,6 +128,11 @@ export function createFiles(options: FilesOptions) {
 
     function set(url: string, state: FileState) {
         states.set(url, state);
+        listeners.forEach((listener) => listener());
+    }
+
+    function forget(which: (state: FileState) => boolean) {
+        for (const [url, state] of states) if (which(state)) states.set(url, NONE);
         listeners.forEach((listener) => listener());
     }
 
@@ -164,7 +173,7 @@ export function createFiles(options: FilesOptions) {
             folder.trim(MOST_KEPT);
         }
         const key = await keyOf(job.url);
-        if (stopped) return { status: "failed", problem: "failed" };
+        if (stopped || job.again) return { status: "failed", problem: "failed" };
         let uri = folder.find(key);
         if (!uri) {
             const part = folder.begin(key);
@@ -173,10 +182,8 @@ export function createFiles(options: FilesOptions) {
                 folder.remove(key);
                 return { status: "failed", problem };
             }
-            uri = folder.finish(
-                key,
-                fileKind(await folder.head(part, HEAD_BYTES), job.name).fileName
-            );
+            const head = await folder.head(part, HEAD_BYTES);
+            uri = folder.finish(key, fileKind(head, job.name, job.url.split("?")[0]!).fileName);
         }
         const kind = fileKind(await folder.head(uri, HEAD_BYTES), uri);
         return { status: "ready", file: { ...kind, uri } };
@@ -194,8 +201,12 @@ export function createFiles(options: FilesOptions) {
                     return { status: "failed", problem: "failed" };
                 })
                 .then((state) => {
-                    jobs.delete(job.url);
                     running -= 1;
+                    if (job.again && !stopped) {
+                        job.again = job.started = false;
+                        return next();
+                    }
+                    jobs.delete(job.url);
                     set(job.url, state);
                     job.end(state.status === "ready" ? state.file : null);
                     next();
@@ -223,7 +234,9 @@ export function createFiles(options: FilesOptions) {
             if (!source || stopped) return Promise.resolve(null);
             const { url, own } = source;
             const state = states.get(url);
-            if (state?.status === "ready") return Promise.resolve(state.file);
+            if (state?.status === "ready" && folder.has(state.file.uri)) {
+                return Promise.resolve(state.file);
+            }
             const current = jobs.get(url);
             if (current) {
                 if (!byItself && !current.started) current.byItself = false;
@@ -249,11 +262,25 @@ export function createFiles(options: FilesOptions) {
             job.end(null);
         },
 
-        /** What is kept can no longer be used, or may no longer be. It is fetched again if needed. */
+        /** Forgets one that the system deleted, so it is fetched again. False when it is there. */
+        lost(address: string): boolean {
+            const url = sourceOf(address, base)?.url;
+            const state = url ? states.get(url) : undefined;
+            if (!url || state?.status !== "ready" || folder.has(state.file.uri)) return false;
+            set(url, NONE);
+            return true;
+        },
+
+        /** There is a connection again: what failed without one can be loaded. */
+        onConnected: () =>
+            forget((state) => state.status === "failed" && state.problem === "offline"),
+
+        /** What is kept may no longer be. It is fetched again if needed. */
         clear() {
             folder.clear();
-            for (const [url, { status }] of states) if (status === "ready") states.set(url, NONE);
-            listeners.forEach((listener) => listener());
+            for (const job of jobs.values()) if (job.started) job.again = true;
+            transfers.forEach((transfer) => transfer.cancel());
+            forget((state) => state.status === "ready");
         },
 
         /** At sign-out. When it is done, nothing writes to the folder any more. */
