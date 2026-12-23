@@ -184,6 +184,7 @@ test("a sign-in this device cannot keep is not left open on the server", async (
     await expect(session.start(grant)).rejects.toThrow();
     expect(server.ended).toEqual(["r1"]);
     expect(session.state.status).not.toBe("signed-in");
+    expect(store.values.size).toBe(0);
 });
 
 test("the chosen team is kept, also after a restart", async () => {

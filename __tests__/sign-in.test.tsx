@@ -374,7 +374,7 @@ test("a sign-out that did not reach the server says so until it did", async () =
     mockServer.mockResolvedValue(refusal(404, {}));
     await act(async () => session.signOut());
     expect(screen).toHavePathname("/sign-in");
-    expect(screen.getByText(/could not be reached to end the session/)).toBeOnTheScreen();
+    expect(screen.getByText(/session on our server is still open/)).toBeOnTheScreen();
     expect([...keyStore.values.keys()]).toEqual([SESSION_KEYS.ending]);
 
     mockServer.mockResolvedValue(refusal(200, { ended: true }));

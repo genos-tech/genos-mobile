@@ -35,7 +35,7 @@ export const en = {
         opensBrowser: "Opens genosai.dev in the browser",
         ended: "Your session has ended. Sign in again.",
         unconfirmed:
-            "You are signed out and your data is gone from this phone. Genos could not be reached to end the session there too. The app keeps trying.",
+            "You are signed out, and your data is gone from this phone. The session on our server is still open, because Genos could not be reached. The app keeps trying to close it.",
         tryNow: "Try now",
         test: "Use a test session",
     },

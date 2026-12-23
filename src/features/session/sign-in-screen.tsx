@@ -23,9 +23,13 @@ import { TEST_SESSION_ENABLED } from "./test-session";
 
 type Way = "password" | "google" | "github" | "test";
 
-const google = <Image source={require("../../../assets/google.png")} />;
+const ICON = { width: 20, height: 20 };
+const google = <Image source={require("../../../assets/google.png")} style={ICON} />;
 const github = (
-    <Image source={require("../../../assets/github.png")} style={{ tintColor: colors.text }} />
+    <Image
+        source={require("../../../assets/github.png")}
+        style={[ICON, { tintColor: colors.text }]}
+    />
 );
 
 export function SignInScreen() {

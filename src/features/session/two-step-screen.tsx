@@ -38,7 +38,8 @@ export function TwoStepScreen() {
         setProblem(null);
         const refused = await signInWithCode(entered);
         setBusy(false);
-        if (!refused) return;
+        // Done, or the person went back while the answer was on its way.
+        if (!refused || !flow.get().pending) return;
         if (refused.problem === "expired") {
             flow.set({ refused });
             router.back();

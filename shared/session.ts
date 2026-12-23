@@ -160,8 +160,13 @@ export class Session {
             await this.serial(async () => {
                 // Nothing of an earlier account may be left under a new one.
                 if (!(await this.wipe())) throw new Error("the device could not be cleared");
-                await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
-                await this.store.set(SESSION_KEYS.renewalToken, tokens.renewalToken);
+                try {
+                    await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
+                    await this.store.set(SESSION_KEYS.renewalToken, tokens.renewalToken);
+                } catch (error) {
+                    await this.wipe();
+                    throw error;
+                }
             });
         } catch (error) {
             // A session this device cannot keep is not left open on the server.
