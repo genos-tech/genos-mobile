@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { ScrollView, TextInput } from "react-native";
 
 import { useMessages } from "@/i18n";
+import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, type } from "@/theme";
 
 /** PLACEHOLDER quick capture sheet. */
@@ -18,6 +19,7 @@ export default function Capture() {
                 />
             </Stack.Toolbar>
             <ScrollView
+                onLayout={() => markScreenOpened("capture")}
                 contentInsetAdjustmentBehavior="automatic"
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ padding: spacing.md }}

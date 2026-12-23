@@ -83,3 +83,9 @@ shoot sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot chats-light light chats -genosTestSession 1
 shoot chats-dark dark chats -genosTestSession 1
 shoot chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
+# Screens behind a button: the test build opens them itself.
+shoot capture-light light capture -genosTestSession 1 -genosTestPath /capture
+shoot capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
+    -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot ask-light light ask -genosTestSession 1 -genosTestPath /ask
+shoot account-dark dark account -genosTestSession 1 -genosTestPath /account
