@@ -220,6 +220,23 @@ test("a key store that cannot be read at sign-out is asked again, and nobody com
     expect(store.values.size).toBe(0);
 });
 
+test("a token that cannot be removed is noted once, and pushes out no other sign-out", async () => {
+    const { session, store, server } = setup();
+    server.endAnswers = false;
+    await session.start(grant);
+    await session.signOut();
+    await session.start({ ...grant, renewalToken: "r2" });
+    const remove = store.delete;
+    store.delete = async (key) => {
+        if (key === SESSION_KEYS.renewalToken) throw new Error("locked");
+        return remove.call(store, key);
+    };
+    await session.signOut();
+    for (let i = 0; i < 6; i++) await session.finishSignOut();
+    const stored = JSON.parse(store.values.get(SESSION_KEYS.ending)!) as { token: string }[];
+    expect(stored.map((e) => e.token)).toEqual(["r1", "r2"]);
+});
+
 test("the first answer to which team counts", async () => {
     const { session } = setup();
     await session.start({ ...grant, account: { ...account, teamId: null } });

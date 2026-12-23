@@ -313,11 +313,14 @@ export class Session {
             return false;
         }
         if (!token) return true;
+        // A token that could not be removed comes by here again. It is noted once.
+        const noted = (list: Ending[]) => list.some((e) => e.token === token);
         const ending = { token, since: this.now() };
-        const kept = await settled(async () =>
-            this.saveEndings([...(await this.endings()), ending])
-        );
-        if (!kept) this.unkept.push(ending);
+        const kept = await settled(async () => {
+            const stored = await this.endings();
+            if (!noted(stored)) await this.saveEndings([...stored, ending]);
+        });
+        if (!kept && !noted(this.unkept)) this.unkept.push(ending);
         return true;
     }
 
