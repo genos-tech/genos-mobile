@@ -5,10 +5,11 @@ import FoundationNetworking
 
 /// Moves one file between the device and a server, in small pieces, so its size does not matter
 /// for memory. The session goes to the address it was given for and to no other: a redirect is an
-/// answer here, not something to follow. Nothing is written to a cache and there are no cookies.
+/// answer here, not something to follow. Nothing is written to a cache or to the system's folder for
+/// unfinished downloads, where a sign-out would not find it, and there are no cookies.
 ///
 /// Only Foundation is used, so `scripts/test-transfer.sh` can try it on Linux.
-final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum Problem: String {
         case cancelled, network, tooLarge = "too-large", disk
     }
@@ -24,6 +25,8 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     private let onEnd: (Answer) -> Void
     private var session: URLSession?
     private var answer = Answer()
+    private var file: FileHandle?
+    private var received: Int64 = 0
     private var lastProgress = Date.distantPast
 
     static func configuration() -> URLSessionConfiguration {
@@ -53,7 +56,7 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         self.onEnd = onEnd
         super.init()
         let session = open()
-        session.downloadTask(with: request).resume()
+        session.dataTask(with: request).resume()
         // Lets go of this object once the task has ended.
         session.finishTasksAndInvalidate()
     }
@@ -89,44 +92,57 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
 
     func urlSession(
         _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
-        if max(totalBytesWritten, totalBytesExpectedToWrite) > most {
+        answer.status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(answer.status) else { return completionHandler(.cancel) }
+        if response.expectedContentLength > most {
             answer.problem = .tooLarge
-            downloadTask.cancel()
-        } else {
-            report(totalBytesWritten, of: totalBytesExpectedToWrite)
+            return completionHandler(.cancel)
+        }
+        do {
+            try Data().write(to: destination)
+            file = try FileHandle(forWritingTo: destination)
+            completionHandler(.allow)
+        } catch {
+            answer.problem = .disk
+            completionHandler(.cancel)
         }
     }
 
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {
-        // The system deletes the file at `location` as soon as this returns.
-        guard let status = (downloadTask.response as? HTTPURLResponse)?.statusCode,
-            (200...299).contains(status), answer.problem == nil
-        else { return }
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard answer.problem == nil, let file else { return }
+        received += Int64(data.count)
         do {
-            try? FileManager.default.removeItem(at: destination)
-            try FileManager.default.moveItem(at: location, to: destination)
+            if received > most {
+                answer.problem = .tooLarge
+            } else {
+                try file.write(contentsOf: data)
+            }
         } catch {
             answer.problem = .disk
         }
+        guard answer.problem == nil else { return dataTask.cancel() }
+        report(received, of: dataTask.response?.expectedContentLength ?? 0)
     }
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?
     ) {
-        answer.status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
-        if let error, answer.problem == nil {
+        // An answer other than a file was cut off here, which is no problem of the connection.
+        let refused = answer.status != 0 && !(200...299).contains(answer.status)
+        if let error, answer.problem == nil, !refused {
             let code = (error as? URLError)?.code
             answer.problem = code == .cancelled ? .cancelled : .network
         }
+        do {
+            try file?.close()
+        } catch {
+            answer.problem = answer.problem ?? .disk
+        }
+        if answer.problem != nil { try? FileManager.default.removeItem(at: destination) }
         onEnd(answer)
     }
 }

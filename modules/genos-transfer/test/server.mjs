@@ -37,6 +37,10 @@ const other = createServer((_, answer) => {
                 return setTimeout(() => request.socket.destroy(), 50);
             }
             if (request.url === "/slow") return;
+            if (request.url === "/slow-end") {
+                answer.writeHead(200, { "Content-Length": "1000" });
+                return answer.write("half");
+            }
             answer.writeHead(404);
             answer.end("not here");
         });

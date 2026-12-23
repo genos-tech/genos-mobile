@@ -56,6 +56,10 @@ for status in [301, 302, 303, 307, 308] {
     check("a \(status) is an answer, not a way", answer.status == status && size(file) == nil, answer)
 }
 do {
+    let (answer, file, _) = download("/slow-end", cancelAfter: 0.3)
+    check("cancelled half way leaves nothing", answer.problem == .cancelled && size(file) == nil, answer)
+}
+do {
     let (answer, file, _) = download("/file", most: 100_000)
     check("a large file is refused", answer.problem == .tooLarge && size(file) == nil, answer)
 }
@@ -91,5 +95,8 @@ check("the other server heard nothing", report.other == 0, report.other)
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
 check("no cookie was sent", report.own.allSatisfy { $0.cookie == nil }, report)
 check("nothing came from a cache", report.own.filter { $0.url == "/file" }.count == 3, report)
+let left = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())
+    .filter { $0.hasPrefix("CFNetworkDownload") || $0.hasPrefix("URLSession") }
+check("nothing is left in the system's folder", left.isEmpty, left)
 try FileManager.default.removeItem(at: folder)
 exit(failed == 0 ? 0 : 1)
