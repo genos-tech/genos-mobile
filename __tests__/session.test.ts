@@ -187,6 +187,66 @@ test("a sign-in this device cannot keep is not left open on the server", async (
     expect(store.values.size).toBe(0);
 });
 
+test("offline, with a key store that keeps no note: the person is told and it is tried again", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    store.failingWrites.add(SESSION_KEYS.ending);
+    server.endAnswers = false;
+    await session.signOut();
+    expect(session.signOutUnconfirmed).toBe(true);
+    expect(storedToken(store)).toBeUndefined();
+    server.endAnswers = true;
+    await session.finishSignOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(session.signOutUnconfirmed).toBe(false);
+});
+
+test("a key store that cannot be read at sign-out is asked again, and nobody comes back", async () => {
+    const { session, store, server } = setup();
+    await session.start(grant);
+    const read = store.get;
+    store.get = async () => {
+        throw new Error("locked");
+    };
+    await session.signOut();
+    expect(session.signOutUnconfirmed).toBe(true);
+    expect(store.values.has(SESSION_KEYS.account)).toBe(false);
+    store.get = read;
+    const again = new Session(store, server);
+    await again.restore();
+    expect(again.state.status).toBe("signed-out");
+    await again.finishSignOut();
+    expect(server.ended).toEqual(["r1"]);
+    expect(store.values.size).toBe(0);
+});
+
+test("the first answer to which team counts", async () => {
+    const { session } = setup();
+    await session.start({ ...grant, account: { ...account, teamId: null } });
+    const seen: unknown[] = [];
+    session.subscribe(() => {
+        if (session.state.status === "signed-in") seen.push(session.state.account.teamId);
+    });
+    await Promise.all([session.confirm("t1"), session.confirm("t2")]);
+    expect(seen).toEqual(["t1"]);
+});
+
+test("an account not yet accepted is still to be accepted after a restart", async () => {
+    const { session, store, server } = setup();
+    await session.start({ ...grant, account: { ...account, toConfirm: true } });
+    const again = new Session(store, server);
+    await again.restore();
+    expect(again.state).toEqual({
+        status: "signed-in",
+        account: { ...account, toConfirm: true },
+    });
+    await again.confirm();
+    expect(again.state).toEqual({ status: "signed-in", account });
+    const after = new Session(store, server);
+    await after.restore();
+    expect(after.state).toEqual({ status: "signed-in", account });
+});
+
 test("the chosen team is kept, also after a restart", async () => {
     const { session, store, server } = setup();
     await session.start({ ...grant, account: { ...account, teamId: null } });
@@ -196,7 +256,7 @@ test("the chosen team is kept, also after a restart", async () => {
         status: "signed-in",
         account: { ...account, teamId: null },
     });
-    await session.chooseTeam("t9");
+    await session.confirm("t9");
     expect(session.state).toEqual({ status: "signed-in", account: { ...account, teamId: "t9" } });
     const after = new Session(store, server);
     await after.restore();
@@ -206,7 +266,7 @@ test("the chosen team is kept, also after a restart", async () => {
 test("a team chosen while signing out changes nothing", async () => {
     const { session, store } = setup();
     await session.start({ ...grant, account: { ...account, teamId: null } });
-    const choosing = session.chooseTeam("t9");
+    const choosing = session.confirm("t9");
     await session.signOut();
     await choosing;
     expect(session.state.status).toBe("signed-out");
@@ -259,6 +319,7 @@ test("a clearing that failed is finished at the next start", async () => {
     again.addWiper(wiper);
     await again.restore();
     expect(again.state.status).toBe("signed-out");
+    await again.finishSignOut();
     expect(store.values.size).toBe(0);
     expect(wiper).toHaveBeenCalled();
 });

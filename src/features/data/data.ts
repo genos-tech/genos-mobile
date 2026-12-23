@@ -13,7 +13,7 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { LiveConnection } from "@shared/live";
-import type { TeamAccount } from "@shared/session";
+import type { OpenAccount } from "@shared/session";
 import { createSync } from "@shared/sync";
 
 export interface Data {
@@ -26,7 +26,7 @@ type Running = Data & { stop: () => void };
 
 let running: Promise<Running | null> | null = null;
 
-async function start(account: TeamAccount): Promise<Running> {
+async function start(account: OpenAccount): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
@@ -64,7 +64,7 @@ async function start(account: TeamAccount): Promise<Running> {
     return { store, sync, stop };
 }
 
-export function startData(account: TeamAccount): Promise<Data | null> {
+export function startData(account: OpenAccount): Promise<Data | null> {
     running ??= start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
         running = null;

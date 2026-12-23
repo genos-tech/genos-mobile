@@ -89,6 +89,10 @@ export async function startSession(): Promise<void> {
     // CI opens a screen with launch arguments: it has no way to tap.
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && TEST_SESSION_ENABLED) {
         flow.set(testFlow(Settings.get("genosTestPath")));
-        if (Settings.get("genosTestSession")) await session.start(testGrant());
+        if (Settings.get("genosTestSession")) {
+            const { account, ...tokens } = testGrant();
+            const toConfirm = Settings.get("genosTestPath") === "/welcome" || undefined;
+            await session.start({ ...tokens, account: { ...account, toConfirm } });
+        }
     }
 }

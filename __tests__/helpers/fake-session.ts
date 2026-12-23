@@ -5,7 +5,7 @@ import {
     Session,
     SESSION_KEYS,
     type SessionServer,
-    type TeamAccount,
+    type OpenAccount,
 } from "@shared/session";
 
 export class MemoryStore implements SecretStore {
@@ -60,7 +60,7 @@ export class FakeServer implements SessionServer {
     };
 }
 
-export const account: TeamAccount = {
+export const account: OpenAccount = {
     userId: "u1",
     teamId: "t1",
     name: "Sample",

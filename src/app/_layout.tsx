@@ -6,11 +6,10 @@ import { useColorScheme } from "react-native";
 import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
-import { useFlow } from "@/features/session/flow";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { navigationTheme } from "@/theme/navigation";
-import { isTeamAccount } from "@shared/session";
+import { isOpen } from "@shared/session";
 
 export { ErrorScreen as ErrorBoundary };
 
@@ -26,10 +25,9 @@ export default function RootLayout() {
     const session = useSessionState();
     const [failure, setFailure] = useState<Error | null>(null);
     const restoring = session.status === "restoring";
-    const { showAccount } = useFlow();
     const account = session.status === "signed-in" ? session.account : null;
     /** The app itself opens, and loads anything, only once it is clear for whom. */
-    const open = account && isTeamAccount(account) && !showAccount ? account : null;
+    const open = account && isOpen(account) ? account : null;
 
     useTestPath(open !== null);
     useEffect(() => {

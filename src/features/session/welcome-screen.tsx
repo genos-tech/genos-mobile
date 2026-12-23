@@ -14,7 +14,6 @@ import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import { myTeams, type Team } from "@shared/teams";
 
-import { flow } from "./flow";
 import { api, session, useSessionState } from "./session";
 
 /**
@@ -26,6 +25,7 @@ export function WelcomeScreen() {
     const state = useSessionState();
     const account = state.status === "signed-in" ? state.account : null;
     const needsTeam = account?.teamId === null;
+    const toConfirm = account?.toConfirm === true;
     const [teams, setTeams] = useState<Team[] | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     /** Goes up to ask again. */
@@ -33,10 +33,9 @@ export function WelcomeScreen() {
     const [leaving, setLeaving] = useState(false);
 
     const open = useCallback(
-        async (teamId: string | null) => {
+        async (teamId?: string) => {
             try {
-                if (teamId) await session.chooseTeam(teamId);
-                flow.set({ showAccount: false });
+                await session.confirm(teamId);
             } catch (error) {
                 log.error("session.team_not_saved", { name: (error as Error).name });
                 setProblem(t.signInProblem.device);
@@ -53,7 +52,7 @@ export function WelcomeScreen() {
                 if (!current) return;
                 setTeams(found);
                 // Nothing to choose, and nothing to look at first.
-                if (found.length === 1 && !flow.get().showAccount) void open(found[0]!.id);
+                if (found.length === 1 && !toConfirm) void open(found[0]!.id);
             },
             (error: unknown) => {
                 if (!current) return;
@@ -64,7 +63,7 @@ export function WelcomeScreen() {
         return () => {
             current = false;
         };
-    }, [needsTeam, attempt, open, t]);
+    }, [needsTeam, toConfirm, attempt, open, t]);
 
     if (!account) return null;
 
@@ -99,7 +98,7 @@ export function WelcomeScreen() {
                 <Button
                     variant="primary"
                     title={t.welcome.open}
-                    onPress={() => void open(only?.id ?? null)}
+                    onPress={() => void open(only?.id)}
                 />
             ) : null}
             {needsTeam && teams?.length === 0 ? (

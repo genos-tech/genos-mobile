@@ -9,19 +9,20 @@ import { appSession, session } from "./session";
 import { testGrant } from "./test-session";
 
 /** Null when the person is signed in or goes on to the second step. */
-async function finish(answer: SignInAnswer, showAccount = false): Promise<Refused | null> {
+async function finish(answer: SignInAnswer, toConfirm = false): Promise<Refused | null> {
     if (answer.kind === "refused") return answer;
     if (answer.kind === "code-needed") {
         flow.set({ pending: answer.pending, refused: null });
         return null;
     }
-    // Set first: the app opens as soon as the session starts.
-    flow.set({ showAccount });
+    const { account, ...tokens } = answer.grant;
     try {
-        await session.start(answer.grant);
+        await session.start({
+            ...tokens,
+            account: toConfirm ? { ...account, toConfirm } : account,
+        });
     } catch (error) {
         log.error("session.start_failed", { name: (error as Error).name });
-        flow.set({ showAccount: false });
         return refused("device");
     }
     flow.set({ pending: null, refused: null });
@@ -40,7 +41,11 @@ export async function signInWithPassword(
 export async function signInWithCode(code: string): Promise<Refused | null> {
     const { pending } = flow.get();
     if (!appSession || !pending) return refused("expired");
-    return finish(await appSession.secondStep(pending, code));
+    const answer = await appSession.secondStep(pending, code);
+    if (flow.get().pending === pending) return finish(answer);
+    // The person went back meanwhile, so this sign-in is not wanted any more.
+    if (answer.kind === "signed-in") await appSession.end(answer.grant.renewalToken);
+    return null;
 }
 
 export async function signInWithBrowser(provider: Provider): Promise<Refused | null> {

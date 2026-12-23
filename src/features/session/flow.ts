@@ -8,11 +8,9 @@ export interface SignInFlow {
     pending: string | null;
     /** What the sign-in form has to say. */
     refused: Refused | null;
-    /** After a browser sign-in: the person has not yet seen which account it was. */
-    showAccount: boolean;
 }
 
-const START: SignInFlow = { pending: null, refused: null, showAccount: false };
+const START: SignInFlow = { pending: null, refused: null };
 
 let current = START;
 const listeners = new Set<() => void>();

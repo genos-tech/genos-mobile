@@ -35,7 +35,6 @@ export const testGrant = (): Grant => ({
 export function testFlow(path: unknown): Partial<SignInFlow> {
     if (path === "/two-step") return { pending: "test" };
     if (path === "/sign-in-error") return { refused: refused("credentials") };
-    if (path === "/welcome") return { showAccount: true };
     return {};
 }
 

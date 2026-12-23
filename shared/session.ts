@@ -26,12 +26,15 @@ export interface Account {
     teamId: string | null;
     name: string;
     email: string;
+    /** Signed in, but the person has not yet seen and accepted which account it is. */
+    toConfirm?: true;
 }
 
-/** An account the app can open: its team is known. */
-export type TeamAccount = Account & { teamId: string };
+/** An account the app can open: accepted, and its team is known. */
+export type OpenAccount = Account & { teamId: string; toConfirm?: undefined };
 
-export const isTeamAccount = (account: Account): account is TeamAccount => account.teamId !== null;
+export const isOpen = (account: Account): account is OpenAccount =>
+    account.teamId !== null && !account.toConfirm;
 
 export interface Tokens {
     accessToken: string;
@@ -99,6 +102,10 @@ export class Session {
     private listeners = new Set<() => void>();
     private wipers = new Set<Wiper>();
     private unconfirmed = false;
+    /** Sign-outs to tell the server about that the key store would not keep. */
+    private unkept: Ending[] = [];
+    /** The key store did not say which session was signed out of. It is asked again. */
+    private unread = false;
     private finishing: Promise<void> = Promise.resolve();
 
     constructor(
@@ -133,7 +140,7 @@ export class Session {
         const account = await this.serial(async () => {
             if (await this.store.get(SESSION_KEYS.wipePending)) {
                 // Whatever is left was meant to be gone, also if it still cannot be removed.
-                await this.wipe();
+                await this.clear();
                 return null;
             }
             const [token, stored] = await Promise.all([
@@ -159,7 +166,7 @@ export class Session {
         try {
             await this.serial(async () => {
                 // Nothing of an earlier account may be left under a new one.
-                if (!(await this.wipe())) throw new Error("the device could not be cleared");
+                if (!(await this.clear())) throw new Error("the device could not be cleared");
                 try {
                     await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
                     await this.store.set(SESSION_KEYS.renewalToken, tokens.renewalToken);
@@ -178,16 +185,23 @@ export class Session {
         this.setState({ status: "signed-in", account });
     }
 
-    /** The person chose the team this device is used for. */
-    async chooseTeam(teamId: string): Promise<void> {
-        const { generation, state_: state } = this;
-        if (state.status !== "signed-in") return;
-        const account = { ...state.account, teamId };
+    /**
+     * The person said that this is the account to use, and with which team when that was not
+     * known. The first answer counts: the app opens with it at once.
+     */
+    async confirm(chosenTeam?: string): Promise<void> {
+        const { generation } = this;
         await this.serial(async () => {
+            const state = this.state_;
+            if (generation !== this.generation || state.status !== "signed-in") return;
+            const { toConfirm: _, ...account } = state.account;
+            const teamId = account.teamId ?? chosenTeam ?? null;
+            if (teamId === null || isOpen(state.account)) return;
+            const confirmed = { ...account, teamId };
+            await this.store.set(SESSION_KEYS.account, JSON.stringify(confirmed));
             if (generation !== this.generation) return;
-            await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
+            this.setState({ status: "signed-in", account: confirmed });
         });
-        if (generation === this.generation) this.setState({ status: "signed-in", account });
     }
 
     /**
@@ -219,9 +233,7 @@ export class Session {
 
     /** Sign-out that the person asked for. The device is clean before the server is asked. */
     async signOut(): Promise<void> {
-        const unsaved = await this.close(false, true);
-        // The key store would not keep it, so this is the only try there can be.
-        if (unsaved) await this.server.end(unsaved).catch(() => {});
+        await this.close(false, true);
         await this.finishSignOut();
     }
 
@@ -240,29 +252,32 @@ export class Session {
         this.finishing = this.finishing
             .then(() => this.finish())
             // The key store can refuse to answer. The next call tries again.
-            .catch(() => {});
+            .catch(() => {
+                if (this.unread || this.unkept.length) this.setUnconfirmed(true);
+            });
         return this.finishing;
     }
 
     private async finish(): Promise<void> {
         const endings = await this.serial(async () => {
             const signedOut = this.state_.status === "signed-out";
-            if (signedOut && (await this.store.get(SESSION_KEYS.wipePending))) await this.wipe();
+            if (signedOut && (await this.store.get(SESSION_KEYS.wipePending))) await this.clear();
             const stored = await this.endings();
             const current = stored.filter((e) => this.now() - e.since < LONGEST_ENDING_MS);
             if (current.length < stored.length) await this.saveEndings(current);
-            return current;
+            return [...current, ...this.unkept];
         });
-        if (!endings.length) this.setUnconfirmed(false);
         for (const { token } of endings) {
             const answer = await this.server.end(token).catch(() => "unavailable" as const);
             if (answer !== "ended") return this.setUnconfirmed(true);
+            this.unkept = this.unkept.filter((e) => e.token !== token);
             await this.serial(async () => {
-                const rest = (await this.endings()).filter((e) => e.token !== token);
-                await this.saveEndings(rest);
-                this.setUnconfirmed(rest.length > 0);
+                const stored = await this.endings();
+                const rest = stored.filter((e) => e.token !== token);
+                if (rest.length < stored.length) await this.saveEndings(rest);
             });
         }
+        this.setUnconfirmed(this.unread);
     }
 
     private async endings(): Promise<Ending[]> {
@@ -275,27 +290,35 @@ export class Session {
             : this.store.delete(SESSION_KEYS.ending);
     }
 
-    /** Answers the token the server must still be told about, when it could not be noted. */
-    private async close(ended: boolean, tellServer: boolean): Promise<string | null> {
+    private async close(ended: boolean, tellServer: boolean): Promise<void> {
         this.generation += 1;
         this.access = null;
         this.renewing = null;
         this.setState({ status: "signed-out", ended });
-        return this.serial(async () => {
-            let token: string | null = null;
-            if (tellServer) {
-                // No failure here may stop the clearing.
-                await settled(async () => {
-                    token = await this.store.get(SESSION_KEYS.renewalToken);
-                    if (!token) return;
-                    const endings = await this.endings();
-                    await this.saveEndings([...endings, { token, since: this.now() }]);
-                    token = null;
-                });
-            }
-            await this.wipe();
-            return token;
-        });
+        await this.serial(() => (tellServer ? this.clear() : this.wipe()));
+    }
+
+    /** Clears the device, and first notes the session on it as one the server has to end. */
+    private async clear(): Promise<boolean> {
+        this.unread = !(await this.noteEnding());
+        return this.wipe({ keepToken: this.unread });
+    }
+
+    /** False when the key store would not say which session it is. */
+    private async noteEnding(): Promise<boolean> {
+        let token: string | null;
+        try {
+            token = await this.store.get(SESSION_KEYS.renewalToken);
+        } catch {
+            return false;
+        }
+        if (!token) return true;
+        const ending = { token, since: this.now() };
+        const kept = await settled(async () =>
+            this.saveEndings([...(await this.endings()), ending])
+        );
+        if (!kept) this.unkept.push(ending);
+        return true;
     }
 
     private async renew(): Promise<string | null> {
@@ -338,13 +361,16 @@ export class Session {
 
     /**
      * Removes everything a session left, as far as it can, and says whether all of it went.
-     * Call only inside `serial`.
+     * Call only inside `serial`. `keepToken` leaves the renewal token for the next try to read. The
+     * mark keeps it from being used, so without the mark it goes too.
      */
-    private async wipe(): Promise<boolean> {
+    private async wipe({ keepToken = false } = {}): Promise<boolean> {
         // The mark makes the next start finish the job. Failing to set it must not stop it.
         const marked = await settled(() => this.store.set(SESSION_KEYS.wipePending, "1"));
         const results = await Promise.all([
-            settled(() => this.store.delete(SESSION_KEYS.renewalToken)),
+            keepToken && marked
+                ? false
+                : settled(() => this.store.delete(SESSION_KEYS.renewalToken)),
             settled(() => this.store.delete(SESSION_KEYS.account)),
             ...[...this.wipers].map(settled),
         ]);
@@ -386,7 +412,13 @@ function parseAccount(stored: string | null): Account | null {
         (typeof value.teamId === "string" || value.teamId === null) &&
         typeof value.name === "string" &&
         typeof value.email === "string"
-        ? { userId: value.userId, teamId: value.teamId, name: value.name, email: value.email }
+        ? {
+              userId: value.userId,
+              teamId: value.teamId,
+              name: value.name,
+              email: value.email,
+              ...(value.toConfirm ? { toConfirm: true } : {}),
+          }
         : null;
 }
 

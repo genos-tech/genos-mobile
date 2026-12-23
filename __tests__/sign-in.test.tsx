@@ -1,4 +1,5 @@
 /** Signing in on the app's own screens, with a scripted server behind the app's own code. */
+import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { Linking, Settings } from "react-native";
 
@@ -211,6 +212,19 @@ describe("the second step", () => {
         await press("Verify");
         await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
         expect(requests("app/session/mfa/")[0]![1]).toMatchObject({ code: "abcdefghijkl" });
+    });
+
+    test("going back while the code is checked signs nobody in", async () => {
+        await reach();
+        let answer!: (value: Answer) => void;
+        mockServer.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        await fireEvent.changeText(screen.getByLabelText("Authentication code"), "123456");
+        await act(async () => router.back());
+        mockServer.mockResolvedValue({ status: 200, body: { ended: true } });
+        await act(async () => answer(signedIn()));
+        expect(session.state.status).toBe("signed-out");
+        expect(screen).toHavePathname("/sign-in");
+        expect(requests("app/session/end/")).toHaveLength(1);
     });
 
     test("when the password step is too old, it starts over and says why", async () => {
