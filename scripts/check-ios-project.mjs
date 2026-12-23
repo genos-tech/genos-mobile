@@ -1,4 +1,5 @@
 // Checks the Xcode project that `expo prebuild` generated for a RELEASE (APP_VARIANT=production).
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 
 const app = readdirSync("ios").find((name) => existsSync(`ios/${name}/Info.plist`));
@@ -13,6 +14,13 @@ if (value("NSAllowsLocalNetworking") !== "false") problems.push("local networkin
 if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app"?;/.test(project)) {
     problems.push("the release bundle identifier must be dev.genosai.app");
 }
+// Without it the app builds, and no picture ever loads.
+const linked = JSON.parse(
+    execFileSync("npx", ["expo-modules-autolinking", "resolve", "-p", "apple", "--json"], {
+        encoding: "utf8",
+    })
+).modules.flatMap(({ pods }) => pods.map(({ podName }) => podName));
+if (!linked.includes("GenosTransfer")) problems.push("the file transfer must be linked");
 if (problems.length) {
     console.error(`Release project check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);

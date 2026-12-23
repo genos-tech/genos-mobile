@@ -4,11 +4,13 @@ import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { canOpen, useFiles, useOpenFile } from "@/features/files/use-files";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { shownName } from "@shared/file-kind";
 import { format } from "@shared/format";
 import type { Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
@@ -141,9 +143,11 @@ function Content(props: RowProps) {
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
     const { name, mine } = senderOf(item, me);
-    const shownName = name || t.chat.someone;
+    const sender = name || t.chat.someone;
     const task = taskOf(item);
 
+    const files = useFiles();
+    const openFile = useOpenFile();
     const { blocks, text, opens } = useMemo(() => {
         const read = task
             ? []
@@ -158,12 +162,19 @@ function Content(props: RowProps) {
         return {
             blocks: read,
             text: plainText(read, t.chats.row.media),
-            opens: runs.flatMap((run) => {
-                const open = targetOf(run);
-                return open ? [{ name: run.text, open }] : [];
-            }),
+            opens: [
+                ...runs.flatMap((run) => {
+                    const open = targetOf(run);
+                    return open ? [{ name: run.text, open }] : [];
+                }),
+                ...read.flatMap((block) => {
+                    if (block.kind !== "media" || !canOpen(block.url, files)) return [];
+                    const label = shownName(block.name) || t.chats.row.media[block.media];
+                    return [{ name: label, open: () => void openFile(block.url, block.name) }];
+                }),
+            ],
         };
-    }, [item, task, t]);
+    }, [item, task, t, files, openFile]);
 
     const message = unsent ? null : (item as Message);
     const groups = message && !bare ? groupReactions(message, me.userId) : [];
@@ -184,7 +195,7 @@ function Content(props: RowProps) {
     const edited = !unsent && !!(item as Message).editedAt;
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
     const spoken = [
-        [shownName, time, edited && t.chat.edited].filter(Boolean).join(", "),
+        [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
         task ? [task.title, task.detail].join(", ") : text,
         failed ? t.chat.notSent : waiting,
         groups
@@ -234,7 +245,7 @@ function Content(props: RowProps) {
                 backgroundColor: pressed && message ? colors.fill : undefined,
             })}
         >
-            <Avatar name={shownName} size={AVATAR} />
+            <Avatar name={sender} size={AVATAR} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{
@@ -253,7 +264,7 @@ function Content(props: RowProps) {
                             color: mine ? colors.accentText : colors.text,
                         }}
                     >
-                        {shownName}
+                        {sender}
                     </ThemedText>
                     <ThemedText
                         variant="footnote"

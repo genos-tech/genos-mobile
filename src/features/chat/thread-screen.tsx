@@ -221,6 +221,8 @@ export function ThreadScreen({
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}
+                        // Four screens each way: pictures further off give their memory back.
+                        windowSize={9}
                         onViewableItemsChanged={onViewable}
                         viewabilityConfig={VIEWABILITY}
                         onLayout={(event) => {

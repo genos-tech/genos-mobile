@@ -183,6 +183,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             keyExtractor={keyOf}
                             renderItem={renderItem}
                             initialNumToRender={15}
+                            // Four screens each way: pictures further off give their memory back.
+                            windowSize={9}
                             onEndReached={() => void room?.loadOlder()}
                             onEndReachedThreshold={1.5}
                             onViewableItemsChanged={onViewable}

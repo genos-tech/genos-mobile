@@ -131,6 +131,14 @@ export const en = {
         notSaved: { title: "Not saved", body: "Your text is still here. Try again." },
         mention: "Mention {name}",
     },
+    file: {
+        loading: "Loading, {percent}%",
+        offline: "No connection. Tap to try again",
+        gone: "No longer available",
+        tooLarge: "Large file. Tap to load it",
+        failed: "Couldn’t load it. Tap to try again",
+        notOpened: { title: "Couldn’t open the file", body: "Try again in a moment." },
+    },
     ask: {
         open: "Ask Genos",
     },

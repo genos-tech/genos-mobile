@@ -1,0 +1,268 @@
+/**
+ * Pictures and files of messages on this device: each is fetched once, kept in one folder, and
+ * known by its address. The session goes only to our own server's files.
+ */
+import { type FileKind, fileKind, HEAD_BYTES } from "./file-kind";
+
+export type FileProblem = "offline" | "gone" | "too-large" | "failed";
+
+export interface OpenedFile extends FileKind {
+    /** Where it is on this device. */
+    uri: string;
+}
+
+export type FileState =
+    | { status: "none" }
+    /** `done` is from 0 to 1, or null while that is not known. */
+    | { status: "loading"; done: number | null }
+    | { status: "ready"; file: OpenedFile }
+    | { status: "failed"; problem: FileProblem };
+
+export interface Download {
+    /** Status 0 when there was no answer. */
+    answer: Promise<{ status: number; problem: string }>;
+    cancel(): void;
+}
+
+/** The platform's way of saving an address to a file. It must refuse to follow a redirect. */
+export type Downloader = (options: {
+    url: string;
+    headers: Record<string, string>;
+    to: string;
+    /** Bytes. Anything larger ends as "too-large". */
+    most: number;
+    onProgress: (done: number) => void;
+}) => Download;
+
+/** One folder of the app, with one place for each key. */
+export interface FileFolder {
+    /** Its finished file, if there is one. */
+    find(key: string): string | null;
+    /** Makes the place and says where to save what is still on its way. */
+    begin(key: string): string;
+    /** Gives what was saved its name. */
+    finish(key: string, fileName: string): string;
+    remove(key: string): void;
+    clear(): void;
+    /** Removes the oldest until it holds no more than this. */
+    trim(most: number): void;
+    /** The first bytes of a file. */
+    head(uri: string, length: number): Promise<Uint8Array>;
+}
+
+const MB = 1024 * 1024;
+/** A picture larger than this is loaded only when the person asks for it. */
+const MOST_BY_ITSELF = 25 * MB;
+/** Above what the server takes from anybody. */
+const MOST = 100 * MB;
+const MOST_KEPT = 200 * MB;
+const AT_ONCE = 3;
+
+const NONE: FileState = { status: "none" };
+
+/**
+ * Where a file in a message really is, or null when it is not one that the app fetches. Ours are
+ * under /media/ of the server this build talks to; its address may be written with http or with no
+ * server at all. GIFs come from the service the web's GIF search uses, without the session.
+ */
+export function sourceOf(
+    address: string,
+    base: string | null
+): { url: string; own: boolean } | null {
+    const plain = address.trim().split("#")[0]!;
+    if (!plain || /[\u0000-\u0020\u007f\\]/.test(plain)) return null;
+    const [, scheme, host = "", path = ""] =
+        /^(?:(https?):\/\/([^/?#@]+))?(\/?[^?]*)/i.exec(plain) ?? [];
+    if (scheme && /^https:/i.test(plain) && /^([a-z0-9-]+\.)*giphy\.com$/i.test(host)) {
+        return { url: plain, own: false };
+    }
+    const server = /^(https?:\/\/([^/]+))/.exec(base ?? "");
+    if (!server || (scheme && host.toLowerCase() !== server[2]!.toLowerCase())) return null;
+    // A bare storage path, as some answers have it.
+    const file = scheme || path.startsWith("/") ? path : `/media/${path}`;
+    let read: string;
+    try {
+        read = decodeURIComponent(file);
+    } catch {
+        return null;
+    }
+    if (!read.startsWith("/media/") || /(^|\/)\.{1,2}(\/|$)|\/\/|[\\?#]|:/.test(read)) return null;
+    return { url: server[1]! + file, own: true };
+}
+
+export interface FilesOptions {
+    base: string | null;
+    token: (options?: { refused?: string }) => Promise<string | null>;
+    download: Downloader;
+    folder: FileFolder;
+    /** A name for an address that says nothing about it and fits a folder. */
+    keyOf: (url: string) => Promise<string>;
+    onError?: (error: unknown) => void;
+}
+
+interface Job {
+    url: string;
+    own: boolean;
+    name: string;
+    byItself: boolean;
+    started: boolean;
+    done: Promise<OpenedFile | null>;
+    end: (file: OpenedFile | null) => void;
+}
+
+export type Files = ReturnType<typeof createFiles>;
+
+export function createFiles(options: FilesOptions) {
+    const { base, token, download, folder, keyOf, onError = () => {} } = options;
+    const states = new Map<string, FileState>();
+    const jobs = new Map<string, Job>();
+    let running = 0;
+    const transfers = new Set<Download>();
+    const listeners = new Set<() => void>();
+    let trimmed = false;
+    let stopped = false;
+
+    function set(url: string, state: FileState) {
+        states.set(url, state);
+        listeners.forEach((listener) => listener());
+    }
+
+    async function fetchInto(job: Job, to: string): Promise<FileProblem | null> {
+        let access = job.own ? await token() : null;
+        for (let attempt = 0; ; attempt += 1) {
+            if (job.own && !access) return "offline";
+            // A sign-out while the token was fetched.
+            if (stopped) return "failed";
+            const transfer = download({
+                url: job.url,
+                headers: access ? { Authorization: `Bearer ${access}` } : {},
+                to,
+                most: job.byItself ? MOST_BY_ITSELF : MOST,
+                onProgress: (done) => {
+                    if (jobs.get(job.url) === job) set(job.url, { status: "loading", done });
+                },
+            });
+            transfers.add(transfer);
+            const { status, problem } = await transfer.answer.finally(() =>
+                transfers.delete(transfer)
+            );
+            if (problem === "too-large") return "too-large";
+            if (problem === "network") return "offline";
+            if (problem) return "failed";
+            if (status === 401 && access && attempt === 0) {
+                access = await token({ refused: access });
+                continue;
+            }
+            if (status >= 200 && status < 300) return null;
+            return status === 403 || status === 404 || status === 410 ? "gone" : "failed";
+        }
+    }
+
+    async function run(job: Job): Promise<FileState> {
+        if (!trimmed) {
+            trimmed = true;
+            folder.trim(MOST_KEPT);
+        }
+        const key = await keyOf(job.url);
+        if (stopped) return { status: "failed", problem: "failed" };
+        let uri = folder.find(key);
+        if (!uri) {
+            const part = folder.begin(key);
+            const problem = await fetchInto(job, part);
+            if (problem) {
+                folder.remove(key);
+                return { status: "failed", problem };
+            }
+            uri = folder.finish(
+                key,
+                fileKind(await folder.head(part, HEAD_BYTES), job.name).fileName
+            );
+        }
+        const kind = fileKind(await folder.head(uri, HEAD_BYTES), uri);
+        return { status: "ready", file: { ...kind, uri } };
+    }
+
+    function next() {
+        for (const job of jobs.values()) {
+            if (stopped || running >= AT_ONCE) return;
+            if (job.started) continue;
+            job.started = true;
+            running += 1;
+            void run(job)
+                .catch((error: unknown): FileState => {
+                    onError(error);
+                    return { status: "failed", problem: "failed" };
+                })
+                .then((state) => {
+                    jobs.delete(job.url);
+                    running -= 1;
+                    set(job.url, state);
+                    job.end(state.status === "ready" ? state.file : null);
+                    next();
+                });
+        }
+    }
+
+    return {
+        /** Null for one that the app does not fetch. */
+        source: (address: string) => sourceOf(address, base),
+
+        state(address: string): FileState {
+            const url = sourceOf(address, base)?.url;
+            return (url && states.get(url)) || NONE;
+        },
+
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+
+        /** `byItself` when nobody asked for it: large ones are left alone. */
+        load(address: string, name: string, byItself = false): Promise<OpenedFile | null> {
+            const source = sourceOf(address, base);
+            if (!source || stopped) return Promise.resolve(null);
+            const { url, own } = source;
+            const state = states.get(url);
+            if (state?.status === "ready") return Promise.resolve(state.file);
+            const current = jobs.get(url);
+            if (current) {
+                if (!byItself && !current.started) current.byItself = false;
+                return current.done;
+            }
+            let end: Job["end"] = () => {};
+            const done = new Promise<OpenedFile | null>((resolve) => {
+                end = resolve;
+            });
+            jobs.set(url, { url, own, name, byItself, started: false, done, end });
+            set(url, { status: "loading", done: null });
+            next();
+            return done;
+        },
+
+        /** It moved out of sight. What did not start yet is left alone. */
+        leave(address: string) {
+            const url = sourceOf(address, base)?.url;
+            const job = url ? jobs.get(url) : undefined;
+            if (!url || !job || job.started || !job.byItself) return;
+            jobs.delete(url);
+            set(url, NONE);
+            job.end(null);
+        },
+
+        /** What is kept can no longer be used, or may no longer be. It is fetched again if needed. */
+        clear() {
+            folder.clear();
+            for (const [url, { status }] of states) if (status === "ready") states.set(url, NONE);
+            listeners.forEach((listener) => listener());
+        },
+
+        /** At sign-out. When it is done, nothing writes to the folder any more. */
+        async stop() {
+            stopped = true;
+            const ending = [...transfers].map((transfer) => transfer.answer);
+            transfers.forEach((transfer) => transfer.cancel());
+            for (const job of jobs.values()) if (!job.started) job.end(null);
+            await Promise.allSettled(ending);
+        },
+    };
+}

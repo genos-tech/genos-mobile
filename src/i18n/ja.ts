@@ -137,6 +137,17 @@ export const ja: Messages = {
         },
         mention: "{name}をメンション",
     },
+    file: {
+        loading: "読み込み中、{percent}%",
+        offline: "接続がありません。タップして再試行",
+        gone: "表示できなくなりました",
+        tooLarge: "大きなファイルです。タップして読み込む",
+        failed: "読み込めませんでした。タップして再試行",
+        notOpened: {
+            title: "ファイルを開けませんでした",
+            body: "しばらくしてからもう一度お試しください。",
+        },
+    },
     ask: {
         open: "Genosに質問",
     },

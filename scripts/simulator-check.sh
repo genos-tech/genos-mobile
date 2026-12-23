@@ -108,6 +108,12 @@ shoot chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale 
 xcrun simctl ui "$device" content_size accessibility-large
 shoot chat-large-text light chat "${chat[@]}"
 xcrun simctl ui "$device" content_size large
+# Its picture and its file, opened in the system's viewer.
+picture=(-genosTestSession 1 -genosTestPath /open-picture)
+shoot picture-light light picture "${picture[@]}"
+shoot picture-dark dark picture "${picture[@]}"
+shoot picture-japanese light picture "${picture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot file-light light file -genosTestSession 1 -genosTestPath /open-file
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 shoot thread-light light thread "${thread[@]}"

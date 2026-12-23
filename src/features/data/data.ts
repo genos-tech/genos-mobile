@@ -19,10 +19,13 @@ import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { peopleOf } from "@shared/people";
+import type { Files } from "@shared/files";
 import { createThread, type Thread } from "@shared/thread";
 import { createReads, type Reads } from "@shared/reads";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
+
+import { deleteMessageFiles, openMessageFiles } from "./message-files";
 
 export interface Data {
     store: ReturnType<typeof createStore>;
@@ -37,12 +40,14 @@ export interface Data {
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
+    /** The pictures and files of messages. */
+    files: Files;
     /** Who can be named in a chat, or null without an answer. */
     people: (channelId: string) => Promise<Person[] | null>;
     userId: string;
 }
 
-type Running = Data & { stop: () => void };
+type Running = Data & { stop: () => void | Promise<void> };
 
 let running: Promise<Running | null> | null = null;
 
@@ -72,9 +77,18 @@ async function start(account: OpenAccount): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
-    const store = createStore(database);
+    const stored = createStore(database);
     const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
+    const files = await openMessageFiles(onError);
+    const store: typeof stored = {
+        ...stored,
+        // With a chat that is gone here, its files go too. The others are fetched again.
+        async forget(channelId) {
+            await stored.forget(channelId);
+            files.clear();
+        },
+    };
     const { userId, teamId } = account;
     const rooms = new Set<Room | Thread>();
     const unreadIn = (chats: Chats, channelId: string) => {
@@ -120,8 +134,9 @@ async function start(account: OpenAccount): Promise<Running> {
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
+            files,
             userId,
-            stop: () => {},
+            stop: () => files.stop(),
         };
     }
 
@@ -186,6 +201,7 @@ async function start(account: OpenAccount): Promise<Running> {
         reads.stop();
         subscription.remove();
         live.stop();
+        return files.stop();
     };
     const room = (channelId: string) =>
         createRoom({
@@ -207,7 +223,20 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const from = api;
     const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
-    return { store, chats, sync, reads, room, thread, rooms, actions, people, userId, stop };
+    return {
+        store,
+        chats,
+        sync,
+        reads,
+        room,
+        thread,
+        rooms,
+        actions,
+        people,
+        files,
+        userId,
+        stop,
+    };
 }
 
 export function startData(account: OpenAccount): Promise<Data | null> {
@@ -239,8 +268,12 @@ async function removeData(): Promise<void> {
     running = null;
     lastAccount = null;
     show({ status: "starting" });
-    (await current)?.stop();
-    await removeDatabase();
+    await (await current)?.stop();
+    try {
+        deleteMessageFiles();
+    } finally {
+        await removeDatabase();
+    }
 }
 
 // Runs at sign-out, at a new sign-in, and to finish a clearing that was interrupted.
