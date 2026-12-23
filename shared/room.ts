@@ -39,8 +39,11 @@ export interface RoomOptions {
     /** Fetches what is new in the chat. Whether that worked. */
     catchUp: (channelId: string) => Promise<boolean>;
     userId: string;
-    /** How many messages were unread when the chat was opened. */
-    unread: number;
+    /**
+     * How many messages were unread when the chat was opened, up to its newest one then. Null when
+     * the list does not have the chat.
+     */
+    unread: { count: number; upTo: Pick<Message, "tsSent" | "id"> | null } | null;
     onError?: (error: unknown) => void;
 }
 
@@ -56,8 +59,9 @@ export function createRoom(options: RoomOptions) {
     const listeners = new Set<() => void>();
     /** A sent message stays the same row on the screen as when it was waiting. */
     const keys = new Map<string, string>();
-    /** The unread messages are complete, so they can be counted back from the newest. */
-    let countable = unread > 0 && unread < TOO_MANY_UNREAD;
+    /** It is not known yet where the unread messages start. */
+    let looking = unread !== null && unread.count < TOO_MANY_UNREAD;
+    /** Everything new was fetched, so there is no gap to count over. */
     let settled = false;
     let closed = false;
     let detach = () => {};
@@ -65,24 +69,30 @@ export function createRoom(options: RoomOptions) {
     function publish(change: Partial<RoomState>) {
         if (closed) return;
         state = { ...state, ...change };
-        if (settled && countable) {
-            const first = firstNew(state.messages);
-            if (first) {
-                countable = false;
-                state.newFrom = first;
-            }
+        if (settled && looking) {
+            const first = firstNew();
+            looking = first === undefined;
+            state.newFrom = first ?? null;
         }
         listeners.forEach((listener) => listener());
     }
 
-    function firstNew(messages: Message[]): string | null {
-        let left = unread;
-        for (const message of messages) {
-            if ((message.sender as { userId?: string } | null)?.userId === userId) continue;
-            left -= 1;
-            if (left === 0) return message.id;
+    /** Undefined when that is further back than what is loaded. */
+    function firstNew(): string | null | undefined {
+        const { count, upTo } = unread!;
+        let left = count;
+        let first: string | null = null;
+        for (const message of state.messages) {
+            // Someone who wrote here had read what was before it.
+            if ((message.sender as { userId?: string } | null)?.userId === userId) return first;
+            // What came after the count is new as well.
+            if (upTo && !isOlder(upTo, message)) {
+                if (left === 0) return first;
+                left -= 1;
+            }
+            first = message.id;
         }
-        return null;
+        return left === 0 || state.older === "end" ? first : undefined;
     }
 
     /** One change at a time, in the order they happened. */
@@ -173,7 +183,7 @@ export function createRoom(options: RoomOptions) {
     async function update() {
         const done = await catchUp(channelId);
         await next(async () => {
-            settled = true;
+            settled ||= done;
             if (state.status === "loading") {
                 const known = await store.cursor(channelId, "main");
                 publish({ status: known !== null || (done && !api) ? "ready" : "failed" });
@@ -232,7 +242,7 @@ export function createRoom(options: RoomOptions) {
         /** The connection is back: what failed without it is tried again. */
         async onConnected() {
             if (state.older === "failed") publish({ older: "more" });
-            if (state.status === "failed") await this.retry();
+            if (state.status === "failed" || !settled) await this.retry();
         },
 
         async loadOlder() {

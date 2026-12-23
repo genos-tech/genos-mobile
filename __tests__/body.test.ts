@@ -218,3 +218,28 @@ test("a line written by Genos is told in the reader's words, a person's own is n
     expect(noticeOf({ sender: null, metadata: { systemNotice: "new_kind" } }, words)).toBeNull();
     expect(noticeOf({ sender: null }, words)).toBeNull();
 });
+
+test("an address ends where Japanese goes on without a space", () => {
+    const links = (typed: string) =>
+        (compose(typed)!.body as { content: { href?: string }[] }[])[0]!.content.flatMap(
+            (part) => part.href ?? []
+        );
+    expect(links("https://example.com/aを見てください")).toEqual(["https://example.com/a"]);
+    expect(links("https://a.example、https://b.example")).toEqual([
+        "https://a.example",
+        "https://b.example",
+    ]);
+});
+
+test("a personal note opens, whatever the web called the place it was found in", () => {
+    for (const noteKind of ["my", "shared", "team"]) {
+        const props = { noteId: "9", noteKind, title: "Ideas" };
+        const [block] = readBody(
+            [{ type: "paragraph", content: [{ type: "hashNote", props }] }],
+            refs
+        );
+        expect(block).toMatchObject({
+            content: [{ link: { screen: "note", id: "9", kind: "personal" } }],
+        });
+    }
+});

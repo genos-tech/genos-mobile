@@ -152,10 +152,12 @@ export function createStore(db: Database): ChatStore & ChatListStore & RoomStore
                 whole ||= !known;
                 // Too long away, or too much changed: the answer replaces the copy.
                 if (delta.force_full_reload) {
-                    await tx.run("DELETE FROM message WHERE channel_id = ? AND thread = ?", [
-                        channelId,
-                        thread,
-                    ]);
+                    // A reply also sent to the chat belongs to the main answer, not to this one.
+                    await tx.run(
+                        `DELETE FROM message WHERE channel_id = ? AND ? =
+                            (thread = 1 AND json_extract(json, '$.alsoInChannel') IS NOT 1)`,
+                        [channelId, thread]
+                    );
                 }
                 for (const message of messages) await upsert(tx, message);
                 if (whole && timeline === "main") {

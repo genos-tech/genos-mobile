@@ -105,7 +105,7 @@ async function setup(history: Message[], over: Partial<RoomOptions> = {}, cap?: 
             api,
             catchUp: sync.catchUp,
             userId: "me",
-            unread: 0,
+            unread: null,
             onError: (error) => errors.push(error),
             ...over,
             ...more,
@@ -260,16 +260,68 @@ test("a failed message can be sent again or removed", async () => {
 
 test("where the unread messages start, also when that is on an older page", async () => {
     const history = range(1, 100);
-    history[97] = message(98, { sender: { userId: "me" } });
-    const { room, store } = await setup(history, { unread: 60 });
+    const { room, store } = await setup(history, {
+        unread: { count: 60, upTo: message(100) },
+    });
     await room.open();
     expect(room.get().newFrom).toBeNull();
     await room.loadOlder();
-    // 60 messages of others before the end, one own message between them.
-    expect(room.get().newFrom).toBe("m00040");
+    expect(room.get().newFrom).toBe("m00041");
     await store.save(message(101));
     await settle();
-    expect(room.get().newFrom).toBe("m00040");
+    expect(room.get().newFrom).toBe("m00041");
+});
+
+const mine = { sender: { userId: "me" } };
+test.each([
+    ["what came after the count", { count: 2, upTo: message(5) }, {}, "m00004"],
+    ["nothing was unread, and something came", { count: 0, upTo: message(9) }, {}, "m00010"],
+    ["nothing is new", { count: 0, upTo: message(10) }, {}, null],
+    // The server counts own messages too.
+    ["after the last own message", { count: 6, upTo: message(10) }, { 7: mine }, "m00008"],
+    ["the last one is my own", { count: 2, upTo: message(8) }, { 10: mine }, null],
+    ["more than the chat has", { count: 40, upTo: message(10) }, {}, "m00001"],
+    ["the list does not have the chat", null, {}, null],
+])("the first new message: %s", async (_, unread, changed, first) => {
+    const history = range(1, 10).map((m) => ({
+        ...m,
+        ...(changed as Record<number, object>)[m.seq as number],
+    }));
+    const { room, store } = await setup(history, { unread });
+    await room.open();
+    await room.loadOlder();
+    expect(room.get().newFrom).toBe(first);
+    // What comes while the chat is open is not marked.
+    await store.save(message(11));
+    await settle();
+    expect(room.get().newFrom).toBe(first);
+});
+
+test("the first new message is looked for only when nothing is missing", async () => {
+    const { room, server, make } = await setup(range(1, 5));
+    await room.open();
+    server.history = range(1, 8);
+    server.down = true;
+    const again = make({ unread: { count: 3, upTo: message(8) } });
+    await again.open();
+    expect(again.get()).toMatchObject({ status: "ready", newFrom: null });
+    server.down = false;
+    server.reload = true;
+    await again.onConnected();
+    expect(again.get().newFrom).toBe("m00006");
+});
+
+test("a reply also sent to the chat stays when the threads are fetched anew", async () => {
+    const both = { isThreadReply: true, alsoInChannel: true };
+    const { room, store, numbers } = await setup([message(1), message(2, both), message(3)]);
+    await room.open();
+    const reply = message(4, { isThreadReply: true });
+    await store.save(reply);
+    const data = { messages: [message(5, { isThreadReply: true })] };
+    await store.applyDelta("c1", "threads", { server_time: "x", force_full_reload: true, data });
+    await settle();
+    expect(numbers()).toEqual([3, 2, 1]);
+    expect((await store.messages("c1")).map((m) => m.seq)).toEqual([1, 2, 3, 5]);
 });
 
 test("a chat never opened before and no connection: it says so, and recovers", async () => {
@@ -336,7 +388,7 @@ describe("how far the person has read", () => {
             setMark: async (key: string, value: string) => void marks.set(key, value),
         };
         const sent: string[] = [];
-        const link: { answer: { ok: boolean } | null } = { answer: { ok: true } };
+        const link: { answer: { ok: boolean; code?: string } | null } = { answer: { ok: true } };
         const make = () =>
             createReads({
                 store,
@@ -375,10 +427,18 @@ describe("how far the person has read", () => {
 
     test("an answer that says no is asked a few times, not for ever", async () => {
         const { reads, sent, link } = setup();
-        link.answer = { ok: false };
+        link.answer = { ok: false, code: "NOT_FOUND" };
         reads.seen(message(4));
         for (let i = 0; i < 6; i += 1) await reads.flush();
         expect(sent).toHaveLength(3);
+        // A server in trouble is not a no.
+        link.answer = { ok: false, code: "BACKEND_ERROR" };
+        reads.seen(message(5));
+        for (let i = 0; i < 6; i += 1) await reads.flush();
+        link.answer = { ok: true };
+        await reads.flush();
+        await reads.flush();
+        expect(sent.filter((id) => id === "m00005")).toHaveLength(7);
         reads.stop();
     });
 });

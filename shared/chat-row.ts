@@ -1,5 +1,5 @@
 /** What one row of the chat list says. */
-import { type MediaKind, previewOf, type RefWords } from "./body";
+import { bodyOf, type MediaKind, previewOf, type RefWords } from "./body";
 import { type Chat, ChatKind } from "./chats";
 import { format } from "./format";
 import { noticeOf, type NoticeWords } from "./notice";
@@ -112,7 +112,7 @@ function lastLine(chat: Chat, words: RowWords): Pick<ChatRow, "text" | "media"> 
     if ((last.taskId != null && !last.isThreadReply) || systemNotice != null) {
         return { text: stored, media: null };
     }
-    const { media, images, lines } = previewOf(last.body, words.refs);
+    const { media, images, lines } = previewOf(bodyOf(last), words.refs);
     if (!media) return { text: lines.join("\n") || stored, media: null };
     const label = media === "image" ? format(words.images, { count: images }) : words.media[media];
     return { text: [label, lines[0]].filter(Boolean).join("\n"), media };

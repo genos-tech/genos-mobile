@@ -8,7 +8,7 @@ import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
-import { plainText, readBody } from "@shared/body";
+import { bodyOf, plainText, readBody } from "@shared/body";
 import { format } from "@shared/format";
 import type { Message, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
@@ -125,8 +125,16 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
     const task = taskOf(item);
 
     const { blocks, text, opens } = useMemo(() => {
-        const read = task ? [] : readBody(item.body, t.chats.row.refs);
-        const runs = read.flatMap((block) => (block.kind === "text" ? block.content : []));
+        const read = task
+            ? []
+            : readBody(isUnsent(item) ? item.body : bodyOf(item), t.chats.row.refs);
+        const runs = read.flatMap((block) =>
+            block.kind === "text"
+                ? block.content
+                : block.kind === "table"
+                  ? block.rows.flat(2)
+                  : []
+        );
         return {
             blocks: read,
             text: plainText(read, t.chats.row.media),
@@ -152,7 +160,8 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
             name: format(t.chat.openLink, { name: label }),
             open,
         })),
-    ];
+        // Two links can have the same words.
+    ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
     const act = ({ nativeEvent }: AccessibilityActionEvent) => {
         if (nativeEvent.actionName !== "activate") {
             return actions.find((one) => one.name === nativeEvent.actionName)?.open();
@@ -167,7 +176,7 @@ function Content({ item, me, times, offline, onNotSent }: RowProps) {
             accessibilityLabel={spoken.filter(Boolean).join(". ")}
             accessibilityActions={[
                 ...(failed || actions.length === 1 ? [{ name: "activate" }] : []),
-                ...actions.map((one) => ({ name: one.name, label: one.name })),
+                ...actions.map((one) => ({ name: one.name, label: one.label })),
             ]}
             onAccessibilityAction={act}
             style={{

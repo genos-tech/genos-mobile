@@ -3,6 +3,7 @@
  * chat read without a connection is not unread again afterwards.
  */
 import { isOlder, type Message } from "./messages";
+import { isFinal } from "./sync";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -18,7 +19,10 @@ export interface ReadsOptions {
         mark(key: string): Promise<string | null>;
         setMark(key: string, value: string): Promise<void>;
     };
-    send: (name: string, payload: unknown) => Promise<{ ok?: boolean } | null>;
+    send: (
+        name: string,
+        payload: unknown
+    ) => Promise<{ ok?: boolean; code?: string; message?: string } | null>;
     onError?: (error: unknown) => void;
 }
 
@@ -46,10 +50,15 @@ export function createReads({ store, send, onError = () => {} }: ReadsOptions) {
             });
             // No answer: all of it waits for the next connection.
             if (!answer) break;
-            const times = answer.ok ? 0 : (refused.get(channelId) ?? 0) + 1;
-            refused.set(channelId, times);
-            // Refused again and again, such as in a chat that is gone: it will not get better.
-            if (times > 0 && times < MOST_REFUSALS) continue;
+            if (!answer.ok) {
+                // A server in trouble gets better; it is asked again with the next list.
+                if (!isFinal(answer)) continue;
+                const times = (refused.get(channelId) ?? 0) + 1;
+                refused.set(channelId, times);
+                // Refused again and again, such as in a chat that is gone.
+                if (times < MOST_REFUSALS) continue;
+            }
+            refused.delete(channelId);
             if (waiting[channelId] === messageId) delete waiting[channelId];
         }
         await keep();

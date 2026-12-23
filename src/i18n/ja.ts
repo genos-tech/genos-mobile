@@ -73,6 +73,10 @@ export const ja: Messages = {
         offline: "オフライン。{time}までのメッセージ",
         waiting: "接続を待っています",
         notSent: "送信できませんでした。タップして再試行",
+        notKept: {
+            title: "メッセージを保存できませんでした",
+            body: "iPhoneの空き容量が不足している可能性があります。入力した内容は残っています。",
+        },
         notSentTitle: "このメッセージは送信されていません",
         copy: "コピー",
         delete: "削除",

@@ -2,7 +2,8 @@
  * Reads a message body: the web editor's block format. It comes from other people and from older
  * versions, so anything can be missing or unknown, and nothing here throws.
  */
-import type { AppLink } from "./links";
+import type { AppLink, NoteKind } from "./links";
+import type { Message } from "./messages";
 
 /** No editor makes anything this deep. Without an end, a made-up body could use up the stack. */
 const DEEPEST = 40;
@@ -38,6 +39,23 @@ const MEDIA: Record<string, MediaKind> = {
     table: "table",
     diagram: "diagram",
 };
+
+/**
+ * The body, followed by the files that are attached to the message instead of being part of it.
+ */
+export function bodyOf(message: Message): unknown[] {
+    const body = Array.isArray(message.body) ? (message.body as unknown[]) : [];
+    if (!Array.isArray(message.attachments)) return body;
+    const files = message.attachments.filter(isNode).map((file) => {
+        const { fileUrl, fileName, mime } = file as Record<string, unknown>;
+        const kind = text(mime).split("/")[0]!;
+        return {
+            type: ["image", "video", "audio"].includes(kind) ? kind : "file",
+            props: { url: text(fileUrl), name: text(fileName) },
+        };
+    });
+    return files.length ? [...body, ...files] : body;
+}
 
 /** What a reference is called when its own title is missing. */
 export interface RefWords {
@@ -188,6 +206,16 @@ const linkId = (value: unknown): string | null => {
     return typeof id === "string" && /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : null;
 };
 
+/** The web names where a personal note was found; it is the same note. */
+const NOTE_KINDS: Record<string, NoteKind> = {
+    my: "personal",
+    shared: "personal",
+    team: "personal",
+    personal: "personal",
+    task: "task",
+    chat: "chat",
+};
+
 /** What a reference in a message opens. A project has no screen of its own. */
 function reference(type: unknown, props: Record<string, unknown>): AppLink | undefined {
     if (type === "hashTask") {
@@ -196,9 +224,8 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
     }
     if (type === "hashNote") {
         const id = linkId(props.noteId);
-        const kind = props.noteKind;
-        const known = kind === "personal" || kind === "task" || kind === "chat";
-        return id && known ? { screen: "note", id, kind } : undefined;
+        const kind = own(NOTE_KINDS, props.noteKind);
+        return id && kind ? { screen: "note", id, kind } : undefined;
     }
     if (type === "hashChat") {
         const id = linkId(props.chatId);
@@ -210,7 +237,9 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
 const STYLES = ["bold", "italic", "underline", "strike", "code"] as const;
 
 function inlines(content: unknown, words: RefWords, href?: string, depth = 0): Inline[] {
-    if (typeof content === "string") return content ? [{ text: content }] : [];
+    if (typeof content === "string") {
+        return content ? [{ text: content, ...(href && { href }) }] : [];
+    }
     if (!Array.isArray(content) || depth > DEEPEST) return [];
     return content.flatMap((part): Inline[] => {
         if (isNode(part) && part.type === "link") {

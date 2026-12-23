@@ -1,6 +1,7 @@
 /** Turns typed text into the web editor's block format. */
 
-const ADDRESS = /https?:\/\/[^\s<>"'`]+/gi;
+/** Japanese and Chinese go on without a space, and are not part of an address as it is copied. */
+const ADDRESS = /https?:\/\/[^\s<>"'`\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]+/gi;
 /** What follows an address in a sentence and is not part of it. */
 const AFTER = /[.,;:!?。、，．！？」』）\]}]+$/;
 

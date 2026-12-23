@@ -71,6 +71,10 @@ export const en = {
         offline: "Offline. Messages up to {time}",
         waiting: "Waiting for a connection",
         notSent: "Not sent. Tap to try again",
+        notKept: {
+            title: "This message could not be kept",
+            body: "The iPhone may be out of space. Your text is still in the field.",
+        },
         notSentTitle: "This message was not sent",
         copy: "Copy",
         delete: "Delete",

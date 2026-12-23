@@ -309,3 +309,5 @@ export function createSync(options: SyncOptions) {
         },
     };
 }
+
+export { isFinal };

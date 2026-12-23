@@ -68,8 +68,10 @@ async function start(account: Account): Promise<Running> {
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const { userId, teamId } = account;
     const rooms = new Set<Room>();
-    const unreadIn = (chats: Chats, channelId: string) =>
-        chats.get().chats.find((chat) => chat.id === channelId)?.unreadCount ?? 0;
+    const unreadIn = (chats: Chats, channelId: string) => {
+        const chat = chats.get().chats.find((one) => one.id === channelId);
+        return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
+    };
     if (!apiBase || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {

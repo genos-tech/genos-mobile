@@ -10,7 +10,7 @@ import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ThemedText } from "@/components/themed-text";
-import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { useChat, useDraft, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
@@ -45,6 +45,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const { room, state, data, broken } = useRoom(id);
     const chat = useChat(id);
     const offlineSince = useOfflineSince();
+    const draft = useDraft(id);
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
     const [fieldHeight, setFieldHeight] = useState(0);
@@ -83,12 +84,19 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         [t, data]
     );
 
-    const send = (text: string) => {
+    const toEnd = useRef(false);
+    const send = async (text: string) => {
         const message = compose(text);
         if (!message) return;
-        void data?.sync?.write({ channelId: id, parentId: null, ...message });
-        list.current?.scrollToOffset({ offset: 0, animated: true });
+        toEnd.current = true;
+        await data?.sync?.write({ channelId: id, parentId: null, ...message });
     };
+    // Once the new row is there: before that the list would move away from it again.
+    useEffect(() => {
+        if (!toEnd.current || !unsent.length) return;
+        toEnd.current = false;
+        list.current?.scrollToOffset({ offset: 0, animated: true });
+    }, [unsent]);
 
     const renderItem = ({ item, index }: { item: Item; index: number }) => {
         const before = items[index + 1];
@@ -146,6 +154,18 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     }
 
     const failed = broken || status === "failed";
+    const failure = (
+        <Notice
+            icon="exclamationmark.circle"
+            title={t.chat.failed.title}
+            body={t.chat.failed.body}
+        >
+            <Button
+                title={t.error.retry}
+                onPress={() => (broken ? retryData() : void room?.retry())}
+            />
+        </Notice>
+    );
     const bottom = fieldHeight + spacing.sm;
     return (
         <>
@@ -197,7 +217,17 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             }}
                             scrollIndicatorInsets={{ top: bottom }}
                             ListFooterComponent={
-                                older === "loading" ? (
+                                !messages.length && !ready ? (
+                                    // Something was written before the chat could be loaded.
+                                    failed ? (
+                                        failure
+                                    ) : (
+                                        <ActivityIndicator
+                                            accessibilityLabel={t.loading}
+                                            style={{ padding: spacing.md }}
+                                        />
+                                    )
+                                ) : older === "loading" ? (
                                     <ActivityIndicator
                                         accessibilityLabel={t.loading}
                                         style={{ padding: spacing.md }}
@@ -224,16 +254,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                     ) : (
                         <View style={{ flex: 1, paddingBottom: bottom }}>
                             {failed ? (
-                                <Notice
-                                    icon="exclamationmark.circle"
-                                    title={t.chat.failed.title}
-                                    body={t.chat.failed.body}
-                                >
-                                    <Button
-                                        title={t.error.retry}
-                                        onPress={() => (broken ? retryData() : void room?.retry())}
-                                    />
-                                </Notice>
+                                failure
                             ) : ready ? (
                                 <Start name={name} direct={chat?.kind === ChatKind.direct} />
                             ) : (
@@ -255,7 +276,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             }}
                         >
                             <Composer
-                                draft={data.chats.get().drafts[id] ?? ""}
+                                draft={draft}
                                 onDraft={(text) => void data.chats.saveDraft(id, text)}
                                 onSend={send}
                             />

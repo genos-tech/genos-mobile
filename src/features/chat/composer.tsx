@@ -1,7 +1,7 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, type, useLargeText } from "@/theme";
@@ -42,7 +42,8 @@ export function Composer({
 }: {
     draft: string;
     onDraft: (text: string) => void;
-    onSend: (text: string) => void;
+    /** Rejects when the text could not be kept. */
+    onSend: (text: string) => Promise<void>;
 }) {
     const t = useMessages();
     const large = useLargeText();
@@ -56,25 +57,40 @@ export function Composer({
     }, [onDraft]);
     useEffect(
         () => () => {
+            if (timer.current === undefined) return;
             clearTimeout(timer.current);
             kept.current.onDraft(kept.current.text);
         },
         []
     );
+    // The same chat can be open twice; what was typed or sent there counts here too.
+    useEffect(() => {
+        if (timer.current !== undefined || draft === kept.current.text) return;
+        kept.current.text = draft;
+        setText(draft);
+    }, [draft]);
 
     const change = (next: string) => {
         setText(next);
         kept.current.text = next;
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => kept.current.onDraft(next), KEEP_MS);
+        timer.current = setTimeout(() => {
+            timer.current = undefined;
+            kept.current.onDraft(next);
+        }, KEEP_MS);
     };
     const canSend = text.trim() !== "";
     const send = () => {
         if (!canSend) return;
-        onSend(text);
+        onSend(text).catch(() => {
+            // Back in the field, with whatever was typed since.
+            change([text, kept.current.text].filter(Boolean).join("\n"));
+            Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
+        });
         change("");
         // At once: an app closed now must not come back with a text that was sent.
         clearTimeout(timer.current);
+        timer.current = undefined;
         onDraft("");
     };
 

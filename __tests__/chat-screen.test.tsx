@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { ActionSheetIOS, AppState, Linking } from "react-native";
+import { ActionSheetIOS, Alert, AppState, Linking } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { useRead } from "@/features/chat/use-room";
@@ -113,7 +113,14 @@ async function setup(history: Message[], { down = false, unread = 0 } = {}) {
     running.push(sync, chats);
     const reads = { seen: jest.fn((_: Message) => true) };
     const room = (channelId: string) =>
-        createRoom({ channelId, store, api, catchUp: sync.catchUp, userId: "me", unread });
+        createRoom({
+            channelId,
+            store,
+            api,
+            catchUp: sync.catchUp,
+            userId: "me",
+            unread: { count: unread, upTo: null },
+        });
     const data = { store, sync, chats, room, rooms: new Set(), reads };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
@@ -236,8 +243,8 @@ test("only a safe address in a message can be tapped", async () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/task/57");
     const actions = screen.getByLabelText(/^Ben Okafor/).props.accessibilityActions;
     expect(actions).toEqual([
-        { name: "Open site", label: "Open site" },
-        { name: "Open task", label: "Open task" },
+        { name: "open-0", label: "Open site" },
+        { name: "open-1", label: "Open task" },
     ]);
 });
 
@@ -304,4 +311,55 @@ test("read is only what is in front of the person", async () => {
     await view.rerender(<Probe />);
     expect(reads.seen).toHaveBeenCalledWith(message(1));
     expect(read).toHaveBeenCalledWith("c1", "m00001");
+});
+
+test("sent from the same chat open elsewhere: the text does not come back", async () => {
+    const { chats } = await setup([message(1)]);
+    await chats.saveDraft("c1", "hello");
+    const view = await show();
+    expect(field().props.value).toBe("hello");
+    await act(() => chats.saveDraft("c1", ""));
+    expect(field().props.value).toBe("");
+    await act(async () => view.unmount());
+    expect(chats.get().drafts).toEqual({});
+});
+
+test("a message that cannot be kept on the device goes back to the field", async () => {
+    const { store } = await setup([message(1)]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(store, "addUnsent").mockRejectedValue(new Error("disk full"));
+    await show();
+    await type("Do not lose this");
+    expect(field().props.value).toBe("Do not lose this");
+    expect(alert).toHaveBeenCalledTimes(1);
+});
+
+test("written before the chat was loaded: the failure and the way out stay", async () => {
+    const { link } = await setup([message(1)], { down: true });
+    await show();
+    link.up = false;
+    await type("Hello?");
+    expect(screen.getByText("Hello?")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
+});
+
+test("a file that is attached to the message is shown and read out", async () => {
+    const attachments = [{ id: "a", fileUrl: "/x/plan.pdf", fileName: "Plan.pdf", mime: "x/y" }];
+    await setup([message(1, { body: [], attachments })]);
+    await show();
+    expect(screen.getByText("Plan.pdf")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Ben Okafor, .+File Plan\.pdf$/)).toBeOnTheScreen();
+});
+
+test("links with the same words, also in a table, each open their own address", async () => {
+    const here = (href: string) => [{ type: "link", href, content: "here" }];
+    const rows = [{ cells: [here("https://example.com/1"), here("https://example.com/2")] }];
+    await setup([
+        message(1, { body: [{ type: "table", content: { type: "tableContent", rows } }] }),
+    ]);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    await show();
+    const row = screen.getByLabelText(/^Ben Okafor/);
+    await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "open-1" } });
+    expect(open).toHaveBeenLastCalledWith("https://example.com/2");
 });
