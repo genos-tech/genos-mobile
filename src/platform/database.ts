@@ -28,11 +28,24 @@ async function databaseKey(): Promise<string> {
 }
 
 async function deleteFile() {
-    // There may be none.
-    await SQLite.deleteDatabaseAsync(FILE).catch(() => {});
+    try {
+        await SQLite.deleteDatabaseAsync(FILE);
+    } catch (error) {
+        // There may be none. Anything else means that the file is still there.
+        if (!/not found/i.test(String(error))) throw error;
+    }
+}
+
+/** Expo hands out an open connection again and deletes no open file, so none may be left behind. */
+async function closeOpen() {
+    const db = open;
+    open = null;
+    await db?.closeAsync().catch(() => {});
 }
 
 export async function openDatabase(): Promise<Database> {
+    // Left by a start that failed.
+    await closeOpen();
     try {
         return await openWithKey();
     } catch (error) {
@@ -47,26 +60,28 @@ export async function openDatabase(): Promise<Database> {
 async function openWithKey(): Promise<Database> {
     const key = await databaseKey();
     const db = await SQLite.openDatabaseAsync(FILE);
+    open = db;
     await db.execAsync(`PRAGMA key = "x'${key}'"`);
     // A build without SQLCipher ignores the key and would write plain text. Never go on then.
     const cipher = await db.getFirstAsync("PRAGMA cipher_version");
     if (!cipher) {
-        await db.closeAsync();
+        await closeOpen();
         await deleteFile();
         throw new Error("the database cannot be encrypted");
     }
-    open = db;
     // Fails when the key does not fit the file.
     await db.getAllAsync("SELECT count(*) FROM sqlite_master");
     return serialized(db);
 }
 
 export async function removeDatabase(): Promise<void> {
-    const db = open;
-    open = null;
-    await db?.closeAsync().catch(() => {});
-    await deleteFile();
-    await keyStore.delete(KEY);
+    await closeOpen();
+    try {
+        await deleteFile();
+    } finally {
+        // Without its key a file that stayed cannot be read.
+        await keyStore.delete(KEY);
+    }
 }
 
 /**
