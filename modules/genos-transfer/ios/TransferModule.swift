@@ -4,6 +4,7 @@ import ExpoModulesCore
 public final class TransferModule: Module {
     private let lock = NSLock()
     private var running: [String: Transfer] = [:]
+    private var cancelled: Set<String> = []
 
     public func definition() -> ModuleDefinition {
         Name("GenosTransfer")
@@ -14,15 +15,15 @@ public final class TransferModule: Module {
             (id: String, url: URL, headers: [String: String], to: URL, most: Double, promise: Promise) in
             var request = URLRequest(url: url)
             headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-            self.keep(
-                id,
-                Transfer(
-                    download: request, to: to, most: Int64(most),
-                    onProgress: self.progress(of: id), onEnd: self.end(of: id, promise)))
+            self.transfer(id, promise).download(request, to: to, most: Int64(most))
         }
 
         Function("cancel") { (id: String) in
-            self.lock.withLock { self.running[id] }?.cancel()
+            // It can overtake the start, which waits for its turn on another queue.
+            self.lock.withLock {
+                if self.running[id] == nil { self.cancelled.insert(id) }
+                return self.running[id]
+            }?.cancel()
         }
 
         OnDestroy {
@@ -30,8 +31,15 @@ public final class TransferModule: Module {
         }
     }
 
-    private func keep(_ id: String, _ transfer: Transfer) {
-        lock.withLock { running[id] = transfer }
+    /// One that `cancel` can find from now on.
+    private func transfer(_ id: String, _ promise: Promise) -> Transfer {
+        let transfer = Transfer(onProgress: progress(of: id), onEnd: end(of: id, promise))
+        lock.lock()
+        running[id] = transfer
+        let overtaken = cancelled.remove(id) != nil
+        lock.unlock()
+        if overtaken { transfer.cancel() }
+        return transfer
     }
 
     private func progress(of id: String) -> (Double) -> Void {

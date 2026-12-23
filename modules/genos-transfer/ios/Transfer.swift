@@ -19,15 +19,24 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         var problem: Problem?
     }
 
-    private let destination: URL
-    private let most: Int64
     private let onProgress: (Double) -> Void
     private let onEnd: (Answer) -> Void
+    /// For what `cancel` touches: it can be called from anywhere, also before the start.
+    private let lock = NSLock()
     private var session: URLSession?
+    private var cancelled = false
     private var answer = Answer()
+    private var lastProgress = Date.distantPast
+
+    private var destination: URL?
+    private var most: Int64 = 0
     private var file: FileHandle?
     private var received: Int64 = 0
-    private var lastProgress = Date.distantPast
+
+    init(onProgress: @escaping (Double) -> Void, onEnd: @escaping (Answer) -> Void) {
+        self.onProgress = onProgress
+        self.onEnd = onEnd
+    }
 
     static func configuration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
@@ -43,32 +52,28 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     /// Saves what the address answers at `destination`, unless it is more than `most` bytes.
-    init(
-        download request: URLRequest,
-        to destination: URL,
-        most: Int64,
-        onProgress: @escaping (Double) -> Void,
-        onEnd: @escaping (Answer) -> Void
-    ) {
+    func download(_ request: URLRequest, to destination: URL, most: Int64) {
         self.destination = destination
         self.most = most
-        self.onProgress = onProgress
-        self.onEnd = onEnd
-        super.init()
-        let session = open()
-        session.dataTask(with: request).resume()
+        start { $0.dataTask(with: request) }
+    }
+
+    private func start(_ task: (URLSession) -> URLSessionTask) {
+        lock.lock()
+        defer { lock.unlock() }
+        if cancelled { return onEnd(Answer(problem: .cancelled)) }
+        let session = URLSession(
+            configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
+        self.session = session
+        task(session).resume()
         // Lets go of this object once the task has ended.
         session.finishTasksAndInvalidate()
     }
 
-    private func open() -> URLSession {
-        let session = URLSession(
-            configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
-        self.session = session
-        return session
-    }
-
     func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
         session?.invalidateAndCancel()
     }
 
@@ -102,6 +107,7 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             answer.problem = .tooLarge
             return completionHandler(.cancel)
         }
+        guard let destination else { return completionHandler(.allow) }
         do {
             try Data().write(to: destination)
             file = try FileHandle(forWritingTo: destination)
@@ -142,7 +148,7 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         } catch {
             answer.problem = answer.problem ?? .disk
         }
-        if answer.problem != nil { try? FileManager.default.removeItem(at: destination) }
+        if answer.problem != nil, let destination { try? FileManager.default.removeItem(at: destination) }
         onEnd(answer)
     }
 }

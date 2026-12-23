@@ -33,12 +33,14 @@ func download(
     var answer = Transfer.Answer()
     var progress: [Double] = []
     let transfer = Transfer(
-        download: request(path), to: file, most: most, onProgress: { progress.append($0) },
+        onProgress: { progress.append($0) },
         onEnd: {
             answer = $0
             done.signal()
         })
-    if let cancelAfter {
+    if cancelAfter == 0 { transfer.cancel() }
+    transfer.download(request(path), to: file, most: most)
+    if let cancelAfter, cancelAfter > 0 {
         Thread.sleep(forTimeInterval: cancelAfter)
         transfer.cancel()
     }
@@ -54,6 +56,10 @@ for _ in 1...2 {
 for status in [301, 302, 303, 307, 308] {
     let (answer, file, _) = download("/redirect/\(status)")
     check("a \(status) is an answer, not a way", answer.status == status && size(file) == nil, answer)
+}
+do {
+    let (answer, file, _) = download("/never", cancelAfter: 0)
+    check("cancelled before the start", answer.problem == .cancelled && size(file) == nil, answer)
 }
 do {
     let (answer, file, _) = download("/slow-end", cancelAfter: 0.3)
@@ -92,6 +98,7 @@ struct Report: Decodable {
 let report = try JSONDecoder().decode(
     Report.self, from: Data(contentsOf: URL(string: base + "/report")!))
 check("the other server heard nothing", report.other == 0, report.other)
+check("nothing was asked after a cancel", !report.own.contains { $0.url == "/never" }, report)
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
 check("no cookie was sent", report.own.allSatisfy { $0.cookie == nil }, report)
 check("nothing came from a cache", report.own.filter { $0.url == "/file" }.count == 3, report)
