@@ -61,8 +61,10 @@ export interface SyncOptions {
     userId: string;
     newId: () => string;
     now?: () => number;
-    /** A message written here is on the server and in the store. */
-    onSent?: (message: Message) => void;
+    /** A message of this person is on the server and in the store. */
+    onOwn?: (message: Message) => void;
+    /** The device has everything of this chat, as far as it goes back. */
+    onCaughtUp?: (channelId: string) => void;
     onError?: (error: unknown) => void;
 }
 
@@ -70,6 +72,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
+    const { onOwn = () => {}, onCaughtUp = () => {} } = options;
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -100,6 +103,7 @@ export function createSync(options: SyncOptions) {
                 await fetchTimeline(channelId, "threads");
                 // A change that came in while fetching may not be in the answer.
             } while (again.has(channelId));
+            onCaughtUp(channelId);
             return true;
         } catch (error) {
             // No longer a member, or the chat is gone: its copy goes too. Only on the API's own
@@ -226,7 +230,7 @@ export function createSync(options: SyncOptions) {
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
                 await store.confirm(ack.data, next.correlationId);
-                options.onSent?.(ack.data);
+                onOwn(ack.data);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else if (!ack || isAboutConnection(ack)) {
@@ -297,6 +301,11 @@ export function createSync(options: SyncOptions) {
                     await store.confirm(message as typeof event, correlationId);
                 } else {
                     await store.save(message as typeof event);
+                }
+                // The answer to the send may be lost, and this is all that is heard of it.
+                const sender = event.sender as { userId?: string } | null | undefined;
+                if (name === "message.created" && sender?.userId === userId) {
+                    onOwn(message as typeof event);
                 }
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);

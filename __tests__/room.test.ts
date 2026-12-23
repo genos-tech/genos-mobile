@@ -426,18 +426,44 @@ describe("how far the person has read", () => {
         reads.stop();
     });
 
-    test("not when others wrote before it, or may have", async () => {
+    test("also after a restart, without opening the chat again", async () => {
+        const { reads, make, sent, link } = setup();
+        reads.seen(message(3));
+        await reads.flush();
+        reads.stop();
+        const next = make();
+        await next.open();
+        link.after = { place: 3, unread: 0 };
+        await next.wrote(message(4));
+        await next.flush();
+        expect(sent).toEqual(["m00003", "m00004"]);
+        next.stop();
+    });
+
+    test("not when others wrote before it", async () => {
         const { reads, sent, link } = setup();
         reads.seen(message(3));
         await reads.flush();
-        for (const after of [{ place: 3, unread: 1 }, null]) {
-            link.after = after;
-            await reads.wrote(message(6));
-        }
+        link.after = { place: 3, unread: 1 };
+        await reads.wrote(message(6));
         link.after = { place: 3, unread: 0 };
+        await reads.caughtUp("c1");
         await reads.wrote(message(7, { isThreadReply: true }));
         await reads.flush();
         expect(sent).toEqual(["m00003"]);
+        reads.stop();
+    });
+
+    test("when others may have written before it, it waits until the chat is complete here", async () => {
+        const { reads, sent, link } = setup();
+        reads.seen(message(3));
+        await reads.wrote(message(6));
+        await reads.flush();
+        expect(sent).toEqual(["m00003"]);
+        link.after = { place: 3, unread: 0 };
+        await reads.caughtUp("c1");
+        await reads.flush();
+        expect(sent).toEqual(["m00003", "m00006"]);
         reads.stop();
     });
 
