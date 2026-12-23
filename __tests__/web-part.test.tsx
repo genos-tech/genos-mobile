@@ -79,6 +79,8 @@ test("the token goes to an allowed page that asks, and only to it", async () => 
     await waitFor(() => expect(mockView.injected).toHaveLength(1));
     expect(mockView.injected[0]).toContain("short-lived");
     expect(mockView.injected[0]).not.toContain("renewal");
+    // The page checks where it is again before it takes the token.
+    expect(mockView.injected[0]).toContain('if(location.origin==="https://genosai.dev")');
 });
 
 test("other addresses are blocked; a tapped link opens outside the app", async () => {
@@ -91,7 +93,8 @@ test("other addresses are blocked; a tapped link opens outside the app", async (
     expect(open).not.toHaveBeenCalled();
     expect(start({ url: "https://other.example/", navigationType: "click" })).toBe(false);
     expect(start({ url: "tel:123", navigationType: "click" })).toBe(false);
-    expect(open.mock.calls).toEqual([["https://other.example/"]]);
+    expect(start({ url: "mailto:a@b.example", navigationType: "click" })).toBe(false);
+    expect(open.mock.calls).toEqual([["https://other.example/"], ["mailto:a@b.example"]]);
 });
 
 test("the view keeps nothing and lets the library open nothing by itself", async () => {
@@ -108,4 +111,22 @@ test("a page that does not load shows the error screen", async () => {
     await render(<WebPart source={page} />);
     await act(async () => mockView.props.onError({}));
     expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
+});
+
+test("an inline frame loads, but never as the page itself", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    await render(<WebPart source={page} />);
+    const start = mockView.props.onShouldStartLoadWithRequest;
+    expect(start({ url: "about:srcdoc", isTopFrame: false, navigationType: "other" })).toBe(true);
+    expect(start({ url: "about:srcdoc", isTopFrame: true, navigationType: "other" })).toBe(false);
+    expect(
+        start({ url: "https://other.example/", isTopFrame: false, navigationType: "other" })
+    ).toBe(false);
+});
+
+test("with no token to be had, the page is told so", async () => {
+    jest.spyOn(session, "accessToken").mockResolvedValue(null);
+    await render(<WebPart source={page} />);
+    await send('{"type":"need-token"}', "https://genosai.dev/x");
+    await waitFor(() => expect(mockView.injected[0]).toContain("token-unavailable"));
 });

@@ -20,7 +20,10 @@ export type FromWeb =
     | { type: "close" };
 
 /** Everything the app tells a web part. */
-export type ToWeb = { type: "token"; accessToken: string };
+export type ToWeb =
+    | { type: "token"; accessToken: string }
+    /** None can be had now (offline, or the server has trouble): ask again later. */
+    | { type: "token-unavailable" };
 
 const LONGEST_MESSAGE = 4_096;
 
@@ -34,6 +37,9 @@ export function isAllowedAddress(url: string, source: WebPartSource): boolean {
     const origin = `https://${GENOS_WEB_HOST}`;
     return url.startsWith(origin) && ["", "/", "?", "#"].includes(url.charAt(origin.length));
 }
+
+/** Frames without an address of their own, such as a page shown in a sandboxed `srcdoc`. */
+export const isInlineFrame = (url: string) => url === "about:blank" || url === "about:srcdoc";
 
 export function parseFromWeb(data: unknown): FromWeb | null {
     if (typeof data !== "string" || data.length > LONGEST_MESSAGE) return null;
