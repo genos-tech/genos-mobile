@@ -5,22 +5,38 @@
 import { type Api, ApiError } from "./api";
 import { type ChatStore, type Delta, isMessage, type Timeline, type Unsent } from "./messages";
 
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
 const PATHS: Record<Timeline, string> = { main: "messages", threads: "threads" };
 /** Fetch a little before the last answer: clocks and slow writes. Repeats merge away. */
 const OVERLAP_MS = 5_000;
 /** Codes of an answer that will not change if the same thing is sent again. */
 const FINAL_CODES = ["VALIDATION_FAILED", "FORBIDDEN", "NOT_FOUND"];
-/** 4xx answers that can go better later: sign-in to renew, too slow, too many. */
-const PASSING_STATUSES = ["401", "408", "429"];
+/** 4xx answers about the whole connection, not one message: sign-in to renew, too slow, too many. */
+const CONNECTION_STATUSES = ["401", "408", "429"];
+/** The pauses before a message the server failed on is sent again: doubled, up to the longest. */
+const FIRST_PAUSE_MS = 5_000;
+const LONGEST_PAUSE_MS = 5 * 60_000;
 
 type Ack = { ok?: boolean; code?: string; message?: string; data?: unknown };
 
 /** genos-sockets answers an API refusal as `BACKEND_ERROR` with "<status>: <why>". */
+function statusOf(ack: Ack): string {
+    if (ack.code !== "BACKEND_ERROR") return "";
+    return /^(\d{3}):/.exec(ack.message ?? "")?.[1] ?? "";
+}
+
 function isFinal(ack: Ack): boolean {
     if (!ack.code) return false;
     if (FINAL_CODES.includes(ack.code)) return true;
-    const status = /^(4\d\d):/.exec(ack.message ?? "")?.[1];
-    return ack.code === "BACKEND_ERROR" && !!status && !PASSING_STATUSES.includes(status);
+    const status = statusOf(ack);
+    return status.startsWith("4") && !CONNECTION_STATUSES.includes(status);
+}
+
+function isAboutConnection(ack: Ack): boolean {
+    return ack.code === "UNAUTHENTICATED" || CONNECTION_STATUSES.includes(statusOf(ack));
 }
 
 export interface SyncOptions {
@@ -40,6 +56,9 @@ export function createSync(options: SyncOptions) {
     const running = new Map<string, Promise<void>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
+    let retry: number | undefined;
+    let pause = FIRST_PAUSE_MS;
+    let stopped = false;
 
     async function fetchTimeline(channelId: string, timeline: Timeline) {
         const cursor = await store.cursor(channelId, timeline);
@@ -60,9 +79,9 @@ export function createSync(options: SyncOptions) {
                 // A change that came in while fetching may not be in the answer.
             } while (again.has(channelId));
         } catch (error) {
-            const kind = error instanceof ApiError ? error.kind : null;
-            // No longer a member, or the chat is gone: its copy goes too.
-            if (kind === "forbidden" || kind === "not-found") await store.forget(channelId);
+            // No longer a member, or the chat is gone: its copy goes too. Only on the API's own
+            // word: something in between can answer 403 or 404 as well.
+            if (error instanceof ApiError && error.fromApi) await store.forget(channelId);
             else onError(error);
         }
     }
@@ -78,14 +97,33 @@ export function createSync(options: SyncOptions) {
         return run;
     }
 
-    /** Sends what waits, oldest first, and stops at the first one that cannot be sent now. */
+    function retryLater() {
+        if (retry !== undefined || stopped) return;
+        retry = setTimeout(() => {
+            retry = undefined;
+            void flush();
+        }, pause);
+        pause = Math.min(pause * 2, LONGEST_PAUSE_MS);
+    }
+
+    function cancelRetry() {
+        clearTimeout(retry);
+        retry = undefined;
+    }
+
+    /**
+     * Sends what waits, oldest first. Without an answer, or with one about the whole connection,
+     * it stops. A message the server failed on holds back only its own chat, so the order there
+     * stays, and is tried again later.
+     */
     async function sendWaiting() {
         const tried = new Set<string>();
+        const held = new Set<string>();
         for (;;) {
             const next = (await store.unsent()).find(
-                (u) => !u.failed && !tried.has(u.correlationId)
+                (u) => !u.failed && !held.has(u.channelId) && !tried.has(u.correlationId)
             );
-            if (!next) return;
+            if (!next) break;
             tried.add(next.correlationId);
             const ack = (await send("message.send", {
                 correlation_id: next.correlationId,
@@ -99,10 +137,17 @@ export function createSync(options: SyncOptions) {
                 await store.removeUnsent(next.correlationId);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
-            } else {
+            } else if (!ack || isAboutConnection(ack)) {
+                // One held back now or by an earlier pass still has to be tried again.
+                if (held.size || pause > FIRST_PAUSE_MS) retryLater();
                 return;
+            } else {
+                held.add(next.channelId);
             }
         }
+        if (held.size) return retryLater();
+        cancelRetry();
+        pause = FIRST_PAUSE_MS;
     }
 
     function flush(): Promise<void> {
@@ -117,6 +162,12 @@ export function createSync(options: SyncOptions) {
     return {
         catchUp,
         flush,
+
+        /** At sign-out: nothing is sent again by itself after this. */
+        stop() {
+            stopped = true;
+            cancelRetry();
+        },
 
         /** Kept on the device first, so it is not lost whatever happens next. */
         async write(message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId">) {

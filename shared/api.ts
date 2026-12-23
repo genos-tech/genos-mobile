@@ -11,7 +11,9 @@ export class ApiError extends Error {
     override name = "ApiError";
     constructor(
         readonly kind: ApiErrorKind,
-        readonly status?: number
+        readonly status?: number,
+        /** A 403 or 404 that genos-api wrote itself, not something between the app and it. */
+        readonly fromApi = false
     ) {
         // No address and no answer text: both can hold personal data.
         super(`API call failed: ${kind}`);
@@ -70,7 +72,12 @@ export function createApi(options: {
                     throw new ApiError("server", reply.status);
                 }
             }
-            throw new ApiError(kindOf(reply.status), reply.status);
+            const refused = reply.status === 403 || reply.status === 404;
+            throw new ApiError(
+                kindOf(reply.status),
+                reply.status,
+                refused && (await isApiRefusal(reply))
+            );
         }
     }
 
@@ -83,6 +90,15 @@ export function createApi(options: {
         },
         post: (path, body) => request("POST", path, body),
     };
+}
+
+/**
+ * genos-api refuses with `{"detail": "..."}` and nothing else. A proxy or a hosting platform
+ * answers with a page, nothing, or JSON of another shape.
+ */
+async function isApiRefusal(reply: Reply): Promise<boolean> {
+    const body = (await reply.json().catch(() => null)) as { detail?: unknown } | null;
+    return typeof body?.detail === "string" && Object.keys(body).length === 1;
 }
 
 function kindOf(status: number): ApiErrorKind {

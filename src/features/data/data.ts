@@ -62,6 +62,7 @@ async function start(account: Account): Promise<Running> {
         else if (state === "background") live.stop();
     });
     const stop = () => {
+        sync.stop();
         subscription.remove();
         live.stop();
     };

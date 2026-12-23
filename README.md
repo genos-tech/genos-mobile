@@ -56,7 +56,8 @@ data, in development builds and CI. A release build refuses its switch.
 - [`shared/api.ts`](shared/api.ts) sends the token and renews it once when refused.
   [`shared/live.ts`](shared/live.ts) reconnects by itself. [`shared/sync.ts`](shared/sync.ts) saves
   what arrives, fetches what was missed, and sends what was written here until the server has it,
-  once: each message carries its own id.
+  once: each message carries its own id. A chat's copy is removed only on the API's own word, and
+  what was not sent stays.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
