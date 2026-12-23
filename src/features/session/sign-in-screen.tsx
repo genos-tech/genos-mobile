@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
+import { useScreenOpened } from "@/features/navigation/use-screen-opened";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
-import { markScreenOpened } from "@/platform/simulator-check";
 
 import { session, useSessionState } from "./session";
 import { TEST_SESSION_ENABLED, testGrant } from "./test-session";
@@ -14,6 +14,7 @@ export function SignInScreen() {
     const t = useMessages();
     const state = useSessionState();
     const [busy, setBusy] = useState(false);
+    useScreenOpened("sign-in");
     const ended = state.status === "signed-out" && state.ended;
 
     const useTestSession = async () => {
@@ -27,11 +28,7 @@ export function SignInScreen() {
     };
 
     return (
-        <MessageView
-            title={t.signIn.title}
-            body={ended ? t.signIn.ended : t.signIn.notYet}
-            onLayout={() => markScreenOpened("sign-in")}
-        >
+        <MessageView title={t.signIn.title} body={ended ? t.signIn.ended : t.signIn.notYet}>
             {TEST_SESSION_ENABLED ? (
                 <Button title={t.signIn.test} disabled={busy} onPress={useTestSession} />
             ) : null}

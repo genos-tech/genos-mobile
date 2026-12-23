@@ -2,8 +2,8 @@ import { Stack, useRouter } from "expo-router";
 
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
+import { useScreenOpened } from "@/features/navigation/use-screen-opened";
 import { useMessages } from "@/i18n";
-import { markScreenOpened } from "@/platform/simulator-check";
 import { format } from "@shared/format";
 
 import { session, useSessionState } from "./session";
@@ -13,6 +13,7 @@ export function AccountScreen() {
     const t = useMessages();
     const router = useRouter();
     const state = useSessionState();
+    useScreenOpened("account");
     const name = state.status === "signed-in" ? state.account.name : "";
     return (
         <>
@@ -23,10 +24,7 @@ export function AccountScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <MessageView
-                onLayout={() => markScreenOpened("account")}
-                title={format(t.account.signedInAs, { name })}
-            >
+            <MessageView title={format(t.account.signedInAs, { name })}>
                 <Button title={t.account.signOut} onPress={() => void session.signOut()} />
             </MessageView>
         </>
