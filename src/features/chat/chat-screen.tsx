@@ -1,6 +1,12 @@
 import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ActivityIndicator, FlatList, View } from "react-native";
+import {
+    ActivityIndicator,
+    FlatList,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
+    View,
+} from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
@@ -44,6 +50,14 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const offlineSince = useOfflineSince();
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
+    const atEnd = useRef(true);
+    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        atEnd.current = e.contentOffset.y <= KEEP_PLACE.autoscrollToTopThreshold;
+    };
+    /** The list keeps its place when the field grows, which would hide the newest message. */
+    const onFieldHeight = useCallback(() => {
+        if (atEnd.current) list.current?.scrollToOffset({ offset: 0, animated: false });
+    }, []);
 
     const { messages, unsent, status, older, newFrom, threads, failedIn } = state;
     const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
@@ -158,6 +172,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         <>
             {title}
             <Conversation
+                onFieldHeight={onFieldHeight}
                 field={
                     data ? (
                         <MessageField
@@ -188,6 +203,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             onViewableItemsChanged={onViewable}
                             viewabilityConfig={VIEWABILITY}
                             maintainVisibleContentPosition={KEEP_PLACE}
+                            onScroll={onScroll}
+                            scrollEventThrottle={100}
                             keyboardDismissMode="interactive"
                             keyboardShouldPersistTaps="handled"
                             // Upside down, so its start is at the bottom.
