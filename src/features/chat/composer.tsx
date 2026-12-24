@@ -1,6 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import {
     Alert,
     Pressable,
@@ -18,6 +18,7 @@ import type { Data } from "@/features/data/data";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
@@ -93,6 +94,7 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
+    useTestPress("choose-files", chosen.add);
     if (editing) {
         return (
             <Composer
@@ -161,6 +163,7 @@ function Composer({
     const [busy, setBusy] = useState(false);
     const kept = useRef({ text: draft, onDraft });
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const field = useRef<ComponentRef<typeof TextInput>>(null);
     /** The people that were picked, the latest first: two can have the same name. */
     const picked = useRef<Person[]>(named);
 
@@ -220,6 +223,11 @@ function Composer({
         timer.current = undefined;
         onDraft?.("");
     };
+
+    useTestPress("write", () => {
+        field.current?.focus();
+        change("@");
+    });
 
     const query = mentionQuery(text, cursor);
     const offered = query ? matchPeople(people, query.query) : [];
@@ -293,6 +301,7 @@ function Composer({
                         ) : null}
                         <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
                             <TextInput
+                                ref={field}
                                 value={text}
                                 onChangeText={change}
                                 selection={

@@ -15,6 +15,7 @@ import { ApiError } from "@shared/api";
 import { myTeams, type Team } from "@shared/teams";
 
 import { api, session, useSessionState } from "./session";
+import { testTeams } from "./test-session";
 
 /**
  * Between signing in and the app: which account it is after a sign-in in the browser, and which
@@ -45,9 +46,11 @@ export function WelcomeScreen() {
     );
 
     useEffect(() => {
-        if (!needsTeam || !api) return;
+        if (!needsTeam) return;
+        const asked = api ? myTeams(api) : testTeams();
+        if (!asked) return;
         let current = true;
-        myTeams(api).then(
+        asked.then(
             (found) => {
                 if (!current) return;
                 setTeams(found);

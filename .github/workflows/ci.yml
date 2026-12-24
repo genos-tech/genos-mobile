@@ -82,7 +82,7 @@ jobs:
         if: github.event_name == 'push' || !github.event.pull_request.draft
         needs: [checks, ios-project]
         runs-on: macos-26
-        timeout-minutes: 60
+        timeout-minutes: 100
         env:
             # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"

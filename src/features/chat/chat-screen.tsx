@@ -11,6 +11,7 @@ import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
+import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
@@ -64,6 +65,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         [id]
     );
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const newest = messages[0];
+    useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[]) => {

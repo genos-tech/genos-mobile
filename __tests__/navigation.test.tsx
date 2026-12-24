@@ -81,7 +81,7 @@ test("the test session signs in, and signing out leads back", async () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Use a test session" }));
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
     await act(async () => router.push("/account"));
-    expect(screen.getByText("Signed in as Test account")).toBeOnTheScreen();
+    expect(screen.getByText("Signed in as Mika Lund")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     expect(screen).toHavePathname("/sign-in");
 });

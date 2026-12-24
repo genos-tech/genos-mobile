@@ -157,6 +157,10 @@ async function start(account: OpenAccount): Promise<Running> {
         await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
+        if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
+            const { goTestOffline } = await import("./test-chats");
+            goTestOffline(chats, inbox);
+        }
         const room = (channelId: string) =>
             createRoom({
                 channelId,

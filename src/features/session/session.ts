@@ -94,8 +94,10 @@ export async function startSession(): Promise<void> {
         flow.set(testFlow(Settings.get("genosTestPath")));
         if (Settings.get("genosTestSession")) {
             const { account, ...tokens } = testGrant();
-            const toConfirm = Settings.get("genosTestPath") === "/welcome" || undefined;
-            await session.start({ ...tokens, account: { ...account, toConfirm } });
+            const path: unknown = Settings.get("genosTestPath");
+            const toConfirm = path === "/welcome" || undefined;
+            const teamId = path === "/choose-team" ? null : account.teamId;
+            await session.start({ ...tokens, account: { ...account, toConfirm, teamId } });
         }
     }
 }

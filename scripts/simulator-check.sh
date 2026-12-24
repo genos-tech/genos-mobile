@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # macOS only. Installs a simulator build, proves that each screen opens, and takes screenshots.
-# A screen that fails does not stop the others, until three have failed: what the app recorded is
+# A screen that fails does not stop the others, until six have failed: what the app recorded is
 # printed, its log and what its threads did are kept with the screenshots, and the check fails at
 # the end.
 # Usage: simulator-check.sh <App.app> <output folder>
@@ -114,8 +114,8 @@ failed=0
 # check <the arguments of shoot>. Each function handles its own errors: `set -e` is off in here.
 check() {
     # More would tell nothing new, and the job must end before its time limit.
-    if [ "$failed" -ge 3 ]; then
-        echo "SKIP $1: three screens failed already."
+    if [ "$failed" -ge 6 ]; then
+        echo "SKIP $1: six screens failed already."
         return
     fi
     shoot "$@" && return
@@ -123,70 +123,99 @@ check() {
     explain "$1"
 }
 
+japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
+# largest <check arguments...>: at the largest text size the person can choose.
+largest() {
+    xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large || true
+    check "$@"
+    xcrun simctl ui "$device" content_size large || true
+}
+
 # A new install opens on sign-in. The signed-in screens need the test session.
 check sign-in-light light sign-in
 check sign-in-dark dark sign-in
-check sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
+check sign-in-japanese light sign-in "${japanese[@]}"
+largest sign-in-large-text light sign-in
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
 check two-step-light light two-step -genosTestPath /two-step
-check two-step-japanese dark two-step -genosTestPath /two-step \
-    -AppleLanguages '(ja)' -AppleLocale ja_JP
+check two-step-japanese dark two-step -genosTestPath /two-step "${japanese[@]}"
+# Which account it is, after a sign-in in the browser, and which team, for a person in several.
 check welcome-light light welcome -genosTestSession 1 -genosTestPath /welcome
+team=(-genosTestSession 1 -genosTestPath /choose-team)
+check choose-team-light light welcome "${team[@]}"
+check choose-team-dark dark welcome "${team[@]}"
+check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
 [ "$(preference genosHumanCheckResult)" = "passed" ] ||
     echo "NOTE sign-in-human-check: the check did not answer." >&2
-check chats-light light chats -genosTestSession 1
-check chats-dark dark chats -genosTestSession 1
-check chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
-xcrun simctl ui "$device" content_size accessibility-large
-check chats-large-text light chats -genosTestSession 1
-xcrun simctl ui "$device" content_size large
-# One chat, opened over the list.
+chats=(-genosTestSession 1)
+check chats-light light chats "${chats[@]}"
+check chats-dark dark chats "${chats[@]}"
+check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
+largest chats-large-text light chats "${chats[@]}"
+check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
+check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
+check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# One chat, opened over the list. Its last message was refused.
 chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
 check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
-check chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
-xcrun simctl ui "$device" content_size accessibility-large
-check chat-large-text light chat "${chat[@]}"
-xcrun simctl ui "$device" content_size large
+check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
+largest chat-large-text light chat "${chat[@]}"
+check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# What is behind its buttons: the test build presses them itself.
+check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
+check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
+check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
+    "${japanese[@]}"
+check write-light light write "${chat[@]}" -genosTestPress write
+check write-dark dark write "${chat[@]}" -genosTestPress write
+check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
+check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
+    "${japanese[@]}"
 # Its picture and its file, opened in the system's viewer.
 picture=(-genosTestSession 1 -genosTestPath /open-picture)
 check picture-light light picture "${picture[@]}"
 check picture-dark dark picture "${picture[@]}"
-check picture-japanese light picture "${picture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+check picture-japanese light picture "${picture[@]}" "${japanese[@]}"
 check file-light light file -genosTestSession 1 -genosTestPath /open-file
 # The field with a picture and a file that were chosen.
 chosen=(-genosTestSession 1 -genosTestPath /chat/test-chat-3)
 check chosen-light light chat "${chosen[@]}"
 check chosen-dark dark chat "${chosen[@]}"
-check chosen-japanese light chat "${chosen[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 check thread-light light thread "${thread[@]}"
 check thread-dark dark thread "${thread[@]}"
-check thread-japanese light thread "${thread[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
+largest thread-large-text light thread "${thread[@]}"
 # Screens behind a button: the test build opens them itself.
 capture=(-genosTestSession 1 -genosTestPath /capture)
 check capture-light light capture "${capture[@]}"
 check capture-dark dark capture "${capture[@]}"
-check capture-japanese light capture "${capture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
+largest capture-large-text light capture "${capture[@]}"
+check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 # What waits for the person, and an inbox with nothing in it.
 inbox=(-genosTestSession 1 -genosTestPath /inbox)
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
-check inbox-japanese light inbox "${inbox[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
-xcrun simctl ui "$device" content_size accessibility-large
-check inbox-large-text light inbox "${inbox[@]}"
-xcrun simctl ui "$device" content_size large
+check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
+largest inbox-large-text light inbox "${inbox[@]}"
+check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
-check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty \
-    -AppleLanguages '(ja)' -AppleLocale ja_JP
+check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
-check account-dark dark account -genosTestSession 1 -genosTestPath /account
+account=(-genosTestSession 1 -genosTestPath /account)
+check account-light light account "${account[@]}"
+check account-dark dark account "${account[@]}"
+check account-japanese light account "${account[@]}" "${japanese[@]}"
 
 # web_cache: the system must not keep an answer of the server in its web cache. A small server gives
 # one that may be kept for an hour. First with the cache left on, as an older version of the app

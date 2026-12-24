@@ -99,7 +99,7 @@ export async function fillWithTestInbox(
             options: ["80 mm", "58 mm"],
             recommendation: "80 mm",
             due: dateOf(now + 3 * DAY),
-            askedBy: { userId, name: "Mika" },
+            askedBy: { userId, name: "Mika Lund" },
         },
         item(2, {
             at: now - 12 * MINUTE,
@@ -133,5 +133,5 @@ export async function fillWithTestInbox(
         }),
         feed(7, "Aiko Mori", t.reply, { at: now - 3 * DAY, type: FeedType.reply, read: true }),
     ];
-    await store.putEntries(entries, []);
+    await store.putEntries(entries, [], { "inbox.as_of": String(now - 12 * MINUTE) });
 }

@@ -1,5 +1,6 @@
 import { refused } from "@shared/app-session";
 import type { Grant, RenewAnswer, SessionServer, Tokens } from "@shared/session";
+import type { Team } from "@shared/teams";
 
 import type { SignInFlow } from "./flow";
 
@@ -26,10 +27,20 @@ export const testGrant = (): Grant => ({
     account: {
         userId: "test-user",
         teamId: "test-team",
-        name: "Test account",
-        email: "test@example.com",
+        name: "Mika Lund",
+        email: "mika@example.com",
     },
 });
+
+/** What the person can choose from, for the pictures of the simulator check. */
+export const testTeams = (): Promise<Team[]> | null =>
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
+        ? Promise.resolve([
+              { id: "test-team-1", name: "Kiosk Works", guest: false },
+              { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
+              { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
+          ])
+        : null;
 
 /** The step of signing in that the simulator job wants a picture of. */
 export function testFlow(path: unknown): Partial<SignInFlow> {

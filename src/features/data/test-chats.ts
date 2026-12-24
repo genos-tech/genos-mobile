@@ -4,9 +4,11 @@
  * proves that a bundle without the check does not contain it.
  */
 import { getLocales } from "expo-localization";
+import { Settings } from "react-native";
 
 import type { Capture } from "@shared/capture";
-import { type Chat, ChatKind, type ChatListStore } from "@shared/chats";
+import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
+import type { Inbox } from "@shared/inbox";
 import type { ChatStore, Message } from "@shared/messages";
 
 export { fillWithTestInbox } from "./test-inbox";
@@ -156,7 +158,7 @@ type Talk = {
 
 const words = (text: string, styles = {}) => ({ type: "text", text, styles });
 const line = (...content: unknown[]) => ({ type: "paragraph", content });
-const mika = { type: "mention", props: { userId: "me", userName: "Mika" } };
+const mika = { type: "mention", props: { userId: "me", userName: "Mika Lund" } };
 
 const PICTURE = {
     type: "image",
@@ -311,12 +313,28 @@ const TALK: Record<"en" | "ja", Talk[]> = {
     ],
 };
 
+/** Written here and not on the server: refused, or while there is no connection. */
+const UNSENT = {
+    en: [
+        "The second version is easier to read from two meters away.",
+        "I’ll send my notes at ten.",
+    ],
+    ja: ["2つ目の案のほうが、2メートル離れても読みやすいです。", "10時にメモを送ります。"],
+};
+
+const isOffline = () => !!Settings.get("genosTestOffline");
+
+/** The pictures without a connection. */
+export function goTestOffline(...parts: Pick<Chats | Inbox, "onOffline">[]): void {
+    if (isOffline()) parts.forEach((part) => part.onOffline());
+}
+
 const toMessage =
     (channelId: string, now: number, userId: string, root?: string) =>
     ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
-            name === "me" ? { userId, userName: "Mika" } : { userId: name, userName: name };
+            name === "me" ? { userId, userName: "Mika Lund" } : { userId: name, userName: name };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -339,24 +357,31 @@ const toMessage =
     };
 
 /** Something half written in quick capture. */
-export const fillWithTestCapture = (capture: Capture): Promise<void> =>
-    capture.change({
-        text:
-            getLocales()[0]?.languageCode === "ja"
-                ? "印刷会社に電話して、用紙の納期を確認する"
-                : "Call the print shop about the paper for Thursday",
+export function fillWithTestCapture(capture: Capture): Promise<void> {
+    const japanese = getLocales()[0]?.languageCode === "ja";
+    return capture.change({
+        text: japanese
+            ? "印刷会社に電話して、用紙の納期を確認する"
+            : "Call the print shop about the paper for Thursday",
+        ...(Settings.get("genosTestCapture") === "task" && {
+            kind: "task",
+            project: { id: 1, name: japanese ? "キオスク公開準備" : "Kiosk launch" },
+        }),
     });
+}
 
 export async function fillWithTestChats(
-    store: ChatListStore & Pick<ChatStore, "applyDelta">,
+    store: ChatListStore & Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
     const now = Date.now();
+    if (Settings.get("genosTestChats") === "empty") return;
+    await store.setMark("chats.as_of", String(now - 12 * MINUTE));
     const rows = CHATS[language].map((chat, index): Chat => {
         const id = `test-chat-${index + 1}`;
         const sent = new Date(now - chat.ago * MINUTE).toISOString();
-        const mention = { type: "mention", props: { userId, userName: "Mika" } };
+        const mention = { type: "mention", props: { userId, userName: "Mika Lund" } };
         const last: Message = {
             id: `${id}-last`,
             channelId: id,
@@ -364,7 +389,7 @@ export async function fillWithTestChats(
             seq: 1,
             sender:
                 chat.by === "me"
-                    ? { userId, userName: "Mika" }
+                    ? { userId, userName: "Mika Lund" }
                     : { userId: chat.by, userName: chat.by },
             body: [
                 ...Array.from({ length: chat.photos ?? 0 }, () => ({ type: "image", props: {} })),
@@ -407,4 +432,18 @@ export async function fillWithTestChats(
             ),
         },
     });
+    const [refused, waiting] = UNSENT[language];
+    const write = async (id: string, text: string, ago: number) =>
+        store.addUnsent({
+            correlationId: id,
+            channelId,
+            parentId: null,
+            body: [line(words(text))],
+            bodyText: text,
+            createdAt: now - ago * MINUTE,
+            failed: false,
+        });
+    if (isOffline()) return write("test-chat-waiting", waiting!, 1);
+    await write("test-chat-refused", refused!, 15);
+    await store.failUnsent("test-chat-refused");
 }
