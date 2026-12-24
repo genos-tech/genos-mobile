@@ -15,6 +15,9 @@ import { SentenceText } from "./sentence-text";
 const GAP = 12;
 const START = 14;
 const END_COLUMN = 56;
+/** The check, in its place to touch, and what is left of the row after that. */
+const CHECK = 23;
+const END = 4;
 export const CORNER = 20;
 
 /** One row of the activities. Drawn again only when it, the day or the language changes. */
@@ -99,11 +102,12 @@ export const ActivityCard = memo(function ActivityCard({
                 <View
                     style={{
                         flexDirection: large ? "row" : "column",
-                        alignItems: "center",
+                        alignItems: large ? "center" : "flex-end",
                         justifyContent: large ? "space-between" : undefined,
                         minWidth: END_COLUMN,
                         paddingTop: large ? 0 : GAP,
-                        paddingEnd: large ? spacing.md : 0,
+                        paddingStart: large ? 0 : spacing.sm,
+                        paddingEnd: large ? spacing.md : END,
                     }}
                 >
                     <ThemedText
@@ -116,6 +120,8 @@ export const ActivityCard = memo(function ActivityCard({
                             color: read ? colors.textTertiary : colors.accentText,
                             fontWeight: read ? "400" : "500",
                             fontVariant: ["tabular-nums"],
+                            // The check below has room around it, so that it ends here too.
+                            marginEnd: large ? 0 : (MIN_TOUCH - CHECK) / 2,
                         }}
                     >
                         {time}
@@ -137,7 +143,7 @@ export const ActivityCard = memo(function ActivityCard({
                             <SymbolView
                                 name="checkmark.circle"
                                 tintColor={colors.textTertiary}
-                                size={23}
+                                size={CHECK}
                             />
                         </Pressable>
                     )}
