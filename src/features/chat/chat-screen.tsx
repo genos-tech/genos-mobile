@@ -74,9 +74,6 @@ export function ChatScreen({
     const seen = useRead(id, undefined, at !== undefined);
     const list = useRef<FlatList<Item>>(null);
     const offset = useRef(0);
-    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        offset.current = e.contentOffset.y;
-    };
     // The list moved by as much to keep its place, which would hide the newest message. Its offset
     // may already say so.
     const onFieldGrew = useCallback((by: number) => {
@@ -96,7 +93,12 @@ export function ChatScreen({
             target === "here" ? items.findIndex((item) => !isUnsent(item) && item.id === at) : -1,
         [target, items, at]
     );
-    const { placed, failed: notPlaced } = usePlace(list, found < 0 ? null : found);
+    const place = usePlace(list, found < 0 ? null : found, true);
+    const { placed, scrolled, drawn } = place;
+    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        offset.current = e.contentOffset.y;
+        scrolled(e);
+    };
     /** Not at the message yet, or not down to the newest ones: nothing else may move the list. */
     const inside = useRef(at !== undefined);
     const [follows, setFollows] = useState(at === undefined);
@@ -169,6 +171,7 @@ export function ChatScreen({
                 day={startsDay ? times.day(at, now) : null}
                 isNew={!isUnsent(item) && item.id === newFrom}
                 found={index === found}
+                onFound={place.measured}
                 offline={offlineSince !== null}
                 on={rows}
                 thread={thread}
@@ -278,7 +281,8 @@ export function ChatScreen({
                                 ref={list}
                                 // Not at the wrong place first.
                                 style={{ opacity: target === "here" && !placed ? 0 : 1 }}
-                                onScrollToIndexFailed={notPlaced}
+                                onScrollToIndexFailed={place.failed}
+                                onContentSizeChange={(_, height) => drawn(height)}
                                 onStartReached={
                                     placed && newer === "more"
                                         ? () => void room?.loadNewer()

@@ -77,7 +77,8 @@ export function ThreadScreen({
     const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
     // Older replies that are still on their way would move it again.
     const here = ready && found >= 0 && older !== "loading";
-    const { placed, failed: notPlaced } = usePlace(list, here ? found : null);
+    const placing = usePlace(list, here ? found : null);
+    const { placed, scrolled, drawn } = placing;
     const lost =
         messageId && complete && ready && found < 0 && messageId !== rootId
             ? t.chat.target.missing
@@ -103,6 +104,7 @@ export function ThreadScreen({
     /** A screen or more down: older replies that arrive then do not move what is being read. */
     const [deep, setDeep] = useState(false);
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        scrolled(e);
         const left = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
         place.current.atEnd = left < NEAR_END;
         setDeep(e.contentOffset.y > e.layoutMeasurement.height);
@@ -116,6 +118,7 @@ export function ThreadScreen({
         const { sent, atEnd, height, content: before, newest: known } = place.current;
         const grew = content > before;
         place.current.content = content;
+        drawn(content);
         if (!ready || (known !== undefined && !grew)) return;
         place.current.newest = newest;
         if (known === undefined || known === newest) return;
@@ -149,6 +152,7 @@ export function ThreadScreen({
                 day={startsDay ? times.day(at, now) : null}
                 isNew={false}
                 found={index === found}
+                onFound={placing.measured}
                 offline={offline}
                 on={rows}
             />
@@ -246,7 +250,7 @@ export function ThreadScreen({
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}
-                        onScrollToIndexFailed={notPlaced}
+                        onScrollToIndexFailed={placing.failed}
                         // Four screens each way: pictures further off give their memory back.
                         windowSize={9}
                         onViewableItemsChanged={onViewable}

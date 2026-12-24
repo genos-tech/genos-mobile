@@ -1,6 +1,12 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, memo, type ReactNode, useEffect, useMemo, useRef } from "react";
-import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-native";
+import {
+    type AccessibilityActionEvent,
+    Keyboard,
+    type LayoutChangeEvent,
+    Pressable,
+    View,
+} from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -68,6 +74,8 @@ interface RowProps {
     failedReply?: boolean;
     /** The one the screen was opened at. It stays marked. */
     found?: boolean;
+    /** Tells the height of that one. */
+    onFound?: (event: LayoutChangeEvent) => void;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
 }
@@ -147,7 +155,8 @@ const senderOf = (item: Item, me: Me) => {
 };
 
 function Content(props: RowProps) {
-    const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare } = props;
+    const { item, me, times, offline, on, thread, lastReply, failedReply, found, onFound, bare } =
+        props;
     const row = useRef<ComponentRef<typeof Pressable>>(null);
     useEffect(() => (found ? readFrom(() => row.current) : undefined), [found]);
     const t = useMessages();
@@ -270,6 +279,7 @@ function Content(props: RowProps) {
             {found ? (
                 <View
                     testID="found"
+                    onLayout={onFound}
                     style={{
                         position: "absolute",
                         start: 0,

@@ -158,6 +158,8 @@ export function SearchResults({
                             {server === "failed" && !onlyHere ? (
                                 <Button
                                     variant="link"
+                                    // In line with the edge of the rows.
+                                    style={{ marginStart: -spacing.sm }}
                                     title={t.error.retry}
                                     onPress={() => search?.again()}
                                 />
