@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 
 import { useMessages } from "@/i18n";
+import { solidBar } from "@/theme/navigation";
 
 /**
  * One native stack per tab. The chat, task and note screens belong to all of them, so a task
@@ -23,6 +24,8 @@ export default function TabStack({ segment }: { segment: string }) {
                 name={root}
                 options={{ title: t.tabs[tab], headerLargeTitleEnabled: true }}
             />
+            <Stack.Screen name="chat/[id]" options={solidBar} />
+            <Stack.Screen name="chat/[id]/thread/[root]" options={solidBar} />
         </Stack>
     );
 }

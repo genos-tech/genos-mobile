@@ -18,9 +18,12 @@ import { format } from "@shared/format";
 /** Messages with the field to write one over their end. Both move up with the keyboard. */
 export function Conversation({
     field,
+    onFieldHeight,
     children,
 }: {
     field: ReactNode;
+    /** Once the messages were given a new height of it. */
+    onFieldHeight?: () => void;
     /** Gets the height that the field covers. */
     children: (covered: number) => ReactNode;
 }) {
@@ -33,6 +36,7 @@ export function Conversation({
     const fieldSize = useSize((size) => setHeight(size.height));
     const focused = useIsFocused();
     useEffect(() => (focused ? stopOpening : undefined), [focused]);
+    useEffect(() => onFieldHeight?.(), [height, onFieldHeight]);
     return (
         <KeyboardAvoidingView
             behavior="padding"

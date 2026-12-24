@@ -27,7 +27,13 @@ export default function TabsLayout() {
                 </NativeTabs.BottomAccessory>
             ) : null}
             {TABS.map((tab) => (
-                <NativeTabs.Trigger key={tab.group} name={tab.group}>
+                <NativeTabs.Trigger
+                    key={tab.group}
+                    name={tab.group}
+                    // Each list says itself whether it leaves room for the bars. The messages of a
+                    // chat are upside down: the system would leave the room at the wrong end.
+                    disableAutomaticContentInsets
+                >
                     <NativeTabs.Trigger.Icon
                         sf={{ default: tab.sf, selected: tab.sfSelected }}
                         md={tab.md}
