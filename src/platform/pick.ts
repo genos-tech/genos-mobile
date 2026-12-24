@@ -149,20 +149,22 @@ export function discard(uri: string): void {
  * Only while nothing is being picked.
  */
 export function discardAll(): void {
-    const folders = [
-        own(),
-        new Directory(Paths.cache, "ImagePicker"),
-        new Directory(Paths.cache, "ImageManipulator"),
-        ...inboxes(),
-    ];
     let problem: unknown;
-    for (const folder of folders) {
+    const attempt = (work: () => void) => {
         try {
-            if (folder.exists) folder.delete();
+            work();
         } catch (error) {
             problem = error;
         }
-    }
+    };
+    const remove = (folder: Directory) =>
+        attempt(() => {
+            if (folder.exists) folder.delete();
+        });
+    remove(own());
+    remove(new Directory(Paths.cache, "ImagePicker"));
+    remove(new Directory(Paths.cache, "ImageManipulator"));
+    attempt(() => inboxes().forEach(remove));
     if (problem) throw problem;
 }
 
