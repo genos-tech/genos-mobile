@@ -56,6 +56,7 @@ export default function RootLayout() {
         presentation: "formSheet",
         sheetGrabberVisible: true,
         sheetAllowedDetents: [0.5, 1],
+        contentStyle: { backgroundColor: colors.raised },
     } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
