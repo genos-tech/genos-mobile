@@ -222,6 +222,8 @@ export function createFiles(options: FilesOptions) {
             return { status: "failed", problem };
         }
         const head = await folder.head(part, HEAD_BYTES);
+        // A sign-out, or the folder was emptied: nothing more is written.
+        if (stopped || job.again) return { status: "failed", problem: "failed" };
         // Asked for a copy and sent the picture itself: it is kept as that, unless that is on its
         // way or here already, so it is not fetched a second time to be opened.
         const sentWhole =
@@ -242,8 +244,12 @@ export function createFiles(options: FilesOptions) {
     }
 
     function next() {
-        for (const job of jobs.values()) {
+        // What the person asked for goes before what loads by itself.
+        const waiting = [...jobs.values()].filter((job) => !job.started);
+        waiting.sort((a, b) => Number(a.byItself) - Number(b.byItself));
+        for (const job of waiting) {
             if (stopped || running >= AT_ONCE) return;
+            // A job that ended at once may have started it already.
             if (job.started) continue;
             job.started = true;
             running += 1;

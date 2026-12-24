@@ -420,3 +420,41 @@ test("copies and pictures are both gone when the folder is emptied", async () =>
     expect(files.state(picture, true).status).toBe("none");
     expect(files.state(picture).status).toBe("none");
 });
+
+test("what the person asked for is fetched before what loads by itself", async () => {
+    const { files, asked } = setup();
+    for (let n = 0; n < 5; n += 1) void files.load(`/media/${n}.png`, "", true, true);
+    void files.load("/media/1.png", "");
+    await settle();
+    expect(asked).toHaveLength(3);
+    await asked[0]!.reply(200, COPY, "w800");
+    expect(asked[3]!.url).toBe(`${BASE}/media/1.png`);
+});
+
+test("a stop between the answer and keeping it writes nothing more", async () => {
+    let stop = async () => {};
+    const begun: string[] = [];
+    const folder: FileFolder = {
+        ...messageFiles,
+        begin(key) {
+            begun.push(key);
+            return messageFiles.begin(key);
+        },
+        async head(uri, length) {
+            const head = await messageFiles.head(uri, length);
+            await stop();
+            return head;
+        },
+    };
+    const { files, asked } = setup(folder);
+    void files.load(picture, "", true, true);
+    await settle();
+    stop = async () => {
+        await files.stop();
+        messageFiles.clear();
+    };
+    // The picture itself, which would be moved to its own place.
+    await asked[0]!.reply(200, PNG);
+    expect(begun).toEqual([await keyOf(copy)]);
+    expect(await kept(whole)).toBeNull();
+});
