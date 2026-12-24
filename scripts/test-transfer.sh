@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Compiles the file transfer and tries it against two small servers: one that is the app's own, and
-# one that a redirect points to. With Swift on macOS; elsewhere in Docker, where nothing else is
-# needed.
+# Compiles the file transfer and the switch of the web cache, and tries them against two small
+# servers: one that is the app's own, and one that a redirect points to. With Swift on macOS;
+# elsewhere in Docker, where nothing else is needed.
 set -euo pipefail
 cd "$(dirname "$0")/../modules/genos-transfer"
 
@@ -23,7 +23,7 @@ if [ "$(uname)" = Darwin ]; then
     node test/server.mjs >"$work/port" &
     stop=(kill $!)
     wait_for_port cat "$work/port"
-    swiftc -swift-version 5 -o "$work/try" ios/Transfer.swift test/main.swift
+    swiftc -swift-version 5 -o "$work/try" ios/Transfer.swift ios/WebCache.swift test/main.swift
     "$work/try" "http://127.0.0.1:$port"
 else
     servers="$(docker run --rm -d -v "$PWD/test:/test:ro" node:24-trixie-slim node /test/server.mjs)"
@@ -31,6 +31,6 @@ else
     wait_for_port docker logs "$servers"
     docker run --rm --network "container:$servers" -v "$PWD:/part:ro" -w /tmp \
         swift:6.2-noble bash -c \
-        "swiftc -swift-version 5 -o try /part/ios/Transfer.swift /part/test/main.swift &&
+        "swiftc -swift-version 5 -o try /part/ios/Transfer.swift /part/ios/WebCache.swift /part/test/main.swift &&
             timeout 60 ./try http://127.0.0.1:$port"
 fi

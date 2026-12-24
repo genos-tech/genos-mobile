@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'GenosTransfer'
   s.version        = '1.0.0'
-  s.summary        = 'Moves files between the device and the Genos server'
+  s.summary        = 'Moves files between the device and the Genos server, and keeps no web cache'
   s.description    = 'Streams a file, never follows a redirect and keeps nothing in a cache'
   s.license        = 'UNLICENSED'
   s.author         = 'Genos'

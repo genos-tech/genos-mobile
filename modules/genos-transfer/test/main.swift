@@ -1,4 +1,4 @@
-// Tries `Transfer` on Linux, where Swift has the same Foundation. Run by `scripts/test-transfer.sh`.
+// Tries `Transfer` and `WebCache` on Linux, where Swift has the same Foundation. Run by `scripts/test-transfer.sh`.
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -138,6 +138,95 @@ do {
     check("cancelled", answer.problem == .cancelled && size(file) == nil, answer)
 }
 
+// The system's web cache, with sessions made as any library makes them.
+do {
+    let caches = folder.appendingPathComponent("caches")
+    let app = "dev.example.app"
+    let own = caches.appendingPathComponent(app)
+    let places = [folder, FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]]
+
+    /// Whether the words of an answer are in any file, where the system would put them.
+    func kept(in places: [URL]) -> Bool {
+        let words = Data("words of a chat".utf8)
+        // Some of its files hold an answer in base 64, which starts at any of three places.
+        let written = (0...2).map { skip in
+            Data(Data(words.dropFirst(skip).prefix(12)).base64EncodedString().utf8)
+        }
+        return places.contains { place in
+            let files = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)
+            return (files?.allObjects as? [URL] ?? []).contains { file in
+                guard let data = try? Data(contentsOf: file) else { return false }
+                return ([words] + written).contains { data.range(of: $0) != nil }
+            }
+        }
+    }
+    func ask(_ path: String) {
+        let session = URLSession(configuration: .default)
+        let done = DispatchSemaphore(value: 0)
+        session.dataTask(with: request(path)) { data, _, _ in
+            check("\(path) is answered", data?.isEmpty == false)
+            done.signal()
+        }.resume()
+        if done.wait(timeout: .now() + 15) == .timedOut { check("\(path) ends", false) }
+        session.finishTasksAndInvalidate()
+    }
+    /// The system writes a little later.
+    func wait(_ most: Double, until isTrue: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(most)
+        while Date() < end {
+            if isTrue() { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return isTrue()
+    }
+
+    /// Hands the shared cache an answer, as a session does.
+    func store() {
+        let request = request("/stored")
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Cache-Control": "public, max-age=3600"])!
+        let words = Data("words of a chat".utf8)
+        URLCache.shared.storeCachedResponse(
+            CachedURLResponse(response: response, data: words), for: request)
+    }
+
+    // Without this part the words are found. Otherwise the search below would prove nothing.
+    #if canImport(Darwin)
+    URLCache.shared = URLCache(memoryCapacity: 1 << 20, diskCapacity: 1 << 26, directory: own)
+    ask("/words-to-keep")
+    if !wait(20, until: { kept(in: [folder]) }) { print("NOTE an answer to a session was not found") }
+    #else
+    // A session of this Foundation keeps nothing by itself.
+    URLCache.shared = URLCache(
+        memoryCapacity: 1 << 20, diskCapacity: 1 << 26, diskPath: own.path)
+    ask("/words-to-keep")
+    #endif
+    store()
+    check("a cache that is on is noticed", wait(20) { kept(in: [folder]) })
+
+    // What an earlier version left, and what is not ours to delete.
+    for name in ["Cache.db", "Cache.db-wal", "Cache.db-shm", "fsCachedData/1"] {
+        for place in [caches, own] {
+            let file = place.appendingPathComponent(name)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("words of a chat".utf8).write(to: file)
+        }
+    }
+    let other = own.appendingPathComponent("com.apple.metal")
+    try Data("other".utf8).write(to: other)
+    URLCache.shared.removeAllCachedResponses()
+    WebCache.turnOff(caches: caches, app: app)
+    check("what was left is deleted", wait(5) { !kept(in: [folder]) })
+    check("the rest of the folder stays", size(other) == 5)
+
+    for path in ["/words", "/words-to-keep", "/words", "/words-to-keep"] { ask(path) }
+    store()
+    Thread.sleep(forTimeInterval: 3)
+    check("no answer is kept", !kept(in: places))
+}
+
 struct Report: Decodable {
     struct Seen: Decodable {
         let url: String
@@ -173,6 +262,9 @@ check("nothing was asked after a cancel", !report.own.contains { $0.url == "/nev
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
 check("no cookie was sent", report.own.allSatisfy { $0.cookie == nil }, report)
 check("nothing came from a cache", report.own.filter { $0.url == "/file" }.count == 3, report)
+check(
+    "nor when a session of the system asked",
+    report.own.filter { $0.url.hasPrefix("/words") }.count == 5, report)
 let left = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())
     .filter { $0.hasPrefix("CFNetworkDownload") || $0.hasPrefix("URLSession") }
 check("nothing is left in the system's folder", left.isEmpty, left)

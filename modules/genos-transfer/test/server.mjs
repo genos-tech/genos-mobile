@@ -30,6 +30,15 @@ const other = createServer((_, answer) => {
                 answer.setHeader("Cache-Control", "max-age=3600");
                 return answer.end("x".repeat(300_000));
             }
+            if (request.url === "/words") {
+                // Like genos-api: with nothing about a cache.
+                answer.setHeader("Content-Type", "application/json");
+                return answer.end('{"text":"words of a chat"}');
+            }
+            if (request.url === "/words-to-keep") {
+                answer.setHeader("Cache-Control", "public, max-age=3600");
+                return answer.end('{"text":"words of a chat"}');
+            }
             if (request.url.startsWith("/redirect/")) {
                 answer.writeHead(Number(request.url.split("/")[2]), { Location: elsewhere });
                 return answer.end("moved");

@@ -1,6 +1,7 @@
 {
     "platforms": ["apple"],
     "apple": {
-        "modules": ["TransferModule"]
+        "modules": ["TransferModule"],
+        "appDelegateSubscribers": ["WebCacheOff"]
     }
 }

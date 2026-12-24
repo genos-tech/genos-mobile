@@ -1,4 +1,7 @@
-/** The app's way of sending a request to the Genos servers. */
+/**
+ * The app's way of sending a request to the Genos servers. No answer is kept by the system: the
+ * native part `WebCacheOff` sees to that, because `fetch` ignores the option `cache` here.
+ */
 import type { Transport } from "@shared/api";
 
 const LONGEST_MS = 30_000;
