@@ -59,6 +59,11 @@ shoot() {
         echo "FAIL $name: the app is not running any more." >&2
         return 1
     fi
+    # The line above the tab bar is a system part: a screenshot shows it, this proves it was built.
+    if [ "$screen" = "chats" ] && [ -z "$(preference genosLine)" ]; then
+        echo "FAIL $name: the line above the tab bar did not appear." >&2
+        return 1
+    fi
     echo "PASS $name: '$screen' opened and the app is running."
 }
 
@@ -69,3 +74,9 @@ shoot sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot chats-light light chats -genosTestSession 1
 shoot chats-dark dark chats -genosTestSession 1
 shoot chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
+# Screens behind a button: the test build opens them itself.
+shoot capture-light light capture -genosTestSession 1 -genosTestPath /capture
+shoot capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
+    -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot ask-light light ask -genosTestSession 1 -genosTestPath /ask
+shoot account-dark dark account -genosTestSession 1 -genosTestPath /account

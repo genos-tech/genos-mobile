@@ -28,15 +28,18 @@ export function Button({
                     alignItems: "center",
                     paddingHorizontal: spacing.lg,
                     paddingVertical: spacing.sm,
-                    borderRadius: radius.md,
+                    borderRadius: radius.full,
                     borderCurve: "continuous",
-                    backgroundColor: colors.surface,
+                    backgroundColor: colors.fill,
                     opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
                 },
                 style,
             ]}
         >
-            <ThemedText variant="headline" style={{ color: colors.accent, textAlign: "center" }}>
+            <ThemedText
+                variant="headline"
+                style={{ color: colors.accentText, textAlign: "center" }}
+            >
                 {title}
             </ThemedText>
         </Pressable>

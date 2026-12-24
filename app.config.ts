@@ -61,7 +61,7 @@ const config: ExpoConfig = {
         ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
         [
             "expo-splash-screen",
-            { backgroundColor: "#ffffff", dark: { backgroundColor: "#000000" } },
+            { backgroundColor: "#ffffff", dark: { backgroundColor: "#0d0b11" } },
         ],
     ],
 };

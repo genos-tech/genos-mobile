@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
+import { markScreenOpened } from "@/platform/simulator-check";
 import { format } from "@shared/format";
 
 import { session, useSessionState } from "./session";
@@ -22,7 +23,10 @@ export function AccountScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <MessageView title={format(t.account.signedInAs, { name })}>
+            <MessageView
+                onLayout={() => markScreenOpened("account")}
+                title={format(t.account.signedInAs, { name })}
+            >
                 <Button title={t.account.signOut} onPress={() => void session.signOut()} />
             </MessageView>
         </>

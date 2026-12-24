@@ -10,7 +10,12 @@ export const en = {
         open: "Quick capture",
         title: "Quick capture",
         close: "Close",
-        placeholder: "Write something",
+        placeholder: "What do you want to remember?",
+        line: "Write something down…",
+    },
+    back: "Back",
+    ask: {
+        open: "Ask Genos",
     },
     signIn: {
         title: "Genos",
