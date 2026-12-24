@@ -23,7 +23,7 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let onEnd: (Answer) -> Void
     /// For what `cancel` touches: it can be called from anywhere, also before the start.
     private let lock = NSLock()
-    private var session: URLSession?
+    private var task: URLSessionTask?
     private var cancelled = false
     private var answer = Answer()
     private var lastProgress = Date.distantPast
@@ -58,14 +58,15 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         start { $0.dataTask(with: request) }
     }
 
-    private func start(_ task: (URLSession) -> URLSessionTask) {
+    private func start(_ make: (URLSession) -> URLSessionTask) {
         lock.lock()
         defer { lock.unlock() }
         if cancelled { return onEnd(Answer(problem: .cancelled)) }
         let session = URLSession(
             configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
-        self.session = session
-        task(session).resume()
+        let task = make(session)
+        self.task = task
+        task.resume()
         // Lets go of this object once the task has ended.
         session.finishTasksAndInvalidate()
     }
@@ -74,7 +75,8 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         cancelled = true
-        session?.invalidateAndCancel()
+        // The task and not its session: Apple's no longer listens once it was told to finish.
+        task?.cancel()
     }
 
     private func report(_ done: Int64, of total: Int64) {
