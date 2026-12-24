@@ -127,6 +127,24 @@ test("running the migrations again changes nothing", async () => {
     await migrate(db);
 });
 
+test("the tables of an older version get what is new, and keep what is in them", async () => {
+    const { db } = await setup();
+    const store = createStore(db);
+    await store.setDraft("c1", "half a thought");
+    // As the versions before quick capture and before the inbox left them.
+    for (const [version, gone] of [
+        [4, ["capture", "inbox", "inbox_waiting"]],
+        [5, ["inbox", "inbox_waiting"]],
+    ] as const) {
+        for (const table of gone) await db.run(`DROP TABLE ${table}`);
+        await db.run(`PRAGMA user_version = ${version}`);
+        await migrate(db);
+        expect(await store.captured()).toEqual([]);
+        expect(await store.waiting()).toEqual([]);
+        expect((await store.drafts()).c1).toBe("half a thought");
+    }
+});
+
 test("the first fetch asks for everything, the next one from a little before the last", async () => {
     const { sync, answers, asked, shown } = await setup();
     answers.main = delta([message("m1")]);

@@ -332,6 +332,95 @@ test("quick capture over a chat leaves its text and its chosen files where they 
     expect(data.outgoing.uri(file!.id)).toBeNull();
 });
 
+test("a message with a file is opened out of the inbox, and its file out of the chat", async () => {
+    const withFile = {
+        ...message,
+        id: "m-a",
+        seq: 3,
+        body: [
+            ...message.body,
+            { type: "file", props: { url: "/media/hours.pdf", name: "hours.pdf" } },
+        ],
+        bodyText: "A private line",
+    };
+    const inside = { server_time: TIME, data: { messages: [withFile] } };
+    const before = answers["/api/v3/channels/c1/messages/"];
+    answers["/api/v3/channels/c1/messages/"] = inside;
+    answers["/api/v3/activities/"] = {
+        server_time: TIME,
+        activities: [activity("a", { message: withFile })],
+    };
+    await openChats();
+    const data = (await startData(account))!;
+    const load = jest.spyOn(data.files, "load").mockResolvedValue(null);
+    await act(async () => router.navigate("/inbox"));
+    await fireEvent.press(await screen.findByLabelText(/Ben Okafor.*A private line/));
+    expect(screen).toHavePathname("/chat/c1");
+    await fireEvent.press(await screen.findByText("hours.pdf"));
+    expect(load).toHaveBeenCalledWith("/media/hours.pdf", "hours.pdf");
+    answers["/api/v3/channels/c1/messages/"] = before;
+    answers["/api/v3/activities/"] = { server_time: TIME, activities: [] };
+});
+
+test("a sign-out ends every part, also when none of them can be ended as it should", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    const stuck = () => {
+        throw new Error("stuck");
+    };
+    const { sync, chats, reads, capture, inbox, files: opened, outgoing } = data;
+    const stops = [sync!, chats, reads!, capture, inbox, opened, outgoing].map((part) =>
+        jest.spyOn(part as { stop: () => unknown }, "stop").mockImplementation(stuck)
+    );
+    await act(async () => session.signOut());
+    stops.forEach((stop) => expect(stop).toHaveBeenCalledTimes(1));
+    expect(mockSockets[0]!.close).toHaveBeenCalled();
+    expect(files.size).toBe(0);
+    expect(await screen.findByText("Sign in to Genos")).toBeOnTheScreen();
+    // None of them did end, so it is their own business not to go on: here they are ended.
+    stops.forEach((stop) => stop.mockRestore());
+    sync!.stop();
+    chats.stop();
+    reads!.stop();
+    capture.stop();
+    inbox.stop();
+});
+
+test("what the parts ask for at once, at the first connection and at the next one", async () => {
+    let now = 0;
+    let most = 0;
+    const answer = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+        most = Math.max(most, (now += 1));
+        await new Promise((done) => setTimeout(done, 5));
+        now -= 1;
+        return answer(url, init);
+    });
+    const lists = [
+        "/api/v2/inbox/",
+        "/api/v2/task/questions/open/",
+        "/api/v3/activities/",
+        "/api/v3/channels/",
+        "/api/v3/channels/changed/",
+    ];
+    const paths = () => asked().map((path) => path.split("?")[0]);
+    try {
+        await openChats();
+        const data = (await startData(account))!;
+        await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
+        expect(paths().sort()).toEqual(lists);
+        mockFetch.mockClear();
+        const asOf = data.inbox.get().asOf!;
+        await act(async () => mockSockets[0]!.connect());
+        await waitFor(() => expect(data.inbox.get().asOf).toBeGreaterThan(asOf));
+        // Nothing for each chat, and no more than a phone sends to one server at once.
+        expect(paths().sort()).toEqual(lists);
+        expect(most).toBeLessThanOrEqual(6);
+    } finally {
+        mockFetch.mockImplementation(answer);
+    }
+});
+
 test("what was read just before the app is left is kept", async () => {
     const listen = jest.spyOn(AppState, "addEventListener");
     await openChats();
