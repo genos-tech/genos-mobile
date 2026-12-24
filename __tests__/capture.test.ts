@@ -708,3 +708,92 @@ test("a build with no servers keeps everything", async () => {
     expect(await capture.save(open)).toBe("kept");
     expect(capture.get().items).toHaveLength(1);
 });
+
+const source = {
+    href: "https://genosai.dev/workspace/chat/gm/c1/message/7",
+    from: "From GM",
+    text: "Check the sign\nBefore Monday",
+};
+const link = {
+    type: "paragraph",
+    content: [
+        { type: "text", text: "From GM: ", styles: { italic: true } },
+        { type: "link", href: source.href, content: [{ text: source.href }] },
+    ],
+};
+
+test("a message becomes a to-do with a link back, once also after a lost answer", async () => {
+    const { server } = await setup();
+    await capture.take({ kind: "todo", project: null, source });
+    capture.begin();
+    expect(capture.get().draft).toMatchObject({ kind: "todo", text: source.text });
+    server.next(lostAnswer);
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.made()).toEqual(["Check the sign"]);
+    expect(server.rows.todo![0]!.body.notes).toMatchObject([
+        { content: [{ text: "Before Monday" }] },
+        link,
+    ]);
+});
+
+test("a message becomes a task of its project, and the link lasts with no network", async () => {
+    const { server, restart } = await setup();
+    await capture.refreshProjects();
+    const project = capture.get().projects[1]!;
+    await capture.take({ kind: "task", project, source: { ...source, text: "One line" } });
+    server.offline(true);
+    expect(await capture.save(open)).toBe("kept");
+    await restart();
+    server.offline(false);
+    await capture.onConnected();
+    expect(server.rows.task).toMatchObject([
+        { title: "One line", body: { project: 4, content: [link] } },
+    ]);
+});
+
+test("what was half written waits behind a message, and comes back after it", async () => {
+    const { server, restart } = await setup();
+    await capture.change({ kind: "note", text: "Half a note" });
+    await capture.take({ kind: "todo", project: null, source });
+    // A second message does not take the place of what the person wrote.
+    await capture.take({ kind: "todo", project: null, source: { ...source, text: "Other" } });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.made()).toEqual(["Other"]);
+    expect(capture.get().draft).toMatchObject({ kind: "note", text: "Half a note" });
+    expect(capture.get().draft.source).toBeFalsy();
+
+    await capture.take({ kind: "todo", project: null, source });
+    await restart();
+    expect(capture.get().draft).toMatchObject({ kind: "note", text: "Half a note" });
+});
+
+test("a message the person did not touch goes when the sheet closes; a changed one stays", async () => {
+    const { store, restart } = await setup();
+    await capture.take({ kind: "todo", project: null, source });
+    capture.end();
+    await pass(0);
+    expect(capture.get().draft.text).toBe("");
+    expect(await store.captureDraft()).toBeNull();
+
+    await capture.change({ text: "Mine" });
+    await capture.take({ kind: "todo", project: null, source });
+    await capture.change({ text: "Check it myself" });
+    capture.end();
+    await restart();
+    expect(capture.get().draft).toMatchObject({ text: "Check it myself", source });
+    // Emptied by the person: then the one behind it is next.
+    await capture.change({ text: "" });
+    capture.end();
+    expect(capture.get().draft.text).toBe("Mine");
+});
+
+test("undo gives the text back with its link, and not mixed with another text", async () => {
+    await setup();
+    await capture.take({ kind: "todo", project: null, source });
+    await capture.save(open);
+    await capture.change({ text: "Typed since" });
+    expect(await capture.undo()).toBe(true);
+    expect(capture.get().draft).toMatchObject({ text: source.text, source });
+    capture.end();
+    expect(capture.get().draft).toMatchObject({ text: "Typed since" });
+});

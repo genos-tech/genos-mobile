@@ -24,6 +24,16 @@ export interface CaptureProject {
     teamId?: string;
 }
 
+/** The message that a text was taken from. A link to it is saved with the text. */
+export interface CaptureSource {
+    /** The website's address of the message. */
+    href: string;
+    /** Where it is, such as "From DM", in the person's own language. */
+    from: string;
+    /** The text as it was taken. */
+    text: string;
+}
+
 /** What is in the sheet. Kept on the device while it is written. */
 export interface CaptureDraft {
     kind: CaptureKind;
@@ -35,10 +45,13 @@ export interface CaptureDraft {
     project: CaptureProject | null;
     person: Person | null;
     due: string | null;
+    source?: CaptureSource | null;
+    /** What was half written before a message was taken. It comes back after that. */
+    aside?: CaptureDraft | null;
 }
 
 /** What the person has saved and the server does not have yet, as far as is known. */
-export interface Captured extends CaptureDraft {
+export interface Captured extends Omit<CaptureDraft, "aside"> {
     /** Made here, and sent with it: the same for every try. */
     id: string;
     createdAt: number;
@@ -147,6 +160,11 @@ function parse<T>(text: string | null, fallback: T): T {
     }
 }
 
+/** The draft, or what waits behind it. Null when there is no text at all. */
+function worthKeeping(draft: CaptureDraft): CaptureDraft | null {
+    return draft.text.trim() ? draft : (draft.aside ?? null);
+}
+
 type Step =
     | "saved"
     /** Not on the server, for certain. */
@@ -216,7 +234,7 @@ export function createCapture(options: CaptureOptions) {
         writing ??= (async () => {
             while (written !== state.draft) {
                 const draft = state.draft;
-                await store.setCaptureDraft(draft.text.trim() ? draft : null);
+                await store.setCaptureDraft(worthKeeping(draft));
                 written = draft;
             }
         })().finally(() => {
@@ -391,9 +409,15 @@ export function createCapture(options: CaptureOptions) {
 
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
-        const { kind, day, remindAt, project, person, due } = item;
-        const text = [item.text, state.draft.text].filter((part) => part.trim()).join("\n");
-        return { kind, text, day, remindAt, project, person, due };
+        const { kind, day, remindAt, project, person, due, source } = item;
+        const own = { kind, day, remindAt, project, person, due };
+        const { draft } = state;
+        // A link belongs to one text only, so these do not become one.
+        if (source || draft.source) {
+            return { ...own, text: item.text, source, aside: worthKeeping(draft) };
+        }
+        const text = [item.text, draft.text].filter((part) => part.trim()).join("\n");
+        return { ...own, text };
     }
 
     /** The text is in the sheet again, and nowhere else on the device. */
@@ -428,6 +452,12 @@ export function createCapture(options: CaptureOptions) {
             due: past(draft.due) ? null : draft.due,
             remindAt: draft.remindAt !== null && draft.remindAt <= now() ? null : draft.remindAt,
         };
+    }
+
+    /** Without the text of a message that the person did not touch: that is still in its chat. */
+    function left(draft: CaptureDraft): CaptureDraft {
+        const touched = draft.text.trim() && draft.text !== draft.source?.text;
+        return !draft.source || touched ? draft : upToDate(draft.aside ?? empty());
     }
 
     /** Whether it is gone from the server. Rejects when nobody can tell. */
@@ -466,14 +496,32 @@ export function createCapture(options: CaptureOptions) {
             ]);
             all = items;
             lastProject = Number(last) || null;
-            const kept = upToDate({ ...empty(), ...draft });
+            const kept = left(upToDate({ ...empty(), ...draft }));
             written = kept;
             publish({ draft: kept, projects: parse(projects, []) });
         },
 
         /** The sheet opens. What was chosen there without a text is forgotten. */
         begin() {
-            publish({ draft: state.draft.text.trim() ? upToDate(state.draft) : empty() });
+            publish({ draft: upToDate(worthKeeping(state.draft) ?? empty()) });
+        },
+
+        /** A message becomes the text of the sheet. What was half written there waits. */
+        take(
+            fields: Pick<CaptureDraft, "kind" | "project"> & { source: CaptureSource }
+        ): Promise<void> {
+            const aside = worthKeeping(left(state.draft));
+            const { text } = fields.source;
+            publish({ draft: { ...empty(), ...fields, text, aside } });
+            return writeDraft();
+        },
+
+        /** The sheet closes. */
+        end() {
+            const draft = left(state.draft);
+            if (draft === state.draft) return;
+            publish({ draft });
+            void writeDraft().catch(onError);
         },
 
         /** Every change of the sheet. Rejects when the device could not keep it. */
@@ -489,8 +537,9 @@ export function createCapture(options: CaptureOptions) {
          */
         async save(isOpen: () => boolean): Promise<CaptureOutcome> {
             const { draft, project } = state;
+            const { aside, ...own } = draft;
             const item: Captured = {
-                ...draft,
+                ...own,
                 day: draft.day && draft.day > today() ? draft.day : today(),
                 project: draft.kind === "task" ? project : draft.project,
                 id: newId(),
@@ -500,8 +549,8 @@ export function createCapture(options: CaptureOptions) {
                 stopped: null,
             };
             await writing?.catch(onError);
-            const next = empty();
-            await store.moveCapture({ draft: null, put: item });
+            const next = aside ? upToDate(aside) : empty();
+            await store.moveCapture({ draft: aside ? next : null, put: item });
             written = next;
             all = [...all, item];
             // Typed while it was being kept: that stays.
@@ -535,9 +584,9 @@ export function createCapture(options: CaptureOptions) {
                 if (itemOf(item.id)) later();
                 return "saved";
             }
-            const left = itemOf(item.id);
-            if (step !== "later" && left && isOpen()) {
-                const back = takeBack(left).then(
+            const unsaved = itemOf(item.id);
+            if (step !== "later" && unsaved && isOpen()) {
+                const back = takeBack(unsaved).then(
                     () => true,
                     (error: unknown) => void onError(error)
                 );
@@ -545,7 +594,7 @@ export function createCapture(options: CaptureOptions) {
                 if (await back) return step;
             }
             // One that is not sent any more is shown as such, where the person can decide.
-            if (!left?.stopped) told(item, "kept");
+            if (!unsaved?.stopped) told(item, "kept");
             later();
             return "kept";
         },
@@ -563,8 +612,8 @@ export function createCapture(options: CaptureOptions) {
             };
             try {
                 if (notice.kind === "kept") {
-                    const left = itemOf(item.id);
-                    if (!left || left.triedAt !== null || active.has(item.id)) {
+                    const waits = itemOf(item.id);
+                    if (!waits || waits.triedAt !== null || active.has(item.id)) {
                         throw new Error("on its way by now");
                     }
                     await takeBack(item);

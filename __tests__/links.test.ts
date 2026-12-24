@@ -1,4 +1,5 @@
-import { parseLink } from "@shared/links";
+import { messageAddress, parseLink } from "@shared/links";
+import type { Message } from "@shared/messages";
 
 import { redirectSystemPath } from "@/app/+native-intent";
 
@@ -60,4 +61,32 @@ test("a bad id in the query is left out", () => {
 test("an id with other characters is refused", () => {
     expect(parseLink("genos://task/a b")).toBeNull();
     expect(parseLink("genos://note/" + "a".repeat(65))).toBeNull();
+});
+
+test.each([
+    [{ channelKind: 1 }, null, `chat/dm/${uuid}/message/42`],
+    [{}, { kind: 2 }, `chat/gm/${uuid}/message/42`],
+    [
+        { channelKind: 4, isThreadReply: true, threadRootId: "r1" },
+        null,
+        `chat/mdm/${uuid}/thread/r1/message/42`,
+    ],
+    [{ channelKind: 3, taskId: 57 }, { kind: 3, projectId: 1 }, "tasks/project/1/task/57"],
+    // Its project is not known.
+    [{ channelKind: 3, taskId: 57 }, null, `chat/pm/${uuid}/message/42`],
+    [{}, null, "chat"],
+])("the address of a message is the web app's own: %j", (over, chat, address) => {
+    const message = {
+        id: "m1",
+        channelId: uuid,
+        seq: 42,
+        isThreadReply: false,
+        tsSent: "",
+        tsUpdated: "",
+        deletedAt: null,
+        ...over,
+    };
+    expect(messageAddress(message as Message, chat)).toBe(
+        `https://genosai.dev/workspace/${address}`
+    );
 });

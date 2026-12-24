@@ -22,6 +22,8 @@ import { createStore, migrate } from "@/features/offline/store";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
+import { createCapture } from "@shared/capture";
+import { createFlags } from "@shared/flags";
 import type { Api } from "@shared/api";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
@@ -208,6 +210,15 @@ async function setup(
     });
     const me = { userId: "me", userName: "Mika Lund" };
     const actions = createActions({ store, send: did, me, refresh: async () => true });
+    const flags = createFlags({ store, api: null, send: did, connected: () => link.up });
+    const capture = createCapture({
+        store,
+        server: null,
+        me: { userId: "me", name: "Mika Lund" },
+        newId: () => "capture",
+        today: () => "2026-12-24",
+    });
+    running.push(flags, capture);
     const people = async () => [
         { userId: "ben", name: "Ben Okafor" },
         { userId: "misaki", name: "佐藤 美咲" },
@@ -215,11 +226,12 @@ async function setup(
     const rooms = new Set();
     const data = {
         ...{ store, sync, chats, room, thread, rooms, reads, actions, people, outgoing },
+        ...{ flags, capture },
         userId: "me",
     };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
-    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing };
+    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing, flags, capture };
 }
 
 const show = async () => {
@@ -544,11 +556,84 @@ test("the menu of a message has what this person can do with it", async () => {
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
-    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy"]);
-    expect(await offered("Text 2")).toEqual(["Reply in thread", "Copy", "Edit", "Delete"]);
+    const later = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
+    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", ...later]);
+    expect(await offered("Text 2")).toEqual([
+        ...["Reply in thread", "Copy", "Edit"],
+        ...later,
+        "Delete",
+    ]);
     // Others have answered it.
-    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit"]);
-    expect(await offered("Print signs")).toEqual(["Copy"]);
+    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit", ...later]);
+    // It is a task already.
+    expect(await offered("Print signs")).toEqual(["Copy", ...later.slice(0, 3)]);
+});
+
+test("a flag shows on the message at once, and is taken off or marked done there", async () => {
+    const { did } = await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    expect(did).toHaveBeenLastCalledWith("flag.add", { message_id: "m00001" });
+    expect(screen.getByTestId("mark-flagged")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Text 1\. Flagged$/)).toBeOnTheScreen();
+    await openMenu("Text 1");
+    expect(choice("Flag for later")).toBeNull();
+    await pick("Remove flag");
+    expect(did).toHaveBeenLastCalledWith("flag.remove", { message_id: "m00001" });
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    await openMenu("Text 1");
+    await pick("Mark done");
+    expect(did).toHaveBeenLastCalledWith("flag.complete", { message_id: "m00001" });
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+});
+
+test("a flag offline: the person is told, and nothing changes", async () => {
+    const { did, link } = await setup([message(1)]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show();
+    link.up = false;
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    expect(alert).toHaveBeenCalledWith("No connection", expect.any(String));
+    expect(did).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+});
+
+test("a reminder that is set shows on the message and in its menu", async () => {
+    const { flags, store } = await setup([message(1)]);
+    const at = new Date(Date.now() + 86_400_000).setHours(9, 0, 0, 0);
+    const flag = { id: "f1", messageId: "m00001", tsCreated: new Date().toISOString() };
+    const reminder = { messageId: "m00001", remindAt: new Date(at).toISOString() };
+    await store.setMark("flags.open", JSON.stringify([flag]));
+    await store.setMark("flags.reminders", JSON.stringify([reminder]));
+    await flags.open();
+    await show();
+    expect(screen.getByLabelText(/Flagged\. Reminder: Tomorrow \d+:00/)).toBeOnTheScreen();
+    await openMenu("Text 1");
+    await pick(screen.getByRole("menuitem", { name: /^Reminder: / }).props.accessibilityLabel);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/remind?messageId=m00001");
+});
+
+test("a message opens in quick capture with its words and the way back to it", async () => {
+    const { capture } = await setup([message(1), message(2, { body: [], bodyText: "" })]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Add to To-Do");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/capture");
+    expect(capture.get().draft).toMatchObject({
+        kind: "todo",
+        text: "Text 1",
+        source: {
+            from: "From DM",
+            href: "https://genosai.dev/workspace/chat/dm/c1/message/1",
+        },
+    });
+    await openMenu("Text 1");
+    await pick("Create task");
+    expect(capture.get().draft).toMatchObject({ kind: "task", text: "Text 1" });
 });
 
 test("a tap opens the thread, and a reply sent to the chat opens the one it is in", async () => {

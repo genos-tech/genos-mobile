@@ -86,6 +86,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    const answered = messages.find(({ replyCount }) => Number(replyCount) > 0);
+    useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[]) => {

@@ -2,12 +2,13 @@
 import { render, screen } from "@testing-library/react-native";
 import { Settings } from "react-native";
 
-import { fillWithTestChats, goTestOffline } from "@/features/data/test-chats";
+import { fillWithTestChats, fillWithTestFlags, goTestOffline } from "@/features/data/test-chats";
 import { createStore, migrate } from "@/features/offline/store";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 import { WelcomeScreen } from "@/features/session/welcome-screen";
 import { createChats } from "@shared/chats";
+import { createFlags } from "@shared/flags";
 import { createInbox } from "@shared/inbox";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -44,6 +45,13 @@ async function filled() {
     await fillWithTestChats(store, "me");
     // Each start of the app fills it, also with what the last one left.
     await fillWithTestChats(store, "me");
+    await fillWithTestFlags(store, "me");
+    const flags = createFlags({
+        store,
+        api: null,
+        send: async () => null,
+        connected: () => false,
+    });
     const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     const inbox = createInbox({
         store,
@@ -54,9 +62,10 @@ async function filled() {
     });
     await chats.open();
     await inbox.open();
+    await flags.open();
     goTestOffline(chats, inbox);
-    closing.push(chats.stop, inbox.stop);
-    return { chats, inbox, unsent: await store.unsent() };
+    closing.push(chats.stop, inbox.stop, flags.stop);
+    return { chats, inbox, flags, unsent: await store.unsent() };
 }
 
 test("one message of the open chat was refused", async () => {
@@ -79,6 +88,16 @@ test("a person can have no chats at all", async () => {
     asked("genosTestChats", "empty");
     const { chats } = await filled();
     expect(chats.get()).toMatchObject({ chats: [], status: "ready" });
+});
+
+test("every flagged message is there, and there can be none", async () => {
+    asked();
+    const { get } = (await filled()).flags;
+    expect(get().open).toHaveLength(4);
+    expect(get().open.filter((id) => !get().messages.has(id))).toEqual([]);
+    expect([...get().reminders.keys()]).toEqual(["test-chat-2-2"]);
+    asked("genosTestFlags", "empty");
+    expect((await filled()).flags.get()).toMatchObject({ status: "ready", open: [] });
 });
 
 test.each([

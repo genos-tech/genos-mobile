@@ -5,6 +5,8 @@
  * A link only ever opens a screen. It never signs in, sends or changes anything, and every id is
  * checked before it is used.
  */
+import type { Message } from "./messages";
+
 export const GENOS_WEB_HOST = "genosai.dev";
 
 /** Note ids are only unique within their kind, so a note link always carries it. */
@@ -19,6 +21,28 @@ export type AppLink =
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
 const NOTE_KINDS: readonly string[] = ["personal", "task", "chat"];
+
+/** The kinds of chat as the web app writes them in an address. */
+const CHAT_PATHS: Record<number, string> = { 1: "dm", 2: "gm", 3: "pm", 4: "mdm" };
+
+/**
+ * The website's address of a message, the same as its "Copy message link" gives. A task card leads
+ * to its task.
+ */
+export function messageAddress(
+    message: Message,
+    chat: { kind: number; projectId?: unknown } | null
+): string {
+    const site = `https://${GENOS_WEB_HOST}/workspace`;
+    const { channelId, isThreadReply, threadRootId, taskId, seq } = message;
+    if (taskId != null && !isThreadReply && typeof chat?.projectId === "number") {
+        return `${site}/tasks/project/${chat.projectId}/task/${String(taskId)}`;
+    }
+    const kind = CHAT_PATHS[Number(message.channelKind ?? chat?.kind)];
+    if (!kind) return `${site}/chat`;
+    const thread = isThreadReply && threadRootId ? `/thread/${String(threadRootId)}` : "";
+    return `${site}/chat/${kind}/${channelId}${thread}/message/${String(seq ?? message.id)}`;
+}
 
 const isId = (value: string | undefined): value is string => !!value && ID.test(value);
 const split = (path: string) => path.split("/").filter(Boolean);

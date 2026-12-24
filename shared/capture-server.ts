@@ -1,6 +1,6 @@
 /** What quick capture asks of the server: creating and taking back. */
 import type { Api } from "./api";
-import type { Captured, CaptureKind, CaptureProject } from "./capture";
+import type { Captured, CaptureKind, CaptureProject, CaptureSource } from "./capture";
 import type { Person } from "./mentions";
 import { myTeams } from "./teams";
 
@@ -24,11 +24,21 @@ export function titleOf(text: string): string {
     return `${first.slice(0, TITLE_LENGTH - 1).replace(/[\ud800-\udbff]$/, "")}…`;
 }
 
-/** The lines under the title, or null when there are none. */
-function bodyOf(text: string) {
+/** The way back to a message, written as the web app does it. */
+const linkBack = ({ href, from }: CaptureSource) => ({
+    ...paragraph(""),
+    content: [
+        { type: "text", text: `${from}: `, styles: { italic: true } },
+        { type: "link", href, content: [{ type: "text", text: href, styles: {} }] },
+    ],
+});
+
+/** The lines under the title and the link back, or null when there are none. */
+function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
     const all = lines(text);
     const rest = all[0]!.trim().length > TITLE_LENGTH ? all : all.slice(1);
-    return rest.length ? rest.map(paragraph) : null;
+    const blocks = [...rest.map(paragraph), ...(source ? [linkBack(source)] : [])];
+    return blocks.length ? blocks : null;
 }
 
 type Row = Record<string, unknown>;
@@ -43,7 +53,7 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
                 team_id: teamId,
                 local_date: item.day,
                 title: titleOf(item.text),
-                notes: bodyOf(item.text),
+                notes: bodyOf(item),
                 category_id: null,
                 parent_item_id: null,
                 sort_order: 0,
@@ -61,7 +71,7 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
                 priority: null,
                 effort_level: null,
                 status: "Open",
-                content: bodyOf(item.text) ?? [paragraph("")],
+                content: bodyOf(item) ?? [paragraph("")],
                 due_date: item.due,
                 links: null,
                 tags: [],
@@ -78,7 +88,7 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
                 parent_note_id: null,
                 folder_id: null,
                 title: titleOf(item.text),
-                body: bodyOf(item.text) ?? [paragraph("")],
+                body: bodyOf(item) ?? [paragraph("")],
             });
             return made?.noteId;
         },

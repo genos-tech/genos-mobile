@@ -94,6 +94,15 @@ export default function RootLayout() {
                             }}
                         />
                         <Stack.Screen
+                            name="remind"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.remind.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />

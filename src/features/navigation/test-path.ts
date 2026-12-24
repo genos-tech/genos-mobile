@@ -14,8 +14,12 @@ const SCREENS = [
     "/ask",
     "/capture",
     "/chat/test-chat-2",
+    "/flagged",
     "/inbox",
     "/new-chat",
+    // Without a reminder, and with one that is set.
+    "/remind?messageId=test-chat-2-0",
+    "/remind?messageId=test-chat-2-2",
     "/chat/test-chat-2/thread/test-chat-2-2",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",

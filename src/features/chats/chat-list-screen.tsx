@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { FlaggedLink } from "@/features/flags/flagged-link";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -85,6 +86,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                 ready && chats.length ? (
                     <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
                         <FilterChips value={filter} onChange={setFilter} />
+                        {filter === "all" ? <FlaggedLink /> : null}
                         {offline === null ? null : (
                             <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
                                 <Pill
