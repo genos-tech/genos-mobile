@@ -1,5 +1,6 @@
 import { ApiError } from "@shared/api";
 import { compose } from "@shared/compose";
+import type { ProjectPage } from "@shared/task-server";
 
 import { nodeDatabase } from "./helpers/node-database";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
@@ -533,6 +534,44 @@ describe("changing a task", () => {
         expect(tasks.get("task:1").value?.task.priority).toBe("Low");
     });
 
+    test("a no takes a choice back from a list that was loaded meanwhile, on the device too", async () => {
+        const { server, tasks, store } = await setup();
+        server.refuse.set(`write ${TASK}`, forbidden());
+        const release = hold(server);
+        const saved = tasks.change("1", { priority: "Low" });
+        await tasks.refresh("project:1");
+        const priority = (rows?: { id: string; priority: string | null }[]) =>
+            rows?.find((row) => row.id === "1")?.priority;
+        expect(priority(tasks.get("project:1").value?.rows)).toBe("Low");
+        const kept = async () =>
+            priority(((await store.taskPage("project:1"))?.value as ProjectPage).rows);
+        expect(await kept()).toBe("Normal");
+        release();
+        await expect(saved).rejects.toMatchObject({ kind: "forbidden" });
+        expect(priority(tasks.get("project:1").value?.rows)).toBe("Normal");
+        expect(await kept()).toBe("Normal");
+    });
+
+    test("two that are both refused leave what was there before", async () => {
+        const { server, tasks } = await setup();
+        server.refuse.set(`write ${TASK}`, forbidden());
+        const both = [
+            tasks.change("1", { priority: "High" }),
+            tasks.change("1", { priority: "Low" }),
+        ];
+        expect(tasks.get("task:1").value?.task.priority).toBe("Low");
+        await Promise.allSettled(both);
+        expect(tasks.get("task:1").value?.task.priority).toBe("Normal");
+    });
+
+    test("what was saved is on the device, also for lists that are not on a screen", async () => {
+        const { tasks, store } = await setup();
+        await tasks.change("1", { priority: "High" });
+        await new Promise((done) => setTimeout(done, 5));
+        const { rows } = (await store.taskPage("project:1"))!.value as ProjectPage;
+        expect(rows.find((row) => row.id === "1")?.priority).toBe("High");
+    });
+
     test("without a connection nothing is changed", async () => {
         const { server, tasks } = await setup();
         tasks.onOffline();
@@ -560,13 +599,37 @@ describe("writing a comment", () => {
     test("it is there afterwards", async () => {
         const { tasks, count } = await setup();
         await tasks.comment("1", hello());
+        await tasks.refresh("task:1");
         expect(count()).toBe(2);
+    });
+
+    test("it counts as sent as soon as Genos has it", async () => {
+        const { server, tasks } = await setup();
+        server.refuse.set("cards/", new ApiError("server", 503));
+        await expect(tasks.comment("1", hello())).resolves.toBeUndefined();
+    });
+
+    test("sent twice while it is on its way, it is there once", async () => {
+        const { server, tasks } = await setup();
+        await Promise.all([tasks.comment("1", hello()), tasks.comment("1", hello())]);
+        expect(server.written).toHaveLength(1);
+    });
+
+    test("an old one with the same words is not taken for the new one", async () => {
+        const { server, tasks } = await setup();
+        // Written on the web after this device last asked.
+        server.comments["1"]!.push(
+            comment(9, { senderId: "me", senderName: "Mika", commentBody: hello() })
+        );
+        server.refuse.set("write /api/v2/task/comment/", new ApiError("server", 502));
+        await expect(tasks.comment("1", hello())).rejects.toMatchObject({ kind: "server" });
     });
 
     test("one whose answer was lost is found, and is not an error", async () => {
         const { server, tasks, count } = await setup();
         server.lose = true;
         await tasks.comment("1", hello());
+        await tasks.refresh("task:1");
         expect(count()).toBe(2);
         expect(server.written).toHaveLength(1);
     });
@@ -574,15 +637,25 @@ describe("writing a comment", () => {
     test("sent again after no answer at all, it is there only once", async () => {
         const { server, tasks, count } = await setup();
         server.lose = true;
+        const release = (() => {
+            let go = () => {};
+            server.slow = new Promise((resolve) => (go = resolve));
+            return () => go();
+        })();
+        const sent = tasks.comment("1", hello());
+        await new Promise((done) => setTimeout(done, 5));
         server.refuse.set("comment/", new ApiError("offline"));
-        await expect(tasks.comment("1", hello())).rejects.toMatchObject({ kind: "offline" });
+        release();
+        await expect(sent).rejects.toMatchObject({ kind: "offline" });
         server.lose = false;
         server.refuse.clear();
         await tasks.comment("1", hello());
+        await tasks.refresh("task:1");
         expect(server.written).toHaveLength(1);
         expect(count()).toBe(2);
         // The same words on purpose are a new one.
         await tasks.comment("1", hello());
+        await tasks.refresh("task:1");
         expect(server.written).toHaveLength(2);
         expect(count()).toBe(3);
     });

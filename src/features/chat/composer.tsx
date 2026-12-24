@@ -174,6 +174,13 @@ export function Composer({
     const [busy, setBusy] = useState(false);
     const kept = useRef({ text: draft, onDraft });
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const here = useRef(true);
+    useEffect(() => {
+        here.current = true;
+        return () => {
+            here.current = false;
+        };
+    }, []);
     const field = useRef<ComponentRef<typeof TextInput>>(null);
     /** The people that were picked, the latest first: two can have the same name. */
     const picked = useRef<Person[]>(named);
@@ -227,7 +234,7 @@ export function Composer({
             written.then(
                 () => {
                     // An edited message closes the field itself.
-                    if (onCancel) return;
+                    if (onCancel || !here.current) return;
                     setBusy(false);
                     const now = kept.current.text;
                     leave(now.startsWith(text) ? now.slice(text.length).trimStart() : now);

@@ -13,6 +13,8 @@ import { title } from "./helpers/task-bars";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
+/** Whether the screen is the one that people see. */
+const mockFront = { now: true };
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars: make } = jest.requireActual("./helpers/task-bars");
@@ -20,7 +22,7 @@ jest.mock("expo-router", () => {
         Stack: make(),
         router: { push: (path: string) => mockPush(path), navigate: mockPush },
         useRouter: () => ({ push: mockPush }),
-        useIsFocused: () => true,
+        useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Color: {},
     };
@@ -42,6 +44,7 @@ jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
+    mockFront.now = true;
     stopTasks();
     jest.useRealTimers();
 });
@@ -391,6 +394,44 @@ describe("changing a task", () => {
         expect(screen.queryByTestId("due-calendar")).toBeNull();
     });
 
+    test("a day that is refused is not marked any more", async () => {
+        said();
+        const server = full();
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
+        await open(server, "2");
+        await fireEvent.press(button("Due date, Today"));
+        const shown = () => screen.getByTestId("due-calendar").props.value.getDate();
+        const today = shown();
+        jest.useFakeTimers();
+        const other = new Date(2027, 0, today === 5 ? 6 : 5, 12);
+        await fireEvent(screen.getByTestId("due-calendar"), "valueChange", {}, other);
+        expect(shown()).toBe(other.getDate());
+        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
+        expect(shown()).toBe(today);
+    });
+
+    test("without a day, today is one tap", async () => {
+        const { server } = await open(undefined, "5");
+        await fireEvent.press(button("Due date, None"));
+        await fireEvent.press(button("Today"));
+        expect(await screen.findByRole("button", { name: "Due date, Today" })).toBeOnTheScreen();
+        expect(bodies(server)).toEqual([{ task_id: 5, due_date: day(0) }]);
+    });
+
+    test("the people do not come up over another screen", async () => {
+        const sheet = answers("Ben");
+        const server = full();
+        await open(server);
+        let release = () => {};
+        server.gate = new Promise((resolve) => (release = resolve));
+        await fireEvent.press(button("Assignee, Mika"));
+        mockFront.now = false;
+        await screen.rerender(<TaskScreen id="1" />);
+        await act(async () => release());
+        await act(async () => new Promise((done) => setTimeout(done, 10)));
+        expect(sheet).not.toHaveBeenCalled();
+    });
+
     test("the date can be taken away", async () => {
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
@@ -477,6 +518,19 @@ describe("writing a comment", () => {
         await act(async () => release());
         await screen.findByText("First");
         expect(field.props.value).toBe("and more");
+    });
+
+    test("sent by a screen that was left, it is not in the field of the next one", async () => {
+        const server = full();
+        let release = () => {};
+        server.slow = new Promise((resolve) => (release = resolve));
+        const { chats } = await setup(server, { "task:1": "Paper is here" });
+        await fireEvent.press(button("Send"));
+        await screen.unmount();
+        await act(async () => release());
+        await act(async () => new Promise((done) => setTimeout(done, 10)));
+        expect(server.written).toHaveLength(1);
+        expect(chats.get().drafts["task:1"]).toBe("");
     });
 
     test("a person of the project can be named", async () => {

@@ -1,4 +1,5 @@
 /** Changing a task: each choice is shown at once and saved. When that fails, it says so. */
+import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
@@ -26,13 +27,15 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     /** The people of the project are asked for. */
     const [asking, setAsking] = useState(false);
     const [calendar, setCalendar] = useState(false);
-    const shown = useRef(true);
+    const focused = useIsFocused();
+    /** A screen that another one came over is still there, but nobody sees whose choice it is. */
+    const inFront = useRef(focused);
     useEffect(() => {
-        shown.current = true;
+        inFront.current = focused;
         return () => {
-            shown.current = false;
+            inFront.current = false;
         };
-    }, []);
+    }, [focused]);
 
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
@@ -69,8 +72,8 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         if (!tasks || task.projectId === null) return;
         setAsking(true);
         const people = await tasks.people(task.projectId);
-        if (!shown.current) return;
         setAsking(false);
+        if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
         choose(
             t.tasks.assignee,

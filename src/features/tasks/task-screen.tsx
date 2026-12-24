@@ -137,8 +137,15 @@ export function TaskScreen({
         setPulled(false);
     };
 
-    /** What was just written is the last one. It is in the list a moment later. */
-    const showLast = () => setTimeout(() => list.current?.scrollToEnd(), TRY_AGAIN_MS);
+    /** What was just written is the last one, once it is in the list. */
+    const wrote = useRef(false);
+    const count = value?.comments.length;
+    useEffect(() => {
+        if (!wrote.current) return;
+        wrote.current = false;
+        const timer = setTimeout(() => list.current?.scrollToEnd(), TRY_AGAIN_MS);
+        return () => clearTimeout(timer);
+    }, [count]);
 
     const task = value?.task;
     const address = task?.projectId ? taskAddress(task.projectId, task.id) : null;
@@ -171,7 +178,11 @@ export function TaskScreen({
             ) : null}
             <ListWithField
                 ground={colors.grouped}
-                field={value ? <CommentField page={value} onSent={showLast} /> : null}
+                field={
+                    value ? (
+                        <CommentField page={value} onSent={() => (wrote.current = true)} />
+                    ) : null
+                }
             >
                 {(covered) => (
                     <FlatList

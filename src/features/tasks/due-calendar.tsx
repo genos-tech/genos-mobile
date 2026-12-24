@@ -25,14 +25,18 @@ export function DueCalendar({
     onClose: () => void;
 }) {
     const t = useMessages();
-    const [day, setDay] = useState(due);
+    /** Chosen and not saved yet. After that the task itself says which day it is. */
+    const [picked, setPicked] = useState<string | null>(null);
+    const day = picked ?? due;
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     /** Not saved yet, with how to. */
     const waiting = useRef<(() => void) | null>(null);
     const save = () => {
         clearTimeout(timer.current);
-        waiting.current?.();
+        const send = waiting.current;
         waiting.current = null;
+        send?.();
+        setPicked(null);
     };
     const last = useRef(save);
     useEffect(() => {
@@ -69,23 +73,22 @@ export function DueCalendar({
                 accentColor={colors.accentText as string}
                 onValueChange={(_event, date) => {
                     const next = dateOf(date.getTime());
-                    setDay(next);
+                    setPicked(next);
                     clearTimeout(timer.current);
                     waiting.current = next === due ? null : () => onSave(next);
                     timer.current = setTimeout(save, SAVE_MS);
                 }}
             />
-            {due ? (
-                <Button
-                    title={t.tasks.groups.none}
-                    variant="link"
-                    onPress={() => {
-                        waiting.current = null;
-                        onSave(null);
-                        onClose();
-                    }}
-                />
-            ) : null}
+            <Button
+                // Without a day the calendar starts on today, and does not tell when that is tapped.
+                title={due ? t.tasks.groups.none : t.tasks.groups.today}
+                variant="link"
+                onPress={() => {
+                    waiting.current = null;
+                    onSave(due ? null : dateOf(today));
+                    onClose();
+                }}
+            />
         </View>
     );
 }

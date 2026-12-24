@@ -59,6 +59,11 @@ export function CommentField({ page, onSent }: { page: TaskPage; onSent: () => v
                 const written = compose(text, named);
                 if (!written) return;
                 await tasks.comment(id, written.body);
+                // Also when this screen was left meanwhile. What was typed since stays.
+                const now = chats.get().drafts[key] ?? "";
+                if (now.startsWith(text)) {
+                    void chats.saveDraft(key, now.slice(text.length).trimStart());
+                }
                 onSent();
             }}
             refused={(error) => ({ title: t.notSent.title, body: t.notSent[whyNot(error)] })}
