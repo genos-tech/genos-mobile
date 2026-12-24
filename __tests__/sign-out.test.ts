@@ -1,4 +1,7 @@
 /** Sign-out with the app's own data layer and database code, on Node's SQLite. */
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
 import { Directory, Paths } from "expo-file-system";
 
 import { retryData, startData } from "@/features/data/data";
@@ -16,7 +19,7 @@ jest.mock("expo-crypto", () => ({
     CryptoEncoding: {},
     digestStringAsync: async (_: string, text: string) =>
         jest.requireActual("node:crypto").createHash("sha256").update(text).digest("hex"),
-    randomUUID: () => "id",
+    randomUUID: () => jest.requireActual("node:crypto").randomUUID(),
 }));
 jest.mock("@/platform/key-store", () => {
     const { MemoryStore } = jest.requireActual("./helpers/fake-session");
@@ -32,6 +35,7 @@ jest.mock("@/platform/servers", () => ({
 let mockAnswer: { status: number; problem: string } | null;
 const mockEnds: ((answer: { status: number; problem: string }) => void)[] = [];
 jest.mock("@/platform/transfer", () => ({
+    keepOutOfBackup: () => {},
     download: ({ to }: { to: string }) => {
         jest.requireActual("node:fs").writeFileSync(new URL(to), "%PDF-1.7");
         return {
@@ -147,4 +151,71 @@ test("a chat that is taken away takes the files with it", async () => {
     await data!.store.forget("c1");
     expect(kept()).toBe(0);
     await session.signOut();
+});
+
+/** What the pickers leave when the app is closed before their files are in a message. */
+const container = dirname(String(Paths.document));
+const leftByPickers = [
+    "tmp/dev.genosai.app.dev-Inbox/hours.pdf",
+    "tmp/dev.genosai.app.dev-Inbox/talk.key/slide.xml",
+    "cache/picked/1-1/plan.pdf",
+    "cache/ImagePicker/a.jpg",
+    "cache/ImageManipulator/b.jpg",
+].map((file) => join(container, file));
+/** Not from a picker, so not theirs to delete. */
+const others = ["tmp/ReactNative/c.png", "tmp/Inbox.txt", "doc/Inbox/d.pdf"].map((file) =>
+    join(container, file)
+);
+const write = (files: string[]) =>
+    files.forEach((file) => {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, "x");
+    });
+
+test("sign-out deletes what the pickers left, and nothing else", async () => {
+    await session.start(testGrant());
+    await startData(account);
+    write([...leftByPickers, ...others]);
+    await session.signOut();
+    expect(leftByPickers.filter(existsSync)).toEqual([]);
+    expect(others.filter(existsSync)).toEqual(others);
+});
+
+test("the next start deletes it too, and keeps what a message still needs", async () => {
+    await session.start(testGrant());
+    const waiting = join(container, "doc/outgoing");
+    write([...leftByPickers, ...others]);
+    const data = await startData(account);
+    expect(data).not.toBeNull();
+    expect(leftByPickers.filter(existsSync)).toEqual([]);
+    expect(others.filter(existsSync)).toEqual(others);
+    write([join(container, "cache/new.pdf")]);
+    const uri = new URL(`file://${join(container, "cache/new.pdf")}`).href;
+    await data!.outgoing.add("c1", [{ uri, name: "new.pdf", mime: "application/pdf" }]);
+    expect(data!.outgoing.chosen("c1")).toHaveLength(1);
+    expect(existsSync(waiting)).toBe(true);
+    await session.signOut();
+    expect(existsSync(waiting)).toBe(false);
+});
+
+test("one folder that cannot be deleted does not keep the others", async () => {
+    const { keyStore } = jest.requireMock("@/platform/key-store");
+    await session.start(testGrant());
+    await startData(account);
+    write(leftByPickers);
+    const remove = Directory.prototype.delete;
+    const stuck = jest.spyOn(Directory.prototype, "delete").mockImplementation(function (
+        this: Directory
+    ) {
+        if (this.name === "picked") throw new Error("busy");
+        remove.call(this);
+    });
+    await session.signOut();
+    stuck.mockRestore();
+    expect(leftByPickers.filter(existsSync)).toEqual([leftByPickers[2]]);
+    expect(files.size).toBe(0);
+    // The mark makes the next start finish it.
+    expect([...keyStore.values.keys()]).toEqual(["genos.session.wipe"]);
+    await session.restore();
+    expect(leftByPickers.filter(existsSync)).toEqual([]);
 });

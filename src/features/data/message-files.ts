@@ -5,6 +5,7 @@ import { api, session } from "@/features/session/session";
 import { messageFiles } from "@/platform/file-folder";
 import { servers } from "@/platform/servers";
 import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
+import { discardAll } from "@/platform/pick";
 import { download, upload } from "@/platform/transfer";
 import { createFiles, type Files } from "@shared/files";
 import { createOutgoing, type OutgoingOptions } from "@shared/outgoing";
@@ -31,12 +32,18 @@ export async function openMessageFiles(onError: (error: unknown) => void): Promi
     return createFiles(options);
 }
 
-export const openOutgoing = (
+export function openOutgoing(
     store: OutgoingOptions["store"],
     files: Files,
     onError: (error: unknown) => void
-) =>
-    createOutgoing({
+) {
+    // The app was closed while something was being picked: no message has it, and none will.
+    try {
+        discardAll();
+    } catch (error) {
+        onError(error);
+    }
+    return createOutgoing({
         base: servers.api,
         token: (refused) => session.accessToken(refused),
         upload,
@@ -51,11 +58,16 @@ export const openOutgoing = (
         onUploaded: (url, uri, name) => void files.keep(url, name, uri).catch(onError),
         onError,
     });
+}
 
 export function deleteMessageFiles(): void {
     try {
         messageFiles.clear();
     } finally {
-        deleteOutgoingFiles();
+        try {
+            deleteOutgoingFiles();
+        } finally {
+            discardAll();
+        }
     }
 }

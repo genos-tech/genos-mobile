@@ -99,6 +99,8 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 - A chosen picture is written anew before it is sent ([`src/platform/pick.ts`](src/platform/pick.ts)),
   so where it was taken does not leave the phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
   is told before anything is sent.
+- What a picker left when the app was closed in the middle is deleted at sign-out and at the next
+  start.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.

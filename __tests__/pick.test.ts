@@ -1,9 +1,10 @@
 import { File, Paths } from "expo-file-system";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { discard, pickFiles, prepare, takePhoto } from "@/platform/pick";
+import { discard, discardAll, pickFiles, prepare, takePhoto } from "@/platform/pick";
 
 const mockSystem = { pickFileAsync: jest.fn() };
 jest.mock("expo", () => ({
@@ -92,10 +93,36 @@ test("a document that is a folder is refused, and the others stay", async () => 
     const folder = `${at("talk.key")}/`;
     mockSystem.pickFileAsync.mockResolvedValue([{ uri }, { uri: folder }]);
     const [pdf, talk] = await pickFiles();
-    expect(pdf).toMatchObject({ uri, name: "hours.pdf" });
+    expect(pdf).toMatchObject({ name: "hours.pdf" });
     await expect(prepare(talk!)).rejects.toThrow();
-    discard(folder);
-    expect(new File(at("talk.key")).exists).toBe(false);
+    discard(talk!.uri);
+    expect(existsSync(fileURLToPath(talk!.uri))).toBe(false);
+    expect(readFileSync(new URL(pdf!.uri), "utf8")).toBe("x");
+});
+
+test("wherever the system put its copies, they move to a folder that is emptied", async () => {
+    const somewhere = mkdtempSync(join(tmpdir(), "somewhere-"));
+    const copies = ["one", "two"].map((folder) => {
+        mkdirSync(join(somewhere, folder));
+        // Two documents with one name are two documents.
+        writeFileSync(join(somewhere, folder, "hours.pdf"), folder);
+        return pathToFileURL(join(somewhere, folder, "hours.pdf")).href;
+    });
+    mockSystem.pickFileAsync.mockResolvedValue(copies.map((uri) => ({ uri })));
+    const picked = await pickFiles();
+    expect(picked.map(({ name }) => name)).toEqual(["hours.pdf", "hours.pdf"]);
+    expect(picked.map(({ uri }) => readFileSync(new URL(uri), "utf8"))).toEqual(["one", "two"]);
+    expect(copies.some((uri) => existsSync(new URL(uri)))).toBe(false);
+    discardAll();
+    expect(picked.some(({ uri }) => existsSync(new URL(uri)))).toBe(false);
+    rmSync(somewhere, { recursive: true });
+});
+
+test("a copy that cannot be moved is used where it is", async () => {
+    const uri = at("gone.pdf");
+    mockSystem.pickFileAsync.mockResolvedValue([{ uri }]);
+    expect(await pickFiles()).toMatchObject([{ uri, name: "gone.pdf" }]);
+    discardAll();
 });
 
 test("nothing chosen is no error; anything else is", async () => {

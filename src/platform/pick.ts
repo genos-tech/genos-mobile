@@ -6,7 +6,7 @@
  * in it, above all not where it was taken.
  */
 import { requireNativeModule } from "expo";
-import { Directory, File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
@@ -77,11 +77,32 @@ export async function pickFiles(): Promise<Original[]> {
         if ((error as { code?: string }).code === "ERR_FILE_PICKING_CANCELLED") return [];
         throw error;
     });
-    return picked.map(({ uri }) => {
+    const originals = picked.map(({ uri }) => {
         if (isFolder(uri)) return { uri, name: new Directory(uri).name, mime: "" };
         const file = new File(uri);
         return { uri, name: file.name, mime: file.type || "application/octet-stream" };
     });
+    return originals.map((original) => ({ ...original, uri: toOwnFolder(original.uri) }));
+}
+
+const own = () => new Directory(Paths.cache, "picked");
+let count = 0;
+
+/**
+ * The library asks the system for a copy, and Apple says only that it is temporary, not where it
+ * is. So it moves at once to a place that `discardAll` knows.
+ */
+function toOwnFolder(uri: string): string {
+    try {
+        const place = new Directory(own(), `${Date.now()}-${++count}`);
+        place.create({ intermediates: true });
+        const copy = isFolder(uri) ? new Directory(uri) : new File(uri);
+        copy.moveSync(place);
+        return copy.uri;
+    } catch {
+        // Used where it is, and deleted from there once it is added.
+        return uri;
+    }
 }
 
 /**
@@ -121,4 +142,41 @@ export async function prepare(original: Original): Promise<Picked> {
 export function discard(uri: string): void {
     const copy = isFolder(uri) ? new Directory(uri) : new File(uri);
     if (copy.exists) copy.delete();
+}
+
+/**
+ * Everything the pickers and the writing anew left, had the app been closed in the middle of one.
+ * Only while nothing is being picked.
+ */
+export function discardAll(): void {
+    const folders = [
+        own(),
+        new Directory(Paths.cache, "ImagePicker"),
+        new Directory(Paths.cache, "ImageManipulator"),
+        ...inboxes(),
+    ];
+    let problem: unknown;
+    for (const folder of folders) {
+        try {
+            if (folder.exists) folder.delete();
+        } catch (error) {
+            problem = error;
+        }
+    }
+    if (problem) throw problem;
+}
+
+/**
+ * Where iOS puts the copies of its file picker: "<bundle identifier>-Inbox" in the app's temporary
+ * folder. The name is not in Apple's documentation, so every folder there with that ending counts.
+ * Nothing but the system makes one.
+ */
+function inboxes(): Directory[] {
+    const temporary = new Directory(Paths.document, "..", "tmp");
+    if (!temporary.exists) return [];
+    return temporary
+        .list()
+        .filter(
+            (one): one is Directory => one instanceof Directory && one.name.endsWith("-Inbox")
+        );
 }

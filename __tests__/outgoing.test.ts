@@ -373,19 +373,16 @@ test("a chosen file can be removed; it can be drawn and opened until it is sent"
     expect(outgoing.here("outgoing:../../genos.db")).toBeNull();
 });
 
-test("at sign-out nothing goes on, and what the pickers left is deleted too", async () => {
+test("at sign-out nothing goes on, and nothing stays", async () => {
     const { outgoing, write, net, log, stop } = await setup();
     await outgoing.add("c1", [picked("one.png")]);
     net.hold = true;
     await write();
-    new Directory(Paths.cache, "ImagePicker").create();
-    new File(Paths.cache, "ImagePicker", "a.jpg").writeSync("x");
     await stop();
     deleteOutgoingFiles();
     await settle();
     expect(log).toEqual(["upload one.png"]);
     expect(outgoingFiles.ids()).toEqual([]);
-    expect(new Directory(Paths.cache, "ImagePicker").exists).toBe(false);
 });
 
 test("one that never gets through does not stop the files of other chats", async () => {

@@ -31,6 +31,11 @@ class Entry {
     delete() {
         fs.rmSync(this.path, { recursive: true });
     }
+    moveSync(to: Entry) {
+        const place = to instanceof Directory ? path.join(to.path, this.name) : to.path;
+        fs.renameSync(this.path, place);
+        this.path = place;
+    }
 }
 
 export class File extends Entry {
@@ -47,10 +52,6 @@ export class File extends Entry {
         const to = path.join(path.dirname(this.path), name);
         fs.renameSync(this.path, to);
         this.path = to;
-    }
-    moveSync(to: Entry) {
-        fs.renameSync(this.path, to.path);
-        this.path = to.path;
     }
     copySync(to: Entry) {
         fs.copyFileSync(this.path, to.path);
@@ -72,6 +73,9 @@ export class File extends Entry {
 }
 
 export class Directory extends Entry {
+    override get uri() {
+        return `${super.uri}/`;
+    }
     create() {
         fs.mkdirSync(this.path, { recursive: true });
     }

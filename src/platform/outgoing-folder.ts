@@ -58,9 +58,4 @@ export const outgoingFiles: OutgoingFolder = {
     remove: (id) => remove(place(id)),
 };
 
-/** Also what the pickers left behind, had the app been closed in the middle of one. */
-export function deleteOutgoingFiles(): void {
-    remove(root());
-    remove(new Directory(Paths.cache, "ImagePicker"));
-    remove(new Directory(Paths.cache, "ImageManipulator"));
-}
+export const deleteOutgoingFiles = () => remove(root());
