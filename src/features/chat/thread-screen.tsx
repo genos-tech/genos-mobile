@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     FlatList,
@@ -60,7 +60,7 @@ export function ThreadScreen({
     const { thread, state, data, broken } = useThread(chatId, rootId);
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
     const seen = useRead(chatId, rootId);
-    const { root, replies, unsent, status, missing } = state;
+    const { root, replies, unsent, status, missing, older } = state;
 
     const items = useMemo<Item[]>(
         () => [...[...replies].reverse(), ...[...unsent].reverse()],
@@ -83,9 +83,12 @@ export function ThreadScreen({
     const listSize = useSize(({ height }) => {
         place.current.height = height;
     }, list);
+    /** A screen or more down: older replies that arrive then do not move what is being read. */
+    const [deep, setDeep] = useState(false);
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
         const left = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
         place.current.atEnd = left < NEAR_END;
+        setDeep(e.contentOffset.y > e.layoutMeasurement.height);
     };
     const keyOf = (item: Item) =>
         isUnsent(item) ? item.correlationId : (thread?.keyOf(item) ?? item.id);
@@ -231,6 +234,9 @@ export function ThreadScreen({
                         onScroll={onScroll}
                         scrollEventThrottle={100}
                         onContentSizeChange={onContentSize}
+                        maintainVisibleContentPosition={
+                            deep ? { minIndexForVisible: 0 } : undefined
+                        }
                         keyboardDismissMode="interactive"
                         keyboardShouldPersistTaps="handled"
                         contentInsetAdjustmentBehavior="automatic"
@@ -261,17 +267,27 @@ export function ThreadScreen({
                                             label={format(t.chat.thread.replies, { count })}
                                         />
                                     ) : null}
-                                    {missing && ready ? (
-                                        <ThemedText
-                                            variant="footnote"
+                                    {!missing || !ready ? null : older === "loading" ? (
+                                        <ActivityIndicator
+                                            accessibilityLabel={t.loading}
+                                            style={{ padding: spacing.md }}
+                                        />
+                                    ) : older === "failed" ? (
+                                        <View
                                             style={{
-                                                paddingHorizontal: spacing.lg,
-                                                paddingVertical: spacing.sm,
-                                                textAlign: "center",
+                                                alignItems: "center",
+                                                gap: spacing.sm,
+                                                padding: spacing.md,
                                             }}
                                         >
-                                            {format(t.chat.thread.missing, { count: missing })}
-                                        </ThemedText>
+                                            <ThemedText variant="footnote">
+                                                {t.chat.thread.olderFailed}
+                                            </ThemedText>
+                                            <Button
+                                                title={t.error.retry}
+                                                onPress={() => void thread?.retry()}
+                                            />
+                                        </View>
                                     ) : null}
                                 </>
                             ) : undefined

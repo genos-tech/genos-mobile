@@ -8,6 +8,8 @@ interface Answer {
     status: number;
     problem: string;
     body: string;
+    /** The server's `X-Media-Variant` for a download, or empty. */
+    variant?: string;
 }
 
 declare class TransferModule extends NativeModule<{

@@ -338,6 +338,15 @@ export function createStore(
             if (found) tell({ kind: "messages", ids: [id] });
         },
 
+        async addReplies(wanted) {
+            let replies: Message[] = [];
+            await db.transaction(async (tx) => {
+                replies = wanted();
+                for (const reply of replies) await upsert(tx, reply);
+            });
+            if (replies.length) tell({ kind: "messages", ids: replies.map((reply) => reply.id) });
+        },
+
         async replies(rootId) {
             const rows = await db.all<{ json: string }>(
                 `SELECT json FROM message WHERE thread = 1
