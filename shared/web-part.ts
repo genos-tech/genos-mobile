@@ -17,7 +17,9 @@ export type FromWeb =
     | { type: "ready" }
     | { type: "need-token" }
     | { type: "open-link"; url: string }
-    | { type: "close" };
+    | { type: "close" }
+    /** The person left a team or deleted the account there. The app asks the server itself. */
+    | { type: "account-changed" };
 
 /** Everything the app tells a web part. */
 export type ToWeb =
@@ -58,7 +60,14 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     }
     if (!value || typeof value !== "object") return null;
     const { type, url } = value as Record<string, unknown>;
-    if (type === "ready" || type === "need-token" || type === "close") return { type };
+    if (
+        type === "ready" ||
+        type === "need-token" ||
+        type === "close" ||
+        type === "account-changed"
+    ) {
+        return { type };
+    }
     if (type === "open-link" && typeof url === "string") return { type, url };
     return null;
 }

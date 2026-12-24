@@ -12,6 +12,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
 import {
@@ -86,6 +87,9 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
                 return onOpenLink?.(message.url);
             case "close":
                 return onClose?.();
+            case "account-changed":
+                onClose?.();
+                return checkAccount();
         }
     };
 
@@ -113,9 +117,16 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
                 ) {
                     return true;
                 }
-                // A link the person tapped opens outside; anything else is dropped.
-                if (navigationType === "click" && /^(https?|mailto):/.test(url)) {
-                    void Linking.openURL(url);
+                // A link the person tapped opens outside; anything else is dropped. The page
+                // itself, but no frame in it, may hand a key to an authenticator app.
+                const tapped = navigationType === "click";
+                if (
+                    tapped &&
+                    (/^(https?|mailto):/.test(url) ||
+                        (isTopFrame !== false && url.startsWith("otpauth://")))
+                ) {
+                    // Nothing on the phone may be there to open it.
+                    Linking.openURL(url).catch(() => log.warn("link.open_failed", {}));
                 } else {
                     log.warn("web_part.blocked", {});
                 }

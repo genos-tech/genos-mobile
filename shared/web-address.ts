@@ -34,7 +34,8 @@ export const descriptionPage = (projectId: number, taskId: string, reader: Reade
     );
 
 /** The settings, without what the phone or the app decides itself. */
-export const settingsPage = (reader: Reader): string => withReader("settings", reader);
+export const settingsPage = (reader: Reader, tab?: string): string =>
+    withReader("settings", reader, tab ? `&tab=${encodeURIComponent(tab)}` : "");
 
 /** The dashboard of all tasks, on its first tab. */
 export const dashboardPage = (reader: Reader): string =>

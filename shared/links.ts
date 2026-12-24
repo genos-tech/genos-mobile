@@ -12,6 +12,8 @@ export type NoteKind = "personal" | "task" | "chat";
 
 export type AppLink =
     | { screen: "chats" | "inbox" | "tasks" | "notes" }
+    /** The settings, on one of their tabs. */
+    | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
     | { screen: "task"; id: string; commentId?: string }
     | { screen: "note"; id: string; kind: NoteKind };
@@ -57,7 +59,7 @@ export function parseLink(url: string): AppLink | null {
     const address = read(url);
     if (!address) return null;
     const { parts, query, web } = address;
-    if (parts[0] === "workspace") return parseWeb(parts.slice(1));
+    if (parts[0] === "workspace") return parseWeb(parts.slice(1), query);
     // Other pages of the site (the public pages) are not screens of the app.
     if (web) return parts.length === 0 ? { screen: "chats" } : null;
 
@@ -88,7 +90,7 @@ export function parseLink(url: string): AppLink | null {
 }
 
 /** The web app's routes under `/workspace`. */
-function parseWeb(parts: string[]): AppLink | null {
+function parseWeb(parts: string[], query: string): AppLink | null {
     const [area, ...rest] = parts;
     const after = (name: string) => {
         const at = rest.indexOf(name);
@@ -132,6 +134,10 @@ function parseWeb(parts: string[]): AppLink | null {
         }
         case "inbox":
             return { screen: "inbox" };
+        case "settings": {
+            const tab = param(query, "tab");
+            return { screen: "settings", ...(tab && { tab }) };
+        }
         default:
             return null;
     }

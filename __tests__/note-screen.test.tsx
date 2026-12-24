@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { Linking } from "react-native";
 
+import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 import {
@@ -40,6 +41,8 @@ jest.mock("@/platform/key-store", () => {
         installMark: { isFreshInstall: () => false, set: () => {} },
     };
 });
+
+jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn(async () => {}) }));
 
 const app = "./src/app";
 const { teamId } = testGrant().account;
@@ -130,6 +133,35 @@ test("the settings are behind the account", async () => {
     await act(async () => router.push("/account"));
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Settings" })));
     expect(screen).toHavePathname("/settings");
+});
+
+test("the settings open on the tab a link names, and go away for another screen", async () => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push("/dashboard"));
+    await say({
+        type: "open-link",
+        url: "https://genosai.dev/workspace/settings?tab=developer",
+    });
+    expect(screen).toHavePathname("/settings");
+    expect(mockView.props.source.uri).toBe(
+        `https://genosai.dev${settingsPage({ teamId: teamId!, language: "en" }, "developer")}`
+    );
+    await act(async () => router.back());
+    await act(async () => router.push("/account"));
+    await act(async () => router.push("/settings"));
+    await say({ type: "open-link", url: "https://genosai.dev/workspace/tasks/project/1/task/57" });
+    expect(screen).toHavePathname("/task/57");
+    await act(async () => router.back());
+    expect(screen).not.toHavePathname("/settings");
+    expect(screen).not.toHavePathname("/account");
+});
+
+test("who left a team or deleted the account in the settings leaves them, and the app asks", async () => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push("/settings"));
+    await say({ type: "account-changed" });
+    expect(checkAccount).toHaveBeenCalledTimes(1);
+    expect(screen).toHavePathname("/");
 });
 
 test("a note that closes itself leads back", async () => {

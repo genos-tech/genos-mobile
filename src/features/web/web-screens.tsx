@@ -19,6 +19,8 @@ import { GenosPage } from "./genos-page";
 export function SettingsScreen() {
     const t = useMessages();
     const router = useRouter();
+    const { tab } = useLocalSearchParams<{ tab?: string }>();
+    const page = useCallback((reader: Reader) => settingsPage(reader, tab), [tab]);
     return (
         <>
             <Stack.Toolbar placement="left">
@@ -28,7 +30,7 @@ export function SettingsScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <GenosPage page={settingsPage} />
+            <GenosPage page={page} modal />
         </>
     );
 }
