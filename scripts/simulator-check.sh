@@ -48,28 +48,38 @@ explain() {
     echo "--- process '${pid:-none}'; $name-threads.txt and $name-log.txt are with the screenshots"
 }
 
+# start <name> [launch arguments...]: now and then a simulator does not know yet the app it has just
+# installed. Only then it gets a moment and is asked again: any other refusal is a failure.
+start() {
+    local name="$1" said="" try
+    shift
+    for try in 1 2 3 4; do
+        said="$(xcrun simctl launch "$device" "$bundle" "$@" 2>&1)" && return 0
+        case "$said" in
+            *"is unknown to FrontBoard"*) ;;
+            *) break ;;
+        esac
+        if [ "$try" -lt 4 ]; then
+            echo "NOTE $name: the simulator does not know the app yet, asking again."
+            sleep 5
+        fi
+    done
+    echo "$said" >&2
+    return 1
+}
+
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
 shoot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
-    # Now and then a simulator does not know an app yet that it has just installed, so a start that
-    # is refused is tried again. An app that starts and then stops is not: that fails below.
-    local try
-    for try in 1 2 3; do
-        xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
-        if xcrun simctl install "$device" "$app" &&
-            xcrun simctl ui "$device" appearance "$appearance" &&
-            xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null; then
-            break
-        fi
-        if ((try == 3)); then
-            echo "FAIL $name: the app did not start." >&2
-            return 1
-        fi
-        echo "NOTE $name: the simulator refused to start the app, trying again."
-        sleep 5
-    done
+    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    if ! xcrun simctl install "$device" "$app" ||
+        ! xcrun simctl ui "$device" appearance "$appearance" ||
+        ! start "$name" -genosExpectedScreen "$screen" "$@"; then
+        echo "FAIL $name: the app did not start." >&2
+        return 1
+    fi
     # Signed in, the app must also have opened its encrypted database and exchanged messages
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
