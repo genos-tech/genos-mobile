@@ -10,6 +10,8 @@ import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
 import type { ChatStore, Message } from "@shared/messages";
+import type { Presence } from "@shared/presence";
+import type { Starter } from "@shared/start-chat";
 
 export { fillWithTestInbox } from "./test-inbox";
 
@@ -322,6 +324,54 @@ const UNSENT = {
     ja: ["2つ目の案のほうが、2メートル離れても読みやすいです。", "10時にメモを送ります。"],
 };
 
+/** Who can be chosen for a new chat: the people of the invented chats, and one of another team. */
+const PEOPLE: Record<"en" | "ja", [name: string, detail: string][]> = {
+    en: [
+        ["Aiko Mori", "Front desk"],
+        ["Ben Okafor", "Developer"],
+        ["Clara Lind", "Visitor services"],
+        ["Daniel Reyes", "Project lead"],
+        ["佐藤 美咲", "Designer"],
+        ["نادية حداد", "Curator"],
+    ],
+    ja: [
+        ["森 愛子", "受付"],
+        ["高橋 健一", "開発者"],
+        ["佐藤 美咲", "デザイナー"],
+        ["Clara Lind", "来館者サービス"],
+        ["Daniel Reyes", "プロジェクトリーダー"],
+        ["Aleksandra Wiśniewska-Kowalczyk", "学芸員"],
+    ],
+};
+const GUEST = { en: ["Eve Morgan", "Lindholm Museum"], ja: ["伊藤 直樹", "リンドホルム美術館"] };
+
+/** Online in the pictures. A person's id here is their name. */
+const HERE = ["佐藤 美咲", "Clara Lind", "نادية حداد", "高橋 健一"];
+
+const testLanguage = () => (getLocales()[0]?.languageCode === "ja" ? "ja" : "en");
+
+export function hearTestPeople(presence: Pick<Presence, "onEvent">): void {
+    HERE.forEach((userId) => presence.onEvent("presence.changed", { userId, status: "online" }));
+}
+
+export function testStarter(): Starter {
+    const language = testLanguage();
+    const [guest, team] = GUEST[language];
+    return {
+        people: async () => [
+            ...PEOPLE[language].map(([name, detail]) => ({
+                userId: name,
+                name,
+                detail,
+                external: false,
+            })),
+            { userId: guest!, name: guest!, detail: team!, external: true },
+        ],
+        direct: async () => "test-chat-1",
+        group: async () => "test-chat-2",
+    };
+}
+
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
@@ -379,6 +429,8 @@ export async function fillWithTestChats(
     const now = Date.now();
     if (Settings.get("genosTestChats") === "empty") return;
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
+    await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
+    await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
     const rows = CHATS[language].map((chat, index): Chat => {
         const id = `test-chat-${index + 1}`;
         const sent = new Date(now - chat.ago * MINUTE).toISOString();

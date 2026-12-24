@@ -10,14 +10,14 @@ import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
-import { type ChatFilter, FILTERS } from "@shared/chat-row";
+import { type ChatFilter, FILTERS, partnerId } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
 
 import { ChatListRow } from "./chat-row";
 import { FilterChips } from "./filter-chips";
 import { ListSkeleton } from "./list-skeleton";
-import { useChats } from "./use-chats";
+import { useChats, useOnline } from "./use-chats";
 
 const NO_CHATS: Chat[] = [];
 const keyOf = (chat: Chat) => chat.id;
@@ -35,18 +35,29 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
 
     const open = useCallback((id: string) => router.push(`/chat/${id}`), [router]);
     const drafts = list?.drafts;
+    const pinned = list?.pinned;
+    const muted = list?.muted;
+    const heard = useOnline();
+    // Without a connection nobody is known to be there.
+    const online = list?.offline ? null : heard;
     const renderItem = useCallback(
-        ({ item }: { item: Chat }) => (
-            <ChatListRow
-                chat={item}
-                draft={drafts?.[item.id]}
-                userId={userId}
-                times={times}
-                now={now}
-                onOpen={open}
-            />
-        ),
-        [drafts, userId, times, now, open]
+        ({ item }: { item: Chat }) => {
+            const partner = partnerId(item);
+            return (
+                <ChatListRow
+                    chat={item}
+                    draft={drafts?.[item.id]}
+                    userId={userId}
+                    times={times}
+                    now={now}
+                    pinned={pinned?.has(item.id)}
+                    muted={muted?.has(item.id)}
+                    online={partner !== null && !!online?.has(partner)}
+                    onOpen={open}
+                />
+            );
+        },
+        [drafts, pinned, muted, online, userId, times, now, open]
     );
 
     const ready = list?.status === "ready";
@@ -94,7 +105,17 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     chats.length ? (
                         <Message title={t.chats.noneInFilter} />
                     ) : (
-                        <Message icon="bubble.left.and.bubble.right" title={t.chats.empty} />
+                        <Message
+                            icon="bubble.left.and.bubble.right"
+                            title={t.chats.empty}
+                            body={t.chats.emptyBody}
+                        >
+                            <Button
+                                variant="primary"
+                                title={t.chats.start}
+                                onPress={() => router.push("/new-chat")}
+                            />
+                        </Message>
                     )
                 ) : failed ? (
                     <Message

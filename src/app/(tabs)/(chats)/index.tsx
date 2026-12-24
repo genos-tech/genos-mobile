@@ -7,7 +7,7 @@ const onReady = () => markScreenOpened("chats");
 export default function Chats() {
     return (
         <>
-            <TabToolbar />
+            <TabToolbar compose />
             <ChatListScreen onReady={onReady} />
         </>
     );

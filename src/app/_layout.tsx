@@ -74,6 +74,10 @@ export default function RootLayout() {
                             options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
                         />
                         <Stack.Screen
+                            name="new-chat"
+                            options={{ presentation: "modal", title: t.newChat.title }}
+                        />
+                        <Stack.Screen
                             name="capture"
                             options={{
                                 ...sheet,

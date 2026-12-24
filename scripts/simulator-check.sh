@@ -185,6 +185,13 @@ largest chats-large-text light chats "${chats[@]}"
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# Starting a chat, over the list: the people, and what a group asks for.
+new_chat=(-genosTestSession 1 -genosTestPath /new-chat)
+check new-chat-light light new-chat "${new_chat[@]}"
+check new-chat-dark dark new-chat "${new_chat[@]}"
+check new-chat-japanese light new-chat "${new_chat[@]}" "${japanese[@]}"
+largest new-chat-large-text light new-chat "${new_chat[@]}"
+check new-group-light light new-group "${new_chat[@]}" -genosTestPress new-group
 # One chat, opened over the list. Its last message was refused.
 chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
 check chat-light light chat "${chat[@]}"

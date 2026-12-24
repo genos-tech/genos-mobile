@@ -45,14 +45,39 @@ async function setup(answer: Chat[] = [chat("c1")]) {
     const db = nodeDatabase();
     await migrate(db);
     const store = createStore(db);
-    const server = { answer, down: false, calls: 0, before: async () => {} };
+    const server = {
+        answer,
+        down: false,
+        calls: 0,
+        before: async () => {},
+        /** The ids of the pinned and of the muted chats. */
+        pins: [] as string[],
+        muted: [] as string[],
+        marksDown: false,
+        beforePins: async () => {},
+    };
     const subscribed: string[] = [];
     let clock = 1_000;
     const make = () => {
         const list = createChats({
             store,
             api: {
-                get: async () => {
+                get: async (path: string) => {
+                    const mark = path === "/api/v3/pins/" || path.includes("notification");
+                    if (mark && (server.down || server.marksDown)) throw new ApiError("offline");
+                    if (path === "/api/v3/pins/") {
+                        const pins = server.pins.map((channelId) => ({
+                            id: channelId,
+                            channelId,
+                        }));
+                        await server.beforePins();
+                        return { pins };
+                    }
+                    if (path === "/api/v2/user/notification-preferences/") {
+                        return {
+                            muted_chats: server.muted.map((id) => ({ chat_type: 2, chat_id: id })),
+                        };
+                    }
                     server.calls += 1;
                     const channels = server.answer;
                     await server.before();
@@ -485,4 +510,91 @@ test("a strange answer is a failure, and strange rows are left out", async () =>
     server.answer = [chat("c1"), { id: 5 }, null] as unknown as Chat[];
     await chats.refresh();
     expect(ids()).toEqual(["c1"]);
+});
+
+const three = () => [
+    chat("old", { latestMessage: message(1, { channelId: "old" }) }),
+    chat("mid", { latestMessage: message(3, { channelId: "mid" }) }),
+    chat("new", { latestMessage: message(5, { channelId: "new" }) }),
+];
+const pins = (list: ReturnType<typeof createChats>) => [...list.get().pinned].sort();
+
+test("pinned chats come first, each group newest first", async () => {
+    const { chats, server, ids } = await setup(three());
+    server.pins = ["old", "mid"];
+    await chats.onConnected();
+    expect(ids()).toEqual(["mid", "old", "new"]);
+    expect(pins(chats)).toEqual(["mid", "old"]);
+});
+
+test("a pin made or removed elsewhere moves the chat at once", async () => {
+    const { chats, ids } = await setup(three());
+    await chats.onConnected();
+    chats.onEvent("pin.added", { pin: { id: "p", channelId: "old" } });
+    expect(ids()).toEqual(["old", "new", "mid"]);
+    chats.onEvent("pin.removed", { channelId: "old" });
+    expect(ids()).toEqual(["new", "mid", "old"]);
+    // Nothing that names no chat changes anything.
+    chats.onEvent("pin.added", { pin: null });
+    chats.onEvent("pin.removed", {});
+    expect(pins(chats)).toEqual([]);
+});
+
+test("a pin made while the pins are on their way is not lost", async () => {
+    const { chats, server } = await setup(three());
+    let release = () => {};
+    server.beforePins = () => new Promise<void>((resolve) => (release = resolve));
+    server.pins = ["mid"];
+    const connected = chats.onConnected();
+    await settle();
+    chats.onEvent("pin.added", { pin: { channelId: "old" } });
+    chats.onEvent("pin.removed", { channelId: "mid" });
+    release();
+    await connected;
+    expect(pins(chats)).toEqual(["old"]);
+});
+
+test("muted chats are known by their id", async () => {
+    const { chats, server } = await setup(three());
+    server.muted = ["mid"];
+    await chats.onConnected();
+    expect([...chats.get().muted]).toEqual(["mid"]);
+    server.muted = [];
+    await chats.refresh();
+    expect([...chats.get().muted]).toEqual([]);
+});
+
+test("pins and mutes are on the device for the next start, also without a network", async () => {
+    const { chats, server, make } = await setup(three());
+    server.pins = ["old"];
+    server.muted = ["mid"];
+    await chats.onConnected();
+    await settle();
+    server.down = true;
+    const next = make();
+    await next.open();
+    expect(next.get().chats.map((c) => c.id)).toEqual(["old", "new", "mid"]);
+    expect([...next.get().muted]).toEqual(["mid"]);
+});
+
+test("pins and mutes that cannot be read stay as they were, and the list still arrives", async () => {
+    const { chats, server, ids } = await setup(three());
+    server.pins = ["old"];
+    server.muted = ["mid"];
+    await chats.onConnected();
+    server.marksDown = true;
+    server.answer = [...three(), chat("more", { latestMessage: null })];
+    await chats.refresh();
+    expect(ids()).toContain("more");
+    expect(pins(chats)).toEqual(["old"]);
+    expect([...chats.get().muted]).toEqual(["mid"]);
+});
+
+test("a chat this person just started is in the list when that is done", async () => {
+    const { chats, server, row, subscribed } = await setup();
+    await chats.onConnected();
+    server.answer = [chat("c1"), chat("started", { latestMessage: null })];
+    await chats.started("started");
+    expect(row("started")).toBeDefined();
+    expect(subscribed).toContain("started");
 });
