@@ -76,6 +76,7 @@ public final class TransferModule: Module {
                 "status": answer.status,
                 "problem": answer.problem?.rawValue ?? "",
                 "body": String(decoding: answer.body, as: UTF8.self),
+                "variant": answer.variant,
             ])
         }
     }

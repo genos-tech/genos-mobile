@@ -180,6 +180,37 @@ test.each([
     }
 );
 
+test.each(["approved", "rejected"] as const)(
+    "a server that tells the person itself, %s: the app files no notice",
+    async (verdict) => {
+        const fake = full();
+        fake.tellsItself = true;
+        const { inbox, server, store } = await testInbox(fake);
+        await inbox.onConnected();
+        await inbox.decide("item:2", verdict);
+        await settled(() => !!request(inbox, "item:2")?.result);
+        expect(request(inbox, "item:2")!.result).toEqual({ is: verdict });
+        expect(server.calls).not.toContain(TELL);
+        expect(await store.waiting()).toEqual([]);
+    }
+);
+
+test("a lost answer of a server that tells the person itself: repeated, still no notice", async () => {
+    const fake = new FakeServer();
+    fake.tellsItself = true;
+    fake.items = [item(2, 2, { itemOptionals: { project_id: 4, project_name: "P" } })];
+    const { inbox, server, open } = await testInbox(fake);
+    await inbox.onConnected();
+    server.lose.add("POST /api/v2/project/join/fromInbox/");
+    await inbox.decide("item:2", "approved");
+    await settled(() => server.items[0]!.requestStatus === "approved");
+    inbox.stop();
+    const next = await open();
+    await next.onConnected();
+    expect(request(next, "item:2")!.result).toEqual({ is: "approved" });
+    expect(server.calls).not.toContain(TELL);
+});
+
 test("approved on another device: said, and nobody is told a second time", async () => {
     const { inbox, server } = await testInbox(full());
     await inbox.onConnected();

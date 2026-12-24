@@ -24,15 +24,17 @@ jest.mock("@/features/data/data", () => ({ useDataState: jest.fn() }));
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000002c4000001bc", "hex");
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 15))));
 
-let answers: Record<string, { status?: number; content?: Buffer | string; problem?: string }>;
+type Said = { status?: number; content?: Buffer | string; problem?: string; variant?: string };
+let answers: Record<string, Said>;
 let files: Files;
 let asked: string[];
 let slow: Promise<unknown>;
 const download: Downloader = ({ url, to }) => {
     asked.push(url);
-    const { status = 0, content, problem = "" } = answers[url.split("/").pop()!] ?? {};
+    const name = url.split("/").pop()!;
+    const { status = 0, content, problem = "", variant } = answers[name] ?? {};
     if (content !== undefined) writeFileSync(new URL(to), content);
-    return { answer: slow.then(() => ({ status, problem })), cancel: () => {} };
+    return { answer: slow.then(() => ({ status, problem, variant })), cancel: () => {} };
 };
 
 beforeEach(() => {
@@ -82,7 +84,7 @@ const drawn = (type: string) => screen.container.queryAll((one) => one.type === 
 const pictures = () => drawn("Image");
 
 test("a picture is drawn from the device in its own shape, and opens in the viewer", async () => {
-    answers["a.png"] = { status: 200, content: PNG };
+    answers["a.png?w=800"] = { status: 200, content: PNG };
     await render(row(media("image", "/media/a.png#size=708x444", "two\u202e versions.png")));
     await settle();
     expect(pictures()[0]!.props.source.uri).toMatch(/^file:.+\/Genos%20photo\.png$/);
@@ -121,7 +123,7 @@ test("a file is fetched only when it is tapped, and VoiceOver can open it", asyn
 
 test("a web page is never shown in the app, whatever it is called", async () => {
     const page = "<html><script>alert(1)</script></html>";
-    answers["p.html"] = answers["p.pdf"] = answers["p.png"] = { status: 200, content: page };
+    answers["p.html"] = answers["p.pdf"] = answers["p.png?w=800"] = { status: 200, content: page };
     const share = jest.spyOn(Share, "share").mockResolvedValue({
         action: "sharedAction",
         activityType: undefined,
@@ -158,7 +160,7 @@ test("what the system cannot show is handed on; when that fails too, it is said"
 });
 
 test("a picture that did not load says why, and a tap tries again", async () => {
-    answers["a.png"] = { status: 500 };
+    answers["a.png?w=800"] = { status: 500 };
     let answer = () => {};
     slow = new Promise<void>((done) => (answer = done));
     const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation();
@@ -166,6 +168,8 @@ test("a picture that did not load says why, and a tap tries again", async () => 
     expect(drawn("ActivityIndicator")).toHaveLength(1);
     answer();
     await settle();
+    // A tap asks for the picture itself.
+    answers["a.png"] = { status: 500 };
     await fireEvent.press(screen.getByText("Couldn’t load it. Tap to try again"));
     await settle();
     expect(asked).toHaveLength(2);
@@ -177,18 +181,18 @@ test("a picture that did not load says why, and a tap tries again", async () => 
 });
 
 test("offline: it says so and loads by itself when the connection is back", async () => {
-    answers["a.png"] = { problem: "network" };
+    answers["a.png?w=800"] = { problem: "network" };
     await render(row(media("image", "/media/a.png", "a.png")));
     await settle();
     expect(screen.getByText("No connection. Tap to try again")).toBeOnTheScreen();
-    answers["a.png"] = { status: 200, content: PNG };
+    answers["a.png?w=800"] = { status: 200, content: PNG };
     await act(async () => files.onConnected());
     await settle();
     expect(pictures()).toHaveLength(1);
 });
 
 test("a picture the system cannot draw becomes a card", async () => {
-    answers["a.png"] = { status: 200, content: PNG };
+    answers["a.png?w=800"] = { status: 200, content: PNG };
     await render(row(media("image", "/media/a.png", "a.png")));
     await settle();
     await fireEvent(pictures()[0]!, "error");
@@ -233,7 +237,7 @@ test("one that is still loading does not open over the next screen", async () =>
 });
 
 test("a picture that the system deleted loads again by itself", async () => {
-    answers["a.png"] = { status: 200, content: PNG };
+    answers["a.png?w=800"] = { status: 200, content: PNG };
     await render(row(media("image", "/media/a.png", "a.png")));
     await settle();
     messageFiles.clear();
@@ -241,4 +245,90 @@ test("a picture that the system deleted loads again by itself", async () => {
     await settle();
     expect(pictures()).toHaveLength(1);
     expect(asked).toHaveLength(2);
+});
+
+const SMALL = Buffer.from("89504e470d0a1a0a0000000d494844520000032000000258", "hex");
+const shownUri = () => pictures()[0]!.props.source.uri as string;
+
+async function copyInChat() {
+    answers["a.png?w=800"] = { status: 200, content: SMALL, variant: "w800" };
+    await render(row(media("image", "/media/a.png#size=1600x1200", "a.png")));
+    await settle();
+    expect(asked).toEqual(["https://api.example.test/media/a.png?w=800"]);
+}
+
+test("a chat draws the smaller copy, and a tap opens the whole picture", async () => {
+    await copyInChat();
+    const small = shownUri();
+    answers["a.png"] = { status: 200, content: PNG };
+    let arrive = () => {};
+    slow = new Promise<void>((done) => (arrive = done));
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    // On its way: the picture stays, with a sign of it.
+    expect(shownUri()).toBe(small);
+    expect(drawn("ActivityIndicator")).toHaveLength(1);
+    arrive();
+    await settle();
+    expect(drawn("ActivityIndicator")).toHaveLength(0);
+    expect(asked[1]).toBe("https://api.example.test/media/a.png");
+    expect(device.shown).toHaveLength(1);
+    expect(device.shown[0]!.uri).not.toBe(small);
+    expect(shownUri()).toBe(small);
+});
+
+test("a whole picture that cannot be fetched is said on the picture, which stays", async () => {
+    await copyInChat();
+    answers["a.png"] = { problem: "network" };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    expect(pictures()).toHaveLength(1);
+    expect(screen.getByText("No connection. Tap to try again")).toBeOnTheScreen();
+    answers["a.png"] = { status: 200, content: PNG };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    expect(screen.queryByText("No connection. Tap to try again")).toBeNull();
+    expect(device.shown).toHaveLength(1);
+});
+
+test("a picture too large to load by itself shows how it is coming after a tap", async () => {
+    answers["a.png?w=800"] = { problem: "too-large" };
+    await render(row(media("image", "/media/a.png", "a.png")));
+    await settle();
+    answers["a.png"] = { status: 200, content: PNG };
+    let arrive = () => {};
+    slow = new Promise<void>((done) => (arrive = done));
+    await fireEvent.press(screen.getByText("Large file. Tap to load it"));
+    await settle();
+    expect(drawn("ActivityIndicator")).toHaveLength(1);
+    arrive();
+    await settle();
+    expect(pictures()).toHaveLength(1);
+    expect(device.shown).toHaveLength(1);
+});
+
+test("on a thin picture a sign stands for the words", async () => {
+    answers["a.png?w=800"] = { status: 200, content: SMALL, variant: "w800" };
+    await render(row(media("image", "/media/a.png#size=900x9000", "a.png")));
+    await settle();
+    answers["a.png"] = { problem: "network" };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    expect(pictures()).toHaveLength(1);
+    expect(screen.queryByText("No connection. Tap to try again")).toBeNull();
+    expect(screen.getByLabelText("No connection. Tap to try again")).toBeOnTheScreen();
+});
+
+test("an earlier failure does not stand in for a copy that is loading again", async () => {
+    await copyInChat();
+    answers["a.png"] = { status: 500 };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    slow = new Promise<void>(() => {});
+    messageFiles.clear();
+    await fireEvent(pictures()[0]!, "error");
+    await settle();
+    expect(drawn("ActivityIndicator")).toHaveLength(1);
+    expect(screen.queryByText("Couldn’t load it. Tap to try again")).toBeNull();
+    expect(screen.queryByText("a.png")).toBeNull();
 });
