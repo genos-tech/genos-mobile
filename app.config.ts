@@ -14,6 +14,20 @@ for (const name of TEST_ONLY_SWITCHES) {
     }
 }
 
+// The app ignores an address it does not accept, so a release with one would work offline only.
+// The same rule as `shared/url.ts`, for both servers or for neither.
+const serverAddresses = {
+    EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+    EXPO_PUBLIC_LIVE_URL: process.env.EXPO_PUBLIC_LIVE_URL,
+};
+const accepted = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._/-]*)?$/;
+const set = Object.entries(serverAddresses).filter(([, value]) => value);
+if (production && set.length) {
+    const wrong = set.find(([, value]) => !accepted.test(value!));
+    if (wrong) throw new Error(`${wrong[0]} must be a plain https address for a release.`);
+    if (set.length === 1) throw new Error("Set both server addresses, or neither.");
+}
+
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 const config: ExpoConfig = {
@@ -42,6 +56,8 @@ const config: ExpoConfig = {
         "expo-router",
         // No Face ID prompt: the app does not ask for biometrics.
         ["expo-secure-store", { faceIDPermission: false }],
+        // The database on the device is encrypted.
+        ["expo-sqlite", { useSQLCipher: true }],
         ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
         [
             "expo-splash-screen",

@@ -4,6 +4,7 @@ import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { startData } from "@/features/data/data";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 
@@ -21,10 +22,14 @@ export default function RootLayout() {
     const session = useSessionState();
     const [failure, setFailure] = useState<Error | null>(null);
     const restoring = session.status === "restoring";
+    const account = session.status === "signed-in" ? session.account : null;
 
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);
+    useEffect(() => {
+        if (account) void startData(account);
+    }, [account]);
     useEffect(() => {
         if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
     }, [restoring, failure]);
