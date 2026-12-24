@@ -219,3 +219,20 @@ test("one folder that cannot be deleted does not keep the others", async () => {
     await session.restore();
     expect(leftByPickers.filter(existsSync)).toEqual([]);
 });
+
+test("a part that cannot be stopped keeps neither the others running nor anything here", async () => {
+    const { keyStore } = jest.requireMock("@/platform/key-store");
+    await session.start(testGrant());
+    const data = await startData(account);
+    await data!.store.addUnsent(unsent("u1", "c1"));
+    write(leftByPickers);
+    jest.spyOn(data!.files, "stop").mockImplementation(() => {
+        throw new Error("stuck");
+    });
+    const next = jest.spyOn(data!.outgoing, "stop");
+    await session.signOut();
+    expect(next).toHaveBeenCalled();
+    expect(leftByPickers.filter(existsSync)).toEqual([]);
+    expect(files.size).toBe(0);
+    expect([...keyStore.values.keys()]).toEqual([]);
+});

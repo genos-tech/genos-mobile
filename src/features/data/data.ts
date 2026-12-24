@@ -50,7 +50,20 @@ export interface Data {
     userId: string;
 }
 
-type Running = Data & { stop: () => void | Promise<void> };
+type Running = Data & { stop: () => Promise<void> };
+
+/** Ends every part, also when one of them cannot be ended: nothing may go on after a sign-out. */
+async function stopAll(parts: (() => unknown)[]): Promise<void> {
+    await Promise.all(
+        parts.map(async (part) => {
+            try {
+                await part();
+            } catch (error) {
+                log.error("data.stop_failed", { name: (error as Error).name });
+            }
+        })
+    );
+}
 
 let running: Promise<Running | null> | null = null;
 
@@ -99,9 +112,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const { userId, teamId } = account;
     const rooms = new Set<Room | Thread>();
-    const stopFiles = async () => {
-        await Promise.all([files.stop(), outgoing.stop()]);
-    };
+    const stopFiles = [() => files.stop(), () => outgoing.stop()];
     const unreadIn = (chats: Chats, channelId: string) => {
         const chat = chats.get().chats.find((one) => one.id === channelId);
         return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
@@ -150,7 +161,7 @@ async function start(account: OpenAccount): Promise<Running> {
             files,
             outgoing,
             userId,
-            stop: () => stopFiles(),
+            stop: () => stopAll(stopFiles),
         };
     }
 
@@ -211,14 +222,15 @@ async function start(account: OpenAccount): Promise<Running> {
             live.stop();
         }
     });
-    const stop = () => {
-        sync.stop();
-        chats.stop();
-        reads.stop();
-        subscription.remove();
-        live.stop();
-        return stopFiles();
-    };
+    const stop = () =>
+        stopAll([
+            () => sync.stop(),
+            () => chats.stop(),
+            () => reads.stop(),
+            () => subscription.remove(),
+            () => live.stop(),
+            ...stopFiles,
+        ]);
     const room = (channelId: string) =>
         createRoom({
             channelId,
