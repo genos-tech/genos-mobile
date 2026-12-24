@@ -2,6 +2,11 @@
  * The whole app with its own session, data layer and database code: when it may load something,
  * how it asks the server, and what is left after a sign-out. The network and the socket are fakes.
  */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { Paths } from "expo-file-system";
 import { router } from "expo-router";
 import {
     act,
@@ -37,7 +42,7 @@ const mockSent: string[] = [];
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
     getRandomBytes: (length: number) => new Uint8Array(length),
-    randomUUID: () => "id",
+    randomUUID: () => jest.requireActual("node:crypto").randomUUID(),
 }));
 jest.mock("@/platform/servers", () => ({
     servers: { api: "https://api.example.test", live: "https://live.example.test" },
@@ -254,6 +259,41 @@ test("what was written in quick capture is sent once, and goes with the sign-out
     mockFetch.mockClear();
     await data.capture.flush();
     expect(mine("/api/v2/todo/items/")).toEqual([]);
+});
+
+test("quick capture over a chat leaves its text and its chosen files where they are", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    await act(async () => router.push("/chat/c1"));
+    await fireEvent.changeText(await screen.findByLabelText("Message"), "half a thought");
+    const picked = join(String(Paths.cache), "hours.pdf");
+    mkdirSync(String(Paths.cache), { recursive: true });
+    writeFileSync(picked, "%PDF-1.7");
+    const uri = pathToFileURL(picked).href;
+    // It is still being made ready when the sheet opens.
+    const ready = data.outgoing.expect("c1", 1);
+    await act(async () => router.push("/capture"));
+    await act(async () => {
+        await data.outgoing.add("c1", [{ uri, name: "hours.pdf", mime: "application/pdf" }]);
+        ready();
+    });
+    answers["/api/v2/todo/items/"] = { itemId: 8 };
+    await fireEvent.changeText(await screen.findByLabelText("Quick capture"), "Print it");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(data.capture.get().items).toEqual([]));
+    await act(async () => {
+        if (router.canGoBack() && screen.queryByLabelText("Quick capture")) router.back();
+    });
+
+    expect(screen).toHavePathname("/chat/c1");
+    expect(screen.getByLabelText("Message")).toHaveDisplayValue("half a thought");
+    expect(screen.getByRole("button", { name: "Remove hours.pdf" })).toBeOnTheScreen();
+    const [file] = data.outgoing.chosen("c1");
+    expect(data.outgoing.uri(file!.id)).not.toBeNull();
+    // And the message they are for goes nowhere by itself.
+    expect(await data.store.unsent()).toEqual([]);
+    await act(async () => session.signOut());
+    expect(data.outgoing.uri(file!.id)).toBeNull();
 });
 
 test("what was read just before the app is left is kept", async () => {
