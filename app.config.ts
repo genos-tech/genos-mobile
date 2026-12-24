@@ -36,6 +36,12 @@ if (siteKey && !/^[0-9A-Za-z_-]{10,64}$/.test(siteKey)) {
 
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
+/** What iOS shows when the app asks to use something. In Japanese under `locales`. */
+const USES = {
+    NSCameraUsageDescription: "To take a photo for a message.",
+    NSPhotoLibraryUsageDescription: "To add photos you choose to a message.",
+};
+
 const config: ExpoConfig = {
     name: production ? "Genos" : "Genos Dev",
     slug: "genos-mobile",
@@ -55,6 +61,15 @@ const config: ExpoConfig = {
             },
         },
     },
+    locales: {
+        ja: {
+            ios: {
+                NSCameraUsageDescription: "メッセージに添付する写真を撮影するために使用します。",
+                NSPhotoLibraryUsageDescription:
+                    "選択した写真をメッセージに添付するために使用します。",
+            },
+        },
+    },
     android: {
         package: id,
     },
@@ -64,6 +79,16 @@ const config: ExpoConfig = {
         ["expo-secure-store", { faceIDPermission: false }],
         // The database on the device is encrypted.
         ["expo-sqlite", { useSQLCipher: true }],
+        [
+            "expo-image-picker",
+            {
+                cameraPermission: USES.NSCameraUsageDescription,
+                // Never asked: the system's picker gives only what was picked. Apple wants the
+                // text in every app that has the picker.
+                photosPermission: USES.NSPhotoLibraryUsageDescription,
+                microphonePermission: false,
+            },
+        ],
         ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
         [
             "expo-splash-screen",

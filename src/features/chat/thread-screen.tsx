@@ -22,7 +22,6 @@ import { daysBetween, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
-import { compose } from "@shared/compose";
 import { format } from "@shared/format";
 import type { Person } from "@shared/mentions";
 
@@ -31,6 +30,7 @@ import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { useRead, useThread } from "./use-room";
+import { writeMessage } from "./write-message";
 
 const VIEWABILITY = { viewAreaCoveragePercentThreshold: 10, minimumViewTime: 250 };
 /** This close to the end, a new reply comes into view by itself. */
@@ -101,10 +101,9 @@ export function ThreadScreen({
     };
 
     const send = async (text: string, people: Person[]) => {
-        const message = compose(text, people);
-        if (!message) return;
         place.current.sent = true;
-        await data?.sync?.write({ channelId: chatId, parentId: rootId, ...message });
+        const field = { key: rootId, channelId: chatId, parentId: rootId };
+        await writeMessage(data, field, text, people);
     };
     const onViewable = useCallback(
         ({ viewableItems }: { viewableItems: { item: Item }[] }) => {
@@ -221,6 +220,8 @@ export function ThreadScreen({
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}
+                        // Four screens each way: pictures further off give their memory back.
+                        windowSize={9}
                         onViewableItemsChanged={onViewable}
                         viewabilityConfig={VIEWABILITY}
                         onLayout={(event) => {

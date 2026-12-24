@@ -307,6 +307,45 @@ export const ja: Messages = {
         },
         mention: "{name}をメンション",
     },
+    file: {
+        loading: "読み込み中、{percent}%",
+        offline: "接続がありません。タップして再試行",
+        gone: "表示できなくなりました",
+        tooLarge: "大きなファイルです。タップして読み込む",
+        failed: "読み込めませんでした。タップして再試行",
+        notOpened: {
+            title: "ファイルを開けませんでした",
+            body: "しばらくしてからもう一度お試しください。",
+        },
+        add: {
+            title: "メッセージに追加",
+            photos: "写真",
+            camera: "カメラ",
+            files: "ファイル",
+            remove: "{name}を外す",
+            tooLarge: {
+                title: "サイズが大きすぎます",
+                body: "{names}\n\n1ファイル{limit} MBまで送信できます。",
+            },
+            tooMany: "1つのメッセージに追加できるのは{count}件までです",
+            notAdded: {
+                title: "追加できませんでした",
+                body: "もう一度試すか、別のものを選んでください。",
+            },
+            noCamera: {
+                title: "カメラを使用できません",
+                body: "「設定」で許可できます。",
+                settings: "設定を開く",
+            },
+        },
+        sending: "送信中、{percent}%",
+        waiting: "まだ送信されていません",
+        problem: {
+            tooLarge: "未送信：{limit} MBを超えるファイルがあります",
+            tooLargePlain: "未送信：ファイルが大きすぎます",
+            missing: "未送信：ファイルがこのiPhoneにありません",
+        },
+    },
     ask: {
         open: "Genosに質問",
     },

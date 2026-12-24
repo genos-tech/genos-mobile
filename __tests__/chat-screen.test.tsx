@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
+import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ActionSheetIOS, Alert, FlatList, AppState, Linking } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
@@ -7,11 +11,14 @@ import { ThreadScreen } from "@/features/chat/thread-screen";
 import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
 import { createStore, migrate } from "@/features/offline/store";
+import { outgoingFiles } from "@/platform/outgoing-folder";
+import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
 import type { Api } from "@shared/api";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
+import { createOutgoing } from "@shared/outgoing";
 import { createRoom } from "@shared/room";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
@@ -29,6 +36,14 @@ jest.mock("expo-router", () => ({
     },
 }));
 let mockFocused = true;
+// The pickers and the rewriting of pictures are the system's.
+jest.mock("@/platform/pick", () => ({
+    pickPhotos: jest.fn(),
+    pickFiles: jest.fn(),
+    takePhoto: jest.fn(),
+    prepare: jest.fn(async (original: object) => original),
+    discard: jest.fn(),
+}));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
@@ -116,6 +131,27 @@ async function setup(
     await store.putChats([{ ...chat, unreadCount: unread }], []);
     let ids = 0;
     const sent: unknown[] = [];
+    const uploads: { name: string; end: (status: number, body: object) => void }[] = [];
+    const outgoing = createOutgoing({
+        base: "https://api.example.test",
+        token: async () => "t",
+        upload: ({ name, onProgress }) => {
+            onProgress(0.42);
+            let end = (_: { status: number; problem: string; body: string }) => {};
+            const answer = new Promise<Parameters<typeof end>[0]>((done) => (end = done));
+            uploads.push({
+                name,
+                end: (status, body) => end({ status, problem: "", body: JSON.stringify(body) }),
+            });
+            return { answer, cancel: () => end({ status: 0, problem: "cancelled", body: "" }) };
+        },
+        folder: outgoingFiles,
+        store,
+        newId: () => randomUUID(),
+        limitMb: async () => 1,
+    });
+    await outgoing.open();
+    store.onChange(() => void outgoing.tidy());
     const sync = createSync({
         store,
         api,
@@ -130,6 +166,7 @@ async function setup(
         },
         userId: "me",
         newId: () => `u${++ids}`,
+        upload: (file, channelId) => outgoing.upload(file, channelId),
     });
     const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     await chats.open();
@@ -156,10 +193,13 @@ async function setup(
         { userId: "misaki", name: "佐藤 美咲" },
     ];
     const rooms = new Set();
-    const data = { store, sync, chats, room, thread, rooms, reads, actions, people, userId: "me" };
+    const data = {
+        ...{ store, sync, chats, room, thread, rooms, reads, actions, people, outgoing },
+        userId: "me",
+    };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
-    return { store, sync, chats, link, reads, data, did, sent };
+    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing };
 }
 
 const show = async () => {
@@ -685,4 +725,139 @@ test("the people are asked for again when that failed", async () => {
     await fireEvent.changeText(field(), "@x @");
     await settle();
     expect(screen.getByRole("button", { name: "Mention 佐藤 美咲" })).toBeOnTheScreen();
+});
+
+describe("photos and files", () => {
+    const PNG = Buffer.from("89504e470d0a1a0a0000000d494844520000000400000003", "hex");
+    const original = (name: string, content: Buffer | string = PNG, mime = "image/png") => {
+        const uri = join(tmpdir(), `genos-test-${randomUUID()}`);
+        writeFileSync(uri, content);
+        return { uri, name, mime };
+    };
+    /** Taps + and one of the ways: photos, camera, files. */
+    const add = async (index: number) => {
+        const sheet = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation(() => {});
+        await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
+        const [options, chosen] = sheet.mock.calls.at(-1)!;
+        expect(options.options).toEqual(["Photos", "Camera", "Files", "Cancel"]);
+        chosen(index);
+        await settle();
+    };
+    const send = async () => {
+        await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+        await settle();
+    };
+
+    test("a photo without a word: chosen, removed, chosen again, sent with its progress", async () => {
+        const { uploads, sent } = await setup([message(1)]);
+        await show();
+        jest.mocked(picker.pickPhotos).mockImplementation(async () => [original("sign.png")]);
+        await add(0);
+        expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole("button", { name: "Remove sign.png" }));
+        await settle();
+        expect(screen.queryByLabelText("Photo sign.png")).toBeNull();
+        expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        await add(0);
+        await send();
+        // It left the field, and waits in the chat.
+        expect(screen.queryByRole("button", { name: "Remove sign.png" })).toBeNull();
+        expect(screen.getByText("Sending, 42%")).toBeOnTheScreen();
+        const row = screen.getByLabelText(/^Mika Lund, .+ Photo sign\.png\. Not sent yet$/);
+        expect(row.props.accessibilityActions).toContainEqual({ name: "activate" });
+        expect(sent).toEqual([]);
+        uploads[0]!.end(201, { url: "https://api.example.test/media/a.png" });
+        await settle();
+        expect(sent).toHaveLength(1);
+        expect(screen.queryByText("Sending, 42%")).toBeNull();
+    });
+
+    test("one that is still being sent can be taken back", async () => {
+        const { store, uploads, sent } = await setup([message(1)]);
+        await show();
+        jest.mocked(picker.pickFiles).mockResolvedValue([
+            original("hours.pdf", "%PDF-1.7", "application/pdf"),
+        ]);
+        await add(2);
+        await fireEvent.changeText(field(), "Here");
+        await send();
+        expect(uploads).toHaveLength(1);
+        const sheet = jest.mocked(ActionSheetIOS.showActionSheetWithOptions);
+        await fireEvent.press(screen.getByText("Here"));
+        const [options, chosen] = sheet.mock.calls.at(-1)!;
+        expect(options.options).toEqual(["Copy", "Delete", "Cancel"]);
+        chosen(1);
+        await settle();
+        expect(await store.unsent()).toEqual([]);
+        expect(screen.queryByText("Here")).toBeNull();
+        expect(sent).toEqual([]);
+    });
+
+    test("too large is told at once, with the limit; the server's own answer in the row", async () => {
+        const { uploads } = await setup([message(1)]);
+        await show();
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const large = Buffer.alloc(1024 * 1024 + 1, 1);
+        jest.mocked(picker.pickFiles).mockResolvedValue([
+            original("film.mov", large, "video/mp4"),
+        ]);
+        await add(2);
+        expect(alert).toHaveBeenCalledWith(
+            "Too large to send",
+            "film.mov\n\nUp to 1 MB per file."
+        );
+        expect(uploads).toEqual([]);
+        jest.mocked(picker.pickPhotos).mockResolvedValue([original("sign.png")]);
+        await add(0);
+        await send();
+        uploads[0]!.end(413, { error: "x", limit_mb: 5 });
+        await settle();
+        expect(screen.getByText("Not sent: a file is larger than 5 MB")).toBeOnTheScreen();
+    });
+
+    test("no camera, and a picture that cannot be read: each is told", async () => {
+        const { outgoing } = await setup([message(1)]);
+        await show();
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        jest.mocked(picker.takePhoto).mockResolvedValue(null);
+        await add(1);
+        expect(alert.mock.lastCall![0]).toBe("Genos can’t use the camera");
+        jest.mocked(picker.pickPhotos).mockResolvedValue([original("a.heic"), original("b.png")]);
+        jest.mocked(picker.prepare).mockRejectedValueOnce(new Error("no picture"));
+        await add(0);
+        expect(alert.mock.lastCall![0]).toBe("Couldn’t add it");
+        expect(outgoing.chosen("c1").map(({ name }) => name)).toEqual(["b.png"]);
+    });
+
+    test("a message that cannot be kept gives the files back to the field", async () => {
+        const { store } = await setup([message(1)]);
+        await show();
+        jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        jest.mocked(picker.pickPhotos).mockResolvedValue([original("sign.png")]);
+        await add(0);
+        jest.spyOn(store, "addUnsent").mockRejectedValueOnce(new Error("full"));
+        await send();
+        expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
+    });
+
+    test("a photo that is still being made ready holds the message, also after coming back", async () => {
+        await setup([message(1)]);
+        const { unmount } = await show();
+        jest.mocked(picker.pickPhotos).mockResolvedValue([original("sign.png")]);
+        let ready = () => {};
+        jest.mocked(picker.prepare).mockImplementationOnce(
+            (one) => new Promise((done) => (ready = () => done(one)))
+        );
+        await add(0);
+        await unmount();
+        await show();
+        await fireEvent.changeText(field(), "Here");
+        expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        ready();
+        await settle();
+        expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    });
 });

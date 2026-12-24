@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import appConfig from "../app.config";
 import { dependencies, devDependencies } from "../package.json";
 
@@ -45,4 +47,27 @@ test("every installed native library is the version the Expo SDK names", () => {
         return head(version) === head(named) ? [] : [`${name} ${version}, not ${named}`];
     });
     expect(wrong).toEqual([]);
+});
+
+// `WebCacheOff.swift` calls these by name, and a call that finds nothing says nothing.
+test("Expo's fetch still takes settings without a web cache", () => {
+    const [ours, hook, fetch] = [
+        "modules/genos-transfer/ios/WebCacheOff.swift",
+        "node_modules/expo/ios/Expo/Fetch/ExpoFetchCustomExtension.swift",
+        "node_modules/expo/ios/Expo/Fetch/ExpoFetchModule.swift",
+    ].map((file) => readFileSync(file, "utf8"));
+    expect(ours).toContain('NSClassFromString("EXFetchCustomExtension")');
+    expect(hook).toContain("@objc(EXFetchCustomExtension)");
+    expect(ours).toContain('"setCustomURLSessionConfigurationProvider:"');
+    expect(hook).toMatch(
+        /@objc\s+public static func setCustomURLSessionConfigurationProvider\(_ /
+    );
+    expect(fetch).toContain("concreteConfig = urlSessionConfigurationProvider()");
+});
+
+test("the app asks the server through that fetch, and not another way", () => {
+    // With this switch on, React Native's own is used, which does not take the settings.
+    for (const file of ["app.config.ts", ".github/workflows/ci.yml", "package.json"]) {
+        expect(readFileSync(file, "utf8")).not.toContain("EXPO_PUBLIC_USE_RN_FETCH");
+    }
 });

@@ -5,6 +5,7 @@
 import { type Api, ApiError } from "./api";
 import { isReaction, type ReactionChange } from "./reactions";
 import {
+    type Attachment,
     type ChatStore,
     type Delta,
     isMessage,
@@ -12,6 +13,7 @@ import {
     type Timeline,
     type Unsent,
 } from "./messages";
+import { type Uploaded, withFiles } from "./outgoing";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -62,6 +64,8 @@ export interface SyncOptions {
     userId: string;
     newId: () => string;
     now?: () => number;
+    /** Sends one file of a message. Left out: a message with files waits. */
+    upload?: (file: Attachment, channelId: string) => Promise<Uploaded>;
     /** A message of this person is on the server and in the store. */
     onOwn?: (message: Message) => void;
     /** The device has everything of this chat, as far as it goes back. */
@@ -77,16 +81,24 @@ function reactionOf(name: string, event: Record<string, unknown>): ReactionChang
     return usable ? { kind: "remove", userId, emoji } : null;
 }
 
+const filesToSend = ({ attachments = [] }: Unsent) => attachments.filter((file) => !file.url);
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
-    const { onOwn = () => {}, onCaughtUp = () => {} } = options;
+    const { onOwn = () => {}, onCaughtUp = () => {}, upload } = options;
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
     let retry: number | undefined;
     let pause = FIRST_PAUSE_MS;
+    let uploading: Promise<void> | null = null;
+    let uploadAgain = false;
+    /** Messages whose files wait for the next try. */
+    const resting = new Set<string>();
+    let uploadRetry: number | undefined;
+    let uploadPause = FIRST_PAUSE_MS;
     let round: Promise<void> | null = null;
     let roundAgain = false;
     let nextRound: number | undefined;
@@ -216,24 +228,105 @@ export function createSync(options: SyncOptions) {
         retry = undefined;
     }
 
+    /** Sends the files of one message. True when all of them are on the server. */
+    async function uploadFiles(message: Unsent): Promise<boolean | "later"> {
+        for (const file of filesToSend(message)) {
+            if (!upload || stopped) return false;
+            const result = await upload(file, message.channelId);
+            if ("url" in result) {
+                await store.fileUploaded(message.correlationId, file.id, result.url);
+                continue;
+            }
+            const { problem } = result;
+            // Its message was deleted, or this is a sign-out.
+            if (problem === "cancelled") return false;
+            if (problem === "offline" || problem === "server") return "later";
+            await store.failUnsent(message.correlationId, problem);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * One file at a time, so a large one does not hold back the messages of other chats. One that
+     * did not get through rests until the next try, and those after it have their turn.
+     */
+    async function uploadWaiting() {
+        let late = false;
+        for (;;) {
+            uploadAgain = false;
+            const next = (await store.unsent()).find(
+                (u) => !u.failed && !resting.has(u.correlationId) && filesToSend(u).length
+            );
+            if (!next || stopped) {
+                if (uploadAgain && !stopped) continue;
+                break;
+            }
+            const done = await uploadFiles(next);
+            if (done !== true) resting.add(next.correlationId);
+            if (done === "later") late = true;
+            // The current pass may have gone past its chat already. Also after a refusal: it no
+            // longer holds back what was written after it.
+            else void (flushing ?? Promise.resolve()).then(flush);
+        }
+        if (late) uploadLater();
+        else if (uploadRetry === undefined) uploadPause = FIRST_PAUSE_MS;
+    }
+
+    function uploadLater() {
+        if (uploadRetry !== undefined || stopped) return;
+        uploadRetry = setTimeout(() => {
+            wakeUploads();
+            startUploads();
+        }, uploadPause);
+        uploadPause = Math.min(uploadPause * 2, LONGEST_PAUSE_MS);
+    }
+
+    /** Those that rest are tried again with the next pass. */
+    function wakeUploads() {
+        clearTimeout(uploadRetry);
+        uploadRetry = undefined;
+        resting.clear();
+    }
+
+    function startUploads() {
+        uploadAgain = true;
+        if (!upload || stopped) return;
+        uploading ??= uploadWaiting()
+            .catch(onError)
+            .finally(() => {
+                uploading = null;
+            });
+    }
+
     /**
      * Sends what waits, oldest first. Without an answer, or with one about the whole connection,
      * it stops. A message the server failed on holds back only its own chat, so the order there
-     * stays, and is tried again later.
+     * stays, and is tried again later. One with files that are not on the server yet does too.
      */
     async function sendWaiting() {
         const tried = new Set<string>();
         const held = new Set<string>();
+        const waitForFiles = new Set<string>();
         for (;;) {
             const next = (await store.unsent()).find(
-                (u) => !u.failed && !held.has(u.channelId) && !tried.has(u.correlationId)
+                (u) =>
+                    !u.failed &&
+                    !held.has(u.channelId) &&
+                    !waitForFiles.has(u.channelId) &&
+                    !tried.has(u.correlationId)
             );
             if (!next) break;
             tried.add(next.correlationId);
+            if (filesToSend(next).length) {
+                waitForFiles.add(next.channelId);
+                startUploads();
+                continue;
+            }
             const ack = (await send("message.send", {
                 correlation_id: next.correlationId,
                 channel_id: next.channelId,
-                body: next.body,
+                body: withFiles(next.body, next.attachments),
                 body_text: next.bodyText,
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
             })) as Ack | null;
@@ -272,28 +365,38 @@ export function createSync(options: SyncOptions) {
         stop() {
             stopped = true;
             cancelRetry();
+            clearTimeout(uploadRetry);
             clearTimeout(nextRound);
         },
 
-        /** Kept on the device first, so it is not lost whatever happens next. */
-        async write(message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId">) {
+        /**
+         * Kept on the device first, so it is not lost whatever happens next. `onKept` runs then,
+         * before anything is sent.
+         */
+        async write(
+            message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId" | "attachments">,
+            onKept?: () => Promise<void>
+        ) {
             await store.addUnsent({
                 ...message,
                 correlationId: newId(),
                 createdAt: now(),
                 failed: false,
             });
+            await onKept?.().catch(onError);
             await flush();
         },
 
         /** The person wants a failed message sent after all. */
         async retry(correlationId: string) {
             await store.retryUnsent(correlationId);
+            resting.delete(correlationId);
             await flush();
         },
 
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
+            wakeUploads();
             await flush();
             await startRound();
         },

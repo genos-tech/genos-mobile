@@ -2,10 +2,9 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { createContext, type ReactNode, use } from "react";
 import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
 
-import { MEDIA_ICON } from "@/components/media-icon";
 import { ThemedText } from "@/components/themed-text";
+import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
-import { useMessages } from "@/i18n";
 import { colors, radius, spacing, type TypeVariant } from "@/theme";
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
@@ -230,29 +229,11 @@ function Table({ block }: { block: Extract<Block, { kind: "table" }> }) {
     );
 }
 
-function Media({ block }: { block: Extract<Block, { kind: "media" }> }) {
-    const words = useMessages().chats.row.media;
+function Attached({ block }: { block: Extract<Block, { kind: "media" }> }) {
+    const onLongPress = use(LongPress);
     return (
         <View style={{ gap: spacing.xs }}>
-            <View style={[box, { flexDirection: "row", alignItems: "center", gap: 10 }]}>
-                <SymbolView
-                    name={MEDIA_ICON[block.media]}
-                    tintColor={colors.textSecondary}
-                    size={22}
-                />
-                <View style={{ flex: 1 }}>
-                    <ThemedText
-                        variant="secondary"
-                        numberOfLines={2}
-                        style={{ color: colors.text, fontWeight: "500" }}
-                    >
-                        {block.name || words[block.media]}
-                    </ThemedText>
-                    {block.name ? (
-                        <ThemedText variant="footnote">{words[block.media]}</ThemedText>
-                    ) : null}
-                </View>
-            </View>
+            <Media block={block} onLongPress={onLongPress} />
             {block.caption ? <ThemedText variant="footnote">{block.caption}</ThemedText> : null}
         </View>
     );
@@ -276,7 +257,7 @@ function Content({ block }: { block: Block }) {
         case "table":
             return <Table block={block} />;
         case "media":
-            return <Media block={block} />;
+            return <Attached block={block} />;
         case "divider":
             return (
                 <View
