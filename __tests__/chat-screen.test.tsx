@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { ActionSheetIOS, Alert, AppState, Linking } from "react-native";
+import { ActionSheetIOS, Alert, AppState, Linking, View } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { useRead } from "@/features/chat/use-room";
@@ -161,6 +161,18 @@ test("a message is one stop for VoiceOver, with its day, its writer and all its 
         /^Ben Okafor, .+, edited\. @Mika look ☑ done Photo a\.png$/
     );
     expect(row).toBeOnTheScreen();
+});
+
+test("the last message stands above the field, also when the field's layout event was lost", async () => {
+    const measure = jest.spyOn(View.prototype as never, "measure" as never);
+    measure.mockImplementation(((done: (...place: number[]) => void) =>
+        done(0, 0, 390, 120, 0, 0)) as never);
+    await setup([message(1)]);
+    await show();
+    measure.mockRestore();
+    const lists = screen.container.queryAll((view) => view.props.scrollIndicatorInsets);
+    expect(lists[0]?.props.scrollIndicatorInsets).toEqual({ top: 128 });
+    expect(lists[0]?.props.contentContainerStyle).toMatchObject({ paddingTop: 128 });
 });
 
 test("sending: the text leaves the field, shows at once, and is one message in the end", async () => {

@@ -16,6 +16,7 @@ import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { choose } from "@/platform/choose";
+import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
@@ -49,6 +50,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
     const [fieldHeight, setFieldHeight] = useState(0);
+    const fieldSize = useSize(({ height }) => setFieldHeight(height));
 
     const { messages, unsent, status, older, newFrom } = state;
     const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
@@ -264,7 +266,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                     )}
                     {data ? (
                         <View
-                            onLayout={(event) => setFieldHeight(event.nativeEvent.layout.height)}
+                            {...fieldSize}
                             style={{
                                 position: "absolute",
                                 bottom: 0,

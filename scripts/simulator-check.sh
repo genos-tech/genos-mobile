@@ -146,11 +146,11 @@ check chats-large-text light chats -genosTestSession 1
 xcrun simctl ui "$device" content_size large
 # One chat, opened over the list.
 chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
-shoot chat-light light chat "${chat[@]}"
-shoot chat-dark dark chat "${chat[@]}"
-shoot chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+check chat-light light chat "${chat[@]}"
+check chat-dark dark chat "${chat[@]}"
+check chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 xcrun simctl ui "$device" content_size accessibility-large
-shoot chat-large-text light chat "${chat[@]}"
+check chat-large-text light chat "${chat[@]}"
 xcrun simctl ui "$device" content_size large
 # Screens behind a button: the test build opens them itself.
 check capture-light light capture -genosTestSession 1 -genosTestPath /capture
