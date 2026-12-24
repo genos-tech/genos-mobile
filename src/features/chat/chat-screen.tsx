@@ -58,13 +58,17 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const [fieldHeight, setFieldHeight] = useState(0);
     const fieldSize = useSize(({ height }) => setFieldHeight(height));
     const bottom = fieldHeight + spacing.sm;
-    const atEnd = useRef(true);
+    const place = useRef({ offset: 0, bottom });
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        atEnd.current = e.contentOffset.y <= KEEP_PLACE.autoscrollToTopThreshold;
+        place.current.offset = e.contentOffset.y;
     };
-    // The field became higher: the list keeps its place then, which would hide the newest message.
+    // The field became higher: the list moved by as much to keep its place, which would hide the
+    // newest message. Its offset may already say so.
     useEffect(() => {
-        if (atEnd.current) list.current?.scrollToOffset({ offset: 0, animated: false });
+        const { offset, bottom: before } = place.current;
+        place.current.bottom = bottom;
+        if (offset <= KEEP_PLACE.autoscrollToTopThreshold + Math.max(0, bottom - before))
+            list.current?.scrollToOffset({ offset: 0, animated: false });
     }, [bottom]);
 
     const { messages, unsent, status, older, newFrom } = state;

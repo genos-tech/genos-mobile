@@ -203,6 +203,10 @@ test("a field that grows does not hide the newest message, and moves nobody who 
     await read(0);
     await grow(200);
     expect(scroll).toHaveBeenCalledTimes(1);
+    // The list told of its own move first.
+    await read(150);
+    await grow(350);
+    expect(scroll).toHaveBeenCalledTimes(2);
     scroll.mockRestore();
 });
 
