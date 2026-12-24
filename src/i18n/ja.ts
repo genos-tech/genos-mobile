@@ -414,6 +414,9 @@ export const ja: Messages = {
             body: "Genosから応答がありません。",
         },
         searchOffline: "オフライン。このiPhoneにあるタスクだけを検索しています",
+        dashboard: "ダッシュボード",
+        board: "ボード",
+        manage: "プロジェクトを管理",
         projectGone: {
             title: "このプロジェクトは表示できません",
             body: "削除されたか、メンバーではなくなりました。",
@@ -556,6 +559,7 @@ export const ja: Messages = {
     account: {
         open: "アカウント",
         signedInAs: "{name} でサインイン中",
+        settings: "設定",
         signOut: "サインアウト",
         close: "閉じる",
     },

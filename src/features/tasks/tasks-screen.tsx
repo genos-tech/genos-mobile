@@ -1,5 +1,5 @@
 /** The tab: the person's own tasks and the projects, and a search in all of them. */
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
@@ -40,6 +40,7 @@ const projectRows = (projects: Project[]): ListRow[] =>
 
 export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
+    const router = useRouter();
     const today = useToday();
     const tasks = useTasks();
     const [part, setPart] = useState<Part>("mine");
@@ -127,9 +128,19 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         <>
             <TabToolbar
                 menu={
-                    part === "mine" && !searching
-                        ? filterMenu(MY_FILTERS, filter, setFilter, t)
-                        : null
+                    searching
+                        ? null
+                        : [
+                              <Stack.Toolbar.Button
+                                  key="dashboard"
+                                  icon="chart.bar"
+                                  accessibilityLabel={t.tasks.dashboard}
+                                  onPress={() => router.push("/dashboard")}
+                              />,
+                              part === "mine"
+                                  ? filterMenu(MY_FILTERS, filter, setFilter, t)
+                                  : null,
+                          ]
                 }
             />
             <Stack.SearchBar
