@@ -28,20 +28,40 @@ export const update = createUpdateCheck({
     ask,
 });
 
+const RETRY_MS = 60_000;
+
+/**
+ * Asks now, at every return to the app, and again after a while when there was no answer: a request
+ * does not always survive that the app was left. Gives a way to stop.
+ */
+function follow(): () => void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    let over = false;
+    const ask = async () => {
+        clearTimeout(timer);
+        const answered = await update.check();
+        clearTimeout(timer);
+        if (!answered && !over) timer = setTimeout(() => void ask(), RETRY_MS);
+    };
+    void ask();
+    const subscription = AppState.addEventListener("change", (state) => {
+        // Not after a look at the notifications, which only makes the app inactive.
+        if (state === "background") left = true;
+        else if (state === "active" && left) {
+            left = false;
+            void ask();
+        }
+    });
+    return () => {
+        over = true;
+        clearTimeout(timer);
+        subscription.remove();
+    };
+}
+
 /** True once the server said that this version is too old. The app never waits for the answer. */
 export function useOutdated(): boolean {
-    useEffect(() => {
-        void update.check();
-        let left = false;
-        const subscription = AppState.addEventListener("change", (state) => {
-            // Not after a look at the notifications, which only makes the app inactive.
-            if (state === "background") left = true;
-            else if (state === "active" && left) {
-                left = false;
-                void update.check();
-            }
-        });
-        return () => subscription.remove();
-    }, []);
+    useEffect(follow, []);
     return useSyncExternalStore(update.subscribe, () => update.outdated);
 }

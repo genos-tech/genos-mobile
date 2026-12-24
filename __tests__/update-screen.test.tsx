@@ -31,6 +31,7 @@ jest.mock("@/features/data/data", () => {
     const starting = { status: "starting" };
     return {
         startData: (account: unknown) => mockStartData(account),
+        pauseData: async () => {},
         useDataState: () => starting,
     };
 });
@@ -149,4 +150,22 @@ test("asks again when the person comes back to the app, not after a look elsewhe
         changeState("active");
     });
     expect(await screen.findByText(TITLE)).toBeOnTheScreen();
+});
+
+test("asks again by itself after no answer", async () => {
+    jest.useFakeTimers();
+    try {
+        mockServer.mockRejectedValue(new Error("offline"));
+        await open();
+        await act(async () => jest.advanceTimersByTimeAsync(1_000));
+        expect(mockServer).toHaveBeenCalledTimes(1);
+        mockServer.mockResolvedValue(list("9.0.0"));
+        await act(async () => jest.advanceTimersByTimeAsync(60_000));
+        expect(screen.getByText(TITLE)).toBeOnTheScreen();
+        // Answered: nothing more is asked while the app stays open.
+        await act(async () => jest.advanceTimersByTimeAsync(300_000));
+        expect(mockServer).toHaveBeenCalledTimes(2);
+    } finally {
+        jest.useRealTimers();
+    }
 });

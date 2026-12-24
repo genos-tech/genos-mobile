@@ -51,6 +51,7 @@ jest.mock("@/features/data/data", () => {
     const starting = { status: "starting" };
     return {
         startData: (account: unknown) => mockStartData(account),
+        pauseData: async () => {},
         useDataState: () => starting,
     };
 });

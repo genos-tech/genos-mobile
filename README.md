@@ -77,8 +77,8 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 
 At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server
 still takes ([`shared/app-version.ts`](shared/app-version.ts)). Below it, "Update Genos" is the only
-screen (`src/features/update/`). Without a clear answer nothing changes, and the app never waits for
-one. `EXPO_PUBLIC_STORE_PAGE`, set at build time, is the app's page in the store: with none the
+screen (`src/features/update/`), and nothing is sent or fetched any more; what waits stays on the
+device for the next version. Without a clear answer nothing changes, and the app never waits for one. `EXPO_PUBLIC_STORE_PAGE`, set at build time, is the app's page in the store: with none the
 screen has no Update button.
 
 ## Data and the network

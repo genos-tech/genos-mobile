@@ -5,7 +5,7 @@ import { useColorScheme } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ErrorScreen } from "@/components/error-screen";
-import { startData } from "@/features/data/data";
+import { pauseData, startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
@@ -40,7 +40,9 @@ export default function RootLayout() {
         startSession().catch(setFailure);
     }, []);
     useEffect(() => {
-        if (open && !outdated) void startData(open);
+        // A version that is too old sends nothing more. What waits is sent by the next one.
+        if (outdated) void pauseData();
+        else if (open) void startData(open);
     }, [open, outdated]);
     useEffect(() => {
         if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
