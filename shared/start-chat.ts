@@ -56,7 +56,8 @@ export function createStarter(options: { api: Api; teamId: string; userId: strin
                     if (!id || !name || id === userId || row?.isDeleted === true) continue;
                     const external = row?.isExternal === true;
                     // Only what the list shows: the answer holds more about each person.
-                    const detail = text(external ? row?.teamName : row?.role);
+                    // `teamName` is the team that was asked about, also on a row of another one.
+                    const detail = text(external ? row?.homeTeamName : row?.role);
                     found.push({ userId: id, name, detail, external });
                 }
                 if (answer.has_more !== true || typeof answer.next_cursor !== "string") break;

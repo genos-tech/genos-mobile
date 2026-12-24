@@ -37,9 +37,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const drafts = list?.drafts;
     const pinned = list?.pinned;
     const muted = list?.muted;
-    const heard = useOnline();
-    // Without a connection nobody is known to be there.
-    const online = list?.offline ? null : heard;
+    const online = useOnline();
     const renderItem = useCallback(
         ({ item }: { item: Chat }) => {
             const partner = partnerId(item);
@@ -52,7 +50,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     now={now}
                     pinned={pinned?.has(item.id)}
                     muted={muted?.has(item.id)}
-                    online={partner !== null && !!online?.has(partner)}
+                    online={partner !== null && online.has(partner)}
                     onOpen={open}
                 />
             );

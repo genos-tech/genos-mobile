@@ -43,11 +43,16 @@ export const useIsOffline = (): boolean => useChatList((list) => list.offline) ?
 /** What was typed in a chat and not sent. */
 export const useDraft = (id: string): string => useChatList((list) => list.drafts[id]) ?? "";
 
-/** Who is online, as far as this phone has heard. */
+/** Who is online, as far as this phone has heard. Without a connection, nobody is known to be. */
 export function useOnline(): ReadonlySet<string> {
     const state = useDataState();
     const presence = state.status === "ready" ? state.data.presence : null;
-    return useSyncExternalStore(presence?.subscribe ?? never, () => presence?.get() ?? NOBODY);
+    const offline = useIsOffline();
+    const heard = useSyncExternalStore(
+        presence?.subscribe ?? never,
+        () => presence?.get() ?? NOBODY
+    );
+    return offline ? NOBODY : heard;
 }
 
 /** How many chats have something new, for the tab. */

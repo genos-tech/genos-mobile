@@ -40,7 +40,8 @@ test("the people of the team, all pages, without oneself and without accounts th
             member("old", "Gone Person", { isDeleted: true }),
             member("eve", "Eve Guest", {
                 isExternal: true,
-                teamName: "Lindholm",
+                teamName: "Harbor",
+                homeTeamName: "Lindholm",
                 role: "Curator",
             }),
             { userId: 7 },

@@ -62,12 +62,12 @@ const TEAM = [
 ];
 
 const starter = { people: jest.fn(), direct: jest.fn(), group: jest.fn() };
-const started = jest.fn(async () => {});
+const started = jest.fn(async () => "listed");
 const refresh = jest.fn(async () => {});
 const online = new Set(["clara"]);
 
-function setup(rows: Chat[] = []) {
-    const list = { chats: rows, offline: false, status: "ready" };
+function setup(rows: Chat[] = [], offline = false) {
+    const list = { chats: rows, offline, status: "ready" };
     const chats = { subscribe: () => () => {}, get: () => list, started, refresh };
     const presence = { subscribe: () => () => {}, get: () => online };
     jest.mocked(useDataState).mockReturnValue({
@@ -272,4 +272,42 @@ test("the header of the chat list has the button for a new chat", async () => {
     await render(<TabToolbar compose />);
     await fireEvent.press(row(/^New chat$/));
     expect(mockRouter.push).toHaveBeenCalledWith("/new-chat");
+});
+
+test("a direct chat that belongs to another team is not opened here, and says so", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    started.mockResolvedValueOnce("elsewhere");
+    await render(<NewChatScreen />);
+    await fireEvent.press(row(/^Ben Okafor/));
+    expect(alert).toHaveBeenLastCalledWith(
+        "Couldn’t start the chat",
+        "Your chat with this person is in another of your teams. Open it there."
+    );
+    expect(opened()).toEqual([]);
+    alert.mockRestore();
+});
+
+test("two quick taps on a person there is a chat with open it once", async () => {
+    setup([{ id: "c-ben", kind: 1, dmPartner: { userId: "ben" } } as unknown as Chat]);
+    await render(<NewChatScreen />);
+    const ben = row(/^Ben Okafor/);
+    await fireEvent.press(ben);
+    await fireEvent.press(ben);
+    expect(opened()).toEqual(["/chat/c-ben"]);
+});
+
+test("while a group is made, its button says so", async () => {
+    starter.group.mockReturnValue(new Promise<string>(() => {}));
+    await render(<NewChatScreen />);
+    await fireEvent.press(row(/^New group$/));
+    await fireEvent.changeText(screen.getByLabelText("Group name"), "Print shop");
+    await fireEvent.press(create());
+    expect(screen.getByRole("button", { name: "Creating…" })).toBeDisabled();
+});
+
+test("nobody is shown as online without a connection", async () => {
+    setup([], true);
+    await render(<NewChatScreen />);
+    expect(row(/^Clara Lind$/)).toBeOnTheScreen();
+    expect(screen.queryAllByTestId("online-dot", { includeHiddenElements: true })).toHaveLength(0);
 });

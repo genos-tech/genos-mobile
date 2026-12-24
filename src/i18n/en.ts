@@ -136,6 +136,7 @@ export const en = {
         private: "Private group",
         members: "Members",
         create: "Create",
+        creating: "Creating…",
         noPeople: "No people found",
         alone: "No one else in your team yet",
         loadFailed: { title: "Couldn’t load the people", body: "Genos didn’t answer." },
@@ -146,6 +147,7 @@ export const en = {
             server: "Genos didn’t answer. Try again.",
             unsure: "Genos didn’t answer. The group may exist now: look in your chats before you try again.",
             limit: "Your plan has no room for another chat.",
+            elsewhere: "Your chat with this person is in another of your teams. Open it there.",
         },
     },
     inbox: {

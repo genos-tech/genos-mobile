@@ -113,9 +113,12 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
         setBusy(what);
         try {
             const chatId = await ask();
-            await data.chats.started(chatId);
+            const where = await data.chats.started(chatId);
             // Not over another screen, when this one was closed meanwhile.
-            if (here.current) open(chatId);
+            if (!here.current) return;
+            // Two people have one direct chat, also when they share more than one team.
+            if (where === "elsewhere") Alert.alert(words.failed.title, words.failed.elsewhere);
+            else open(chatId);
         } catch (error) {
             // It may have been made all the same.
             void data.chats.refresh();
@@ -130,8 +133,11 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
         const starter = data?.starter;
         if (!starter || making.current) return;
         const there = data.chats.get().chats.find((chat) => partnerId(chat) === person.userId);
-        if (there) open(there.id);
-        else void make(person.userId, () => starter.direct(person.userId));
+        if (there) {
+            // The sheet is on its way out: no second tap opens the chat again.
+            making.current = true;
+            open(there.id);
+        } else void make(person.userId, () => starter.direct(person.userId));
     }
 
     const choose = (userId: string) =>
@@ -192,7 +198,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                         disabled={!name.trim() || !loaded || busy !== null}
                         onPress={create}
                     >
-                        {words.create}
+                        {busy === "group" ? words.creating : words.create}
                     </Stack.Toolbar.Button>
                 </Stack.Toolbar>
             ) : null}

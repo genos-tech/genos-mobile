@@ -138,6 +138,7 @@ export const ja: Messages = {
         private: "プライベートグループ",
         members: "メンバー",
         create: "作成",
+        creating: "作成中…",
         noPeople: "該当するメンバーが見つかりません",
         alone: "チームにはまだ他のメンバーがいません",
         loadFailed: {
@@ -151,6 +152,7 @@ export const ja: Messages = {
             server: "Genosから応答がありません。もう一度お試しください。",
             unsure: "Genosから応答がありません。グループは作成された可能性があります。もう一度試す前にチャット一覧を確認してください。",
             limit: "ご利用プランでは、これ以上チャットを作成できません。",
+            elsewhere: "この相手とのチャットは別のチームにあります。そのチームで開いてください。",
         },
     },
     inbox: {

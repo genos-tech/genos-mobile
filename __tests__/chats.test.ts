@@ -594,7 +594,29 @@ test("a chat this person just started is in the list when that is done", async (
     const { chats, server, row, subscribed } = await setup();
     await chats.onConnected();
     server.answer = [chat("c1"), chat("started", { latestMessage: null })];
-    await chats.started("started");
+    expect(await chats.started("started")).toBe("listed");
     expect(row("started")).toBeDefined();
     expect(subscribed).toContain("started");
+});
+
+test("starting says when the chat is not one of this team, or the list could not be read", async () => {
+    const { chats, server, wait } = await setup();
+    await chats.onConnected();
+    await wait();
+    expect(await chats.started("other-team")).toBe("elsewhere");
+    await wait();
+    server.down = true;
+    expect(await chats.started("new")).toBe("unread");
+});
+
+test("pins and mutes that could not be read are asked for again by themselves", async () => {
+    const { chats, server, wait, ids } = await setup(three());
+    server.pins = ["old"];
+    server.marksDown = true;
+    await chats.onConnected();
+    await wait(5_000);
+    expect(pins(chats)).toEqual([]);
+    server.marksDown = false;
+    await wait(10_000);
+    expect(ids()).toEqual(["old", "new", "mid"]);
 });
