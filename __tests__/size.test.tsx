@@ -24,3 +24,15 @@ test("later sizes come with events; no size yet is not a size", async () => {
     await act(async () => result.current.onLayout({ nativeEvent: { layout } } as never));
     expect(onSize.mock.calls).toEqual([[{ width: 320, height: 88 }]]);
 });
+
+test("a list is measured by the view it scrolls in, and its own ref still gets it", async () => {
+    const onSize = jest.fn();
+    const own = { current: null };
+    const list = { getNativeScrollRef: () => view(390, 700) };
+    const { result } = await renderHook(() => useSize(onSize, own));
+    await act(async () => result.current.ref(list as never));
+    expect(onSize.mock.calls).toEqual([[{ width: 390, height: 700 }]]);
+    expect(own.current).toBe(list);
+    await act(async () => result.current.ref(null));
+    expect(own.current).toBeNull();
+});

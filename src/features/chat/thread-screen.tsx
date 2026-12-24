@@ -19,6 +19,7 @@ import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
+import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
@@ -79,6 +80,9 @@ export function ThreadScreen({
         content: 0,
         newest: undefined as string | undefined,
     });
+    const listSize = useSize(({ height }) => {
+        place.current.height = height;
+    }, list);
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
         const left = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
         place.current.atEnd = left < NEAR_END;
@@ -216,16 +220,13 @@ export function ThreadScreen({
             >
                 {(covered) => (
                     <FlatList
-                        ref={list}
+                        {...listSize}
                         testID="thread"
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}
                         onViewableItemsChanged={onViewable}
                         viewabilityConfig={VIEWABILITY}
-                        onLayout={(event) => {
-                            place.current.height = event.nativeEvent.layout.height;
-                        }}
                         onScroll={onScroll}
                         scrollEventThrottle={100}
                         onContentSizeChange={onContentSize}
