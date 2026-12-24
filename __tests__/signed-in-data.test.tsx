@@ -235,6 +235,53 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(mockSent).toEqual([]);
 });
 
+test("after a break the chats on the screen are brought up to date first", async () => {
+    const list = answers["/api/v3/channels/"];
+    const others = ["c2", "c3", "c4"];
+    answers["/api/v3/channels/"] = {
+        channels: [chat, ...others.map((id) => ({ ...chat, id, title: id, latestMessage: null }))],
+    };
+    const nothing = { server_time: TIME, data: { messages: [] } };
+    for (const id of others) {
+        answers[`/api/v3/channels/${id}/messages/`] = nothing;
+        answers[`/api/v3/channels/${id}/threads/`] = nothing;
+    }
+    // The message of the thread that is opened below.
+    const root = { ...message, id: "m9", channelId: "c3", seq: 1, replyCount: 0 };
+    answers["/api/v3/channels/c3/messages/"] = { server_time: TIME, data: { messages: [root] } };
+    await openChats();
+    const data = (await startData(account))!;
+    await act(async () => {
+        for (const id of ["c1", ...others]) await data.sync!.catchUp(id);
+    });
+    // c4 is opened, then a thread of c3 over it.
+    await act(async () => router.push("/chat/c4"));
+    await act(async () => router.push("/chat/c3/thread/m9"));
+    await waitFor(() => expect(data.rooms.size).toBe(2));
+    const fetched = () =>
+        asked().flatMap((path) => /^\/api\/v3\/channels\/(c\d)\/messages\//.exec(path)?.[1] ?? []);
+    await waitFor(() => expect(fetched()).toContain("c3"));
+    mockFetch.mockClear();
+
+    await act(async () => mockSockets[0]!.connect());
+    await waitFor(() => expect(fetched()).toHaveLength(4));
+    // The thread on top, the chat under it, then the list from the top.
+    expect(fetched()).toEqual([
+        "c3",
+        "c4",
+        ...data.chats
+            .get()
+            .chats.map((one) => one.id)
+            .filter((id) => id !== "c3" && id !== "c4"),
+    ]);
+
+    answers["/api/v3/channels/"] = list;
+    for (const id of others) {
+        delete answers[`/api/v3/channels/${id}/messages/`];
+        delete answers[`/api/v3/channels/${id}/threads/`];
+    }
+});
+
 test("what was written in quick capture is sent once, and goes with the sign-out", async () => {
     await openChats();
     const data = (await startData(account))!;
