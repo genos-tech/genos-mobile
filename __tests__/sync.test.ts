@@ -29,6 +29,9 @@ const failure = (status: string) => ({
     message: `${status}: Server error.`,
 });
 
+/** As genos-sockets marks it: whether the API itself wrote the answer. */
+const marked = (status: string, api_refusal: boolean) => ({ ...failure(status), api_refusal });
+
 const syncs: ReturnType<typeof createSync>[] = [];
 /** Lets everything that is not waiting for a timer run to its end. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -387,6 +390,8 @@ test.each([
     ["a 503", failure("503")],
     ["the API out of reach", { ok: false, code: "BACKEND_ERROR", message: "Network error: x" }],
     ["a crash of the handler", { ok: false, code: "INTERNAL" }],
+    ["a 403 the API did not write", marked("403", false)],
+    ["a 404 the API did not write", marked("404", false)],
 ])("%s for one message holds back its own chat only, in order", async (_, answer) => {
     const { sync, link, answered, sends, waiting, write } = await setup();
     link.up = false;
@@ -410,15 +415,39 @@ test.each([
 });
 
 test.each([
-    ["409", true],
-    ["403", true],
-    ["500", false],
-])("a send answered %s is final: %s", async (status, final) => {
+    // From a genos-sockets that does not mark its answers.
+    ["409", failure("409"), true],
+    ["403", failure("403"), true],
+    ["404", failure("404"), true],
+    ["500", failure("500"), false],
+    // Marked: only the API's own refusal is final.
+    ["403, the API's own", marked("403", true), true],
+    ["404, the API's own", marked("404", true), true],
+    ["403, not the API's", marked("403", false), false],
+    ["404, not the API's", marked("404", false), false],
+    // The mark is read on a 403 and a 404 only.
+    ["400, not the API's", marked("400", false), true],
+])("a send answered %s is final: %s", async (_, answer, final) => {
     const { answered, waiting, write } = await setup();
-    answered.set("a1", failure(status));
+    answered.set("a1", answer);
     await write("a1");
     expect(await waiting()).toEqual([["a1", final]]);
 });
+
+test.each(["403", "404"])(
+    "a message answered %s by something else is sent later by itself",
+    async (status) => {
+        const { answered, sends, shown, waiting, write } = await setup();
+        answered.set("a1", marked(status, false));
+        await write("a1");
+        answered.clear();
+        await jest.advanceTimersByTimeAsync(5_000);
+        await settle();
+        expect(sends()).toEqual(["a1", "a1"]);
+        expect(await shown()).toEqual(["a1"]);
+        expect(await waiting()).toEqual([]);
+    }
+);
 
 test("a held message is tried again by itself, after pauses that grow up to a limit", async () => {
     const { answered, sends, waiting, write } = await setup();
