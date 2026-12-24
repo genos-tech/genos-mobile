@@ -1,4 +1,5 @@
 import { ApiError } from "@shared/api";
+import { compose } from "@shared/compose";
 
 import { nodeDatabase } from "./helpers/node-database";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
@@ -440,4 +441,156 @@ test("nothing stays on the device of a project that the person has left", async 
     server.up = false;
     await tasks.refresh("task:2");
     expect(tasks.get("task:2").value).toBeNull();
+});
+
+describe("changing a task", () => {
+    const TASK = "/api/v2/task/";
+    const setup = async () => {
+        const server = new FakeTaskServer();
+        server.tasks = [task(1), task(2, { parentTaskId: 1 })];
+        const made = await testTasks(server);
+        for (const key of ["mine", "project:1", "task:1"] as const) await made.tasks.refresh(key);
+        return { server, ...made };
+    };
+    const hold = (server: FakeTaskServer) => {
+        let release = () => {};
+        server.slow = new Promise((resolve) => (release = resolve));
+        return () => release();
+    };
+
+    test("is seen at once wherever the task is, and only what changed is sent", async () => {
+        const { server, tasks } = await setup();
+        const release = hold(server);
+        const saved = tasks.change("1", { status: { status: "WIP", customStatus: null } });
+        expect(tasks.get("task:1").value?.task.status).toBe("WIP");
+        expect(tasks.get("mine").value?.[0]?.status).toBe("WIP");
+        expect(tasks.get("project:1").value?.rows.find((row) => row.id === "1")?.status).toBe(
+            "WIP"
+        );
+        release();
+        await saved;
+        expect(server.written).toEqual([{ path: TASK, body: { task_id: 1, status: "WIP" } }]);
+    });
+
+    test("every field, in the words of the server", async () => {
+        const { server, tasks } = await setup();
+        await tasks.change("1", { status: { status: "Open", customStatus: 7 } });
+        await tasks.change("1", { priority: "High" });
+        await tasks.change("1", { due: "2027-01-08" });
+        await tasks.change("1", { due: null });
+        await tasks.change("1", { assignee: { userId: "ben", name: "Ben" } });
+        expect(server.written.map(({ body }) => body)).toEqual([
+            { task_id: 1, status: "Open", custom_status: 7 },
+            { task_id: 1, priority: "High" },
+            { task_id: 1, due_date: "2027-01-08" },
+            { task_id: 1, due_date: null },
+            { task_id: 1, assignee: "ben" },
+        ]);
+    });
+
+    test("finished ones and those of others leave my tasks", async () => {
+        const { tasks } = await setup();
+        await tasks.change("1", { assignee: { userId: "ben", name: "Ben" } });
+        expect(ids(tasks.get("mine").value)).toEqual(["2"]);
+        await tasks.change("2", { status: { status: "Closed", customStatus: null } });
+        expect(tasks.get("mine").value).toEqual([]);
+        expect(tasks.get("task:1").value?.children[0]?.status).toBe("Closed");
+    });
+
+    test("what was not saved is taken back, and the caller hears why", async () => {
+        const { server, tasks } = await setup();
+        server.refuse.set(`write ${TASK}`, forbidden());
+        await expect(tasks.change("1", { priority: "High" })).rejects.toMatchObject({
+            kind: "forbidden",
+        });
+        expect(tasks.get("task:1").value?.task.priority).toBe("Normal");
+        expect(tasks.get("mine").value?.[0]?.priority).toBe("Normal");
+    });
+
+    test("an answer from before the change does not take it back", async () => {
+        const { server, tasks } = await setup();
+        let release = () => {};
+        server.gate = new Promise((resolve) => (release = resolve));
+        const asked = tasks.refresh("task:1");
+        await new Promise((done) => setTimeout(done, 5));
+        const saved = tasks.change("1", { priority: "High" });
+        await saved;
+        release();
+        await asked;
+        expect(tasks.get("task:1").value?.task.priority).toBe("High");
+    });
+
+    test("two quick choices arrive one after the other: the last one stays", async () => {
+        const { server, tasks } = await setup();
+        const release = hold(server);
+        const first = tasks.change("1", { priority: "High" });
+        const second = tasks.change("1", { priority: "Low" });
+        await new Promise((done) => setTimeout(done, 5));
+        expect(server.written).toHaveLength(1);
+        release();
+        await Promise.all([first, second]);
+        expect(server.written.map(({ body }) => body.priority)).toEqual(["High", "Low"]);
+        expect(tasks.get("task:1").value?.task.priority).toBe("Low");
+    });
+
+    test("without a connection nothing is changed", async () => {
+        const { server, tasks } = await setup();
+        tasks.onOffline();
+        await expect(tasks.change("1", { priority: "High" })).rejects.toMatchObject({
+            kind: "offline",
+        });
+        expect(tasks.get("task:1").value?.task.priority).toBe("Normal");
+        expect(server.written).toEqual([]);
+        expect(await tasks.people(1)).toBeNull();
+    });
+});
+
+describe("writing a comment", () => {
+    const setup = async () => {
+        const server = new FakeTaskServer();
+        server.tasks = [task(1)];
+        server.comments["1"] = [comment(8)];
+        const made = await testTasks(server);
+        await made.tasks.refresh("task:1");
+        const count = () => made.tasks.get("task:1").value?.comments.length;
+        return { server, count, ...made };
+    };
+    const hello = () => compose("Hello")!.body;
+
+    test("it is there afterwards", async () => {
+        const { tasks, count } = await setup();
+        await tasks.comment("1", hello());
+        expect(count()).toBe(2);
+    });
+
+    test("one whose answer was lost is found, and is not an error", async () => {
+        const { server, tasks, count } = await setup();
+        server.lose = true;
+        await tasks.comment("1", hello());
+        expect(count()).toBe(2);
+        expect(server.written).toHaveLength(1);
+    });
+
+    test("sent again after no answer at all, it is there only once", async () => {
+        const { server, tasks, count } = await setup();
+        server.lose = true;
+        server.refuse.set("comment/", new ApiError("offline"));
+        await expect(tasks.comment("1", hello())).rejects.toMatchObject({ kind: "offline" });
+        server.lose = false;
+        server.refuse.clear();
+        await tasks.comment("1", hello());
+        expect(server.written).toHaveLength(1);
+        expect(count()).toBe(2);
+        // The same words on purpose are a new one.
+        await tasks.comment("1", hello());
+        expect(server.written).toHaveLength(2);
+        expect(count()).toBe(3);
+    });
+
+    test("a no from the server is not asked twice", async () => {
+        const { server, tasks, count } = await setup();
+        server.refuse.set("write /api/v2/task/comment/", forbidden());
+        await expect(tasks.comment("1", hello())).rejects.toMatchObject({ kind: "forbidden" });
+        expect(count()).toBe(1);
+    });
 });

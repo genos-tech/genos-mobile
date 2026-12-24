@@ -50,6 +50,9 @@ export interface CustomStatus {
     isOff: boolean;
 }
 
+/** From the most urgent one, as in the web app. */
+export const PRIORITIES = ["Critical", "High", "Normal", "Low", "Minimal"] as const;
+
 /** What a person changes of a task: only the fields that are there. */
 export interface TaskChange {
     /** With the project's own name for it, where it has names. */

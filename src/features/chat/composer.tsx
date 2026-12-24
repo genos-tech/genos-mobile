@@ -57,7 +57,7 @@ function Surface({ children }: { children: ReactNode }) {
 }
 
 /** How many "@" there are: with each new one, the people of the chat are wanted. */
-const countSigns = (text: string) => text.split("@").length - 1;
+export const countSigns = (text: string) => text.split("@").length - 1;
 
 type Write = (text: string, people: Person[]) => Promise<void>;
 
@@ -104,6 +104,7 @@ export function MessageField({
                 named={editing.people}
                 placeholder={t.chat.editing}
                 onSend={onSave}
+                refused={() => t.chat.notSaved}
                 onCancel={onStopEditing}
             />
         );
@@ -124,17 +125,19 @@ export function MessageField({
 
 const NOBODY: Person[] = [];
 
-/** Where a message is written. What is typed is kept, also when the app is closed. */
-function Composer({
+/** Where a message or a comment is written. What is typed is kept, also when the app is closed. */
+export function Composer({
     draft,
     named = NOBODY,
     chosen,
     uriOf,
     placeholder,
+    short,
     people,
     onSigns,
     onDraft,
     onSend,
+    refused,
     onCancel,
 }: {
     draft: string;
@@ -144,16 +147,24 @@ function Composer({
     chosen?: ChosenFiles;
     uriOf?: Outgoing["uri"];
     placeholder: string;
+    /** For large text, and what a screen reader calls the field. */
+    short?: string;
     people: Person[];
     onSigns: (count: number) => void;
     /** Left out for a text that is not kept. */
     onDraft?: (text: string) => void;
     /** Rejects when it did not work. */
     onSend: Write;
-    /** Only while a sent message is changed: then the text stays until that worked. */
+    /**
+     * What to say when it did not work. With this the text stays in the field until it did.
+     * Without it the text leaves at once: then it is kept to be sent later.
+     */
+    refused?: (error: unknown) => { title: string; body: string };
+    /** Only while a sent message is changed. */
     onCancel?: () => void;
 }) {
     const t = useMessages();
+    const name = short ?? t.chat.writeShort;
     const large = useLargeText();
     const { height } = useWindowDimensions();
     const [text, setText] = useState(draft);
@@ -200,16 +211,33 @@ function Composer({
             kept.current.onDraft?.(next);
         }, KEEP_MS);
     };
+    /** What is left after sending. At once: an app closed now must not come back with the rest. */
+    const leave = (rest: string) => {
+        change(rest);
+        clearTimeout(timer.current);
+        timer.current = undefined;
+        kept.current.onDraft?.(rest);
+    };
     const canSend = (text.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
     const send = () => {
         if (!canSend) return;
         const written = onSend(text, [...picked.current, ...people]);
-        if (onCancel) {
+        if (refused) {
             setBusy(true);
-            written.catch(() => {
-                setBusy(false);
-                Alert.alert(t.chat.notSaved.title, t.chat.notSaved.body);
-            });
+            written.then(
+                () => {
+                    // An edited message closes the field itself.
+                    if (onCancel) return;
+                    setBusy(false);
+                    const now = kept.current.text;
+                    leave(now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+                },
+                (error: unknown) => {
+                    setBusy(false);
+                    const { title, body } = refused(error);
+                    Alert.alert(title, body);
+                }
+            );
             return;
         }
         written.catch(() => {
@@ -217,11 +245,7 @@ function Composer({
             change([text, kept.current.text].filter(Boolean).join("\n"));
             Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
         });
-        change("");
-        // At once: an app closed now must not come back with a text that was sent.
-        clearTimeout(timer.current);
-        timer.current = undefined;
-        onDraft?.("");
+        leave("");
     };
 
     useTestPress("write", () => {
@@ -313,9 +337,9 @@ function Composer({
                                 }}
                                 multiline
                                 autoFocus={!!onCancel}
-                                placeholder={large ? t.chat.writeShort : placeholder}
+                                placeholder={large ? name : placeholder}
                                 placeholderTextColor={colors.textSecondary}
-                                accessibilityLabel={onCancel ? t.chat.editing : t.chat.writeShort}
+                                accessibilityLabel={onCancel ? t.chat.editing : name}
                                 selectionColor={colors.accent}
                                 style={[
                                     type.body.style,

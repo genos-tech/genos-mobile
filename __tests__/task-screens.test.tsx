@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { Linking } from "react-native";
+import { ActionSheetIOS, Alert, Linking } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -20,28 +20,57 @@ jest.mock("expo-router", () => {
         Stack: make(),
         router: { push: (path: string) => mockPush(path), navigate: mockPush },
         useRouter: () => ({ push: mockPush }),
+        useIsFocused: () => true,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Color: {},
     };
 });
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock(
+    "react-native-safe-area-context",
+    () => jest.requireActual("react-native-safe-area-context/jest/mock").default
+);
+jest.mock("@react-native-community/datetimepicker", () => {
+    const { View } = jest.requireActual("react-native");
+    return { __esModule: true, default: (props: object) => <View {...props} /> };
+});
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
 jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
 
 beforeEach(() => jest.clearAllMocks());
-afterEach(stopTasks);
+afterEach(() => {
+    stopTasks();
+    jest.useRealTimers();
+});
 
-async function show(server: FakeTaskServer, what: ReactNode) {
+/** As much of the chats as keeps what is typed. */
+function typed(drafts: Record<string, string> = {}) {
+    let list = { drafts, chats: [], offline: false };
+    const listeners = new Set<() => void>();
+    return {
+        get: () => list,
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+        saveDraft: jest.fn(async (key: string, text: string) => {
+            list = { ...list, drafts: { ...list.drafts, [key]: text } };
+            listeners.forEach((listener) => listener());
+        }),
+    };
+}
+
+async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
     const made = await testTasks(server);
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null },
+        data: { tasks: made.tasks, files: null, outgoing: null, chats },
     } as unknown as DataState);
     await render(<>{what}</>);
-    return made;
+    return { ...made, chats };
 }
 
 const day = (from: number) => {
@@ -298,5 +327,169 @@ describe("one task", () => {
     test("without comments it says so", async () => {
         await show(full(), <TaskScreen id="1" />);
         expect(await screen.findByText("No comments yet")).toBeOnTheScreen();
+    });
+});
+
+describe("changing a task", () => {
+    /** The titles that are picked, one after the other. */
+    const answers = (...titles: string[]) =>
+        jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation(({ options }, done) => {
+                const title = titles.shift()!;
+                if (!options.includes(title)) throw new Error(`no ${title} in ${options}`);
+                done(options.indexOf(title));
+            });
+    const said = () => jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const open = async (server = full(), id = "1") => {
+        const made = await show(server, <TaskScreen id={id} />);
+        await screen.findByText("What it is about");
+        return { server, ...made };
+    };
+    const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
+
+    test("status, priority and person are chosen from a list without the one it has", async () => {
+        const sheet = answers("Pending", "Low", "Clara Jensen");
+        const { server } = await open();
+        await fireEvent.press(button("Status, WIP"));
+        await fireEvent.press(await screen.findByRole("button", { name: "Priority, High" }));
+        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Mika" }));
+        expect(await screen.findByRole("button", { name: "Status, Pending" })).toBeOnTheScreen();
+        expect(await screen.findByRole("button", { name: "Priority, Low" })).toBeOnTheScreen();
+        expect(
+            await screen.findByRole("button", { name: "Assignee, Clara Jensen" })
+        ).toBeOnTheScreen();
+        expect(sheet.mock.calls.map(([{ options }]) => options)).toEqual([
+            ["Open", "Blocked", "Pending", "Closed", "Rejected", "Cancel"],
+            ["Critical", "Normal", "Low", "Minimal", "Cancel"],
+            ["Ben", "Clara Jensen", "Cancel"],
+        ]);
+        expect(bodies(server)).toEqual([
+            { task_id: 1, status: "Pending" },
+            { task_id: 1, priority: "Low" },
+            { task_id: 1, assignee: "clara" },
+        ]);
+    });
+
+    test("the calendar opens under its row, and only where it stops is saved", async () => {
+        const { server } = await open();
+        await fireEvent.press(button(/^Due date/));
+        expect(button(/^Due date/)).toBeExpanded();
+        const calendar = screen.getByTestId("due-calendar");
+        jest.useFakeTimers();
+        for (const day of [3, 4, 5]) {
+            await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, day, 12));
+        }
+        expect(server.written).toEqual([]);
+        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
+        expect(bodies(server)).toEqual([{ task_id: 1, due_date: "2027-01-05" }]);
+        // Closed at once after another day: that one counts.
+        await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, 9, 12));
+        await fireEvent.press(button(/^Due date/));
+        await act(async () => void (await jest.advanceTimersByTimeAsync(10)));
+        expect(bodies(server)[1]).toEqual({ task_id: 1, due_date: "2027-01-09" });
+        expect(screen.queryByTestId("due-calendar")).toBeNull();
+    });
+
+    test("the date can be taken away", async () => {
+        const { server } = await open();
+        await fireEvent.press(button(/^Due date/));
+        await fireEvent.press(button("No due date"));
+        expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
+        expect(bodies(server)).toEqual([{ task_id: 1, due_date: null }]);
+    });
+
+    test("a no is said, and the row shows what it was", async () => {
+        const alert = said();
+        answers("Low");
+        const server = full();
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
+        await open(server);
+        await fireEvent.press(button("Priority, High"));
+        expect(alert).toHaveBeenCalledWith(
+            "Not changed",
+            "You can’t change this here. The task is as it was."
+        );
+        expect(button("Priority, High")).toBeOnTheScreen();
+    });
+
+    test("without a connection it says so before anything is chosen", async () => {
+        const alert = said();
+        const sheet = answers();
+        const { tasks } = await open();
+        await act(async () => tasks.onOffline());
+        for (const name of [/^Status/, /^Priority/, /^Assignee/, /^Due date/]) {
+            await fireEvent.press(button(name));
+        }
+        expect(alert).toHaveBeenCalledTimes(4);
+        expect(sheet).not.toHaveBeenCalled();
+    });
+
+    test("those who work on a milestone cannot be chosen", async () => {
+        const server = full();
+        server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
+        await open(server, "10");
+        expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
+        expect(button(/^Priority/)).toBeOnTheScreen();
+    });
+});
+
+describe("writing a comment", () => {
+    const setup = async (server = full(), drafts?: Record<string, string>) => {
+        const made = await show(server, <TaskScreen id="1" />, typed(drafts));
+        const field = await screen.findByLabelText("Comment");
+        return { server, field, ...made };
+    };
+
+    test("it is sent, the field is empty and the comment is there", async () => {
+        const { server, field, chats } = await setup();
+        expect(button("Send")).toBeDisabled();
+        await fireEvent.changeText(field, "Paper is here");
+        await fireEvent.press(button("Send"));
+        expect(await screen.findByText("Paper is here")).toBeOnTheScreen();
+        expect(field.props.value).toBe("");
+        expect(chats.saveDraft).toHaveBeenLastCalledWith("task:1", "");
+        expect(server.written).toHaveLength(1);
+    });
+
+    test("it stays in the field when it could not be sent", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { tasks, field } = await setup();
+        await act(async () => tasks.onOffline());
+        await fireEvent.changeText(field, "Paper is here");
+        await fireEvent.press(button("Send"));
+        expect(alert).toHaveBeenCalledWith(
+            "Comment not sent",
+            "You’re offline. Your text is still here."
+        );
+        expect(field.props.value).toBe("Paper is here");
+        expect(button("Send")).toBeEnabled();
+    });
+
+    test("what was typed before is still there, and what is typed while it goes stays", async () => {
+        const server = full();
+        let release = () => {};
+        server.slow = new Promise((resolve) => (release = resolve));
+        const { field } = await setup(server, { "task:1": "First" });
+        expect(field.props.value).toBe("First");
+        await fireEvent.press(button("Send"));
+        await fireEvent.changeText(field, "First and more");
+        await act(async () => release());
+        await screen.findByText("First");
+        expect(field.props.value).toBe("and more");
+    });
+
+    test("a person of the project can be named", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "@");
+        await fireEvent(field, "selectionChange", {
+            nativeEvent: { selection: { start: 1, end: 1 } },
+        });
+        // Oneself is not offered.
+        await screen.findByRole("button", { name: "Mention Ben" });
+        expect(screen.queryByRole("button", { name: "Mention Mika" })).toBeNull();
+        await fireEvent.press(button("Mention Ben"));
+        await fireEvent.press(button("Send"));
+        expect(JSON.stringify(server.written[0]?.body)).toContain('"userId":"ben"');
     });
 });

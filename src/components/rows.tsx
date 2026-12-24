@@ -22,6 +22,8 @@ export function CardRow({
     last,
     indent = 0,
     label,
+    expanded,
+    busy,
     onPress,
     style,
     children,
@@ -30,6 +32,9 @@ export function CardRow({
     indent?: number;
     /** What a screen reader says for the whole row. */
     label?: string;
+    /** Only for a row that opens something below itself. */
+    expanded?: boolean;
+    busy?: boolean;
     onPress?: () => void;
     style?: ViewStyle;
     children: ReactNode;
@@ -53,7 +58,8 @@ export function CardRow({
                 accessible
                 accessibilityRole={onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                disabled={!onPress}
+                accessibilityState={{ expanded, busy }}
+                disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}
                 onPress={onPress}

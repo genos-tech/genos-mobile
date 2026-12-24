@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import type { Messages } from "@/i18n";
@@ -33,15 +33,23 @@ export function StatusPill({
     status,
     name,
     size,
+    said,
+    onPress,
 }: {
     status: Status;
     name: string;
     size: number;
+    /** What a screen reader says. */
+    said: string;
+    onPress: () => void;
 }) {
     const { icon, color, ground } = STATUS[status];
     return (
-        <View
-            style={{
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={said}
+            onPress={onPress}
+            style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
@@ -50,13 +58,20 @@ export function StatusPill({
                 paddingHorizontal: 14,
                 borderRadius: radius.full,
                 backgroundColor: colors[ground],
-            }}
+                opacity: pressed ? 0.6 : 1,
+            })}
         >
             <SymbolView name={icon} tintColor={colors[color]} size={size} />
             <ThemedText variant="headline" style={{ color: colors[color], flexShrink: 1 }}>
                 {name}
             </ThemedText>
-        </View>
+            <SymbolView
+                name="chevron.down"
+                weight="semibold"
+                tintColor={colors[color]}
+                size={size * 0.6}
+            />
+        </Pressable>
     );
 }
 

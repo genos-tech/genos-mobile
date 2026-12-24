@@ -63,6 +63,57 @@ export class FakeTaskServer {
         Object.assign(this.find(id)!, over, { changed: this.clock });
     }
 
+    /** What was written, in the order it came. */
+    written: { path: string; body: Row }[] = [];
+    /** It does its work, but its answer is lost on the way. */
+    lose = false;
+    /** Holds back what is written. */
+    slow: Promise<void> | null = null;
+
+    private async write(path: string, body: Row) {
+        if (!this.up) throw new ApiError("offline", undefined, false, true);
+        this.written.push({ path, body });
+        await this.slow;
+        const no = this.refuse.get(`write ${path}`);
+        if (no) throw no;
+        const { task_id: id, ...fields } = body;
+        if (path === "/api/v2/task/") {
+            const own: Record<string, string> = {
+                custom_status: "customStatusId",
+                assignee: "assigneeId",
+                due_date: "dueDate",
+            };
+            this.change(
+                Number(id),
+                Object.fromEntries(
+                    Object.entries(fields).map(([name, value]) => [own[name] ?? name, value])
+                )
+            );
+            const names: Record<string, string> = {
+                me: "Mika",
+                ben: "Ben",
+                clara: "Clara Jensen",
+            };
+            const given = names[fields.assignee as string];
+            if (given) this.find(id)!.assigneeName = given;
+        } else {
+            const all = (this.comments[String(id)] ??= []);
+            // The server keeps the fields of a body in an order of its own.
+            const turned = (fields.comment_body as Row[]).map((block) =>
+                Object.fromEntries(Object.entries(block).reverse())
+            );
+            all.push(
+                comment(100 + all.length, {
+                    senderId: "me",
+                    senderName: "Mika",
+                    commentBody: turned,
+                })
+            );
+        }
+        if (this.lose) throw new ApiError("offline");
+        return {};
+    }
+
     private card(row: Row): Row {
         const detail = this.details[String(row.id)] ?? {};
         return {
@@ -141,6 +192,14 @@ export class FakeTaskServer {
                     },
                 ];
             }
+            case "/api/v2/project/members/":
+                return {
+                    project_members: [
+                        { attendee__id: "me", attendee__username: "Mika" },
+                        { attendee__id: "ben", attendee__username: "Ben" },
+                        { attendee__id: "clara", attendee__username: "Clara Jensen" },
+                    ],
+                };
             case "/api/v2/task/dependency/":
                 return { blocking: [], blockedBy: this.details[query.task_id!]?.blockers ?? [] };
             case "/api/v2/task/comment/":
@@ -188,6 +247,8 @@ export class FakeTaskServer {
             // Its own copy, as from a network.
             return JSON.parse(JSON.stringify(answer)) as T;
         },
+        put: (path: string, body: Row) => this.write(path, body),
+        post: (path: string, body: Row) => this.write(path, body),
     } as unknown as Api;
 }
 

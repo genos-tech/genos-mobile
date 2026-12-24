@@ -16,16 +16,16 @@ export default function TabsLayout() {
         chats: useUnreadChats(),
         inbox: useInboxCount(),
     };
-    // The bottom of a chat belongs to its message field.
-    const inChat = useSegments().some((segment) => segment === "chat");
+    // The bottom of a chat or a task belongs to the field to write in.
+    const writing = useSegments().some((segment) => segment === "chat" || segment === "task");
     return (
         <NativeTabs
             tintColor={colors.selectedTab}
             badgeBackgroundColor={colors.accent}
-            hidden={inChat}
+            hidden={writing}
             minimizeBehavior="onScrollDown"
         >
-            {hasTabBarAccessory && !inChat ? (
+            {hasTabBarAccessory && !writing ? (
                 <NativeTabs.BottomAccessory>
                     <GenosLine />
                 </NativeTabs.BottomAccessory>

@@ -371,6 +371,9 @@ export function createTasks(options: TasksOptions) {
         get,
         isOffline: () => offline,
 
+        /** The id of the person whose app this is. */
+        me: server?.me ?? null,
+
         subscribe(listener: () => void) {
             listeners.add(listener);
             return () => void listeners.delete(listener);
@@ -431,7 +434,7 @@ export function createTasks(options: TasksOptions) {
                 mine.saved = ++count;
                 for (const [key, { before, after }] of shown) {
                     const page = pages.get(key);
-                    if (page?.value === after) pages.set(key, { ...page, value: before });
+                    if (page && page.value === after) pages.set(key, { ...page, value: before });
                 }
                 tell();
                 onError(error);
