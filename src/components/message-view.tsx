@@ -2,6 +2,7 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
+import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
@@ -48,9 +49,10 @@ export function Message({ icon, title, body, children }: MessageProps) {
  * large text never pushes a button out of reach.
  */
 export function MessageView({ onLayout, ...message }: MessageProps & { onLayout?: () => void }) {
+    const size = useSize(onLayout);
     return (
         <ScrollView
-            onLayout={onLayout}
+            {...size}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{ flexGrow: 1 }}
