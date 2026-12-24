@@ -113,21 +113,19 @@ check() {
     explain "$1"
 }
 
-# DIAGNOSIS: the size read at commit against the event, launch after launch.
-for i in $(seq 1 40); do
-    [ "$SECONDS" -lt 1900 ] || break
-    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
-    xcrun simctl install "$device" "$app"
-    xcrun simctl launch "$device" "$bundle" -genosExpectedScreen chats -genosTestSession 1 >/dev/null
-    start=$SECONDS
-    while [ $((SECONDS - start)) -lt 60 ]; do
-        [ "$(preference | grep -cE 'genos(Opened|Store|Web|Line)')" -eq 4 ] && break
-        sleep 1
-    done
-    sleep 4
-    echo "INFO again-$i: $(preference | grep -E 'diag|genos' | sort | tr -s ' \n' ' ')"
-    [ -n "$(preference genosOpenedScreen)" ] || failed=$((failed + 1))
-done
+# A new install opens on sign-in. The signed-in screens need the test session.
+check sign-in-light light sign-in
+check sign-in-dark dark sign-in
+check sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
+check chats-light light chats -genosTestSession 1
+check chats-dark dark chats -genosTestSession 1
+check chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
+# Screens behind a button: the test build opens them itself.
+check capture-light light capture -genosTestSession 1 -genosTestPath /capture
+check capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
+    -AppleLanguages '(ja)' -AppleLocale ja_JP
+check ask-light light ask -genosTestSession 1 -genosTestPath /ask
+check account-dark dark account -genosTestSession 1 -genosTestPath /account
 
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the screens failed." >&2
