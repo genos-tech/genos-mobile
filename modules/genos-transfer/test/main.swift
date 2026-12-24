@@ -85,7 +85,13 @@ do {
 }
 do {
     let (answer, _, left) = upload("/early", size: 80_000_000)
-    check("a refusal half way is a refusal", answer.status == 404 && answer.problem == nil && !left, answer)
+    var right = answer.status == 404 && answer.problem == nil
+    #if canImport(Darwin)
+    // Apple's systems may tell only that the connection was lost. The message then waits and is
+    // sent again later, as after any other loss.
+    right = right || answer.problem == .network
+    #endif
+    check("a refusal half way is a refusal", right && !left, answer)
 }
 do {
     let (answer, _, left) = upload("/redirect/307")
