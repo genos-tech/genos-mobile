@@ -3,7 +3,6 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { GenosLine } from "@/features/navigation/genos-line";
 import { TABS } from "@/features/navigation/tabs";
 import { useMessages } from "@/i18n";
-import { omitted } from "@/platform/simulator-check";
 import { hasTabBarAccessory } from "@/platform/system";
 import { colors } from "@/theme";
 
@@ -16,7 +15,7 @@ export default function TabsLayout() {
             badgeBackgroundColor={colors.accent}
             minimizeBehavior="onScrollDown"
         >
-            {hasTabBarAccessory && !omitted("line") ? (
+            {hasTabBarAccessory ? (
                 <NativeTabs.BottomAccessory>
                     <GenosLine />
                 </NativeTabs.BottomAccessory>
