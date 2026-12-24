@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,12 +16,12 @@ import { format } from "@shared/format";
 /** Messages with the field to write one over their end. Both move up with the keyboard. */
 export function Conversation({
     field,
-    onFieldHeight,
+    onFieldGrew,
     children,
 }: {
     field: ReactNode;
-    /** Once the messages were given a new height of it. */
-    onFieldHeight?: () => void;
+    /** Once the messages were given the new height of it. */
+    onFieldGrew?: (by: number) => void;
     /** Gets the height that the field covers. */
     children: (covered: number) => ReactNode;
 }) {
@@ -32,7 +32,11 @@ export function Conversation({
     const offlineSince = useOfflineSince();
     const [height, setHeight] = useState(0);
     const fieldSize = useSize((size) => setHeight(size.height));
-    useEffect(() => onFieldHeight?.(), [height, onFieldHeight]);
+    const before = useRef(0);
+    useEffect(() => {
+        onFieldGrew?.(height - before.current);
+        before.current = height;
+    }, [height, onFieldGrew]);
     return (
         <KeyboardAvoidingView
             behavior="padding"
