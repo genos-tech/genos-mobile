@@ -67,8 +67,11 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
     const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
+    const listed = chat?.kind === ChatKind.people && Array.isArray(chat.members);
     const members =
-        chat?.kind === ChatKind.people && Array.isArray(chat.members) ? chat.members.length : 0;
+        chat?.kind === ChatKind.direct
+            ? 0
+            : (chat?.memberCount ?? (listed ? (chat.members as unknown[]).length : 0));
 
     const ready = status === "ready";
     useEffect(() => {

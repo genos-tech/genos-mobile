@@ -45,10 +45,15 @@ export interface RoomOptions {
     catchUp: (channelId: string) => Promise<boolean>;
     userId: string;
     /**
-     * How many messages were unread when the chat was opened, up to its newest one then. Null when
-     * the list does not have the chat.
+     * How many messages were unread when the chat was opened, up to its newest one then, and the
+     * place of the last one read, where the server says it. Null when the list does not have the
+     * chat.
      */
-    unread: { count: number; upTo: Pick<Message, "tsSent" | "id"> | null } | null;
+    unread: {
+        count: number;
+        upTo: Pick<Message, "tsSent" | "id"> | null;
+        readSeq?: number | null;
+    } | null;
     onError?: (error: unknown) => void;
 }
 
@@ -67,7 +72,8 @@ export function createRoom(options: RoomOptions) {
     /** A sent message stays the same row on the screen as when it was waiting. */
     const keys = new Map<string, string>();
     /** It is not known yet where the unread messages start. */
-    let looking = unread !== null && unread.count < TOO_MANY_UNREAD;
+    let looking =
+        unread !== null && (unread.readSeq !== undefined || unread.count < TOO_MANY_UNREAD);
     /** Everything new was fetched, so there is no gap to count over. */
     let settled = false;
     let closed = false;
@@ -86,14 +92,18 @@ export function createRoom(options: RoomOptions) {
 
     /** Undefined when that is further back than what is loaded. */
     function firstNew(): string | null | undefined {
-        const { count, upTo } = unread!;
+        const { count, upTo, readSeq } = unread!;
+        // The read position says it. With nothing unread, only what came since is new.
+        const after = readSeq !== undefined && count > 0 ? (readSeq ?? 0) : null;
         let left = count;
         let first: string | null = null;
         for (const message of state.messages) {
             // Someone who wrote here had read what was before it.
             if ((message.sender as { userId?: string } | null)?.userId === userId) return first;
-            // What came after the count is new as well.
-            if (upTo && !isOlder(upTo, message)) {
+            if (after !== null) {
+                if (Number(message.seq) <= after) return first;
+            } else if (upTo && !isOlder(upTo, message)) {
+                // What came after the count is new as well.
                 if (left === 0) return first;
                 left -= 1;
             }

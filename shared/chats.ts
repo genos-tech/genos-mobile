@@ -21,6 +21,12 @@ export interface Chat {
     tsCreated: string;
     /** Kept on the device: the place of the newest unread message that names this person. */
     mentionedAt?: number | null;
+    /** The place of the last message read in the chat itself; null when none was ever read. */
+    lastReadSeq?: number | null;
+    /** As the list said it: the place of the newest unread message that names this person. */
+    unreadMentionSeq?: number | null;
+    /** How many are in the chat; null for a direct message. */
+    memberCount?: number | null;
     /** Everything else is kept as it came, for the screens that show it. */
     [field: string]: unknown;
 }
@@ -169,7 +175,10 @@ export function createChats(options: ChatsOptions) {
         const unreadCount = sender(chat.latestMessage) === userId ? 0 : chat.unreadCount;
         const latest = place(chat.latestMessage);
         let mentionedAt = before?.mentionedAt ?? null;
-        if (mentionsMe(chat.latestMessage)) {
+        if (chat.unreadMentionSeq !== undefined) {
+            mentionedAt = chat.unreadMentionSeq;
+        } else if (mentionsMe(chat.latestMessage)) {
+            // A server that does not say it: only the last message tells.
             mentionedAt = latest;
         } else if (mentionedAt !== null) {
             const same =
@@ -189,19 +198,27 @@ export function createChats(options: ChatsOptions) {
             return refreshSoon();
         }
         const count = counted.get(chat.id);
-        let { unreadCount, mentionedAt = null, latestMessage } = chat;
+        let { unreadCount, mentionedAt = null, latestMessage, lastReadSeq } = chat;
         if (!latestMessage || place(latestMessage) <= place(message)) latestMessage = message;
         if (sender(message) === userId) {
             if (latestMessage === message) {
                 unreadCount = 0;
                 mentionedAt = null;
+                // Who writes has read what is before it.
+                if (lastReadSeq !== undefined) lastReadSeq = place(message);
             }
         } else if (count && place(message) > count.upTo && !count.ids.has(message.id)) {
             count.ids.add(message.id);
             unreadCount += 1;
             if (mentionsMe(message)) mentionedAt = Math.max(mentionedAt ?? 0, place(message));
         }
-        put({ ...chat, latestMessage, unreadCount, mentionedAt });
+        put({
+            ...chat,
+            latestMessage,
+            unreadCount,
+            mentionedAt,
+            ...(lastReadSeq !== undefined && { lastReadSeq }),
+        });
     }
 
     async function readUpTo(channelId: string, messageId: string) {
@@ -220,8 +237,17 @@ export function createChats(options: ChatsOptions) {
             const unreadCount = Math.min(chat.unreadCount, read.unread);
             const at = chat.mentionedAt ?? null;
             const mentionedAt = unreadCount && at !== null && at > read.place ? at : null;
-            if (unreadCount === chat.unreadCount && mentionedAt === at) return;
-            return put({ ...chat, unreadCount, mentionedAt });
+            const known = chat.lastReadSeq;
+            const lastReadSeq = known === undefined ? undefined : Math.max(known ?? 0, read.place);
+            if (unreadCount === chat.unreadCount && mentionedAt === at && lastReadSeq === known) {
+                return;
+            }
+            return put({
+                ...chat,
+                unreadCount,
+                mentionedAt,
+                ...(lastReadSeq !== undefined && { lastReadSeq }),
+            });
         }
     }
 
@@ -338,6 +364,12 @@ export function createChats(options: ChatsOptions) {
         else later(REFRESH_SOON_MS);
     };
 
+    /** Who is in a chat of more than two is in its row: how many, and for some their names. */
+    function membersChanged(channelId: string) {
+        const kind = rows.get(channelId)?.kind;
+        if (kind !== undefined && kind !== ChatKind.direct) refreshSoon();
+    }
+
     function onEvent(name: string, payload: unknown) {
         const event = (payload ?? {}) as Record<string, unknown>;
         const channelId = typeof event.channelId === "string" ? event.channelId : null;
@@ -394,15 +426,13 @@ export function createChats(options: ChatsOptions) {
             case "channel.member_added": {
                 const added = (event.member as { userId?: string } | null)?.userId;
                 if (added === userId) return appeared();
-                // A chat of several people is named after them.
-                if (channelId && rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
+                if (channelId) membersChanged(channelId);
                 return;
             }
             case "channel.member_removed":
                 if (!channelId) return;
                 if (event.userId === userId) return drop([channelId]);
-                if (rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
-                return;
+                return membersChanged(channelId);
             case "membership.removed":
                 if (Array.isArray(event.channels)) {
                     drop(event.channels.map((c: { id?: unknown } | null) => String(c?.id ?? "")));

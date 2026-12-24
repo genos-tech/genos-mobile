@@ -122,7 +122,8 @@ async function start(account: OpenAccount): Promise<Running> {
     const stopFiles = [() => files.stop(), () => outgoing.stop()];
     const unreadIn = (chats: Chats, channelId: string) => {
         const chat = chats.get().chats.find((one) => one.id === channelId);
-        return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
+        if (!chat) return null;
+        return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
     const me = { userId, userName: account.name };
     const capture = createCapture({
