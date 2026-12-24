@@ -234,6 +234,7 @@ export interface Notice {
 export interface Answered {
     /** False when it had this answer before. */
     now: boolean;
+    /** What the app still has to tell; null when the server has told it, or nobody is to be. */
     notice: Notice | null;
 }
 
@@ -301,6 +302,9 @@ function approvalNotice(item: Item, answer: Row): Notice | null {
         ...(optionals && { optionals }),
     };
 }
+
+/** genos-api says it in its reply to an answer, when it wrote the requester's notice itself. */
+const told = (answer: Row | null | undefined): boolean => answer?.noticeSent === true;
 
 /** One of the two lists that only send what changed. */
 export interface Change<T> {
@@ -439,7 +443,7 @@ export function createInboxServer(api: Api, teamId: string) {
             });
             return {
                 now: answer?.answeredNow !== false,
-                notice: approvalNotice(item, answer ?? {}),
+                notice: told(answer) ? null : approvalNotice(item, answer ?? {}),
             };
         },
 
@@ -467,12 +471,13 @@ export function createInboxServer(api: Api, teamId: string) {
             const receiver = item.sender?.userId ?? idOf(answer?.senderId);
             return {
                 now: answer?.answeredNow !== false,
-                notice: receiver
-                    ? {
-                          receiver,
-                          body: noticeBody(words(REJECTED[item.type]!, { textColor: "red" })),
-                      }
-                    : null,
+                notice:
+                    receiver && !told(answer)
+                        ? {
+                              receiver,
+                              body: noticeBody(words(REJECTED[item.type]!, { textColor: "red" })),
+                          }
+                        : null,
             };
         },
 
