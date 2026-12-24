@@ -56,6 +56,7 @@ export function TaskList({
     rows,
     header,
     empty,
+    footer,
     onRefresh,
     onEnd,
 }: {
@@ -63,6 +64,8 @@ export function TaskList({
     header?: ReactElement | null;
     /** What stands there when there are no rows: loading, failed or really empty. */
     empty: ReactElement;
+    /** Below the rows, while a part of them is not there yet. */
+    footer?: ReactElement;
     onRefresh?: () => Promise<unknown> | void;
     onEnd?: (() => void) | null;
 }) {
@@ -120,6 +123,7 @@ export function TaskList({
                 </>
             }
             ListEmptyComponent={empty}
+            ListFooterComponent={rows.length ? footer : undefined}
         />
     );
 }
@@ -170,7 +174,11 @@ export function Failed({ onRetry }: { onRetry: () => void }) {
 
 /** What a search shows: the server's answer, or what the device has until it comes. */
 export function shownOf(search: Search, here: TaskRow[]): TaskRow[] | null {
-    if (search.found) return search.found;
+    if (search.found) {
+        // The server looks for the words as they are typed, the device for each of them.
+        const known = new Set(search.found.map((row) => row.id));
+        return [...search.found, ...here.filter((row) => !known.has(row.id))];
+    }
     if (search.offline) return here;
     return here.length && !search.failed ? here : null;
 }

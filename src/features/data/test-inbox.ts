@@ -100,6 +100,7 @@ export async function fillWithTestInbox(
             recommendation: "80 mm",
             due: dateOf(now + 3 * DAY),
             askedBy: { userId, name: "Mika Lund" },
+            app: "Claude",
         },
         item(2, {
             at: now - 12 * MINUTE,

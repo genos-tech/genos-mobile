@@ -299,8 +299,7 @@ export const en = {
             last: "Last at {time}",
             none: "No replies yet",
             notSent: "A reply was not sent",
-            missing:
-                "{count, plural, one {# older reply} other {# older replies}} can only be read on the web",
+            olderFailed: "Couldn’t load older replies",
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
             gone: {
                 title: "This thread isn’t available",

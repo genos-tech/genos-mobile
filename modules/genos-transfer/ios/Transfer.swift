@@ -19,6 +19,8 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         var problem: Problem?
         /// What the server said to an upload.
         var body = Data()
+        /// For a download, what our server says it sent: its `X-Media-Variant`, or empty.
+        var variant = ""
     }
     /// The answer to an upload is a few words. More than this is not from our server.
     private static let mostSaid = 64 * 1024
@@ -177,7 +179,9 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
-        answer.status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let http = response as? HTTPURLResponse
+        answer.status = http?.statusCode ?? 0
+        answer.variant = http?.value(forHTTPHeaderField: "X-Media-Variant") ?? ""
         if form != nil { return completionHandler(.allow) }
         guard (200...299).contains(answer.status) else { return completionHandler(.cancel) }
         if response.expectedContentLength > most {

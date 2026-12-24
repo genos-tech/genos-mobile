@@ -52,6 +52,8 @@ export interface TaskStore {
         most?: { like: string; count: number }
     ): Promise<void>;
     removeTaskPage(key: string): Promise<void>;
+    /** Removes the pages of all other projects, and of their tasks. */
+    keepTaskPagesOf(projectIds: number[]): Promise<void>;
 }
 
 export interface TasksOptions {
@@ -70,6 +72,14 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 /** Opened tasks that stay on the device. */
 const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
+/** This connection does not tell about comments, so an open task asks for them. */
+const TALK_MS = 20_000;
+
+/** The project that a page is from, when it is from one. */
+function projectOf(key: PageKey, value: unknown): number | null {
+    if (key.startsWith("project:")) return Number(key.slice("project:".length));
+    return key.startsWith("task:") ? ((value as TaskPage | null)?.task.projectId ?? null) : null;
+}
 
 /** genos-api itself said no, not something between the app and it. */
 const isGone = (error: unknown): boolean =>
@@ -169,6 +179,7 @@ export function createTasks(options: TasksOptions) {
     let offline = false;
     let timer: number | undefined;
     let retry: number | undefined;
+    let talk: number | undefined;
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
@@ -208,6 +219,57 @@ export function createTasks(options: TasksOptions) {
         return done;
     }
 
+    /** It is on the screen. That the device cannot keep it is no reason to hide it. */
+    const keep = (key: PageKey, at: number, value: unknown) =>
+        store
+            .putTaskPage(
+                key,
+                at,
+                value,
+                key.startsWith("task:") ? { like: "task:", count: KEEP_TASKS } : undefined
+            )
+            .catch(onError);
+
+    /** Nothing stays on the device of a project that this person is no longer in. */
+    async function forget(projects: Project[]) {
+        const ids = new Set(projects.map((project) => project.id));
+        for (const [key, page] of pages) {
+            const project = projectOf(key, page.value);
+            if (project === null || ids.has(project)) continue;
+            // On a screen: the server says whether it may still be seen.
+            if (watched.has(key)) void refresh(key);
+            else {
+                pages.delete(key);
+                opening.delete(key);
+            }
+        }
+        await store.keepTaskPagesOf([...ids]).catch(onError);
+    }
+
+    /** New comments of the tasks that are on a screen. */
+    function listen(from: TaskServer) {
+        talk ??= setTimeout(() => {
+            talk = undefined;
+            const keys = [...watched.keys()].filter((key) => key.startsWith("task:"));
+            if (!keys.length || stopped) return;
+            void Promise.all(keys.map((key) => hear(from, key as `task:${string}`))).then(() =>
+                listen(from)
+            );
+        }, TALK_MS);
+    }
+
+    async function hear(from: TaskServer, key: `task:${string}`) {
+        const before = get(key);
+        if (offline || running.has(key) || before.status !== "ready" || !before.value) return;
+        const comments = await from.comments(key.slice("task:".length)).catch(() => null);
+        // Meanwhile the whole page may have come again.
+        if (!comments || stopped || get(key) !== before) return;
+        const value = keepSame(before.value, { ...before.value, comments });
+        if (value === before.value) return;
+        set(key, { ...before, value });
+        await keep(key, before.asOf ?? now(), value);
+    }
+
     async function load(from: TaskServer, key: PageKey) {
         await open(key);
         do {
@@ -224,11 +286,10 @@ export function createTasks(options: TasksOptions) {
                     value = changed(key, value, id, change);
                 }
                 set(key, { status: "ready", value: keepSame(before.value, value), asOf: at });
-                const most = key.startsWith("task:")
-                    ? { like: "task:", count: KEEP_TASKS }
-                    : undefined;
-                // It is on the screen. That the device cannot keep it is no reason to hide it.
-                await store.putTaskPage(key, at, value, most).catch(onError);
+                await keep(key, at, value);
+                // My tasks come with the projects.
+                const projects = key === "projects" || key === "mine" ? await from.known() : null;
+                if (projects) await forget(projects);
                 pause = FIRST_PAUSE_MS;
             } catch (error) {
                 if (stopped) return;
@@ -294,6 +355,18 @@ export function createTasks(options: TasksOptions) {
         return found;
     }
 
+    /** The task itself, and the open ones that show it as a part of them or wait for it. */
+    function touched(id: string) {
+        soon(`task:${id}`);
+        for (const key of watched.keys()) {
+            if (!key.startsWith("task:")) continue;
+            const page = get(key as `task:${string}`).value;
+            const named = [...(page?.children ?? []), ...(page?.task.blockedBy ?? [])];
+            if (named.some((one) => one.id === id)) soon(key);
+        }
+        lists().forEach(soon);
+    }
+
     return {
         get,
         isOffline: () => offline,
@@ -309,6 +382,7 @@ export function createTasks(options: TasksOptions) {
         watch(key: PageKey) {
             watched.set(key, (watched.get(key) ?? 0) + 1);
             void refresh(key);
+            if (server && key.startsWith("task:")) listen(server);
             let on = true;
             return () => {
                 if (!on) return;
@@ -412,15 +486,14 @@ export function createTasks(options: TasksOptions) {
 
         /**
          * There is no event for a changed task as such, but its card in the project's chat is
-         * written again with every change, and a comment is a reply to that card.
+         * written again with every change. A reply to that card is a comment. One that was written
+         * on the task itself is not told here: see `listen`.
          */
         onEvent(name: string, payload: unknown) {
             const event = (payload ?? {}) as Record<string, unknown>;
             if (name === "activity.created") {
                 const { taskId } = (event.meta ?? {}) as Record<string, unknown>;
-                if (taskId == null) return;
-                soon(`task:${String(taskId)}`);
-                lists().forEach(soon);
+                if (taskId != null) touched(String(taskId));
             } else if (
                 (name === "message.created" || name === "message.updated") &&
                 event.channelKind === PROJECT_CHAT
@@ -429,11 +502,12 @@ export function createTasks(options: TasksOptions) {
                     // It names the card and not the task, so the open one is asked for again.
                     [...watched.keys()].filter((key) => key.startsWith("task:")).forEach(soon);
                 } else if (event.taskId != null) {
-                    soon(`task:${String(event.taskId)}`);
-                    lists().forEach(soon);
+                    touched(String(event.taskId));
                 }
             } else if (name === "membership.removed") {
                 [...watched.keys()].forEach(soon);
+                // Also when no task is on a screen now.
+                void refresh("mine");
             }
         },
 
@@ -444,6 +518,10 @@ export function createTasks(options: TasksOptions) {
             clearTimeout(retry);
             retry = undefined;
             tell();
+            // This person may have left a project while there was no connection.
+            if ([...pages].some(([key, { value }]) => projectOf(key, value) !== null)) {
+                void refresh("projects");
+            }
             return refreshShown();
         },
 
@@ -462,6 +540,7 @@ export function createTasks(options: TasksOptions) {
             stopped = true;
             clearTimeout(timer);
             clearTimeout(retry);
+            clearTimeout(talk);
         },
     };
 }

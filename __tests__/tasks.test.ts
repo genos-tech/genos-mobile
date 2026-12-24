@@ -275,6 +275,39 @@ describe("while it is on a screen", () => {
         expect(count()).toBe(2);
     });
 
+    test("a comment that no event tells of comes a little later", async () => {
+        const { server, tasks, count, store } = await setup();
+        server.comments["1"] = [comment(8)];
+        await jest.advanceTimersByTimeAsync(20_100);
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }]);
+        expect(await store.taskPage("task:1")).toMatchObject({ value: { comments: [{ id: 8 }] } });
+        // Only the comments were asked for.
+        expect(count()).toBe(1);
+    });
+
+    test("nobody asks for comments of a task that was left", async () => {
+        const { server, leave } = await setup();
+        leave();
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(server.asked("comment/")).toHaveLength(1);
+    });
+
+    test("a part of an open task, or what blocks it, brings a new answer", async () => {
+        const { server, tasks, count } = await setup();
+        server.tasks.push(task(3, { parentTaskId: 1 }));
+        server.details["1"] = { card: { blockedBy: [{ taskId: 4, title: "First" }] } };
+        await tasks.refresh("task:1");
+        for (const [id, asked] of [
+            [3, 3],
+            [4, 4],
+            [5, 4],
+        ] as const) {
+            tasks.onEvent("message.updated", card(id));
+            await jest.advanceTimersByTimeAsync(1_500);
+            expect(count()).toBe(asked);
+        }
+    });
+
     test("other tasks and other chats do not matter", async () => {
         const { tasks, count } = await setup();
         tasks.onEvent("message.updated", card(2));
@@ -332,4 +365,79 @@ describe("while it is on a screen", () => {
         expect(tasks.isOffline()).toBe(false);
         expect(count()).toBe(2);
     });
+});
+
+describe("what the server says in parts", () => {
+    const setup = async () => {
+        const server = new FakeTaskServer();
+        server.tasks = [task(1)];
+        return { server, ...(await testTasks(server)) };
+    };
+
+    test("a task of another team opens with what its card says", async () => {
+        const { server, tasks } = await setup();
+        server.refuse.set("getTask/", new ApiError("rejected", 400));
+        await tasks.refresh("task:1");
+        expect(tasks.get("task:1")).toMatchObject({
+            status: "ready",
+            value: { task: { title: "Task 1", body: [{ content: "The start of it" }] } },
+        });
+    });
+
+    test("all that block it, and how many more work on it than are named", async () => {
+        const { server, tasks } = await setup();
+        const blocker = (id: number, effectiveStatus = "Open") => ({
+            otherTaskId: id,
+            displayId: `KSK-${id}`,
+            title: `Task ${id}`,
+            effectiveStatus,
+        });
+        server.details["1"] = {
+            card: {
+                blockedBy: [{ taskId: 2, title: "Task 2" }],
+                blockedByCount: 3,
+                assignees: [{ userName: "Mika" }],
+                assigneeCount: 4,
+            },
+            blockers: [blocker(2), blocker(3, "WIP"), blocker(4, "Closed"), blocker(5)],
+        };
+        await tasks.refresh("task:1");
+        const shown = tasks.get("task:1").value?.task;
+        expect(ids(shown?.blockedBy)).toEqual(["2", "3", "5"]);
+        expect(shown).toMatchObject({ assignees: ["Mika"], moreAssignees: 3 });
+    });
+
+    test("a milestone lists its finished tasks too, however many there are", async () => {
+        const { server, tasks } = await setup();
+        server.tasks = [
+            task(10, { isMilestone: true, milestoneId: 5 }),
+            ...Array.from({ length: 70 }, (_, index) =>
+                task(100 + index, { milestoneId: 5, status: index % 2 ? "Closed" : "Open" })
+            ),
+        ];
+        server.details["10"] = { card: { milestoneId: 5 } };
+        await tasks.refresh("task:10");
+        expect(tasks.get("task:10").value?.children).toHaveLength(70);
+    });
+});
+
+test("nothing stays on the device of a project that the person has left", async () => {
+    const server = new FakeTaskServer();
+    server.tasks = [task(1), task(2, { projectId: 2 })];
+    const db = nodeDatabase();
+    const { tasks, store } = await testTasks(server, db);
+    for (const key of ["projects", "project:1", "project:2", "task:1", "task:2"] as const) {
+        await tasks.refresh(key);
+    }
+    server.projects = server.projects.slice(0, 1);
+    // None of them is on a screen now.
+    tasks.onEvent("membership.removed", {});
+    await tasks.refresh("mine");
+    expect(await store.taskPage("project:2")).toBeNull();
+    expect(await store.taskPage("task:2")).toBeNull();
+    expect(await store.taskPage("project:1")).not.toBeNull();
+    expect(await store.taskPage("task:1")).not.toBeNull();
+    server.up = false;
+    await tasks.refresh("task:2");
+    expect(tasks.get("task:2").value).toBeNull();
 });

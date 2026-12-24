@@ -6,7 +6,7 @@ import { MEDIA_ICON } from "@/components/media-icon";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useReducedMotion } from "@/platform/reduced-motion";
-import { colors, MIN_TOUCH, radius } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import type { Block } from "@shared/body";
 import { shownName, sizeIn } from "@shared/file-kind";
 import type { FileState } from "@shared/files";
@@ -18,6 +18,8 @@ type MediaBlock = Extract<Block, { kind: "media" }>;
 
 const WIDEST = 236;
 const HIGHEST = 280;
+/** Narrower than this, a picture has no room for words. */
+const NARROW = 150;
 /** Before anything is known about a picture. */
 const USUAL = { width: 236, height: 177 };
 
@@ -42,8 +44,18 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
     // A moving one would start by itself.
     const drawn =
         (!!waiting || !!files?.source(url)) && (media === "image" || (media === "gif" && !still));
-    const loaded = useFile(url, name, drawn && !waiting);
-    const state: FileState = waiting ? { status: "ready", file: waiting } : loaded;
+    // A still picture is drawn from a smaller copy. Opening it fetches the whole one.
+    const small = media === "image";
+    const loaded = useFile(url, name, drawn && !waiting, small);
+    const whole = useFile(url, name, false);
+    // Until there is something to draw, the whole one says how it is coming. What it could not do
+    // before does not stand in for a copy that is on its way.
+    const ownWord =
+        loaded.status === "ready" ||
+        whole.status === "none" ||
+        (loaded.status === "loading" && whole.status === "failed");
+    const coming = ownWord ? loaded : whole;
+    const state: FileState = waiting ? { status: "ready", file: waiting } : coming;
     // The address of one that the system could not draw after all.
     const [broken, setBroken] = useState<string | null>(null);
 
@@ -74,18 +86,68 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                         // Read at the size of this frame, not at its own.
                         resizeMode="cover"
                         onError={() => {
-                            if (!files?.lost(url)) setBroken(url);
+                            if (!files?.lost(url, small)) setBroken(url);
                         }}
                         style={{ width: "100%", height: "100%" }}
                     />
                 ) : (
                     <ActivityIndicator color={colors.textSecondary} />
                 )}
+                {file && !waiting ? (
+                    <Opening state={whole} narrow={!!size && frameOf(size).width < NARROW} />
+                ) : null}
             </Pressable>
         );
     }
     return <FileCard {...{ block, state, onPress, onLongPress }} />;
 }
+
+/**
+ * Over the smaller copy, while the whole picture is on its way to be opened, or why it is not.
+ */
+function Opening({ state, narrow }: { state: FileState; narrow: boolean }) {
+    const t = useMessages();
+    if (state.status === "loading") {
+        return (
+            <View style={[OVER, { alignSelf: "center", top: "50%", marginTop: -MIN_TOUCH / 2 }]}>
+                <ActivityIndicator color={colors.textSecondary} />
+            </View>
+        );
+    }
+    if (state.status !== "failed") return null;
+    const problem = problemText(state.problem, t);
+    if (narrow) {
+        return (
+            <View
+                accessible
+                accessibilityLabel={problem}
+                style={[OVER, { alignSelf: "center", bottom: 0, paddingHorizontal: 0 }]}
+            >
+                <SymbolView name="exclamationmark.circle" tintColor={colors.text} size={22} />
+            </View>
+        );
+    }
+    return (
+        <View style={[OVER, { bottom: spacing.sm, start: spacing.sm, end: spacing.sm }]}>
+            <ThemedText variant="footnote" style={{ textAlign: "center", color: colors.text }}>
+                {problem}
+            </ThemedText>
+        </View>
+    );
+}
+
+const OVER = {
+    position: "absolute",
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+    backgroundColor: colors.surface,
+} as const;
 
 function FileCard({
     block,

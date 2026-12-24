@@ -128,16 +128,22 @@ const settle = () => act(async () => void (await new Promise((done) => setTimeou
 
 async function setup(
     history: Message[],
-    { down = false, unread = 0, replies = [] as Message[] } = {}
+    { down = false, unread = 0, replies = [] as Message[], older = [] as Message[] } = {}
 ) {
     const db = nodeDatabase();
     await migrate(db);
     const store = createStore(db);
-    const link: { up: boolean; answer: unknown } = { up: true, answer: null };
+    const link: { up: boolean; answer: unknown; olderDown?: boolean } = {
+        up: true,
+        answer: null,
+    };
     const api = {
         get: async (path: string) => {
             if (down) throw new Error("down");
-            if (path.endsWith("/older/")) return { messages: [], hasMore: false };
+            if (path.endsWith("/older/")) {
+                if (link.olderDown) throw new Error("down");
+                return { messages: older, hasMore: false };
+            }
             const messages = path.endsWith("/messages/") ? history : replies;
             return { server_time: new Date(START).toISOString(), data: { messages } };
         },
@@ -703,6 +709,56 @@ test("a thread without replies, and one that could not be loaded", async () => {
     expect(screen.getByText("Couldn’t load the replies")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
     expect(field()).toBeOnTheScreen();
+});
+
+test("a thread loads its older replies when it is opened", async () => {
+    await setup([message(1, { replyCount: 3 })], {
+        replies: [reply(4)],
+        older: [reply(2), reply(3)],
+    });
+    await render(<ThreadScreen chatId="c1" rootId="m00001" />);
+    await settle();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(screen.getByLabelText("3 replies")).toBeOnTheScreen();
+});
+
+test("older replies that could not be loaded have a line and another try", async () => {
+    const { link } = await setup([message(1, { replyCount: 3 })], {
+        replies: [reply(4)],
+        older: [reply(2), reply(3)],
+    });
+    link.olderDown = true;
+    await render(<ThreadScreen chatId="c1" rootId="m00001" />);
+    await settle();
+    expect(screen.getByText("Couldn’t load older replies")).toBeOnTheScreen();
+    expect(screen.queryByText("Text 2")).toBeNull();
+    link.olderDown = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await settle();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn’t load older replies")).toBeNull();
+});
+
+test("what is read a screen down stays in place when older replies arrive", async () => {
+    const replies = Array.from({ length: 40 }, (_, i) => reply(i + 2));
+    await setup([message(1, { replyCount: 40 })], { replies });
+    await render(<ThreadScreen chatId="c1" rootId="m00001" />);
+    await settle();
+    const list = () => screen.getByTestId("thread");
+    const scrollTo = (y: number) =>
+        fireEvent.scroll(list(), {
+            nativeEvent: {
+                contentOffset: { y },
+                contentSize: { height: 4_000 },
+                layoutMeasurement: { height: 600 },
+            },
+        });
+    // At its top the replies that come appear under the message.
+    await scrollTo(100);
+    expect(list().props.maintainVisibleContentPosition).toBeUndefined();
+    await scrollTo(1_200);
+    // One more than asked for: the list counts its header, the message, as a row.
+    expect(list().props.maintainVisibleContentPosition).toEqual({ minIndexForVisible: 1 });
 });
 
 test("a new reply draws its own row and nothing else in a long thread", async () => {
