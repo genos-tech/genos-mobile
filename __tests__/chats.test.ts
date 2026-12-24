@@ -221,6 +221,73 @@ test("the mention was read, other messages were not: no longer marked", async ()
     expect(row()?.mentionedAt).toBeNull();
 });
 
+test("the list says which chats have an unread message that names you", async () => {
+    const { chats, row, server } = await setup([
+        chat("c1", { unreadCount: 3, latestMessage: message(5), unreadMentionSeq: 3 }),
+    ]);
+    await chats.onConnected();
+    expect(row()?.mentionedAt).toBe(3);
+    // It is no longer unread, or its words no longer name you.
+    server.answer = [
+        chat("c1", { unreadCount: 3, latestMessage: message(5), unreadMentionSeq: null }),
+    ];
+    await chats.refresh();
+    expect(row()?.mentionedAt).toBeNull();
+    // One's own last message leaves nothing unread, whatever the row says.
+    server.answer = [
+        chat("c1", {
+            unreadCount: 1,
+            latestMessage: message(6, { sender: { userId: "me" } }),
+            unreadMentionSeq: 6,
+        }),
+    ];
+    await chats.refresh();
+    expect(row()).toMatchObject({ unreadCount: 0, mentionedAt: null });
+});
+
+test("the read position of a row follows what is read and written here", async () => {
+    const { chats, row, store } = await setup([chat("c1", { lastReadSeq: 1 })]);
+    await chats.onConnected();
+    for (const seq of [2, 3]) {
+        await store.save(message(seq));
+        chats.onEvent("message.created", message(seq));
+    }
+    await chats.read("c1", "m2");
+    expect(row()).toMatchObject({ unreadCount: 1, lastReadSeq: 2 });
+    // An older position, sent late, does not move it back.
+    await store.save(message(1));
+    await chats.read("c1", "m1");
+    expect(row()?.lastReadSeq).toBe(2);
+    chats.onEvent("message.created", message(4, { sender: { userId: "me" } }));
+    expect(row()).toMatchObject({ unreadCount: 0, lastReadSeq: 4 });
+});
+
+test("a server that does not give the read position gets none made up", async () => {
+    const { chats, row } = await setup();
+    await chats.onConnected();
+    chats.onEvent("message.created", message(2, { sender: { userId: "me" } }));
+    await chats.read("c1", "m2");
+    expect(row()).not.toHaveProperty("lastReadSeq");
+});
+
+test("people joining or leaving a group or channel fetch its number of members", async () => {
+    const { chats, server, wait } = await setup([
+        chat("c1", { kind: 3, memberCount: 2 }),
+        chat("dm", { kind: 1, memberCount: null }),
+    ]);
+    await chats.onConnected();
+    const other = { userId: "clara" };
+    chats.onEvent("channel.member_added", { channelId: "c1", member: other });
+    await wait();
+    expect(server.calls).toBe(2);
+    chats.onEvent("channel.member_removed", { channelId: "c1", userId: "clara" });
+    await wait();
+    expect(server.calls).toBe(3);
+    chats.onEvent("channel.member_added", { channelId: "dm", member: other });
+    await wait();
+    expect(server.calls).toBe(3);
+});
+
 test("a gap on this device is never counted as read", async () => {
     const { chats, row, store, server, wait } = await setup();
     await store.save(message(5));

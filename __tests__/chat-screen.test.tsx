@@ -36,7 +36,12 @@ import { nodeDatabase } from "./helpers/node-database";
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
     Color: {},
-    Stack: { Screen: () => null },
+    Stack: {
+        Screen: (props: { options?: object }) => {
+            mockHeader = props.options ?? {};
+            return null;
+        },
+    },
     useIsFocused: () => mockFocused,
     useRouter: () => mockRouter,
     get router() {
@@ -44,6 +49,7 @@ jest.mock("expo-router", () => ({
     },
 }));
 let mockFocused = true;
+let mockHeader: { headerTitle?: () => React.ReactElement } = {};
 // The pickers and the rewriting of pictures are the system's.
 jest.mock("@/platform/pick", () => ({
     pickPhotos: jest.fn(),
@@ -937,4 +943,18 @@ describe("photos and files", () => {
         expect(screen.getByLabelText("Photo sign.png")).toBeOnTheScreen();
         expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
     });
+});
+
+test.each([
+    ["a channel", { kind: 3, title: "Kiosk launch", memberCount: 8 }, "8 members"],
+    ["a group", { kind: 2, title: "Design review", memberCount: 3 }, "3 members"],
+    ["a direct chat", { kind: 1, memberCount: null }, null],
+])("the bar says how many are in %s", async (_, row, words) => {
+    const { chats } = await setup([message(1)]);
+    chats.onEvent("channel.updated", { id: "c1", ...row });
+    await show();
+    // A chat of two has its name only, which is the plain title.
+    if (!words) return expect(mockHeader.headerTitle).toBeUndefined();
+    const bar = await render(mockHeader.headerTitle!());
+    expect(bar.getByText(words)).toBeOnTheScreen();
 });
