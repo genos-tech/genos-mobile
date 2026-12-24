@@ -78,7 +78,6 @@ export default function RootLayout() {
                                 ...sheet,
                                 title: t.capture.title,
                                 headerShown: false,
-                                contentStyle: { backgroundColor: colors.raised },
                             }}
                         />
                         <Stack.Screen
