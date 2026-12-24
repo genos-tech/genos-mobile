@@ -62,6 +62,15 @@ data, in development builds and CI. A release build refuses its switch.
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
 
+## Web parts
+
+[`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
+the app (the note editor, screens not built for phones). It shows a page that ships with the app,
+or a page of `https://genosai.dev`, and no other address; it keeps no cookies or storage. A tapped
+link to elsewhere opens in the browser. The messages it may exchange are listed in
+[`shared/web-part.ts`](shared/web-part.ts): a web part can get the short-lived access token, never
+the renewal token. Pages of the web app need to learn to take that token before they can be shown.
+
 ## Libraries, and why
 
 | Library                                                                                                                                | Why                                                        |
@@ -72,6 +81,7 @@ data, in development builds and CI. A release build refuses its switch.
 | `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                |
+| `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages   |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                       |
 | `expo-localization`                                                                                                                    | The device's language and right-to-left                    |

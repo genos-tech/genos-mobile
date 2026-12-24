@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 
+import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
@@ -20,9 +21,10 @@ export function MessageView({
     children?: ReactNode;
     onLayout?: () => void;
 }) {
+    const size = useSize(onLayout);
     return (
         <ScrollView
-            onLayout={onLayout}
+            {...size}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{

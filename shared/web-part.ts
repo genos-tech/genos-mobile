@@ -1,0 +1,57 @@
+/**
+ * The contract between the app and a web part shown inside it (the note editor, screens that are
+ * not built for phones). The web app uses the same types.
+ *
+ * A web part gets the short-lived access token at most. The renewal token never leaves the app.
+ */
+import { GENOS_WEB_HOST } from "./links";
+
+export type WebPartSource =
+    /** A page of the Genos web app, by path, e.g. `/workspace/notes/my/1`. */
+    | { kind: "page"; path: string }
+    /** A page that ships inside the app. */
+    | { kind: "bundled"; html: string };
+
+/** Everything a web part may ask of the app. Anything else is ignored. */
+export type FromWeb =
+    | { type: "ready" }
+    | { type: "need-token" }
+    | { type: "open-link"; url: string }
+    | { type: "close" };
+
+/** Everything the app tells a web part. */
+export type ToWeb =
+    | { type: "token"; accessToken: string }
+    /** None can be had now (offline, or the server has trouble): ask again later. */
+    | { type: "token-unavailable" };
+
+const LONGEST_MESSAGE = 4_096;
+
+export function pageUrl(path: string): string {
+    return `https://${GENOS_WEB_HOST}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/** Whether the web view may show this address, for the part it was opened with. */
+export function isAllowedAddress(url: string, source: WebPartSource): boolean {
+    if (source.kind === "bundled") return url === "about:blank";
+    const origin = `https://${GENOS_WEB_HOST}`;
+    return url.startsWith(origin) && ["", "/", "?", "#"].includes(url.charAt(origin.length));
+}
+
+/** Frames without an address of their own, such as a page shown in a sandboxed `srcdoc`. */
+export const isInlineFrame = (url: string) => url === "about:blank" || url === "about:srcdoc";
+
+export function parseFromWeb(data: unknown): FromWeb | null {
+    if (typeof data !== "string" || data.length > LONGEST_MESSAGE) return null;
+    let value: unknown;
+    try {
+        value = JSON.parse(data);
+    } catch {
+        return null;
+    }
+    if (!value || typeof value !== "object") return null;
+    const { type, url } = value as Record<string, unknown>;
+    if (type === "ready" || type === "need-token" || type === "close") return { type };
+    if (type === "open-link" && typeof url === "string") return { type, url };
+    return null;
+}

@@ -8,7 +8,10 @@ import { Settings } from "react-native";
  * For screens, the job says which one it waits for, and only that one is recorded. A screen passed
  * on the way there is left out, because the job may not see a second write of the same value.
  */
-export function markCheck(key: "genosOpenedScreen" | "genosStore" | "genosLine", value: string) {
+export function markCheck(
+    key: "genosOpenedScreen" | "genosStore" | "genosWebPart" | "genosLine",
+    value: string
+) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
         Settings.set({ [key]: value });
     }
