@@ -149,7 +149,13 @@ check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
-[ "$(preference genosHumanCheckResult)" = "passed" ] ||
+human=""
+for _ in $(seq 30); do
+    human="$(preference genosHumanCheckResult)"
+    [ "$human" = "passed" ] && break
+    sleep 1
+done
+[ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
     echo "NOTE sign-in-human-check: the check did not answer." >&2
 chats=(-genosTestSession 1)
 check chats-light light chats "${chats[@]}"
