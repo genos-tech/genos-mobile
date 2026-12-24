@@ -51,13 +51,15 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const offlineSince = useOfflineSince();
     const seen = useRead(id);
     const list = useRef<FlatList<Item>>(null);
-    const atEnd = useRef(true);
+    const offset = useRef(0);
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        atEnd.current = e.contentOffset.y <= KEEP_PLACE.autoscrollToTopThreshold;
+        offset.current = e.contentOffset.y;
     };
-    /** The list keeps its place when the field grows, which would hide the newest message. */
-    const onFieldHeight = useCallback(() => {
-        if (atEnd.current) list.current?.scrollToOffset({ offset: 0, animated: false });
+    // The list moved by as much to keep its place, which would hide the newest message. Its offset
+    // may already say so.
+    const onFieldGrew = useCallback((by: number) => {
+        if (offset.current <= KEEP_PLACE.autoscrollToTopThreshold + Math.max(0, by))
+            list.current?.scrollToOffset({ offset: 0, animated: false });
     }, []);
 
     const { messages, unsent, status, older, newFrom, threads, failedIn } = state;
@@ -173,7 +175,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         <>
             {title}
             <Conversation
-                onFieldHeight={onFieldHeight}
+                onFieldGrew={onFieldGrew}
                 field={
                     data ? (
                         <MessageField
