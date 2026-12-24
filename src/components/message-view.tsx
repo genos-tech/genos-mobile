@@ -15,18 +15,21 @@ export function MessageView({
     body,
     children,
     onLayout,
+    onSheet,
 }: {
     title: string;
     body?: string;
     children?: ReactNode;
     onLayout?: () => void;
+    /** A sheet stands out from the screen under it, also in the dark. */
+    onSheet?: boolean;
 }) {
     const size = useSize(onLayout);
     return (
         <ScrollView
             {...size}
             contentInsetAdjustmentBehavior="automatic"
-            style={{ backgroundColor: colors.background }}
+            style={{ backgroundColor: onSheet ? colors.raised : colors.background }}
             contentContainerStyle={{
                 flexGrow: 1,
                 justifyContent: "center",
