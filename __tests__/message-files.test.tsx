@@ -306,3 +306,15 @@ test("a picture too large to load by itself shows how it is coming after a tap",
     expect(pictures()).toHaveLength(1);
     expect(device.shown).toHaveLength(1);
 });
+
+test("on a thin picture a sign stands for the words", async () => {
+    answers["a.png?w=800"] = { status: 200, content: SMALL, variant: "w800" };
+    await render(row(media("image", "/media/a.png#size=900x9000", "a.png")));
+    await settle();
+    answers["a.png"] = { problem: "network" };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    expect(pictures()).toHaveLength(1);
+    expect(screen.queryByText("No connection. Tap to try again")).toBeNull();
+    expect(screen.getByLabelText("No connection. Tap to try again")).toBeOnTheScreen();
+});

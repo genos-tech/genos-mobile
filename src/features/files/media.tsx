@@ -18,6 +18,8 @@ type MediaBlock = Extract<Block, { kind: "media" }>;
 
 const WIDEST = 236;
 const HIGHEST = 280;
+/** Narrower than this, a picture has no room for words. */
+const NARROW = 150;
 /** Before anything is known about a picture. */
 const USUAL = { width: 236, height: 177 };
 
@@ -86,7 +88,9 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                 ) : (
                     <ActivityIndicator color={colors.textSecondary} />
                 )}
-                {file && !waiting ? <Opening state={whole} /> : null}
+                {file && !waiting ? (
+                    <Opening state={whole} narrow={!!size && frameOf(size).width < NARROW} />
+                ) : null}
             </Pressable>
         );
     }
@@ -96,7 +100,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
 /**
  * Over the smaller copy, while the whole picture is on its way to be opened, or why it is not.
  */
-function Opening({ state }: { state: FileState }) {
+function Opening({ state, narrow }: { state: FileState; narrow: boolean }) {
     const t = useMessages();
     if (state.status === "loading") {
         return (
@@ -106,10 +110,22 @@ function Opening({ state }: { state: FileState }) {
         );
     }
     if (state.status !== "failed") return null;
+    const problem = problemText(state.problem, t);
+    if (narrow) {
+        return (
+            <View
+                accessible
+                accessibilityLabel={problem}
+                style={[OVER, { alignSelf: "center", bottom: 0, paddingHorizontal: 0 }]}
+            >
+                <SymbolView name="exclamationmark.circle" tintColor={colors.text} size={22} />
+            </View>
+        );
+    }
     return (
         <View style={[OVER, { bottom: spacing.sm, start: spacing.sm, end: spacing.sm }]}>
             <ThemedText variant="footnote" style={{ textAlign: "center", color: colors.text }}>
-                {problemText(state.problem, t)}
+                {problem}
             </ThemedText>
         </View>
     );
