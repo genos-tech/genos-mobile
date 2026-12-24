@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # macOS only. Installs a simulator build, proves that each screen opens, and takes screenshots.
-# A screen that fails does not stop the others: what the app recorded is printed, its log and what
-# its threads did are kept with the screenshots, and the check fails at the end.
+# A screen that fails does not stop the others, until three have failed: what the app recorded is
+# printed, its log and what its threads did are kept with the screenshots, and the check fails at
+# the end.
 # Usage: simulator-check.sh <App.app> <output folder>
 set -euo pipefail
 
@@ -66,7 +67,8 @@ shoot() {
         wanted="encrypted"
         wanted_part="ready"
     fi
-    for _ in $(seq 1 90); do
+    local deadline=$((SECONDS + 120))
+    while [ "$SECONDS" -lt "$deadline" ]; do
         seen="$(preference genosOpenedScreen)"
         store="$(preference genosStore)"
         part="$(preference genosWebPart)"
@@ -108,6 +110,11 @@ shoot() {
 failed=0
 # check <the arguments of shoot>. Each function handles its own errors: `set -e` is off in here.
 check() {
+    # More would tell nothing new, and the job must end before its time limit.
+    if [ "$failed" -ge 3 ]; then
+        echo "SKIP $1: three screens failed already."
+        return
+    fi
     shoot "$@" && return
     failed=$((failed + 1))
     explain "$1"
