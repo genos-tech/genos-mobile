@@ -11,6 +11,7 @@ out="$2"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 program="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 mkdir -p "$out"
+touch "$out/.started" # only reports of a crash from after this are this run's
 
 # The newest iOS runtime on the machine, on its current standard iPhone.
 runtime="$(xcrun simctl list runtimes ios available -j | python3 -c \
@@ -46,6 +47,21 @@ explain() {
     limited 100 xcrun simctl spawn "$device" log show --last 4m --style compact \
         --predicate "process == \"$program\"" >"$out/$name-log.txt" 2>&1 || true
     echo "--- process '${pid:-none}'; $name-threads.txt and $name-log.txt are with the screenshots"
+    [ -n "$pid" ] || ended "$name"
+}
+
+# ended <name>: an app that is gone wrote nothing about why. The system did: its lines about the
+# app are kept, and the report it writes of a crash.
+ended() {
+    local name="$1"
+    limited 100 xcrun simctl spawn "$device" log show --last 5m --style compact \
+        --predicate "process != \"$program\" AND eventMessage CONTAINS \"$bundle\"" \
+        >"$out/$name-system-log.txt" 2>&1 || true
+    echo "--- $name: what the system said of the app's end ($name-system-log.txt)"
+    grep -iE "exit|terminat|crash|jetsam|kill" "$out/$name-system-log.txt" | tail -20 || true
+    find "$HOME/Library/Logs/DiagnosticReports" -name "$program*" -newer "$out/.started" \
+        -exec cp {} "$out/" \; -exec echo "--- report of a crash, with the screenshots:" {} \; \
+        2>/dev/null || true
 }
 
 # start <name> [launch arguments...]: now and then a simulator does not know yet the app it has just
