@@ -76,6 +76,9 @@ function QuestionCard({
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
     const day = question.due && times.coming(noonOf(question.due), now);
     const recommended = options.find((option) => isRecommended(question, option));
+    // Somebody else is named. This person's own question names the app it came from.
+    const from =
+        askedBy && askedBy.userId !== userId && askedBy.name ? askedBy.name : question.app;
     // The star is on its button, too. This says what it means, or what else is recommended.
     const recommendation = recommended
         ? t.inbox.question.recommended
@@ -87,10 +90,9 @@ function QuestionCard({
             meta={[
                 [
                     {
-                        text:
-                            askedBy && askedBy.userId !== userId && askedBy.name
-                                ? format(t.inbox.question.from, { name: askedBy.name })
-                                : t.inbox.question.own,
+                        text: from
+                            ? format(t.inbox.question.from, { name: from })
+                            : t.inbox.question.own,
                     },
                     ...(recommendation
                         ? [{ icon: "star.fill" as const, text: recommendation }]

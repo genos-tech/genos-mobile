@@ -34,6 +34,8 @@ export interface Question extends Base {
     due: string | null;
     /** Whose AI app asks: often this person's own. */
     askedBy: Who | null;
+    /** The name of that app, when the server says which it is. */
+    app?: string | null;
 }
 
 export interface Item extends Base {
@@ -128,6 +130,14 @@ const who = (value: unknown): Who | null =>
         ? { userId: String(value.userId), name: text(value.userName) }
         : null;
 
+/** The app of an `asked_via`. What a key is called is not the name of an app. */
+function appName(via: unknown): string | null {
+    if (!isRow(via)) return null;
+    if (via.app === "claude") return "Claude";
+    if (via.app === "chatgpt") return "ChatGPT";
+    return text(via.client_name).trim() || null;
+}
+
 /** The first blocks are enough for the two lines a row has. */
 const FIRST_BLOCKS = 12;
 
@@ -151,6 +161,7 @@ export function toQuestion(row: Row): Question | null {
         askedBy: isRow(row.asked_by)
             ? who({ userId: row.asked_by.id, userName: row.asked_by.name })
             : null,
+        app: appName(row.asked_via),
     };
 }
 

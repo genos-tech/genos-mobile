@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import * as Localization from "expo-localization";
 import { AccessibilityInfo, Alert, Linking } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
@@ -262,4 +263,52 @@ test("what came of an answer goes when the person has moved on", async () => {
     await screen.findByText("Answered: 80 mm");
     await screen.unmount();
     expect(inbox.get().requests).toHaveLength(1);
+});
+
+/** A question of this person's own AI app, as the server lists it. */
+const askedBy = (asked_via: unknown, over: Record<string, unknown> = {}) => {
+    const server = new FakeServer();
+    server.questions = [question(31, { asked_via, ...over })];
+    return server;
+};
+const CLAUDE = { kind: "oauth", app: "claude", client_name: "Claude Code" };
+
+test.each([
+    ["Claude", CLAUDE, "Question from Claude"],
+    ["ChatGPT", { kind: "oauth", app: "chatgpt", client_name: "x" }, "Question from ChatGPT"],
+    ["another app", { kind: "oauth", client_name: " Cursor\n" }, "Question from Cursor"],
+    [
+        "a key, whose name is not an app's",
+        { kind: "api_key", key_name: "nightly script", key_prefix: "gk_1" },
+        "Question from your AI app",
+    ],
+    ["an app the server does not name", null, "Question from your AI app"],
+    [
+        "odd values",
+        { kind: "oauth", app: "toString", client_name: "  " },
+        "Question from your AI app",
+    ],
+])("a question says which app asked: %s", async (_, via, said) => {
+    await setup(askedBy(via));
+    expect(screen.getByText(said)).toBeOnTheScreen();
+    expect(screen.queryByText(/nightly script/)).toBeNull();
+});
+
+test("a question somebody else's app asked still says who that is", async () => {
+    await setup(askedBy(CLAUDE, { asked_by: { id: "ben", name: "Ben Okafor" } }));
+    expect(screen.getByText("Question from Ben Okafor")).toBeOnTheScreen();
+});
+
+test.each([
+    [CLAUDE, "Claude からの質問"],
+    [{ kind: "oauth", app: "chatgpt" }, "ChatGPT からの質問"],
+    [{ kind: "oauth", client_name: "Cursor" }, "Cursor からの質問"],
+    [null, "あなたの AI アプリからの質問"],
+])("in Japanese", async (via, said) => {
+    const locales = jest
+        .spyOn(Localization, "useLocales")
+        .mockReturnValue([{ languageCode: "ja" } as Localization.Locale]);
+    await setup(askedBy(via));
+    expect(screen.getByText(said)).toBeOnTheScreen();
+    locales.mockRestore();
 });
