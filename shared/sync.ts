@@ -16,11 +16,18 @@ const OVERLAP_MS = 5_000;
 const FINAL_CODES = ["VALIDATION_FAILED", "FORBIDDEN", "NOT_FOUND"];
 /** 4xx answers about the whole connection, not one message: sign-in to renew, too slow, too many. */
 const CONNECTION_STATUSES = ["401", "408", "429"];
-/** The pauses before a message the server failed on is sent again: doubled, up to the longest. */
+/** The pauses before a message held back with its chat is sent again: doubled, up to the longest. */
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
-type Ack = { ok?: boolean; code?: string; message?: string; data?: unknown };
+type Ack = {
+    ok?: boolean;
+    code?: string;
+    message?: string;
+    data?: unknown;
+    /** On a 403 or 404: whether genos-api wrote the answer. An older genos-sockets does not say. */
+    api_refusal?: boolean;
+};
 
 /** genos-sockets answers an API refusal as `BACKEND_ERROR` with "<status>: <why>". */
 function statusOf(ack: Ack): string {
@@ -28,11 +35,21 @@ function statusOf(ack: Ack): string {
     return /^(\d{3}):/.exec(ack.message ?? "")?.[1] ?? "";
 }
 
+/**
+ * A 403 or 404 that something between genos-sockets and genos-api wrote. Like a 5xx, it says
+ * nothing about the message.
+ */
+function isFromElsewhere(ack: Ack): boolean {
+    return ack.api_refusal === false && ["403", "404"].includes(statusOf(ack));
+}
+
 function isFinal(ack: Ack): boolean {
     if (!ack.code) return false;
     if (FINAL_CODES.includes(ack.code)) return true;
     const status = statusOf(ack);
-    return status.startsWith("4") && !CONNECTION_STATUSES.includes(status);
+    return (
+        status.startsWith("4") && !CONNECTION_STATUSES.includes(status) && !isFromElsewhere(ack)
+    );
 }
 
 function isAboutConnection(ack: Ack): boolean {
@@ -113,8 +130,8 @@ export function createSync(options: SyncOptions) {
 
     /**
      * Sends what waits, oldest first. Without an answer, or with one about the whole connection,
-     * it stops. A message the server failed on holds back only its own chat, so the order there
-     * stays, and is tried again later.
+     * it stops. A message the server failed on, or that was refused by something other than the
+     * API, holds back only its own chat, so the order there stays, and is tried again later.
      */
     async function sendWaiting() {
         const tried = new Set<string>();
