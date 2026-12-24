@@ -24,6 +24,7 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import { createStarter, type Starter } from "@shared/start-chat";
@@ -50,6 +51,8 @@ export interface Data {
     /** Requests, mentions and reminders. */
     inbox: Inbox;
     tasks: Tasks;
+    /** The lists of notes. A note itself opens in the editor of the web app. */
+    notes: Notes;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -158,6 +161,12 @@ async function start(account: OpenAccount): Promise<Running> {
         server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
         onError,
     });
+    const asked = api;
+    const notes = createNotes({
+        store,
+        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        onError,
+    });
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -165,12 +174,14 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestCapture,
                 fillWithTestChats,
                 fillWithTestInbox,
+                fillWithTestNotes,
                 fillWithTestTasks,
             } = await import("./test-chats");
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await fillWithTestTasks(store, userId);
+            await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
@@ -180,7 +191,7 @@ async function start(account: OpenAccount): Promise<Running> {
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
-            goTestOffline(chats, inbox, tasks);
+            goTestOffline(chats, inbox, tasks, notes);
             hearTestPeople(presence);
             starter = testStarter();
         }
@@ -212,6 +223,7 @@ async function start(account: OpenAccount): Promise<Running> {
             capture,
             inbox,
             tasks,
+            notes,
             sync: null,
             reads: null,
             room,
@@ -228,6 +240,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => capture.stop(),
                     () => inbox.stop(),
                     () => tasks.stop(),
+                    () => notes.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -243,6 +256,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void capture.onConnected();
             void inbox.onConnected();
             void tasks.onConnected();
+            void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
         },
         onDropped: () => {
@@ -254,6 +268,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onOffline();
             inbox.onOffline();
             tasks.onOffline();
+            notes.onOffline();
         },
         onEvent: (name, payload) => {
             // The message is stored first: the list counts unread ones from the store.
@@ -314,6 +329,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => capture.stop(),
             () => inbox.stop(),
             () => tasks.stop(),
+            () => notes.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -346,6 +362,7 @@ async function start(account: OpenAccount): Promise<Running> {
         capture,
         inbox,
         tasks,
+        notes,
         sync,
         reads,
         room,

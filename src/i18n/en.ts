@@ -430,6 +430,29 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
     },
+    notes: {
+        sections: {
+            mine: "My Notes",
+            team: "Team Notes",
+            task: "Task notes",
+            shared: "Shared with me",
+            chat: "Chat notes",
+        },
+        count: "{count, plural, one {# note} other {# notes}}",
+        recent: "Recent",
+        search: "Search notes by title",
+        untitled: "Untitled",
+        /** What a screen reader says of a note that is moved in below another one. */
+        under: "Sub-note",
+        offline: "Offline. Notes as of {time}",
+        empty: "No notes here",
+        noneFound: "No notes found",
+        folderGone: {
+            title: "This folder isn’t available",
+            body: "It was deleted, or you can’t open it.",
+        },
+        failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
+    },
     ask: {
         open: "Ask Genos",
     },

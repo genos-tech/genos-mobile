@@ -72,9 +72,10 @@ test("a link to a note opens it in the editor, for the person's team", async () 
     );
     expect(clearBars()).toMatchObject({ "": false });
     // Something moves until the page says that it is there.
-    expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
+    const waiting = screen.getAllByLabelText("Loading").length;
     await say({ type: "ready" });
-    expect(screen.queryByLabelText("Loading")).toBeNull();
+    // The list of notes below it still waits for its answer.
+    expect(screen.queryAllByLabelText("Loading")).toHaveLength(waiting - 1);
 });
 
 test("a kind of note that does not exist opens no page", async () => {
