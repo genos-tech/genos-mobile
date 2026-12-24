@@ -34,17 +34,20 @@ export function useSending(files: Attachment[]): number | null {
     });
 }
 
-/** What a file of a message is doing. A picture (`wanted`) loads while it is on the screen. */
-export function useFile(address: string, name: string, wanted: boolean) {
+/**
+ * What a file of a message is doing. A picture (`wanted`) loads while it is on the screen; `small`
+ * when it is drawn small.
+ */
+export function useFile(address: string, name: string, wanted: boolean, small = false) {
     const files = useFiles();
     const state = useSyncExternalStore(files?.subscribe ?? never, () =>
-        files ? files.state(address) : NONE
+        files ? files.state(address, small) : NONE
     );
     const missing = wanted && state.status === "none";
     useEffect(() => {
-        if (missing) void files?.load(address, name, true);
-    }, [files, address, name, missing]);
-    useEffect(() => () => files?.leave(address), [files, address]);
+        if (missing) void files?.load(address, name, true, small);
+    }, [files, address, name, small, missing]);
+    useEffect(() => () => files?.leave(address, small), [files, address, small]);
     return state;
 }
 

@@ -19,8 +19,11 @@ export type FileState =
     | { status: "failed"; problem: FileProblem };
 
 export interface Download {
-    /** Status 0 when there was no answer. */
-    answer: Promise<{ status: number; problem: string }>;
+    /**
+     * Status 0 when there was no answer. `variant` is what the server says it sent when it was
+     * asked for a width: the answer's `X-Media-Variant`.
+     */
+    answer: Promise<{ status: number; problem: string; variant?: string }>;
     cancel(): void;
 }
 
@@ -60,6 +63,12 @@ const MOST_BY_ITSELF = 25 * MB;
 const MOST = 100 * MB;
 const MOST_KEPT = 200 * MB;
 const AT_ONCE = 3;
+/**
+ * A picture in a chat is drawn small, so our server is asked for a copy this wide, the only width
+ * it has. It may send the picture itself: it says which.
+ */
+const SMALL = 800;
+const copyOf = (url: string) => `${url}?w=${SMALL}`;
 
 const NONE: FileState = { status: "none" };
 
@@ -105,6 +114,8 @@ export interface FilesOptions {
 
 interface Job {
     url: string;
+    /** For a smaller copy, the address of the picture itself. */
+    whole?: string;
     own: boolean;
     name: string;
     byItself: boolean;
@@ -127,6 +138,24 @@ export function createFiles(options: FilesOptions) {
     let trimmed = false;
     let stopped = false;
 
+    /** Where an address is fetched, also as the smaller copy where there is one. */
+    function place(address: string, small: boolean) {
+        const source = sourceOf(address, base);
+        if (!source) return null;
+        const { url, own } = source;
+        return small && own
+            ? { url: copyOf(url), whole: url, own }
+            : { url, whole: undefined, own };
+    }
+
+    /** The whole picture does where its copy was wanted. Never the other way round. */
+    function stateOf({ url, whole }: { url: string; whole?: string }): FileState {
+        const state = states.get(url);
+        if (state?.status === "ready" || !whole) return state ?? NONE;
+        const full = states.get(whole);
+        return full?.status === "ready" ? full : (state ?? NONE);
+    }
+
     function set(url: string, state: FileState) {
         states.set(url, state);
         listeners.forEach((listener) => listener());
@@ -137,12 +166,15 @@ export function createFiles(options: FilesOptions) {
         listeners.forEach((listener) => listener());
     }
 
-    async function fetchInto(job: Job, to: string): Promise<FileProblem | null> {
+    async function fetchInto(
+        job: Job,
+        to: string
+    ): Promise<{ problem: FileProblem | null; variant?: string }> {
         let access = job.own ? await token() : null;
         for (let attempt = 0; ; attempt += 1) {
-            if (job.own && !access) return "offline";
+            if (job.own && !access) return { problem: "offline" };
             // A sign-out while the token was fetched.
-            if (stopped) return "failed";
+            if (stopped) return { problem: "failed" };
             const transfer = download({
                 url: job.url,
                 headers: access ? { Authorization: `Bearer ${access}` } : {},
@@ -153,19 +185,25 @@ export function createFiles(options: FilesOptions) {
                 },
             });
             transfers.add(transfer);
-            const { status, problem } = await transfer.answer.finally(() =>
+            const { status, problem, variant } = await transfer.answer.finally(() =>
                 transfers.delete(transfer)
             );
-            if (problem === "too-large") return "too-large";
-            if (problem === "network") return "offline";
-            if (problem) return "failed";
+            if (problem === "too-large") return { problem: "too-large" };
+            if (problem === "network") return { problem: "offline" };
+            if (problem) return { problem: "failed" };
             if (status === 401 && access && attempt === 0) {
                 access = await token({ refused: access });
                 continue;
             }
-            if (status >= 200 && status < 300) return null;
-            return status === 403 || status === 404 || status === 410 ? "gone" : "failed";
+            if (status >= 200 && status < 300) return { problem: null, variant };
+            const gone = status === 403 || status === 404 || status === 410;
+            return { problem: gone ? "gone" : "failed" };
         }
+    }
+
+    async function ready(uri: string): Promise<FileState> {
+        const kind = fileKind(await folder.head(uri, HEAD_BYTES), uri);
+        return { status: "ready", file: { ...kind, uri } };
     }
 
     async function run(job: Job): Promise<FileState> {
@@ -173,21 +211,34 @@ export function createFiles(options: FilesOptions) {
             trimmed = true;
             folder.trim(MOST_KEPT);
         }
-        const key = await keyOf(job.url);
+        let [key, wholeKey] = await Promise.all([keyOf(job.url), job.whole && keyOf(job.whole)]);
         if (stopped || job.again) return { status: "failed", problem: "failed" };
-        let uri = folder.find(key);
-        if (!uri) {
-            const part = folder.begin(key);
-            const problem = await fetchInto(job, part);
-            if (problem) {
-                folder.remove(key);
-                return { status: "failed", problem };
-            }
-            const head = await folder.head(part, HEAD_BYTES);
-            uri = folder.finish(key, fileKind(head, job.name, job.url.split("?")[0]!).fileName);
+        const kept = folder.find(key) ?? (wholeKey ? folder.find(wholeKey) : null);
+        if (kept) return ready(kept);
+        let part = folder.begin(key);
+        const { problem, variant } = await fetchInto(job, part);
+        if (problem) {
+            folder.remove(key);
+            return { status: "failed", problem };
         }
-        const kind = fileKind(await folder.head(uri, HEAD_BYTES), uri);
-        return { status: "ready", file: { ...kind, uri } };
+        const head = await folder.head(part, HEAD_BYTES);
+        // Asked for a copy and sent the picture itself: it is kept as that, unless that is on its
+        // way or here already, so it is not fetched a second time to be opened.
+        const sentWhole =
+            !!wholeKey &&
+            variant !== `w${SMALL}` &&
+            !jobs.has(job.whole!) &&
+            !folder.find(wholeKey);
+        if (sentWhole) {
+            const to = folder.begin(wholeKey);
+            folder.copy(part, to);
+            folder.remove(key);
+            [key, part] = [wholeKey, to];
+        }
+        const uri = folder.finish(key, fileKind(head, job.name, job.url.split("?")[0]!).fileName);
+        const state = await ready(uri);
+        if (sentWhole && !stopped && !job.again) set(job.whole!, state);
+        return state;
     }
 
     function next() {
@@ -219,9 +270,10 @@ export function createFiles(options: FilesOptions) {
         /** Null for one that the app does not fetch. */
         source: (address: string) => sourceOf(address, base),
 
-        state(address: string): FileState {
-            const url = sourceOf(address, base)?.url;
-            return (url && states.get(url)) || NONE;
+        /** `small` for a picture that is drawn small, as in a chat. */
+        state(address: string, small = false): FileState {
+            const at = place(address, small);
+            return at ? stateOf(at) : NONE;
         },
 
         subscribe(listener: () => void) {
@@ -229,13 +281,21 @@ export function createFiles(options: FilesOptions) {
             return () => void listeners.delete(listener);
         },
 
-        /** `byItself` when nobody asked for it: large ones are left alone. */
-        load(address: string, name: string, byItself = false): Promise<OpenedFile | null> {
-            const source = sourceOf(address, base);
-            if (!source || stopped) return Promise.resolve(null);
-            const { url, own } = source;
-            const state = states.get(url);
-            if (state?.status === "ready" && folder.has(state.file.uri)) {
+        /**
+         * `byItself` when nobody asked for it: large ones are left alone. `small` when it is only
+         * drawn small: opening, sharing and saving take the whole file.
+         */
+        load(
+            address: string,
+            name: string,
+            byItself = false,
+            small = false
+        ): Promise<OpenedFile | null> {
+            const at = place(address, small);
+            if (!at || stopped) return Promise.resolve(null);
+            const { url, whole, own } = at;
+            const state = stateOf(at);
+            if (state.status === "ready" && folder.has(state.file.uri)) {
                 return Promise.resolve(state.file);
             }
             const current = jobs.get(url);
@@ -247,7 +307,7 @@ export function createFiles(options: FilesOptions) {
             const done = new Promise<OpenedFile | null>((resolve) => {
                 end = resolve;
             });
-            jobs.set(url, { url, own, name, byItself, started: false, done, end });
+            jobs.set(url, { url, whole, own, name, byItself, started: false, done, end });
             set(url, { status: "loading", done: null });
             next();
             return done;
@@ -268,8 +328,8 @@ export function createFiles(options: FilesOptions) {
         },
 
         /** It moved out of sight. What did not start yet is left alone. */
-        leave(address: string) {
-            const url = sourceOf(address, base)?.url;
+        leave(address: string, small = false) {
+            const url = place(address, small)?.url;
             const job = url ? jobs.get(url) : undefined;
             if (!url || !job || job.started || !job.byItself) return;
             jobs.delete(url);
@@ -278,11 +338,15 @@ export function createFiles(options: FilesOptions) {
         },
 
         /** Forgets one that the system deleted, so it is fetched again. False when it is there. */
-        lost(address: string): boolean {
-            const url = sourceOf(address, base)?.url;
-            const state = url ? states.get(url) : undefined;
-            if (!url || state?.status !== "ready" || folder.has(state.file.uri)) return false;
-            set(url, NONE);
+        lost(address: string, small = false): boolean {
+            const at = place(address, small);
+            const state = at ? stateOf(at) : NONE;
+            if (!at || state.status !== "ready" || folder.has(state.file.uri)) return false;
+            // What was drawn may be the copy or the picture itself.
+            for (const url of [at.url, at.whole]) {
+                const its = url ? states.get(url) : undefined;
+                if (its?.status === "ready" && !folder.has(its.file.uri)) set(url!, NONE);
+            }
             return true;
         },
 
