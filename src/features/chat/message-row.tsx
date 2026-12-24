@@ -1,7 +1,8 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { type ComponentRef, memo, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { memo, type ReactNode, type RefObject, useMemo } from "react";
 import {
     type AccessibilityActionEvent,
+    type HostInstance,
     Keyboard,
     type LayoutChangeEvent,
     Pressable,
@@ -20,7 +21,6 @@ import {
 import { openScreen } from "@/features/links/open-address";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { readFrom } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { shownName } from "@shared/file-kind";
@@ -76,6 +76,8 @@ interface RowProps {
     found?: boolean;
     /** Tells the height of that one. */
     onFound?: (event: LayoutChangeEvent) => void;
+    /** Is given the row when it is the found one. */
+    mark?: RefObject<HostInstance | null>;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
 }
@@ -155,10 +157,7 @@ const senderOf = (item: Item, me: Me) => {
 };
 
 function Content(props: RowProps) {
-    const { item, me, times, offline, on, thread, lastReply, failedReply, found, onFound, bare } =
-        props;
-    const row = useRef<ComponentRef<typeof Pressable>>(null);
-    useEffect(() => (found ? readFrom(() => row.current) : undefined), [found]);
+    const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare } = props;
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
@@ -253,7 +252,7 @@ function Content(props: RowProps) {
 
     return (
         <Pressable
-            ref={row}
+            ref={found ? props.mark : undefined}
             accessible
             onPress={press}
             onLongPress={openMenu}
@@ -279,7 +278,7 @@ function Content(props: RowProps) {
             {found ? (
                 <View
                     testID="found"
-                    onLayout={onFound}
+                    onLayout={props.onFound}
                     style={{
                         position: "absolute",
                         start: 0,

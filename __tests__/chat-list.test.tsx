@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 
 import { ChatListScreen } from "@/features/chats/chat-list-screen";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
@@ -31,13 +32,20 @@ jest.mock("@shared/chat-row", () => {
 });
 
 /** What search asks the device and the server for. Nothing there, unless a test says so. */
-const kept = { messages: [] as Message[], answer: null as null | (() => Promise<unknown>) };
-beforeEach(() => Object.assign(kept, { messages: [], answer: null }));
+const kept = {
+    messages: [] as Message[],
+    broken: false,
+    answer: null as null | (() => Promise<unknown>),
+};
+beforeEach(() => Object.assign(kept, { messages: [], broken: false, answer: null }));
 const search = (refs: RefWords, channelId?: string) =>
     createSearch({
         store: {
             byIds: async (ids) => kept.messages.filter((m) => ids.includes(m.id)),
-            find: async () => kept.messages,
+            find: async () => {
+                if (kept.broken) throw new Error("busy");
+                return kept.messages;
+            },
             oldest: async () => ({ id: null, end: true }),
             addOlder: async () => true,
         },
@@ -337,6 +345,30 @@ describe("search", () => {
         await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
         expect(screen.queryByText(/Only this iPhone/)).toBeNull();
         expect(results().at(-1)).toMatch(/^Old\. text/);
+    });
+
+    test("a search that is not complete says so, and can be tried again", async () => {
+        const speak = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+        kept.answer = async () => ({ results: [], degraded: true });
+        await open();
+        await type("text");
+        expect(
+            screen.getByText("Genos couldn’t search everything. Some messages may be missing.")
+        ).toBeOnTheScreen();
+        expect(speak).toHaveBeenLastCalledWith("Nothing found for “text”", { queue: true });
+
+        kept.broken = true;
+        await type("words");
+        expect(screen.getByText("This iPhone couldn’t be searched.")).toBeOnTheScreen();
+        expect(screen.queryByText(/Nothing found/)).toBeNull();
+        expect(speak).toHaveBeenLastCalledWith("This iPhone couldn’t be searched.", {
+            queue: true,
+        });
+        Object.assign(kept, { broken: false, messages: [message("a", 30)] });
+        await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+        await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
+        expect(screen.queryByText("This iPhone couldn’t be searched.")).toBeNull();
+        speak.mockRestore();
     });
 
     test("offline it says so, and asks again when there is a connection", async () => {

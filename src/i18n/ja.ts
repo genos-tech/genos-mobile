@@ -141,6 +141,8 @@ export const ja: Messages = {
         first: "最初の{count}件です。言葉を足すと絞り込めます。",
         offline: "オフラインです。このiPhone内だけを検索しました。",
         failed: "Genosから応答がありません。このiPhone内だけを検索しました。",
+        short: "すべてを検索できませんでした。一部のメッセージが見つからないことがあります。",
+        broken: "このiPhone内を検索できませんでした。",
         partly: "Genosは検索の準備中です。一部のメッセージが見つからないことがあります。",
         older: "以前のメッセージも検索",
         back: "検索した範囲: {day}以降",

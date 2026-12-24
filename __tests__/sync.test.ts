@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { createStore, migrate } from "@/features/offline/store";
 import { type Api, ApiError, createApi } from "@shared/api";
+import type { Chat } from "@shared/chats";
 import type { Delta, Message } from "@shared/messages";
 import { createSync } from "@shared/sync";
 
@@ -134,17 +135,26 @@ test("the tables of an older version get what is new, and keep what is in them",
     const { db } = await setup();
     const store = createStore(db);
     await store.setDraft("c1", "half a thought");
+    await store.putChats([{ id: "c1" } as Chat], []);
+    const many = Array.from({ length: 501 }, (_, i) =>
+        message(`m${i}`, { bodyText: `Text ${i}` })
+    );
+    await store.applyDelta("c1", "main", delta(many) as Delta);
     // As the versions before quick capture and before the inbox left them.
     for (const [version, gone] of [
         [4, ["capture", "inbox", "inbox_waiting"]],
         [5, ["inbox", "inbox_waiting"]],
     ] as const) {
         for (const table of gone) await db.run(`DROP TABLE ${table}`);
+        await db.run("ALTER TABLE message DROP COLUMN words");
         await db.run(`PRAGMA user_version = ${version}`);
         await migrate(db);
         expect(await store.captured()).toEqual([]);
         expect(await store.waiting()).toEqual([]);
         expect((await store.drafts()).c1).toBe("half a thought");
+        // The messages that were there can be searched.
+        const found = await store.find(["text"], { before: null, limit: 1_000 });
+        expect(found).toHaveLength(501);
     }
 });
 

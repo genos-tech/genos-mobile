@@ -20,6 +20,7 @@ export function Conversation({
     field,
     notice,
     hidden = false,
+    fieldHidden = false,
     onFieldGrew,
     children,
 }: {
@@ -28,6 +29,8 @@ export function Conversation({
     notice?: string | null;
     /** Something lies over it, so it is not read aloud. */
     hidden?: boolean;
+    /** The field is not seen for a while, and keeps its place and its text. */
+    fieldHidden?: boolean;
     /** Once the messages were given the new height of it. */
     onFieldGrew?: (by: number) => void;
     /** Gets the height that the field covers. */
@@ -89,7 +92,11 @@ export function Conversation({
                 {field ? (
                     <View
                         {...fieldSize}
+                        pointerEvents={fieldHidden ? "none" : "auto"}
+                        accessibilityElementsHidden={fieldHidden}
+                        importantForAccessibility={fieldHidden ? "no-hide-descendants" : "auto"}
                         style={{
+                            opacity: fieldHidden ? 0 : 1,
                             position: "absolute",
                             bottom: 0,
                             start: 0,

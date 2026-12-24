@@ -10,6 +10,7 @@ const NOTHING: SearchState = {
     query: "",
     hits: [],
     read: false,
+    broken: false,
     server: "none",
     older: "end",
     back: null,

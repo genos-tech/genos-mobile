@@ -239,6 +239,65 @@ test.each([
     expect((await ask(query)).hits.map((hit) => hit.messageId)).toEqual(["m00001"]);
 });
 
+test.each([
+    ["デモ", "デモ.pdf".normalize("NFD")],
+    ["デモ", "ﾃﾞﾓの日"],
+    ["é", "cafe\u0301"],
+])("%s is found in another form of the same letters", async (query, there) => {
+    const { ask } = await setup([message(1, there), message(2, "other")], { api: null });
+    expect((await ask(query)).hits.map((hit) => hit.messageId)).toEqual(["m00001"]);
+});
+
+test("what is read in one piece is found, however it is stored", async () => {
+    const run = (text: string, styles = {}) => ({ type: "text", text, styles });
+    const body = [
+        { type: "paragraph", content: [run("Hello")] },
+        {
+            type: "paragraph",
+            content: [
+                { type: "mention", props: { userId: "k", userName: "Kim" } },
+                run(" the "),
+                run("print", { bold: true }),
+                run("er of "),
+                { type: "hashTask", props: { displayId: "PRJ-12", title: "Paper" } },
+            ],
+        },
+    ];
+    const { ask, store } = await setup([message(1, "", { body, bodyText: "Hello" })], {
+        api: null,
+    });
+    for (const query of ["@kim", "printer", "#prj-12", "kim paper"]) {
+        expect((await ask(query)).hits).toHaveLength(1);
+    }
+    // Its new words count, and the old ones do not any more.
+    const later = { tsUpdated: message(9, "").tsSent };
+    await store.save(message(1, "changed", later));
+    expect((await ask("printer")).hits).toHaveLength(0);
+    expect((await ask("changed")).hits).toHaveLength(1);
+});
+
+test("someone who is blocked is not found on the device either", async () => {
+    const { ask } = await setup([message(1, "printer", { fromBlocked: true })], { api: null });
+    expect((await ask("printer")).hits).toEqual([]);
+});
+
+test("a server that could not look everywhere says so", async () => {
+    const { ask, server } = await setup([]);
+    server.answer = () => ({ results: [], degraded: true });
+    expect(await ask("printer")).toMatchObject({ server: "short", hits: [] });
+});
+
+test("a device that cannot be read is not one that has nothing", async () => {
+    const { ask, search, store, errors } = await setup([message(1, "printer")]);
+    const find = jest.spyOn(store, "find").mockRejectedValueOnce(new Error("busy"));
+    expect(await ask("printer")).toMatchObject({ broken: true, hits: [], older: "end" });
+    expect(errors).toHaveLength(1);
+    find.mockRestore();
+    search.again();
+    await until(() => search.get().read && search.get().server === "done");
+    expect(search.get()).toMatchObject({ broken: false, hits: [{ key: "m00001" }] });
+});
+
 test("a comment of a task leads to the task", async () => {
     const { ask } = await setup(
         [
@@ -273,7 +332,8 @@ test("the server's finds come after those of the device, each message once", asy
     // The device knows who wrote it. The server also knows other forms of a word.
     expect(hits[1]).toMatchObject({ sender: { name: "Ben Okafor" } });
     expect(marked(hits[1]!)).toEqual(["print"]);
-    expect(hits[2]).toMatchObject({ sender: null, title: "Kiosk launch", rootId: null });
+    // The server only knows when it was last changed, which is not when it was written.
+    expect(hits[2]).toMatchObject({ sender: null, title: "Kiosk launch", rootId: null, at: 0 });
     expect(words(hits[2]!)).toBe("about the printers");
     // No AI is asked for it.
     expect(server.asked).toEqual([
@@ -372,7 +432,7 @@ test("a word in very many messages: the newest ones, and quickly", async () => {
     expect(all.hits).toHaveLength(MOST_HITS);
     expect(all.hits[0]!.messageId).toBe("m19999");
     const began = performance.now();
-    await store.find([["19 of"]], { before: null, limit: 200 });
+    await store.find(["19 of"], { before: null, limit: 200 });
     // Every message is looked at: about 0.05 seconds here, with room for a busy machine.
     expect(performance.now() - began).toBeLessThan(2_000);
 });

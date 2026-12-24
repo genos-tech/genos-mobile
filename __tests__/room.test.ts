@@ -638,6 +638,49 @@ describe("opened at a message", () => {
         expect(numbers(old)).toContain(100);
     });
 
+    test("the copy is replaced while someone reads further up: they stay there", async () => {
+        const { room, make, numbers, server, sync } = await setup(range(1, 400));
+        await room.open();
+        const old = make(at(200));
+        await old.open();
+        await old.loadOlder();
+        await old.loadNewer();
+        const before = numbers(old);
+        const row = old.get().messages[5];
+        server.reload = true;
+        await sync.catchUp("c1");
+        await settle();
+        expect(numbers(old)).toEqual(before);
+        expect(old.get().messages[5]).toBe(row);
+    });
+
+    test("newer messages after a list that was read again: none is left out", async () => {
+        const { room, make, numbers, server, store, sync } = await setup(range(1, 400));
+        await room.open();
+        const old = make(at(200));
+        await old.open();
+        await old.loadNewer();
+        server.reload = true;
+        // Asked for in the moment between the news and reading the list again.
+        store.onChange((change) => void (change.kind === "chat" && old.loadNewer()));
+        await sync.catchUp("c1");
+        await settle();
+        while (old.get().newer !== "end") await old.loadNewer();
+        expect(numbers(old)).toEqual(down(400, Number(numbers(old).at(-1))));
+    });
+
+    test("newer messages that cannot be read are asked for again", async () => {
+        const { room, make, numbers, store } = await setup(range(1, 200));
+        await room.open();
+        const old = make(at(100));
+        await old.open();
+        jest.spyOn(store, "newer").mockRejectedValueOnce(new Error("busy"));
+        await old.loadNewer();
+        expect(old.get().newer).toBe("more");
+        await old.loadNewer();
+        expect(numbers(old)[0]).toBe(150);
+    });
+
     async function toTheStart2(room: ReturnType<typeof createRoom>) {
         await room.open();
         await toTheStart(room);

@@ -123,20 +123,6 @@ export function searchText(message: Message, refs: RefWords): string {
     return text || (typeof message.bodyText === "string" ? message.bodyText : "");
 }
 
-/**
- * The ways a word can stand in the store, which compares letter by letter and only knows that the
- * plain Latin capitals are the same letters.
- */
-export function spellings(word: string): string[] {
-    const wide = word.replace(/[!-~]/g, (sign) =>
-        String.fromCharCode(sign.charCodeAt(0) + 0xfee0)
-    );
-    const upper = word.toLocaleUpperCase();
-    const first = [...word][0]?.toLocaleUpperCase() ?? "";
-    const capital = first + [...word].slice(1).join("");
-    return [...new Set([word, upper, capital, wide, wide.toLocaleUpperCase()])];
-}
-
 export interface Hit {
     key: string;
     channelId: string;
@@ -151,17 +137,18 @@ export interface Hit {
     /** Null when it is not known. */
     sender: { userId: string; name: string } | null;
     parts: Part[];
+    /** 0 when it is not known. */
     at: number;
 }
 
 export interface SearchStore extends OlderStore {
     byIds(ids: string[]): Promise<Message[]>;
     /**
-     * Messages that may have all the words, newest first. Each word comes in the ways it can be
-     * written. Without a chat: those of every chat in the list.
+     * Messages that may have all the words of `wordsOf`, newest first. Without a chat: those of
+     * every chat in the list.
      */
     find(
-        words: string[][],
+        words: string[],
         options: { channelId?: string; before: Message | null; limit: number }
     ): Promise<Message[]>;
 }
@@ -173,8 +160,13 @@ export interface SearchState {
     hits: Hit[];
     /** The device was read for this question. Until then the hits are those of the last one. */
     read: boolean;
-    /** "none": this build has no server. "partly": it is still learning the team's messages. */
-    server: "asking" | "done" | "partly" | "offline" | "failed" | "none";
+    /** The device could not be read, so nothing is known about what it has. */
+    broken: boolean;
+    /**
+     * "none": this build has no server. "partly": it is still learning the team's messages.
+     * "short": it could not look everywhere in time.
+     */
+    server: "asking" | "done" | "partly" | "short" | "offline" | "failed" | "none";
     /** In one chat: whether there are messages that are not on the device. */
     older: "more" | "loading" | "failed" | "end";
     /** In one chat: how far back the device has it. */
@@ -196,6 +188,7 @@ const IDLE: SearchState = {
     query: "",
     hits: [],
     read: false,
+    broken: false,
     server: "none",
     older: "end",
     back: null,
@@ -234,6 +227,8 @@ export function createSearch(options: SearchOptions) {
         const { systemNotice } = (message.metadata ?? {}) as Row;
         // Genos wrote it in English, and each reader sees it in their own language.
         if (systemNotice != null || message.deletedAt) return null;
+        // Written by someone this person has blocked.
+        if (message.fromBlocked === true) return null;
         const all = searchText(message, refs);
         const parts = some ? someOf(all, words) : excerpt(all, words);
         if (!parts) return null;
@@ -263,11 +258,10 @@ export function createSearch(options: SearchOptions) {
 
     /** The store finds too much, such as words of an address. Null when no longer wanted. */
     async function readDevice(words: string[], mine: number): Promise<Hit[] | null> {
-        const wanted = words.map(spellings);
         const hits: Hit[] = [];
         let before: Message | null = null;
         for (;;) {
-            const rows = await store.find(wanted, { channelId, before, limit: BATCH });
+            const rows = await store.find(words, { channelId, before, limit: BATCH });
             if (mine !== turn) return null;
             hits.push(...(await hitsOf(rows, words)));
             if (mine !== turn) return null;
@@ -293,30 +287,28 @@ export function createSearch(options: SearchOptions) {
             const older = await whatIsOlder();
             if (mine !== turn) return;
             here = found;
-            publish({ hits: together(), read: true, ...older });
+            publish({ hits: together(), read: true, broken: false, ...older });
         } catch (error) {
             onError(error);
             if (mine !== turn) return;
             here = [];
-            publish({ hits: together(), read: true });
+            const older = { older: "end", back: null } as const;
+            publish({ hits: together(), read: true, broken: true, ...older });
         }
     }
 
     async function askServer(from: Api, words: string[], mine: number) {
         try {
-            const answer = await from.post<{ results?: unknown; indexing?: unknown }>(
-                "/api/v2/search/",
-                {
-                    query: state.query,
-                    team_id: teamId,
-                    entity_types: ["chat"],
-                    limit: FROM_SERVER,
-                    // Words only: it is quick, and no AI is asked for it.
-                    use_vector: false,
-                    min_score_ratio: 0.5,
-                    min_score: 0.01,
-                }
-            );
+            const answer = await from.post<Row>("/api/v2/search/", {
+                query: state.query,
+                team_id: teamId,
+                entity_types: ["chat"],
+                limit: FROM_SERVER,
+                // Words only: it is quick, and no AI is asked for it.
+                use_vector: false,
+                min_score_ratio: 0.5,
+                min_score: 0.01,
+            });
             if (!Array.isArray(answer?.results)) throw new ApiError("server");
             const rows = (answer.results as Row[]).filter(
                 (row) =>
@@ -339,7 +331,12 @@ export function createSearch(options: SearchOptions) {
             if (mine !== turn) return;
             there = hits;
             publish({
-                server: answer.indexing === true ? "partly" : "done",
+                server:
+                    answer.degraded === true
+                        ? "short"
+                        : answer.indexing === true
+                          ? "partly"
+                          : "done",
                 // Else with those of the device, which come first.
                 ...(state.read && { hits: together() }),
             });
@@ -356,7 +353,7 @@ export function createSearch(options: SearchOptions) {
         const words = wordsOf(query);
         there = [];
         // What was found before stays until there is something to put in its place.
-        publish({ query, read: false, server: api ? "asking" : "none" });
+        publish({ query, read: false, broken: false, server: api ? "asking" : "none" });
         timers = [setTimeout(() => void askDevice(words, mine), DEVICE_MS)];
         if (api) timers.push(setTimeout(() => void askServer(api, words, mine), SERVER_MS));
     }
@@ -435,7 +432,10 @@ const someOf = (source: string, words: string[]): Part[] =>
         words.filter((word) => fits(source, [word]))
     ) ?? [];
 
-/** A result as genos-api gives it: it has no writer. */
+/**
+ * A result as genos-api gives it: it has no writer. Its time is that of the last change, such as an
+ * edit or a new reply, which would be read as the time it was written.
+ */
 function serverHit(row: Row, words: string[]): Hit {
     const messageId = text(row.message_id);
     const rootId = text(row.thread_id);
@@ -448,7 +448,7 @@ function serverHit(row: Row, words: string[]): Hit {
         taskId: null,
         sender: null,
         parts: someOf(text(row.snippet) ?? "", words),
-        at: Date.parse(text(row.updated_at) ?? "") || 0,
+        at: 0,
     };
 }
 

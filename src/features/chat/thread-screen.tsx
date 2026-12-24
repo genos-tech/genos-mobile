@@ -19,7 +19,7 @@ import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
-import { announce } from "@/platform/screen-reader";
+import { announce, readFrom } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
@@ -78,7 +78,9 @@ export function ThreadScreen({
     // Older replies that are still on their way would move it again.
     const here = ready && found >= 0 && older !== "loading";
     const placing = usePlace(list, here ? found : null);
-    const { placed, scrolled, drawn } = placing;
+    const { placed, scrolled, drawn, mark } = placing;
+    const atRoot = ready && messageId === rootId;
+    useEffect(() => (atRoot ? readFrom(() => mark.current) : undefined), [atRoot, mark]);
     const lost =
         messageId && complete && ready && found < 0 && messageId !== rootId
             ? t.chat.target.missing
@@ -153,6 +155,7 @@ export function ThreadScreen({
                 isNew={false}
                 found={index === found}
                 onFound={placing.measured}
+                mark={placing.mark}
                 offline={offline}
                 on={rows}
             />
@@ -284,6 +287,7 @@ export function ThreadScreen({
                                         }
                                         isNew={false}
                                         found={messageId === rootId}
+                                        mark={placing.mark}
                                         offline={offline}
                                         on={rows}
                                     />

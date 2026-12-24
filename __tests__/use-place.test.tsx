@@ -1,9 +1,16 @@
 import { act, renderHook } from "@testing-library/react-native";
-import type { FlatList, LayoutChangeEvent, NativeScrollEvent } from "react-native";
+import type { FlatList, HostInstance, LayoutChangeEvent, NativeScrollEvent } from "react-native";
 
 import { placeFor, usePlace } from "@/features/chat/use-place";
+import { readFrom } from "@/platform/screen-reader";
 
-beforeEach(() => jest.useFakeTimers());
+jest.mock("@/platform/screen-reader", () => ({ readFrom: jest.fn(() => () => {}) }));
+const read = jest.mocked(readFrom);
+
+beforeEach(() => {
+    jest.useFakeTimers();
+    read.mockClear();
+});
 afterEach(() => jest.useRealTimers());
 
 const SCREEN = 800;
@@ -63,4 +70,32 @@ test("one of the last rows: no empty half of a screen below it", async () => {
     const { placed, moves } = await setup(20, 19, 20);
     expect(placed).toBe(true);
     expect(moves.at(-1)).toBe("end");
+});
+
+test("the reader is taken to the row once, and again only for a new list", async () => {
+    const list = { scrollToIndex: jest.fn(), scrollToOffset: jest.fn(), scrollToEnd: jest.fn() };
+    const ref = { current: list as unknown as FlatList<unknown> };
+    const view = await renderHook(
+        ({ index, gone }: { index: number | null; gone: boolean }) =>
+            usePlace(ref, index, true, gone),
+        { initialProps: { index: 3, gone: false } as { index: number | null; gone: boolean } }
+    );
+    const row = {} as HostInstance;
+    view.result.current.mark.current = row;
+    await act(() => jest.advanceTimersByTime(3_000));
+    expect(view.result.current.placed).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]![0]()).toBe(row);
+    // The message moves in the list, or is deleted: whoever reads stays where they are.
+    for (const index of [9, null, 9]) await view.rerender({ index, gone: false });
+    await act(() => jest.advanceTimersByTime(3_000));
+    expect(read).toHaveBeenCalledTimes(1);
+    const before = list.scrollToIndex.mock.calls.length;
+    await view.rerender({ index: null, gone: true });
+    expect(view.result.current.placed).toBe(false);
+    await view.rerender({ index: 2, gone: false });
+    await act(() => jest.advanceTimersByTime(3_000));
+    expect(list.scrollToIndex.mock.calls.length).toBeGreaterThan(before);
+    expect(view.result.current.placed).toBe(true);
+    expect(read).toHaveBeenCalledTimes(2);
 });

@@ -139,6 +139,8 @@ export const en = {
         first: "These are the first {count}. Add a word to find less.",
         offline: "Offline. Only this iPhone was searched.",
         failed: "Genos didn’t answer. Only this iPhone was searched.",
+        short: "Genos couldn’t search everything. Some messages may be missing.",
+        broken: "This iPhone couldn’t be searched.",
         partly: "Genos is still preparing the search. Some messages may be missing.",
         older: "Search older messages",
         back: "Searched back to: {day}",

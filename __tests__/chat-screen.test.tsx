@@ -1059,6 +1059,21 @@ describe("search and one message", () => {
         expect(text(119)).toBeOnTheScreen();
     });
 
+    test("a changed text is still there after a search", async () => {
+        await setup([message(1, own)]);
+        await show();
+        await openMenu("Text 1");
+        await pick("Edit");
+        await fireEvent.changeText(screen.getByLabelText("Edit message"), "Text one");
+        const search = screen.getByLabelText("Search this chat");
+        await fireEvent(search, "focus");
+        await fireEvent.changeText(search, "text");
+        expect(screen.queryByLabelText("Edit message")).toBeNull();
+        await fireEvent.changeText(search, "");
+        await fireEvent(search, "blur");
+        expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
+    });
+
     test("opened at a message: it is marked and said, and one button leads to the end", async () => {
         await setup(many);
         const ready = jest.fn();

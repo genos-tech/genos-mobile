@@ -223,7 +223,8 @@ export function createThread(options: ThreadOptions) {
         });
         counted = true;
         await fill();
-        publish({ complete: true });
+        // Without an answer it is not known what else there is.
+        publish({ complete: done && state.older !== "failed" });
     }
 
     return {

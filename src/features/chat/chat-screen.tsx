@@ -93,8 +93,10 @@ export function ChatScreen({
             target === "here" ? items.findIndex((item) => !isUnsent(item) && item.id === at) : -1,
         [target, items, at]
     );
-    const place = usePlace(list, found < 0 ? null : found, true);
+    const place = usePlace(list, found < 0 ? null : found, true, target !== "here");
     const { placed, scrolled, drawn } = place;
+    /** On its way to the message, which can also be deleted while it is there. */
+    const moving = found >= 0 && !placed;
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
         offset.current = e.contentOffset.y;
         scrolled(e);
@@ -102,7 +104,7 @@ export function ChatScreen({
     /** Not at the message yet, or not down to the newest ones: nothing else may move the list. */
     const inside = useRef(at !== undefined);
     const [follows, setFollows] = useState(at === undefined);
-    const atEnd = newer === "end" && (target !== "here" || placed) && target !== "looking";
+    const atEnd = newer === "end" && !moving && target !== "looking";
     useEffect(() => {
         // One drawing later than the last page: it must not pull the list down with it.
         const timer = setTimeout(() => {
@@ -128,7 +130,7 @@ export function ChatScreen({
 
     /** The message it was opened at is not on the screen yet. */
     const away = target === "looking" || target === "far" || target === "failed";
-    const ready = status === "ready" && !away && (target !== "here" || placed);
+    const ready = status === "ready" && !away && !moving;
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
@@ -172,6 +174,7 @@ export function ChatScreen({
                 isNew={!isUnsent(item) && item.id === newFrom}
                 found={index === found}
                 onFound={place.measured}
+                mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
                 thread={thread}
@@ -256,9 +259,10 @@ export function ChatScreen({
                 onFieldGrew={onFieldGrew}
                 notice={missing}
                 hidden={search.typed !== ""}
+                // The keyboard belongs to the search. What is being written or changed stays.
+                fieldHidden={searching || search.typed !== ""}
                 field={
-                    // The keyboard belongs to the search.
-                    data && !searching && !search.typed ? (
+                    data ? (
                         <MessageField
                             data={data}
                             channelId={id}
@@ -280,11 +284,11 @@ export function ChatScreen({
                                 key={at ?? "newest"}
                                 ref={list}
                                 // Not at the wrong place first.
-                                style={{ opacity: target === "here" && !placed ? 0 : 1 }}
+                                style={{ opacity: moving ? 0 : 1 }}
                                 onScrollToIndexFailed={place.failed}
                                 onContentSizeChange={(_, height) => drawn(height)}
                                 onStartReached={
-                                    placed && newer === "more"
+                                    !moving && newer === "more"
                                         ? () => void room?.loadNewer()
                                         : undefined
                                 }

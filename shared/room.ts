@@ -148,6 +148,15 @@ export function createRoom(options: RoomOptions) {
     const same = (a: Message | undefined, b: Message) =>
         a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
+    /** Messages that did not change stay the same objects, so their rows are not drawn again. */
+    function kept(messages: Message[]): Message[] {
+        const before = new Map(state.messages.map((message) => [message.id, message]));
+        return messages.map((message) => {
+            const old = before.get(message.id);
+            return old && same(old, message) ? old : message;
+        });
+    }
+
     /** The summaries with these messages read again. The others, and equal ones, stay the same. */
     async function threadsWith(messages: Message[], roots: Iterable<string> = []) {
         const answered = messages.filter((m) => Number(m.replyCount) > 0).map((m) => m.id);
@@ -179,13 +188,9 @@ export function createRoom(options: RoomOptions) {
             store.page(channelId, null, Math.max(PAGE, state.messages.length)),
             store.cursor(channelId, "main"),
         ]);
-        const before = new Map(state.messages.map((message) => [message.id, message]));
         publish({
             threads: await threadsWith(messages),
-            messages: messages.map((message) => {
-                const old = before.get(message.id);
-                return old && same(old, message) ? old : message;
-            }),
+            messages: kept(messages),
             older: "more",
             ...(known !== null && { status: "ready" as const }),
         });
@@ -193,15 +198,19 @@ export function createRoom(options: RoomOptions) {
 
     /** The part of the chat with the message it was opened at. False when that is not here. */
     async function readAround(): Promise<boolean> {
-        const messages = await store.around(channelId, at!, AFTER_FOUND, PAGE);
+        // As much on both sides as is there already: someone may be reading at its end.
+        const place = state.messages.findIndex((message) => message.id === at);
+        const newer = Math.max(AFTER_FOUND, place);
+        const older = Math.max(PAGE, state.messages.length - 1 - place);
+        const messages = await store.around(channelId, at!, newer, older);
         if (!messages) return false;
         const after = messages.findIndex((message) => message.id === at);
         publish({
-            messages,
+            messages: kept(messages),
             threads: await threadsWith(messages),
             status: "ready",
             older: "more",
-            newer: after < AFTER_FOUND ? "end" : "more",
+            newer: after < newer ? "end" : "more",
             target: "here",
         });
         return true;
@@ -388,17 +397,24 @@ export function createRoom(options: RoomOptions) {
         },
 
         async loadNewer() {
-            const newest = state.messages[0];
-            if (state.newer !== "more" || state.target !== "here" || !newest) return;
+            if (state.newer !== "more" || state.target !== "here") return;
             publish({ newer: "loading" });
             await next(async () => {
-                const page = await store.newer(channelId, newest, PAGE);
-                const threads = await threadsWith(page);
-                publish({
-                    messages: [...page, ...state.messages],
-                    newer: page.length < PAGE ? "end" : "more",
-                    threads,
-                });
+                // The list may have been read again since, by what was waiting before this.
+                const newest = state.messages[0];
+                if (state.newer !== "loading" || state.target !== "here" || !newest) return;
+                try {
+                    const page = await store.newer(channelId, newest, PAGE);
+                    const threads = await threadsWith(page);
+                    publish({
+                        messages: [...page, ...state.messages],
+                        newer: page.length < PAGE ? "end" : "more",
+                        threads,
+                    });
+                } catch (error) {
+                    onError(error);
+                    publish({ newer: "more" });
+                }
             });
         },
 

@@ -1,5 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import type { FlatList, LayoutChangeEvent, NativeScrollEvent } from "react-native";
+import type { FlatList, HostInstance, LayoutChangeEvent, NativeScrollEvent } from "react-native";
+
+import { readFrom } from "@/platform/screen-reader";
 
 /** The list has to draw and measure the rows before it can go to one. */
 const AGAIN_MS = 50;
@@ -15,23 +17,35 @@ export function placeFor(row: number, screen: number, inverted: boolean): number
     return inverted ? 1 - start : start;
 }
 
+const NOTHING = { row: 0, screen: 0, all: 0, offset: 0 };
+
 /**
- * Brings one row of a list to the middle of the screen, once. `index` is null as long as there is
- * no such row. The list tells it `failed` (as `onScrollToIndexFailed`), `scrolled` and `drawn` (the
- * height of all it holds); the row tells its height, `measured`.
+ * Brings one row of a list to the middle of the screen, once, and the screen reader to it. `index`
+ * is null as long as there is no such row. The list tells it `failed` (as `onScrollToIndexFailed`),
+ * `scrolled` and `drawn` (the height of all it holds); the row tells its height, `measured`, and
+ * `mark` is a part of it. `gone`: the list itself went away, and the next one starts anew.
  */
 export function usePlace<T>(
     list: RefObject<FlatList<T> | null>,
     index: number | null,
-    inverted = false
+    inverted = false,
+    gone = false
 ) {
     const [placed, setPlaced] = useState(false);
     const missed = useRef(false);
-    const size = useRef({ row: 0, screen: 0, all: 0, offset: 0 });
+    const size = useRef(NOTHING);
+    const mark = useRef<HostInstance>(null);
     const row = useRef(index);
     useEffect(() => {
         row.current = index;
     }, [index]);
+
+    if (gone && placed) setPlaced(false);
+    useEffect(() => {
+        if (gone) size.current = NOTHING;
+    }, [gone]);
+    // Once, and not whenever its row is drawn again: by then something else is being read.
+    useEffect(() => (placed ? readFrom(() => mark.current) : undefined), [placed]);
 
     const wanted = index !== null && !placed;
     useEffect(() => {
@@ -76,14 +90,14 @@ export function usePlace<T>(
         [list]
     );
     const scrolled = useCallback((e: NativeScrollEvent) => {
-        size.current.offset = e.contentOffset.y;
-        size.current.screen = e.layoutMeasurement.height;
+        const [offset, screen] = [e.contentOffset.y, e.layoutMeasurement.height];
+        size.current = { ...size.current, offset, screen };
     }, []);
     const drawn = useCallback((height: number) => {
-        size.current.all = height;
+        size.current = { ...size.current, all: height };
     }, []);
     const measured = useCallback((e: LayoutChangeEvent) => {
-        size.current.row = e.nativeEvent.layout.height;
+        size.current = { ...size.current, row: e.nativeEvent.layout.height };
     }, []);
-    return { placed, failed, scrolled, drawn, measured };
+    return { placed, mark, failed, scrolled, drawn, measured };
 }

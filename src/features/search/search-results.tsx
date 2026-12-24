@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -50,7 +50,7 @@ export function SearchResults({
 }) {
     const t = useMessages();
     const [all, setAll] = useState("");
-    const { hits, read, server, older, back } = state;
+    const { hits, read, broken, server, older, back } = state;
 
     const named = useMemo(
         () => (renderChat ? findChats(chats, typed, userId, t.chats.row) : []),
@@ -74,11 +74,23 @@ export function SearchResults({
     const current = state.query === typed;
     const settled = current && read && server !== "asking";
     const count = named.length + hits.length;
-    const none = format(t.search.none, { query: typed });
+    const none = broken ? t.search.broken : format(t.search.none, { query: typed });
+    const searchedTo =
+        older === "end" || back === null
+            ? ""
+            : format(t.search.back, { day: times.day(back, now) });
+    // With how far back it went: older messages may have been searched and none of them fit.
+    const outcome = [count ? format(t.search.found, { count }) : none, searchedTo]
+        .filter(Boolean)
+        .join(". ");
+    const said = useRef("");
     useEffect(() => {
-        if (settled) announce(count ? format(t.search.found, { count }) : none);
-        // Older messages that were added are said by the count as well.
-    }, [settled, count, none, t]);
+        if (!settled) said.current = "";
+        else if (older !== "loading" && said.current !== outcome) {
+            said.current = outcome;
+            announce(outcome);
+        }
+    }, [settled, older, outcome]);
 
     const renderItem = ({ item }: { item: Row }) => {
         if ("heading" in item) {
@@ -123,13 +135,18 @@ export function SearchResults({
     const onlyHere = offline || server === "offline";
     const state_ = !current
         ? null
-        : onlyHere
-          ? { icon: "wifi.slash" as const, text: t.search.offline }
-          : server === "failed"
-            ? { icon: "exclamationmark.circle" as const, text: t.search.failed }
-            : server === "partly"
-              ? { icon: "clock" as const, text: t.search.partly }
-              : null;
+        : broken
+          ? { icon: "exclamationmark.circle" as const, text: t.search.broken }
+          : onlyHere
+            ? { icon: "wifi.slash" as const, text: t.search.offline }
+            : server === "failed"
+              ? { icon: "exclamationmark.circle" as const, text: t.search.failed }
+              : server === "short"
+                ? { icon: "exclamationmark.circle" as const, text: t.search.short }
+                : server === "partly"
+                  ? { icon: "clock" as const, text: t.search.partly }
+                  : null;
+    const again = broken || (!onlyHere && (server === "failed" || server === "short"));
     return (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
             <FlatList
@@ -155,7 +172,7 @@ export function SearchResults({
                             }}
                         >
                             <Pill {...state_} />
-                            {server === "failed" && !onlyHere ? (
+                            {again ? (
                                 <Button
                                     variant="link"
                                     // In line with the edge of the rows.
@@ -168,7 +185,11 @@ export function SearchResults({
                     ) : undefined
                 }
                 ListEmptyComponent={
-                    settled ? <Message icon="magnifyingglass" title={none} /> : <ListSkeleton />
+                    !settled ? (
+                        <ListSkeleton />
+                    ) : broken ? undefined : (
+                        <Message icon="magnifyingglass" title={none} />
+                    )
                 }
                 ListFooterComponent={
                     <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}>
@@ -181,11 +202,9 @@ export function SearchResults({
                             </ThemedText>
                         ) : settled && older !== "end" ? (
                             <>
-                                {back === null ? null : (
-                                    <ThemedText variant="footnote">
-                                        {format(t.search.back, { day: times.day(back, now) })}
-                                    </ThemedText>
-                                )}
+                                {searchedTo ? (
+                                    <ThemedText variant="footnote">{searchedTo}</ThemedText>
+                                ) : null}
                                 {older === "failed" ? (
                                     <ThemedText variant="footnote">
                                         {t.chat.olderFailed}
