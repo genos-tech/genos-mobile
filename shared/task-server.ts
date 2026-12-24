@@ -1,0 +1,445 @@
+/** What the task screens ask of the server, as small rows of our own. */
+import { type Api, ApiError } from "./api";
+import type { MediaKind } from "./body";
+import { type Project, myProjects } from "./projects";
+
+/** In the order of the web app. */
+export const STATUSES = [
+    "Open",
+    "WIP",
+    "Blocked",
+    "Pending",
+    "Closed",
+    "Rejected",
+    "Deleted",
+] as const;
+export type Status = (typeof STATUSES)[number];
+/** Work that is not finished. */
+export const ACTIVE: readonly Status[] = ["Open", "WIP", "Blocked", "Pending"];
+
+export interface TaskRow {
+    id: string;
+    /** "KSK-214" */
+    displayId: string;
+    title: string;
+    status: Status;
+    /** The project's own name for that status. */
+    customStatus: number | null;
+    priority: string | null;
+    assignee: { userId: string; name: string } | null;
+    /** "2026-03-04" */
+    due: string | null;
+    parentId: string | null;
+    projectId: number | null;
+    /** "" where it is not known. */
+    projectName: string;
+    isMilestone: boolean;
+    milestoneId: number | null;
+}
+
+/** One status as a project calls it. */
+export interface CustomStatus {
+    id: number;
+    name: string;
+    /** The status it stands for. */
+    status: Status;
+    /** What a task without a name of its own is called. */
+    isDefault: boolean;
+}
+
+/** Another task or a milestone that a task names. */
+export interface TaskRef {
+    id: string;
+    displayId: string;
+    title: string;
+}
+
+export interface TaskComment {
+    id: number;
+    by: { userId: string; name: string };
+    body: unknown[];
+    at: number;
+}
+
+export interface TaskPage {
+    task: TaskRow & {
+        /** The names of everyone who works on it, for a milestone. */
+        assignees: string[];
+        body: unknown[];
+        milestone: TaskRef | null;
+        parent: TaskRef | null;
+        blockedBy: TaskRef[];
+        links: { title: string; url: string }[];
+        files: { name: string; url: string; kind: MediaKind }[];
+    };
+    children: TaskRow[];
+    /** How many of the tasks under it are finished, of how many. */
+    done: { closed: number; total: number };
+    comments: TaskComment[];
+    /** The project's own names. */
+    statuses: CustomStatus[];
+}
+
+export interface ProjectPage {
+    /** "" for a project that this person is not in. */
+    name: string;
+    rows: TaskRow[];
+    statuses: CustomStatus[];
+    /** The next answer brings only what changed after this. */
+    since: string;
+}
+
+export interface Found {
+    rows: TaskRow[];
+    more: boolean;
+}
+
+type Raw = Record<string, unknown>;
+const isRow = (value: unknown): value is Raw => value !== null && typeof value === "object";
+const rowsOf = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(isRow) : []);
+const listOf = (value: unknown, what: string): Raw[] => {
+    if (!Array.isArray(value)) throw new Error(`not a list of ${what}`);
+    return rowsOf(value);
+};
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const idOf = (value: unknown): string | null =>
+    typeof value === "number" || (typeof value === "string" && value) ? String(value) : null;
+const numberOf = (value: unknown): number | null => (typeof value === "number" ? value : null);
+
+/** Some routes answer with the name alone, others wrap it: `{ status: "WIP", color: … }`. */
+const named = (value: unknown, field: string): string => text(isRow(value) ? value[field] : value);
+
+export const statusOf = (value: unknown): Status => {
+    const name = named(value, "status").toLowerCase();
+    return STATUSES.find((status) => status.toLowerCase() === name) ?? "Open";
+};
+
+function personOf(row: Raw): TaskRow["assignee"] {
+    const { assignee } = row;
+    const userId = isRow(assignee) ? assignee.userId : row.assigneeId;
+    const name = isRow(assignee) ? assignee.userName : row.assigneeName;
+    return typeof userId === "string" && userId ? { userId, name: text(name) } : null;
+}
+
+function toRow(row: Raw): TaskRow | null {
+    const id = idOf(row.id ?? row.taskId);
+    if (!id) return null;
+    const { project } = row;
+    return {
+        id,
+        displayId: text(row.displayId),
+        title: text(row.title),
+        status: statusOf(row.status),
+        customStatus: numberOf(row.customStatusId),
+        priority: named(row.priority, "priority") || null,
+        assignee: personOf(row),
+        due: /^\d{4}-\d{2}-\d{2}/.exec(text(row.dueDate))?.[0] ?? null,
+        parentId: idOf(row.parentTaskId),
+        projectId: numberOf(isRow(project) ? project.projectId : row.projectId),
+        projectName: text(isRow(project) ? project.projectName : row.projectName),
+        isMilestone: row.isMilestone === true,
+        milestoneId: numberOf(row.milestoneId),
+    };
+}
+
+const toRows = (rows: Raw[]): TaskRow[] => rows.flatMap((row) => toRow(row) ?? []);
+
+function toRef(value: unknown): TaskRef | null {
+    if (!isRow(value)) return null;
+    const id = idOf(value.taskId);
+    return id ? { id, displayId: text(value.displayId), title: text(value.title) } : null;
+}
+
+/** Python writes "2026-03-04 09:00:00.123456+00:00", which not every JavaScript engine reads. */
+const timeOf = (value: unknown): number =>
+    Date.parse(
+        text(value)
+            .replace(" ", "T")
+            .replace(/(\.\d{3})\d+/, "$1")
+    ) || 0;
+
+function kindOf(file: Raw): MediaKind {
+    const type = text(file.type).toLowerCase();
+    const kind = (["image", "video", "audio"] as const).find((one) => type.startsWith(one));
+    return type === "image/gif" ? "gif" : (kind ?? "file");
+}
+
+const isActive = (row: TaskRow) => ACTIVE.includes(row.status);
+
+/** The rows that are not finished, with everything above them: a closed parent closes them. */
+function wanted(rows: TaskRow[]): TaskRow[] {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const keep = new Set<string>();
+    for (const row of rows) {
+        if (!isActive(row) && !row.isMilestone) continue;
+        for (let one: TaskRow | undefined = row; one && !keep.has(one.id); ) {
+            keep.add(one.id);
+            one = one.parentId ? byId.get(one.parentId) : undefined;
+        }
+    }
+    return rows.filter((row) => keep.has(row.id));
+}
+
+export function createTaskServer(api: Api, teamId: string, userId: string) {
+    let known: Promise<Project[]> | null = null;
+
+    const projects = () => {
+        const asked = myProjects(api, teamId, userId);
+        known = asked;
+        // One that failed is asked again next time.
+        asked.catch(() => {
+            if (known === asked) known = null;
+        });
+        return asked;
+    };
+
+    /** Undefined for a project that this person is not in. */
+    async function projectOf(id: number): Promise<Project | undefined> {
+        const find = (list: Project[]) => list.find((project) => project.id === id);
+        const before = known && find(await known);
+        // It may be newer than the list.
+        return before ?? find(await projects());
+    }
+
+    /** The team a project belongs to. The server finds a shared one only by its own team. */
+    const teamOf = async (projectId: number): Promise<string> =>
+        (await projectOf(projectId))?.teamId ?? teamId;
+
+    async function statuses(projectId: number): Promise<CustomStatus[]> {
+        const answer = await api
+            .get<{ statuses?: unknown } | null>(`/api/v2/projects/${projectId}/statuses/`)
+            .catch((error: unknown) => {
+                // Not for someone who only has the task. Then it goes by the usual name.
+                if (error instanceof ApiError && error.fromApi) return null;
+                throw error;
+            });
+        return rowsOf(answer?.statuses)
+            .filter((row) => typeof row.statusId === "number" && text(row.name))
+            .map((row) => ({
+                id: row.statusId as number,
+                name: text(row.name),
+                status: statusOf(row.category),
+                isDefault: row.isDefault === true && row.isArchived !== true,
+            }));
+    }
+
+    async function projectRows(projectId: number, since?: string) {
+        const answer = await api.get<{
+            server_time?: unknown;
+            force_full_reload?: unknown;
+            data?: { tasks?: unknown; totalCount?: unknown; idSum?: unknown };
+        } | null>("/api/v2/task/getProjectTasks/", {
+            team_id: await teamOf(projectId),
+            project_id: String(projectId),
+            statuses: ACTIVE.join(","),
+            since,
+        });
+        return {
+            raw: listOf(answer?.data?.tasks, "tasks"),
+            since: text(answer?.server_time),
+            whole: !since || answer?.force_full_reload === true,
+            count: answer?.data?.totalCount,
+            sum: answer?.data?.idSum,
+        };
+    }
+
+    async function allRows(projectId: number, before?: ProjectPage) {
+        if (before?.since) {
+            const change = await projectRows(projectId, before.since);
+            if (change.whole) return { rows: wanted(toRows(change.raw)), since: change.since };
+            const rows = new Map(before.rows.map((row) => [row.id, row]));
+            for (const raw of change.raw) {
+                const row = toRow(raw);
+                if (!row) continue;
+                if (raw.isDeleted === true) rows.delete(row.id);
+                else rows.set(row.id, row);
+            }
+            // The server says what should be here now. If it is not, everything comes again.
+            const active = [...rows.values()].filter(isActive);
+            const sum = active.reduce((total, row) => total + Number(row.id), 0);
+            if (active.length === change.count && sum === change.sum) {
+                return { rows: wanted([...rows.values()]), since: change.since };
+            }
+        }
+        const { raw, since } = await projectRows(projectId);
+        return { rows: wanted(toRows(raw)), since };
+    }
+
+    /** What is under it. Nothing for someone who has the task but is not in its project. */
+    async function childrenOf(task: TaskRow, projectId: number): Promise<TaskRow[]> {
+        const notHere = (error: unknown): TaskRow[] => {
+            if (error instanceof ApiError && error.fromApi) return [];
+            throw error;
+        };
+        const under = api
+            .get<unknown>("/api/v2/task/childTasks/", {
+                team_id: await teamOf(projectId),
+                project_id: String(projectId),
+                current_task_id: task.id,
+            })
+            .then((answer) => toRows(listOf(answer, "sub-tasks")), notHere);
+        if (!task.isMilestone) return under;
+        // The tasks of a milestone do not all hang under its row.
+        const inIt = allRows(projectId).then(
+            ({ rows }) =>
+                rows.filter(
+                    (row) =>
+                        !row.isMilestone &&
+                        row.milestoneId === task.milestoneId &&
+                        (row.parentId === null || row.parentId === task.id)
+                ),
+            notHere
+        );
+        const [direct, others] = await Promise.all([under, inIt]);
+        const ids = new Set(direct.map((row) => row.id));
+        return [...direct, ...others.filter((row) => !ids.has(row.id))];
+    }
+
+    async function comments(id: string): Promise<TaskComment[]> {
+        const answer = await api.get<unknown>("/api/v2/task/comment/", { task_id: id });
+        return listOf(answer, "comments").flatMap((row) =>
+            typeof row.commentId === "number"
+                ? {
+                      id: row.commentId,
+                      by: { userId: text(row.senderId), name: text(row.senderName) },
+                      body: Array.isArray(row.commentBody) ? row.commentBody : [],
+                      at: timeOf(row.tsSent),
+                  }
+                : []
+        );
+    }
+
+    return {
+        projects,
+        comments,
+
+        /** The person's own unfinished tasks, of all their projects. */
+        async mine(): Promise<TaskRow[]> {
+            const [answer, names] = await Promise.all([
+                api.get<unknown>("/api/v2/task/getMyAssignedTasks/", {
+                    team_id: teamId,
+                    statuses: ACTIVE.join(","),
+                }),
+                projects(),
+            ]);
+            const name = new Map(names.map((project) => [project.id, project.name]));
+            // An older server does not know `statuses` and answers with all of them.
+            return toRows(listOf(answer, "tasks"))
+                .filter(isActive)
+                .map((row) => ({ ...row, projectName: name.get(row.projectId ?? -1) ?? "" }));
+        },
+
+        async project(id: number, before?: ProjectPage): Promise<ProjectPage> {
+            const [list, names, project] = await Promise.all([
+                allRows(id, before),
+                statuses(id),
+                projectOf(id),
+            ]);
+            return { ...list, statuses: names, name: project?.name ?? "" };
+        },
+
+        /** One task or milestone, found by its id alone: a link has nothing else. */
+        async task(id: string): Promise<TaskPage> {
+            const [{ cards }, talk] = await Promise.all([
+                api.get<{ cards?: unknown }>("/api/v3/tasks/cards/", { ids: id }),
+                comments(id),
+            ]);
+            const card = rowsOf(cards)[0];
+            if (!card) throw new ApiError("not-found", 404, true);
+            const place = isRow(card.project) ? card.project : null;
+            const projectId = numberOf(place?.projectId);
+            const [whole] =
+                projectId === null
+                    ? []
+                    : listOf(
+                          await api.get<unknown>("/api/v2/task/getTask/", {
+                              team_id: await teamOf(projectId),
+                              project_id: String(projectId),
+                              task_id: id,
+                              attachments: "meta",
+                          }),
+                          "tasks"
+                      );
+            // The card leads: a milestone's own values are only there.
+            const row = toRow({
+                ...whole,
+                ...card,
+                id,
+                isMilestone: card.kind === "milestone",
+                parentTaskId: whole?.parentTaskId,
+                milestoneId: whole?.milestoneId ?? card.milestoneId,
+            })!;
+            const [children, names] =
+                projectId === null
+                    ? [[], []]
+                    : await Promise.all([childrenOf(row, projectId), statuses(projectId)]);
+            const progress = isRow(card.progress) ? card.progress : null;
+            return {
+                task: {
+                    ...row,
+                    assignees: rowsOf(card.assignees).map((one) => text(one.userName)),
+                    // Without its project only the start of it is known.
+                    body: Array.isArray(whole?.body)
+                        ? whole.body
+                        : [{ type: "paragraph", content: text(card.excerpt) }],
+                    milestone: toRef(card.milestone),
+                    parent: toRef(card.parent),
+                    blockedBy: rowsOf(card.blockedBy).flatMap((one) => toRef(one) ?? []),
+                    links: rowsOf(whole?.links).flatMap(({ url, title }) =>
+                        text(url) ? { url: text(url), title: text(title) } : []
+                    ),
+                    files: rowsOf(whole?.attachments).flatMap((file) =>
+                        text(file.file_url)
+                            ? {
+                                  url: text(file.file_url),
+                                  name: text(file.name),
+                                  kind: kindOf(file),
+                              }
+                            : []
+                    ),
+                },
+                children: children.filter((child) => child.status !== "Deleted"),
+                done: {
+                    closed:
+                        numberOf(progress?.closed) ??
+                        children.filter((child) => child.status === "Closed").length,
+                    total:
+                        numberOf(progress?.total) ??
+                        children.filter((child) => child.status !== "Deleted").length,
+                },
+                comments: talk,
+                statuses: names,
+            };
+        },
+
+        /** Any task by its title or id, also a finished one, in one project or all of them. */
+        async search(
+            query: string,
+            { projectId, statuses: only, offset = 0 }: SearchOptions = {}
+        ): Promise<Found> {
+            const answer = await api.get<{ results?: unknown; hasMore?: unknown } | null>(
+                "/api/v2/search/tasks/",
+                {
+                    team_id: teamId,
+                    q: query,
+                    project_id: projectId === undefined ? undefined : String(projectId),
+                    statuses: only?.join(","),
+                    limit: "50",
+                    offset: String(offset),
+                }
+            );
+            return {
+                rows: toRows(listOf(answer?.results, "tasks")),
+                more: answer?.hasMore === true,
+            };
+        },
+    };
+}
+
+export interface SearchOptions {
+    projectId?: number;
+    statuses?: readonly Status[];
+    offset?: number;
+}
+
+export type TaskServer = ReturnType<typeof createTaskServer>;

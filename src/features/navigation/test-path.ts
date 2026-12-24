@@ -16,6 +16,9 @@ const SCREENS = [
     "/chat/test-chat-2",
     "/inbox",
     "/new-chat",
+    "/project/1",
+    "/task/test-task-214",
+    "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",

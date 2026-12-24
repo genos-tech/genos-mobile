@@ -9,7 +9,7 @@ import { noonOf } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
-import { colors, MIN_TOUCH, spacing, type, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import type { Request, Verdict } from "@shared/inbox";
 import {
@@ -24,7 +24,6 @@ import {
 } from "@shared/inbox-row";
 import { canAnswer, type Item, ItemType, type Question } from "@shared/inbox-server";
 
-import { CORNER } from "./activity-card";
 import { Tile } from "./picture";
 import { SentenceText } from "./sentence-text";
 
@@ -225,7 +224,7 @@ function Card({
                 marginBottom: 10,
                 marginHorizontal: spacing.md,
                 padding: 14,
-                borderRadius: CORNER,
+                borderRadius: radius.rows,
                 borderCurve: "continuous",
                 backgroundColor: colors.surface,
             }}
