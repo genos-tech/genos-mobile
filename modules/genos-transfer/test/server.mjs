@@ -13,8 +13,10 @@ const other = createServer((_, answer) => {
         request.on("data", (chunk) => chunks.push(chunk));
         request.on("end", () => {
             if (request.url === "/report") {
-                answer.end(JSON.stringify(seen));
-                return process.nextTick(() => process.exit(0));
+                // Not before all of it has arrived there.
+                return answer.end(JSON.stringify(seen), () =>
+                    setTimeout(() => process.exit(0), 500)
+                );
             }
             const { authorization, cookie } = request.headers;
             seen.own.push({ url: request.url, authorization, cookie });
