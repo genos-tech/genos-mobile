@@ -1,8 +1,9 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { ROW_START } from "@/components/rows";
 import { useMessages } from "@/i18n";
 import { dateOf } from "@/i18n/time";
 import { colors, spacing } from "@/theme";
@@ -48,6 +49,17 @@ export function DueCalendar({
                 backgroundColor: colors.surface,
             }}
         >
+            {/* The row that follows is a part of the same card. */}
+            <View
+                style={{
+                    position: "absolute",
+                    bottom: 0,
+                    end: 0,
+                    start: ROW_START,
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: colors.separator,
+                }}
+            />
             <DateTimePicker
                 testID="due-calendar"
                 mode="date"

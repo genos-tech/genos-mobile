@@ -263,6 +263,11 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+check task-status-light light task-status "${task[@]}" -genosTestPress task-status
+check task-due-light light task-due "${task[@]}" -genosTestPress task-due
+check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
+check task-write-light light write "${task[@]}" -genosTestPress write
+check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
