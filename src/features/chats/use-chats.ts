@@ -4,6 +4,7 @@ import { type DataState, retryData, useDataState } from "@/features/data/data";
 import type { ChatList, Chats } from "@shared/chats";
 
 const never = () => () => {};
+const NOBODY: ReadonlySet<string> = new Set();
 
 const chatsOf = (state: DataState): Chats | null =>
     state.status === "ready" ? state.data.chats : null;
@@ -41,6 +42,18 @@ export const useIsOffline = (): boolean => useChatList((list) => list.offline) ?
 
 /** What was typed in a chat and not sent. */
 export const useDraft = (id: string): string => useChatList((list) => list.drafts[id]) ?? "";
+
+/** Who is online, as far as this phone has heard. Without a connection, nobody is known to be. */
+export function useOnline(): ReadonlySet<string> {
+    const state = useDataState();
+    const presence = state.status === "ready" ? state.data.presence : null;
+    const offline = useIsOffline();
+    const heard = useSyncExternalStore(
+        presence?.subscribe ?? never,
+        () => presence?.get() ?? NOBODY
+    );
+    return offline ? NOBODY : heard;
+}
 
 /** How many chats have something new, for the tab. */
 export const useUnreadChats = (): number =>

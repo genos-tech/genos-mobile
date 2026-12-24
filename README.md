@@ -159,3 +159,5 @@ Expo releases several SDKs a year. Move one SDK at a time.
    there is nothing to migrate in it.
 5. Look at the simulator screenshots, then try the app on a real iPhone.
 6. Update `scripts/audit-allow.json` for advisories that are gone.
+7. Remove the `overrides` in `package.json` that the new versions no longer need. The `glob` and
+   `minimatch` entries hold those two on patched releases.
