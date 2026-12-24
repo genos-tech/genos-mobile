@@ -22,3 +22,13 @@ export function navigationTheme(scheme: "light" | "dark") {
         },
     };
 }
+
+/**
+ * For a screen whose content must begin below the bar. The system's clear bar lies over the content
+ * and leaves the room to the scroll view, which goes wrong when the keyboard comes up with the
+ * screen, and in a list that is upside down.
+ */
+export const solidBar = {
+    headerTransparent: false,
+    scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
+} as const;
