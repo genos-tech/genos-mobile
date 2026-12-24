@@ -48,6 +48,26 @@ explain() {
     echo "--- process '${pid:-none}'; $name-threads.txt and $name-log.txt are with the screenshots"
 }
 
+# start <name> [launch arguments...]: now and then a simulator does not know yet the app it has just
+# installed. Only then it gets a moment and is asked again: any other refusal is a failure.
+start() {
+    local name="$1" said="" try
+    shift
+    for try in 1 2 3 4; do
+        said="$(xcrun simctl launch "$device" "$bundle" "$@" 2>&1)" && return 0
+        case "$said" in
+            *"is unknown to FrontBoard"*) ;;
+            *) break ;;
+        esac
+        if [ "$try" -lt 4 ]; then
+            echo "NOTE $name: the simulator does not know the app yet, asking again."
+            sleep 5
+        fi
+    done
+    echo "$said" >&2
+    return 1
+}
+
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
 shoot() {
     local name="$1" appearance="$2" screen="$3"
@@ -56,7 +76,7 @@ shoot() {
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     if ! xcrun simctl install "$device" "$app" ||
         ! xcrun simctl ui "$device" appearance "$appearance" ||
-        ! xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null; then
+        ! start "$name" -genosExpectedScreen "$screen" "$@"; then
         echo "FAIL $name: the app did not start." >&2
         return 1
     fi
