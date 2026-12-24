@@ -25,8 +25,6 @@ export async function testCapture() {
             sent.push(item);
             return String(sent.length);
         },
-        find: () => answer("none" as const),
-        has: () => answer(true),
         remind: () => answer({}),
         remove: () => answer(undefined),
         projects: () =>

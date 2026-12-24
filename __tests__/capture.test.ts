@@ -1,6 +1,6 @@
 /** Quick capture against a server that keeps what it is sent, with the real store. */
 import { migrate, createStore } from "@/features/offline/store";
-import { type Api, ApiError } from "@shared/api";
+import { type Api, ApiError, createApi } from "@shared/api";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer, titleOf } from "@shared/capture-server";
 
@@ -10,82 +10,43 @@ const START = Date.parse("2026-12-24T09:00:00Z");
 const MINUTE = 60_000;
 const me = { userId: "me", name: "Mika" };
 
-type Row = {
-    id: number;
-    title: string;
-    at: string;
-    body: Record<string, unknown>;
-    /** Only for tasks. */
-    changed?: string;
-    by?: string;
-};
-/** As Python writes it. */
-const python = (iso: string) => iso.replace("T", " ").replace("Z", "456+00:00");
+type Row = { id: number; title: string; body: Record<string, unknown> };
 type Trouble = (api: { path: string; make: () => unknown }) => unknown;
 
-/** Keeps everything it is sent, as genos-api does: it cannot tell a second try from a new one. */
+/** As genos-api does: it keeps one item for one `correlation_id`. */
 function fakeServer() {
     const rows: Record<string, Row[]> = { todo: [], task: [], note: [] };
     const calls: string[] = [];
+    /** The id each create came with, in order. */
+    const sentIds: unknown[] = [];
+    const used = new Map<unknown, { kind: string; id: number }>();
     const reminders: { path: string; body: unknown }[] = [];
     let trouble: Trouble | null = null;
     let lasting = false;
     let offline = false;
     let ids = 0;
-    const make = (kind: string, body: Record<string, unknown>) => {
-        const row = {
-            id: (ids += 1),
-            title: String(body.title),
-            at: new Date(Date.now()).toISOString(),
-            body,
-        };
+    const make = (kind: string, body: Record<string, unknown>): number => {
+        const earlier = used.get(body.correlation_id);
+        if (earlier) {
+            if (earlier.kind !== kind) throw new ApiError("rejected", 409);
+            if (rows[kind]!.some((row) => row.id === earlier.id)) return earlier.id;
+            const code = "correlation_item_unavailable";
+            throw new ApiError("rejected", 410, false, false, false, code);
+        }
+        const row = { id: (ids += 1), title: String(body.title), body };
         rows[kind]!.push(row);
-        return row;
+        used.set(body.correlation_id, { kind, id: row.id });
+        return row.id;
     };
     const down = () => {
         if (offline) throw new ApiError("offline");
     };
     const api: Api = {
-        async get<T>(path: string, query?: Record<string, string | undefined>) {
+        async get<T>(path: string) {
             calls.push(`GET ${path}`);
             down();
             const answers: Record<string, () => unknown> = {
                 "/api/v2/team/getMyTeams/": () => [],
-                "/api/v2/todo/groups/": () => ({
-                    groups: [
-                        {
-                            items: rows.todo!.map((row) => ({
-                                itemId: row.id,
-                                title: row.title,
-                                tsCreatedAt: row.at,
-                            })),
-                        },
-                    ],
-                }),
-                "/api/v2/task/getProjectTasks/": () => ({
-                    data: {
-                        tasks: rows.task!.map((row) => ({
-                            id: row.id,
-                            title: row.title,
-                            createdDate: row.at.slice(0, 10),
-                            updatedAt: python(row.changed ?? row.at),
-                        })),
-                    },
-                }),
-                "/api/v2/task/activity/": () => {
-                    const row = rows.task!.find((one) => String(one.id) === query?.task_id)!;
-                    const actor = { userId: row.by ?? "me" };
-                    return [
-                        { actionType: "status_changed", actor, tsCreatedAt: row.changed },
-                        { actionType: "created", actor, tsCreatedAt: row.at },
-                    ];
-                },
-                "/api/v2/note/personal/meta/": () =>
-                    rows.note!.map((row) => ({
-                        noteId: row.id,
-                        title: row.title,
-                        tsCreated: row.at,
-                    })),
                 "/api/v2/project/projects/": () => [
                     { projectId: 1, projectName: "Kiosk launch", isJoined: true },
                     { projectId: 2, projectName: "Not mine", isJoined: false },
@@ -103,16 +64,17 @@ function fakeServer() {
         },
         async post<T>(path: string, body: unknown) {
             calls.push(`POST ${path}`);
+            const data = body as Record<string, unknown>;
+            if (!path.endsWith("/reminder/")) sentIds.push(data.correlation_id);
             down();
             if (path.endsWith("/reminder/")) {
                 reminders.push({ path, body });
                 return {} as T;
             }
-            const data = body as Record<string, unknown>;
             const create = () => {
-                if (path === "/api/v2/task/") return { task: { task_id: make("task", data).id } };
-                if (path === "/api/v2/note/personal/") return { noteId: make("note", data).id };
-                return { itemId: make("todo", data).id };
+                if (path === "/api/v2/task/") return { task: { task_id: make("task", data) } };
+                if (path === "/api/v2/note/personal/") return { noteId: make("note", data) };
+                return { itemId: make("todo", data) };
             };
             const now = trouble;
             if (!lasting) trouble = null;
@@ -124,9 +86,14 @@ function fakeServer() {
             down();
             const kind = path.includes("note") ? "note" : "todo";
             const id = Number(query?.note_id ?? path.split("/").at(-2));
+            const make = () => {
+                if (!rows[kind]!.some((row) => row.id === id)) {
+                    throw new ApiError("not-found", 404, true);
+                }
+                rows[kind] = rows[kind]!.filter((row) => row.id !== id);
+            };
             const now = trouble;
             if (!lasting) trouble = null;
-            const make = () => (rows[kind] = rows[kind]!.filter((row) => row.id !== id));
             if (now) now({ path, make });
             else make();
         },
@@ -135,16 +102,24 @@ function fakeServer() {
         api,
         rows,
         calls,
+        sentIds,
         reminders,
         /** What happens to the next thing that is sent. */
         next: (what: Trouble) => void (trouble = what),
-        /** What happens to everything that is sent. */
+        /** What happens to everything that is sent, until `calm`. */
         always(what: Trouble) {
             trouble = what;
             lasting = true;
         },
+        calm() {
+            trouble = null;
+            lasting = false;
+        },
         offline: (value: boolean) => void (offline = value),
         made: () => Object.values(rows).flatMap((list) => list.map((row) => row.title)),
+        /** How often something was sent to be made. */
+        creates: () =>
+            calls.filter((call) => call.startsWith("POST") && !call.endsWith("/reminder/")).length,
     };
 }
 type Server = ReturnType<typeof fakeServer>;
@@ -304,16 +279,22 @@ test("without a network it is kept, not sent, and sent once when there is one", 
 });
 
 test.each(["todo", "task", "note"] as const)(
-    "%s: made, but the answer was lost: it is found and not sent again",
+    "%s: made, but the answer was lost: sent again at once, and it stays one",
     async (kind) => {
         const { server } = await setup();
         await capture.refreshProjects();
         await capture.change({ kind, text: "Once" });
         server.next(lostAnswer);
+        const before = server.calls.length;
         expect(await capture.save(open)).toBe("saved");
-        await pass(20 * MINUTE);
         expect(server.made()).toEqual(["Once"]);
         expect(capture.get().items).toEqual([]);
+        // The same request again, and nothing is looked up.
+        expect(server.calls.slice(before).map((call) => call.split(" ")[0])).toEqual([
+            "POST",
+            "POST",
+        ]);
+        expect(server.sentIds).toEqual(["c1", "c1"]);
     }
 );
 
@@ -351,15 +332,31 @@ test("the app was ended while it was being sent: still once", async () => {
     expect(capture.get().items).toEqual([]);
 });
 
-test("a request that never arrived is sent again, but not before the server must be done", async () => {
+test("a request that never arrived is sent again at once", async () => {
     const { server } = await setup();
     await capture.change({ text: "Late" });
     server.next(lostRequest);
-    expect(await capture.save(open)).toBe("kept");
-    await pass(MINUTE);
-    expect(server.made()).toEqual([]);
-    await pass(10 * MINUTE);
+    expect(await capture.save(open)).toBe("saved");
     expect(server.made()).toEqual(["Late"]);
+});
+
+test("two lost tries: it waits, is tried after longer pauses, and is one", async () => {
+    const { server } = await setup();
+    server.always(lostRequest);
+    await capture.change({ text: "Later" });
+    expect(await capture.save(open)).toBe("kept");
+    // It may be there, so it cannot just be taken back.
+    expect(capture.get().notice).toMatchObject({ kind: "kept", canUndo: false });
+    expect(server.creates()).toBe(2);
+    await pass(5_000);
+    expect(server.creates()).toBe(4);
+    await pass(5_000);
+    expect(server.creates()).toBe(4);
+    server.calm();
+    await pass(10 * MINUTE);
+    expect(server.made()).toEqual(["Later"]);
+    expect(capture.get().items).toEqual([]);
+    expect(new Set(server.sentIds)).toEqual(new Set(["c1"]));
 });
 
 test("a request the server finishes after the phone stopped waiting is not doubled", async () => {
@@ -369,28 +366,12 @@ test("a request the server finishes after the phone stopped waiting is not doubl
         setTimeout(make, 50_000);
         throw new ApiError("offline");
     });
-    expect(await capture.save(open)).toBe("kept");
+    expect(await capture.save(open)).toBe("saved");
     await pass(20 * MINUTE);
     expect(server.made()).toEqual(["Slow"]);
 });
 
-test("one of the same title from another day: the person is asked, nothing is guessed", async () => {
-    const { server } = await setup();
-    server.rows.todo!.push({ id: 90, title: "Water", at: "2026-12-20T09:00:00Z", body: {} });
-    await capture.change({ text: "Water" });
-    server.next(lostRequest);
-    expect(await capture.save(open)).toBe("kept");
-    const [item] = capture.get().items;
-    expect(item).toMatchObject({ stopped: "unsure" });
-    expect(capture.get().notice).toBeNull();
-    await pass(20 * MINUTE);
-    expect(server.made()).toEqual(["Water"]);
-    await capture.retry(item!.id);
-    expect(server.made()).toEqual(["Water", "Water"]);
-    expect(capture.get().items).toEqual([]);
-});
-
-test("the same words twice on purpose are two, also when the first answer was lost", async () => {
+test("the same words twice on purpose are two, each with its own id", async () => {
     const { server } = await setup();
     await capture.change({ text: "Water" });
     await capture.save(open);
@@ -407,52 +388,90 @@ test("the same words twice on purpose are two, also when the first answer was lo
     await capture.onConnected();
     await pass(20 * MINUTE);
     expect(server.made()).toEqual(["Water", "Water", "Water", "Water"]);
+    expect(new Set(server.sentIds)).toEqual(new Set(["c1", "c2", "c3", "c4"]));
 });
 
-test("the same title twice, and the second never arrived: the first is not taken for it", async () => {
-    const { server } = await setup();
-    await capture.change({ text: "Water" });
-    await capture.save(open);
-    await capture.change({ text: "Water" });
-    server.next(lostRequest);
-    expect(await capture.save(open)).toBe("kept");
-    await pass(20 * MINUTE);
-    expect(server.made()).toEqual(["Water", "Water"]);
-});
-
-test("the same title with other words below: neither is taken for the other", async () => {
-    const { server } = await setup();
-    server.offline(true);
-    for (const text of ["Water\nthe plants", "Water\nthe dog"]) {
-        await capture.change({ text });
-        await capture.save(open);
-    }
-    server.offline(false);
-    server.next((call) => {
-        server.next(lostAnswer);
-        return lostRequest(call);
+test("made, then deleted before the answer arrived: dropped, not made again", async () => {
+    const { server, store } = await setup();
+    await capture.change({ text: "Gone", remindAt: START + 60 * MINUTE });
+    server.next(({ make }) => {
+        make();
+        server.rows.todo = [];
+        throw new ApiError("offline");
     });
-    await capture.onConnected();
+    expect(await capture.save(open)).toBe("saved");
+    expect(capture.get()).toMatchObject({ draft: { text: "" }, items: [] });
+    expect(capture.get().notice).toMatchObject({ canUndo: false });
+    expect(await store.captured()).toEqual([]);
     await pass(20 * MINUTE);
-    const bodies = JSON.stringify(server.rows.todo!.map((row) => row.body.notes));
-    expect(server.made()).toHaveLength(2);
-    expect(bodies).toMatch(/the plants.*the dog/);
+    expect(server.made()).toEqual([]);
+    expect(server.reminders).toEqual([]);
 });
 
-test("the server had a problem: the text is in the sheet again, and nowhere else", async () => {
+test.each([
+    ["genos-api", { error: "Gone.", code: "correlation_item_unavailable" }],
+    [undefined, { message: "Gone" }],
+    [undefined, null],
+])("what a 410 says is read from its answer (%s)", async (from, body) => {
+    const api = createApi({
+        base: "https://api.example.com",
+        send: async () => ({ status: 410, json: async () => body }),
+        token: async () => "a",
+    });
+    await expect(api.post("/api/v2/task/", {})).rejects.toMatchObject({
+        kind: "rejected",
+        code: from ? "correlation_item_unavailable" : undefined,
+    });
+});
+
+test("a 410 of something in between keeps the text", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Mine" });
+    server.next(answersWith(new ApiError("rejected", 410)));
+    expect(await capture.save(open)).toBe("refused");
+    expect(capture.get().draft.text).toBe("Mine");
+});
+
+test("a lost answer, then an answer of something in between: it waits, and is one", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Once" });
+    server.next((call) => {
+        server.next(answersWith(new ApiError("forbidden", 403)));
+        return lostAnswer(call);
+    });
+    expect(await capture.save(open)).toBe("kept");
+    // Not given back to the sheet: saved again from there it would be a second one.
+    expect(capture.get()).toMatchObject({ draft: { text: "" }, notice: { canUndo: false } });
+    expect(capture.get().items).toMatchObject([{ stopped: null }]);
+    await pass(MINUTE);
+    expect(server.made()).toEqual(["Once"]);
+    expect(capture.get().items).toEqual([]);
+});
+
+test("the server had a problem twice: the text is in the sheet again, and nowhere else", async () => {
     const { server, store } = await setup();
     await capture.change({ text: "Again" });
-    server.next(answersWith(new ApiError("server", 500)));
+    server.always(answersWith(new ApiError("server", 500)));
     expect(await capture.save(open)).toBe("failed");
     expect(capture.get()).toMatchObject({ draft: { text: "Again" }, items: [], notice: null });
     expect(await store.captured()).toEqual([]);
     expect(await store.captureDraft()).toMatchObject({ text: "Again" });
+    server.calm();
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.made()).toEqual(["Again"]);
+});
+
+test("a problem that passes is not told: the second try saves it", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Again" });
+    server.next(answersWith(new ApiError("server", 503)));
     expect(await capture.save(open)).toBe("saved");
     expect(server.made()).toEqual(["Again"]);
 });
 
 test.each([
     ["refused", new ApiError("rejected", 400)],
+    ["refused", new ApiError("rejected", 409)],
     ["refused", new ApiError("forbidden", 403, true)],
     ["refused", new ApiError("not-found", 404, true)],
     ["limit", new ApiError("server", 429, false, false, true)],
@@ -506,34 +525,17 @@ test("a 403 that may come from something in between is tried again, but not for 
     expect(server.made()).toEqual([]);
 });
 
-test("a task of the same title, changed a moment ago, is not taken for the new one", async () => {
-    const { server } = await setup();
-    await capture.refreshProjects();
-    const at = "2026-12-24T07:00:00.123Z";
-    const changed = "2026-12-24T08:59:00.123Z";
-    server.rows.task!.push(
-        { id: 91, title: "Update docs", at: changed, changed, by: "ben", body: {} },
-        { id: 92, title: "Update docs", at, changed, body: {} }
-    );
-    await capture.change({ kind: "task", text: "Update docs" });
-    server.next(lostRequest);
-    expect(await capture.save(open)).toBe("kept");
-    expect(capture.get().items).toMatchObject([{ stopped: "unsure" }]);
-});
-
-test("a task whose project cannot be read any more is shown after a while", async () => {
+test("a task whose project was left after a lost try is told as refused", async () => {
     const { server } = await setup();
     await capture.refreshProjects();
     await capture.change({ kind: "task", text: "Left" });
-    const get = server.api.get;
-    server.next(lostRequest);
-    server.api.get = async (path, query) => {
-        if (path.includes("getProjectTasks")) throw new ApiError("not-found", 404);
-        return get(path, query);
-    };
-    expect(await capture.save(open)).toBe("kept");
-    await pass(60 * MINUTE);
-    expect(capture.get().items).toMatchObject([{ stopped: "unsure", text: "Left" }]);
+    server.next((call) => {
+        server.next(answersWith(new ApiError("not-found", 404, true)));
+        return lostRequest(call);
+    });
+    expect(await capture.save(open)).toBe("refused");
+    expect(capture.get()).toMatchObject({ draft: { text: "Left" }, items: [] });
+    expect(server.made()).toEqual([]);
 });
 
 test("the project that is shown stays when the server's list changes its order", async () => {
@@ -593,11 +595,14 @@ test("undo that did not work says so, and the text is not in two places", async 
     expect(server.made()).toEqual(["Stays"]);
 });
 
-test("undo whose answer was lost: gone is gone, and the text comes back", async () => {
+test.each([
+    ["answer", lostAnswer],
+    ["request", lostRequest],
+])("undo whose %s was lost: deleted again, and the text comes back", async (_, trouble) => {
     const { server } = await setup();
     await capture.change({ text: "Oops" });
     await capture.save(open);
-    server.next(lostAnswer);
+    server.next(trouble);
     expect(await capture.undo()).toBe(true);
     expect(server.made()).toEqual([]);
     expect(capture.get()).toMatchObject({ draft: { text: "Oops" }, notice: null });
