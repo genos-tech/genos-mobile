@@ -27,6 +27,22 @@ test("a build refuses a human check key that is none", () => {
     });
 });
 
+test("a build refuses a store page that is not in a store", () => {
+    const config = (page: string) => {
+        jest.isolateModules(() => {
+            process.env.EXPO_PUBLIC_STORE_PAGE = page;
+            jest.requireActual("../app.config");
+        });
+    };
+    try {
+        expect(() => config("https://apps.apple.com.example.com/app/id1")).toThrow(/store/);
+        expect(() => config("http://apps.apple.com/app/id1")).toThrow(/store/);
+        expect(() => config("https://apps.apple.com/app/genos/id123?mt=8")).not.toThrow();
+    } finally {
+        delete process.env.EXPO_PUBLIC_STORE_PAGE;
+    }
+});
+
 test("a local build uses its own identifier, never the App Store one", () => {
     expect(appConfig.ios?.bundleIdentifier).toBe("dev.genosai.app.dev");
 });
