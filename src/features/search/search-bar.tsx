@@ -24,9 +24,14 @@ export function SearchBar({
     const field = useRef<Commands>(null);
     useTestPress(test, () => {
         const words = String(Settings.get("genosTestQuery") ?? "");
+        const type = () => {
+            field.current?.setText(words);
+            onType(words);
+        };
         field.current?.focus();
-        field.current?.setText(words);
-        onType(words);
+        // A person types once the field and the keyboard are there.
+        if (Settings.get("genosTestTypeLater")) setTimeout(type, 1000);
+        else type();
     });
     return (
         <Stack.SearchBar

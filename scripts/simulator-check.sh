@@ -215,6 +215,16 @@ largest search-large-text light search "${search[@]}"
 check search-offline-light light search "${search[@]}" -genosTestOffline 1
 check search-none-light light search -genosTestSession 1 -genosTestPress search \
     -genosTestQuery giraffe
+# The same, typed a second after the field was opened, as a person does. Above it is typed at once,
+# while the bar still moves. In both the first result is below the field.
+search_later=(-genosTestTypeLater 1)
+check search-later-light light search "${search[@]}" "${search_later[@]}"
+check search-later-dark dark search "${search[@]}" "${search_later[@]}"
+check search-later-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${search_later[@]}" "${japanese[@]}"
+largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
+check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
+    -genosTestOffline 1
 check search-chat-light light search-chat "${chat[@]}" -genosTestPress search-chat \
     -genosTestQuery hours
 check search-chat-dark dark search-chat "${chat[@]}" -genosTestPress search-chat \

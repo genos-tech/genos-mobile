@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
+import { type IKeyboardState, useKeyboardState } from "react-native-keyboard-controller";
 
 import { ChatListScreen } from "@/features/chats/chat-list-screen";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
@@ -345,6 +346,22 @@ describe("search", () => {
         await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
         expect(screen.queryByText(/Only this iPhone/)).toBeNull();
         expect(results().at(-1)).toMatch(/^Old\. text/);
+    });
+
+    test("the keyboard gets its room at the end, and the start is left to the system", async () => {
+        const state = { height: 336, isVisible: true } as IKeyboardState;
+        const keyboard = jest.mocked(useKeyboardState);
+        const closed = keyboard.getMockImplementation();
+        keyboard.mockImplementation((select) => select!(state));
+        await open();
+        await type("chat");
+        const { props } = screen.getByTestId("search-results");
+        keyboard.mockImplementation(closed);
+        expect(props.contentInset).toEqual({ bottom: 336 });
+        expect(props.scrollIndicatorInsets).toEqual({ bottom: 336 });
+        expect(props.contentInsetAdjustmentBehavior).toBe("automatic");
+        // It would scroll the first results behind the field.
+        expect(props.automaticallyAdjustKeyboardInsets).toBeFalsy();
     });
 
     test("a search that is not complete says so, and can be tried again", async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
@@ -132,6 +133,11 @@ export function SearchResults({
         );
     };
 
+    // Not `automaticallyAdjustKeyboardInsets`: with each change of the keyboard it scrolls to where
+    // the list would begin without the bar over it, and the first results are behind the field.
+    const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
+    const covered = { bottom: keyboard };
+
     const onlyHere = offline || server === "offline";
     const state_ = !current
         ? null
@@ -155,7 +161,8 @@ export function SearchResults({
                 keyExtractor={keyOf}
                 renderItem={renderItem}
                 contentInsetAdjustmentBehavior="automatic"
-                automaticallyAdjustKeyboardInsets
+                contentInset={covered}
+                scrollIndicatorInsets={covered}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ flexGrow: 1 }}
