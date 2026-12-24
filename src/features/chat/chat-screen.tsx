@@ -1,7 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, View } from "react-native";
+import {
+    ActivityIndicator,
+    FlatList,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
+    View,
+} from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,6 +57,15 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const list = useRef<FlatList<Item>>(null);
     const [fieldHeight, setFieldHeight] = useState(0);
     const fieldSize = useSize(({ height }) => setFieldHeight(height));
+    const bottom = fieldHeight + spacing.sm;
+    const atEnd = useRef(true);
+    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        atEnd.current = e.contentOffset.y <= KEEP_PLACE.autoscrollToTopThreshold;
+    };
+    // The field became higher: the list keeps its place then, which would hide the newest message.
+    useEffect(() => {
+        if (atEnd.current) list.current?.scrollToOffset({ offset: 0, animated: false });
+    }, [bottom]);
 
     const { messages, unsent, status, older, newFrom } = state;
     const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
@@ -168,7 +183,6 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
             />
         </Notice>
     );
-    const bottom = fieldHeight + spacing.sm;
     return (
         <>
             {title}
@@ -210,6 +224,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             onViewableItemsChanged={onViewable}
                             viewabilityConfig={VIEWABILITY}
                             maintainVisibleContentPosition={KEEP_PLACE}
+                            onScroll={onScroll}
+                            scrollEventThrottle={100}
                             keyboardDismissMode="interactive"
                             keyboardShouldPersistTaps="handled"
                             // Upside down, so its start is at the bottom.

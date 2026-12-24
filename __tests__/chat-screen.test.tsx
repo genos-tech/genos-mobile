@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { ActionSheetIOS, Alert, AppState, Linking, View } from "react-native";
+import { ActionSheetIOS, Alert, AppState, FlatList, Linking, View } from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { useRead } from "@/features/chat/use-room";
@@ -173,6 +173,37 @@ test("the last message stands above the field, also when the field's layout even
     const lists = screen.container.queryAll((view) => view.props.scrollIndicatorInsets);
     expect(lists[0]?.props.scrollIndicatorInsets).toEqual({ top: 128 });
     expect(lists[0]?.props.contentContainerStyle).toMatchObject({ paddingTop: 128 });
+});
+
+test("a field that grows does not hide the newest message, and moves nobody who reads further up", async () => {
+    const scroll = jest.spyOn(FlatList.prototype, "scrollToOffset").mockReturnValue();
+    await setup([message(1)]);
+    await show();
+    const [list] = screen.container.queryAll((view) => view.props.scrollIndicatorInsets);
+    const [below] = screen.container.queryAll(
+        (view) => view.props.onLayout && view.props.style?.position === "absolute"
+    );
+    const grow = (height: number) =>
+        fireEvent(below!, "layout", { nativeEvent: { layout: { width: 390, height } } });
+    const read = (y: number) =>
+        fireEvent.scroll(list!, {
+            nativeEvent: {
+                contentOffset: { x: 0, y },
+                contentSize: { width: 390, height: 4_000 },
+                layoutMeasurement: { width: 390, height: 700 },
+            },
+        });
+    scroll.mockClear();
+    await grow(120);
+    expect(scroll).toHaveBeenLastCalledWith({ offset: 0, animated: false });
+    await read(900);
+    scroll.mockClear();
+    await grow(160);
+    expect(scroll).not.toHaveBeenCalled();
+    await read(0);
+    await grow(200);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    scroll.mockRestore();
 });
 
 test("sending: the text leaves the field, shows at once, and is one message in the end", async () => {

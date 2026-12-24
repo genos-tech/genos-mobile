@@ -6,6 +6,8 @@ import { TABS } from "@/features/navigation/tabs";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
+import { clearBars } from "./helpers/bars";
+
 jest.mock("@/platform/database", () => ({
     openDatabase: async () => ({
         run: async () => {},
@@ -49,6 +51,8 @@ test("a link to a chat opens it, in the tab of the chats", async () => {
     expect(screen).toHavePathname("/chat/abc-1");
     expect(screen).toHaveSegments(["(tabs)", "(chats)", "chat", "[id]"]);
     expect(await screen.findByLabelText("Message")).toBeOnTheScreen();
+    // The messages are upside down, which goes wrong under a clear bar.
+    expect(clearBars()).toMatchObject({ Chat: false });
 });
 
 test("an unknown link from outside opens the home screen", async () => {
