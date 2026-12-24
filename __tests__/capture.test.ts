@@ -461,6 +461,23 @@ test("the server had a problem twice: the text is in the sheet again, and nowher
     expect(server.made()).toEqual(["Again"]);
 });
 
+test("after a lost answer, server trouble never tells it as not saved", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Once" });
+    server.next((call) => {
+        // The server goes down right after it made it, as at a release.
+        server.always(answersWith(new ApiError("server", 503)));
+        return lostAnswer(call);
+    });
+    expect(await capture.save(open)).toBe("kept");
+    await pass(60 * MINUTE);
+    expect(capture.get().items).toMatchObject([{ stopped: null, refusals: 0 }]);
+    server.calm();
+    await pass(10 * MINUTE);
+    expect(server.made()).toEqual(["Once"]);
+    expect(capture.get().items).toEqual([]);
+});
+
 test("a problem that passes is not told: the second try saves it", async () => {
     const { server } = await setup();
     await capture.change({ text: "Again" });

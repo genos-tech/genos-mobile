@@ -291,7 +291,8 @@ export function createCapture(options: CaptureOptions) {
         }
         const tried = { ...item, triedAt: now() };
         await put(tried);
-        let gaveUp = true;
+        // Only when no answer was ever lost: after one, the server's trouble says nothing of it.
+        let gaveUp = !mayBeThere;
         // After a lost answer once more at once: most of the time the network is back by then.
         for (let tries = 0; tries < 2; tries += 1) {
             let serverId: string;
