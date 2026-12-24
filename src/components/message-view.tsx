@@ -48,13 +48,21 @@ export function Message({ icon, title, body, children }: MessageProps) {
  * A whole screen that only has something to say: empty, not found, failed. It scrolls, so very
  * large text never pushes a button out of reach.
  */
-export function MessageView({ onLayout, ...message }: MessageProps & { onLayout?: () => void }) {
+export function MessageView({
+    onLayout,
+    onSheet,
+    ...message
+}: MessageProps & {
+    onLayout?: () => void;
+    /** A sheet stands out from the screen under it, also in the dark. */
+    onSheet?: boolean;
+}) {
     const size = useSize(onLayout);
     return (
         <ScrollView
             {...size}
             contentInsetAdjustmentBehavior="automatic"
-            style={{ backgroundColor: colors.background }}
+            style={{ backgroundColor: onSheet ? colors.raised : colors.background }}
             contentContainerStyle={{ flexGrow: 1 }}
         >
             <Message {...message} />
