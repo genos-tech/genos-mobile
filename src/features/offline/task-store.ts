@@ -29,6 +29,18 @@ export function taskStore(db: Database): TaskStore {
                 );
             }),
 
+        keepTaskPagesOf: (projectIds) => {
+            const ids = JSON.stringify(projectIds);
+            return db.run(
+                `DELETE FROM task_page WHERE
+                    (key LIKE 'project:%' AND CAST(substr(key, 9) AS INTEGER)
+                        NOT IN (SELECT value FROM json_each(?)))
+                    OR (key LIKE 'task:%' AND json_extract(json, '$.task.projectId')
+                        NOT IN (SELECT value FROM json_each(?)))`,
+                [ids, ids]
+            );
+        },
+
         removeTaskPage: (key) => db.run("DELETE FROM task_page WHERE key = ?", [key]),
     };
 }

@@ -32,6 +32,10 @@ const other = createServer((_, answer) => {
                 answer.setHeader("Cache-Control", "max-age=3600");
                 return answer.end("x".repeat(300_000));
             }
+            if (request.url === "/file?w=800") {
+                answer.setHeader("X-Media-Variant", "w800");
+                return answer.end("a smaller one");
+            }
             if (request.url === "/words") {
                 // Like genos-api: with nothing about a cache.
                 answer.setHeader("Content-Type", "application/json");

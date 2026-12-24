@@ -139,6 +139,38 @@ describe("the tab", () => {
         expect(screen.queryByText("Old paper")).toBeNull();
     });
 
+    test("back online, the same search is asked again", async () => {
+        const server = full();
+        const { tasks } = await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        server.up = false;
+        await act(async () => tasks.onOffline());
+        await type("paper");
+        expect(await screen.findByText(/^Offline\. Only the tasks/)).toBeOnTheScreen();
+        server.up = true;
+        await act(async () => void tasks.onConnected());
+        expect(await screen.findByText("Old paper")).toBeOnTheScreen();
+        expect(screen.queryByText(/^Offline/)).toBeNull();
+    });
+
+    test("words in another order still find what is on the device", async () => {
+        await show(full(), <TasksScreen />);
+        await screen.findByText("Print tickets");
+        await type("paper order");
+        await act(async () => new Promise((done) => setTimeout(done, 400)));
+        expect(screen.getByText("Order printer paper")).toBeOnTheScreen();
+    });
+
+    test("a project that is found does not hide that the tasks could not be", async () => {
+        const server = full();
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        server.refuse.set("search/tasks/", new ApiError("server", 500));
+        await type("kiosk");
+        expect(await screen.findByText("Couldn’t load the tasks")).toBeOnTheScreen();
+        expect(button(/^Kiosk launch/)).toBeOnTheScreen();
+    });
+
     test("nothing to do is not the same as nothing loaded", async () => {
         const server = new FakeTaskServer();
         server.up = false;

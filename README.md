@@ -87,6 +87,9 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
   [`shared/files.ts`](shared/files.ts) says which addresses are fetched at all; the others open in
   the browser. `scripts/test-transfer.sh` tries it against real servers.
+- A picture in a chat is asked for 800 wide (`?w=800`); opening, sharing and saving take the whole
+  one. The server says in `X-Media-Variant` which of the two it sent, and each is kept under its
+  own address.
 - The system would keep answers of the server in a file of its own (`Cache.db`), outside the
   encrypted store. [`WebCacheOff.swift`](modules/genos-transfer/ios/WebCacheOff.swift) turns that
   off for the whole app before the first request, and deletes what an earlier version left. Expo's

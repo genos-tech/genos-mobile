@@ -55,20 +55,22 @@ const keyOf = async (url: string) => createHash("sha256").update(url).digest("he
 const settle = () => new Promise((done) => setTimeout(done, 5));
 
 type Asked = Parameters<Downloader>[0] & {
-    reply: (status: number, content?: Buffer | string) => Promise<void>;
+    /** `variant` is what the server says it sent, when it was asked for a width. */
+    reply: (status: number, content?: Buffer | string, variant?: string) => Promise<void>;
     fail: (problem: string) => Promise<void>;
 };
 
 function setup(folder: FileFolder = messageFiles) {
     const asked: Asked[] = [];
     const download: Downloader = (request) => {
-        let end: (answer: { status: number; problem: string }) => void;
-        const answer = new Promise<{ status: number; problem: string }>((done) => (end = done));
+        type Said = { status: number; problem: string; variant?: string };
+        let end: (answer: Said) => void;
+        const answer = new Promise<Said>((done) => (end = done));
         asked.push({
             ...request,
-            reply(status, content) {
+            reply(status, content, variant) {
                 if (content !== undefined) writeFileSync(new URL(request.to), content);
-                end({ status, problem: "" });
+                end({ status, problem: "", variant });
                 return settle() as Promise<void>;
             },
             fail(problem) {
@@ -289,4 +291,170 @@ test("the folder takes only keys of ours, and drops the oldest first", async () 
     }
     messageFiles.trim(250);
     expect(keys.map((key) => messageFiles.find(key) !== null)).toEqual([false, true, true]);
+});
+
+const whole = `${BASE}${picture}`;
+const copy = `${whole}?w=800`;
+const COPY = Buffer.from("89504e470d0a1a0a0000000d494844520000032000000258", "hex");
+const kept = async (url: string) => messageFiles.find(await keyOf(url));
+
+test("a picture for a chat is asked for 800 wide, and the whole one only when it is opened", async () => {
+    const { files, asked } = setup();
+    const inChat = files.load(picture, "one.png", true, true);
+    await settle();
+    expect(asked[0]).toMatchObject({ url: copy, headers: { Authorization: "Bearer t1" } });
+    await asked[0]!.reply(200, COPY, "w800");
+    const small = await inChat;
+    expect(small).toMatchObject({ picture: true, size: { width: 800, height: 600 } });
+    expect(files.state(picture, true)).toEqual({ status: "ready", file: small });
+    // The copy is never taken for the picture.
+    expect(files.state(picture).status).toBe("none");
+    const opened = files.load(picture, "one.png");
+    await settle();
+    expect(asked[1]!.url).toBe(whole);
+    await asked[1]!.reply(200, PNG);
+    const large = await opened;
+    expect(large!.uri).not.toBe(small!.uri);
+    expect(large!.size).toEqual({ width: 4, height: 3 });
+    expect(files.state(picture, true)).toEqual({ status: "ready", file: small });
+
+    // Both are there at the next start.
+    const later = setup();
+    expect(await later.files.load(picture, "", true, true)).toEqual(small);
+    expect(await later.files.load(picture, "")).toEqual(large);
+    expect(later.asked).toHaveLength(0);
+});
+
+test.each([
+    ["a server that knows no widths", undefined],
+    ["a server that answers the picture itself", "original"],
+])("%s: what it sends is kept as the picture, and not fetched again", async (_, variant) => {
+    const { files, asked } = setup();
+    const inChat = files.load(picture, "one.png", true, true);
+    await settle();
+    expect(asked[0]!.url).toBe(copy);
+    await asked[0]!.reply(200, PNG, variant);
+    const file = await inChat;
+    expect(files.state(picture, true)).toEqual({ status: "ready", file });
+    expect(files.state(picture)).toEqual({ status: "ready", file });
+    expect(await files.load(picture, "one.png")).toEqual(file);
+    expect(asked).toHaveLength(1);
+    expect(await kept(whole)).toBe(file!.uri);
+    expect(await kept(copy)).toBeNull();
+
+    const later = setup();
+    expect(await later.files.load(picture, "", true, true)).toEqual(file);
+    expect(later.asked).toHaveLength(0);
+});
+
+test("a picture that is here whole is shown as it is, such as one sent from here", async () => {
+    const { files, asked } = setup();
+    const from = new URL("sent.png", `${messageFiles.begin(await keyOf("sent"))}`).toString();
+    writeFileSync(new URL(from), PNG);
+    await files.keep(picture, "one.png", from);
+    const file = await files.load(picture, "one.png", true, true);
+    expect(file).toMatchObject({ picture: true, size: { width: 4, height: 3 } });
+    expect(files.state(picture, true)).toEqual({ status: "ready", file });
+    expect(asked).toHaveLength(0);
+});
+
+test("the picture that arrives for a chat leaves alone the one on its way to be opened", async () => {
+    const { files, asked } = setup();
+    void files.load(picture, "", true, true);
+    const opened = files.load(picture, "");
+    await settle();
+    const [forChat, toOpen] = [copy, whole].map((url) => asked.find((one) => one.url === url)!);
+    expect(asked).toHaveLength(2);
+    await forChat!.reply(200, PNG, "original");
+    expect(files.state(picture, true).status).toBe("ready");
+    expect(files.state(picture).status).toBe("loading");
+    await toOpen!.reply(200, PNG);
+    expect(await opened).toMatchObject({ picture: true });
+});
+
+test("only our own server is asked for a width", async () => {
+    const { files, asked } = setup();
+    void files.load("https://media.giphy.com/media/a/giphy.gif", "", true, true);
+    await settle();
+    expect(asked[0]!.url).toBe("https://media.giphy.com/media/a/giphy.gif");
+});
+
+test("a large picture whose copy does not come: opening it shows it in the chat too", async () => {
+    const { files, asked } = setup();
+    void files.load(picture, "", true, true);
+    await settle();
+    await asked[0]!.fail("too-large");
+    expect(files.state(picture, true)).toEqual({ status: "failed", problem: "too-large" });
+    void files.load(picture, "");
+    await settle();
+    await asked[1]!.reply(200, PNG);
+    expect(files.state(picture, true)).toEqual(files.state(picture));
+    expect(files.state(picture, true).status).toBe("ready");
+});
+
+test("a copy the system deleted is fetched again, and one that moved out of sight waits", async () => {
+    const { files, asked } = setup();
+    void files.load(picture, "", true, true);
+    await settle();
+    await asked[0]!.reply(200, COPY, "w800");
+    expect(files.lost(picture, true)).toBe(false);
+    messageFiles.clear();
+    expect(files.lost(picture, true)).toBe(true);
+    expect(files.state(picture, true).status).toBe("none");
+
+    for (let n = 0; n < 4; n += 1) void files.load(`/media/${n}.png`, "", true, true);
+    files.leave("/media/3.png", true);
+    expect(files.state("/media/3.png", true).status).toBe("none");
+});
+
+test("copies and pictures are both gone when the folder is emptied", async () => {
+    const { files, asked } = setup();
+    void files.load(picture, "", true, true);
+    void files.load(picture, "");
+    await settle();
+    await asked[0]!.reply(200, COPY, "w800");
+    await asked[1]!.reply(200, PNG);
+    files.clear();
+    expect(await kept(copy)).toBeNull();
+    expect(await kept(whole)).toBeNull();
+    expect(files.state(picture, true).status).toBe("none");
+    expect(files.state(picture).status).toBe("none");
+});
+
+test("what the person asked for is fetched before what loads by itself", async () => {
+    const { files, asked } = setup();
+    for (let n = 0; n < 5; n += 1) void files.load(`/media/${n}.png`, "", true, true);
+    void files.load("/media/1.png", "");
+    await settle();
+    expect(asked).toHaveLength(3);
+    await asked[0]!.reply(200, COPY, "w800");
+    expect(asked[3]!.url).toBe(`${BASE}/media/1.png`);
+});
+
+test("a stop between the answer and keeping it writes nothing more", async () => {
+    let stop = async () => {};
+    const begun: string[] = [];
+    const folder: FileFolder = {
+        ...messageFiles,
+        begin(key) {
+            begun.push(key);
+            return messageFiles.begin(key);
+        },
+        async head(uri, length) {
+            const head = await messageFiles.head(uri, length);
+            await stop();
+            return head;
+        },
+    };
+    const { files, asked } = setup(folder);
+    void files.load(picture, "", true, true);
+    await settle();
+    stop = async () => {
+        await files.stop();
+        messageFiles.clear();
+    };
+    // The picture itself, which would be moved to its own place.
+    await asked[0]!.reply(200, PNG);
+    expect(begun).toEqual([await keyOf(copy)]);
+    expect(await kept(whole)).toBeNull();
 });

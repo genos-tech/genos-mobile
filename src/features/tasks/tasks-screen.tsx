@@ -141,7 +141,9 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             />
             <TaskList
                 rows={rows}
-                onRefresh={searching ? undefined : () => tasks?.refresh(part)}
+                // The projects can be there before the tasks, or without them.
+                footer={searching && !found ? empty : undefined}
+                onRefresh={searching ? search.again : () => tasks?.refresh(part)}
                 onEnd={searching ? search.more : null}
                 header={
                     searching ? (
