@@ -5,6 +5,7 @@ import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
+import { colors } from "@/theme";
 import { format } from "@shared/format";
 
 import { session, useSessionState } from "./session";
@@ -26,11 +27,15 @@ export function AccountScreen() {
                 />
             </Stack.Toolbar>
             <MessageView
+                onSheet
                 onLayout={() => markScreenOpened("account")}
                 title={format(t.account.signedInAs, { name: account?.name ?? "" })}
                 body={account?.email}
             >
                 <Button
+                    variant="neutral"
+                    // The usual fill has the color of the sheet in the dark.
+                    style={{ backgroundColor: colors.fill2 }}
                     title={t.account.signOut}
                     busy={leaving}
                     onPress={() => {
