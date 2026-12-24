@@ -25,6 +25,7 @@ const LOADING_THREAD: ThreadState = {
     unsent: [],
     status: "loading",
     missing: 0,
+    older: "idle",
 };
 
 /** One chat, open for as long as its screen is there. */

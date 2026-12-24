@@ -53,11 +53,27 @@ async function setup(main: Message[], replies: Message[]) {
         replies,
         single: {} as Record<string, Message>,
         onTheWay: async () => {},
+        olderDown: false,
+        /** A thread's replies, a page at a time: `before` is the oldest reply already held. */
+        older: (
+            _: string | undefined
+        ):
+            | { messages: Message[]; hasMore: boolean }
+            | Promise<{ messages: Message[]; hasMore: boolean }> => ({
+            messages: server.replies,
+            hasMore: false,
+        }),
     };
     const asked: string[] = [];
+    const pages: Record<string, unknown>[] = [];
     const api = {
-        get: async (path: string) => {
+        get: async (path: string, query: Record<string, string> = {}) => {
             if (server.down) throw new ApiError("offline");
+            if (path === "/api/v3/channels/c1/messages/older/") {
+                pages.push(JSON.parse(JSON.stringify(query)));
+                if (server.olderDown) throw new ApiError("offline");
+                return server.older(query.before);
+            }
             const one = /\/messages\/([^/]+)\/$/.exec(path)?.[1];
             if (path.includes("/api/v3/messages/") && one) {
                 asked.push(one);
@@ -91,7 +107,7 @@ async function setup(main: Message[], replies: Message[]) {
     });
     open.push(thread, { close: () => sync.stop() });
     const texts = () => thread.get().replies.map((m) => m.bodyText);
-    return { store, server, sent, link, sync, actions, refresh, thread, texts, api, asked };
+    return { store, server, sent, link, sync, actions, refresh, thread, texts, api, asked, pages };
 }
 
 test("a thread: its message, its replies once, newest first", async () => {
@@ -127,14 +143,179 @@ test("a thread seen once is there without a connection; one never seen says so",
     expect(texts()).toEqual(["text 2"]);
 });
 
-test("the message of an old thread is fetched; replies that cannot be are counted", async () => {
+test("the message of an old thread is fetched", async () => {
     const { thread, server, store } = await setup([message(7)], [reply(8)]);
     server.single.m1 = message(1, { replyCount: 30 });
     await thread.open();
-    expect(thread.get()).toMatchObject({ status: "ready", root: { id: "m1" }, missing: 29 });
+    expect(thread.get()).toMatchObject({ status: "ready", root: { id: "m1" }, missing: 0 });
     await store.react("m1", { kind: "add", reaction: thumb("ben") });
     await settle();
     expect(reactionsOf(thread.get().root!)).toHaveLength(1);
+});
+
+const PAGES: Record<string, { messages: Message[]; hasMore: boolean }> = {
+    "": { messages: [reply(4), reply(5), reply(6)], hasMore: true },
+    m4: { messages: [reply(2), reply(3)], hasMore: false },
+};
+const OLDEST_FIRST = ["text 6", "text 5", "text 4", "text 3", "text 2"];
+
+test("the older replies of a thread are asked for, page by page, until all are here", async () => {
+    const { thread, server, texts, pages } = await setup(
+        [message(1, { replyCount: 5 })],
+        [reply(5), reply(6)]
+    );
+    server.older = (before) => PAGES[before ?? ""]!;
+    await thread.open();
+    expect(texts()).toEqual(OLDEST_FIRST);
+    expect(thread.get()).toMatchObject({ status: "ready", missing: 0, older: "idle" });
+    expect(pages).toEqual([{ thread_root_id: "m1" }, { thread_root_id: "m1", before: "m4" }]);
+});
+
+test("a thread whose replies are all here asks for no page of them", async () => {
+    const { thread, pages } = await setup([message(1, { replyCount: 2 })], [reply(2), reply(3)]);
+    await thread.open();
+    expect(thread.get()).toMatchObject({ missing: 0, older: "idle" });
+    expect(pages).toEqual([]);
+});
+
+test("replies that are there show while the older ones are on their way", async () => {
+    const { thread, server, texts } = await setup([message(1, { replyCount: 5 })], [reply(6)]);
+    let during: unknown;
+    server.older = () => {
+        during = { ...thread.get(), replies: texts() };
+        return { messages: [2, 3, 4, 5, 6].map((n) => reply(n)), hasMore: false };
+    };
+    await thread.open();
+    expect(during).toMatchObject({
+        status: "ready",
+        older: "loading",
+        missing: 4,
+        replies: ["text 6"],
+    });
+});
+
+test("older replies that could not be loaded are said, and asked for again", async () => {
+    const { thread, server, texts } = await setup([message(1, { replyCount: 5 })], [reply(6)]);
+    server.older = (before) => PAGES[before ?? ""]!;
+    server.olderDown = true;
+    await thread.open();
+    expect(thread.get()).toMatchObject({ status: "ready", older: "failed", missing: 4 });
+    expect(texts()).toEqual(["text 6"]);
+    server.olderDown = false;
+    await thread.onConnected();
+    expect(thread.get()).toMatchObject({ older: "idle", missing: 0 });
+    expect(texts()).toEqual(OLDEST_FIRST);
+});
+
+test("what the server gives is all there is, such as in a plan with a history limit", async () => {
+    const { thread, server, pages } = await setup([message(1, { replyCount: 30 })], [reply(8)]);
+    server.older = () => ({ messages: [reply(7), reply(8)], hasMore: false });
+    await thread.open();
+    expect(thread.get()).toMatchObject({ missing: 0, older: "idle" });
+    expect(thread.get().replies).toHaveLength(2);
+    expect(pages).toHaveLength(1);
+});
+
+test("a page that goes no further back ends the asking", async () => {
+    const { thread, server, pages } = await setup([message(1, { replyCount: 9 })], [reply(8)]);
+    server.older = () => ({ messages: [reply(7)], hasMore: true });
+    await thread.open();
+    expect(pages).toHaveLength(2);
+    expect(thread.get()).toMatchObject({ older: "failed" });
+});
+
+test("only replies of this thread are taken from a page of them", async () => {
+    const { thread, server, store, texts } = await setup(
+        [message(1, { replyCount: 2 })],
+        [reply(3)]
+    );
+    const stray = [message(9), reply(10, { threadRootId: "m2" })];
+    server.older = () => ({ messages: [reply(2), ...stray], hasMore: false });
+    await thread.open();
+    expect(texts()).toEqual(["text 3", "text 2"]);
+    expect(await store.byIds(["m9", "m10"])).toEqual([]);
+});
+
+test("a chat that is fetched anew has its older replies asked for again", async () => {
+    const { thread, server, store, texts } = await setup(
+        [message(1, { replyCount: 2 })],
+        [reply(3)]
+    );
+    server.older = () => ({ messages: [reply(2), reply(3)], hasMore: false });
+    await thread.open();
+    expect(texts()).toEqual(["text 3", "text 2"]);
+    await store.applyDelta("c1", "threads", {
+        server_time: message(20).tsSent,
+        force_full_reload: true,
+        data: { messages: [reply(3)] },
+    });
+    await settle();
+    await settle();
+    expect(texts()).toEqual(["text 3", "text 2"]);
+});
+
+/** A thread whose page of older replies is held back, with what happens in the meantime. */
+async function pageOnItsWay(meanwhile: (parts: Awaited<ReturnType<typeof setup>>) => unknown) {
+    const parts = await setup([message(1, { replyCount: 3 })], [reply(4)]);
+    let asked = 0;
+    let arrive = () => {};
+    parts.server.older = () => {
+        asked += 1;
+        const page = { messages: [reply(2), reply(3)], hasMore: false };
+        if (asked > 1) return { messages: [reply(3), reply(4)], hasMore: false };
+        return new Promise((done) => (arrive = () => done(page)));
+    };
+    const opened = parts.thread.open();
+    while (!asked) await settle();
+    await meanwhile(parts);
+    arrive();
+    await opened;
+    await settle();
+    const kept = (await parts.store.replies("m1")).map((one) => one.id);
+    return { ...parts, kept, asked: () => asked };
+}
+const deletes = (...ids: string[]) => ({
+    server_time: message(20).tsSent,
+    data: { messages: [], deletes: ids },
+});
+
+test("a chat that was forgotten while a page was on its way keeps nothing of it", async () => {
+    const { kept } = await pageOnItsWay(({ store }) => store.forget("c1"));
+    expect(kept).toEqual([]);
+});
+
+test("a reply deleted while its page was on the way stays deleted", async () => {
+    const { kept } = await pageOnItsWay(({ store }) =>
+        store.applyDelta("c1", "threads", deletes("m2"))
+    );
+    expect(kept).toEqual(["m4", "m3"]);
+});
+
+test("a page asked for before the chat was fetched anew is dropped, and asked again", async () => {
+    const { kept, asked } = await pageOnItsWay(({ store }) =>
+        store.applyDelta("c1", "threads", {
+            server_time: message(20).tsSent,
+            force_full_reload: true,
+            data: { messages: [reply(4)] },
+        })
+    );
+    expect(asked()).toBe(2);
+    expect(kept).toEqual(["m4", "m3"]);
+});
+
+test("a thread that was left while a page was on its way writes nothing more", async () => {
+    const { kept } = await pageOnItsWay(({ thread }) => thread.close());
+    expect(kept).toEqual(["m4"]);
+});
+
+test("a thread left and opened again while a page was on its way asks again", async () => {
+    const { kept, thread } = await pageOnItsWay(({ thread }) => {
+        thread.close();
+        void thread.open();
+        return settle();
+    });
+    expect(kept).toEqual(["m4", "m3"]);
+    expect(thread.get()).toMatchObject({ older: "idle", missing: 0 });
 });
 
 test("a count that the server lowered without a word is asked for, not taken as a gap", async () => {
