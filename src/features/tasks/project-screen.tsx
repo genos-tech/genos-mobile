@@ -1,5 +1,5 @@
 /** The tasks of one project, with a filter and a search. */
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { Message } from "@/components/message-view";
@@ -36,6 +36,7 @@ const NONE: TaskRow[] = [];
 
 export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => void }) {
     const t = useMessages();
+    const router = useRouter();
     const session = useSessionState();
     const userId = session.status === "signed-in" ? session.account.userId : "";
     const tasks = useTasks();
@@ -133,6 +134,20 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
             <Stack.Screen options={{ title: page.value?.name || t.tasks.project }} />
             <Stack.Toolbar placement="right">
                 {filterMenu(PROJECT_FILTERS, filter, setFilter, t)}
+                <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                    <Stack.Toolbar.MenuAction
+                        icon="rectangle.split.3x1"
+                        onPress={() => router.push(`/project/${id}/board`)}
+                    >
+                        {t.tasks.board}
+                    </Stack.Toolbar.MenuAction>
+                    <Stack.Toolbar.MenuAction
+                        icon="slider.horizontal.3"
+                        onPress={() => router.push(`/project/${id}/manage`)}
+                    >
+                        {t.tasks.manage}
+                    </Stack.Toolbar.MenuAction>
+                </Stack.Toolbar.Menu>
             </Stack.Toolbar>
             <Stack.SearchBar
                 placeholder={t.tasks.search}

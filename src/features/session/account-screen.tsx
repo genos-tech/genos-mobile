@@ -10,7 +10,7 @@ import { format } from "@shared/format";
 
 import { session, useSessionState } from "./session";
 
-/** Who is signed in, and signing out. More of the settings comes later. */
+/** Who is signed in, the settings, and signing out. */
 export function AccountScreen() {
     const t = useMessages();
     const router = useRouter();
@@ -32,6 +32,12 @@ export function AccountScreen() {
                 title={format(t.account.signedInAs, { name: account?.name ?? "" })}
                 body={account?.email}
             >
+                <Button
+                    variant="neutral"
+                    style={{ backgroundColor: colors.fill2 }}
+                    title={t.account.settings}
+                    onPress={() => router.push("/settings")}
+                />
                 <Button
                     variant="neutral"
                     // The usual fill has the color of the sheet in the dark.

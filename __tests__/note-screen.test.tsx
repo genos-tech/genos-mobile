@@ -1,10 +1,17 @@
 import { router } from "expo-router";
-import { act, renderRouter, screen } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { Linking } from "react-native";
 
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
-import { descriptionPage, notePage } from "@shared/web-address";
+import {
+    boardPage,
+    dashboardPage,
+    descriptionPage,
+    notePage,
+    projectPage,
+    settingsPage,
+} from "@shared/web-address";
 import { isAllowedAddress, pageUrl } from "@shared/web-part";
 
 import { clearBars } from "./helpers/bars";
@@ -55,12 +62,16 @@ afterEach(() => jest.restoreAllMocks());
 const reader = { teamId: "t 1&x=2", language: "ja" };
 
 test.each([
-    [notePage("personal", "9", reader), "/app/workspace/notes/my/9"],
-    [notePage("task", "9", reader), "/app/workspace/notes/task/project/0/task/0/note/9"],
-    [notePage("chat", "9", reader), "/app/workspace/notes/chat/pm/0/thread/0/note/9"],
-    [descriptionPage(1, "57", reader), "/app/workspace/tasks/project/1/task/57"],
-])("%s", (page, path) => {
-    const more = path.includes("tasks") ? "&view=description" : "";
+    [notePage("personal", "9", reader), "/app/workspace/notes/my/9", null],
+    [notePage("task", "9", reader), "/app/workspace/notes/task/project/0/task/0/note/9", null],
+    [notePage("chat", "9", reader), "/app/workspace/notes/chat/pm/0/thread/0/note/9", null],
+    [descriptionPage(1, "57", reader), "/app/workspace/tasks/project/1/task/57", "description"],
+    [settingsPage(reader), "/app/workspace/settings", null],
+    [dashboardPage(reader), "/app/workspace/tasks", "today"],
+    [boardPage(3, reader), "/app/workspace/tasks/project/3", "board"],
+    [projectPage(3, reader), "/app/workspace/tasks/project/3", null],
+])("%s", (page, path, view) => {
+    const more = view ? `&view=${view}` : "";
     expect(page).toBe(`${path}?team=t%201%26x%3D2&lang=ja${more}`);
     expect(isAllowedAddress(pageUrl(page), { kind: "page", path: page })).toBe(true);
 });
@@ -95,6 +106,30 @@ test("a link in a note opens a screen of the app, and other sites outside it", a
     expect(screen).toHavePathname("/note/9");
     await say({ type: "open-link", url: "https://genosai.dev/workspace/tasks/project/1/task/57" });
     expect(screen).toHavePathname("/task/57");
+});
+
+test.each([
+    ["/dashboard", dashboardPage, ""],
+    ["/project/3/board", (who: typeof reader) => boardPage(3, who), "Board"],
+    ["/project/3/manage", (who: typeof reader) => projectPage(3, who), ""],
+    ["/settings", settingsPage, ""],
+] as const)("%s is a page of the web app, and leads back", async (path, page, title) => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push(path));
+    expect(mockView.props.source.uri).toBe(
+        `https://genosai.dev${page({ teamId: teamId!, language: "en" })}`
+    );
+    // The page starts below the bar and not behind it.
+    expect(clearBars()).toMatchObject({ [title]: false });
+    await say({ type: "close" });
+    expect(screen).toHavePathname("/");
+});
+
+test("the settings are behind the account", async () => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push("/account"));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Settings" })));
+    expect(screen).toHavePathname("/settings");
 });
 
 test("a note that closes itself leads back", async () => {
