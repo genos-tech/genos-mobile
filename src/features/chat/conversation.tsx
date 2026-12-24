@@ -10,6 +10,7 @@ import { useOfflineSince } from "@/features/chats/use-chats";
 import { stopOpening } from "@/features/files/use-files";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
+import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -29,6 +30,7 @@ export function Conversation({
     const insets = useSafeAreaInsets();
     const offlineSince = useOfflineSince();
     const [height, setHeight] = useState(0);
+    const fieldSize = useSize((size) => setHeight(size.height));
     const focused = useIsFocused();
     useEffect(() => (focused ? stopOpening : undefined), [focused]);
     return (
@@ -58,7 +60,7 @@ export function Conversation({
                 {children(height + spacing.sm)}
                 {field ? (
                     <View
-                        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+                        {...fieldSize}
                         style={{
                             position: "absolute",
                             bottom: 0,
