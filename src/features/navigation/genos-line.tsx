@@ -11,6 +11,7 @@ import { Image, Pressable, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { markCheck } from "@/platform/simulator-check";
+import { useSize } from "@/platform/size";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 
 import genosMark from "../../../assets/genos-mark.png";
@@ -18,11 +19,9 @@ import genosMark from "../../../assets/genos-mark.png";
 export function GenosLine() {
     const t = useMessages();
     const placement = NativeTabs.BottomAccessory.usePlacement();
+    const size = useSize(() => markCheck("genosLine", placement));
     return (
-        <View
-            onLayout={() => markCheck("genosLine", placement)}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
-        >
+        <View {...size} style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
             <Pressable
                 // Named by what it shows, so Voice Control can press it by saying that.
                 accessibilityRole="button"
