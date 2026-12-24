@@ -1,5 +1,5 @@
 /** One open thread: the message it is about and its replies, kept right like a chat. */
-import { isMessage, type Message, type StoreChange, type Unsent } from "./messages";
+import { isMessage, isOlder, type Message, type StoreChange, type Unsent } from "./messages";
 import { type Api, ApiError } from "./api";
 
 export interface ThreadStore {
@@ -7,6 +7,8 @@ export interface ThreadStore {
     byIds(ids: string[]): Promise<Message[]>;
     /** The replies on the device without deleted ones, newest first. */
     replies(rootId: string): Promise<Message[]>;
+    /** A page of older replies, all or nothing. An older copy never replaces a newer one. */
+    addReplies(replies: Message[]): Promise<void>;
     cursor(channelId: string, timeline: "threads"): Promise<string | null>;
     unsent(): Promise<Unsent[]>;
     onChange(listener: (change: StoreChange) => void): () => void;
@@ -19,8 +21,10 @@ export interface ThreadState {
     unsent: Unsent[];
     /** "gone": the message was deleted, or the chat is not this person's any more. */
     status: "loading" | "ready" | "failed" | "gone";
-    /** Replies the server has and gives no way to ask for: it sends the newest ones only. */
+    /** Replies the message counts that are not here. 0 once the server gave all it has. */
     missing: number;
+    /** Those replies are being asked for, or could not be. */
+    older: "idle" | "loading" | "failed";
 }
 
 export interface ThreadOptions {
@@ -41,11 +45,17 @@ export function createThread(options: ThreadOptions) {
         unsent: [],
         status: "loading",
         missing: 0,
+        older: "idle",
     };
     const listeners = new Set<() => void>();
     const keys = new Map<string, string>();
     /** Everything new was fetched since this was opened. */
     let settled = false;
+    /** The message's count was asked for, so replies that are not here are older ones. */
+    let counted = false;
+    /** The chat's copy was replaced, so its older replies may be gone again. */
+    let replaced = false;
+    let filling: Promise<void> | null = null;
     let closed = false;
     let detach = () => {};
 
@@ -103,6 +113,7 @@ export function createThread(options: ThreadOptions) {
             return;
         }
         if (change.kind === "chat" && change.channelId !== channelId) return;
+        replaced ||= change.kind === "chat";
         void next(async () => {
             const written =
                 change.kind === "confirmed" &&
@@ -116,7 +127,53 @@ export function createThread(options: ThreadOptions) {
             const deleted = !root && change.kind === "messages" && change.ids.includes(rootId);
             if (deleted) publish({ status: "gone" });
             else await read();
+            if (change.kind === "chat" && counted) void fill();
         });
+    }
+
+    /** Asks for the replies that are not here, from the newest page backwards. */
+    async function fetchOlder(from: Api) {
+        const path = `/api/v3/channels/${encodeURIComponent(channelId)}/messages/older/`;
+        let oldest: Message | null = null;
+        try {
+            while (!closed && state.status !== "gone" && uncounted() > 0) {
+                publish({ older: "loading", missing: uncounted() });
+                const answer: { messages?: unknown; hasMore?: unknown } = await from.get(path, {
+                    thread_root_id: rootId,
+                    before: oldest?.id,
+                });
+                if (!Array.isArray(answer?.messages)) throw new Error("not a page of messages");
+                const page = answer.messages
+                    .filter(isMessage)
+                    .filter((one) => one.channelId === channelId && one.threadRootId === rootId);
+                await store.addReplies(page);
+                await next(read);
+                if (answer.hasMore !== true) break;
+                const first: Message | null = page.reduce<Message | null>(
+                    (a, b) => (a && isOlder(a, b) ? a : b),
+                    null
+                );
+                if (!first || (oldest && !isOlder(first, oldest))) {
+                    throw new Error("the page goes no further back");
+                }
+                oldest = first;
+            }
+            publish({ older: "idle", missing: 0 });
+        } catch (error) {
+            onError(error);
+            publish({ older: "failed", missing: Math.max(0, uncounted()) });
+        }
+    }
+
+    function fill(): Promise<void> {
+        if (!api) return Promise.resolve();
+        filling ??= (async () => {
+            do {
+                replaced = false;
+                await fetchOlder(api);
+            } while (replaced && !closed);
+        })().finally(() => (filling = null));
+        return filling;
     }
 
     async function update() {
@@ -141,6 +198,8 @@ export function createThread(options: ThreadOptions) {
             if (state.status !== "loading") return;
             publish({ status: state.root && !api ? "ready" : "failed" });
         });
+        counted = true;
+        await fill();
     }
 
     return {
@@ -163,11 +222,13 @@ export function createThread(options: ThreadOptions) {
 
         async retry() {
             if (state.status === "failed") publish({ status: "loading" });
+            if (state.older === "failed") publish({ older: "loading" });
             await update();
         },
 
         async onConnected() {
-            if (state.status === "failed" || !settled) await this.retry();
+            const failed = state.status === "failed" || state.older === "failed";
+            if (failed || !settled) await this.retry();
         },
 
         close() {

@@ -272,7 +272,7 @@ export const ja: Messages = {
             last: "最新 {time}",
             none: "返信はまだありません。",
             notSent: "送信できなかった返信があります",
-            missing: "これより前の返信{count}件はウェブで確認できます",
+            olderFailed: "以前の返信を読み込めませんでした",
             failed: {
                 title: "返信を読み込めませんでした",
                 body: "Genosから応答がありません。",
