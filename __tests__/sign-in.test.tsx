@@ -7,6 +7,8 @@ import { flow } from "@/features/session/flow";
 import { session } from "@/features/session/session";
 import { SESSION_KEYS } from "@shared/session";
 
+import { clearBars } from "./helpers/bars";
+
 const mockWindow = jest.fn<Promise<string | null>, [string]>();
 type Body = Record<string, unknown>;
 type Answer = { status: number; body: unknown } | null;
@@ -414,6 +416,9 @@ test.each([
     jest.mocked(Settings.get).mockImplementation((key) => (key === "genosTestPath" ? path : null));
     await renderRouter("./src/app", { initialUrl: "/" });
     expect(await screen.findByLabelText(label)).toBeOnTheScreen();
+    // The keyboard comes up with this screen: its words must not end up under a clear bar.
+    if (path === "/two-step")
+        expect(clearBars()).toMatchObject({ "Two-step verification": false });
     if (path === "/sign-in-error") expect(screen.getByText(/do not match/)).toBeOnTheScreen();
     delete process.env.EXPO_PUBLIC_SIMULATOR_CHECK;
 });
