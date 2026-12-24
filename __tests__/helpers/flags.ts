@@ -35,6 +35,10 @@ export async function testFlags({ now = () => NOW }: { now?: () => number } = {}
         refuse: null as ApiError | null,
         /** Runs before each answer to a question. */
         before: null as (() => unknown) | null,
+        /** Messages the server has trouble with. */
+        broken: new Set<string>(),
+        /** A new reminder is answered after this. */
+        wait: null as Promise<void> | null,
     };
     const server = {
         flags: new Map<string, Flag>(),
@@ -66,12 +70,14 @@ export async function testFlags({ now = () => NOW }: { now?: () => number } = {}
             await link.before?.();
             if (path === "/api/v3/flags/") return { flags: open };
             if (path === "/api/v3/reminders/") return { reminders };
+            if (link.broken.has(path.split("/")[4]!)) throw new ApiError("server", 500);
             const message = server.messages.get(path.split("/")[4]!);
             if (!message) throw new ApiError("not-found", 404, true);
             return message;
         },
         async post(path: string, body: { remindAt: string }) {
             server.asked.push(`POST ${path}`);
+            await link.wait;
             if (link.refuse) throw link.refuse;
             const messageId = path.split("/")[4]!;
             server.reminders.set(messageId, body.remindAt);
@@ -93,6 +99,20 @@ export async function testFlags({ now = () => NOW }: { now?: () => number } = {}
         server.flags.set(id, data);
         return { ok: true, data };
     };
-    const make = () => createFlags({ store, api, send, connected: () => link.up, now });
-    return { store, link, server, flag, make, flags: make() };
+    /** The chats of this team. */
+    const list = { status: "ready", chats: [{ id: "c1" }, { id: "c2" }] };
+    let heard = () => {};
+    const chats = {
+        get: () => list,
+        subscribe: (listener: () => void) => {
+            heard = listener;
+            return () => {};
+        },
+        set(ids: string[]) {
+            list.chats = ids.map((id) => ({ id }));
+            heard();
+        },
+    };
+    const make = () => createFlags({ store, api, send, connected: () => link.up, chats, now });
+    return { store, link, server, chats, flag, make, flags: make() };
 }

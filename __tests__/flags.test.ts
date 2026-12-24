@@ -225,17 +225,68 @@ test("with no copy and no connection there is nothing to wait for", async () => 
 });
 
 test("a build with no servers has what is on the device", async () => {
-    const { store } = await setup();
+    const { store, chats } = await setup();
     const flags = createFlags({
         store,
         api: null,
         send: async () => null,
         connected: () => false,
+        chats,
     });
     running.push(flags);
     await flags.open();
     await flags.refresh();
     expect(flags.get()).toMatchObject({ status: "ready", open: [] });
+});
+
+test("one that is gone does not come back while it is asked for again, nor offline", async () => {
+    const { flags, flag, make } = await setup();
+    flag("gone");
+    await flags.onConnected();
+    const counts: number[] = [];
+    flags.subscribe(() => counts.push(flags.get().open.length));
+    await flags.refresh();
+    expect(new Set(counts)).toEqual(new Set([0]));
+    await settle();
+    const next = make();
+    running.push(next);
+    await next.open();
+    expect(next.get().open).toEqual([]);
+});
+
+test("one the server has trouble with does not hold up the others", async () => {
+    const { flags, flag, link, server } = await setup();
+    ["m1", "m2", "m3"].forEach((id) => server.messages.set(id, chatMessage(id)));
+    ["m1", "m2", "m3"].forEach(flag);
+    link.broken.add("m3");
+    await flags.onConnected();
+    expect([...flags.get().messages.keys()].sort()).toEqual(["m1", "m2"]);
+});
+
+test("a chat that was loaded anew without the message: the server is asked for it", async () => {
+    const { flags, flag, server, store } = await setup();
+    server.messages.set("m1", chatMessage("m1"));
+    flag("m1");
+    await flags.onConnected();
+    server.messages.set("m1", chatMessage("m1", { bodyText: "Changed since" }));
+    await store.applyDelta("c1", "main", {
+        server_time: "2026-12-24T09:00:00Z",
+        force_full_reload: true,
+        data: { messages: [chatMessage("m9")] },
+    });
+    await settle();
+    expect(flags.get().messages.get("m1")?.bodyText).toBe("Changed since");
+});
+
+test("flags of the person's other teams are not shown here", async () => {
+    const { flags, flag, server, chats } = await setup();
+    server.messages.set("m1", chatMessage("m1"));
+    server.messages.set("m2", chatMessage("m2", { channelId: "of-another-team" }));
+    ["m1", "m2"].forEach(flag);
+    await flags.onConnected();
+    expect(flags.get().open).toEqual(["m1"]);
+    chats.set(["of-another-team"]);
+    expect(flags.get().open).toEqual(["m2"]);
 });
 
 test("a message opens in its chat, and a reply in its thread", () => {

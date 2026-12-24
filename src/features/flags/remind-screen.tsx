@@ -4,6 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
+    Alert,
     Platform,
     Pressable,
     ScrollView,
@@ -91,14 +92,23 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
         setBusy(place);
         setProblem(null);
         const outcome = await work().catch(() => "unsure" as const);
-        if (!here.current) return;
+        const text =
+            outcome === "done"
+                ? done
+                : outcome === "refused" && place === "remove"
+                  ? t.notRemoved
+                  : t[outcome];
+        if (!here.current) {
+            // The sheet is gone, and the person believes that it worked.
+            if (outcome !== "done") Alert.alert(place === "remove" ? t.remove : t.title, text);
+            return;
+        }
         setBusy(null);
         if (outcome === "done") {
             haptics.success();
-            announce(done);
+            announce(text);
             return router.back();
         }
-        const text = outcome === "refused" && place === "remove" ? t.notRemoved : t[outcome];
         setProblem({ place, text });
         haptics.error();
         announce(text);

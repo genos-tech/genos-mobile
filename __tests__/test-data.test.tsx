@@ -46,13 +46,14 @@ async function filled() {
     // Each start of the app fills it, also with what the last one left.
     await fillWithTestChats(store, "me");
     await fillWithTestFlags(store, "me");
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     const flags = createFlags({
         store,
         api: null,
         send: async () => null,
         connected: () => false,
+        chats,
     });
-    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     const inbox = createInbox({
         store,
         server: null,

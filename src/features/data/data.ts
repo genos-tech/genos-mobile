@@ -173,16 +173,17 @@ async function start(account: OpenAccount): Promise<Running> {
             await chooseTestFiles(outgoing);
         }
         await inbox.open();
+        const chats = createChats({ store, api: null, userId, teamId, onError });
+        await chats.open();
         const flags = createFlags({
             store,
             api: null,
             send: async () => null,
             connected: () => false,
+            chats,
             onError,
         });
         await flags.open();
-        const chats = createChats({ store, api: null, userId, teamId, onError });
-        await chats.open();
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
@@ -303,6 +304,7 @@ async function start(account: OpenAccount): Promise<Running> {
         api,
         send: (name, payload) => live.request(name, payload),
         connected: () => live.connected,
+        chats,
         onError,
     });
 

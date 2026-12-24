@@ -166,9 +166,9 @@ test("the return key saves a to-do and makes a new line in a note", async () => 
 });
 
 test("a message in the sheet: it says that a link goes along, and closing forgets it", async () => {
-    const source = { href: "https://genosai.dev/x", from: "From DM", text: "Check it" };
+    const source = { href: "https://genosai.dev/x", from: "From DM" };
     const { capture, view } = await open(({ capture: one }) =>
-        one.take({ kind: "todo", project: null, source })
+        one.take({ kind: "todo", text: "Check it", project: null, source })
     );
     expect(field().props.value).toBe("Check it");
     expect(screen.getByText("With a link to the message")).toBeOnTheScreen();

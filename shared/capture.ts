@@ -30,8 +30,6 @@ export interface CaptureSource {
     href: string;
     /** Where it is, such as "From DM", in the person's own language. */
     from: string;
-    /** The text as it was taken. */
-    text: string;
 }
 
 /** What is in the sheet. Kept on the device while it is written. */
@@ -48,10 +46,12 @@ export interface CaptureDraft {
     source?: CaptureSource | null;
     /** What was half written before a message was taken. It comes back after that. */
     aside?: CaptureDraft | null;
+    /** A message was taken, and the person did nothing with it yet. */
+    untouched?: boolean;
 }
 
 /** What the person has saved and the server does not have yet, as far as is known. */
-export interface Captured extends Omit<CaptureDraft, "aside"> {
+export interface Captured extends Omit<CaptureDraft, "aside" | "untouched"> {
     /** Made here, and sent with it: the same for every try. */
     id: string;
     createdAt: number;
@@ -219,7 +219,9 @@ export function createCapture(options: CaptureOptions) {
         const last = projects.find(({ id }) => id === lastProject);
         // The one that is shown stays, also when the server's list has another order by now.
         const same = projects.find(({ id }) => id === state.project?.id);
-        const project = draft.project ?? last ?? same ?? projects[0] ?? null;
+        // The list knows more of it than the chat a message came from.
+        const chosen = projects.find(({ id }) => id === draft.project?.id) ?? draft.project;
+        const project = chosen ?? last ?? same ?? projects[0] ?? null;
         state = { ...next, project, items: all.filter((item) => !item.savedAs) };
         listeners.forEach((listener) => listener());
     }
@@ -417,7 +419,7 @@ export function createCapture(options: CaptureOptions) {
             return { ...own, text: item.text, source, aside: worthKeeping(draft) };
         }
         const text = [item.text, draft.text].filter((part) => part.trim()).join("\n");
-        return { ...own, text };
+        return { ...own, text, aside: draft.aside };
     }
 
     /** The text is in the sheet again, and nowhere else on the device. */
@@ -454,10 +456,10 @@ export function createCapture(options: CaptureOptions) {
         };
     }
 
-    /** Without the text of a message that the person did not touch: that is still in its chat. */
+    /** Without a message that the person did nothing with: that is still in its chat. */
     function left(draft: CaptureDraft): CaptureDraft {
-        const touched = draft.text.trim() && draft.text !== draft.source?.text;
-        return !draft.source || touched ? draft : upToDate(draft.aside ?? empty());
+        const over = draft.untouched || (!draft.text.trim() && (draft.source || draft.aside));
+        return over ? upToDate(draft.aside ?? empty()) : draft;
     }
 
     /** Whether it is gone from the server. Rejects when nobody can tell. */
@@ -508,11 +510,10 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "project"> & { source: CaptureSource }
+            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & { source: CaptureSource }
         ): Promise<void> {
             const aside = worthKeeping(left(state.draft));
-            const { text } = fields.source;
-            publish({ draft: { ...empty(), ...fields, text, aside } });
+            publish({ draft: { ...empty(), ...fields, aside, untouched: true } });
             return writeDraft();
         },
 
@@ -526,7 +527,7 @@ export function createCapture(options: CaptureOptions) {
 
         /** Every change of the sheet. Rejects when the device could not keep it. */
         change(fields: Partial<CaptureDraft>): Promise<void> {
-            publish({ draft: { ...state.draft, ...fields } });
+            publish({ draft: { ...state.draft, ...fields, untouched: false } });
             return writeDraft();
         },
 
@@ -537,7 +538,7 @@ export function createCapture(options: CaptureOptions) {
          */
         async save(isOpen: () => boolean): Promise<CaptureOutcome> {
             const { draft, project } = state;
-            const { aside, ...own } = draft;
+            const { aside, untouched: _, ...own } = draft;
             const item: Captured = {
                 ...own,
                 day: draft.day && draft.day > today() ? draft.day : today(),

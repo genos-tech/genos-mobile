@@ -158,6 +158,20 @@ test("a reminder: one of the web's times, and then the sheet is gone", async () 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 
+test("a sheet that was closed before the answer still says that it failed", async () => {
+    const { link } = await setup();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    link.refuse = new ApiError("server", 502);
+    let answer = () => {};
+    link.wait = new Promise((done) => (answer = done));
+    const view = await render(<RemindScreen messageId="m1" />);
+    await fireEvent.press(button(/^In 1 hour, /));
+    await view.unmount();
+    answer();
+    await settle();
+    expect(alert).toHaveBeenCalledWith("Remind me about this", "Genos didn’t answer. Try again");
+});
+
 test("a chosen time, starting from tomorrow morning; one that has passed is not sent", async () => {
     const { flags, server } = await setup();
     await render(<RemindScreen messageId="m1" />);

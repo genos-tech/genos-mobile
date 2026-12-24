@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
 import type { Outcome } from "@shared/actions";
 import type { Flags, FlagsState } from "@shared/flags";
 
@@ -36,14 +37,13 @@ export function useFlagMark(
     messageId: string | null,
     times: Times
 ): { remind: string | null } | null {
-    // A text, so that a row is drawn again only when its own mark changes.
-    const mark = useFlagValue(({ flags, reminders }) => {
+    const now = useToday();
+    // A number, so that a row is drawn again only when its own mark changes. 0 without a reminder.
+    const at = useFlagValue(({ flags, reminders }) => {
         const flag = messageId === null ? undefined : flags.get(messageId);
-        if (!flag || flag.completedAt) return null;
-        const at = reminders.get(flag.messageId);
-        return at === undefined ? "" : times.ahead(at, Date.now());
+        return flag && !flag.completedAt ? (reminders.get(flag.messageId) ?? 0) : null;
     });
-    return mark === null ? null : { remind: mark || null };
+    return at === null ? null : { remind: at ? times.ahead(at, now) : null };
 }
 
 /** Says why something the person did has not happened. */

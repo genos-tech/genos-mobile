@@ -210,7 +210,13 @@ async function setup(
     });
     const me = { userId: "me", userName: "Mika Lund" };
     const actions = createActions({ store, send: did, me, refresh: async () => true });
-    const flags = createFlags({ store, api: null, send: did, connected: () => link.up });
+    const flags = createFlags({
+        store,
+        api: null,
+        send: did,
+        connected: () => link.up,
+        chats,
+    });
     const capture = createCapture({
         store,
         server: null,

@@ -452,11 +452,10 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
         const source = {
             href: "https://example.com/test-chat-2",
             from: "",
-            text,
         };
-        const taken = capture.take({ kind: "todo", project: null, source });
-        // Opening the app puts away a message that nobody changed.
-        return taken.then(() => capture.change({ text: `${text} ` }));
+        const taken = capture.take({ kind: "todo", text, project: null, source });
+        // Opening the app puts away a message that nobody did anything with.
+        return taken.then(() => capture.change({ text }));
     }
     return capture.change({
         text: japanese

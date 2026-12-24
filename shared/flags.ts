@@ -50,6 +50,11 @@ export interface FlagsOptions {
     /** The live connection: null when there is none, or no answer came. */
     send: (name: string, payload: unknown) => Promise<unknown>;
     connected: () => boolean;
+    /** The chats of the open team. The server tells the flags of all the person's teams. */
+    chats: {
+        get(): { status: string; chats: { id: string }[] };
+        subscribe(listener: () => void): () => void;
+    };
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -57,6 +62,7 @@ export interface FlagsOptions {
 const FLAGS = "flags.open";
 const REMINDERS = "flags.reminders";
 const MESSAGES = "flags.messages";
+const GONE = "flags.gone";
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 const SOON_MS = 1_000;
@@ -92,14 +98,16 @@ const path = (messageId: string, rest = "") =>
     `/api/v3/messages/${encodeURIComponent(messageId)}/${rest}`;
 
 export function createFlags(options: FlagsOptions) {
-    const { store, api, send, connected, now = Date.now, onError = () => {} } = options;
+    const { store, api, send, connected, chats, now = Date.now, onError = () => {} } = options;
     const listeners = new Set<() => void>();
     const inTurn = createTurns();
     const flags = new Map<string, Flag>();
     const reminders = new Map<string, number>();
     const messages = new Map<string, Message>();
-    /** Deleted, or no longer open to this person, as the server said on this connection. */
+    /** Deleted, or no longer open to this person, as the server said last. */
     const gone = new Set<string>();
+    /** To be asked for again. What is known of them stays until then. */
+    const recheck = new Set<string>();
     /** Not in the store, so they are kept here. */
     const apart = new Set<string>();
     let state: FlagsState = {
@@ -134,6 +142,11 @@ export function createFlags(options: FlagsOptions) {
             const wait = Math.min(next - now() + 1, LONGEST_TIMER_MS);
             passes = setTimeout(() => publish(), wait);
         }
+        const { status: list, chats: ours } = chats.get();
+        const here = list === "ready" ? new Set(ours.map(({ id }) => id)) : null;
+        /** Of this team, as far as is known. */
+        const isOurs = (message: Message | undefined) =>
+            !here || !message || here.has(message.channelId);
         state = {
             flags: new Map(flags),
             reminders: new Map(reminders),
@@ -141,6 +154,7 @@ export function createFlags(options: FlagsOptions) {
             open: [...flags.values()]
                 .filter(({ messageId: id }) => isOpen(id) && !gone.has(id))
                 .filter(({ messageId: id }) => !messages.get(id)?.deletedAt)
+                .filter(({ messageId: id }) => isOurs(messages.get(id)))
                 .sort((a, b) => (Date.parse(b.tsCreated) || 0) - (Date.parse(a.tsCreated) || 0))
                 .map(({ messageId }) => messageId),
             status,
@@ -159,34 +173,52 @@ export function createFlags(options: FlagsOptions) {
             [FLAGS, open],
             [REMINDERS, times],
             [MESSAGES, others],
+            [GONE, [...gone].filter(isOpen)],
         ] as const) {
             void store.setMark(key, JSON.stringify(value)).catch(onError);
         }
     }
 
+    function found(message: Message) {
+        messages.set(message.id, message);
+        apart.delete(message.id);
+        gone.delete(message.id);
+        recheck.delete(message.id);
+    }
+
     /** Finds the messages of the flags: on the device, else on the server. */
     async function lookOnce() {
-        const wanted = [...flags.keys()].filter((id) => !messages.has(id) && !gone.has(id));
+        const isWanted = (id: string) =>
+            flags.has(id) && (recheck.has(id) || (!messages.has(id) && !gone.has(id)));
+        const wanted = [...flags.keys()].filter(isWanted);
         if (!wanted.length) return;
-        for (const message of await store.byIds(wanted)) messages.set(message.id, message);
+        for (const message of await store.byIds(wanted)) found(message);
         publish();
         if (!api) return;
+        let problem: unknown = null;
         for (const id of wanted) {
             if (stopped) return;
-            if (messages.has(id) || !flags.has(id)) continue;
+            if (!isWanted(id)) continue;
             try {
                 const message = await api.get<unknown>(path(id));
                 if (!isMessage(message)) throw new Error("not a message");
-                messages.set(id, message);
+                found(message);
                 apart.add(id);
             } catch (error) {
+                if (error instanceof ApiError && error.kind === "offline") throw error;
                 // Only on the API's own word: something in between can answer 403 or 404 as well.
-                if (!(error instanceof ApiError && error.fromApi)) throw error;
+                if (!(error instanceof ApiError && error.fromApi)) {
+                    // The others may still come.
+                    problem ??= error;
+                    continue;
+                }
                 gone.add(id);
+                recheck.delete(id);
             }
             publish();
             keep();
         }
+        if (problem) throw problem;
     }
 
     function look(): Promise<void> {
@@ -221,7 +253,8 @@ export function createFlags(options: FlagsOptions) {
             for (const one of times) if (one) reminders.set(...one);
             break;
         }
-        gone.clear();
+        // The person may be able to read them again.
+        for (const id of gone) recheck.add(id);
         publish("ready");
         keep();
         await look();
@@ -329,9 +362,10 @@ export function createFlags(options: FlagsOptions) {
     }
 
     async function openCopy() {
-        const [open, times, others] = await Promise.all(
-            [FLAGS, REMINDERS, MESSAGES].map((key) => store.mark(key))
+        const [open, times, others, lost] = await Promise.all(
+            [FLAGS, REMINDERS, MESSAGES, GONE].map((key) => store.mark(key))
         );
+        for (const id of stored(lost ?? null)) if (typeof id === "string") gone.add(id);
         for (const flag of stored(open ?? null)) if (isFlag(flag)) flags.set(flag.messageId, flag);
         for (const one of stored(times ?? null).map(reminderOf)) if (one) reminders.set(...one);
         for (const message of stored(others ?? null)) {
@@ -339,10 +373,7 @@ export function createFlags(options: FlagsOptions) {
             messages.set(message.id, message);
             apart.add(message.id);
         }
-        for (const message of await store.byIds([...flags.keys()])) {
-            messages.set(message.id, message);
-            apart.delete(message.id);
-        }
+        for (const message of await store.byIds([...flags.keys()])) found(message);
         // Without servers nothing more will come.
         publish(open !== null || !api ? "ready" : "loading");
     }
@@ -357,14 +388,18 @@ export function createFlags(options: FlagsOptions) {
                   : change.kind === "chat"
         );
         if (!ids.length) return;
-        const found = await store.byIds(ids);
-        for (const message of found) {
-            messages.set(message.id, message);
-            apart.delete(message.id);
-        }
-        const here = new Set(found.map(({ id }) => id));
+        const there = await store.byIds(ids);
+        there.forEach(found);
+        const here = new Set(there.map(({ id }) => id));
         for (const id of ids) {
-            if (here.has(id) || change.kind === "chat") continue;
+            if (here.has(id)) continue;
+            if (change.kind === "chat") {
+                // The chat was loaded anew without it: it may have been changed or deleted.
+                if (messages.get(id)?.channelId !== change.channelId) continue;
+                apart.add(id);
+                recheck.add(id);
+                continue;
+            }
             // It left the device. The server knows whether this person can still read it.
             messages.delete(id);
             apart.delete(id);
@@ -373,7 +408,17 @@ export function createFlags(options: FlagsOptions) {
         keep();
         await look();
     }
-    const stopListening = store.onChange((one) => void changed(one).catch(onError));
+    let chatIds = "";
+    const listening = [
+        store.onChange((one) => void changed(one).catch(onError)),
+        chats.subscribe(() => {
+            const ids = chats.get().chats.map(({ id }) => id);
+            const next = `${chats.get().status} ${ids.sort().join()}`;
+            if (next === chatIds) return;
+            chatIds = next;
+            publish();
+        }),
+    ];
 
     return {
         get: (): FlagsState => state,
@@ -460,7 +505,7 @@ export function createFlags(options: FlagsOptions) {
             stopped = true;
             clearTimeout(retry);
             clearTimeout(passes);
-            stopListening();
+            listening.forEach((stop) => stop());
         },
     };
 }

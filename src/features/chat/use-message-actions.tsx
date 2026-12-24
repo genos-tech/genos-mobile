@@ -12,6 +12,7 @@ import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose, editable } from "@shared/compose";
 import type { Person } from "@shared/mentions";
@@ -137,13 +138,16 @@ export function useMessageActions(
         const text =
             textOf(message).trim() ||
             format(t.chat.messageFrom, { name: sender || t.chat.someone });
-        const project = data.capture.get().projects.find(({ id }) => id === chat?.projectId);
+        // Also when quick capture does not know it yet: a task must not go to another project.
+        const project =
+            typeof chat?.projectId === "number"
+                ? { id: chat.projectId, name: chatName(chat, data.userId, t.chats.row) }
+                : null;
         const source = {
             href: messageAddress(message, chat),
             from: t.chat.source[placeOf(message, chat?.kind)],
-            text,
         };
-        const taken = data.capture.take({ kind, project: project ?? null, source });
+        const taken = data.capture.take({ kind, text, project, source });
         // The text is in the sheet all the same.
         taken.catch(() => {});
         router.push("/capture");
