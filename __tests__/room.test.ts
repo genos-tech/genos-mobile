@@ -282,6 +282,12 @@ test.each([
     ["the last one is my own", { count: 2, upTo: message(8) }, { 10: mine }, null],
     ["more than the chat has", { count: 40, upTo: message(10) }, {}, "m00001"],
     ["the list does not have the chat", null, {}, null],
+    // The list's read position says it, whatever a count would reach back to.
+    ["after the read position", { count: 9, upTo: message(10), readSeq: 6 }, {}, "m00007"],
+    ["a chat never read", { count: 10, upTo: message(10), readSeq: null }, {}, "m00001"],
+    ["read to the end", { count: 1, upTo: message(10), readSeq: 10 }, {}, null],
+    ["own message after that", { count: 4, upTo: message(10), readSeq: 5 }, { 7: mine }, "m00008"],
+    ["read, and something came", { count: 0, upTo: message(9), readSeq: 9 }, {}, "m00010"],
 ])("the first new message: %s", async (_, unread, changed, first) => {
     const history = range(1, 10).map((m) => ({
         ...m,
@@ -295,6 +301,16 @@ test.each([
     await store.save(message(11));
     await settle();
     expect(room.get().newFrom).toBe(first);
+});
+
+test("with the read position, the line is found however many are unread", async () => {
+    const { room } = await setup(range(1, 150), {
+        unread: { count: 100, upTo: message(150), readSeq: 30 },
+    });
+    await room.open();
+    expect(room.get().newFrom).toBeNull();
+    await toTheStart(room);
+    expect(room.get().newFrom).toBe("m00031");
 });
 
 test("the first new message is looked for only when nothing is missing", async () => {

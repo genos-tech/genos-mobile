@@ -25,6 +25,8 @@ import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { peopleOf } from "@shared/people";
+import { createPresence, type Presence } from "@shared/presence";
+import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
@@ -37,6 +39,10 @@ import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-fi
 export interface Data {
     store: ReturnType<typeof createStore>;
     chats: Chats;
+    /** Who is online. */
+    presence: Presence;
+    /** For starting a chat. Absent in a build with no servers. */
+    starter: Starter | null;
     /** Quick capture: what is written there, and what waits to be saved. */
     capture: Capture;
     /** Requests, mentions and reminders. */
@@ -122,7 +128,8 @@ async function start(account: OpenAccount): Promise<Running> {
     const stopFiles = [() => files.stop(), () => outgoing.stop()];
     const unreadIn = (chats: Chats, channelId: string) => {
         const chat = chats.get().chats.find((one) => one.id === channelId);
-        return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
+        if (!chat) return null;
+        return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
     const me = { userId, userName: account.name };
     const capture = createCapture({
@@ -135,6 +142,7 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await capture.open();
+    const presence = createPresence();
     const inbox = createInbox({
         store,
         server: api && liveBase ? createInboxServer(api, teamId) : null,
@@ -157,9 +165,12 @@ async function start(account: OpenAccount): Promise<Running> {
         await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
+        let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { goTestOffline } = await import("./test-chats");
+            const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
             goTestOffline(chats, inbox);
+            hearTestPeople(presence);
+            starter = testStarter();
         }
         const room = (channelId: string) =>
             createRoom({
@@ -184,6 +195,8 @@ async function start(account: OpenAccount): Promise<Running> {
         return {
             store,
             chats,
+            presence,
+            starter,
             capture,
             inbox,
             sync: null,
@@ -196,7 +209,13 @@ async function start(account: OpenAccount): Promise<Running> {
             files,
             outgoing,
             userId,
-            stop: () => stopAll([() => capture.stop(), () => inbox.stop(), ...stopFiles]),
+            stop: () =>
+                stopAll([
+                    () => presence.stop(),
+                    () => capture.stop(),
+                    () => inbox.stop(),
+                    ...stopFiles,
+                ]),
         };
     }
 
@@ -225,6 +244,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
             inbox.onEvent(name, payload);
+            presence.onEvent(name, payload);
         },
     });
     const reads = createReads({
@@ -272,6 +292,7 @@ async function start(account: OpenAccount): Promise<Running> {
         stopAll([
             () => sync.stop(),
             () => chats.stop(),
+            () => presence.stop(),
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
@@ -302,6 +323,8 @@ async function start(account: OpenAccount): Promise<Running> {
     return {
         store,
         chats,
+        presence,
+        starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,
         sync,

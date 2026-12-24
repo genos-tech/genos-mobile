@@ -49,6 +49,13 @@ const MOST_UNREAD = 99;
 
 type Person = { userId?: string; userName?: string } | null | undefined;
 
+/** Who a direct chat is with, or null for any other chat. */
+export function partnerId(chat: Chat): string | null {
+    if (chat.kind !== ChatKind.direct) return null;
+    const id = (chat.dmPartner as { userId?: unknown } | null | undefined)?.userId;
+    return typeof id === "string" ? id : null;
+}
+
 export function chatName(
     chat: Chat,
     userId: string,

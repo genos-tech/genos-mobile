@@ -399,9 +399,11 @@ test("what the parts ask for at once, at the first connection and at the next on
     const lists = [
         "/api/v2/inbox/",
         "/api/v2/task/questions/open/",
+        "/api/v2/user/notification-preferences/",
         "/api/v3/activities/",
         "/api/v3/channels/",
         "/api/v3/channels/changed/",
+        "/api/v3/pins/",
     ];
     const paths = () => asked().map((path) => path.split("?")[0]);
     try {

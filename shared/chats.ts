@@ -21,6 +21,12 @@ export interface Chat {
     tsCreated: string;
     /** Kept on the device: the place of the newest unread message that names this person. */
     mentionedAt?: number | null;
+    /** The place of the last message read in the chat itself; null when none was ever read. */
+    lastReadSeq?: number | null;
+    /** As the list said it: the place of the newest unread message that names this person. */
+    unreadMentionSeq?: number | null;
+    /** How many are in the chat; null for a direct message. */
+    memberCount?: number | null;
     /** Everything else is kept as it came, for the screens that show it. */
     [field: string]: unknown;
 }
@@ -58,8 +64,12 @@ export interface ChatListStore {
 }
 
 export interface ChatList {
-    /** Newest first. */
+    /** The pinned ones first, then newest first. */
     chats: Chat[];
+    /** The ids of the chats this person pinned. */
+    pinned: ReadonlySet<string>;
+    /** The ids of the chats whose notifications this person turned off. */
+    muted: ReadonlySet<string>;
     /** "ready" as soon as there is a copy to show, however old. */
     status: "loading" | "ready" | "failed";
     /** When the copy was last known to be right. */
@@ -83,6 +93,8 @@ export interface ChatsOptions {
 }
 
 const AS_OF = "chats.as_of";
+const PINNED = "chats.pinned";
+const MUTED = "chats.muted";
 /** Several events often come together; one new list answers them all. */
 const REFRESH_SOON_MS = 1_000;
 const FIRST_PAUSE_MS = 5_000;
@@ -98,6 +110,30 @@ const place = (message: Message | null): number =>
 const sender = (message: Message | null): string | undefined =>
     (message?.sender as { userId?: string } | null | undefined)?.userId;
 
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+    a.size === b.size && [...a].every((id) => b.has(id));
+
+/** Ids as kept on the device. */
+function storedIds(value: string | null): Set<string> {
+    try {
+        const ids: unknown = JSON.parse(value ?? "[]");
+        return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : []);
+    } catch {
+        return new Set();
+    }
+}
+
+/** The chat ids of the rows the server answered with. */
+function answeredIds(rows: unknown, field: string): Set<string> {
+    if (!Array.isArray(rows)) throw new Error("not a list");
+    return new Set(
+        rows.flatMap((row: Record<string, unknown> | null) => {
+            const id = row?.[field];
+            return typeof id === "string" ? [id] : [];
+        })
+    );
+}
+
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
     const { sendReads, now = Date.now, onError = () => {} } = options;
@@ -105,7 +141,15 @@ export function createChats(options: ChatsOptions) {
     /** The messages counted as unread since the row came from the server, so none counts twice. */
     const counted = new Map<string, { upTo: number; ids: Set<string> }>();
     const listeners = new Set<() => void>();
-    let state: ChatList = { chats: [], status: "loading", asOf: null, offline: false, drafts: {} };
+    let state: ChatList = {
+        chats: [],
+        pinned: new Set(),
+        muted: new Set(),
+        status: "loading",
+        asOf: null,
+        offline: false,
+        drafts: {},
+    };
     let running: Promise<void> | null = null;
     let again = false;
     /** What happened while the list was being fetched: the answer may be from before it. */
@@ -124,13 +168,82 @@ export function createChats(options: ChatsOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** Pinned or unpinned while the list of pins was on its way: it may be from before. */
+    let pinnedMeanwhile: Map<string, boolean> | null = null;
+    let marksRead = 0;
+    let marksTimer: number | undefined;
+    let marksPause = FIRST_PAUSE_MS;
+
     function publish(change: Partial<ChatList> = {}) {
+        const pinned = change.pinned ?? state.pinned;
+        const pin = (chat: Chat) => (pinned.has(chat.id) ? 1 : 0);
         state = {
             ...state,
-            chats: [...rows.values()].sort((a, b) => time(b) - time(a) || (a.id < b.id ? -1 : 1)),
+            chats: [...rows.values()].sort(
+                (a, b) => pin(b) - pin(a) || time(b) - time(a) || (a.id < b.id ? -1 : 1)
+            ),
             ...change,
         };
         listeners.forEach((listener) => listener());
+    }
+
+    function setMarks(name: "pinned" | "muted", ids: ReadonlySet<string>) {
+        if (sameIds(state[name], ids)) return;
+        const key = name === "pinned" ? PINNED : MUTED;
+        void store.setMark(key, JSON.stringify([...ids])).catch(onError);
+        publish({ [name]: ids });
+    }
+
+    function pinned(channelId: unknown, on: boolean) {
+        if (typeof channelId !== "string") return;
+        pinnedMeanwhile?.set(channelId, on);
+        const ids = new Set(state.pinned);
+        if (on) ids.add(channelId);
+        else ids.delete(channelId);
+        setMarks("pinned", ids);
+    }
+
+    /**
+     * The person's pins and mutes, which are not in the rows. When one of them cannot be read,
+     * what the device has stays; the chat list does not wait for either.
+     */
+    async function readMarks(): Promise<void> {
+        clearTimeout(marksTimer);
+        if (!api || stopped) return;
+        const read = ++marksRead;
+        let failed = false;
+        const fail = (error: unknown) => {
+            failed = true;
+            onError(error);
+        };
+        const meanwhile = new Map<string, boolean>();
+        pinnedMeanwhile = meanwhile;
+        const current = () => !stopped && read === marksRead;
+        // One after the other: the other parts of the app ask at the same moment.
+        await api
+            .get<{ pins?: unknown }>("/api/v3/pins/")
+            .then((answer) => {
+                if (!current()) return;
+                const ids = answeredIds(answer?.pins, "channelId");
+                meanwhile.forEach((on, id) => (on ? ids.add(id) : ids.delete(id)));
+                setMarks("pinned", ids);
+            })
+            .catch(fail);
+        if (!current()) return;
+        // Changes of the mutes are not announced: they are read with each connection.
+        await api
+            .get<{ muted_chats?: unknown }>("/api/v2/user/notification-preferences/")
+            .then((answer) => {
+                if (current()) setMarks("muted", answeredIds(answer?.muted_chats, "chat_id"));
+            })
+            .catch(fail);
+        if (!current()) return;
+        if (!failed) {
+            marksPause = FIRST_PAUSE_MS;
+            return;
+        }
+        marksTimer = setTimeout(() => void readMarks(), marksPause);
+        marksPause = Math.min(marksPause * 2, LONGEST_PAUSE_MS);
     }
 
     const keep = (changed: Chat[], gone: string[] = []) =>
@@ -169,7 +282,10 @@ export function createChats(options: ChatsOptions) {
         const unreadCount = sender(chat.latestMessage) === userId ? 0 : chat.unreadCount;
         const latest = place(chat.latestMessage);
         let mentionedAt = before?.mentionedAt ?? null;
-        if (mentionsMe(chat.latestMessage)) {
+        if (chat.unreadMentionSeq !== undefined) {
+            mentionedAt = chat.unreadMentionSeq;
+        } else if (mentionsMe(chat.latestMessage)) {
+            // A server that does not say it: only the last message tells.
             mentionedAt = latest;
         } else if (mentionedAt !== null) {
             const same =
@@ -189,19 +305,27 @@ export function createChats(options: ChatsOptions) {
             return refreshSoon();
         }
         const count = counted.get(chat.id);
-        let { unreadCount, mentionedAt = null, latestMessage } = chat;
+        let { unreadCount, mentionedAt = null, latestMessage, lastReadSeq } = chat;
         if (!latestMessage || place(latestMessage) <= place(message)) latestMessage = message;
         if (sender(message) === userId) {
             if (latestMessage === message) {
                 unreadCount = 0;
                 mentionedAt = null;
+                // Who writes has read what is before it.
+                if (lastReadSeq !== undefined) lastReadSeq = place(message);
             }
         } else if (count && place(message) > count.upTo && !count.ids.has(message.id)) {
             count.ids.add(message.id);
             unreadCount += 1;
             if (mentionsMe(message)) mentionedAt = Math.max(mentionedAt ?? 0, place(message));
         }
-        put({ ...chat, latestMessage, unreadCount, mentionedAt });
+        put({
+            ...chat,
+            latestMessage,
+            unreadCount,
+            mentionedAt,
+            ...(lastReadSeq !== undefined && { lastReadSeq }),
+        });
     }
 
     async function readUpTo(channelId: string, messageId: string) {
@@ -220,8 +344,17 @@ export function createChats(options: ChatsOptions) {
             const unreadCount = Math.min(chat.unreadCount, read.unread);
             const at = chat.mentionedAt ?? null;
             const mentionedAt = unreadCount && at !== null && at > read.place ? at : null;
-            if (unreadCount === chat.unreadCount && mentionedAt === at) return;
-            return put({ ...chat, unreadCount, mentionedAt });
+            const known = chat.lastReadSeq;
+            const lastReadSeq = known === undefined ? undefined : Math.max(known ?? 0, read.place);
+            if (unreadCount === chat.unreadCount && mentionedAt === at && lastReadSeq === known) {
+                return;
+            }
+            return put({
+                ...chat,
+                unreadCount,
+                mentionedAt,
+                ...(lastReadSeq !== undefined && { lastReadSeq }),
+            });
         }
     }
 
@@ -324,6 +457,11 @@ export function createChats(options: ChatsOptions) {
         return running;
     }
 
+    /** The list, and with it the pins and mutes. */
+    const refreshAll = async (): Promise<void> => {
+        await Promise.all([refresh(), readMarks()]);
+    };
+
     function later(ms: number) {
         if (timer !== undefined || stopped || !api) return;
         timer = setTimeout(() => {
@@ -337,6 +475,12 @@ export function createChats(options: ChatsOptions) {
         if (running) again = true;
         else later(REFRESH_SOON_MS);
     };
+
+    /** Who is in a chat of more than two is in its row: how many, and for some their names. */
+    function membersChanged(channelId: string) {
+        const kind = rows.get(channelId)?.kind;
+        if (kind !== undefined && kind !== ChatKind.direct) refreshSoon();
+    }
 
     function onEvent(name: string, payload: unknown) {
         const event = (payload ?? {}) as Record<string, unknown>;
@@ -352,6 +496,10 @@ export function createChats(options: ChatsOptions) {
             refreshSoon();
         };
         switch (name) {
+            case "pin.added":
+                return pinned((event.pin as { channelId?: unknown } | null)?.channelId, true);
+            case "pin.removed":
+                return pinned(channelId, false);
             case "message.created":
                 if (!isMessage(event)) return;
                 if (running) arrived.push(event);
@@ -394,15 +542,13 @@ export function createChats(options: ChatsOptions) {
             case "channel.member_added": {
                 const added = (event.member as { userId?: string } | null)?.userId;
                 if (added === userId) return appeared();
-                // A chat of several people is named after them.
-                if (channelId && rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
+                if (channelId) membersChanged(channelId);
                 return;
             }
             case "channel.member_removed":
                 if (!channelId) return;
                 if (event.userId === userId) return drop([channelId]);
-                if (rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
-                return;
+                return membersChanged(channelId);
             case "membership.removed":
                 if (Array.isArray(event.channels)) {
                     drop(event.channels.map((c: { id?: unknown } | null) => String(c?.id ?? "")));
@@ -420,10 +566,12 @@ export function createChats(options: ChatsOptions) {
 
         /** The device's copy, before anything else happens. */
         async open() {
-            const [chats, asOf, drafts] = await Promise.all([
+            const [chats, asOf, drafts, pins, mutes] = await Promise.all([
                 store.chats(),
                 store.mark(AS_OF),
                 store.drafts(),
+                store.mark(PINNED),
+                store.mark(MUTED),
             ]);
             for (const chat of chats) {
                 rows.set(chat.id, chat);
@@ -434,16 +582,33 @@ export function createChats(options: ChatsOptions) {
                 status: known ? "ready" : "loading",
                 asOf: Number(asOf) || null,
                 drafts,
+                pinned: storedIds(pins),
+                muted: storedIds(mutes),
             });
         },
 
-        refresh,
+        refresh: refreshAll,
         onEvent,
 
         /** The person asked for another try: the screen shows that it is under way. */
         retry() {
             if (state.status === "failed") publish({ status: "loading" });
-            return refresh();
+            return refreshAll();
+        },
+
+        /**
+         * This person just started this chat, or opened it again: it belongs in the list now.
+         * "elsewhere": it is a chat of another of their teams. "unread": the list could not be
+         * read, so it will be there later.
+         */
+        async started(channelId: string): Promise<"listed" | "elsewhere" | "unread"> {
+            elsewhere.delete(channelId);
+            left.delete(channelId);
+            subscribe(channelId);
+            const before = state.asOf;
+            await refresh();
+            if (rows.has(channelId)) return "listed";
+            return state.asOf === before ? "unread" : "elsewhere";
         },
 
         /** The person has seen the chat up to this message, on this device. */
@@ -463,7 +628,7 @@ export function createChats(options: ChatsOptions) {
             fresh = false;
             elsewhere.clear();
             publish({ offline: false });
-            return refresh();
+            return refreshAll();
         },
 
         /** The connection ended. Up to now the copy was right, if this connection made it so. */
@@ -482,6 +647,7 @@ export function createChats(options: ChatsOptions) {
 
         stop() {
             stopped = true;
+            clearTimeout(marksTimer);
             clearTimeout(timer);
             timer = undefined;
         },

@@ -10,12 +10,16 @@ export function Avatar({
     name,
     kind = "person",
     size,
+    online,
 }: {
     name: string;
     kind?: "person" | "group" | "project";
     size: number;
+    /** Draws the green dot. Say it in words next to it. */
+    online?: boolean;
 }) {
-    return (
+    const dot = Math.round(size * 0.29);
+    const circle = (
         <View
             accessible={false}
             importantForAccessibility="no-hide-descendants"
@@ -51,6 +55,28 @@ export function Avatar({
                     size={Math.round(size * 0.46)}
                 />
             )}
+        </View>
+    );
+    if (!online) return circle;
+    return (
+        <View>
+            {circle}
+            <View
+                testID="online-dot"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={{
+                    position: "absolute",
+                    bottom: 0,
+                    end: 0,
+                    width: dot,
+                    height: dot,
+                    borderRadius: radius.full,
+                    borderWidth: 2,
+                    borderColor: colors.background,
+                    backgroundColor: colors.online,
+                }}
+            />
         </View>
     );
 }

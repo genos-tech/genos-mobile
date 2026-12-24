@@ -15,6 +15,7 @@ import { format } from "@shared/format";
 const AVATAR = 48;
 const LARGE_AVATAR = 64;
 const GAP = 12;
+const MARK = 14;
 
 /** Drawn again only when its own chat, the day or the language changes. */
 export const ChatListRow = memo(function ChatListRow({
@@ -23,6 +24,9 @@ export const ChatListRow = memo(function ChatListRow({
     userId,
     times,
     now,
+    pinned = false,
+    muted = false,
+    online = false,
     onOpen,
 }: {
     chat: Chat;
@@ -31,10 +35,16 @@ export const ChatListRow = memo(function ChatListRow({
     times: Times;
     /** Any moment of the current day. */
     now: number;
+    pinned?: boolean;
+    muted?: boolean;
+    /** The person of a direct chat is online. */
+    online?: boolean;
     onOpen: (chatId: string) => void;
 }) {
     const t = useMessages();
     const large = useLargeText();
+    // The marks grow with the words beside them.
+    const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     const row = chatRow(chat, userId, t.chats.row, draft);
     const unread = row.unread !== null;
     const time = row.at === null ? "" : times.short(row.at, now);
@@ -44,6 +54,9 @@ export const ChatListRow = memo(function ChatListRow({
 
     const spoken = [
         row.name,
+        pinned && t.chats.row.pinned,
+        muted && t.chats.row.muted,
+        online && t.chats.row.online,
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.mentioned && t.chats.row.mentioned,
         row.text && line,
@@ -63,7 +76,12 @@ export const ChatListRow = memo(function ChatListRow({
             })}
         >
             <View style={{ paddingTop: large ? 0 : GAP }}>
-                <Avatar name={row.name} kind={row.kind} size={large ? LARGE_AVATAR : AVATAR} />
+                <Avatar
+                    name={row.name}
+                    kind={row.kind}
+                    size={large ? LARGE_AVATAR : AVATAR}
+                    online={online}
+                />
             </View>
             <View
                 style={{
@@ -79,28 +97,53 @@ export const ChatListRow = memo(function ChatListRow({
                 <View
                     style={{
                         flexDirection: large ? "column" : "row",
-                        alignItems: large ? "flex-start" : "baseline",
+                        alignItems: large ? "flex-start" : "center",
                         gap: large ? 0 : spacing.sm,
                     }}
                 >
-                    <ThemedText
-                        numberOfLines={large ? undefined : 1}
+                    {/* The muted mark stays right after the name, also a long one. */}
+                    <View
                         style={{
                             flex: large ? undefined : 1,
-                            fontWeight: unread ? "700" : "500",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: spacing.xs,
                         }}
                     >
-                        {row.name}
-                    </ThemedText>
-                    <ThemedText
-                        variant="footnote"
-                        style={{
-                            color: unread ? colors.accentText : colors.textTertiary,
-                            fontVariant: ["tabular-nums"],
-                        }}
-                    >
-                        {time}
-                    </ThemedText>
+                        <ThemedText
+                            numberOfLines={large ? undefined : 1}
+                            style={{ flexShrink: 1, fontWeight: unread ? "700" : "500" }}
+                        >
+                            {row.name}
+                        </ThemedText>
+                        {muted ? (
+                            <SymbolView
+                                testID="mark-muted"
+                                name="speaker.slash.fill"
+                                tintColor={colors.textTertiary}
+                                size={mark}
+                            />
+                        ) : null}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                        {pinned ? (
+                            <SymbolView
+                                testID="mark-pinned"
+                                name="pin.fill"
+                                tintColor={colors.textTertiary}
+                                size={mark}
+                            />
+                        ) : null}
+                        <ThemedText
+                            variant="footnote"
+                            style={{
+                                color: unread ? colors.accentText : colors.textTertiary,
+                                fontVariant: ["tabular-nums"],
+                            }}
+                        >
+                            {time}
+                        </ThemedText>
+                    </View>
                 </View>
                 <View
                     style={{
