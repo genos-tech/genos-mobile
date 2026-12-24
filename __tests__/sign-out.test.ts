@@ -220,7 +220,7 @@ test("one folder that cannot be deleted does not keep the others", async () => {
     expect(leftByPickers.filter(existsSync)).toEqual([]);
 });
 
-test("a part that cannot be stopped keeps neither the others running nor anything here", async () => {
+test("a part that cannot be stopped keeps nothing here, also when it still writes", async () => {
     const { keyStore } = jest.requireMock("@/platform/key-store");
     await session.start(testGrant());
     const data = await startData(account);
@@ -230,9 +230,42 @@ test("a part that cannot be stopped keeps neither the others running nor anythin
         throw new Error("stuck");
     });
     const next = jest.spyOn(data!.outgoing, "stop");
+    // It writes once more, to a folder that was deleted already.
+    const late = join(container, "cache/picked/2-2/late.pdf");
+    const remove = Directory.prototype.delete;
+    let written = 0;
+    const deleting = jest.spyOn(Directory.prototype, "delete").mockImplementation(function (
+        this: Directory
+    ) {
+        remove.call(this);
+        if (this.name === "ImageManipulator" && (written += 1) === 1) write([late]);
+    });
     await session.signOut();
+    deleting.mockRestore();
     expect(next).toHaveBeenCalled();
-    expect(leftByPickers.filter(existsSync)).toEqual([]);
+    expect(written).toBe(1);
+    expect([...leftByPickers, late].filter(existsSync)).toEqual([]);
     expect(files.size).toBe(0);
     expect([...keyStore.values.keys()]).toEqual([]);
+});
+
+test("a temporary folder that cannot be read does not keep the other folders", async () => {
+    const { keyStore } = jest.requireMock("@/platform/key-store");
+    await session.start(testGrant());
+    await startData(account);
+    write(leftByPickers);
+    const list = Directory.prototype.list;
+    const stuck = jest.spyOn(Directory.prototype, "list").mockImplementation(function (
+        this: Directory
+    ) {
+        if (this.name === "tmp") throw new Error("busy");
+        return list.call(this);
+    });
+    await session.signOut();
+    stuck.mockRestore();
+    expect(leftByPickers.filter(existsSync)).toEqual(leftByPickers.slice(0, 2));
+    expect(files.size).toBe(0);
+    expect([...keyStore.values.keys()]).toEqual(["genos.session.wipe"]);
+    await session.restore();
+    expect(leftByPickers.filter(existsSync)).toEqual([]);
 });

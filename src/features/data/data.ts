@@ -62,17 +62,14 @@ export interface Data {
 
 type Running = Data & { stop: () => Promise<void> };
 
-/** Ends every part, also when one of them cannot be ended: nothing may go on after a sign-out. */
+/**
+ * Ends every part, also when one of them cannot be ended: nothing may go on after a sign-out.
+ * Rejects then, but only when all had their turn.
+ */
 async function stopAll(parts: (() => unknown)[]): Promise<void> {
-    await Promise.all(
-        parts.map(async (part) => {
-            try {
-                await part();
-            } catch (error) {
-                log.error("data.stop_failed", { name: (error as Error).name });
-            }
-        })
-    );
+    const ends = await Promise.allSettled(parts.map(async (part) => part()));
+    const failed = ends.find((end) => end.status === "rejected");
+    if (failed) throw failed.reason;
 }
 
 let running: Promise<Running | null> | null = null;
@@ -346,11 +343,15 @@ async function removeData(): Promise<void> {
     running = null;
     lastAccount = null;
     show({ status: "starting" });
-    await (await current)?.stop();
+    // Each also when the one before failed. A failure stays one, so the next start clears again.
     try {
-        deleteMessageFiles();
+        await (await current)?.stop();
     } finally {
-        await removeDatabase();
+        try {
+            deleteMessageFiles();
+        } finally {
+            await removeDatabase();
+        }
     }
 }
 
