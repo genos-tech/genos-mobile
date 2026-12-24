@@ -7,9 +7,10 @@ import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
+import { WebPartCheck } from "@/features/web-check/web-part-check";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
-import { navigationTheme } from "@/theme/navigation";
+import { navigationTheme, solidBar } from "@/theme/navigation";
 import { isOpen } from "@shared/session";
 
 export { ErrorScreen as ErrorBoundary };
@@ -78,9 +79,14 @@ export default function RootLayout() {
                         name="sign-in"
                         options={{ headerShown: false, title: t.signIn.submit }}
                     />
-                    <Stack.Screen name="two-step" options={{ title: t.twoStep.title }} />
+                    <Stack.Screen
+                        name="two-step"
+                        options={{ ...solidBar, title: t.twoStep.title }}
+                    />
                 </Stack.Protected>
             </Stack>
+            {/* Here and not in a screen: one that is covered leaves the window, and its page stops. */}
+            {open ? <WebPartCheck /> : null}
         </ThemeProvider>
     );
 }
