@@ -69,7 +69,6 @@ export const ja: Messages = {
             "プロジェクトをまだ読み込めていません。オンラインになってからもう一度お試しください",
         check: "{count, plural, one {確認が必要な項目が#件} other {確認が必要な項目が#件}}",
         refusedItem: "保存できませんでした：{title}",
-        unsureItem: "保存できていない可能性があります：{title}",
         sendAgain: "もう一度保存",
         edit: "内容を直す",
         delete: "削除",

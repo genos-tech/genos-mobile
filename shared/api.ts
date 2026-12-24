@@ -17,7 +17,9 @@ export class ApiError extends Error {
         /** The request did not leave the app, or was turned away at the door. */
         readonly unsent = false,
         /** The plan has no room for more of this. */
-        readonly limitReached = false
+        readonly limitReached = false,
+        /** genos-api's own name for what happened, read where the app acts on it. */
+        readonly code?: string
     ) {
         // No address and no answer text: both can hold personal data.
         super(`API call failed: ${kind}`);
@@ -86,7 +88,8 @@ export function createApi(options: {
                 status,
                 (status === 403 || status === 404) && (await isApiRefusal(reply)),
                 false,
-                (status === 413 || status === 429) && (await isPlanLimit(reply))
+                (status === 413 || status === 429) && (await isPlanLimit(reply)),
+                status === 410 ? await codeOf(reply) : undefined
             );
         }
     }
@@ -120,6 +123,11 @@ async function isApiRefusal(reply: Reply): Promise<boolean> {
 async function isPlanLimit(reply: Reply): Promise<boolean> {
     const body = (await reply.json().catch(() => null)) as { limit_reached?: unknown } | null;
     return body?.limit_reached === true;
+}
+
+async function codeOf(reply: Reply): Promise<string | undefined> {
+    const body = (await reply.json().catch(() => null)) as { code?: unknown } | null;
+    return typeof body?.code === "string" ? body.code : undefined;
 }
 
 function kindOf(status: number): ApiErrorKind {

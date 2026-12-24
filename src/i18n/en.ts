@@ -67,7 +67,6 @@ export const en = {
         noProject: "Your projects are not here yet. Try again when you’re online",
         check: "{count, plural, one {# text needs a look} other {# texts need a look}}",
         refusedItem: "Not saved: {title}",
-        unsureItem: "Maybe not saved: {title}",
         sendAgain: "Save again",
         edit: "Change it",
         delete: "Delete",
