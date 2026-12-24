@@ -110,6 +110,11 @@ for _ in 1...2 {
     let (answer, file, progress) = download("/file")
     check("a file is saved", answer.status == 200 && size(file) == 300_000, answer)
     check("progress is told", progress.allSatisfy { $0 > 0 && $0 <= 1 }, progress)
+    check("and no kind of copy, as the server says none", answer.variant == "", answer)
+}
+do {
+    let (copy, file, _) = download("/file?w=800")
+    check("which file the server sent is told", copy.variant == "w800" && size(file) == 13, copy)
 }
 for status in [301, 302, 303, 307, 308] {
     let (answer, file, _) = download("/redirect/\(status)")

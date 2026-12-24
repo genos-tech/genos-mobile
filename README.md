@@ -87,6 +87,9 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
   [`shared/files.ts`](shared/files.ts) says which addresses are fetched at all; the others open in
   the browser. `scripts/test-transfer.sh` tries it against real servers.
+- A picture in a chat is asked for 800 wide (`?w=800`); opening, sharing and saving take the whole
+  one. The server says in `X-Media-Variant` which of the two it sent, and each is kept under its
+  own address.
 - The system would keep answers of the server in a file of its own (`Cache.db`), outside the
   encrypted store. [`WebCacheOff.swift`](modules/genos-transfer/ios/WebCacheOff.swift) turns that
   off for the whole app before the first request, and deletes what an earlier version left. Expo's
@@ -156,3 +159,5 @@ Expo releases several SDKs a year. Move one SDK at a time.
    there is nothing to migrate in it.
 5. Look at the simulator screenshots, then try the app on a real iPhone.
 6. Update `scripts/audit-allow.json` for advisories that are gone.
+7. Remove the `overrides` in `package.json` that the new versions no longer need. The `glob` and
+   `minimatch` entries hold those two on patched releases.
