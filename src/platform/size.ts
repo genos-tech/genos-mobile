@@ -16,17 +16,17 @@ type List = { getNativeScrollRef(): View | null | undefined };
  * at the same moment, it repeats its work on views that already have their place, and reports
  * none of them. So the first size is read, not waited for. The same size may be told twice.
  *
- * A view that needs a ref of its own passes it as `own`: a view takes only one.
+ * A view that needs a ref of its own passes it as `ownRef`: a view takes only one.
  */
 export function useSize<V extends View | List = View | List>(
     onSize: ((size: Size) => void) | undefined,
-    own?: RefObject<V | null>
+    ownRef?: RefObject<V | null>
 ) {
     const first = useRef(onSize);
     /** Called once the view and its place are committed. */
     const ref = useCallback(
         (view: V | null) => {
-            if (own) own.current = view;
+            if (ownRef) ownRef.current = view;
             const measured =
                 view && ("measure" in view ? (view as View) : view.getNativeScrollRef());
             measured?.measure((_x, _y, width, height) => {
@@ -34,7 +34,7 @@ export function useSize<V extends View | List = View | List>(
                 if (width || height) first.current?.({ width, height });
             });
         },
-        [own]
+        [ownRef]
     );
     const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
         onSize?.({ width: layout.width, height: layout.height });
