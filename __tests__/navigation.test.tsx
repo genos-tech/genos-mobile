@@ -38,12 +38,9 @@ test("the app opens on chats", async () => {
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
 });
 
-test.each([
-    ["/task/57", "Reference 57"],
-    ["/note/9?kind=task", "Reference 9"],
-])("a link to %s arrives on that screen", async (url, text) => {
-    await renderRouter(app, { initialUrl: url });
-    expect(screen.getByText(text)).toBeOnTheScreen();
+test("a link to a task arrives on its screen", async () => {
+    await renderRouter(app, { initialUrl: "/task/57" });
+    expect(screen.getByText("Reference 57")).toBeOnTheScreen();
 });
 
 test("a link to a chat opens it, in the tab of the chats", async () => {

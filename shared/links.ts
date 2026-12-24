@@ -18,7 +18,9 @@ export type AppLink =
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
-const NOTE_KINDS: readonly string[] = ["personal", "task", "chat"];
+const NOTE_KINDS: readonly unknown[] = ["personal", "task", "chat"];
+
+export const isNoteKind = (value: unknown): value is NoteKind => NOTE_KINDS.includes(value);
 
 const isId = (value: string | undefined): value is string => !!value && ID.test(value);
 const split = (path: string) => path.split("/").filter(Boolean);
@@ -80,9 +82,7 @@ export function parseLink(url: string): AppLink | null {
     if (first === "task") return { screen: "task", id, ...(commentId && { commentId }) };
     if (first === "note") {
         const kind = param(query, "kind");
-        return kind && NOTE_KINDS.includes(kind)
-            ? { screen: "note", id, kind: kind as NoteKind }
-            : null;
+        return isNoteKind(kind) ? { screen: "note", id, kind } : null;
     }
     return null;
 }

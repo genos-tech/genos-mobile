@@ -1,0 +1,34 @@
+/**
+ * The pages of the web app that are shown inside this app, by path. Every one starts with `/app`:
+ * only there does the web app take its token from the app and leave out its own navigation.
+ */
+import type { NoteKind } from "./links";
+
+export interface Reader {
+    teamId: string;
+    /** The language of the app, such as "ja". */
+    language: string;
+}
+
+const withReader = (path: string, { teamId, language }: Reader, more = "") =>
+    `/app/workspace/${path}?team=${encodeURIComponent(teamId)}` +
+    `&lang=${encodeURIComponent(language)}${more}`;
+
+/** A note finds its task or chat by itself, so their places in the path stay 0. */
+const NOTE_PATH: Record<NoteKind, string> = {
+    personal: "notes/my/",
+    task: "notes/task/project/0/task/0/note/",
+    chat: "notes/chat/pm/0/thread/0/note/",
+};
+
+/** A note in its editor. The notes of the team are personal ones, too. */
+export const notePage = (kind: NoteKind, id: string, reader: Reader): string =>
+    withReader(NOTE_PATH[kind] + encodeURIComponent(id), reader);
+
+/** The description of a task or a milestone in its editor, and nothing else of the task. */
+export const descriptionPage = (projectId: number, taskId: string, reader: Reader): string =>
+    withReader(
+        `tasks/project/${projectId}/task/${encodeURIComponent(taskId)}`,
+        reader,
+        "&view=description"
+    );
