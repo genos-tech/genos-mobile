@@ -30,6 +30,7 @@ Local builds are "Genos Dev" (`dev.genosai.app.dev`). `APP_VARIANT=production` i
 | `src/theme/`      | Colors, spacing and text styles, and nowhere else                                   |
 | `src/i18n/`       | Every word on screen (English is the source, then Japanese)                         |
 | `src/platform/`   | Code that talks to the device, behind small interfaces                              |
+| `modules/`        | Native code of our own, in Swift                                                    |
 | `shared/`         | Code for both this app and the web app: no React Native ([rules](shared/README.md)) |
 
 Rules the tools check: no colors outside `src/theme/`; Start and End instead of left and right, so
@@ -81,6 +82,29 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
   what arrives, fetches what was missed, and sends what was written here until the server has it,
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
+- Pictures and files of messages are fetched by a small native part of our own
+  ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
+  redirect, so the session goes to our own server only, and uses no cookies and no web cache.
+  [`shared/files.ts`](shared/files.ts) says which addresses are fetched at all; the others open in
+  the browser. `scripts/test-transfer.sh` tries it against real servers.
+- The system would keep answers of the server in a file of its own (`Cache.db`), outside the
+  encrypted store. [`WebCacheOff.swift`](modules/genos-transfer/ios/WebCacheOff.swift) turns that
+  off for the whole app before the first request, and deletes what an earlier version left. Expo's
+  `fetch` ignores `cache: "no-store"`, so this cannot be done in `src/platform/http.ts`.
+- What was fetched is in one folder, which the system never backs up and sign-out deletes.
+  [`shared/file-kind.ts`](shared/file-kind.ts) reads what a file is from its content, never from
+  its name: pictures are drawn, documents open in the system's viewer, and everything else, web
+  pages above all, can only be shared.
+- What is chosen for a message moves into a folder of its own ([`shared/outgoing.ts`](shared/outgoing.ts)),
+  also deleted at sign-out and in no backup. The message is kept first, then its files are sent one
+  by one, and it follows when all are on the server; until then the later messages of that chat wait
+  too. A break starts only the file it hit again. It goes on while the app is open, not in the
+  background.
+- A chosen picture is written anew before it is sent ([`src/platform/pick.ts`](src/platform/pick.ts)),
+  so where it was taken does not leave the phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
+  is told before anything is sent.
+- What a picker left when the app was closed in the middle is deleted at sign-out and at the next
+  start.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
@@ -104,6 +128,9 @@ the renewal token. Pages of the web app need to learn to take that token before 
 | `expo-secure-store`                                                                                                                    | The device's key store, for the session                     |
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption  |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                 |
+| `expo-file-system`                                                                                                                     | The folder for pictures and files, and the system's viewer  |
+| `expo-image-picker`                                                                                                                    | The system's photo picker, without a permission, and camera |
+| `expo-image-manipulator`                                                                                                               | Writes a chosen picture anew: smaller, without its place    |
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |

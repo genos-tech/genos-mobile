@@ -4,14 +4,23 @@ import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import {
+    canOpen,
+    useFiles,
+    useOpenFile,
+    useOutgoing,
+    useSending,
+} from "@/features/files/use-files";
 import { openScreen } from "@/features/links/open-address";
-import { useMessages } from "@/i18n";
+import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { shownName } from "@shared/file-kind";
 import { format } from "@shared/format";
-import type { Message, ThreadSummary, Unsent } from "@shared/messages";
+import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
+import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
 
 import { MessageBody, targetOf } from "./message-body";
@@ -36,7 +45,7 @@ export interface RowActions {
     /** Opens the thread. Left out inside of one. */
     reply?: (message: Message) => void;
     react: (message: Message, emoji: string) => void;
-    /** For one that was not sent. */
+    /** For one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => void;
 }
 
@@ -141,13 +150,19 @@ function Content(props: RowProps) {
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
     const { name, mine } = senderOf(item, me);
-    const shownName = name || t.chat.someone;
+    const sender = name || t.chat.someone;
     const task = taskOf(item);
 
+    const files = useFiles();
+    const outgoing = useOutgoing();
+    const openFile = useOpenFile();
     const { blocks, text, opens } = useMemo(() => {
         const read = task
             ? []
-            : readBody(isUnsent(item) ? item.body : bodyOf(item), t.chats.row.refs);
+            : readBody(
+                  isUnsent(item) ? withFilesHere(item.body, item.attachments) : bodyOf(item),
+                  t.chats.row.refs
+              );
         const runs = read.flatMap((block) =>
             block.kind === "text"
                 ? block.content
@@ -158,12 +173,19 @@ function Content(props: RowProps) {
         return {
             blocks: read,
             text: plainText(read, t.chats.row.media),
-            opens: runs.flatMap((run) => {
-                const open = targetOf(run);
-                return open ? [{ name: run.text, open }] : [];
-            }),
+            opens: [
+                ...runs.flatMap((run) => {
+                    const open = targetOf(run);
+                    return open ? [{ name: run.text, open }] : [];
+                }),
+                ...read.flatMap((block) => {
+                    if (block.kind !== "media" || !canOpen(block.url, files, outgoing)) return [];
+                    const label = shownName(block.name) || t.chats.row.media[block.media];
+                    return [{ name: label, open: () => void openFile(block.url, block.name) }];
+                }),
+            ],
         };
-    }, [item, task, t]);
+    }, [item, task, t, files, outgoing, openFile]);
 
     const message = unsent ? null : (item as Message);
     const groups = message && !bare ? groupReactions(message, me.userId) : [];
@@ -177,16 +199,19 @@ function Content(props: RowProps) {
         if (Keyboard.isVisible()) return Keyboard.dismiss();
         if (task) return task.open();
         if (message) return reply ? reply(message) : openMenu?.();
-        if (unsent && failed) on?.notSent(unsent, text);
+        if (unsent && (failed || sending)) on?.notSent(unsent, text);
     };
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
+    /** Files that are not on the server yet: until then it can be taken back. */
+    const sending = !!unsent && !failed && !!unsent.attachments?.some((file) => !file.url);
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
+    const notSent = unsent && failed ? problemOf(unsent, t) : null;
     const spoken = [
-        [shownName, time, edited && t.chat.edited].filter(Boolean).join(", "),
+        [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
         task ? [task.title, task.detail].join(", ") : text,
-        failed ? t.chat.notSent : waiting,
+        notSent ?? waiting ?? (sending ? t.file.waiting : null),
         groups
             .map(({ emoji, count, names }) => [emoji, names.join(", ") || count].join(" "))
             .join(", "),
@@ -221,7 +246,7 @@ function Content(props: RowProps) {
                 bare
                     ? undefined
                     : [
-                          ...(message || failed ? [{ name: "activate" }] : []),
+                          ...(message || failed || sending ? [{ name: "activate" }] : []),
                           ...actions.map((one) => ({ name: one.name, label: one.label })),
                       ]
             }
@@ -234,7 +259,7 @@ function Content(props: RowProps) {
                 backgroundColor: pressed && message ? colors.fill : undefined,
             })}
         >
-            <Avatar name={shownName} size={AVATAR} />
+            <Avatar name={sender} size={AVATAR} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{
@@ -253,7 +278,7 @@ function Content(props: RowProps) {
                             color: mine ? colors.accentText : colors.text,
                         }}
                     >
-                        {shownName}
+                        {sender}
                     </ThemedText>
                     <ThemedText
                         variant="footnote"
@@ -275,8 +300,10 @@ function Content(props: RowProps) {
                 )}
                 {waiting ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
+                ) : sending ? (
+                    <Sending files={unsent.attachments!} />
                 ) : null}
-                {unsent && failed ? (
+                {unsent && notSent ? (
                     <Pressable
                         onPress={() => on?.notSent(unsent, text)}
                         hitSlop={10}
@@ -285,7 +312,7 @@ function Content(props: RowProps) {
                         <State
                             icon="exclamationmark.circle.fill"
                             color={colors.danger}
-                            text={t.chat.notSent}
+                            text={notSent}
                             strong
                         />
                     </Pressable>
@@ -316,6 +343,28 @@ function Content(props: RowProps) {
                 ) : null}
             </View>
         </Pressable>
+    );
+}
+
+/** Why a message was not sent. Only what the person can do something about is told apart. */
+function problemOf({ problem }: Unsent, t: Messages): string {
+    const words = t.file.problem;
+    if (problem?.kind === "missing") return words.missing;
+    if (problem?.kind !== "too-large") return t.chat.notSent;
+    return problem.limitMb === null
+        ? words.tooLargePlain
+        : format(words.tooLarge, { limit: problem.limitMb });
+}
+
+function Sending({ files }: { files: Attachment[] }) {
+    const t = useMessages();
+    const percent = useSending(files);
+    return (
+        <State
+            icon={percent === null ? "clock" : "arrow.up.circle"}
+            color={colors.textSecondary}
+            text={percent === null ? t.file.waiting : format(t.file.sending, { percent })}
+        />
     );
 }
 

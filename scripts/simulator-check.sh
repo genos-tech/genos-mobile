@@ -108,6 +108,17 @@ shoot chat-japanese light chat "${chat[@]}" -AppleLanguages '(ja)' -AppleLocale 
 xcrun simctl ui "$device" content_size accessibility-large
 shoot chat-large-text light chat "${chat[@]}"
 xcrun simctl ui "$device" content_size large
+# Its picture and its file, opened in the system's viewer.
+picture=(-genosTestSession 1 -genosTestPath /open-picture)
+shoot picture-light light picture "${picture[@]}"
+shoot picture-dark dark picture "${picture[@]}"
+shoot picture-japanese light picture "${picture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
+shoot file-light light file -genosTestSession 1 -genosTestPath /open-file
+# The field with a picture and a file that were chosen.
+chosen=(-genosTestSession 1 -genosTestPath /chat/test-chat-3)
+shoot chosen-light light chat "${chosen[@]}"
+shoot chosen-dark dark chat "${chosen[@]}"
+shoot chosen-japanese light chat "${chosen[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 shoot thread-light light thread "${thread[@]}"
@@ -120,3 +131,55 @@ shoot capture-dark dark capture "${capture[@]}"
 shoot capture-japanese light capture "${capture[@]}" -AppleLanguages '(ja)' -AppleLocale ja_JP
 shoot ask-light light ask -genosTestSession 1 -genosTestPath /ask
 shoot account-dark dark account -genosTestSession 1 -genosTestPath /account
+
+# The system must not keep an answer of the server in its web cache. A small server gives one that
+# may be kept for an hour. First with the cache left on, as an older version of the app would have
+# it: the answer is found then, or this check could not see one. Then as the app really starts,
+# over what is left: nothing is found.
+words="words-of-a-chat-$RANDOM$RANDOM"
+served="$(mktemp)" # its port, then a line for each answer
+node -e '
+    require("http").createServer((_, answer) => {
+        answer.setHeader("Cache-Control", "public, max-age=3600");
+        answer.end(JSON.stringify({ text: process.argv[1] }), () => console.log("answered"));
+    }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
+' "$words" >"$served" &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+for _ in $(seq 50); do [ -s "$served" ] && break || sleep 0.2; done
+
+# ask <answers so far> [launch arguments...]: starts the app, which asks the server once.
+ask() {
+    local answers="$1"
+    shift
+    xcrun simctl terminate "$device" "$bundle" >/dev/null 2>&1 || true
+    xcrun simctl launch "$device" "$bundle" "$@" \
+        -genosTestAddress "http://localhost:$(head -1 "$served")/" >/dev/null
+    for _ in $(seq 60); do
+        [ "$(grep -c answered "$served")" -gt "$answers" ] && return
+        sleep 1
+    done
+    echo "FAIL web-cache: the app did not ask the test server." >&2
+    return 1
+}
+# kept <seconds>: whether the words are in a file of the app, looked for that long.
+kept() {
+    local data
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    for _ in $(seq "$1"); do
+        LC_ALL=C grep -rqaF "$words" "$data" 2>/dev/null && return
+        sleep 1
+    done
+    return 1
+}
+xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+xcrun simctl install "$device" "$app"
+ask 0 -genosTestWebCache 1
+kept 30 || echo "NOTE web-cache: not found with the cache on either, so this check proves little." >&2
+ask 1
+sleep 5 # the system writes a little later
+if kept 1; then
+    echo "FAIL web-cache: the system kept an answer of the server." >&2
+    exit 1
+fi
+echo "PASS web-cache: no answer of the server is kept."

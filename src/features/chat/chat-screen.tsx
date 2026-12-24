@@ -15,7 +15,6 @@ import { useToday } from "@/platform/use-today";
 import { spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
-import { compose } from "@shared/compose";
 import { format } from "@shared/format";
 import type { Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
@@ -26,6 +25,7 @@ import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { useRead, useRoom } from "./use-room";
+import { writeMessage } from "./write-message";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
 const VIEWABILITY = { viewAreaCoveragePercentThreshold: 10, minimumViewTime: 250 };
@@ -67,10 +67,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[]) => {
-        const message = compose(text, people);
-        if (!message) return;
         toEnd.current = true;
-        await data?.sync?.write({ channelId: id, parentId: null, ...message });
+        await writeMessage(data, { key: id, channelId: id, parentId: null }, text, people);
     };
     // Once the new row is there: before that the list would move away from it again.
     useEffect(() => {
@@ -183,6 +181,8 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                             keyExtractor={keyOf}
                             renderItem={renderItem}
                             initialNumToRender={15}
+                            // Four screens each way: pictures further off give their memory back.
+                            windowSize={9}
                             onEndReached={() => void room?.loadOlder()}
                             onEndReachedThreshold={1.5}
                             onViewableItemsChanged={onViewable}

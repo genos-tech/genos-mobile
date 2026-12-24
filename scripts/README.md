@@ -3,4 +3,6 @@
 - `audit.mjs`: the dependency audit CI runs; accepted advisories are in `audit-allow.json`.
 - `check-bundle.mjs`: proves that a bundle has none of the invented chats of the simulator check.
 - `check-ios-project.mjs`: checks the Xcode project generated for a release.
-- `simulator-check.sh`: macOS only; opens a simulator build and takes screenshots.
+- `simulator-check.sh`: macOS only; opens a simulator build and takes screenshots, and
+  looks for an answer of a server in the files of the app.
+- `test-transfer.sh`: tries the Swift code of `modules/genos-transfer` against two small servers.

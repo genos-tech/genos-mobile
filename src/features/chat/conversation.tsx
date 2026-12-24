@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pill } from "@/components/pill";
 import { ThemedText } from "@/components/themed-text";
 import { useOfflineSince } from "@/features/chats/use-chats";
+import { stopOpening } from "@/features/files/use-files";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
@@ -27,6 +29,8 @@ export function Conversation({
     const insets = useSafeAreaInsets();
     const offlineSince = useOfflineSince();
     const [height, setHeight] = useState(0);
+    const focused = useIsFocused();
+    useEffect(() => (focused ? stopOpening : undefined), [focused]);
     return (
         <KeyboardAvoidingView
             behavior="padding"

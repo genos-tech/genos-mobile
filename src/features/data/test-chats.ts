@@ -156,6 +156,15 @@ const words = (text: string, styles = {}) => ({ type: "text", text, styles });
 const line = (...content: unknown[]) => ({ type: "paragraph", content });
 const mika = { type: "mention", props: { userId: "me", userName: "Mika" } };
 
+const PICTURE = {
+    type: "image",
+    props: { name: "kiosk-versions.png", url: "/media/test-chat-kiosks.png#size=708x444" },
+};
+const hours = (name: string) => ({
+    type: "file",
+    props: { name, url: "/media/test-chat-hours.pdf" },
+});
+
 const TALK: Record<"en" | "ja", Talk[]> = {
     en: [
         {
@@ -219,7 +228,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ago: 20,
             blocks: [
                 line(mika, words(" can you check the wording before the demo? Two versions:")),
-                { type: "image", props: { name: "kiosk-versions.png" } },
+                PICTURE,
+                hours("opening-hours.pdf"),
             ],
         },
         { by: "me", ago: 17, blocks: [line(words("Looking at it now, on the train."))] },
@@ -291,7 +301,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ago: 20,
             blocks: [
                 line(mika, words(" デモの前に文面を確認してもらえますか？2つの案があります。")),
-                { type: "image", props: { name: "kiosk-versions.png" } },
+                PICTURE,
+                hours("開館時間.pdf"),
             ],
         },
         { by: "me", ago: 17, blocks: [line(words("いま電車の中で見ています。"))] },

@@ -59,17 +59,21 @@ export function useMessageActions(
     const notSent = useCallback(
         (item: Unsent, text: string) =>
             choose(
-                t.chat.notSentTitle,
+                item.failed ? t.chat.notSentTitle : t.file.waiting,
                 [
-                    {
-                        title: t.error.retry,
-                        run: () => void data?.sync?.retry(item.correlationId),
-                    },
+                    ...(item.failed
+                        ? [
+                              {
+                                  title: t.error.retry,
+                                  run: () => void data?.sync?.retry(item.correlationId),
+                              },
+                          ]
+                        : []),
                     { title: t.chat.copy, run: () => void Clipboard.setStringAsync(text) },
                     {
                         title: t.chat.delete,
                         destructive: true,
-                        run: () => void data?.store.removeUnsent(item.correlationId),
+                        run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
                     },
                 ],
                 t.chat.cancel

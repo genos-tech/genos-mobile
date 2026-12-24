@@ -1,0 +1,99 @@
+import { useSyncExternalStore } from "react";
+import { Alert, Linking } from "react-native";
+
+import type { Data } from "@/features/data/data";
+import { useMessages } from "@/i18n";
+import { choose } from "@/platform/choose";
+import { log } from "@/platform/log";
+import {
+    discard,
+    type Original,
+    pickFiles,
+    pickPhotos,
+    prepare,
+    takePhoto,
+} from "@/platform/pick";
+import { format } from "@shared/format";
+import type { Attachment } from "@shared/messages";
+import { MOST_FILES, type Picked } from "@shared/outgoing";
+
+export interface ChosenFiles {
+    files: Attachment[];
+    /** How many are being made ready. */
+    arriving: number;
+    /** Asks where from, and adds what was picked. */
+    add: () => void;
+    remove: (id: string) => void;
+}
+
+/** What is chosen for the field of a chat or a thread. */
+export function useChosenFiles(data: Data, key: string): ChosenFiles {
+    const t = useMessages();
+    const { outgoing } = data;
+    const files = useSyncExternalStore(outgoing.subscribe, () => outgoing.chosen(key));
+    const arriving = useSyncExternalStore(outgoing.subscribe, () => outgoing.coming(key));
+
+    const addAll = async (originals: Original[]) => {
+        if (!originals.length) return;
+        const oneDone = outgoing.expect(key, originals.length);
+        const large: string[] = [];
+        let [failed, tooMany, most] = [false, false, 0];
+        // One after the other: a photo needs much memory while it is written anew.
+        for (const original of originals) {
+            let picked: Picked | undefined;
+            try {
+                picked = await prepare(original);
+                const { tooLarge, tooMany: full, limit } = await outgoing.add(key, [picked]);
+                large.push(...tooLarge);
+                tooMany ||= full;
+                most = limit;
+            } catch (error) {
+                log.warn("file.add_failed", { name: (error as Error).name });
+                failed = true;
+            }
+            // What was added has moved away.
+            discard(original.uri);
+            if (picked) discard(picked.uri);
+            oneDone();
+        }
+        const { tooLarge, tooMany: full, notAdded } = t.file.add;
+        if (large.length) {
+            const names = large.join(", ");
+            Alert.alert(tooLarge.title, format(tooLarge.body, { names, limit: most }));
+        } else if (tooMany) Alert.alert(format(full, { count: MOST_FILES }));
+        else if (failed) Alert.alert(notAdded.title, notAdded.body);
+    };
+    const from = (pick: () => Promise<Original[] | null>) => () =>
+        void pick()
+            .then((originals) => {
+                if (originals) return addAll(originals);
+                const { title, body, settings } = t.file.add.noCamera;
+                Alert.alert(title, body, [
+                    { text: t.chat.cancel, style: "cancel" },
+                    { text: settings, onPress: () => void Linking.openSettings() },
+                ]);
+            })
+            .catch((error: unknown) => {
+                log.warn("file.pick_failed", { name: (error as Error).name });
+                Alert.alert(t.file.add.notAdded.title, t.file.add.notAdded.body);
+            });
+
+    const room = MOST_FILES - files.length - arriving;
+    return {
+        files,
+        arriving,
+        add() {
+            if (room <= 0) return Alert.alert(format(t.file.add.tooMany, { count: MOST_FILES }));
+            choose(
+                t.file.add.title,
+                [
+                    { title: t.file.add.photos, run: from(() => pickPhotos(room)) },
+                    { title: t.file.add.camera, run: from(takePhoto) },
+                    { title: t.file.add.files, run: from(pickFiles) },
+                ],
+                t.chat.cancel
+            );
+        },
+        remove: (id) => void outgoing.remove(key, id),
+    };
+}
