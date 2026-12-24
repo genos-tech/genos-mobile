@@ -15,6 +15,7 @@ import { useCapture, useCaptureActions, useNoticeText } from "@/features/capture
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { markCheck } from "@/platform/simulator-check";
+import { useSize } from "@/platform/size";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 
@@ -40,11 +41,9 @@ export function GenosLine() {
             if (shownPath.current === path) router.navigate("/capture");
         } else announce(t.capture.notUndone);
     };
+    const size = useSize(() => markCheck("genosLine", placement));
     return (
-        <View
-            onLayout={() => markCheck("genosLine", placement)}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
-        >
+        <View {...size} style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
             <Pressable
                 // Named by what it shows, so Voice Control can press it by saying that.
                 accessibilityRole="button"

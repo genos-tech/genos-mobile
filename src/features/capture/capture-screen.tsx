@@ -44,8 +44,12 @@ export function CaptureScreen() {
     const capture = useCaptureActions();
     const state = useCapture();
     const failed = useDataState().status === "failed";
+    const ready = Boolean(capture && state);
+    useEffect(() => {
+        if (ready) markScreenOpened("capture");
+    }, [ready]);
     return (
-        <View style={{ flex: 1 }} onLayout={() => markScreenOpened("capture")}>
+        <View style={{ flex: 1 }}>
             {capture && state ? (
                 <CaptureSheet capture={capture} state={state} />
             ) : failed ? (

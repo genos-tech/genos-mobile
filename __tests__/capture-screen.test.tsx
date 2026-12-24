@@ -5,6 +5,7 @@ import { ActionSheetIOS, StyleSheet } from "react-native";
 import { CaptureScreen } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
 import { GenosLine } from "@/features/navigation/genos-line";
+import { markScreenOpened } from "@/platform/simulator-check";
 import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
@@ -31,6 +32,10 @@ jest.mock("expo-haptics", () => ({
 }));
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
+jest.mock("@/platform/simulator-check", () => ({
+    markCheck: jest.fn(),
+    markScreenOpened: jest.fn(),
 }));
 jest.mock("@/platform/system", () => ({ __esModule: true, hasTabBarAccessory: true }));
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
@@ -256,6 +261,20 @@ test("everything that is pressed is large enough", async () => {
         const style = StyleSheet.flatten(one.props.style);
         expect(style.minHeight ?? style.height).toBeGreaterThanOrEqual(44);
     }
+});
+
+test("it counts as open once it can be written in, without a layout event", async () => {
+    const made = await testCapture();
+    running.push(made.capture);
+    const data = (state: unknown) =>
+        jest.mocked(useDataState).mockReturnValue(state as unknown as DataState);
+    data({ status: "opening" });
+    const view = await render(<CaptureScreen />);
+    expect(markScreenOpened).not.toHaveBeenCalled();
+    data({ status: "ready", data: { capture: made.capture } });
+    await view.rerender(<CaptureScreen />);
+    expect(field()).toBeOnTheScreen();
+    expect(markScreenOpened).toHaveBeenCalledWith("capture");
 });
 
 test("the device's store did not open", async () => {
