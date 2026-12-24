@@ -5,6 +5,7 @@
  */
 import { type Api, ApiError } from "./api";
 import { bodyOf } from "./body";
+import { shownName } from "./file-kind";
 import type { Message } from "./messages";
 
 type Row = Record<string, unknown>;
@@ -135,7 +136,8 @@ function appName(via: unknown): string | null {
     if (!isRow(via)) return null;
     if (via.app === "claude") return "Claude";
     if (via.app === "chatgpt") return "ChatGPT";
-    return text(via.client_name).trim() || null;
+    // The app chose it, so it is cleaned as a file's name is.
+    return shownName(text(via.client_name)) || null;
 }
 
 /** The first blocks are enough for the two lines a row has. */

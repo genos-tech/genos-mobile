@@ -278,6 +278,11 @@ test.each([
     ["ChatGPT", { kind: "oauth", app: "chatgpt", client_name: "x" }, "Question from ChatGPT"],
     ["another app", { kind: "oauth", client_name: " Cursor\n" }, "Question from Cursor"],
     [
+        "a name with characters that turn text around",
+        { kind: "oauth", client_name: "Cur\u202esor\u200b" },
+        "Question from Cursor",
+    ],
+    [
         "a key, whose name is not an app's",
         { kind: "api_key", key_name: "nightly script", key_prefix: "gk_1" },
         "Question from your AI app",

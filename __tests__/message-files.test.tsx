@@ -318,3 +318,17 @@ test("on a thin picture a sign stands for the words", async () => {
     expect(screen.queryByText("No connection. Tap to try again")).toBeNull();
     expect(screen.getByLabelText("No connection. Tap to try again")).toBeOnTheScreen();
 });
+
+test("an earlier failure does not stand in for a copy that is loading again", async () => {
+    await copyInChat();
+    answers["a.png"] = { status: 500 };
+    await fireEvent.press(pictures()[0]!);
+    await settle();
+    slow = new Promise<void>(() => {});
+    messageFiles.clear();
+    await fireEvent(pictures()[0]!, "error");
+    await settle();
+    expect(drawn("ActivityIndicator")).toHaveLength(1);
+    expect(screen.queryByText("Couldn’t load it. Tap to try again")).toBeNull();
+    expect(screen.queryByText("a.png")).toBeNull();
+});

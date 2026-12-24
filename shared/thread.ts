@@ -7,8 +7,11 @@ export interface ThreadStore {
     byIds(ids: string[]): Promise<Message[]>;
     /** The replies on the device without deleted ones, newest first. */
     replies(rootId: string): Promise<Message[]>;
-    /** A page of older replies, all or nothing. An older copy never replaces a newer one. */
-    addReplies(replies: Message[]): Promise<void>;
+    /**
+     * A page of older replies, all or nothing. An older copy never replaces a newer one. `wanted`
+     * is asked when the write is due, after everything written before it.
+     */
+    addReplies(wanted: () => Message[]): Promise<void>;
     cursor(channelId: string, timeline: "threads"): Promise<string | null>;
     unsent(): Promise<Unsent[]>;
     onChange(listener: (change: StoreChange) => void): () => void;
@@ -56,7 +59,11 @@ export function createThread(options: ThreadOptions) {
     /** The chat's copy was replaced, so its older replies may be gone again. */
     let replaced = false;
     let filling: Promise<void> | null = null;
+    /** What changed while a page was on its way: the page is older news than that. */
+    const changedSince = new Set<string>();
     let closed = false;
+    /** A page that was asked for before the thread was left is not listened for any more. */
+    let closings = 0;
     let detach = () => {};
 
     function publish(change: Partial<ThreadState>) {
@@ -114,6 +121,7 @@ export function createThread(options: ThreadOptions) {
         }
         if (change.kind === "chat" && change.channelId !== channelId) return;
         replaced ||= change.kind === "chat";
+        if (change.kind === "messages") change.ids.forEach((id) => changedSince.add(id));
         void next(async () => {
             const written =
                 change.kind === "confirmed" &&
@@ -138,6 +146,8 @@ export function createThread(options: ThreadOptions) {
         try {
             while (!closed && state.status !== "gone" && uncounted() > 0) {
                 publish({ older: "loading", missing: uncounted() });
+                changedSince.clear();
+                const asked = closings;
                 const answer: { messages?: unknown; hasMore?: unknown } = await from.get(path, {
                     thread_root_id: rootId,
                     before: oldest?.id,
@@ -146,7 +156,17 @@ export function createThread(options: ThreadOptions) {
                 const page = answer.messages
                     .filter(isMessage)
                     .filter((one) => one.channelId === channelId && one.threadRootId === rootId);
-                await store.addReplies(page);
+                // Nothing of it is kept once the thread was left or the chat is not this
+                // person's, and nothing that was changed or deleted since it was asked for.
+                const stale = () => replaced || asked !== closings || state.status === "gone";
+                await store.addReplies(() =>
+                    stale() ? [] : page.filter((one) => !changedSince.has(one.id))
+                );
+                // The chat was fetched anew, or the thread was opened again: from the start.
+                if (stale()) {
+                    replaced ||= asked !== closings;
+                    return;
+                }
                 await next(read);
                 if (answer.hasMore !== true) break;
                 const first: Message | null = page.reduce<Message | null>(
@@ -233,6 +253,7 @@ export function createThread(options: ThreadOptions) {
 
         close() {
             closed = true;
+            closings += 1;
             detach();
         },
     };

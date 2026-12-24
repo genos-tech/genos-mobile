@@ -48,8 +48,13 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
     const small = media === "image";
     const loaded = useFile(url, name, drawn && !waiting, small);
     const whole = useFile(url, name, false);
-    // Until there is something to draw, the whole one says how it is coming.
-    const coming = loaded.status === "ready" || whole.status === "none" ? loaded : whole;
+    // Until there is something to draw, the whole one says how it is coming. What it could not do
+    // before does not stand in for a copy that is on its way.
+    const ownWord =
+        loaded.status === "ready" ||
+        whole.status === "none" ||
+        (loaded.status === "loading" && whole.status === "failed");
+    const coming = ownWord ? loaded : whole;
     const state: FileState = waiting ? { status: "ready", file: waiting } : coming;
     // The address of one that the system could not draw after all.
     const [broken, setBroken] = useState<string | null>(null);

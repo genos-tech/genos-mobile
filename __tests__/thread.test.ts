@@ -55,7 +55,11 @@ async function setup(main: Message[], replies: Message[]) {
         onTheWay: async () => {},
         olderDown: false,
         /** A thread's replies, a page at a time: `before` is the oldest reply already held. */
-        older: (_: string | undefined): { messages: Message[]; hasMore: boolean } => ({
+        older: (
+            _: string | undefined
+        ):
+            | { messages: Message[]; hasMore: boolean }
+            | Promise<{ messages: Message[]; hasMore: boolean }> => ({
             messages: server.replies,
             hasMore: false,
         }),
@@ -248,6 +252,70 @@ test("a chat that is fetched anew has its older replies asked for again", async 
     await settle();
     await settle();
     expect(texts()).toEqual(["text 3", "text 2"]);
+});
+
+/** A thread whose page of older replies is held back, with what happens in the meantime. */
+async function pageOnItsWay(meanwhile: (parts: Awaited<ReturnType<typeof setup>>) => unknown) {
+    const parts = await setup([message(1, { replyCount: 3 })], [reply(4)]);
+    let asked = 0;
+    let arrive = () => {};
+    parts.server.older = () => {
+        asked += 1;
+        const page = { messages: [reply(2), reply(3)], hasMore: false };
+        if (asked > 1) return { messages: [reply(3), reply(4)], hasMore: false };
+        return new Promise((done) => (arrive = () => done(page)));
+    };
+    const opened = parts.thread.open();
+    while (!asked) await settle();
+    await meanwhile(parts);
+    arrive();
+    await opened;
+    await settle();
+    const kept = (await parts.store.replies("m1")).map((one) => one.id);
+    return { ...parts, kept, asked: () => asked };
+}
+const deletes = (...ids: string[]) => ({
+    server_time: message(20).tsSent,
+    data: { messages: [], deletes: ids },
+});
+
+test("a chat that was forgotten while a page was on its way keeps nothing of it", async () => {
+    const { kept } = await pageOnItsWay(({ store }) => store.forget("c1"));
+    expect(kept).toEqual([]);
+});
+
+test("a reply deleted while its page was on the way stays deleted", async () => {
+    const { kept } = await pageOnItsWay(({ store }) =>
+        store.applyDelta("c1", "threads", deletes("m2"))
+    );
+    expect(kept).toEqual(["m4", "m3"]);
+});
+
+test("a page asked for before the chat was fetched anew is dropped, and asked again", async () => {
+    const { kept, asked } = await pageOnItsWay(({ store }) =>
+        store.applyDelta("c1", "threads", {
+            server_time: message(20).tsSent,
+            force_full_reload: true,
+            data: { messages: [reply(4)] },
+        })
+    );
+    expect(asked()).toBe(2);
+    expect(kept).toEqual(["m4", "m3"]);
+});
+
+test("a thread that was left while a page was on its way writes nothing more", async () => {
+    const { kept } = await pageOnItsWay(({ thread }) => thread.close());
+    expect(kept).toEqual(["m4"]);
+});
+
+test("a thread left and opened again while a page was on its way asks again", async () => {
+    const { kept, thread } = await pageOnItsWay(({ thread }) => {
+        thread.close();
+        void thread.open();
+        return settle();
+    });
+    expect(kept).toEqual(["m4", "m3"]);
+    expect(thread.get()).toMatchObject({ older: "idle", missing: 0 });
 });
 
 test("a count that the server lowered without a word is asked for, not taken as a gap", async () => {
