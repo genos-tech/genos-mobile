@@ -53,13 +53,23 @@ shoot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
-    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
-    if ! xcrun simctl install "$device" "$app" ||
-        ! xcrun simctl ui "$device" appearance "$appearance" ||
-        ! xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null; then
-        echo "FAIL $name: the app did not start." >&2
-        return 1
-    fi
+    # Now and then a simulator does not know an app yet that it has just installed, so a start that
+    # is refused is tried again. An app that starts and then stops is not: that fails below.
+    local try
+    for try in 1 2 3; do
+        xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+        if xcrun simctl install "$device" "$app" &&
+            xcrun simctl ui "$device" appearance "$appearance" &&
+            xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null; then
+            break
+        fi
+        if ((try == 3)); then
+            echo "FAIL $name: the app did not start." >&2
+            return 1
+        fi
+        echo "NOTE $name: the simulator refused to start the app, trying again."
+        sleep 5
+    done
     # Signed in, the app must also have opened its encrypted database and exchanged messages
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
