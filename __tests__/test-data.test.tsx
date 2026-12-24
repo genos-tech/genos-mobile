@@ -42,6 +42,8 @@ async function filled() {
     closing.push(() => db.close());
     const store = createStore(db);
     await fillWithTestChats(store, "me");
+    // Each start of the app fills it, also with what the last one left.
+    await fillWithTestChats(store, "me");
     const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     const inbox = createInbox({
         store,

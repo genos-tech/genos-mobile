@@ -371,7 +371,8 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
 }
 
 export async function fillWithTestChats(
-    store: ChatListStore & Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent">,
+    store: ChatListStore &
+        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
@@ -433,8 +434,10 @@ export async function fillWithTestChats(
         },
     });
     const [refused, waiting] = UNSENT[language];
-    const write = async (id: string, text: string, ago: number) =>
-        store.addUnsent({
+    const write = async (id: string, text: string, ago: number) => {
+        // There already when the app is opened again.
+        await store.removeUnsent(id);
+        await store.addUnsent({
             correlationId: id,
             channelId,
             parentId: null,
@@ -443,6 +446,7 @@ export async function fillWithTestChats(
             createdAt: now - ago * MINUTE,
             failed: false,
         });
+    };
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");
