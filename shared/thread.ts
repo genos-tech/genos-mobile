@@ -28,6 +28,8 @@ export interface ThreadState {
     missing: number;
     /** Those replies are being asked for, or could not be. */
     older: "idle" | "loading" | "failed";
+    /** Everything there is was asked for, so what is not here does not come any more. */
+    complete: boolean;
 }
 
 export interface ThreadOptions {
@@ -49,6 +51,7 @@ export function createThread(options: ThreadOptions) {
         status: "loading",
         missing: 0,
         older: "idle",
+        complete: false,
     };
     const listeners = new Set<() => void>();
     const keys = new Map<string, string>();
@@ -220,6 +223,7 @@ export function createThread(options: ThreadOptions) {
         });
         counted = true;
         await fill();
+        publish({ complete: true });
     }
 
     return {

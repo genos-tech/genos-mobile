@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, useMemo } from "react";
+import { type ComponentRef, memo, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -14,6 +14,7 @@ import {
 import { openScreen } from "@/features/links/open-address";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
+import { readFrom } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { shownName } from "@shared/file-kind";
@@ -65,6 +66,8 @@ interface RowProps {
     lastReply?: string | null;
     /** A reply to it from here could not be sent. */
     failedReply?: boolean;
+    /** The one the screen was opened at. It stays marked. */
+    found?: boolean;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
 }
@@ -144,7 +147,9 @@ const senderOf = (item: Item, me: Me) => {
 };
 
 function Content(props: RowProps) {
-    const { item, me, times, offline, on, thread, lastReply, failedReply, bare } = props;
+    const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare } = props;
+    const row = useRef<ComponentRef<typeof Pressable>>(null);
+    useEffect(() => (found ? readFrom(() => row.current) : undefined), [found]);
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
@@ -209,6 +214,7 @@ function Content(props: RowProps) {
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
     const notSent = unsent && failed ? problemOf(unsent, t) : null;
     const spoken = [
+        found ? t.chat.target.found : null,
         [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
         task ? [task.title, task.detail].join(", ") : text,
         notSent ?? waiting ?? (sending ? t.file.waiting : null),
@@ -238,6 +244,7 @@ function Content(props: RowProps) {
 
     return (
         <Pressable
+            ref={row}
             accessible
             onPress={press}
             onLongPress={openMenu}
@@ -256,9 +263,23 @@ function Content(props: RowProps) {
                 gap: large ? spacing.xs : 10,
                 paddingVertical: 7,
                 paddingHorizontal: spacing.md,
-                backgroundColor: pressed && message ? colors.fill : undefined,
+                backgroundColor:
+                    pressed && message ? colors.fill : found ? colors.accentSubtle : undefined,
             })}
         >
+            {found ? (
+                <View
+                    testID="found"
+                    style={{
+                        position: "absolute",
+                        start: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 3,
+                        backgroundColor: colors.accentText,
+                    }}
+                />
+            ) : null}
             <Avatar name={sender} size={AVATAR} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View

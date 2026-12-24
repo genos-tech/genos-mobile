@@ -18,10 +18,16 @@ import { format } from "@shared/format";
 /** Messages with the field to write one over their end. Both move up with the keyboard. */
 export function Conversation({
     field,
+    notice,
+    hidden = false,
     onFieldGrew,
     children,
 }: {
     field: ReactNode;
+    /** One line above the messages. */
+    notice?: string | null;
+    /** Something lies over it, so it is not read aloud. */
+    hidden?: boolean;
     /** Once the messages were given the new height of it. */
     onFieldGrew?: (by: number) => void;
     /** Gets the height that the field covers. */
@@ -44,6 +50,8 @@ export function Conversation({
     return (
         <KeyboardAvoidingView
             behavior="padding"
+            accessibilityElementsHidden={hidden}
+            importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
             automaticOffset
             // The room under the field for the home indicator is not needed with a keyboard.
             keyboardVerticalOffset={spacing.sm - insets.bottom}
@@ -64,6 +72,18 @@ export function Conversation({
                     />
                 </View>
             )}
+            {notice ? (
+                <View
+                    style={{
+                        alignItems: "center",
+                        paddingTop: offlineSince === null ? spacing.sm : 0,
+                        paddingBottom: spacing.sm,
+                        paddingHorizontal: spacing.md,
+                    }}
+                >
+                    <Pill icon="questionmark.bubble" text={notice} />
+                </View>
+            ) : null}
             <View style={{ flex: 1 }}>
                 {children(height + spacing.sm)}
                 {field ? (

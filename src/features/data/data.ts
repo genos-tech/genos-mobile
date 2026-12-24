@@ -26,6 +26,8 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
+import type { RefWords } from "@shared/body";
+import { createSearch, type Search } from "@shared/search";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createThread, type Thread } from "@shared/thread";
@@ -50,10 +52,12 @@ export interface Data {
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
-    /** The chat, not opened yet. */
-    room: (channelId: string) => Room;
+    /** The chat, not opened yet. `at`: at that message instead of at its end. */
+    room: (channelId: string, at?: string) => Room;
     /** One thread of a chat, not opened yet. */
     thread: (channelId: string, rootId: string) => Thread;
+    /** Search in every chat, or in one. */
+    search: (refs: RefWords, channelId?: string) => Search;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -172,9 +176,10 @@ async function start(account: OpenAccount): Promise<Running> {
             hearTestPeople(presence);
             starter = testStarter();
         }
-        const room = (channelId: string) =>
+        const room = (channelId: string, at?: string) =>
             createRoom({
                 channelId,
+                at,
                 store,
                 api: null,
                 catchUp: async () => true,
@@ -191,6 +196,8 @@ async function start(account: OpenAccount): Promise<Running> {
                 catchUp: async () => true,
                 onError,
             });
+        const search = (refs: RefWords, channelId?: string) =>
+            createSearch({ store, api: null, teamId, channelId, refs, onError });
         const nothing = async () => null;
         return {
             store,
@@ -203,6 +210,7 @@ async function start(account: OpenAccount): Promise<Running> {
             reads: null,
             room,
             thread,
+            search,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
@@ -300,9 +308,10 @@ async function start(account: OpenAccount): Promise<Running> {
             () => live.stop(),
             ...stopFiles,
         ]);
-    const room = (channelId: string) =>
+    const room = (channelId: string, at?: string) =>
         createRoom({
             channelId,
+            at,
             store,
             api,
             catchUp: sync.catchUp,
@@ -312,6 +321,8 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
+    const search = (refs: RefWords, channelId?: string) =>
+        createSearch({ store, api, teamId, channelId, refs, onError });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -331,6 +342,7 @@ async function start(account: OpenAccount): Promise<Running> {
         reads,
         room,
         thread,
+        search,
         rooms,
         actions,
         people,

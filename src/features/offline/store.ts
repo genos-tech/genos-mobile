@@ -16,6 +16,7 @@ import {
 } from "@shared/messages";
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
+import type { SearchStore } from "@shared/search";
 import type { ThreadStore } from "@shared/thread";
 
 import { captureStore } from "./capture-store";
@@ -130,12 +131,23 @@ async function oldestKept(tx: Pick<Tx, "all">, channelId: string) {
     return { id: row?.id ?? null, end: floor?.at_end === 1 };
 }
 
+/** All words of a message are in here, among other things. */
+const WORDS = `ifnull(json_extract(message.json, '$.body'), '') || ' '
+    || ifnull(json_extract(message.json, '$.attachments'), '') || ' '
+    || ifnull(json_extract(message.json, '$.bodyText'), '')`;
+
+/** For LIKE: a word as it stands in JSON, with no sign that means something to LIKE. */
+const like = (word: string) => {
+    const kept = JSON.stringify(word).slice(1, -1);
+    return `%${kept.replace(/[%_!]/g, (sign) => `!${sign}`)}%`;
+};
+
 const oldestOf = (messages: Message[]): Message | null =>
     messages.reduce<Message | null>((a, b) => (a && isOlder(a, b) ? a : b), null);
 
 export function createStore(
     db: Database
-): ChatStore & ChatListStore & RoomStore & ThreadStore & CaptureStore & InboxStore {
+): ChatStore & ChatListStore & RoomStore & ThreadStore & SearchStore & CaptureStore & InboxStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
@@ -267,6 +279,58 @@ export function createStore(
                     AND (? IS NULL OR (message.ts_sent, message.id) < (?, ?))
                  ORDER BY message.ts_sent DESC, message.id DESC LIMIT ?`,
                 [channelId, before ? 1 : null, before?.tsSent ?? "", before?.id ?? "", limit]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message);
+        },
+
+        async around(channelId, id, newer, older) {
+            const [row] = await db.all<{ ts_sent: string; id: string }>(
+                `SELECT message.ts_sent, message.id FROM message LEFT JOIN floor USING (channel_id)
+                 WHERE channel_id = ? AND message.id = ? AND ${SHOWN}
+                    AND (message.ts_sent, message.id)
+                        >= (ifnull(floor.ts_sent, ''), ifnull(floor.id, ''))`,
+                [channelId, id]
+            );
+            if (!row) return null;
+            const at = { tsSent: row.ts_sent, id: row.id };
+            const [after, before] = await Promise.all([
+                this.newer(channelId, at, newer),
+                // With the message itself.
+                this.page(channelId, { tsSent: at.tsSent, id: `${at.id}\uffff` }, older + 1),
+            ]);
+            return [...after, ...before];
+        },
+
+        async newer(channelId, after, limit) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT message.json FROM message
+                 WHERE channel_id = ? AND ${SHOWN} AND (message.ts_sent, message.id) > (?, ?)
+                 ORDER BY message.ts_sent, message.id LIMIT ?`,
+                [channelId, after.tsSent, after.id, limit]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message).reverse();
+        },
+
+        async find(words, { channelId, before, limit }) {
+            const has = words.map(
+                (ways) => `(${ways.map(() => "words LIKE ? ESCAPE '!'").join(" OR ")})`
+            );
+            const rows = await db.all<{ json: string }>(
+                `SELECT json FROM (
+                    SELECT json, ts_sent, id, ${WORDS} AS words FROM message
+                    WHERE json_extract(json, '$.deletedAt') IS NULL
+                        AND ${channelId ? "channel_id = ?" : "channel_id IN (SELECT id FROM chat)"}
+                        AND (? IS NULL OR (ts_sent, id) < (?, ?)))
+                 WHERE ${has.join(" AND ")}
+                 ORDER BY ts_sent DESC, id DESC LIMIT ?`,
+                [
+                    ...(channelId ? [channelId] : []),
+                    before ? 1 : null,
+                    before?.tsSent ?? "",
+                    before?.id ?? "",
+                    ...words.flat().map(like),
+                    limit,
+                ]
             );
             return rows.map((r) => JSON.parse(r.json) as Message);
         },

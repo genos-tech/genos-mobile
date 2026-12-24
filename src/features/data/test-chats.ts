@@ -422,7 +422,7 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
 
 export async function fillWithTestChats(
     store: ChatListStore &
-        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
+        Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
@@ -472,6 +472,10 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
+    // For the search. The two chats that the pictures show from the inside have their own.
+    for (const { id, latestMessage } of rows) {
+        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+    }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {

@@ -199,6 +199,26 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Search in every chat, then in this one, and the chat and a thread opened at what was found.
+search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
+check search-light light search "${search[@]}"
+check search-dark dark search "${search[@]}"
+check search-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${japanese[@]}"
+largest search-large-text light search "${search[@]}"
+check search-offline-light light search "${search[@]}" -genosTestOffline 1
+check search-none-light light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery giraffe
+check search-chat-light light search-chat "${chat[@]}" -genosTestPress search-chat \
+    -genosTestQuery hours
+check search-chat-dark dark search-chat "${chat[@]}" -genosTestPress search-chat \
+    -genosTestQuery hours
+found=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=test-chat-2-2")
+check found-light light chat "${found[@]}"
+check found-dark dark chat "${found[@]}"
+largest found-large-text light chat "${found[@]}"
+check found-thread-light light thread -genosTestSession 1 \
+    -genosTestPath "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1"
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu

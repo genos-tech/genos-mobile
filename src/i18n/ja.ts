@@ -129,6 +129,22 @@ export const ja: Messages = {
             },
         },
     },
+    search: {
+        everywhere: "チャットを検索",
+        inChat: "このチャットを検索",
+        chats: "チャット",
+        messages: "メッセージ",
+        inThread: "スレッド内",
+        showAll: "{count}件のチャットをすべて表示",
+        found: "{count}件見つかりました",
+        none: "「{query}」は見つかりませんでした",
+        first: "最初の{count}件です。言葉を足すと絞り込めます。",
+        offline: "オフラインです。このiPhone内だけを検索しました。",
+        failed: "Genosから応答がありません。このiPhone内だけを検索しました。",
+        partly: "Genosは検索の準備中です。一部のメッセージが見つからないことがあります。",
+        older: "以前のメッセージも検索",
+        back: "検索した範囲: {day}以降",
+    },
     newChat: {
         title: "新しいチャット",
         close: "閉じる",
@@ -296,6 +312,20 @@ export const ja: Messages = {
             body: "削除されたか、メンバーではなくなりました。",
         },
         olderFailed: "以前のメッセージを読み込めませんでした",
+        target: {
+            found: "見つかったメッセージ",
+            newest: "最新のメッセージ",
+            missing: "このメッセージは表示できなくなりました。",
+            far: {
+                title: "かなり前のメッセージです",
+                body: "読み込んだ範囲にはまだありません。",
+                more: "さらに探す",
+            },
+            failed: {
+                title: "このメッセージを読み込めませんでした",
+                body: "Genosから応答がありません。",
+            },
+        },
         thread: {
             title: "スレッド",
             reply: "スレッドで返信",
