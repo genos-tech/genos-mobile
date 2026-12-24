@@ -4,7 +4,15 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ActionSheetIOS, Alert, FlatList, AppState, Linking } from "react-native";
+import {
+    ActionSheetIOS,
+    Alert,
+    FlatList,
+    AppState,
+    Linking,
+    ScrollView,
+    View,
+} from "react-native";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { ThreadScreen } from "@/features/chat/thread-screen";
@@ -207,6 +215,14 @@ const show = async () => {
     await settle();
     return view;
 };
+/** Views and lists can be measured. No layout event tells their height. */
+const measures = (height: { view: number; list: number }) =>
+    jest.spyOn(View.prototype as never, "measure" as never).mockImplementation(function (
+        this: unknown,
+        done: (...place: number[]) => void
+    ) {
+        done(0, 0, 390, this instanceof ScrollView ? height.list : height.view, 0, 0);
+    } as never);
 const field = () => screen.getByLabelText("Message");
 const type = async (text: string) => {
     await fireEvent.changeText(field(), text);
@@ -236,6 +252,16 @@ test("a message is one stop for VoiceOver, with its day, its writer and all its 
         /^Ben Okafor, .+, edited\. @Mika look ☑ done Photo a\.png$/
     );
     expect(row).toBeOnTheScreen();
+});
+
+test("the last message stands above the field, also when the field's layout event was lost", async () => {
+    const measure = measures({ view: 120, list: 700 });
+    await setup([message(1)]);
+    await show();
+    measure.mockRestore();
+    const lists = screen.container.queryAll((view) => view.props.scrollIndicatorInsets);
+    expect(lists[0]?.props.scrollIndicatorInsets).toEqual({ top: 128 });
+    expect(lists[0]?.props.contentContainerStyle).toMatchObject({ paddingTop: 128 });
 });
 
 test("sending: the text leaves the field, shows at once, and is one message in the end", async () => {
@@ -682,6 +708,22 @@ test("a long thread opens at its message, and follows a new reply only at the en
     await act(() => store.save(reply(901)));
     await settle();
     await size(4120);
+    expect(toEnd).toHaveBeenCalledTimes(1);
+});
+
+test("a short thread follows a new reply, also when its layout events were lost", async () => {
+    const { store } = await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    const toEnd = jest.spyOn(FlatList.prototype, "scrollToEnd").mockImplementation(() => {});
+    toEnd.mockClear();
+    const measure = measures({ view: 120, list: 700 });
+    await showThread();
+    measure.mockRestore();
+    const list = () => screen.getByTestId("thread");
+    expect(list().props.scrollIndicatorInsets).toEqual({ bottom: 128 });
+    await fireEvent(list(), "contentSizeChange", 400, 600);
+    await act(() => store.save(reply(900)));
+    await settle();
+    await fireEvent(list(), "contentSizeChange", 400, 660);
     expect(toEnd).toHaveBeenCalledTimes(1);
 });
 
