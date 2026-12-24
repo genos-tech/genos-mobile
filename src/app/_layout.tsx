@@ -8,6 +8,7 @@ import { ErrorScreen } from "@/components/error-screen";
 import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
+import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
@@ -27,7 +28,9 @@ export default function RootLayout() {
     const scheme = useColorScheme();
     const session = useSessionState();
     const [failure, setFailure] = useState<Error | null>(null);
-    const restoring = session.status === "restoring";
+    /** Then there is only one screen, and nothing else is needed for it. */
+    const outdated = useOutdated();
+    const restoring = !outdated && session.status === "restoring";
     const account = session.status === "signed-in" ? session.account : null;
     /** The app itself opens, and loads anything, only once it is clear for whom. */
     const open = account && isOpen(account) ? account : null;
@@ -37,13 +40,13 @@ export default function RootLayout() {
         startSession().catch(setFailure);
     }, []);
     useEffect(() => {
-        if (open) void startData(open);
-    }, [open]);
+        if (open && !outdated) void startData(open);
+    }, [open, outdated]);
     useEffect(() => {
         if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
     }, [restoring, failure]);
 
-    if (failure) {
+    if (failure && !outdated) {
         const retry = () => {
             setFailure(null);
             startSession().catch(setFailure);
@@ -63,7 +66,10 @@ export default function RootLayout() {
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
                 <Stack>
-                    <Stack.Protected guard={open !== null}>
+                    <Stack.Protected guard={outdated}>
+                        <Stack.Screen name="update" options={{ headerShown: false }} />
+                    </Stack.Protected>
+                    <Stack.Protected guard={!outdated && open !== null}>
                         {/* The title is what the back button of a screen over the tabs says. */}
                         <Stack.Screen
                             name="(tabs)"
@@ -90,10 +96,10 @@ export default function RootLayout() {
                             options={{ ...sheet, title: t.account.open }}
                         />
                     </Stack.Protected>
-                    <Stack.Protected guard={account !== null && open === null}>
+                    <Stack.Protected guard={!outdated && account !== null && open === null}>
                         <Stack.Screen name="welcome" options={{ headerShown: false }} />
                     </Stack.Protected>
-                    <Stack.Protected guard={account === null}>
+                    <Stack.Protected guard={!outdated && account === null}>
                         <Stack.Screen
                             name="sign-in"
                             options={{ headerShown: false, title: t.signIn.submit }}

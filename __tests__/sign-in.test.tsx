@@ -20,6 +20,8 @@ jest.mock("@/platform/servers", () => ({
 }));
 jest.mock("@/platform/http", () => ({
     send: async (url: string, init: { body?: string }) => {
+        // Asked at every start, with or without a session.
+        if (url.endsWith("/app/versions/")) return { status: 200, json: async () => ({}) };
         const answer = await mockServer(
             url.replace("https://api.example.test/api/v2/", ""),
             JSON.parse(init.body ?? "{}")

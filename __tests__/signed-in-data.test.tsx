@@ -21,6 +21,7 @@ import { AppState } from "react-native";
 
 import { startData, useDataState } from "@/features/data/data";
 import { session } from "@/features/session/session";
+import { VERSIONS_PATH } from "@shared/app-version";
 import type { Account } from "@shared/session";
 
 import { account, grant } from "./helpers/fake-session";
@@ -122,11 +123,14 @@ const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
     text: async () => JSON.stringify(answers[new URL(url).pathname] ?? {}),
     headers: new Headers(),
 }));
-/** What was asked for, without the calls that end a session. */
+/**
+ * What was asked for, without the calls that end a session and the question which versions the
+ * server takes: that one is asked at every start, and says nothing about the person.
+ */
 const asked = () =>
     mockFetch.mock.calls
         .map(([url]) => url.replace(API, ""))
-        .filter((path) => !path.includes("/session/"));
+        .filter((path) => !path.includes("/session/") && path !== VERSIONS_PATH);
 
 async function openAs(over: Partial<Account>) {
     await renderRouter("./src/app", { initialUrl: "/" });
@@ -391,6 +395,8 @@ test("what the parts ask for at once, at the first connection and at the next on
     let most = 0;
     const answer = mockFetch.getMockImplementation()!;
     mockFetch.mockImplementation(async (url, init) => {
+        // Not of the parts: the app asks it before it knows who is signed in.
+        if (url.endsWith(VERSIONS_PATH)) return answer(url, init);
         most = Math.max(most, (now += 1));
         await new Promise((done) => setTimeout(done, 5));
         now -= 1;
