@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 
+import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
 
 /** A screen to fill in. It scrolls, and moves up so the keyboard does not cover the fields. */
@@ -11,9 +12,10 @@ export function FormScreen({
     children: ReactNode;
     onLayout?: () => void;
 }) {
+    const size = useSize(onLayout);
     return (
         <ScrollView
-            onLayout={onLayout}
+            {...size}
             contentInsetAdjustmentBehavior="automatic"
             automaticallyAdjustKeyboardInsets
             keyboardDismissMode="interactive"
