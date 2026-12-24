@@ -14,18 +14,22 @@ interface MessageProps {
     children?: ReactNode;
 }
 
-/** Says something in the middle of a screen that has nothing else to show. */
+/**
+ * Says something in the middle of a screen that has nothing else to show. The place it gets is as
+ * tall as the whole screen but starts below the title, and its end is behind the tab bar. So a
+ * third of the free space above it is what looks like the middle.
+ */
 export function Message({ icon, title, body, children }: MessageProps) {
     return (
         <View
             style={{
                 flex: 1,
-                justifyContent: "center",
                 alignItems: "center",
                 gap: spacing.sm,
                 padding: spacing.lg,
             }}
         >
+            <View style={{ flexGrow: 1 }} />
             {icon ? <SymbolView name={icon} tintColor={colors.textTertiary} size={52} /> : null}
             <ThemedText
                 variant="headline"
@@ -40,6 +44,7 @@ export function Message({ icon, title, body, children }: MessageProps) {
                 </ThemedText>
             ) : null}
             {children}
+            <View style={{ flexGrow: 2 }} />
         </View>
     );
 }
