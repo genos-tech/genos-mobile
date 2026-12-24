@@ -73,6 +73,8 @@ export class FakeServer {
     calls: string[] = [];
     asked: Record<string, (string | undefined)[]> = {};
     clock = 0;
+    /** genos-api writes the requester's notice itself and says so in its reply. */
+    tellsItself = false;
     gate: Promise<void> | null = null;
 
     private async call<T>(name: string, body: Row, work: () => T): Promise<T> {
@@ -92,7 +94,10 @@ export class FakeServer {
         const repeated = repeatable && row.requestStatus === status;
         if (!repeated && row.requestStatus) throw new ApiError("rejected", 409);
         Object.assign(row, { requestStatus: status, isRead: true, changed: this.clock });
-        return repeated ? { answeredNow: false } : {};
+        return {
+            ...(repeated && { answeredNow: false }),
+            ...(this.tellsItself && { noticeSent: true }),
+        };
     }
 
     api: Api = {

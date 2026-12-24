@@ -5,6 +5,7 @@
  */
 import { type Api, ApiError } from "./api";
 import { bodyOf } from "./body";
+import { shownName } from "./file-kind";
 import type { Message } from "./messages";
 
 type Row = Record<string, unknown>;
@@ -34,6 +35,8 @@ export interface Question extends Base {
     due: string | null;
     /** Whose AI app asks: often this person's own. */
     askedBy: Who | null;
+    /** The name of that app, when the server says which it is. */
+    app?: string | null;
 }
 
 export interface Item extends Base {
@@ -128,6 +131,15 @@ const who = (value: unknown): Who | null =>
         ? { userId: String(value.userId), name: text(value.userName) }
         : null;
 
+/** The app of an `asked_via`. What a key is called is not the name of an app. */
+function appName(via: unknown): string | null {
+    if (!isRow(via)) return null;
+    if (via.app === "claude") return "Claude";
+    if (via.app === "chatgpt") return "ChatGPT";
+    // The app chose it, so it is cleaned as a file's name is.
+    return shownName(text(via.client_name)) || null;
+}
+
 /** The first blocks are enough for the two lines a row has. */
 const FIRST_BLOCKS = 12;
 
@@ -151,6 +163,7 @@ export function toQuestion(row: Row): Question | null {
         askedBy: isRow(row.asked_by)
             ? who({ userId: row.asked_by.id, userName: row.asked_by.name })
             : null,
+        app: appName(row.asked_via),
     };
 }
 
@@ -234,6 +247,7 @@ export interface Notice {
 export interface Answered {
     /** False when it had this answer before. */
     now: boolean;
+    /** What the app still has to tell; null when the server has told it, or nobody is to be. */
     notice: Notice | null;
 }
 
@@ -301,6 +315,9 @@ function approvalNotice(item: Item, answer: Row): Notice | null {
         ...(optionals && { optionals }),
     };
 }
+
+/** genos-api says it in its reply to an answer, when it wrote the requester's notice itself. */
+const told = (answer: Row | null | undefined): boolean => answer?.noticeSent === true;
 
 /** One of the two lists that only send what changed. */
 export interface Change<T> {
@@ -439,7 +456,7 @@ export function createInboxServer(api: Api, teamId: string) {
             });
             return {
                 now: answer?.answeredNow !== false,
-                notice: approvalNotice(item, answer ?? {}),
+                notice: told(answer) ? null : approvalNotice(item, answer ?? {}),
             };
         },
 
@@ -467,12 +484,13 @@ export function createInboxServer(api: Api, teamId: string) {
             const receiver = item.sender?.userId ?? idOf(answer?.senderId);
             return {
                 now: answer?.answeredNow !== false,
-                notice: receiver
-                    ? {
-                          receiver,
-                          body: noticeBody(words(REJECTED[item.type]!, { textColor: "red" })),
-                      }
-                    : null,
+                notice:
+                    receiver && !told(answer)
+                        ? {
+                              receiver,
+                              body: noticeBody(words(REJECTED[item.type]!, { textColor: "red" })),
+                          }
+                        : null,
             };
         },
 

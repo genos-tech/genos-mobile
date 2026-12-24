@@ -39,6 +39,8 @@ interface FakeSocket {
 const mockSockets: FakeSocket[] = [];
 /** What was sent over any of them. */
 const mockSent: string[] = [];
+/** What was sent with no answer asked for. */
+const mockTold: string[] = [];
 
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
@@ -60,6 +62,7 @@ jest.mock("@/platform/socket", () => ({
                 mockSent.push(name);
                 return { ok: true };
             },
+            send: (name: string) => void mockTold.push(name),
             close: socket.close,
         };
     },
@@ -430,6 +433,31 @@ test("what was read just before the app is left is kept", async () => {
     data.reads!.seen(message);
     await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
     expect(await data.store.mark("reads.last")).toBe('{"c1":"m1"}');
+});
+
+test("the app reports its person while it is in front, not in the background", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    // Only the listeners of this sign-in are to hear the app's state change.
+    listen.mockClear();
+    await openChats();
+    const to = async (state: "active" | "background") =>
+        act(async () => listen.mock.calls.forEach(([, listener]) => listener(state)));
+    expect(mockTold).toContain("presence.ping");
+
+    mockTold.length = 0;
+    await to("background");
+    jest.useFakeTimers();
+    try {
+        await act(() => jest.advanceTimersByTimeAsync(300_000));
+        expect(mockTold).toEqual([]);
+    } finally {
+        jest.useRealTimers();
+    }
+
+    await to("active");
+    await waitFor(() => expect(mockSockets).toHaveLength(2));
+    await act(async () => mockSockets[1]!.connect());
+    expect(mockTold).toEqual(["presence.ping"]);
 });
 
 test("the next person sees nothing of the one before", async () => {
