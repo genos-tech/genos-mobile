@@ -274,8 +274,7 @@ function Slot({
     }
     const stopped = items.find((item) => item.stopped);
     if (stopped) {
-        const words = stopped.stopped === "unsure" ? t.unsureItem : t.refusedItem;
-        const text = format(words, { title: titleOf(stopped.text) });
+        const text = format(t.refusedItem, { title: titleOf(stopped.text) });
         return (
             <Line
                 icon="exclamationmark.circle.fill"
