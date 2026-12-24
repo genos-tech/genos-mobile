@@ -63,8 +63,9 @@ export interface TaskComment {
 
 export interface TaskPage {
     task: TaskRow & {
-        /** The names of everyone who works on it, for a milestone. */
+        /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
+        moreAssignees: number;
         body: unknown[];
         milestone: TaskRef | null;
         parent: TaskRef | null;
@@ -164,6 +165,11 @@ function kindOf(file: Raw): MediaKind {
     return type === "image/gif" ? "gif" : (kind ?? "file");
 }
 
+/** The server does not give this one, for a reason that does not go away by asking again. */
+const isRefused = (error: unknown): boolean =>
+    error instanceof ApiError &&
+    (error.fromApi || (error.kind === "rejected" && error.status !== undefined));
+
 const isActive = (row: TaskRow) => ACTIVE.includes(row.status);
 
 /** The rows that are not finished, with everything above them: a closed parent closes them. */
@@ -179,6 +185,10 @@ function wanted(rows: TaskRow[]): TaskRow[] {
     }
     return rows.filter((row) => keep.has(row.id));
 }
+
+/** How many a search gives at once, and how often it is asked for more of one milestone. */
+const PAGE = 50;
+const MOST_PAGES = 6;
 
 export function createTaskServer(api: Api, teamId: string, userId: string) {
     let known: Promise<Project[]> | null = null;
@@ -265,10 +275,44 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         return { rows: wanted(toRows(raw)), since };
     }
 
+    async function search(
+        query: string,
+        { projectId, statuses: only, assigneeId, milestoneId, offset = 0 }: SearchOptions = {}
+    ): Promise<Found> {
+        const answer = await api.get<{ results?: unknown; hasMore?: unknown } | null>(
+            "/api/v2/search/tasks/",
+            {
+                team_id: teamId,
+                q: query,
+                project_id: projectId === undefined ? undefined : String(projectId),
+                statuses: only?.join(","),
+                assignee_id: assigneeId,
+                milestone_id: milestoneId === undefined ? undefined : String(milestoneId),
+                limit: String(PAGE),
+                offset: String(offset),
+            }
+        );
+        return {
+            rows: toRows(listOf(answer?.results, "tasks")),
+            more: answer?.hasMore === true,
+        };
+    }
+
+    /** The tasks of a milestone, also the finished ones. */
+    async function inMilestone(projectId: number, milestoneId: number): Promise<TaskRow[]> {
+        const rows: TaskRow[] = [];
+        for (let more = true; more && rows.length < PAGE * MOST_PAGES; ) {
+            const found = await search("", { projectId, milestoneId, offset: rows.length });
+            rows.push(...found.rows);
+            more = found.more && found.rows.length > 0;
+        }
+        return rows;
+    }
+
     /** What is under it. Nothing for someone who has the task but is not in its project. */
     async function childrenOf(task: TaskRow, projectId: number): Promise<TaskRow[]> {
         const notHere = (error: unknown): TaskRow[] => {
-            if (error instanceof ApiError && error.fromApi) return [];
+            if (isRefused(error)) return [];
             throw error;
         };
         const under = api
@@ -278,10 +322,10 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 current_task_id: task.id,
             })
             .then((answer) => toRows(listOf(answer, "sub-tasks")), notHere);
-        if (!task.isMilestone) return under;
+        if (!task.isMilestone || task.milestoneId === null) return under;
         // The tasks of a milestone do not all hang under its row.
-        const inIt = allRows(projectId).then(
-            ({ rows }) =>
+        const inIt = inMilestone(projectId, task.milestoneId).then(
+            (rows) =>
                 rows.filter(
                     (row) =>
                         !row.isMilestone &&
@@ -293,6 +337,18 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         const [direct, others] = await Promise.all([under, inIt]);
         const ids = new Set(direct.map((row) => row.id));
         return [...direct, ...others.filter((row) => !ids.has(row.id))];
+    }
+
+    /** The card names the first two only. */
+    async function blockersOf(id: string, card: Raw): Promise<TaskRef[]> {
+        const first = rowsOf(card.blockedBy).flatMap((one) => toRef(one) ?? []);
+        if ((numberOf(card.blockedByCount) ?? 0) <= first.length) return first;
+        const answer = await api.get<{ blockedBy?: unknown } | null>("/api/v2/task/dependency/", {
+            task_id: id,
+        });
+        return rowsOf(answer?.blockedBy)
+            .filter((row) => ACTIVE.includes(statusOf(row.effectiveStatus)))
+            .flatMap((row) => toRef({ ...row, taskId: row.otherTaskId }) ?? []);
     }
 
     async function comments(id: string): Promise<TaskComment[]> {
@@ -311,6 +367,8 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
 
     return {
         projects,
+        /** The last list of them, without asking again. */
+        known: () => known,
         comments,
 
         /** The person's own unfinished tasks, of all their projects. */
@@ -352,12 +410,18 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 projectId === null
                     ? []
                     : listOf(
-                          await api.get<unknown>("/api/v2/task/getTask/", {
-                              team_id: await teamOf(projectId),
-                              project_id: String(projectId),
-                              task_id: id,
-                              attachments: "meta",
-                          }),
+                          await api
+                              .get<unknown>("/api/v2/task/getTask/", {
+                                  team_id: await teamOf(projectId),
+                                  project_id: String(projectId),
+                                  task_id: id,
+                                  attachments: "meta",
+                              })
+                              .catch((error: unknown) => {
+                                  // A task of another team of this person: its card has to do.
+                                  if (isRefused(error)) return [];
+                                  throw error;
+                              }),
                           "tasks"
                       );
             // The card leads: a milestone's own values are only there.
@@ -369,22 +433,28 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 parentTaskId: whole?.parentTaskId,
                 milestoneId: whole?.milestoneId ?? card.milestoneId,
             })!;
-            const [children, names] =
-                projectId === null
-                    ? [[], []]
-                    : await Promise.all([childrenOf(row, projectId), statuses(projectId)]);
+            const [children, names, blockedBy] = await Promise.all([
+                projectId === null ? [] : childrenOf(row, projectId),
+                projectId === null ? [] : statuses(projectId),
+                blockersOf(id, card),
+            ]);
+            const assignees = rowsOf(card.assignees).map((one) => text(one.userName));
             const progress = isRow(card.progress) ? card.progress : null;
             return {
                 task: {
                     ...row,
-                    assignees: rowsOf(card.assignees).map((one) => text(one.userName)),
+                    assignees,
+                    moreAssignees: Math.max(
+                        0,
+                        (numberOf(card.assigneeCount) ?? 0) - assignees.length
+                    ),
                     // Without its project only the start of it is known.
                     body: Array.isArray(whole?.body)
                         ? whole.body
                         : [{ type: "paragraph", content: text(card.excerpt) }],
                     milestone: toRef(card.milestone),
                     parent: toRef(card.parent),
-                    blockedBy: rowsOf(card.blockedBy).flatMap((one) => toRef(one) ?? []),
+                    blockedBy,
                     links: rowsOf(whole?.links).flatMap(({ url, title }) =>
                         text(url) ? { url: text(url), title: text(title) } : []
                     ),
@@ -413,32 +483,15 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         },
 
         /** Any task by its title or id, also a finished one, in one project or all of them. */
-        async search(
-            query: string,
-            { projectId, statuses: only, offset = 0 }: SearchOptions = {}
-        ): Promise<Found> {
-            const answer = await api.get<{ results?: unknown; hasMore?: unknown } | null>(
-                "/api/v2/search/tasks/",
-                {
-                    team_id: teamId,
-                    q: query,
-                    project_id: projectId === undefined ? undefined : String(projectId),
-                    statuses: only?.join(","),
-                    limit: "50",
-                    offset: String(offset),
-                }
-            );
-            return {
-                rows: toRows(listOf(answer?.results, "tasks")),
-                more: answer?.hasMore === true,
-            };
-        },
+        search,
     };
 }
 
 export interface SearchOptions {
     projectId?: number;
     statuses?: readonly Status[];
+    assigneeId?: string;
+    milestoneId?: number;
     offset?: number;
 }
 

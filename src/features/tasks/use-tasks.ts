@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useDataState } from "@/features/data/data";
 import { ApiError } from "@shared/api";
@@ -47,10 +47,11 @@ export interface Search {
 /** Finds tasks on the server while `query` is not null. An empty one finds all of them. */
 export function useTaskSearch(query: string | null, where: SearchOptions): Search {
     const tasks = useTasks();
-    const { projectId, statuses } = where;
+    const { projectId, statuses, assigneeId } = where;
     const only = statuses?.join(",") ?? "";
     const [attempt, setAttempt] = useState(0);
-    const asked = query === null ? null : JSON.stringify([query, projectId, only, attempt]);
+    const asked =
+        query === null ? null : JSON.stringify([query, projectId, only, assigneeId, attempt]);
     const [answer, setAnswer] = useState<{
         to: string;
         found: Found | null;
@@ -63,9 +64,10 @@ export function useTaskSearch(query: string | null, where: SearchOptions): Searc
             tasks!.search(query ?? "", {
                 projectId,
                 statuses: only ? (only.split(",") as SearchOptions["statuses"]) : undefined,
+                assigneeId,
                 offset,
             }),
-        [tasks, query, projectId, only]
+        [tasks, query, projectId, only, assigneeId]
     );
 
     useEffect(() => {
@@ -91,6 +93,14 @@ export function useTaskSearch(query: string | null, where: SearchOptions): Searc
             clearTimeout(timer);
         };
     }, [asked, tasks, ask, query]);
+
+    // What was found without a connection is not all: back online, the same is asked again.
+    const offline = useOffline();
+    const wasOffline = useRef(offline);
+    useEffect(() => {
+        if (wasOffline.current && !offline) setAttempt((count) => count + 1);
+        wasOffline.current = offline;
+    }, [offline]);
 
     const mine = answer?.to === asked ? answer : null;
     const more = () => {

@@ -142,6 +142,7 @@ export async function fillWithTestTasks(
         task: {
             ...mine[2]!,
             assignees: [],
+            moreAssignees: 0,
             body: text(t.body),
             milestone: { id: milestone.id, displayId: milestone.displayId, title: t.milestone },
             parent: null,

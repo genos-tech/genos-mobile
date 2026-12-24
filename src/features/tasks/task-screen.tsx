@@ -44,8 +44,9 @@ const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
 /** How long the title says that the link was copied. */
 const COPIED_MS = 1_600;
-/** The rows above a comment must be measured before the list can go there. */
+/** The rows above a comment must be measured before the list can go there, a few at a time. */
 const TRY_AGAIN_MS = 80;
+const MOST_TRIES = 25;
 
 export function TaskScreen({
     id,
@@ -107,6 +108,11 @@ export function TaskScreen({
 
     // Only once: the person may have moved on when newer comments come.
     const went = useRef(false);
+    const tries = useRef(0);
+    const length = useRef(0);
+    useEffect(() => {
+        length.current = rows.length;
+    }, [rows]);
     const target = commentId ? rows.findIndex(({ key }) => key === `comment:${commentId}`) : -1;
     useEffect(() => {
         if (target < 0 || went.current) return;
@@ -177,15 +183,22 @@ export function TaskScreen({
                         />
                     )
                 }
-                onScrollToIndexFailed={({ index, averageItemLength }) => {
-                    list.current?.scrollToOffset({
-                        offset: averageItemLength * index,
-                        animated: false,
-                    });
-                    setTimeout(
-                        () => list.current?.scrollToIndex({ index, viewPosition: 0.3 }),
-                        TRY_AGAIN_MS
-                    );
+                onScrollToIndexFailed={({ index, highestMeasuredFrameIndex: known }) => {
+                    if (tries.current++ >= MOST_TRIES) return;
+                    // As far as it is known: that brings the next rows.
+                    if (known >= 0) list.current?.scrollToIndex({ index: known, animated: false });
+                    setTimeout(() => {
+                        // The rows can be fewer now, and the person may have taken over.
+                        if (index >= length.current || tries.current > MOST_TRIES) return;
+                        list.current?.scrollToIndex({
+                            index,
+                            viewPosition: 0.3,
+                            animated: false,
+                        });
+                    }, TRY_AGAIN_MS);
+                }}
+                onScrollBeginDrag={() => {
+                    tries.current = MOST_TRIES + 1;
                 }}
                 contentInsetAdjustmentBehavior="automatic"
                 style={{ backgroundColor: colors.grouped }}
@@ -255,7 +268,9 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const fields: Field[] = [
         {
             name: t.tasks.assignee,
-            value: people.join(", ") || t.tasks.nobody,
+            value:
+                people.join(", ") + (task.moreAssignees ? ` +${task.moreAssignees}` : "") ||
+                t.tasks.nobody,
             quiet: !people.length,
             mark: people.length === 1 ? <Avatar name={people[0]!} size={26 * scale} /> : null,
         },

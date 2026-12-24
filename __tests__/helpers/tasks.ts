@@ -141,6 +141,8 @@ export class FakeTaskServer {
                     },
                 ];
             }
+            case "/api/v2/task/dependency/":
+                return { blocking: [], blockedBy: this.details[query.task_id!]?.blockers ?? [] };
             case "/api/v2/task/comment/":
                 if (!this.find(query.task_id)) throw new ApiError("not-found", 404, true);
                 return this.comments[query.task_id!] ?? [];
@@ -151,6 +153,10 @@ export class FakeTaskServer {
                     (row) =>
                         String(row.title).toLowerCase().includes(query.q!.toLowerCase()) &&
                         (!query.project_id || inProject(row)) &&
+                        (!query.assignee_id || row.assigneeId === query.assignee_id) &&
+                        (!query.milestone_id ||
+                            (String(row.milestoneId) === query.milestone_id &&
+                                !row.isMilestone)) &&
                         (!query.statuses || query.statuses.split(",").includes(String(row.status)))
                 );
                 return {
@@ -160,8 +166,6 @@ export class FakeTaskServer {
                         taskId: row.id,
                         projectName: this.nameOf(row.projectId),
                         status: { status: row.status },
-                        dueDate: undefined,
-                        priority: undefined,
                     })),
                     hasMore: from + size < found.length,
                 };

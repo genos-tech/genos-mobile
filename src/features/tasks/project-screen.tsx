@@ -50,6 +50,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const search = useTaskSearch(asking ? query : null, {
         projectId: id,
         statuses: statusesOf(filter),
+        assigneeId: filter === "mine" ? userId : undefined,
     });
     const ready = page.status === "ready";
 
@@ -62,21 +63,12 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const found = useMemo(() => {
         if (!asking) return null;
         const here = filter === "Closed" ? [] : open.filter((row) => finds(row, query));
-        // "Mine" is not something that the server's search knows.
         return shownOf(search, here)?.filter((row) => matches(row, filter, userId)) ?? null;
         // The search itself is a new object each time; these are what it says.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [asking, open, query, filter, userId, search.found, search.offline, search.failed]);
 
-    // All that came were someone else's: the next ones may not be.
     const { more } = search;
-    const next = found?.length === 0 && search.found ? more : null;
-    const seen = search.found?.length;
-    useEffect(() => {
-        next?.();
-        // Once for each answer.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [!next, seen]);
 
     const rows = useMemo((): ListRow[] => {
         const names = page.value?.statuses;
@@ -95,7 +87,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     }, [asking, found, open, page.value, filter, userId]);
 
     const empty = asking ? (
-        found && !next ? (
+        found ? (
             <Message
                 icon={query ? "magnifyingglass" : "line.3.horizontal.decrease"}
                 title={query ? t.tasks.noneFound : t.tasks.noneInFilter}
