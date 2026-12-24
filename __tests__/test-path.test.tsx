@@ -5,6 +5,8 @@ import { Settings } from "react-native";
 import { useTestPath } from "@/features/navigation/test-path";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+const mockOpenFile = jest.fn(async (..._: string[]) => {});
+jest.mock("@/features/files/use-files", () => ({ useOpenFile: () => mockOpenFile }));
 // The device's preferences have no native side in a test.
 jest.mock("react-native/Libraries/Settings/Settings", () => ({
     __esModule: true,
@@ -20,12 +22,13 @@ const open = async (path: string, check: string | undefined) => {
     process.env.EXPO_PUBLIC_SIMULATOR_CHECK = check;
     jest.mocked(Settings.get).mockReturnValue(path);
     await render(<Probe />);
-    jest.advanceTimersByTime(2000);
+    jest.advanceTimersByTime(5000);
 };
 
 beforeEach(() => {
     jest.useFakeTimers();
     jest.mocked(router.push).mockClear();
+    mockOpenFile.mockClear();
 });
 afterEach(() => {
     delete process.env.EXPO_PUBLIC_SIMULATOR_CHECK;
@@ -37,10 +40,19 @@ test("the simulator build opens the screen it was asked for", async () => {
     expect(router.push).toHaveBeenCalledWith("/capture");
 });
 
+test("it opens a file of the chat over the chat", async () => {
+    await open("/open-picture", "1");
+    expect(router.push).toHaveBeenCalledWith("/chat/test-chat-2");
+    const [address, name] = mockOpenFile.mock.calls[0]!;
+    expect([address, name]).toEqual(["/media/test-chat-kiosks.png", "kiosk-versions.png"]);
+});
+
 test.each([
     ["/capture", undefined],
+    ["/open-picture", undefined],
     ["/somewhere-else", "1"],
 ])("nothing opens for %s with the check %s", async (path, check) => {
     await open(path, check);
     expect(router.push).not.toHaveBeenCalled();
+    expect(mockOpenFile).not.toHaveBeenCalled();
 });

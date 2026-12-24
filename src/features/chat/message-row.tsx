@@ -1,0 +1,465 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { memo, type ReactNode, useMemo } from "react";
+import { type AccessibilityActionEvent, Keyboard, Pressable, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { ThemedText } from "@/components/themed-text";
+import {
+    canOpen,
+    useFiles,
+    useOpenFile,
+    useOutgoing,
+    useSending,
+} from "@/features/files/use-files";
+import { openScreen } from "@/features/links/open-address";
+import { type Messages, useMessages } from "@/i18n";
+import type { Times } from "@/i18n/time";
+import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { bodyOf, plainText, readBody } from "@shared/body";
+import { shownName } from "@shared/file-kind";
+import { format } from "@shared/format";
+import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/messages";
+import { noticeOf } from "@shared/notice";
+import { withFilesHere } from "@shared/outgoing";
+import { groupReactions } from "@shared/reactions";
+
+import { MessageBody, targetOf } from "./message-body";
+import { Reactions, Replies } from "./reactions";
+
+const AVATAR = 36;
+
+export type Item = Message | Unsent;
+export const isUnsent = (item: Item): item is Unsent => "correlationId" in item;
+export const sentAt = (item: Item): number =>
+    isUnsent(item) ? item.createdAt : Date.parse(item.tsSent) || 0;
+
+/** The person signed in, as the sender of what is still on its way. */
+export interface Me {
+    userId: string;
+    name: string;
+}
+
+/** What the rows of a screen call. The same object for as long as the screen is open. */
+export interface RowActions {
+    menu: (message: Message) => void;
+    /** Opens the thread. Left out inside of one. */
+    reply?: (message: Message) => void;
+    react: (message: Message, emoji: string) => void;
+    /** For one that was not sent, or not yet. */
+    notSent: (item: Unsent, text: string) => void;
+}
+
+interface RowProps {
+    item: Item;
+    me: Me;
+    times: Times;
+    /** The heading of a new day above it. */
+    day: string | null;
+    /** The unread messages start here. */
+    isNew: boolean;
+    offline: boolean;
+    on?: RowActions;
+    /** Who answered it. */
+    thread?: ThreadSummary;
+    /** When it was answered last. */
+    lastReply?: string | null;
+    /** A reply to it from here could not be sent. */
+    failedReply?: boolean;
+    /** Only who wrote what: no reactions, no replies and nothing to open. */
+    bare?: boolean;
+}
+
+/** Drawn again only when its own message changes, or the day, the language or the connection. */
+export const MessageRow = memo(function MessageRow(props: RowProps) {
+    const { item, day, isNew } = props;
+    const t = useMessages();
+    const notice = isUnsent(item) ? null : noticeOf(item, t.chats.row.notices);
+    return (
+        // One view: the list is upside down and would reverse the order of loose parts.
+        <View>
+            {day ? (
+                <ThemedText
+                    variant="footnote"
+                    accessibilityRole="header"
+                    style={{ paddingVertical: spacing.sm, textAlign: "center", fontWeight: "500" }}
+                >
+                    {day}
+                </ThemedText>
+            ) : null}
+            {isNew ? <NewLine label={t.chat.new} /> : null}
+            {notice ? <Notice {...notice} /> : <Content {...props} />}
+        </View>
+    );
+});
+
+function NewLine({ label }: { label: string }) {
+    const line = (
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.accentText, opacity: 0.35 }} />
+    );
+    return (
+        <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={label}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.xs,
+            }}
+        >
+            {line}
+            <ThemedText variant="footnote" style={{ fontWeight: "600", color: colors.accentText }}>
+                {label}
+            </ThemedText>
+            {line}
+        </View>
+    );
+}
+
+/** A line Genos wrote. */
+function Notice({ text, taskId }: { text: string; taskId: string | null }) {
+    return (
+        <ThemedText
+            variant="footnote"
+            accessibilityRole={taskId ? "button" : "text"}
+            onPress={taskId ? () => openScreen({ screen: "task", id: taskId }) : undefined}
+            style={{
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.lg,
+                textAlign: "center",
+            }}
+        >
+            {text}
+        </ThemedText>
+    );
+}
+
+const senderOf = (item: Item, me: Me) => {
+    const sender = isUnsent(item)
+        ? { userId: me.userId, userName: me.name }
+        : (item.sender as { userId?: string; userName?: string } | null);
+    return { name: sender?.userName ?? "", mine: sender?.userId === me.userId };
+};
+
+function Content(props: RowProps) {
+    const { item, me, times, offline, on, thread, lastReply, failedReply, bare } = props;
+    const t = useMessages();
+    const large = useLargeText();
+    const unsent = isUnsent(item) ? item : null;
+    const failed = unsent?.failed === true;
+    const { name, mine } = senderOf(item, me);
+    const sender = name || t.chat.someone;
+    const task = taskOf(item);
+
+    const files = useFiles();
+    const outgoing = useOutgoing();
+    const openFile = useOpenFile();
+    const { blocks, text, opens } = useMemo(() => {
+        const read = task
+            ? []
+            : readBody(
+                  isUnsent(item) ? withFilesHere(item.body, item.attachments) : bodyOf(item),
+                  t.chats.row.refs
+              );
+        const runs = read.flatMap((block) =>
+            block.kind === "text"
+                ? block.content
+                : block.kind === "table"
+                  ? block.rows.flat(2)
+                  : []
+        );
+        return {
+            blocks: read,
+            text: plainText(read, t.chats.row.media),
+            opens: [
+                ...runs.flatMap((run) => {
+                    const open = targetOf(run);
+                    return open ? [{ name: run.text, open }] : [];
+                }),
+                ...read.flatMap((block) => {
+                    if (block.kind !== "media" || !canOpen(block.url, files, outgoing)) return [];
+                    const label = shownName(block.name) || t.chats.row.media[block.media];
+                    return [{ name: label, open: () => void openFile(block.url, block.name) }];
+                }),
+            ],
+        };
+    }, [item, task, t, files, outgoing, openFile]);
+
+    const message = unsent ? null : (item as Message);
+    const groups = message && !bare ? groupReactions(message, me.userId) : [];
+    // The answers to a task are its comments, which belong to the task.
+    const reply = message && !task ? on?.reply : undefined;
+    const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
+    const openMenu = message && on ? () => on.menu(message) : undefined;
+    const press = () => {
+        if (bare) return;
+        // The first tap beside the field only puts the keyboard away.
+        if (Keyboard.isVisible()) return Keyboard.dismiss();
+        if (task) return task.open();
+        if (message) return reply ? reply(message) : openMenu?.();
+        if (unsent && (failed || sending)) on?.notSent(unsent, text);
+    };
+
+    const time = times.clock(sentAt(item));
+    const edited = !unsent && !!(item as Message).editedAt;
+    /** Files that are not on the server yet: until then it can be taken back. */
+    const sending = !!unsent && !failed && !!unsent.attachments?.some((file) => !file.url);
+    const waiting = unsent && !failed && offline ? t.chat.waiting : null;
+    const notSent = unsent && failed ? problemOf(unsent, t) : null;
+    const spoken = [
+        [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
+        task ? [task.title, task.detail].join(", ") : text,
+        notSent ?? waiting ?? (sending ? t.file.waiting : null),
+        groups
+            .map(({ emoji, count, names }) => [emoji, names.join(", ") || count].join(" "))
+            .join(", "),
+        replies ? format(t.chat.thread.replies, { count: replies }) : null,
+        failedReply ? t.chat.thread.notSent : null,
+    ];
+    // The whole message is one stop for VoiceOver; what can be opened in it is an action.
+    const actions = [
+        ...(task ? [{ name: format(t.chat.openTask, { id: task.label }), open: task.open }] : []),
+        ...opens.map(({ name: label, open }) => ({
+            name: format(t.chat.openLink, { name: label }),
+            open,
+        })),
+        ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
+        ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
+        // Two links can have the same words.
+    ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
+    const act = ({ nativeEvent }: AccessibilityActionEvent) => {
+        if (nativeEvent.actionName !== "activate") {
+            return actions.find((one) => one.name === nativeEvent.actionName)?.open();
+        }
+        press();
+    };
+
+    return (
+        <Pressable
+            accessible
+            onPress={press}
+            onLongPress={openMenu}
+            accessibilityLabel={spoken.filter(Boolean).join(". ")}
+            accessibilityActions={
+                bare
+                    ? undefined
+                    : [
+                          ...(message || failed || sending ? [{ name: "activate" }] : []),
+                          ...actions.map((one) => ({ name: one.name, label: one.label })),
+                      ]
+            }
+            onAccessibilityAction={bare ? undefined : act}
+            style={({ pressed }) => ({
+                flexDirection: large ? "column" : "row",
+                gap: large ? spacing.xs : 10,
+                paddingVertical: 7,
+                paddingHorizontal: spacing.md,
+                backgroundColor: pressed && message ? colors.fill : undefined,
+            })}
+        >
+            <Avatar name={sender} size={AVATAR} />
+            <View style={{ flex: large ? undefined : 1 }}>
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: large ? "wrap" : "nowrap",
+                        alignItems: "baseline",
+                        columnGap: spacing.sm,
+                    }}
+                >
+                    <ThemedText
+                        variant="secondary"
+                        numberOfLines={large ? undefined : 1}
+                        style={{
+                            flexShrink: 1,
+                            fontWeight: "600",
+                            color: mine ? colors.accentText : colors.text,
+                        }}
+                    >
+                        {sender}
+                    </ThemedText>
+                    <ThemedText
+                        variant="footnote"
+                        style={{
+                            flexShrink: 0,
+                            color: colors.textTertiary,
+                            fontVariant: ["tabular-nums"],
+                        }}
+                    >
+                        {edited ? `${time}, ${t.chat.edited}` : time}
+                    </ThemedText>
+                </View>
+                {task ? (
+                    <TaskCard {...task} onLongPress={openMenu} />
+                ) : (
+                    <View style={{ opacity: unsent && !failed ? 0.62 : 1 }}>
+                        <MessageBody blocks={blocks} onLongPress={openMenu} />
+                    </View>
+                )}
+                {waiting ? (
+                    <State icon="clock" color={colors.textSecondary} text={waiting} />
+                ) : sending ? (
+                    <Sending files={unsent.attachments!} />
+                ) : null}
+                {unsent && notSent ? (
+                    <Pressable
+                        onPress={() => on?.notSent(unsent, text)}
+                        hitSlop={10}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    >
+                        <State
+                            icon="exclamationmark.circle.fill"
+                            color={colors.danger}
+                            text={notSent}
+                            strong
+                        />
+                    </Pressable>
+                ) : null}
+                {message && groups.length ? (
+                    <Reactions
+                        groups={groups}
+                        onPress={(emoji) => on?.react(message, emoji)}
+                        onLongPress={() => openMenu?.()}
+                    />
+                ) : null}
+                {message && replies ? (
+                    <Replies
+                        count={replies}
+                        thread={thread}
+                        last={lastReply ?? null}
+                        onPress={() => reply?.(message)}
+                        onLongPress={() => openMenu?.()}
+                    />
+                ) : null}
+                {failedReply ? (
+                    <State
+                        icon="exclamationmark.circle.fill"
+                        color={colors.danger}
+                        text={t.chat.thread.notSent}
+                        strong
+                    />
+                ) : null}
+            </View>
+        </Pressable>
+    );
+}
+
+/** Why a message was not sent. Only what the person can do something about is told apart. */
+function problemOf({ problem }: Unsent, t: Messages): string {
+    const words = t.file.problem;
+    if (problem?.kind === "missing") return words.missing;
+    if (problem?.kind !== "too-large") return t.chat.notSent;
+    return problem.limitMb === null
+        ? words.tooLargePlain
+        : format(words.tooLarge, { limit: problem.limitMb });
+}
+
+function Sending({ files }: { files: Attachment[] }) {
+    const t = useMessages();
+    const percent = useSending(files);
+    return (
+        <State
+            icon={percent === null ? "clock" : "arrow.up.circle"}
+            color={colors.textSecondary}
+            text={percent === null ? t.file.waiting : format(t.file.sending, { percent })}
+        />
+    );
+}
+
+function State({
+    icon,
+    color,
+    text,
+    strong,
+}: {
+    icon: SymbolViewProps["name"];
+    color: (typeof colors)[keyof typeof colors];
+    text: string;
+    strong?: boolean;
+}): ReactNode {
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 24,
+                paddingTop: 2,
+            }}
+        >
+            <SymbolView name={icon} tintColor={color} size={strong ? 17 : 15} />
+            <ThemedText
+                variant="footnote"
+                style={{ flexShrink: 1, color, fontWeight: strong ? "500" : undefined }}
+            >
+                {text}
+            </ThemedText>
+        </View>
+    );
+}
+
+const TASK_ICONS: Record<
+    string,
+    { icon: SymbolViewProps["name"]; color: keyof typeof colors } | undefined
+> = {
+    Open: { icon: "circle", color: "info" },
+    WIP: { icon: "play.circle", color: "warn" },
+    Blocked: { icon: "nosign", color: "danger" },
+    Pending: { icon: "pause.circle", color: "textSecondary" },
+    Closed: { icon: "checkmark.circle", color: "ok" },
+    Rejected: { icon: "minus.circle", color: "textSecondary" },
+};
+
+/** The task a message stands for: made in a project, and shown in the project's chat. */
+function taskOf(item: Item) {
+    if (isUnsent(item) || item.taskId == null || item.isThreadReply) return null;
+    const status = typeof item.taskStatus === "string" ? item.taskStatus : "";
+    const label = typeof item.displayId === "string" ? item.displayId : "";
+    const id = String(item.taskId);
+    return {
+        title: typeof item.bodyText === "string" ? item.bodyText : "",
+        label,
+        detail: [label, status].filter(Boolean).join(", "),
+        ...(TASK_ICONS[status] ?? TASK_ICONS.Open!),
+        open: () => openScreen({ screen: "task", id }),
+    };
+}
+
+function TaskCard({
+    title,
+    detail,
+    icon,
+    color,
+    open,
+    onLongPress,
+}: NonNullable<ReturnType<typeof taskOf>> & { onLongPress?: () => void }) {
+    return (
+        <Pressable
+            onPress={open}
+            onLongPress={onLongPress}
+            style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                minHeight: MIN_TOUCH,
+                marginTop: spacing.xs,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                borderRadius: radius.card,
+                borderCurve: "continuous",
+                backgroundColor: pressed ? colors.fill2 : colors.fill,
+            })}
+        >
+            <SymbolView name={icon} tintColor={colors[color]} size={22} />
+            <View style={{ flex: 1 }}>
+                <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
+                    {title}
+                </ThemedText>
+                <ThemedText variant="footnote">{detail}</ThemedText>
+            </View>
+            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={16} />
+        </Pressable>
+    );
+}

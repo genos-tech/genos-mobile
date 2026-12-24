@@ -1,13 +1,16 @@
 import { Stack, useRouter } from "expo-router";
 
 import { MessageView } from "@/components/message-view";
+import { useCapture } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
+import { format } from "@shared/format";
 
-/** PLACEHOLDER content of a tab's first screen, with the account button. */
-export function TabRoot({ onLayout }: { onLayout?: () => void }) {
+/** What the header of every tab's first screen has. */
+export function TabToolbar() {
     const t = useMessages();
     const router = useRouter();
+    const toCheck = useCapture()?.items.filter((item) => item.stopped).length ?? 0;
     return (
         <>
             <Stack.Toolbar placement="left">
@@ -21,8 +24,12 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
             {hasTabBarAccessory ? null : (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
-                        icon="pencil.line"
-                        accessibilityLabel={t.capture.open}
+                        icon={toCheck ? "exclamationmark.circle" : "pencil.line"}
+                        accessibilityLabel={
+                            toCheck
+                                ? `${t.capture.open}, ${format(t.capture.check, { count: toCheck })}`
+                                : t.capture.open
+                        }
                         onPress={() => router.push("/capture")}
                     />
                     <Stack.Toolbar.Button
@@ -32,11 +39,17 @@ export function TabRoot({ onLayout }: { onLayout?: () => void }) {
                     />
                 </Stack.Toolbar>
             )}
-            <MessageView
-                onLayout={onLayout}
-                title={t.placeholder.title}
-                body={t.placeholder.body}
-            />
+        </>
+    );
+}
+
+/** PLACEHOLDER content of a tab's first screen. */
+export function TabRoot() {
+    const t = useMessages();
+    return (
+        <>
+            <TabToolbar />
+            <MessageView title={t.placeholder.title} body={t.placeholder.body} />
         </>
     );
 }

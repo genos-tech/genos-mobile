@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createStore, migrate } from "@/features/offline/store";
-import { type Api, createApi } from "@shared/api";
+import { type Api, ApiError, createApi } from "@shared/api";
 import type { Delta, Message } from "@shared/messages";
 import { createSync } from "@shared/sync";
 
@@ -57,6 +57,8 @@ async function setup() {
             return (path.endsWith("/threads/") ? answers.threads : answers.main) as T;
         },
         post: async <T>() => ({}) as T,
+        put: async <T>() => ({}) as T,
+        delete: async () => {},
     };
     /** A server that keeps one message for one correlation id. */
     const server = new Map<string, Message>();
@@ -74,6 +76,8 @@ async function setup() {
     };
     let ids = 0;
     const errors: unknown[] = [];
+    /** The chats that were reported as complete, and how much had been asked by then. */
+    const complete: [string, number][] = [];
     const sync = createSync({
         store,
         api,
@@ -81,6 +85,8 @@ async function setup() {
         userId: "me",
         newId: () => `id-${++ids}`,
         now: () => ids,
+        onOwn: (own) => log.push(`own ${own.id}`),
+        onCaughtUp: (channelId) => complete.push([channelId, log.length]),
         onError: (error) => errors.push(error),
     });
     syncs.push(sync);
@@ -110,6 +116,7 @@ async function setup() {
         link,
         answered,
         errors,
+        complete,
         write,
         shown,
         waiting,
@@ -121,6 +128,24 @@ async function setup() {
 test("running the migrations again changes nothing", async () => {
     const { db } = await setup();
     await migrate(db);
+});
+
+test("the tables of an older version get what is new, and keep what is in them", async () => {
+    const { db } = await setup();
+    const store = createStore(db);
+    await store.setDraft("c1", "half a thought");
+    // As the versions before quick capture and before the inbox left them.
+    for (const [version, gone] of [
+        [4, ["capture", "inbox", "inbox_waiting"]],
+        [5, ["inbox", "inbox_waiting"]],
+    ] as const) {
+        for (const table of gone) await db.run(`DROP TABLE ${table}`);
+        await db.run(`PRAGMA user_version = ${version}`);
+        await migrate(db);
+        expect(await store.captured()).toEqual([]);
+        expect(await store.waiting()).toEqual([]);
+        expect((await store.drafts()).c1).toBe("half a thought");
+    }
 });
 
 test("the first fetch asks for everything, the next one from a little before the last", async () => {
@@ -178,6 +203,37 @@ test("moved messages, new reactions and history past the plan's limit are applie
 });
 
 /** A copy of chat c1 with one message, and one written here that has not gone out. */
+test("one's own message is reported once the server has it, not before", async () => {
+    const { sync, link, log, write } = await setup();
+    link.up = false;
+    await write("one");
+    expect(log).toEqual(["send one"]);
+    link.up = true;
+    await sync.flush();
+    expect(log).toEqual(["send one", "send one", "own m1"]);
+});
+
+test("also when only the live event tells of it, and not for others' messages", async () => {
+    const { sync, link, log, write } = await setup();
+    link.loseAnswer = true;
+    await write("one");
+    log.length = 0;
+    const event = (id: string, userId: string) => ({ ...message(id), sender: { userId } });
+    await sync.onEvent("message.created", { ...event("m1", "me"), correlation_id: "id-1" });
+    await sync.onEvent("message.created", event("m2", "ben"));
+    await sync.onEvent("message.updated", event("m1", "me"));
+    expect(log).toEqual(["own m1"]);
+});
+
+test("a chat is reported as complete after its main timeline and its threads", async () => {
+    const { sync, complete, refuse } = await setup();
+    await sync.catchUp("c1");
+    expect(complete).toEqual([["c1", 2]]);
+    refuse(500, () => ({}));
+    await sync.catchUp("c1");
+    expect(complete).toHaveLength(1);
+});
+
 async function withUnsent() {
     const all = await setup();
     all.answers.main = delta([message("m1")]);
@@ -305,9 +361,9 @@ test("a refused message keeps its text and does not hold up the next", async () 
 test("typed text is kept until it is cleared", async () => {
     const { store } = await setup();
     await store.setDraft("c1", "half a sentence");
-    expect(await store.draft("c1")).toBe("half a sentence");
+    expect(await store.drafts()).toEqual({ c1: "half a sentence" });
     await store.setDraft("c1", "");
-    expect(await store.draft("c1")).toBe("");
+    expect(await store.drafts()).toEqual({});
 });
 
 test.each([
@@ -515,4 +571,108 @@ test("messages deleted for good leave the device; a new reply count is applied",
     await sync.onEvent("messages.deleted", { channelId: "c1", messageIds: ["m1"] });
     expect(await shown()).toEqual(["m2"]);
     expect((await store.messages("c1"))[0]?.replyCount).toBe(3);
+});
+
+describe("after being away", () => {
+    /** Chats c1 to c3 are on the device and up to date; then the connection comes back. */
+    async function away() {
+        const all = await setup();
+        const { store, api, sync, log } = all;
+        for (const channelId of ["c1", "c2", "c3"]) await sync.catchUp(channelId);
+        await store.setMark("sync.full_round", "1");
+        const question = { answer: {} as Record<string, unknown> | Error, since: "" };
+        const get = api.get;
+        const failing = new Set<string>();
+        api.get = async <T>(path: string, query?: Record<string, string | undefined>) => {
+            if (path.endsWith("/changed/")) {
+                question.since = query?.since ?? "";
+                if (question.answer instanceof Error) throw question.answer;
+                return question.answer as T;
+            }
+            const channelId = path.split("/")[4]!;
+            if (failing.has(channelId)) throw new ApiError("server", 500);
+            return get<T>(path, query);
+        };
+        const tells = (changed: string[], time = "2026-01-02T00:00:00+00:00") => ({
+            server_time: time,
+            all: false,
+            channel_ids: changed,
+            known_ids: ["c1", "c2", "c3"],
+        });
+        const fetched = () => {
+            const chats = log.map((line) => line.split("/")[4]);
+            log.length = 0;
+            return [...new Set(chats)];
+        };
+        fetched();
+        return { ...all, question, failing, tells, fetched, store };
+    }
+
+    test("only chats with something new are fetched", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = tells(["c2"]);
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c2"]);
+        await sync.onConnected();
+        // The next question starts a little before the last answer.
+        expect(question.since).toBe("2026-01-01T23:59:55.000Z");
+    });
+
+    test("once a day every chat is asked, for history that only grew too old", async () => {
+        const { sync, question, tells, fetched, store } = await away();
+        question.answer = tells([]);
+        await store.setMark("sync.full_round", String(-24 * 60 * 60_000));
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c1", "c2", "c3"]);
+        await sync.onConnected();
+        expect(fetched()).toEqual([]);
+    });
+
+    test("one the server does not know, and one never fetched, are asked for", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = { ...tells([]), known_ids: ["c1", "c2", "c4"] };
+        await sync.onEvent("message.created", message("m4", { channelId: "c4" }));
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c3", "c4"]);
+    });
+
+    test.each([
+        ["cannot tell", { all: true, server_time: "2026-01-02T00:00:00+00:00", channel_ids: [] }],
+        ["does not know the question", new ApiError("not-found", 404)],
+    ])("a server that %s: every chat is fetched", async (_, answer) => {
+        const { sync, question, fetched } = await away();
+        question.answer = answer;
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c1", "c2", "c3"]);
+    });
+
+    test("a chat that could not be fetched is tried again, from the same moment", async () => {
+        const { sync, question, tells, fetched, failing, store } = await away();
+        question.answer = tells(["c2", "c3"]);
+        failing.add("c2");
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c3"]);
+        // Not remembered as done: what c2 missed must still be found.
+        expect(await store.mark("sync.round")).toBeNull();
+        failing.clear();
+        await jest.advanceTimersByTimeAsync(5_000);
+        await settle();
+        expect(fetched()).toEqual(["c2", "c3"]);
+        expect(await store.mark("sync.round")).toBe("2026-01-02T00:00:00+00:00");
+    });
+
+    test("no answer at all: asked again later, and never after stop", async () => {
+        const { sync, question, tells, fetched } = await away();
+        question.answer = new ApiError("offline");
+        await sync.onConnected();
+        expect(fetched()).toEqual([]);
+        question.answer = tells(["c1"]);
+        await jest.advanceTimersByTimeAsync(5_000);
+        await settle();
+        expect(fetched()).toEqual(["c1"]);
+        question.answer = new ApiError("offline");
+        await sync.onConnected();
+        sync.stop();
+        expect(jest.getTimerCount()).toBe(0);
+    });
 });

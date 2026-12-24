@@ -30,6 +30,7 @@ Local builds are "Genos Dev" (`dev.genosai.app.dev`). `APP_VARIANT=production` i
 | `src/theme/`      | Colors, spacing and text styles, and nowhere else                                   |
 | `src/i18n/`       | Every word on screen (English is the source, then Japanese)                         |
 | `src/platform/`   | Code that talks to the device, behind small interfaces                              |
+| `modules/`        | Native code of our own, in Swift                                                    |
 | `shared/`         | Code for both this app and the web app: no React Native ([rules](shared/README.md)) |
 
 Rules the tools check: no colors outside `src/theme/`; Start and End instead of left and right, so
@@ -38,16 +39,39 @@ versions; `shared/` imports nothing from outside.
 
 Tabs are listed in `src/features/navigation/tabs.ts`, colors and text styles in `src/theme/`. On
 iOS 26 and later a line above the tab bar (`genos-line.tsx`) opens quick capture and Ask Genos.
-The screens are still placeholders.
+Signing in, the chat list, a chat and its threads are built; the other screens are still
+placeholders.
 
 ## The session
 
 The rules are in [`shared/session.ts`](shared/session.ts): the renewal token is only in the key
 store, the access token only in memory, one renewal at a time, only the server can end a session,
-and sign-out clears the device. Whatever keeps a person's data registers a wiper there.
+and sign-out clears the device. A new renewal token is saved before its access token is used.
+Whatever keeps a person's data registers a wiper there.
 
-The server has no app sessions yet, so only a test session exists: a local fake that reaches no
-data, in development builds and CI. A release build refuses its switch.
+A sign-out that the server did not confirm is asked again until it did. Only the renewal token
+stays for that, under its own name in the key store, and the sign-in screen says so.
+
+Development builds and CI can also use a test session: a local fake that reaches no data. A
+release build refuses its switch.
+
+## Signing in
+
+The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the screens in
+`src/features/session/`.
+
+- **Email and password**, then a code from the authenticator app or a recovery code when the
+  account has two-step verification.
+- **The human check** at password sign-in ([`shared/human-check.ts`](shared/human-check.ts)) runs
+  in a small web view of its own, which shows that one page and is given nothing.
+  `EXPO_PUBLIC_TURNSTILE_SITE_KEY` is its public key, set at build time. With none there is no
+  check, and the server decides whether it needs one.
+- **Google and GitHub** open in the system's sign-in browser, never in a web view. The app gets a
+  code that works once, and only with a secret the browser never saw
+  ([`shared/browser-sign-in.ts`](shared/browser-sign-in.ts)). The app then shows which account it
+  is before it opens.
+- A person whose team the server does not know chooses it once. Nothing is loaded before that.
+- New accounts and forgotten passwords are for the website, in the browser.
 
 ## Data and the network
 
@@ -58,6 +82,29 @@ data, in development builds and CI. A release build refuses its switch.
   what arrives, fetches what was missed, and sends what was written here until the server has it,
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
+- Pictures and files of messages are fetched by a small native part of our own
+  ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
+  redirect, so the session goes to our own server only, and uses no cookies and no web cache.
+  [`shared/files.ts`](shared/files.ts) says which addresses are fetched at all; the others open in
+  the browser. `scripts/test-transfer.sh` tries it against real servers.
+- The system would keep answers of the server in a file of its own (`Cache.db`), outside the
+  encrypted store. [`WebCacheOff.swift`](modules/genos-transfer/ios/WebCacheOff.swift) turns that
+  off for the whole app before the first request, and deletes what an earlier version left. Expo's
+  `fetch` ignores `cache: "no-store"`, so this cannot be done in `src/platform/http.ts`.
+- What was fetched is in one folder, which the system never backs up and sign-out deletes.
+  [`shared/file-kind.ts`](shared/file-kind.ts) reads what a file is from its content, never from
+  its name: pictures are drawn, documents open in the system's viewer, and everything else, web
+  pages above all, can only be shared.
+- What is chosen for a message moves into a folder of its own ([`shared/outgoing.ts`](shared/outgoing.ts)),
+  also deleted at sign-out and in no backup. The message is kept first, then its files are sent one
+  by one, and it follows when all are on the server; until then the later messages of that chat wait
+  too. A break starts only the file it hit again. It goes on while the app is open, not in the
+  background.
+- A chosen picture is written anew before it is sent ([`src/platform/pick.ts`](src/platform/pick.ts)),
+  so where it was taken does not leave the phone. GIFs, films and other files are sent as they are. The size limit comes from the server and
+  is told before anything is sent.
+- What a picker left when the app was closed in the middle is deleted at sign-out and at the next
+  start.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
@@ -65,7 +112,7 @@ data, in development builds and CI. A release build refuses its switch.
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
-the app (the note editor, screens not built for phones). It shows a page that ships with the app,
+the app (the note editor, screens not built for phones), except for the human check at sign-in. It shows a page that ships with the app,
 or a page of `https://genosai.dev`, and no other address; it keeps no cookies or storage. A tapped
 link to elsewhere opens in the browser. The messages it may exchange are listed in
 [`shared/web-part.ts`](shared/web-part.ts): a web part can get the short-lived access token, never
@@ -73,19 +120,26 @@ the renewal token. Pages of the web app need to learn to take that token before 
 
 ## Libraries, and why
 
-| Library                                                                                                                                | Why                                                        |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `expo`, `react`, `react-native`                                                                                                        | The framework                                              |
-| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                      |
-| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions       |
-| `expo-secure-store`                                                                                                                    | The device's key store, for the session                    |
-| `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption |
-| `expo-crypto`                                                                                                                          | Random keys and message ids                                |
-| `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages   |
-| `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                          |
-| `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                       |
-| `expo-localization`                                                                                                                    | The device's language and right-to-left                    |
-| `expo-splash-screen`                                                                                                                   | No blank frame at start                                    |
+| Library                                                                                                                                | Why                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `expo`, `react`, `react-native`                                                                                                        | The framework                                               |
+| `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                       |
+| `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions        |
+| `expo-secure-store`                                                                                                                    | The device's key store, for the session                     |
+| `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption  |
+| `expo-crypto`                                                                                                                          | Random keys and message ids                                 |
+| `expo-file-system`                                                                                                                     | The folder for pictures and files, and the system's viewer  |
+| `expo-image-picker`                                                                                                                    | The system's photo picker, without a permission, and camera |
+| `expo-image-manipulator`                                                                                                               | Writes a chosen picture anew: smaller, without its place    |
+| `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
+| `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
+| `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
+| `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |
+| `react-native-keyboard-controller`                                                                                                     | The message field follows the keyboard, also under a finger |
+| `expo-glass-effect`                                                                                                                    | The system's glass behind the message field                 |
+| `expo-clipboard`                                                                                                                       | Copying a message                                           |
+| `expo-localization`                                                                                                                    | The device's language and right-to-left                     |
+| `expo-splash-screen`                                                                                                                   | No blank frame at start                                     |
 
 No crash reporting service and no analytics: adding one is a decision still to be made.
 

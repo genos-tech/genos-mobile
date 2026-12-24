@@ -6,6 +6,8 @@ import { TABS } from "@/features/navigation/tabs";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
+import { clearBars } from "./helpers/bars";
+
 jest.mock("@/platform/database", () => ({
     openDatabase: async () => ({
         run: async () => {},
@@ -39,10 +41,24 @@ test("the app opens on chats", async () => {
 test.each([
     ["/task/57", "Reference 57"],
     ["/note/9?kind=task", "Reference 9"],
-    ["/chat/abc-1", "Reference abc-1"],
 ])("a link to %s arrives on that screen", async (url, text) => {
     await renderRouter(app, { initialUrl: url });
     expect(screen.getByText(text)).toBeOnTheScreen();
+});
+
+test("a link to a chat opens it, in the tab of the chats", async () => {
+    await renderRouter(app, { initialUrl: "/chat/abc-1" });
+    expect(screen).toHavePathname("/chat/abc-1");
+    expect(screen).toHaveSegments(["(tabs)", "(chats)", "chat", "[id]"]);
+    expect(await screen.findByLabelText("Message")).toBeOnTheScreen();
+    // The messages are upside down, which goes wrong under a clear bar.
+    expect(clearBars()).toMatchObject({ Chat: false });
+});
+
+test("a thread begins below the bar, as its chat does", async () => {
+    await renderRouter(app, { initialUrl: "/chat/abc-1" });
+    await act(async () => router.push("/chat/abc-1/thread/m-1"));
+    expect(clearBars()).toMatchObject({ Thread: false });
 });
 
 test("an unknown link from outside opens the home screen", async () => {
@@ -75,7 +91,7 @@ test("the test session signs in, and signing out leads back", async () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Use a test session" }));
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
     await act(async () => router.push("/account"));
-    expect(screen.getByText("Signed in as Test account")).toBeOnTheScreen();
+    expect(screen.getByText("Signed in as Mika Lund")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     expect(screen).toHavePathname("/sign-in");
 });

@@ -3,22 +3,44 @@
  * right. Two buttons, because asking uses AI credits and writing down does not. The system gives
  * it its glass and folds it into the tab bar while scrolling.
  */
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { SymbolView } from "expo-symbols";
+import { useEffect, useRef } from "react";
 import { Image, Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
+import { UndoButton } from "@/features/capture/undo-button";
+import { useCapture, useCaptureActions, useNoticeText } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
+import { announce } from "@/platform/screen-reader";
 import { markCheck } from "@/platform/simulator-check";
 import { useSize } from "@/platform/size";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { format } from "@shared/format";
 
 import genosMark from "../../../assets/genos-mark.png";
 
 export function GenosLine() {
     const t = useMessages();
     const placement = NativeTabs.BottomAccessory.usePlacement();
+    const capture = useCaptureActions();
+    const state = useCapture();
+    const noticeText = useNoticeText();
+    const notice = state?.notice;
+    const toCheck = state?.items.filter((item) => item.stopped).length ?? 0;
+    const path = usePathname();
+    const shownPath = useRef(path);
+    useEffect(() => {
+        shownPath.current = path;
+    }, [path]);
+    const undo = async () => {
+        // The text is in the sheet again, so that is what the person sees. Not when they went
+        // somewhere else meanwhile.
+        if (await capture?.undo()) {
+            if (shownPath.current === path) router.navigate("/capture");
+        } else announce(t.capture.notUndone);
+    };
     const size = useSize(() => markCheck("genosLine", placement));
     return (
         <View {...size} style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
@@ -36,17 +58,45 @@ export function GenosLine() {
                     opacity: pressed ? 0.6 : 1,
                 })}
             >
-                <SymbolView name="pencil.line" tintColor={colors.textTertiary} size={18} />
+                <SymbolView
+                    name={
+                        notice
+                            ? notice.kind === "saved"
+                                ? "checkmark.circle.fill"
+                                : "clock"
+                            : toCheck
+                              ? "exclamationmark.circle.fill"
+                              : "pencil.line"
+                    }
+                    tintColor={
+                        notice?.kind === "saved"
+                            ? colors.ok
+                            : !notice && toCheck
+                              ? colors.danger
+                              : colors.textTertiary
+                    }
+                    size={18}
+                />
                 <ThemedText
                     variant="callout"
                     numberOfLines={1}
                     // The system fixes the line's height, so the text cannot grow without end.
                     maxFontSizeMultiplier={1.3}
-                    style={{ flexShrink: 1, color: colors.textTertiary }}
+                    style={{
+                        flexShrink: 1,
+                        color: notice || toCheck ? colors.text : colors.textTertiary,
+                    }}
                 >
-                    {t.capture.line}
+                    {notice
+                        ? noticeText(notice)
+                        : toCheck
+                          ? format(t.capture.check, { count: toCheck })
+                          : t.capture.line}
                 </ThemedText>
             </Pressable>
+            {notice?.canUndo ? (
+                <UndoButton title={t.capture.undo} onPress={() => void undo()} />
+            ) : null}
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t.ask.open}

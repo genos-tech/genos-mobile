@@ -3,86 +3,360 @@
  * servers, the API and the live connection. Sign-out stops all of it and deletes the database.
  */
 import * as Crypto from "expo-crypto";
+import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { session } from "@/features/session/session";
+import { api, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
+import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
 import { log } from "@/platform/log";
+import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
-import { createApi } from "@shared/api";
+import { type Capture, createCapture } from "@shared/capture";
+import { createCaptureServer } from "@shared/capture-server";
+import { type Chats, createChats } from "@shared/chats";
+import { createInbox, type Inbox } from "@shared/inbox";
+import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
-import type { Account } from "@shared/session";
+import type { OpenAccount } from "@shared/session";
+import { type Actions, createActions } from "@shared/actions";
+import type { Person } from "@shared/mentions";
+import { peopleOf } from "@shared/people";
+import type { Files } from "@shared/files";
+import { createThread, type Thread } from "@shared/thread";
+import type { Outgoing } from "@shared/outgoing";
+import { createReads, type Reads } from "@shared/reads";
+import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
+
+import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-files";
 
 export interface Data {
     store: ReturnType<typeof createStore>;
+    chats: Chats;
+    /** Quick capture: what is written there, and what waits to be saved. */
+    capture: Capture;
+    /** Requests, mentions and reminders. */
+    inbox: Inbox;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
+    reads: Reads | null;
+    /** The chat, not opened yet. */
+    room: (channelId: string) => Room;
+    /** One thread of a chat, not opened yet. */
+    thread: (channelId: string, rootId: string) => Thread;
+    /** Open on a screen, so they hear of a new connection. */
+    rooms: Set<Room | Thread>;
+    actions: Actions;
+    /** The pictures and files of messages. */
+    files: Files;
+    /** Those on their way to the server. */
+    outgoing: Outgoing;
+    /** Who can be named in a chat, or null without an answer. */
+    people: (channelId: string) => Promise<Person[] | null>;
+    userId: string;
 }
 
-type Running = Data & { stop: () => void };
+type Running = Data & { stop: () => Promise<void> };
+
+/**
+ * Ends every part, also when one of them cannot be ended: nothing may go on after a sign-out.
+ * Rejects then, but only when all had their turn.
+ */
+async function stopAll(parts: (() => unknown)[]): Promise<void> {
+    const ends = await Promise.allSettled(parts.map(async (part) => part()));
+    const failed = ends.find((end) => end.status === "rejected");
+    if (failed) throw failed.reason;
+}
 
 let running: Promise<Running | null> | null = null;
 
-async function start(account: Account): Promise<Running> {
+/** What the screens see of it. */
+export type DataState =
+    | { status: "starting" }
+    | { status: "ready"; data: Data }
+    | { status: "failed" };
+
+let shown: DataState = { status: "starting" };
+let lastAccount: OpenAccount | null = null;
+const listeners = new Set<() => void>();
+
+function show(state: DataState) {
+    shown = state;
+    listeners.forEach((listener) => listener());
+}
+
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+};
+
+export const useDataState = (): DataState => useSyncExternalStore(subscribe, () => shown);
+
+async function start(account: OpenAccount): Promise<Running> {
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
-    const store = createStore(database);
-    const { api: apiBase, live: liveBase } = servers;
-    if (!apiBase || !liveBase) return { store, sync: null, stop: () => {} };
-
+    const stored = createStore(database);
+    const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
+    const files = await openMessageFiles(onError);
+    const store: typeof stored = {
+        ...stored,
+        // With a chat that is gone here, its files go too. The others are fetched again.
+        async forget(channelId) {
+            await stored.forget(channelId);
+            files.clear();
+        },
+    };
+    const outgoing = openOutgoing(store, files, onError);
+    await outgoing.open();
+    store.onChange(({ kind }) => {
+        if (kind === "confirmed" || kind === "unsent") void outgoing.tidy();
+    });
+    const { userId, teamId } = account;
+    const rooms = new Set<Room | Thread>();
+    const stopFiles = [() => files.stop(), () => outgoing.stop()];
+    const unreadIn = (chats: Chats, channelId: string) => {
+        const chat = chats.get().chats.find((one) => one.id === channelId);
+        return chat ? { count: chat.unreadCount, upTo: chat.latestMessage } : null;
+    };
+    const me = { userId, userName: account.name };
+    const capture = createCapture({
+        store,
+        server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
+        me: { userId, name: account.name },
+        newId: () => Crypto.randomUUID(),
+        today: () => dateOf(Date.now()),
+        noticeMs,
+        onError,
+    });
+    await capture.open();
+    const inbox = createInbox({
+        store,
+        server: api && liveBase ? createInboxServer(api, teamId) : null,
+        userId,
+        teamId,
+        onError,
+    });
+    if (!api || !liveBase) {
+        // Kept out of a release: `app.config.ts` refuses the switch there.
+        if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
+            const { fillWithTestCapture, fillWithTestChats, fillWithTestInbox } = await import(
+                "./test-chats"
+            );
+            await fillWithTestChats(store, userId);
+            await fillWithTestCapture(capture);
+            await fillWithTestInbox(store, userId);
+            const { chooseTestFiles } = await import("./test-files");
+            await chooseTestFiles(outgoing);
+        }
+        await inbox.open();
+        const chats = createChats({ store, api: null, userId, teamId, onError });
+        await chats.open();
+        if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
+            const { goTestOffline } = await import("./test-chats");
+            goTestOffline(chats, inbox);
+        }
+        const room = (channelId: string) =>
+            createRoom({
+                channelId,
+                store,
+                api: null,
+                catchUp: async () => true,
+                userId,
+                unread: unreadIn(chats, channelId),
+                onError,
+            });
+        const thread = (channelId: string, rootId: string) =>
+            createThread({
+                channelId,
+                rootId,
+                store,
+                api: null,
+                catchUp: async () => true,
+                onError,
+            });
+        const nothing = async () => null;
+        return {
+            store,
+            chats,
+            capture,
+            inbox,
+            sync: null,
+            reads: null,
+            room,
+            thread,
+            rooms,
+            actions: createActions({ store, send: nothing, me, refresh: nothing }),
+            people: nothing,
+            files,
+            outgoing,
+            userId,
+            stop: () => stopAll([() => capture.stop(), () => inbox.stop(), ...stopFiles]),
+        };
+    }
+
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
-        onConnected: () => void sync.onConnected().catch(onError),
-        onEvent: (name, payload) => void sync.onEvent(name, payload).catch(onError),
+        onConnected: () => {
+            void chats.onConnected();
+            files.onConnected();
+            void sync.onConnected().catch(onError);
+            void capture.onConnected();
+            void inbox.onConnected();
+            rooms.forEach((room) => void room.onConnected());
+        },
+        onDropped: () => {
+            chats.onDropped();
+            capture.onDropped();
+            inbox.onDropped();
+        },
+        onOffline: () => {
+            chats.onOffline();
+            inbox.onOffline();
+        },
+        onEvent: (name, payload) => {
+            // The message is stored first: the list counts unread ones from the store.
+            void sync.onEvent(name, payload).catch(onError);
+            chats.onEvent(name, payload);
+            inbox.onEvent(name, payload);
+        },
+    });
+    const reads = createReads({
+        store,
+        userId,
+        send: (name, payload) => live.request(name, payload) as Promise<{ ok?: boolean } | null>,
+        onError,
+    });
+    const chats = createChats({
+        store,
+        api,
+        sendReads: () => reads.flush(),
+        userId,
+        teamId,
+        subscribe: (channelId) =>
+            void live.request("channel.subscribe", { channel_id: channelId }),
+        onError,
     });
     const sync = createSync({
         store,
-        api: createApi({
-            base: apiBase,
-            send: (url, init) => fetch(url, init),
-            token: (options) => session.accessToken(options),
-        }),
+        api,
         send: (name, payload) => live.request(name, payload),
-        userId: account.userId,
+        userId,
         newId: () => Crypto.randomUUID(),
+        upload: outgoing.upload,
+        onOwn: (message) => void reads.wrote(message),
+        onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
     });
 
+    await reads.open();
+    await chats.open();
+    await inbox.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
         if (state === "active") live.start();
-        else if (state === "background") live.stop();
+        else if (state === "background") {
+            // Kept on the device at least: the app may not wake up again.
+            void reads.flush();
+            live.stop();
+        }
     });
-    const stop = () => {
-        sync.stop();
-        subscription.remove();
-        live.stop();
+    const stop = () =>
+        stopAll([
+            () => sync.stop(),
+            () => chats.stop(),
+            () => reads.stop(),
+            () => capture.stop(),
+            () => inbox.stop(),
+            () => subscription.remove(),
+            () => live.stop(),
+            ...stopFiles,
+        ]);
+    const room = (channelId: string) =>
+        createRoom({
+            channelId,
+            store,
+            api,
+            catchUp: sync.catchUp,
+            userId,
+            unread: unreadIn(chats, channelId),
+            onError,
+        });
+    const thread = (channelId: string, rootId: string) =>
+        createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
+    const actions = createActions({
+        store,
+        send: (name, payload) => live.request(name, payload),
+        me,
+        refresh: sync.catchUp,
+    });
+    const from = api;
+    const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
+    return {
+        store,
+        chats,
+        capture,
+        inbox,
+        sync,
+        reads,
+        room,
+        thread,
+        rooms,
+        actions,
+        people,
+        files,
+        outgoing,
+        userId,
+        stop,
     };
-    return { store, sync, stop };
 }
 
-export function startData(account: Account): Promise<Data | null> {
-    running ??= start(account).catch((error: unknown) => {
+export function startData(account: OpenAccount): Promise<Data | null> {
+    if (running) return running;
+    lastAccount = account;
+    show({ status: "starting" });
+    const mine = start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
-        running = null;
+        if (running === mine) running = null;
         return null;
     });
-    return running;
+    running = mine;
+    void mine.then((data) => {
+        // Not when the person signed out while it was starting.
+        if (data ? running === mine : running === null) {
+            show(data ? { status: "ready", data } : { status: "failed" });
+        }
+    });
+    return mine;
+}
+
+/** After a failed start, such as a full device. */
+export function retryData(): void {
+    if (lastAccount) void startData(lastAccount);
 }
 
 async function removeData(): Promise<void> {
     const current = running;
     running = null;
-    (await current)?.stop();
-    await removeDatabase();
+    lastAccount = null;
+    show({ status: "starting" });
+    // Each also when the one before failed. A failure stays one, so the next start clears again.
+    try {
+        await (await current)?.stop();
+    } finally {
+        try {
+            deleteMessageFiles();
+        } finally {
+            await removeDatabase();
+        }
+    }
 }
 
 // Runs at sign-out, at a new sign-in, and to finish a clearing that was interrupted.

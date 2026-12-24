@@ -1,0 +1,293 @@
+import { router, Stack } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+    ActivityIndicator,
+    FlatList,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
+    View,
+} from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { Button } from "@/components/button";
+import { Message as Notice, MessageView } from "@/components/message-view";
+import { ThemedText } from "@/components/themed-text";
+import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { retryData } from "@/features/data/data";
+import { useSessionState } from "@/features/session/session";
+import { useMessages } from "@/i18n";
+import { daysBetween, useTimes } from "@/i18n/time";
+import { useTestPress } from "@/platform/test-press";
+import { useToday } from "@/platform/use-today";
+import { spacing } from "@/theme";
+import { chatName } from "@shared/chat-row";
+import { ChatKind } from "@shared/chats";
+import { format } from "@shared/format";
+import type { Person } from "@shared/mentions";
+import type { Message } from "@shared/messages";
+
+import { ChatSkeleton } from "./chat-skeleton";
+import { MessageField } from "./composer";
+import { BarTitle, Conversation } from "./conversation";
+import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { useMessageActions } from "./use-message-actions";
+import { useRead, useRoom } from "./use-room";
+import { writeMessage } from "./write-message";
+
+/** A message taller than the screen counts as soon as it fills a tenth of it. */
+const VIEWABILITY = { viewAreaCoveragePercentThreshold: 10, minimumViewTime: 250 };
+/** Someone reading further up stays there when a message arrives. */
+const KEEP_PLACE = { minIndexForVisible: 0, autoscrollToTopThreshold: 80 };
+
+export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }) {
+    const t = useMessages();
+    const times = useTimes();
+    const now = useToday();
+    const session = useSessionState();
+    const account = session.status === "signed-in" ? session.account : null;
+    const userId = account?.userId ?? "";
+    const { room, state, data, broken } = useRoom(id);
+    const chat = useChat(id);
+    const offlineSince = useOfflineSince();
+    const seen = useRead(id);
+    const list = useRef<FlatList<Item>>(null);
+    const offset = useRef(0);
+    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        offset.current = e.contentOffset.y;
+    };
+    // The list moved by as much to keep its place, which would hide the newest message. Its offset
+    // may already say so.
+    const onFieldGrew = useCallback((by: number) => {
+        if (offset.current <= KEEP_PLACE.autoscrollToTopThreshold + Math.max(0, by))
+            list.current?.scrollToOffset({ offset: 0, animated: false });
+    }, []);
+
+    const { messages, unsent, status, older, newFrom, threads, failedIn } = state;
+    const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
+    const myName = account?.name ?? "";
+    const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
+    const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
+    const members =
+        chat?.kind === ChatKind.people && Array.isArray(chat.members) ? chat.members.length : 0;
+
+    const ready = status === "ready";
+    useEffect(() => {
+        if (ready) onReady?.();
+    }, [ready, onReady]);
+
+    const openThread = useCallback(
+        (message: Message) =>
+            router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
+        [id]
+    );
+    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const newest = messages[0];
+    useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+
+    const toEnd = useRef(false);
+    const send = async (text: string, people: Person[]) => {
+        toEnd.current = true;
+        await writeMessage(data, { key: id, channelId: id, parentId: null }, text, people);
+    };
+    // Once the new row is there: before that the list would move away from it again.
+    useEffect(() => {
+        if (!toEnd.current || !unsent.length) return;
+        toEnd.current = false;
+        list.current?.scrollToOffset({ offset: 0, animated: true });
+    }, [unsent]);
+
+    const renderItem = ({ item, index }: { item: Item; index: number }) => {
+        const before = items[index + 1];
+        const at = sentAt(item);
+        // The first message that is loaded has no heading until it is known what is before it.
+        const startsDay = before
+            ? daysBetween(sentAt(before), at) !== 0
+            : older === "end" || isUnsent(item);
+        const thread = isUnsent(item) ? undefined : threads[item.id];
+        return (
+            <MessageRow
+                item={item}
+                me={me}
+                times={times}
+                day={startsDay ? times.day(at, now) : null}
+                isNew={!isUnsent(item) && item.id === newFrom}
+                offline={offlineSince !== null}
+                on={rows}
+                thread={thread}
+                failedReply={!isUnsent(item) && failedIn.includes(item.id)}
+                lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
+            />
+        );
+    };
+
+    const onViewable = useCallback(
+        ({ viewableItems }: { viewableItems: { item: Item }[] }) => {
+            const newest = viewableItems.find(({ item }) => !isUnsent(item))?.item;
+            if (newest && !isUnsent(newest)) seen(newest);
+        },
+        [seen]
+    );
+    const keyOf = (item: Item) =>
+        isUnsent(item) ? item.correlationId : (room?.keyOf(item) ?? item.id);
+
+    const title = (
+        <Stack.Screen
+            options={{
+                title: name,
+                ...(members > 1 && {
+                    headerTitle: () => (
+                        <BarTitle
+                            name={name}
+                            detail={format(t.chat.members, { count: members })}
+                        />
+                    ),
+                }),
+            }}
+        />
+    );
+    if (status === "gone") {
+        return (
+            <>
+                {title}
+                <MessageView
+                    icon="bubble.left.and.bubble.right"
+                    title={t.chat.gone.title}
+                    body={t.chat.gone.body}
+                />
+            </>
+        );
+    }
+
+    const failed = broken || status === "failed";
+    const failure = (
+        <Notice
+            icon="exclamationmark.circle"
+            title={t.chat.failed.title}
+            body={t.chat.failed.body}
+        >
+            <Button
+                title={t.error.retry}
+                onPress={() => (broken ? retryData() : void room?.retry())}
+            />
+        </Notice>
+    );
+    return (
+        <>
+            {title}
+            <Conversation
+                onFieldGrew={onFieldGrew}
+                field={
+                    data ? (
+                        <MessageField
+                            data={data}
+                            channelId={id}
+                            draftKey={id}
+                            messages={messages}
+                            placeholder={t.chat.write}
+                            onSend={send}
+                            editing={editing}
+                            onSave={save}
+                            onStopEditing={stopEditing}
+                        />
+                    ) : null
+                }
+            >
+                {(bottom) =>
+                    items.length ? (
+                        <FlatList
+                            ref={list}
+                            inverted
+                            data={items}
+                            keyExtractor={keyOf}
+                            renderItem={renderItem}
+                            initialNumToRender={15}
+                            // Four screens each way: pictures further off give their memory back.
+                            windowSize={9}
+                            onEndReached={() => void room?.loadOlder()}
+                            onEndReachedThreshold={1.5}
+                            onViewableItemsChanged={onViewable}
+                            viewabilityConfig={VIEWABILITY}
+                            maintainVisibleContentPosition={KEEP_PLACE}
+                            onScroll={onScroll}
+                            scrollEventThrottle={100}
+                            keyboardDismissMode="interactive"
+                            keyboardShouldPersistTaps="handled"
+                            // Upside down, so its start is at the bottom.
+                            contentContainerStyle={{
+                                paddingTop: bottom,
+                                paddingBottom: spacing.sm,
+                            }}
+                            scrollIndicatorInsets={{ top: bottom }}
+                            ListFooterComponent={
+                                !messages.length && !ready ? (
+                                    // Something was written before the chat could be loaded.
+                                    failed ? (
+                                        failure
+                                    ) : (
+                                        <ActivityIndicator
+                                            accessibilityLabel={t.loading}
+                                            style={{ padding: spacing.md }}
+                                        />
+                                    )
+                                ) : older === "loading" ? (
+                                    <ActivityIndicator
+                                        accessibilityLabel={t.loading}
+                                        style={{ padding: spacing.md }}
+                                    />
+                                ) : older === "failed" ? (
+                                    <View
+                                        style={{
+                                            alignItems: "center",
+                                            gap: spacing.sm,
+                                            padding: spacing.md,
+                                        }}
+                                    >
+                                        <ThemedText variant="footnote">
+                                            {t.chat.olderFailed}
+                                        </ThemedText>
+                                        <Button
+                                            title={t.error.retry}
+                                            onPress={() => void room?.loadOlder()}
+                                        />
+                                    </View>
+                                ) : undefined
+                            }
+                        />
+                    ) : (
+                        <View style={{ flex: 1, paddingBottom: bottom }}>
+                            {failed ? (
+                                failure
+                            ) : ready ? (
+                                <Start name={name} direct={chat?.kind === ChatKind.direct} />
+                            ) : (
+                                <ChatSkeleton />
+                            )}
+                        </View>
+                    )
+                }
+            </Conversation>
+            {menu}
+        </>
+    );
+}
+
+/** A chat in which nothing was written yet. */
+function Start({ name, direct }: { name: string; direct: boolean }) {
+    const t = useMessages();
+    return (
+        <View
+            style={{
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: spacing.md,
+                padding: spacing.lg,
+            }}
+        >
+            <Avatar name={name} kind={direct ? "person" : "group"} size={84} />
+            <ThemedText variant="secondary" style={{ textAlign: "center" }}>
+                {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
+            </ThemedText>
+        </View>
+    );
+}

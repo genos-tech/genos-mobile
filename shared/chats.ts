@@ -1,0 +1,491 @@
+/**
+ * The person's chats, for the chat list. The device's copy is shown at once; the server's list
+ * replaces it, and live events keep it right in between. The rules are the web client's: the last
+ * line and the unread count follow the main timeline only, and one's own message is never unread.
+ */
+import type { Api } from "./api";
+import { inMainTimeline, isMessage, type Message } from "./messages";
+
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
+export const ChatKind = { direct: 1, group: 2, project: 3, people: 4 } as const;
+
+/** One row of `GET /api/v3/channels/`. */
+export interface Chat {
+    id: string;
+    kind: number;
+    unreadCount: number;
+    latestMessage: Message | null;
+    tsCreated: string;
+    /** Kept on the device: the place of the newest unread message that names this person. */
+    mentionedAt?: number | null;
+    /** Everything else is kept as it came, for the screens that show it. */
+    [field: string]: unknown;
+}
+
+export function isChat(value: unknown): value is Chat {
+    const c = value as Partial<Chat> | null;
+    return (
+        !!c &&
+        typeof c.id === "string" &&
+        typeof c.kind === "number" &&
+        typeof c.unreadCount === "number" &&
+        (c.latestMessage === null || isMessage(c.latestMessage))
+    );
+}
+
+export interface ChatListStore {
+    /** Text typed and not sent, by chat. */
+    drafts(): Promise<Record<string, string>>;
+    setDraft(channelId: string, text: string): Promise<void>;
+    chats(): Promise<Chat[]>;
+    /** Rows that are new or changed, and the ids of rows that are gone, all or nothing. */
+    putChats(changed: Chat[], gone: string[]): Promise<void>;
+    mark(key: string): Promise<string | null>;
+    setMark(key: string, value: string): Promise<void>;
+    /**
+     * The place of a message, and how many messages of others in the main timeline come after it.
+     * Null unless the device has every message from this one up to the place `latest`.
+     */
+    unreadAfter(
+        channelId: string,
+        messageId: string,
+        userId: string,
+        latest: number
+    ): Promise<{ place: number; unread: number } | null>;
+}
+
+export interface ChatList {
+    /** Newest first. */
+    chats: Chat[];
+    /** "ready" as soon as there is a copy to show, however old. */
+    status: "loading" | "ready" | "failed";
+    /** When the copy was last known to be right. */
+    asOf: number | null;
+    offline: boolean;
+    drafts: Record<string, string>;
+}
+
+export interface ChatsOptions {
+    store: ChatListStore;
+    /** Null in a build with no servers. */
+    api: Api | null;
+    userId: string;
+    teamId: string;
+    /** Asks for the live events of a chat that appeared while connected. */
+    subscribe?: (channelId: string) => void;
+    /** What was read here reaches the server before it is asked for its counts. */
+    sendReads?: () => Promise<void>;
+    now?: () => number;
+    onError?: (error: unknown) => void;
+}
+
+const AS_OF = "chats.as_of";
+/** Several events often come together; one new list answers them all. */
+const REFRESH_SOON_MS = 1_000;
+const FIRST_PAUSE_MS = 5_000;
+const LONGEST_PAUSE_MS = 5 * 60_000;
+
+const time = (chat: Chat): number =>
+    Date.parse(chat.latestMessage?.tsSent ?? chat.tsCreated ?? "") || 0;
+
+/** The message's place in its chat. */
+const place = (message: Message | null): number =>
+    typeof message?.seq === "number" ? message.seq : 0;
+
+const sender = (message: Message | null): string | undefined =>
+    (message?.sender as { userId?: string } | null | undefined)?.userId;
+
+export function createChats(options: ChatsOptions) {
+    const { store, api, userId, teamId, subscribe = () => {} } = options;
+    const { sendReads, now = Date.now, onError = () => {} } = options;
+    const rows = new Map<string, Chat>();
+    /** The messages counted as unread since the row came from the server, so none counts twice. */
+    const counted = new Map<string, { upTo: number; ids: Set<string> }>();
+    const listeners = new Set<() => void>();
+    let state: ChatList = { chats: [], status: "loading", asOf: null, offline: false, drafts: {} };
+    let running: Promise<void> | null = null;
+    let again = false;
+    /** What happened while the list was being fetched: the answer may be from before it. */
+    let arrived: Message[] = [];
+    const left = new Set<string>();
+    const deleted = new Set<string>();
+    /**
+     * The connection also brings events of the person's other teams. A chat with no row is looked
+     * for once; when the list does not have it, its messages are left alone.
+     */
+    const wanted = new Set<string>();
+    const elsewhere = new Set<string>();
+    /** A list arrived on this connection, so up to now the copy is right. */
+    let fresh = false;
+    let timer: number | undefined;
+    let pause = FIRST_PAUSE_MS;
+    let stopped = false;
+
+    function publish(change: Partial<ChatList> = {}) {
+        state = {
+            ...state,
+            chats: [...rows.values()].sort((a, b) => time(b) - time(a) || (a.id < b.id ? -1 : 1)),
+            ...change,
+        };
+        listeners.forEach((listener) => listener());
+    }
+
+    const keep = (changed: Chat[], gone: string[] = []) =>
+        void store.putChats(changed, gone).catch(onError);
+
+    function put(chat: Chat) {
+        rows.set(chat.id, chat);
+        keep([chat]);
+        publish();
+    }
+
+    function drop(ids: string[]) {
+        if (running) {
+            ids.forEach((id) => left.add(id));
+            again = true;
+        }
+        const known = ids.filter((id) => rows.delete(id));
+        if (!known.length) return;
+        keep([], known);
+        publish();
+    }
+
+    const mentionsMe = (message: Message | null) =>
+        Array.isArray(message?.mentions) &&
+        message.mentions.some(
+            (m: { mentionedUserId?: string } | null) => m?.mentionedUserId === userId
+        );
+
+    const startCount = (chat: Chat) =>
+        counted.set(chat.id, { upTo: place(chat.latestMessage), ids: new Set() });
+
+    /** A row as the server sent it, with what only this device knows. */
+    function fromServer(chat: Chat): Chat {
+        const before = rows.get(chat.id);
+        // The server counts what comes after the last message read, own ones included.
+        const unreadCount = sender(chat.latestMessage) === userId ? 0 : chat.unreadCount;
+        const latest = place(chat.latestMessage);
+        let mentionedAt = before?.mentionedAt ?? null;
+        if (mentionsMe(chat.latestMessage)) {
+            mentionedAt = latest;
+        } else if (mentionedAt !== null) {
+            const same =
+                before?.unreadCount === unreadCount && place(before.latestMessage) === latest;
+            // Otherwise it counts as read, unless the unread ones must reach back to it.
+            if (!same && unreadCount <= latest - mentionedAt) mentionedAt = null;
+        }
+        return { ...chat, unreadCount, mentionedAt: unreadCount ? mentionedAt : null };
+    }
+
+    function created(message: Message) {
+        if (!inMainTimeline(message) || message.deletedAt) return;
+        const chat = rows.get(message.channelId);
+        if (!chat) {
+            if (elsewhere.has(message.channelId)) return;
+            wanted.add(message.channelId);
+            return refreshSoon();
+        }
+        const count = counted.get(chat.id);
+        let { unreadCount, mentionedAt = null, latestMessage } = chat;
+        if (!latestMessage || place(latestMessage) <= place(message)) latestMessage = message;
+        if (sender(message) === userId) {
+            if (latestMessage === message) {
+                unreadCount = 0;
+                mentionedAt = null;
+            }
+        } else if (count && place(message) > count.upTo && !count.ids.has(message.id)) {
+            count.ids.add(message.id);
+            unreadCount += 1;
+            if (mentionsMe(message)) mentionedAt = Math.max(mentionedAt ?? 0, place(message));
+        }
+        put({ ...chat, latestMessage, unreadCount, mentionedAt });
+    }
+
+    async function readUpTo(channelId: string, messageId: string) {
+        for (;;) {
+            const chat = rows.get(channelId);
+            if (!chat) return;
+            const latest = place(chat.latestMessage);
+            const read =
+                chat.latestMessage?.id === messageId
+                    ? { place: latest, unread: 0 }
+                    : await store.unreadAfter(channelId, messageId, userId, latest);
+            // Something else changed the row meanwhile: count again.
+            if (rows.get(channelId) !== chat) continue;
+            if (!read) return refreshSoon();
+            // Never up: another device may be further behind than this one.
+            const unreadCount = Math.min(chat.unreadCount, read.unread);
+            const at = chat.mentionedAt ?? null;
+            const mentionedAt = unreadCount && at !== null && at > read.place ? at : null;
+            if (unreadCount === chat.unreadCount && mentionedAt === at) return;
+            return put({ ...chat, unreadCount, mentionedAt });
+        }
+    }
+
+    /** The words of a deleted message leave the list now; what comes before it, the server knows. */
+    const blank = (message: Message): Message => ({
+        ...message,
+        body: [],
+        bodyText: "",
+        deletedAt: message.tsUpdated,
+    });
+
+    function gone(channelId: string, ids: string[]) {
+        if (running) {
+            ids.forEach((id) => deleted.add(id));
+            again = true;
+        }
+        const chat = rows.get(channelId);
+        if (!chat) return;
+        const last = chat.latestMessage;
+        if (last && ids.includes(last.id)) {
+            put({ ...chat, latestMessage: blank(last) });
+            refreshSoon();
+        } else if (chat.unreadCount) {
+            refreshSoon();
+        }
+    }
+
+    function replace(answer: Chat[]) {
+        const changed: Chat[] = [];
+        const missing = new Set(rows.keys());
+        for (const chat of answer) {
+            if (left.has(chat.id)) continue;
+            const next = fromServer(chat);
+            const last = next.latestMessage;
+            if (last && deleted.has(last.id)) next.latestMessage = blank(last);
+            missing.delete(chat.id);
+            startCount(next);
+            // An unchanged row keeps its identity, so the screen has nothing to draw again.
+            if (JSON.stringify(rows.get(chat.id)) === JSON.stringify(next)) continue;
+            rows.set(chat.id, next);
+            changed.push(next);
+        }
+        for (const id of missing) rows.delete(id);
+        if (changed.length || missing.size) keep(changed, [...missing]);
+    }
+
+    function markRight() {
+        const asOf = now();
+        void store.setMark(AS_OF, String(asOf)).catch(onError);
+        return asOf;
+    }
+
+    async function fetchList(from: Api) {
+        do {
+            again = false;
+            arrived = [];
+            left.clear();
+            deleted.clear();
+            const asked = [...wanted];
+            await sendReads?.();
+            const answer = await from.get<{ channels?: unknown }>("/api/v3/channels/", {
+                team_id: teamId,
+            });
+            if (stopped) return;
+            if (!Array.isArray(answer?.channels)) throw new Error("not a list of chats");
+            replace(answer.channels.filter(isChat));
+            for (const id of asked) {
+                wanted.delete(id);
+                if (!rows.has(id)) elsewhere.add(id);
+            }
+            const missed = arrived.filter((message) => !deleted.has(message.id));
+            arrived = [];
+            missed.forEach(created);
+            fresh = true;
+            // The person's own connection says when it is offline again.
+            publish({ status: "ready", asOf: markRight() });
+        } while (again);
+        pause = FIRST_PAUSE_MS;
+    }
+
+    function refresh(): Promise<void> {
+        clearTimeout(timer);
+        timer = undefined;
+        if (!api || stopped) return Promise.resolve();
+        if (running) {
+            again = true;
+            return running;
+        }
+        running = fetchList(api)
+            .catch((error: unknown) => {
+                onError(error);
+                if (state.status === "loading") publish({ status: "failed" });
+                if (stopped) return;
+                later(pause);
+                pause = Math.min(pause * 2, LONGEST_PAUSE_MS);
+            })
+            .finally(() => {
+                running = null;
+            });
+        return running;
+    }
+
+    function later(ms: number) {
+        if (timer !== undefined || stopped || !api) return;
+        timer = setTimeout(() => {
+            timer = undefined;
+            void refresh();
+        }, ms);
+    }
+
+    const refreshSoon = () => {
+        // The answer on its way may be from before this change.
+        if (running) again = true;
+        else later(REFRESH_SOON_MS);
+    };
+
+    function onEvent(name: string, payload: unknown) {
+        const event = (payload ?? {}) as Record<string, unknown>;
+        const channelId = typeof event.channelId === "string" ? event.channelId : null;
+        const id = typeof event.id === "string" ? event.id : null;
+        const appeared = () => {
+            if (typeof event.teamId === "string" && event.teamId !== teamId) return;
+            const appearing = channelId ?? id;
+            if (appearing) {
+                elsewhere.delete(appearing);
+                subscribe(appearing);
+            }
+            refreshSoon();
+        };
+        switch (name) {
+            case "message.created":
+                if (!isMessage(event)) return;
+                if (running) arrived.push(event);
+                return created(event);
+            case "message.updated": {
+                if (!isMessage(event)) return;
+                const chat = rows.get(event.channelId);
+                if (chat?.latestMessage?.id !== event.id) return;
+                if (event.deletedAt) return gone(event.channelId, [event.id]);
+                if (running) again = true;
+                return put({ ...chat, latestMessage: event });
+            }
+            case "message.deleted":
+                if (channelId && id) gone(channelId, [id]);
+                return;
+            case "messages.deleted":
+                if (channelId && Array.isArray(event.messageIds)) {
+                    gone(channelId, event.messageIds as string[]);
+                }
+                return;
+            case "read.advanced":
+                if (!channelId || event.threadRootId) return;
+                if (typeof event.lastReadMessageId !== "string") return;
+                if (running) again = true;
+                void readUpTo(channelId, event.lastReadMessageId).catch(onError);
+                return;
+            case "channel.created":
+            case "channel.appeared":
+                return appeared();
+            case "channel.updated": {
+                const chat = id ? rows.get(id) : undefined;
+                if (!chat) return;
+                const fields = Object.entries(event).filter(
+                    ([key, value]) =>
+                        value !== undefined && !["latestMessage", "unreadCount"].includes(key)
+                );
+                put({ ...chat, ...Object.fromEntries(fields) });
+                return refreshSoon();
+            }
+            case "channel.member_added": {
+                const added = (event.member as { userId?: string } | null)?.userId;
+                if (added === userId) return appeared();
+                // A chat of several people is named after them.
+                if (channelId && rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
+                return;
+            }
+            case "channel.member_removed":
+                if (!channelId) return;
+                if (event.userId === userId) return drop([channelId]);
+                if (rows.get(channelId)?.kind === ChatKind.people) refreshSoon();
+                return;
+            case "membership.removed":
+                if (Array.isArray(event.channels)) {
+                    drop(event.channels.map((c: { id?: unknown } | null) => String(c?.id ?? "")));
+                }
+        }
+    }
+
+    return {
+        get: (): ChatList => state,
+
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+
+        /** The device's copy, before anything else happens. */
+        async open() {
+            const [chats, asOf, drafts] = await Promise.all([
+                store.chats(),
+                store.mark(AS_OF),
+                store.drafts(),
+            ]);
+            for (const chat of chats) {
+                rows.set(chat.id, chat);
+                startCount(chat);
+            }
+            const known = asOf !== null || !api;
+            publish({
+                status: known ? "ready" : "loading",
+                asOf: Number(asOf) || null,
+                drafts,
+            });
+        },
+
+        refresh,
+        onEvent,
+
+        /** The person asked for another try: the screen shows that it is under way. */
+        retry() {
+            if (state.status === "failed") publish({ status: "loading" });
+            return refresh();
+        },
+
+        /** The person has seen the chat up to this message, on this device. */
+        read: (channelId: string, messageId: string) =>
+            readUpTo(channelId, messageId).catch(onError),
+
+        /** Kept on the device and shown in the list. An empty text removes it. */
+        async saveDraft(channelId: string, text: string) {
+            if ((state.drafts[channelId] ?? "") === text) return;
+            const { [channelId]: _, ...others } = state.drafts;
+            publish({ drafts: text ? { ...others, [channelId]: text } : others });
+            await store.setDraft(channelId, text).catch(onError);
+        },
+
+        /** The live connection is up. What happened before that is in the new list. */
+        onConnected() {
+            fresh = false;
+            elsewhere.clear();
+            publish({ offline: false });
+            return refresh();
+        },
+
+        /** The connection ended. Up to now the copy was right, if this connection made it so. */
+        onDropped() {
+            if (fresh && !stopped) publish({ asOf: markRight() });
+            fresh = false;
+        },
+
+        /** There has been no connection for a while. */
+        onOffline() {
+            publish({
+                offline: true,
+                ...(state.status === "loading" && !running ? { status: "failed" } : {}),
+            });
+        },
+
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+            timer = undefined;
+        },
+    };
+}
+
+export type Chats = ReturnType<typeof createChats>;

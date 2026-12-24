@@ -1,10 +1,16 @@
+import { refused } from "@shared/app-session";
 import type { Grant, RenewAnswer, SessionServer, Tokens } from "@shared/session";
+import type { Team } from "@shared/teams";
+
+import type { SignInFlow } from "./flow";
 
 /**
- * A session that talks to no server, for tests and for test builds. It can reach no data.
- * The real sign-in replaces it when the server offers app sessions.
+ * A session that talks to no server, for tests and for development builds. It can reach no data.
+ * A release build has neither switch (`app.config.ts` refuses the second one).
  */
 export const TEST_SESSION_ENABLED = __DEV__ || process.env.EXPO_PUBLIC_TEST_SESSION === "1";
+
+const RENEWAL = "test-renewal-";
 
 let issued = 0;
 const tokens = (): Tokens => {
@@ -12,25 +18,40 @@ const tokens = (): Tokens => {
     return {
         accessToken: `test-access-${issued}`,
         expiresIn: 300,
-        renewalToken: `test-renewal-${issued}`,
+        renewalToken: `${RENEWAL}${issued}`,
     };
 };
 
 export const testGrant = (): Grant => ({
     ...tokens(),
-    account: { userId: "test-user", teamId: "test-team", name: "Test account" },
+    account: {
+        userId: "test-user",
+        teamId: "test-team",
+        name: "Mika Lund",
+        email: "mika@example.com",
+    },
 });
 
-export const testServer: SessionServer = {
-    renew: async (token): Promise<RenewAnswer> =>
-        token.startsWith("test-renewal-")
-            ? { kind: "renewed", tokens: tokens() }
-            : { kind: "ended" },
-    end: async () => {},
-};
+/** What the person can choose from, for the pictures of the simulator check. */
+export const testTeams = (): Promise<Team[]> | null =>
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
+        ? Promise.resolve([
+              { id: "test-team-1", name: "Kiosk Works", guest: false },
+              { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
+              { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
+          ])
+        : null;
 
-/** Used by builds without the test session: there is no server to renew against yet. */
-export const noServer: SessionServer = {
-    renew: async () => ({ kind: "unavailable" }),
-    end: async () => {},
-};
+/** The step of signing in that the simulator job wants a picture of. */
+export function testFlow(path: unknown): Partial<SignInFlow> {
+    if (path === "/two-step") return { pending: "test" };
+    if (path === "/sign-in-error") return { refused: refused("credentials") };
+    return {};
+}
+
+/** Answers for test sessions itself and leaves every other one to the real server. */
+export const withTestSessions = (real: SessionServer): SessionServer => ({
+    renew: async (token): Promise<RenewAnswer> =>
+        token.startsWith(RENEWAL) ? { kind: "renewed", tokens: tokens() } : real.renew(token),
+    end: async (token) => (token.startsWith(RENEWAL) ? "ended" : real.end(token)),
+});

@@ -10,18 +10,27 @@ export function nodeDatabase(): Database {
         run: async (sql, params: Value[] = []) => void db.prepare(sql).run(...params),
         all: async <T>(sql: string, params: Value[] = []) => db.prepare(sql).all(...params) as T[],
     };
+    // One operation at a time, as on the device.
+    let queue: Promise<unknown> = Promise.resolve();
+    const next = <T>(work: () => Promise<T>): Promise<T> => {
+        const result = queue.then(work, work);
+        queue = result.catch(() => {});
+        return result;
+    };
     return {
-        ...tx,
-        transaction: async (work) => {
-            db.exec("BEGIN");
-            try {
-                await work(tx);
-                db.exec("COMMIT");
-            } catch (error) {
-                db.exec("ROLLBACK");
-                throw error;
-            }
-        },
+        run: (sql, params) => next(() => tx.run(sql, params)),
+        all: <T>(sql: string, params?: Value[]) => next(() => tx.all<T>(sql, params)),
+        transaction: (work) =>
+            next(async () => {
+                db.exec("BEGIN");
+                try {
+                    await work(tx);
+                    db.exec("COMMIT");
+                } catch (error) {
+                    db.exec("ROLLBACK");
+                    throw error;
+                }
+            }),
         close: async () => db.close(),
     };
 }

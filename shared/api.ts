@@ -13,7 +13,11 @@ export class ApiError extends Error {
         readonly kind: ApiErrorKind,
         readonly status?: number,
         /** A 403 or 404 that genos-api wrote itself, not something between the app and it. */
-        readonly fromApi = false
+        readonly fromApi = false,
+        /** The request did not leave the app, or was turned away at the door. */
+        readonly unsent = false,
+        /** The plan has no room for more of this. */
+        readonly limitReached = false
     ) {
         // No address and no answer text: both can hold personal data.
         super(`API call failed: ${kind}`);
@@ -23,6 +27,7 @@ export class ApiError extends Error {
 export interface Reply {
     status: number;
     json(): Promise<unknown>;
+    header?(name: string): string | null;
 }
 
 /** The platform's way of sending a request. It rejects when there is no answer. */
@@ -34,6 +39,8 @@ export type Transport = (
 export interface Api {
     get<T>(path: string, query?: Record<string, string | undefined>): Promise<T>;
     post<T>(path: string, body: unknown): Promise<T>;
+    put<T>(path: string, body: unknown): Promise<T>;
+    delete(path: string, query?: Record<string, string>): Promise<void>;
 }
 
 export function createApi(options: {
@@ -49,7 +56,7 @@ export function createApi(options: {
         let access = await token();
         for (let attempt = 0; ; attempt += 1) {
             // No token while signed in means the renewal could not be done now.
-            if (!access) throw new ApiError("offline");
+            if (!access) throw new ApiError("offline", undefined, false, true);
             const reply = await send(`${base}${path}`, {
                 method,
                 headers: {
@@ -65,6 +72,7 @@ export function createApi(options: {
                 access = await token({ refused: access });
                 continue;
             }
+            if (reply.status === 204) return undefined as T;
             if (reply.status >= 200 && reply.status < 300) {
                 try {
                     return (await reply.json()) as T;
@@ -72,23 +80,29 @@ export function createApi(options: {
                     throw new ApiError("server", reply.status);
                 }
             }
-            const refused = reply.status === 403 || reply.status === 404;
+            const { status } = reply;
             throw new ApiError(
-                kindOf(reply.status),
-                reply.status,
-                refused && (await isApiRefusal(reply))
+                kindOf(status),
+                status,
+                (status === 403 || status === 404) && (await isApiRefusal(reply)),
+                false,
+                (status === 413 || status === 429) && (await isPlanLimit(reply))
             );
         }
     }
 
+    const withQuery = (path: string, query: Record<string, string | undefined>) => {
+        const parts = Object.entries(query)
+            .filter((entry): entry is [string, string] => entry[1] !== undefined)
+            .map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
+        return parts.length ? `${path}?${parts.join("&")}` : path;
+    };
+
     return {
-        get: (path, query = {}) => {
-            const parts = Object.entries(query)
-                .filter((entry): entry is [string, string] => entry[1] !== undefined)
-                .map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
-            return request("GET", parts.length ? `${path}?${parts.join("&")}` : path);
-        },
+        get: (path, query = {}) => request("GET", withQuery(path, query)),
+        delete: (path, query = {}) => request("DELETE", withQuery(path, query)),
         post: (path, body) => request("POST", path, body),
+        put: (path, body) => request("PUT", path, body),
     };
 }
 
@@ -97,8 +111,15 @@ export function createApi(options: {
  * answers with a page, nothing, or JSON of another shape.
  */
 async function isApiRefusal(reply: Reply): Promise<boolean> {
-    const body = (await reply.json().catch(() => null)) as { detail?: unknown } | null;
-    return typeof body?.detail === "string" && Object.keys(body).length === 1;
+    const body = (await reply.json().catch(() => null)) as Record<string, unknown> | null;
+    // Older routes say it under the second name.
+    const said = body?.detail ?? body?.error;
+    return typeof said === "string" && Object.keys(body!).length === 1;
+}
+
+async function isPlanLimit(reply: Reply): Promise<boolean> {
+    const body = (await reply.json().catch(() => null)) as { limit_reached?: unknown } | null;
+    return body?.limit_reached === true;
 }
 
 function kindOf(status: number): ApiErrorKind {

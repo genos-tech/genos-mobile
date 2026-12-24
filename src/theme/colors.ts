@@ -12,6 +12,10 @@ const light = {
     raised: "#ffffff",
     fill: "#f0eef4",
     fill2: "#e6e3ec",
+    /** On a raised sheet, where `fill` could not be seen in the dark. */
+    sheetFill: "#f0eef4",
+    /** The chosen part of a control on `sheetFill`. */
+    segment: "#ffffff",
     text: "#1f1c24",
     textSecondary: "#5e5a66",
     textTertiary: "#6b6772",
@@ -39,6 +43,8 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         raised: "#25222a",
         fill: "#25222a",
         fill2: "#332f39",
+        sheetFill: "#332f39",
+        segment: "#5a5563",
         text: "#f6f4f9",
         textSecondary: "#b4b1b9",
         textTertiary: "#a09da6",
@@ -69,6 +75,8 @@ const android = (): Record<ColorName, ColorValue> => {
         raised: c.surfaceContainerHigh,
         fill: c.surfaceContainerHigh,
         fill2: c.surfaceContainerHighest,
+        sheetFill: c.surfaceContainerHighest,
+        segment: c.surface,
         text: c.onSurface,
         textSecondary: c.onSurfaceVariant,
         textTertiary: c.onSurfaceVariant,

@@ -69,6 +69,7 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run bundle:ios
+            - run: node scripts/check-bundle.mjs
             - name: Generate the release project and check it
               env:
                   APP_VARIANT: production
@@ -81,7 +82,7 @@ jobs:
         if: github.event_name == 'push' || !github.event.pull_request.draft
         needs: [checks, ios-project]
         runs-on: macos-26
-        timeout-minutes: 60
+        timeout-minutes: 100
         env:
             # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
@@ -129,6 +130,11 @@ jobs:
                   path: ${{ runner.temp }}/app.tgz
                   retention-days: 3
                   if-no-files-found: ignore
+            # Last, so that the screenshots are there even when it fails.
+            - name: Try the file transfer
+              if: always()
+              timeout-minutes: 5
+              run: scripts/test-transfer.sh
             - name: Keep the screenshots for a week
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

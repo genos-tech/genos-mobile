@@ -9,7 +9,12 @@ import { Settings } from "react-native";
  * on the way there is left out, because the job may not see a second write of the same value.
  */
 export function markCheck(
-    key: "genosOpenedScreen" | "genosStore" | "genosWebPart" | "genosLine",
+    key:
+        | "genosOpenedScreen"
+        | "genosStore"
+        | "genosWebPart"
+        | "genosLine"
+        | "genosHumanCheckResult",
     value: string
 ) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -18,5 +23,6 @@ export function markCheck(
 }
 
 export function markScreenOpened(screen: string) {
+    if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return;
     if (Settings.get("genosExpectedScreen") === screen) markCheck("genosOpenedScreen", screen);
 }

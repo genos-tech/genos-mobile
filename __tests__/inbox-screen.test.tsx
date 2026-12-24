@@ -1,0 +1,265 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo, Alert, Linking } from "react-native";
+
+import { type DataState, retryData, useDataState } from "@/features/data/data";
+import { InboxScreen } from "@/features/inbox/inbox-screen";
+import { ApiError } from "@shared/api";
+
+import {
+    activity,
+    FakeServer,
+    item,
+    question,
+    settled,
+    stopInboxes,
+    testInbox,
+} from "./helpers/inbox";
+
+const mockRouter = { push: jest.fn(), navigate: jest.fn() };
+jest.mock("expo-router", () => {
+    const { useEffect } = jest.requireActual("react");
+    return {
+        router: {
+            push: (path: string) => mockRouter.push(path),
+            navigate: (path: string) => mockRouter.navigate(path),
+        },
+        useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+        Color: {},
+    };
+});
+jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("@/features/session/session", () => ({
+    useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
+}));
+
+beforeEach(() => jest.clearAllMocks());
+afterEach(stopInboxes);
+
+const CHATS = {
+    chats: [{ id: "c1", kind: 2, title: "Kiosk launch", unreadCount: 0, latestMessage: null }],
+};
+
+function full() {
+    const server = new FakeServer();
+    server.questions = [question(31)];
+    server.items = [
+        item(2, 4, { itemOptionals: { note_title: "Demo script", note_type: 1, note_id: 7 } }),
+        item(3, 9, {
+            itemOptionals: {
+                kind: "todo_reminder",
+                preview: "Call the print shop",
+                href: "/workspace/todo/2026-12-24/item/5",
+            },
+        }),
+    ];
+    server.activities = [activity("a"), activity("b", { isRead: true })];
+    return server;
+}
+
+async function setup(server = full(), load = true) {
+    const made = await testInbox(server);
+    const chats = { subscribe: () => () => {}, get: () => CHATS };
+    jest.mocked(useDataState).mockReturnValue({
+        status: "ready",
+        data: { inbox: made.inbox, chats },
+    } as unknown as DataState);
+    if (load) await made.inbox.onConnected();
+    await render(<InboxScreen />);
+    return made;
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** Runs what a tap started. */
+const after = (test: () => boolean | undefined) => act(() => settled(test));
+
+test("everything in its order, each with one name that says it all", async () => {
+    await setup();
+    expect(screen.getAllByRole("header").map((one) => one.props.accessibilityLabel)).toEqual([
+        "Requests, 2",
+        "Activities, 2",
+    ]);
+    expect(
+        button(
+            /^Which paper width\?\. Question from your AI app, recommended\. KSK-198 Order printer paper, Due /
+        )
+    ).toBeOnTheScreen();
+    expect(button("Clara Jensen wants access to your note. Demo script")).toBeOnTheScreen();
+    expect(
+        button(/^New\. Ben Okafor mentioned you in Kiosk launch\. Words of a\. /)
+    ).toBeOnTheScreen();
+    expect(button(/^Ben Okafor mentioned you in Kiosk launch\. Words of b\. /)).toBeOnTheScreen();
+    // Only what is new can be ticked off.
+    expect(screen.getAllByRole("button", { name: /^Mark as done/ })).toHaveLength(2);
+});
+
+test("an answer takes the place of the buttons", async () => {
+    const { server } = await setup();
+    await fireEvent.press(button("80 mm"));
+    await after(() => server.answered.length === 1);
+    expect(await screen.findByText("Answered: 80 mm")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "58 mm" })).toBeNull();
+    expect(screen.getByLabelText("Requests, 1")).toBeOnTheScreen();
+});
+
+test("news is spoken once; what was there before is not", async () => {
+    const speak = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+    const { server, inbox } = await setup();
+    server.up = false;
+    await act(() => inbox.onOffline());
+    await fireEvent.press(button("80 mm"));
+    await screen.findByText("80 mm. Sent when you’re online");
+    expect(speak.mock.calls.map(([said]) => said)).toEqual(["80 mm. Sent when you’re online"]);
+    await screen.unmount();
+    await render(<InboxScreen />);
+    expect(screen.getByText("80 mm. Sent when you’re online")).toBeOnTheScreen();
+    expect(speak).toHaveBeenCalledTimes(1);
+});
+
+test("offline, the choice stays readable with when it goes", async () => {
+    const { server, inbox } = await setup();
+    server.up = false;
+    await act(() => inbox.onOffline());
+    expect(screen.getByText(/^Offline\. Inbox as of /)).toBeOnTheScreen();
+    await fireEvent.press(button("80 mm"));
+    expect(await screen.findByText("80 mm. Sent when you’re online")).toBeOnTheScreen();
+    await fireEvent.press(button("Approve"));
+    expect(await screen.findByText("Approve. Sent when you’re online")).toBeOnTheScreen();
+});
+
+test("reject says so in its place, and the person is told", async () => {
+    const { server } = await setup();
+    await fireEvent.press(button("Reject"));
+    await after(() => server.notices.length === 1);
+    expect(await screen.findByText("Rejected")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+});
+
+test("the server says no: a word about it, and the buttons are back", async () => {
+    const { server, inbox } = await setup();
+    server.refuse.set("POST /api/v2/task/questions/answer/", new ApiError("forbidden", 403, true));
+    await fireEvent.press(button("80 mm"));
+    await after(() => inbox.get().requests.some((one) => one.refused));
+    expect(screen.getByText(/^Genos didn’t accept this answer/)).toBeOnTheScreen();
+    expect(button("80 mm")).toBeEnabled();
+});
+
+test("a tap opens the thing and ticks it off; the check mark only ticks it off", async () => {
+    const { server } = await setup();
+    await fireEvent.press(button(/^New\. Ben Okafor/));
+    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c1");
+    await after(() => server.activities[0]!.isRead === true);
+    mockRouter.push.mockClear();
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined as never);
+    await fireEvent.press(button("Mark as done: Reminder for this to-do"));
+    await after(() => server.items[1]!.isRead === true);
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /^Mark as done/ })).toBeNull();
+    expect(screen.getByLabelText("Activities")).toBeOnTheScreen();
+    // What the app has no screen for yet opens on the website.
+    await fireEvent.press(button(/^Reminder for this to-do/));
+    expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/todo/2026-12-24/item/5");
+    expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+test("a question opens its task, a request its note, a reply its thread", async () => {
+    const server = full();
+    server.activities = [
+        activity("r", {
+            activityType: 1,
+            message: {
+                id: "m",
+                isThreadReply: true,
+                threadRootId: "root",
+                body: [],
+                bodyText: "Yes",
+            },
+        }),
+    ];
+    await setup(server);
+    await fireEvent.press(button(/^Which paper width/));
+    await fireEvent.press(button(/^Clara Jensen wants/));
+    await fireEvent.press(button(/^New\. Ben Okafor replied to your thread/));
+    expect(mockRouter.push.mock.calls).toEqual([
+        ["/task/198?commentId=31"],
+        ["/note/7?kind=personal"],
+        ["/chat/c1/thread/root"],
+    ]);
+});
+
+test("a question without options takes the person's own words", async () => {
+    const server = new FakeServer();
+    server.questions = [question(1, { options: [], recommendation: null, due_date: null })];
+    await setup(server);
+    expect(button("Send")).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText("Your answer"), "  The wide one ");
+    await fireEvent.press(button("Send"));
+    await after(() => server.answered.length === 1);
+    expect(await screen.findByText("Answered: The wide one")).toBeOnTheScreen();
+});
+
+test("a recommendation that is no option is there to read", async () => {
+    const server = new FakeServer();
+    server.questions = [question(1, { options: [], recommendation: "Aurora" })];
+    await setup(server);
+    expect(screen.getByText("recommended: Aurora")).toBeOnTheScreen();
+    expect(button(/recommended: Aurora/)).toBeOnTheScreen();
+});
+
+test("what the app cannot answer opens the website", async () => {
+    const server = new FakeServer();
+    server.items = [item(1, 7, { itemBody: { title: "Lindholm asks to connect", text: "" } })];
+    await setup(server);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined as never);
+    await fireEvent.press(screen.getByRole("link", { name: "Open genosai.dev" }));
+    expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/inbox");
+});
+
+test("loading, then nothing at all", async () => {
+    const server = new FakeServer();
+    let release = () => {};
+    server.gate = new Promise((done) => (release = done));
+    const { inbox } = await setup(server, false);
+    expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
+    expect(screen.queryByText("All caught up")).toBeNull();
+    release();
+    await after(() => inbox.get().status === "ready");
+    expect(screen.getByText("All caught up")).toBeOnTheScreen();
+    expect(screen.queryByRole("header", { name: /Requests/ })).toBeNull();
+});
+
+test("a failure says so and can be tried again; so can a device copy that does not open", async () => {
+    const server = full();
+    server.up = false;
+    const { inbox } = await setup(server, false);
+    await act(() => inbox.refresh());
+    expect(screen.getByText("Couldn’t load your inbox")).toBeOnTheScreen();
+    server.up = true;
+    await fireEvent.press(button("Try again"));
+    await after(() => inbox.get().status === "ready");
+    expect(button("80 mm")).toBeOnTheScreen();
+
+    jest.mocked(useDataState).mockReturnValue({ status: "failed" });
+    await screen.rerender(<InboxScreen />);
+    await fireEvent.press(button("Try again"));
+    expect(retryData).toHaveBeenCalled();
+});
+
+test("a full device says that nothing was done", async () => {
+    const { store } = await setup();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(store, "putWaiting").mockRejectedValue(new Error("disk full"));
+    await fireEvent.press(button("80 mm"));
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledWith("This could not be kept", expect.any(String));
+    expect(button("80 mm")).toBeEnabled();
+});
+
+test("what came of an answer goes when the person has moved on", async () => {
+    const { server, inbox } = await setup();
+    await fireEvent.press(button("80 mm"));
+    await after(() => server.answered.length === 1);
+    await screen.findByText("Answered: 80 mm");
+    await screen.unmount();
+    expect(inbox.get().requests).toHaveLength(1);
+});

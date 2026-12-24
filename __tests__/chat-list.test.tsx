@@ -1,0 +1,163 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import { ChatListScreen } from "@/features/chats/chat-list-screen";
+import { type DataState, retryData, useDataState } from "@/features/data/data";
+import { type Api, ApiError } from "@shared/api";
+import { chatRow } from "@shared/chat-row";
+import { type Chat, createChats } from "@shared/chats";
+import type { Message } from "@shared/messages";
+
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter, Color: {} }));
+const mockRouter = { push: mockPush };
+jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("@/features/session/session", () => ({
+    useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
+}));
+// Every call is one row drawn.
+jest.mock("@shared/chat-row", () => {
+    const actual = jest.requireActual("@shared/chat-row");
+    return { ...actual, chatRow: jest.fn(actual.chatRow) };
+});
+
+const START = Date.now();
+const message = (id: string, minutesAgo: number, over: Partial<Message> = {}): Message => {
+    const sent = new Date(START - minutesAgo * 60_000).toISOString();
+    return {
+        id: `${id}-${minutesAgo}`,
+        channelId: id,
+        seq: 1_000 - minutesAgo,
+        isThreadReply: false,
+        sender: { userId: "ben", userName: "Ben Okafor" },
+        body: [{ type: "paragraph", content: [{ type: "text", text: `Text of ${id}` }] }],
+        tsSent: sent,
+        tsUpdated: sent,
+        deletedAt: null,
+        ...over,
+    };
+};
+const chat = (id: string, minutesAgo: number, over: Partial<Chat> = {}): Chat => ({
+    id,
+    kind: 2,
+    title: `Chat ${id}`,
+    unreadCount: 0,
+    latestMessage: message(id, minutesAgo),
+    tsCreated: new Date(START).toISOString(),
+    ...over,
+});
+
+const lists: ReturnType<typeof createChats>[] = [];
+afterEach(() => lists.splice(0).forEach((list) => list.stop()));
+beforeEach(() => jest.clearAllMocks());
+
+function setup(answer: () => Chat[]) {
+    const marks = new Map<string, string>();
+    const chats = createChats({
+        store: {
+            chats: async () => [],
+            drafts: async () => ({}),
+            setDraft: async () => {},
+            putChats: async () => {},
+            mark: async (key) => marks.get(key) ?? null,
+            setMark: async (key, value) => void marks.set(key, value),
+            unreadAfter: async () => null,
+        },
+        api: { get: async () => ({ channels: answer() }) } as unknown as Api,
+        userId: "me",
+        teamId: "t",
+    });
+    lists.push(chats);
+    const state = { status: "ready", data: { chats } } as unknown as DataState;
+    jest.mocked(useDataState).mockReturnValue(state);
+    return chats;
+}
+
+const names = () =>
+    screen
+        .getAllByRole("button")
+        .map((button) => String(button.props.accessibilityLabel ?? ""))
+        .filter((label) => label.startsWith("Chat "))
+        .map((label) => label.split(".")[0]);
+
+test("loading, then the chats; a row says everything in one name and opens its chat", async () => {
+    const chats = setup(() => [
+        chat("a", 5, { unreadCount: 2, mentioned: true }),
+        chat("b", 60 * 24 * 2),
+    ]);
+    await render(<ChatListScreen />);
+    expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
+    await act(() => chats.refresh());
+    expect(names()).toEqual(["Chat a", "Chat b"]);
+    const row = screen.getByRole("button", { name: /^Chat a\. 2 unread\. / });
+    expect(row.props.accessibilityLabel).toContain("Ben: Text of a");
+    await fireEvent.press(row);
+    expect(mockPush).toHaveBeenCalledWith("/chat/a");
+});
+
+test("filters change what is shown, and an empty one says so", async () => {
+    const chats = setup(() => [chat("a", 5, { unreadCount: 2 }), chat("b", 6), chat("c", 7)]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    await fireEvent.press(screen.getByRole("button", { name: "Unread" }));
+    expect(names()).toEqual(["Chat a"]);
+    expect(screen.getByRole("button", { name: "Unread" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("button", { name: "Projects" }));
+    expect(screen.getByText("No chats here")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "All" }));
+    expect(names()).toHaveLength(3);
+});
+
+test("no chats at all", async () => {
+    const chats = setup(() => []);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    expect(screen.getByText("No chats yet")).toBeOnTheScreen();
+});
+
+test("a failure says so, and trying again shows it is under way", async () => {
+    let up = false;
+    const chats = setup(() => {
+        if (!up) throw new ApiError("offline");
+        return [chat("a", 5)];
+    });
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    expect(screen.getByText("Couldn’t load your chats")).toBeOnTheScreen();
+    up = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /^Chat a/ })).toBeOnTheScreen();
+});
+
+test("a device copy that cannot be opened can be tried again", async () => {
+    jest.mocked(useDataState).mockReturnValue({ status: "failed" });
+    await render(<ChatListScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(retryData).toHaveBeenCalled();
+});
+
+test("offline, the chats stay, with the time they are from", async () => {
+    const chats = setup(() => [chat("a", 5)]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    expect(screen.queryByText(/^Offline/)).toBeNull();
+    await act(async () => {
+        chats.onDropped();
+        chats.onOffline();
+    });
+    expect(screen.getByText(/^Offline\. Chats as of \d/)).toBeOnTheScreen();
+    expect(names()).toEqual(["Chat a"]);
+});
+
+test("one new message draws one row, however many chats there are", async () => {
+    const many = Array.from({ length: 300 }, (_, i) => chat(`n${i}`, i + 1));
+    const chats = setup(() => many);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    const drawn = jest.mocked(chatRow).mock.calls.length;
+    // Only what is on the screen and a little more.
+    expect(drawn).toBeLessThan(50);
+    jest.mocked(chatRow).mockClear();
+    await act(async () => chats.onEvent("message.created", message("n3", 0)));
+    expect(names()[0]).toBe("Chat n3");
+    expect(chatRow).toHaveBeenCalledTimes(1);
+});

@@ -1,5 +1,8 @@
+import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 
+import { useUnreadChats } from "@/features/chats/use-chats";
+import { useInboxCount } from "@/features/inbox/use-inbox";
 import { GenosLine } from "@/features/navigation/genos-line";
 import { TABS } from "@/features/navigation/tabs";
 import { useMessages } from "@/i18n";
@@ -9,24 +12,42 @@ import { colors } from "@/theme";
 /** The system's own tab bar, with the Genos line above it. */
 export default function TabsLayout() {
     const t = useMessages();
+    const news: Partial<Record<string, number>> = {
+        chats: useUnreadChats(),
+        inbox: useInboxCount(),
+    };
+    // The bottom of a chat belongs to its message field.
+    const inChat = useSegments().some((segment) => segment === "chat");
     return (
         <NativeTabs
             tintColor={colors.selectedTab}
             badgeBackgroundColor={colors.accent}
+            hidden={inChat}
             minimizeBehavior="onScrollDown"
         >
-            {hasTabBarAccessory ? (
+            {hasTabBarAccessory && !inChat ? (
                 <NativeTabs.BottomAccessory>
                     <GenosLine />
                 </NativeTabs.BottomAccessory>
             ) : null}
             {TABS.map((tab) => (
-                <NativeTabs.Trigger key={tab.group} name={tab.group}>
+                <NativeTabs.Trigger
+                    key={tab.group}
+                    name={tab.group}
+                    // Each list says itself whether it leaves room for the bars. The messages of a
+                    // chat are upside down: the system would leave the room at the wrong end.
+                    disableAutomaticContentInsets
+                >
                     <NativeTabs.Trigger.Icon
                         sf={{ default: tab.sf, selected: tab.sfSelected }}
                         md={tab.md}
                     />
                     <NativeTabs.Trigger.Label>{t.tabs[tab.name]}</NativeTabs.Trigger.Label>
+                    {news[tab.name] ? (
+                        <NativeTabs.Trigger.Badge>
+                            {String(news[tab.name])}
+                        </NativeTabs.Trigger.Badge>
+                    ) : null}
                 </NativeTabs.Trigger>
             ))}
         </NativeTabs>

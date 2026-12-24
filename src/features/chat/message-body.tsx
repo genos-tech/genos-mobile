@@ -1,0 +1,298 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { createContext, type ReactNode, use } from "react";
+import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
+
+import { ThemedText } from "@/components/themed-text";
+import { Media } from "@/features/files/media";
+import { openAddress, openScreen } from "@/features/links/open-address";
+import { colors, radius, spacing, type TypeVariant } from "@/theme";
+import type { Block, Inline } from "@shared/body";
+import { openable } from "@shared/safe-link";
+
+/** A link takes the touch from its message, so it passes on a long one. */
+const LongPress = createContext<(() => void) | undefined>(undefined);
+
+const MONO = "Menlo";
+/** Deeper lists do not move further in: the text would get too narrow. */
+const MOST_INDENT = 4;
+
+const TONES: Record<string, { icon: SymbolViewProps["name"]; color: keyof typeof colors }> = {
+    warning: { icon: "exclamationmark.triangle", color: "warn" },
+    error: { icon: "xmark.octagon", color: "danger" },
+    success: { icon: "checkmark.circle", color: "ok" },
+    info: { icon: "info.circle", color: "info" },
+};
+
+/** What a run of text opens, if it opens anything. */
+export function targetOf(run: Inline): (() => void) | null {
+    const { link, href } = run;
+    if (link) return () => openScreen(link);
+    if (href && openable(href)) return () => openAddress(href);
+    return null;
+}
+
+function styleOf(run: Inline, opens: boolean, onFill: boolean): TextStyle {
+    const line = [
+        run.underline || (opens && run.href) ? "underline" : "",
+        run.strike ? "line-through" : "",
+    ];
+    return {
+        ...(run.bold && { fontWeight: "700" }),
+        ...(run.italic && { fontStyle: "italic" }),
+        ...(run.code && { fontFamily: MONO, backgroundColor: colors.fill }),
+        ...(opens && { color: colors.accentText }),
+        ...(run.mention && {
+            fontWeight: "600",
+            color: colors.accentText,
+            // On a filled box the tint would leave too little contrast.
+            backgroundColor: onFill ? undefined : colors.accentSubtle,
+        }),
+        textDecorationLine: (line.filter(Boolean).join(" ") ||
+            "none") as TextStyle["textDecorationLine"],
+    };
+}
+
+function Runs({
+    content,
+    variant = "body",
+    style,
+    onFill = false,
+}: {
+    content: Inline[];
+    variant?: TypeVariant;
+    style?: TextStyle;
+    onFill?: boolean;
+}) {
+    const onLongPress = use(LongPress);
+    return (
+        // The direction follows the text itself, so Arabic starts at the right in any language.
+        <ThemedText variant={variant} style={[{ writingDirection: "auto", flexShrink: 1 }, style]}>
+            {content.map((run, index) => {
+                const open = targetOf(run);
+                return (
+                    <ThemedText
+                        key={index}
+                        variant={variant}
+                        onPress={open ?? undefined}
+                        onLongPress={open ? onLongPress : undefined}
+                        style={[style, styleOf(run, !!open, onFill)]}
+                    >
+                        {run.text}
+                    </ThemedText>
+                );
+            })}
+        </ThemedText>
+    );
+}
+
+function Marked({ mark, children }: { mark: ReactNode; children: ReactNode }) {
+    return (
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            {mark}
+            <View style={{ flex: 1 }}>{children}</View>
+        </View>
+    );
+}
+
+function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
+    const { role, content } = block;
+    switch (role) {
+        case "heading":
+            return <Runs content={content} variant={block.level === 1 ? "title3" : "headline"} />;
+        case "bullet":
+            return (
+                <Marked mark={<ThemedText>•</ThemedText>}>
+                    <Runs content={content} />
+                </Marked>
+            );
+        case "number":
+            return (
+                <Marked
+                    mark={
+                        <ThemedText style={{ fontVariant: ["tabular-nums"] }}>
+                            {`${block.number}.`}
+                        </ThemedText>
+                    }
+                >
+                    <Runs content={content} />
+                </Marked>
+            );
+        case "check":
+            return (
+                <Marked
+                    mark={
+                        <SymbolView
+                            name={block.checked ? "checkmark.square.fill" : "square"}
+                            tintColor={block.checked ? colors.accentText : colors.textSecondary}
+                            size={20}
+                            style={{ marginTop: 1 }}
+                        />
+                    }
+                >
+                    <Runs content={content} />
+                </Marked>
+            );
+        case "quote":
+            return (
+                <View
+                    style={{
+                        borderStartWidth: 3,
+                        borderStartColor: colors.fill2,
+                        paddingStart: 12,
+                    }}
+                >
+                    <Runs content={content} style={{ color: colors.textSecondary }} />
+                </View>
+            );
+        case "alert": {
+            const tone = TONES[block.tone ?? ""] ?? TONES.info!;
+            return (
+                <View style={box}>
+                    <Marked
+                        mark={
+                            <SymbolView
+                                name={tone.icon}
+                                tintColor={colors[tone.color]}
+                                size={20}
+                            />
+                        }
+                    >
+                        <Runs content={content} onFill />
+                    </Marked>
+                </View>
+            );
+        }
+        default:
+            // An empty line between two paragraphs is one line high.
+            return content.length ? <Runs content={content} /> : <ThemedText> </ThemedText>;
+    }
+}
+
+const box = {
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+    backgroundColor: colors.fill,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+} as const;
+
+/** Wide tables move sideways inside their message. */
+function Table({ block }: { block: Extract<Block, { kind: "table" }> }) {
+    const { fontScale } = useWindowDimensions();
+    const columns = Math.max(0, ...block.rows.map((row) => row.length));
+    const widths = Array.from({ length: columns }, (_, column) => {
+        const longest = Math.max(
+            0,
+            ...block.rows.map((row) =>
+                (row[column] ?? []).reduce((length, run) => length + run.text.length, 0)
+            )
+        );
+        return Math.min(220, Math.max(56, longest * 9 + 24)) * fontScale;
+    });
+    return (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View
+                style={{
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: colors.separator,
+                    borderRadius: radius.card,
+                    borderCurve: "continuous",
+                    overflow: "hidden",
+                }}
+            >
+                {block.rows.map((row, index) => (
+                    <View
+                        key={index}
+                        style={{
+                            flexDirection: "row",
+                            borderTopWidth: index ? StyleSheet.hairlineWidth : 0,
+                            borderTopColor: colors.separator,
+                            backgroundColor: block.header && index === 0 ? colors.fill : undefined,
+                        }}
+                    >
+                        {widths.map((width, column) => (
+                            <View key={column} style={{ width, padding: spacing.sm }}>
+                                <Runs
+                                    content={row[column] ?? []}
+                                    variant="secondary"
+                                    style={{
+                                        color: colors.text,
+                                        ...(block.header && index === 0 && { fontWeight: "600" }),
+                                    }}
+                                />
+                            </View>
+                        ))}
+                    </View>
+                ))}
+            </View>
+        </ScrollView>
+    );
+}
+
+function Attached({ block }: { block: Extract<Block, { kind: "media" }> }) {
+    const onLongPress = use(LongPress);
+    return (
+        <View style={{ gap: spacing.xs }}>
+            <Media block={block} onLongPress={onLongPress} />
+            {block.caption ? <ThemedText variant="footnote">{block.caption}</ThemedText> : null}
+        </View>
+    );
+}
+
+function Content({ block }: { block: Block }) {
+    switch (block.kind) {
+        case "text":
+            return <TextBlock block={block} />;
+        case "code":
+            return (
+                <View style={box}>
+                    <ThemedText
+                        variant="footnote"
+                        style={{ fontFamily: MONO, color: colors.text }}
+                    >
+                        {block.code}
+                    </ThemedText>
+                </View>
+            );
+        case "table":
+            return <Table block={block} />;
+        case "media":
+            return <Attached block={block} />;
+        case "divider":
+            return (
+                <View
+                    style={{
+                        height: StyleSheet.hairlineWidth,
+                        marginVertical: spacing.sm,
+                        backgroundColor: colors.separator,
+                    }}
+                />
+            );
+    }
+}
+
+/** Everything a message can hold, from top to bottom. */
+export function MessageBody({
+    blocks,
+    onLongPress,
+}: {
+    blocks: Block[];
+    onLongPress?: () => void;
+}) {
+    return (
+        <LongPress value={onLongPress}>
+            {blocks.map((block) => (
+                <View
+                    key={block.key}
+                    style={{
+                        paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
+                        marginTop:
+                            block.kind === "text" && block.role !== "alert" ? 0 : spacing.xs,
+                    }}
+                >
+                    <Content block={block} />
+                </View>
+            ))}
+        </LongPress>
+    );
+}

@@ -1,0 +1,453 @@
+/**
+ * Invented chats for the pictures of the simulator check. `data.ts` loads this file only in a build
+ * with that check, which `app.config.ts` refuses for a release, and `scripts/check-bundle.mjs`
+ * proves that a bundle without the check does not contain it.
+ */
+import { getLocales } from "expo-localization";
+import { Settings } from "react-native";
+
+import type { Capture } from "@shared/capture";
+import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
+import type { Inbox } from "@shared/inbox";
+import type { ChatStore, Message } from "@shared/messages";
+
+export { fillWithTestInbox } from "./test-inbox";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+interface TestChat {
+    name: string;
+    kind: number;
+    /** Minutes ago. */
+    ago: number;
+    /** Who wrote the last line; "me" for the person themselves. */
+    by: string;
+    text: string;
+    photos?: number;
+    unread?: number;
+    mention?: boolean;
+}
+
+const { direct, group, project } = ChatKind;
+const day = DAY / MINUTE;
+
+const CHATS: Record<"en" | "ja", TestChat[]> = {
+    en: [
+        {
+            name: "Ben Okafor",
+            kind: direct,
+            ago: 3,
+            by: "Ben Okafor",
+            text: "The card reader works offline now. Want to try it before the demo?",
+            unread: 2,
+        },
+        {
+            name: "Kiosk launch",
+            kind: project,
+            ago: 20,
+            by: "Ben Okafor",
+            text: "can you check the wording before the demo?",
+            unread: 5,
+            mention: true,
+        },
+        {
+            name: "Aleksandra Wiśniewska-Kowalczyk",
+            kind: direct,
+            ago: 46,
+            by: "me",
+            text: "Thanks, I’ll read it tonight",
+        },
+        { name: "Design review", kind: group, ago: 89, by: "Clara Lind", text: "", photos: 3 },
+        {
+            name: "佐藤 美咲",
+            kind: direct,
+            ago: day,
+            by: "佐藤 美咲",
+            text: "印刷テスト、終わりました。紙の幅は80mmで大丈夫です。",
+        },
+        {
+            name: "Museum visits 2027: partners and volunteers",
+            kind: group,
+            ago: day + 90,
+            by: "Daniel Reyes",
+            text: "The Lindholm visit moved to Thursday",
+        },
+        {
+            name: "نادية حداد",
+            kind: direct,
+            ago: 3 * day,
+            by: "نادية حداد",
+            text: "شكراً، الملف كامل الآن. أراك يوم 14.",
+        },
+        {
+            name: "Front desk",
+            kind: group,
+            ago: 3 * day + 30,
+            by: "Aiko Mori",
+            text: "See you all at ten",
+        },
+    ],
+    ja: [
+        {
+            name: "佐藤 美咲",
+            kind: direct,
+            ago: 3,
+            by: "佐藤 美咲",
+            text: "カードリーダーがオフラインでも動くようになりました。デモの前に試しますか？",
+            unread: 2,
+        },
+        {
+            name: "キオスク公開準備",
+            kind: project,
+            ago: 20,
+            by: "高橋 健一",
+            text: "デモの前に文面を確認してもらえますか？",
+            unread: 5,
+            mention: true,
+        },
+        {
+            name: "Aleksandra Wiśniewska-Kowalczyk",
+            kind: direct,
+            ago: 46,
+            by: "me",
+            text: "ありがとうございます。今夜読みます",
+        },
+        {
+            name: "デザインレビュー",
+            kind: group,
+            ago: 89,
+            by: "Clara Lind",
+            text: "",
+            photos: 3,
+        },
+        {
+            name: "高橋 健一",
+            kind: direct,
+            ago: day,
+            by: "高橋 健一",
+            text: "印刷テストが終わりました。用紙の幅は80mmで問題ありません。",
+        },
+        {
+            name: "2027年 美術館訪問の計画（協力館とボランティア）",
+            kind: group,
+            ago: day + 90,
+            by: "Daniel Reyes",
+            text: "リンドホルムの訪問は木曜日になりました",
+        },
+        {
+            name: "受付チーム",
+            kind: group,
+            ago: 3 * day,
+            by: "森 愛子",
+            text: "では10時に集合しましょう",
+        },
+    ],
+};
+
+type Talk = {
+    /** Who wrote it; "me" for the person themselves. */
+    by: string;
+    ago: number;
+    blocks?: unknown[];
+    task?: { title: string; id: string; status: string };
+    /** Each emoji with the people who chose it. */
+    reactions?: Record<string, string[]>;
+    replies?: Talk[];
+};
+
+const words = (text: string, styles = {}) => ({ type: "text", text, styles });
+const line = (...content: unknown[]) => ({ type: "paragraph", content });
+const mika = { type: "mention", props: { userId: "me", userName: "Mika Lund" } };
+
+const PICTURE = {
+    type: "image",
+    props: { name: "kiosk-versions.png", url: "/media/test-chat-kiosks.png#size=708x444" },
+};
+const hours = (name: string) => ({
+    type: "file",
+    props: { name, url: "/media/test-chat-hours.pdf" },
+});
+
+const TALK: Record<"en" | "ja", Talk[]> = {
+    en: [
+        {
+            by: "Clara Lind",
+            ago: day + 40,
+            blocks: [
+                line(words("Two things are left before "), words("Thursday", { bold: true })),
+                { type: "checkListItem", props: { checked: true }, content: "Print the signs" },
+                { type: "checkListItem", props: {}, content: "Test the card reader offline" },
+            ],
+        },
+        {
+            by: "Clara Lind",
+            ago: 45,
+            task: { title: "Opening hours text is cut off", id: "KSK-214", status: "WIP" },
+        },
+        {
+            by: "Daniel Reyes",
+            ago: 36,
+            reactions: { "👍": ["Clara Lind", "me"], "🎉": ["Ben Okafor"] },
+            replies: [
+                {
+                    by: "Clara Lind",
+                    ago: 32,
+                    blocks: [line(words("Then the title needs a shorter version."))],
+                },
+                {
+                    by: "Ben Okafor",
+                    ago: 29,
+                    blocks: [line(mika, words(" how long can the title be on the small kiosk?"))],
+                },
+                {
+                    by: "me",
+                    ago: 25,
+                    blocks: [line(words("Up to 28 characters at the largest text size."))],
+                },
+                {
+                    by: "佐藤 美咲",
+                    ago: 23,
+                    blocks: [line(words("了解です。28文字以内で3案つくります。"))],
+                    reactions: { "🙏": ["me", "Clara Lind"] },
+                },
+            ],
+            blocks: [
+                line(
+                    words(
+                        "I tried it at the front desk with three visitors. Two of them read the " +
+                            "hours first and only then looked for the ticket button."
+                    )
+                ),
+                line(words("Notes are here: "), {
+                    type: "link",
+                    href: "https://example.com/visits",
+                    content: [words("example.com/visits")],
+                }),
+            ],
+        },
+        { by: "نادية حداد", ago: 28, blocks: [line(words("شكراً، سأراجع النص العربي اليوم."))] },
+        {
+            by: "Ben Okafor",
+            ago: 20,
+            blocks: [
+                line(mika, words(" can you check the wording before the demo? Two versions:")),
+                PICTURE,
+                hours("opening-hours.pdf"),
+            ],
+        },
+        { by: "me", ago: 17, blocks: [line(words("Looking at it now, on the train."))] },
+    ],
+    ja: [
+        {
+            by: "森 愛子",
+            ago: day + 40,
+            blocks: [
+                line(words("木曜日までに残っているのは", { bold: true }), words("2つです")),
+                { type: "checkListItem", props: { checked: true }, content: "案内板を印刷する" },
+                {
+                    type: "checkListItem",
+                    props: {},
+                    content: "カードリーダーをオフラインで試す",
+                },
+            ],
+        },
+        {
+            by: "森 愛子",
+            ago: 45,
+            task: { title: "開館時間の文字が切れている", id: "KSK-214", status: "WIP" },
+        },
+        {
+            by: "Daniel Reyes",
+            ago: 36,
+            reactions: { "👍": ["森 愛子", "me"], "🎉": ["高橋 健一"] },
+            replies: [
+                {
+                    by: "森 愛子",
+                    ago: 32,
+                    blocks: [line(words("それなら短いタイトルも必要ですね。"))],
+                },
+                {
+                    by: "高橋 健一",
+                    ago: 29,
+                    blocks: [
+                        line(mika, words(" 小さいキオスクではタイトルは何文字まで入りますか？")),
+                    ],
+                },
+                {
+                    by: "me",
+                    ago: 25,
+                    blocks: [line(words("いちばん大きい文字で28文字までです。"))],
+                },
+                {
+                    by: "佐藤 美咲",
+                    ago: 23,
+                    blocks: [line(words("了解です。28文字以内で3案つくります。"))],
+                    reactions: { "🙏": ["me", "森 愛子"] },
+                },
+            ],
+            blocks: [
+                line(
+                    words(
+                        "受付で3人の来館者に試してもらいました。2人は先に開館時間を読み、" +
+                            "そのあとでチケットのボタンを探していました。"
+                    )
+                ),
+                line(words("メモはこちらです："), {
+                    type: "link",
+                    href: "https://example.com/visits",
+                    content: [words("example.com/visits")],
+                }),
+            ],
+        },
+        {
+            by: "高橋 健一",
+            ago: 20,
+            blocks: [
+                line(mika, words(" デモの前に文面を確認してもらえますか？2つの案があります。")),
+                PICTURE,
+                hours("開館時間.pdf"),
+            ],
+        },
+        { by: "me", ago: 17, blocks: [line(words("いま電車の中で見ています。"))] },
+    ],
+};
+
+/** Written here and not on the server: refused, or while there is no connection. */
+const UNSENT = {
+    en: [
+        "The second version is easier to read from two meters away.",
+        "I’ll send my notes at ten.",
+    ],
+    ja: ["2つ目の案のほうが、2メートル離れても読みやすいです。", "10時にメモを送ります。"],
+};
+
+const isOffline = () => !!Settings.get("genosTestOffline");
+
+/** The pictures without a connection. */
+export function goTestOffline(...parts: Pick<Chats | Inbox, "onOffline">[]): void {
+    if (isOffline()) parts.forEach((part) => part.onOffline());
+}
+
+const toMessage =
+    (channelId: string, now: number, userId: string, root?: string) =>
+    ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
+        const sent = new Date(now - ago * MINUTE).toISOString();
+        const person = (name: string) =>
+            name === "me" ? { userId, userName: "Mika Lund" } : { userId: name, userName: name };
+        const id = `${root ?? channelId}-${index}`;
+        return {
+            id,
+            channelId,
+            seq: index + 1,
+            isThreadReply: !!root,
+            threadRootId: root ?? null,
+            replyCount: replies.length,
+            sender: person(by),
+            body: blocks ?? [],
+            bodyText: task?.title ?? "",
+            ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
+            reactions: Object.entries(reactions).flatMap(([emoji, names]) =>
+                names.map((name) => ({ id: `${id}-${emoji}-${name}`, emoji, user: person(name) }))
+            ),
+            tsSent: sent,
+            tsUpdated: sent,
+            deletedAt: null,
+        };
+    };
+
+/** Something half written in quick capture. */
+export function fillWithTestCapture(capture: Capture): Promise<void> {
+    const japanese = getLocales()[0]?.languageCode === "ja";
+    return capture.change({
+        text: japanese
+            ? "印刷会社に電話して、用紙の納期を確認する"
+            : "Call the print shop about the paper for Thursday",
+        ...(Settings.get("genosTestCapture") === "task" && {
+            kind: "task",
+            project: { id: 1, name: japanese ? "キオスク公開準備" : "Kiosk launch" },
+        }),
+    });
+}
+
+export async function fillWithTestChats(
+    store: ChatListStore &
+        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
+    userId: string
+): Promise<void> {
+    const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
+    const now = Date.now();
+    if (Settings.get("genosTestChats") === "empty") return;
+    await store.setMark("chats.as_of", String(now - 12 * MINUTE));
+    const rows = CHATS[language].map((chat, index): Chat => {
+        const id = `test-chat-${index + 1}`;
+        const sent = new Date(now - chat.ago * MINUTE).toISOString();
+        const mention = { type: "mention", props: { userId, userName: "Mika Lund" } };
+        const last: Message = {
+            id: `${id}-last`,
+            channelId: id,
+            isThreadReply: false,
+            seq: 1,
+            sender:
+                chat.by === "me"
+                    ? { userId, userName: "Mika Lund" }
+                    : { userId: chat.by, userName: chat.by },
+            body: [
+                ...Array.from({ length: chat.photos ?? 0 }, () => ({ type: "image", props: {} })),
+                {
+                    type: "paragraph",
+                    content: [
+                        ...(chat.mention ? [mention] : []),
+                        { type: "text", text: (chat.mention ? " " : "") + chat.text, styles: {} },
+                    ],
+                },
+            ],
+            bodyText: chat.text,
+            tsSent: sent,
+            tsUpdated: sent,
+            deletedAt: null,
+        };
+        return {
+            id,
+            kind: chat.kind,
+            title: chat.kind === direct ? "" : chat.name,
+            dmPartner: chat.kind === direct ? { userId: chat.name, userName: chat.name } : null,
+            unreadCount: chat.unread ?? 0,
+            mentionedAt: chat.mention ? 1 : null,
+            latestMessage: last,
+            tsCreated: sent,
+        };
+    });
+    await store.putChats(rows, []);
+    // The chat that the pictures show from the inside.
+    const channelId = "test-chat-2";
+    await store.applyDelta(channelId, "main", {
+        server_time: new Date(now).toISOString(),
+        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+    });
+    await store.applyDelta(channelId, "threads", {
+        server_time: new Date(now).toISOString(),
+        data: {
+            messages: TALK[language].flatMap(({ replies = [] }, index) =>
+                replies.map(toMessage(channelId, now, userId, `${channelId}-${index}`))
+            ),
+        },
+    });
+    const [refused, waiting] = UNSENT[language];
+    const write = async (id: string, text: string, ago: number) => {
+        // There already when the app is opened again.
+        await store.removeUnsent(id);
+        await store.addUnsent({
+            correlationId: id,
+            channelId,
+            parentId: null,
+            body: [line(words(text))],
+            bodyText: text,
+            createdAt: now - ago * MINUTE,
+            failed: false,
+        });
+    };
+    if (isOffline()) return write("test-chat-waiting", waiting!, 1);
+    await write("test-chat-refused", refused!, 15);
+    await store.failUnsent("test-chat-refused");
+}

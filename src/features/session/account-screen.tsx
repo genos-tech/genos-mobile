@@ -1,19 +1,22 @@
 import { Stack, useRouter } from "expo-router";
+import { useState } from "react";
 
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
+import { colors } from "@/theme";
 import { format } from "@shared/format";
 
 import { session, useSessionState } from "./session";
 
-/** PLACEHOLDER account sheet: who is signed in, and sign out. */
+/** Who is signed in, and signing out. More of the settings comes later. */
 export function AccountScreen() {
     const t = useMessages();
     const router = useRouter();
     const state = useSessionState();
-    const name = state.status === "signed-in" ? state.account.name : "";
+    const [leaving, setLeaving] = useState(false);
+    const account = state.status === "signed-in" ? state.account : null;
     return (
         <>
             <Stack.Toolbar placement="left">
@@ -24,10 +27,22 @@ export function AccountScreen() {
                 />
             </Stack.Toolbar>
             <MessageView
+                onSheet
                 onLayout={() => markScreenOpened("account")}
-                title={format(t.account.signedInAs, { name })}
+                title={format(t.account.signedInAs, { name: account?.name ?? "" })}
+                body={account?.email}
             >
-                <Button title={t.account.signOut} onPress={() => void session.signOut()} />
+                <Button
+                    variant="neutral"
+                    // The usual fill has the color of the sheet in the dark.
+                    style={{ backgroundColor: colors.fill2 }}
+                    title={t.account.signOut}
+                    busy={leaving}
+                    onPress={() => {
+                        setLeaving(true);
+                        void session.signOut();
+                    }}
+                />
             </MessageView>
         </>
     );

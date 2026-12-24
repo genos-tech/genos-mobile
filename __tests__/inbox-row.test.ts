@@ -1,0 +1,267 @@
+import { en } from "@/i18n/en";
+import { ja } from "@/i18n/ja";
+import {
+    activityRow,
+    type ChatNames,
+    isRecommended,
+    questionTarget,
+    requestRow,
+    spoken,
+    targetOf,
+} from "@shared/inbox-row";
+import { toFeed, toItem, toQuestion } from "@shared/inbox-server";
+
+import { activity, item, question } from "./helpers/inbox";
+
+const names: ChatNames = {
+    name: (id) => (id === "c1" ? "Kiosk launch" : null),
+    ofProject: (id) => (id === 4 ? "c1" : null),
+};
+type Row = Record<string, unknown>;
+const row = (entry: Row, words = en) =>
+    activityRow(
+        ("itemId" in entry ? toItem(entry) : toFeed(entry))!,
+        words.inbox.words,
+        words.chats.row,
+        names,
+        "me"
+    );
+const says = (entry: Row, words = en) => spoken(row(entry, words).sentence);
+const message = (over: Row) => ({ ...(activity("x").message as Row), ...over });
+const thread = { isThreadReply: true, threadRootId: "root" };
+
+test("a mention names the chat, and opens it", () => {
+    const { sentence, text, target, picture } = row(activity("a"));
+    expect(sentence).toEqual({
+        before: "",
+        name: "Ben Okafor",
+        after: " mentioned you in Kiosk launch",
+    });
+    expect([text, target, picture]).toEqual([
+        "Words of a",
+        { app: { screen: "chat", id: "c1" } },
+        { person: "Ben Okafor" },
+    ]);
+    expect(says(activity("a", { channelId: "direct" }))).toBe("Ben Okafor mentioned you");
+    expect(says(activity("a"), ja)).toBe("Ben Okafor がKiosk launchであなたをメンション");
+});
+
+test("a reply opens its thread; a comment opens its task at the comment", () => {
+    const reply = activity("a", { activityType: 1, message: message(thread) });
+    expect(says(reply)).toBe("Ben Okafor replied to your thread");
+    expect(row(reply).target).toEqual({ thread: { chatId: "c1", rootId: "root" } });
+
+    const comment = activity("a", {
+        activityType: 1,
+        message: message({
+            ...thread,
+            taskId: 207,
+            displayId: "KSK-207",
+            metadata: { taskCommentId: 31 },
+        }),
+    });
+    expect(says(comment)).toBe("Ben Okafor commented on KSK-207");
+    expect(row(comment).target).toEqual({ app: { screen: "task", id: "207", commentId: "31" } });
+    // For someone who can open the task, but not the chat it is in.
+    const outside = { ...comment, meta: { taskUrl: "/workspace/tasks/project/4/task/207" } };
+    expect(row(outside).target).toEqual({ app: { screen: "task", id: "207", commentId: "31" } });
+    const madeUp = activity("a", { meta: { taskUrl: "https://example.test/task/207" } });
+    expect(row(madeUp).target).toEqual({ app: { screen: "chat", id: "c1" } });
+});
+
+test("what happened outside a chat: tasks and notes", () => {
+    const outside = { channelId: null, message: null };
+    const task = { displayId: "KSK-207", taskId: 207, firstLineContent: "Danish too" };
+    const on = (surfaceType: number, meta: Row, activityType = 3) =>
+        activity("a", { ...outside, surfaceType, meta, activityType });
+    expect(says(on(5, task))).toBe("Ben Okafor mentioned you in KSK-207");
+    expect(row(on(5, task)).text).toBe("Danish too");
+    expect(says(on(5, { ...task, isComment: true }, 1))).toBe("Ben Okafor commented on KSK-207");
+    expect(says(on(5, { ...task, taskClosed: true }, 1))).toBe("Ben Okafor closed KSK-207");
+    // The flag is what the server sends; the type of its own is not in use yet.
+    const card = {
+        message: message({ taskId: 207, displayId: "KSK-207" }),
+        meta: { taskAssign: true },
+    };
+    expect(says(activity("a", card))).toBe("Ben Okafor assigned KSK-207 to you");
+    const own = { ...card, actor: { userId: "me", userName: "Mika" } };
+    expect(says(activity("a", own))).toBe("KSK-207 was assigned to you");
+    expect(row(activity("a", card)).target).toEqual({ app: { screen: "task", id: "207" } });
+    expect(says(on(5, task, 4))).toBe("Ben Okafor assigned KSK-207 to you");
+    const note = { noteId: 12, noteTitle: "Demo script" };
+    expect(says(on(6, note))).toBe("Ben Okafor mentioned you in Demo script");
+    expect([6, 7, 8].map((surface) => row(on(surface, note)).target)).toEqual(
+        ["personal", "task", "chat"].map((kind) => ({ app: { screen: "note", id: "12", kind } }))
+    );
+});
+
+test("a reaction, a photo, a deleted message and a person who left", () => {
+    expect(says(activity("a", { activityType: 2, meta: { emoji: "🎉" } }))).toBe(
+        "Ben Okafor reacted 🎉 to your message"
+    );
+    const photo = message({ body: [{ type: "image", props: { url: "/a.png" } }], bodyText: "" });
+    expect(row(activity("a", { message: photo })).text).toBe("Photo");
+    const deleted = message({ deletedAt: "2026-12-24T08:00:00Z" });
+    expect(row(activity("a", { message: deleted })).text).toBe("");
+    expect(says(activity("a", { actor: null }))).toBe("Someone mentioned you in Kiosk launch");
+});
+
+test("a name or a text is never taken for a part of the sentence", () => {
+    const odd = { userId: "x", userName: "{place} $& {name}" };
+    expect(says(activity("a", { actor: odd }))).toBe(
+        "{place} $& {name} mentioned you in Kiosk launch"
+    );
+});
+
+test("reminders say what they are about, and open it", () => {
+    const reminder = (optionals: Row) => item(1, 9, { itemOptionals: optionals, itemBody: null });
+    const todo = reminder({
+        kind: "todo_reminder",
+        preview: "Call",
+        href: "/workspace/todo/2026-12-24/item/5",
+    });
+    expect(row(todo)).toMatchObject({
+        picture: "bell",
+        text: "Call",
+        // There is no screen for it yet.
+        target: { web: "/workspace/todo/2026-12-24/item/5" },
+    });
+    expect(says(todo)).toBe("Reminder for this to-do");
+    const from = { kind: "message_reminder", sender_name: "Ben" };
+    const chat = "/workspace/chat/gm/c1/thread/root/message/m1";
+    expect(says(reminder(from))).toBe("Reminder for Ben’s message");
+    expect(row(reminder({ ...from, href: chat })).target).toEqual({
+        thread: { chatId: "c1", rootId: "root" },
+    });
+    expect(says(reminder({ ...from, subject: "task_comment" }))).toBe(
+        "Reminder for Ben’s comment"
+    );
+    // As the server writes it: after "thread" comes the task.
+    const comment = "/workspace/chat/pm/c1/thread/207/comment/31";
+    expect(row(reminder({ ...from, subject: "task_comment", href: comment })).target).toEqual({
+        app: { screen: "task", id: "207", commentId: "31" },
+    });
+    const task = { kind: "task_reminder", href: "/workspace/tasks/project/4/task/207" };
+    expect(row(reminder(task)).target).toEqual({ app: { screen: "task", id: "207" } });
+    expect(says(reminder({ ...task, is_milestone: true }))).toBe("Reminder for this milestone");
+});
+
+test("only the site's own pages are opened", () => {
+    expect(targetOf("https://example.test/")).toEqual({ web: "/workspace/inbox" });
+    expect(targetOf("//example.test/workspace/")).toEqual({ web: "/workspace/inbox" });
+    expect(targetOf("")).toEqual({ web: "/workspace/inbox" });
+    expect(targetOf("/workspace/tasks/project/4/milestone/9")).toEqual({
+        web: "/workspace/tasks/project/4/milestone/9",
+    });
+});
+
+test("reports, digests and notices", () => {
+    const report = item(1, 10, {
+        itemBody: { title: "Morning report", text: "**2 tasks** are late" },
+    });
+    expect(row(report)).toMatchObject({ picture: "genos", text: "2 tasks are late" });
+    expect(says(report)).toBe("Morning report");
+    expect(says(item(1, 6, { itemBody: { title: "Your Genos digest", text: "x" } }))).toBe(
+        "Genos digest"
+    );
+    const notice = item(1, 0, { itemOptionals: { project_id: 4 } });
+    expect(row(notice)).toMatchObject({
+        picture: { person: "Clara Jensen" },
+        target: { app: { screen: "chat", id: "c1" } },
+    });
+    expect(says(notice)).toBe("Notice 1");
+    expect(row(item(1, 0, { sender: null })).target).toEqual({ web: "/workspace/inbox" });
+});
+
+test("requests name the person and the thing, also older ones without a sender", () => {
+    const ask = (type: number, over: Row, words = en) =>
+        requestRow(toItem(item(1, type, over))!, words.inbox.words, words.chats.row, names);
+    const note = ask(4, {
+        itemOptionals: { note_title: "Demo script", note_type: 2, note_id: 7 },
+    });
+    expect(spoken(note.sentence)).toBe("Clara Jensen wants access to your note");
+    expect(note).toMatchObject({
+        about: "Demo script",
+        target: { app: { screen: "note", id: "7", kind: "task" } },
+    });
+    const old = {
+        sender: null,
+        itemBody: [
+            {
+                type: "paragraph",
+                content: [
+                    { type: "mention", props: { userId: "ben", userName: "Ben" } },
+                    { type: "text", text: " wants to join " },
+                    { type: "text", text: "Kiosk launch", styles: { bold: true } },
+                ],
+            },
+        ],
+    };
+    const project = ask(2, old, ja);
+    expect(spoken(project.sentence)).toBe("Ben がプロジェクトへの参加を希望しています");
+    expect(project.about).toBe("Kiosk launch");
+    const claim = ask(5, {
+        itemBody: { title: "Aiko asks to own the team", text: "7 days left" },
+    });
+    expect(spoken(claim.sentence)).toBe("Aiko asks to own the team");
+    expect(claim).toMatchObject({ about: "7 days left", target: null });
+});
+
+test("a question opens its comment, and the recommended option is found in any case", () => {
+    const asked = toQuestion(question(31, { recommendation: " 80 MM " }))!;
+    expect(questionTarget(asked)).toEqual({ app: { screen: "task", id: "198", commentId: "31" } });
+    expect(asked.options.filter((option) => isRecommended(asked, option))).toEqual(["80 mm"]);
+});
+
+test("what an AI app did is said as on the web, and opened", () => {
+    const did = (meta: Row) =>
+        activity("a", { activityType: 6, surfaceType: 10, channelId: null, message: null, meta });
+    const task = { displayId: "KSK-1", title: "Order paper", projectId: 4, taskId: 1 };
+    const one = did({ app: "Claude", verb: "created", kind: "task", count: 1, items: [task] });
+    expect(says(one)).toBe("Claude created task KSK-1 Order paper");
+    expect(says(one, ja)).toBe("Claude がタスク KSK-1 Order paper を作成しました");
+    expect(row(one)).toMatchObject({ text: "", target: { app: { screen: "task", id: "1" } } });
+    const two = did({
+        app: "Claude",
+        verb: "status",
+        kind: "task",
+        count: 2,
+        status: "Closed",
+        items: [task, { title: "Print" }],
+    });
+    expect(says(two)).toBe("Claude set 2 tasks to Closed");
+    expect(row(two).text).toBe("Order paper, Print");
+    const comment = did({
+        app: "Claude",
+        verb: "commented",
+        kind: "comment",
+        items: [{ ...task, id: 31 }],
+    });
+    expect(says(comment)).toBe("Claude commented on KSK-1");
+    expect(row(comment).target).toEqual({ app: { screen: "task", id: "1", commentId: "31" } });
+    const gone = did({
+        app: "Claude",
+        verb: "deleted",
+        kind: "note",
+        url: "/workspace/notes/my/3",
+        items: [{ title: "Old" }],
+    });
+    expect(says(gone)).toBe("Claude deleted note Old");
+    expect(row(gone).target).toBeNull();
+    expect(says(did({ verb: "revoked", kind: "app", action: "leaked_key" }))).toMatch(
+        /^GitHub found/
+    );
+    expect(says(did({ app: "Claude", verb: "danced", kind: "tango" }))).toBe(
+        "Claude made a change"
+    );
+});
+
+test("anything can be missing", () => {
+    for (const broken of [{}, { itemId: "x" }, { itemId: 1, itemBody: 5, itemOptionals: [] }]) {
+        const entry = toItem(broken);
+        if (entry) expect(() => row({ ...broken, itemId: 1 })).not.toThrow();
+    }
+    expect(toFeed({ activityType: 3 })).toBeNull();
+    expect(says(activity("a", { message: null, meta: null, actor: 5 }))).toContain("Someone");
+    expect(toQuestion({ task_id: 1 })).toBeNull();
+});

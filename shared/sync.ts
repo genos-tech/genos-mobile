@@ -3,12 +3,30 @@
  * and what was written here is sent until the server has it.
  */
 import { type Api, ApiError } from "./api";
-import { type ChatStore, type Delta, isMessage, type Timeline, type Unsent } from "./messages";
+import { isReaction, type ReactionChange } from "./reactions";
+import {
+    type Attachment,
+    type ChatStore,
+    type Delta,
+    isMessage,
+    type Message,
+    type Timeline,
+    type Unsent,
+} from "./messages";
+import { type Uploaded, withFiles } from "./outgoing";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
 declare const clearTimeout: (id: number | undefined) => void;
 
+/** The server's time of the last round that brought every chat up to date. */
+const ROUND = "sync.round";
+/**
+ * When every chat was last asked, changed or not. Once a day: history that only grew too old for
+ * the plan is no change, and leaves the device with an answer about its chat.
+ */
+const FULL_ROUND = "sync.full_round";
+const FULL_ROUND_MS = 24 * 60 * 60_000;
 const PATHS: Record<Timeline, string> = { main: "messages", threads: "threads" };
 /** Fetch a little before the last answer: clocks and slow writes. Repeats merge away. */
 const OVERLAP_MS = 5_000;
@@ -63,18 +81,45 @@ export interface SyncOptions {
     userId: string;
     newId: () => string;
     now?: () => number;
+    /** Sends one file of a message. Left out: a message with files waits. */
+    upload?: (file: Attachment, channelId: string) => Promise<Uploaded>;
+    /** A message of this person is on the server and in the store. */
+    onOwn?: (message: Message) => void;
+    /** The device has everything of this chat, as far as it goes back. */
+    onCaughtUp?: (channelId: string) => void;
     onError?: (error: unknown) => void;
 }
+
+/** What a live reaction event says, or null when it says nothing usable. */
+function reactionOf(name: string, event: Record<string, unknown>): ReactionChange | null {
+    const { reaction, userId, emoji } = event;
+    if (name === "reaction.added") return isReaction(reaction) ? { kind: "add", reaction } : null;
+    const usable = typeof userId === "string" && typeof emoji === "string";
+    return usable ? { kind: "remove", userId, emoji } : null;
+}
+
+const filesToSend = ({ attachments = [] }: Unsent) => attachments.filter((file) => !file.url);
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
-    const running = new Map<string, Promise<void>>();
+    const { onOwn = () => {}, onCaughtUp = () => {}, upload } = options;
+    const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
     let retry: number | undefined;
     let pause = FIRST_PAUSE_MS;
+    let uploading: Promise<void> | null = null;
+    let uploadAgain = false;
+    /** Messages whose files wait for the next try. */
+    const resting = new Set<string>();
+    let uploadRetry: number | undefined;
+    let uploadPause = FIRST_PAUSE_MS;
+    let round: Promise<void> | null = null;
+    let roundAgain = false;
+    let nextRound: number | undefined;
+    let roundPause = FIRST_PAUSE_MS;
     let stopped = false;
 
     async function fetchTimeline(channelId: string, timeline: Timeline) {
@@ -87,7 +132,8 @@ export function createSync(options: SyncOptions) {
         await store.applyDelta(channelId, timeline, delta);
     }
 
-    async function fetchBoth(channelId: string) {
+    /** Whether the chat is up to date now. */
+    async function fetchBoth(channelId: string): Promise<boolean> {
         try {
             do {
                 again.delete(channelId);
@@ -95,15 +141,21 @@ export function createSync(options: SyncOptions) {
                 await fetchTimeline(channelId, "threads");
                 // A change that came in while fetching may not be in the answer.
             } while (again.has(channelId));
+            onCaughtUp(channelId);
+            return true;
         } catch (error) {
             // No longer a member, or the chat is gone: its copy goes too. Only on the API's own
             // word: something in between can answer 403 or 404 as well.
-            if (error instanceof ApiError && error.fromApi) await store.forget(channelId);
-            else onError(error);
+            if (error instanceof ApiError && error.fromApi) {
+                await store.forget(channelId);
+                return true;
+            }
+            onError(error);
+            return false;
         }
     }
 
-    function catchUp(channelId: string): Promise<void> {
+    function catchUp(channelId: string): Promise<boolean> {
         const current = running.get(channelId);
         if (current) {
             again.add(channelId);
@@ -112,6 +164,71 @@ export function createSync(options: SyncOptions) {
         const run = fetchBoth(channelId).finally(() => running.delete(channelId));
         running.set(channelId, run);
         return run;
+    }
+
+    /**
+     * Which chats have anything new since the last full round, asked in one call instead of two
+     * per chat. `known` is null when the server cannot tell: then every chat is asked.
+     */
+    async function whatChanged() {
+        const last = await store.mark(ROUND);
+        const since = last ? new Date(Date.parse(last) - OVERLAP_MS).toISOString() : undefined;
+        const answer = await api
+            .get<Record<string, unknown>>("/api/v3/channels/changed/", { since })
+            .catch((error: unknown): Record<string, unknown> => {
+                // A server from before this question.
+                if (error instanceof ApiError && error.kind === "not-found") return {};
+                throw error;
+            });
+        const tells = answer.all === false && Array.isArray(answer.known_ids);
+        return {
+            changed: new Set(list(answer.channel_ids)),
+            known: tells ? new Set(list(answer.known_ids)) : null,
+            time: typeof answer.server_time === "string" ? answer.server_time : null,
+        };
+    }
+
+    async function catchUpAll() {
+        do {
+            roundAgain = false;
+            const { changed, known, time } = await whatChanged();
+            const started = now();
+            const full = started - Number(await store.mark(FULL_ROUND)) >= FULL_ROUND_MS;
+            let complete = true;
+            for (const channelId of await store.channels()) {
+                if (stopped) return;
+                const unchanged = !full && known?.has(channelId) && !changed.has(channelId);
+                // One that was never fetched has a gap, whatever the server says.
+                if (unchanged && (await store.cursor(channelId, "threads"))) continue;
+                complete = (await catchUp(channelId)) && complete;
+            }
+            if (!complete) throw new Error("some chats are not up to date");
+            if (time) await store.setMark(ROUND, time);
+            if (full || !known) await store.setMark(FULL_ROUND, String(started));
+        } while (roundAgain);
+        roundPause = FIRST_PAUSE_MS;
+    }
+
+    /** Until it is done: a gap that is not filled now would stay until the next connection. */
+    function startRound(): Promise<void> {
+        clearTimeout(nextRound);
+        nextRound = undefined;
+        if (stopped) return Promise.resolve();
+        if (round) {
+            roundAgain = true;
+            return round;
+        }
+        round = catchUpAll()
+            .catch((error: unknown) => {
+                onError(error);
+                if (stopped) return;
+                nextRound = setTimeout(() => void startRound(), roundPause);
+                roundPause = Math.min(roundPause * 2, LONGEST_PAUSE_MS);
+            })
+            .finally(() => {
+                round = null;
+            });
+        return round;
     }
 
     function retryLater() {
@@ -128,30 +245,112 @@ export function createSync(options: SyncOptions) {
         retry = undefined;
     }
 
+    /** Sends the files of one message. True when all of them are on the server. */
+    async function uploadFiles(message: Unsent): Promise<boolean | "later"> {
+        for (const file of filesToSend(message)) {
+            if (!upload || stopped) return false;
+            const result = await upload(file, message.channelId);
+            if ("url" in result) {
+                await store.fileUploaded(message.correlationId, file.id, result.url);
+                continue;
+            }
+            const { problem } = result;
+            // Its message was deleted, or this is a sign-out.
+            if (problem === "cancelled") return false;
+            if (problem === "offline" || problem === "server") return "later";
+            await store.failUnsent(message.correlationId, problem);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * One file at a time, so a large one does not hold back the messages of other chats. One that
+     * did not get through rests until the next try, and those after it have their turn.
+     */
+    async function uploadWaiting() {
+        let late = false;
+        for (;;) {
+            uploadAgain = false;
+            const next = (await store.unsent()).find(
+                (u) => !u.failed && !resting.has(u.correlationId) && filesToSend(u).length
+            );
+            if (!next || stopped) {
+                if (uploadAgain && !stopped) continue;
+                break;
+            }
+            const done = await uploadFiles(next);
+            if (done !== true) resting.add(next.correlationId);
+            if (done === "later") late = true;
+            // The current pass may have gone past its chat already. Also after a refusal: it no
+            // longer holds back what was written after it.
+            else void (flushing ?? Promise.resolve()).then(flush);
+        }
+        if (late) uploadLater();
+        else if (uploadRetry === undefined) uploadPause = FIRST_PAUSE_MS;
+    }
+
+    function uploadLater() {
+        if (uploadRetry !== undefined || stopped) return;
+        uploadRetry = setTimeout(() => {
+            wakeUploads();
+            startUploads();
+        }, uploadPause);
+        uploadPause = Math.min(uploadPause * 2, LONGEST_PAUSE_MS);
+    }
+
+    /** Those that rest are tried again with the next pass. */
+    function wakeUploads() {
+        clearTimeout(uploadRetry);
+        uploadRetry = undefined;
+        resting.clear();
+    }
+
+    function startUploads() {
+        uploadAgain = true;
+        if (!upload || stopped) return;
+        uploading ??= uploadWaiting()
+            .catch(onError)
+            .finally(() => {
+                uploading = null;
+            });
+    }
+
     /**
      * Sends what waits, oldest first. Without an answer, or with one about the whole connection,
      * it stops. A message the server failed on, or that was refused by something other than the
-     * API, holds back only its own chat, so the order there stays, and is tried again later.
+     * API, holds back only its own chat, so the order there stays, and is tried again later. One
+     * with files that are not on the server yet does too.
      */
     async function sendWaiting() {
         const tried = new Set<string>();
         const held = new Set<string>();
+        const waitForFiles = new Set<string>();
         for (;;) {
             const next = (await store.unsent()).find(
-                (u) => !u.failed && !held.has(u.channelId) && !tried.has(u.correlationId)
+                (u) =>
+                    !u.failed &&
+                    !held.has(u.channelId) &&
+                    !waitForFiles.has(u.channelId) &&
+                    !tried.has(u.correlationId)
             );
             if (!next) break;
             tried.add(next.correlationId);
+            if (filesToSend(next).length) {
+                waitForFiles.add(next.channelId);
+                startUploads();
+                continue;
+            }
             const ack = (await send("message.send", {
                 correlation_id: next.correlationId,
                 channel_id: next.channelId,
-                body: next.body,
+                body: withFiles(next.body, next.attachments),
                 body_text: next.bodyText,
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
-                await store.save(ack.data);
-                await store.removeUnsent(next.correlationId);
+                await store.confirm(ack.data, next.correlationId);
+                onOwn(ack.data);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else if (!ack || isAboutConnection(ack)) {
@@ -184,23 +383,40 @@ export function createSync(options: SyncOptions) {
         stop() {
             stopped = true;
             cancelRetry();
+            clearTimeout(uploadRetry);
+            clearTimeout(nextRound);
         },
 
-        /** Kept on the device first, so it is not lost whatever happens next. */
-        async write(message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId">) {
+        /**
+         * Kept on the device first, so it is not lost whatever happens next. `onKept` runs then,
+         * before anything is sent.
+         */
+        async write(
+            message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId" | "attachments">,
+            onKept?: () => Promise<void>
+        ) {
             await store.addUnsent({
                 ...message,
                 correlationId: newId(),
                 createdAt: now(),
                 failed: false,
             });
+            await onKept?.().catch(onError);
+            await flush();
+        },
+
+        /** The person wants a failed message sent after all. */
+        async retry(correlationId: string) {
+            await store.retryUnsent(correlationId);
+            resting.delete(correlationId);
             await flush();
         },
 
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
+            wakeUploads();
             await flush();
-            for (const channelId of await store.channels()) await catchUp(channelId);
+            await startRound();
         },
 
         async onEvent(name: string, payload: unknown) {
@@ -211,8 +427,16 @@ export function createSync(options: SyncOptions) {
                 const { correlation_id: correlationId, ...message } = event as typeof event & {
                     correlation_id?: unknown;
                 };
-                await store.save(message as typeof event);
-                if (typeof correlationId === "string") await store.removeUnsent(correlationId);
+                if (typeof correlationId === "string") {
+                    await store.confirm(message as typeof event, correlationId);
+                } else {
+                    await store.save(message as typeof event);
+                }
+                // The answer to the send may be lost, and this is all that is heard of it.
+                const sender = event.sender as { userId?: string } | null | undefined;
+                if (name === "message.created" && sender?.userId === userId) {
+                    onOwn(message as typeof event);
+                }
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);
             } else if (name === "membership.removed") {
@@ -228,9 +452,17 @@ export function createSync(options: SyncOptions) {
                 if (typeof id === "string" && typeof replyCount === "number") {
                     await store.patch(id, { replyCount });
                 }
-            } else if (channelId && /^(message\.deleted|reaction\.)/.test(name)) {
+            } else if (name === "reaction.added" || name === "reaction.removed") {
+                const change = reactionOf(name, event);
+                if (!change || typeof event.messageId !== "string") return;
+                // An answer already on its way may not have it and would undo it.
+                if (channelId && running.has(channelId)) again.add(channelId);
+                await store.react(event.messageId, change);
+            } else if (channelId && name === "message.deleted") {
                 await catchUp(channelId);
             }
         },
     };
 }
+
+export { isFinal };

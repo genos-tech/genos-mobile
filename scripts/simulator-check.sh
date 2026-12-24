@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # macOS only. Installs a simulator build, proves that each screen opens, and takes screenshots.
-# A screen that fails does not stop the others, until three have failed: what the app recorded is
+# A screen that fails does not stop the others, until six have failed: what the app recorded is
 # printed, its log and what its threads did are kept with the screenshots, and the check fails at
 # the end.
 # Usage: simulator-check.sh <App.app> <output folder>
@@ -48,6 +48,26 @@ explain() {
     echo "--- process '${pid:-none}'; $name-threads.txt and $name-log.txt are with the screenshots"
 }
 
+# start <name> [launch arguments...]: now and then a simulator does not know yet the app it has just
+# installed. Only then it gets a moment and is asked again: any other refusal is a failure.
+start() {
+    local name="$1" said="" try
+    shift
+    for try in 1 2 3 4; do
+        said="$(xcrun simctl launch "$device" "$bundle" "$@" 2>&1)" && return 0
+        case "$said" in
+            *"is unknown to FrontBoard"*) ;;
+            *) break ;;
+        esac
+        if [ "$try" -lt 4 ]; then
+            echo "NOTE $name: the simulator does not know the app yet, asking again."
+            sleep 5
+        fi
+    done
+    echo "$said" >&2
+    return 1
+}
+
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
 shoot() {
     local name="$1" appearance="$2" screen="$3"
@@ -56,17 +76,20 @@ shoot() {
     xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
     if ! xcrun simctl install "$device" "$app" ||
         ! xcrun simctl ui "$device" appearance "$appearance" ||
-        ! xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" "$@" >/dev/null; then
+        ! start "$name" -genosExpectedScreen "$screen" "$@"; then
         echo "FAIL $name: the app did not start." >&2
         return 1
     fi
     # Signed in, the app must also have opened its encrypted database and exchanged messages
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
-    if [ "$screen" != "sign-in" ]; then
-        wanted="encrypted"
-        wanted_part="ready"
-    fi
+    case "$screen" in
+        sign-in | two-step | welcome) ;; # nothing is opened before it is clear for whom
+        *)
+            wanted="encrypted"
+            wanted_part="ready"
+            ;;
+    esac
     local deadline=$((SECONDS + 120))
     while [ "$SECONDS" -lt "$deadline" ]; do
         seen="$(preference genosOpenedScreen)"
@@ -111,8 +134,8 @@ failed=0
 # check <the arguments of shoot>. Each function handles its own errors: `set -e` is off in here.
 check() {
     # More would tell nothing new, and the job must end before its time limit.
-    if [ "$failed" -ge 3 ]; then
-        echo "SKIP $1: three screens failed already."
+    if [ "$failed" -ge 6 ]; then
+        echo "SKIP $1: six screens failed already."
         return
     fi
     shoot "$@" && return
@@ -120,21 +143,172 @@ check() {
     explain "$1"
 }
 
+japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
+# largest <check arguments...>: at the largest text size the person can choose.
+largest() {
+    xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large || true
+    check "$@"
+    xcrun simctl ui "$device" content_size large || true
+}
+
 # A new install opens on sign-in. The signed-in screens need the test session.
 check sign-in-light light sign-in
 check sign-in-dark dark sign-in
-check sign-in-japanese light sign-in -AppleLanguages '(ja)' -AppleLocale ja_JP
-check chats-light light chats -genosTestSession 1
-check chats-dark dark chats -genosTestSession 1
-check chats-japanese light chats -genosTestSession 1 -AppleLanguages '(ja)' -AppleLocale ja_JP
+check sign-in-japanese light sign-in "${japanese[@]}"
+largest sign-in-large-text light sign-in
+check sign-in-error light sign-in -genosTestPath /sign-in-error
+check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
+check two-step-light light two-step -genosTestPath /two-step
+check two-step-japanese dark two-step -genosTestPath /two-step "${japanese[@]}"
+# Which account it is, after a sign-in in the browser, and which team, for a person in several.
+check welcome-light light welcome -genosTestSession 1 -genosTestPath /welcome
+team=(-genosTestSession 1 -genosTestPath /choose-team)
+check choose-team-light light welcome "${team[@]}"
+check choose-team-dark dark welcome "${team[@]}"
+check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
+# The human check, with its provider's public key for tests that always passes. It needs the
+# provider's server, so a check that did not answer is only reported.
+check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
+human=""
+for _ in $(seq 30); do
+    human="$(preference genosHumanCheckResult)"
+    [ "$human" = "passed" ] && break
+    sleep 1
+done
+[ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
+    echo "NOTE sign-in-human-check: the check did not answer." >&2
+chats=(-genosTestSession 1)
+check chats-light light chats "${chats[@]}"
+check chats-dark dark chats "${chats[@]}"
+check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
+largest chats-large-text light chats "${chats[@]}"
+check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
+check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
+check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# One chat, opened over the list. Its last message was refused.
+chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
+check chat-light light chat "${chat[@]}"
+check chat-dark dark chat "${chat[@]}"
+check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
+largest chat-large-text light chat "${chat[@]}"
+check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# What is behind its buttons: the test build presses them itself.
+check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
+check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
+check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
+    "${japanese[@]}"
+check write-light light write "${chat[@]}" -genosTestPress write
+check write-dark dark write "${chat[@]}" -genosTestPress write
+check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
+check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
+    "${japanese[@]}"
+# Its picture and its file, opened in the system's viewer.
+picture=(-genosTestSession 1 -genosTestPath /open-picture)
+check picture-light light picture "${picture[@]}"
+check picture-dark dark picture "${picture[@]}"
+check picture-japanese light picture "${picture[@]}" "${japanese[@]}"
+check file-light light file -genosTestSession 1 -genosTestPath /open-file
+# The field with a picture and a file that were chosen.
+chosen=(-genosTestSession 1 -genosTestPath /chat/test-chat-3)
+check chosen-light light chat "${chosen[@]}"
+check chosen-dark dark chat "${chosen[@]}"
+check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
+# The answers to one of its messages.
+thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
+check thread-light light thread "${thread[@]}"
+check thread-dark dark thread "${thread[@]}"
+check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
+largest thread-large-text light thread "${thread[@]}"
 # Screens behind a button: the test build opens them itself.
-check capture-light light capture -genosTestSession 1 -genosTestPath /capture
-check capture-japanese light capture -genosTestSession 1 -genosTestPath /capture \
-    -AppleLanguages '(ja)' -AppleLocale ja_JP
+capture=(-genosTestSession 1 -genosTestPath /capture)
+check capture-light light capture "${capture[@]}"
+check capture-dark dark capture "${capture[@]}"
+check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
+largest capture-large-text light capture "${capture[@]}"
+check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
+# What waits for the person, and an inbox with nothing in it.
+inbox=(-genosTestSession 1 -genosTestPath /inbox)
+check inbox-light light inbox "${inbox[@]}"
+check inbox-dark dark inbox "${inbox[@]}"
+check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
+largest inbox-large-text light inbox "${inbox[@]}"
+check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
+check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
+check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
+check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
-check account-dark dark account -genosTestSession 1 -genosTestPath /account
+account=(-genosTestSession 1 -genosTestPath /account)
+check account-light light account "${account[@]}"
+check account-dark dark account "${account[@]}"
+check account-japanese light account "${account[@]}" "${japanese[@]}"
+
+# web_cache: the system must not keep an answer of the server in its web cache. A small server gives
+# one that may be kept for an hour. First with the cache left on, as an older version of the app
+# would have it: the answer is found then, or this check could not see one. Then as the app really
+# starts, over what is left: nothing is found.
+words="words-of-a-chat-$RANDOM$RANDOM"
+served="$(mktemp)" # its port, then a line for each answer
+node -e '
+    require("http").createServer((_, answer) => {
+        answer.setHeader("Cache-Control", "public, max-age=3600");
+        answer.end(JSON.stringify({ text: process.argv[1] }), () => console.log("answered"));
+    }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
+' "$words" >"$served" &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+for _ in $(seq 50); do [ -s "$served" ] && break || sleep 0.2; done
+
+# ask <answers so far> [launch arguments...]: starts the app, which asks the server once.
+ask() {
+    local answers="$1"
+    shift
+    xcrun simctl terminate "$device" "$bundle" >/dev/null 2>&1 || true
+    if ! xcrun simctl launch "$device" "$bundle" "$@" \
+        -genosTestAddress "http://localhost:$(head -1 "$served")/" >/dev/null; then
+        echo "FAIL web-cache: the app did not start." >&2
+        return 1
+    fi
+    for _ in $(seq 60); do
+        [ "$(grep -c answered "$served")" -gt "$answers" ] && return
+        sleep 1
+    done
+    echo "FAIL web-cache: the app did not ask the test server." >&2
+    return 1
+}
+# kept <seconds>: whether the words are in a file of the app, looked for that long.
+kept() {
+    local data
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    for _ in $(seq "$1"); do
+        LC_ALL=C grep -rqaF "$words" "$data" 2>/dev/null && return
+        sleep 1
+    done
+    return 1
+}
+web_cache() {
+    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    if ! xcrun simctl install "$device" "$app"; then
+        echo "FAIL web-cache: the app was not installed." >&2
+        return 1
+    fi
+    ask 0 -genosTestWebCache 1 || return 1
+    kept 30 ||
+        echo "NOTE web-cache: not found with the cache on either, so this check proves little." >&2
+    ask 1 || return 1
+    sleep 5 # the system writes a little later
+    if kept 1; then
+        echo "FAIL web-cache: the system kept an answer of the server." >&2
+        return 1
+    fi
+    echo "PASS web-cache: no answer of the server is kept."
+}
+if ! web_cache; then
+    failed=$((failed + 1))
+    explain web-cache
+fi
 
 if [ "$failed" -gt 0 ]; then
-    echo "$failed of the screens failed." >&2
+    echo "$failed of the checks failed." >&2
     exit 1
 fi

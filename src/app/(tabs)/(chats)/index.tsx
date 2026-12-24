@@ -1,12 +1,14 @@
-import { TabRoot } from "@/features/navigation/tab-root";
-import { WebPartCheck } from "@/features/web-check/web-part-check";
+import { ChatListScreen } from "@/features/chats/chat-list-screen";
+import { TabToolbar } from "@/features/navigation/tab-root";
 import { markScreenOpened } from "@/platform/simulator-check";
+
+const onReady = () => markScreenOpened("chats");
 
 export default function Chats() {
     return (
         <>
-            <TabRoot onLayout={() => markScreenOpened("chats")} />
-            <WebPartCheck />
+            <TabToolbar />
+            <ChatListScreen onReady={onReady} />
         </>
     );
 }

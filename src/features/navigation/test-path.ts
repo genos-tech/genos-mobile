@@ -3,18 +3,49 @@
  * build with the simulator check, which a release refuses, and only these screens.
  */
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Settings } from "react-native";
 
-const SCREENS = ["/account", "/ask", "/capture"] as const;
+import { useOpenFile } from "@/features/files/use-files";
+import { markScreenOpened } from "@/platform/simulator-check";
+
+const SCREENS = [
+    "/account",
+    "/ask",
+    "/capture",
+    "/chat/test-chat-2",
+    "/inbox",
+    "/chat/test-chat-2/thread/test-chat-2-2",
+    // With a picture and a file chosen for its next message.
+    "/chat/test-chat-3",
+] as const;
+
+/** What is opened out of the chat, over it: the address of the file and its name. */
+const FILES = {
+    picture: ["/media/test-chat-kiosks.png", "kiosk-versions.png"],
+    file: ["/media/test-chat-hours.pdf", "opening-hours.pdf"],
+} as const;
 
 export function useTestPath(signedIn: boolean) {
+    const openFile = useOpenFile();
+    const latest = useRef(openFile);
+    useEffect(() => {
+        latest.current = openFile;
+    }, [openFile]);
     useEffect(() => {
         if (!signedIn || process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return;
-        const path = SCREENS.find((screen) => screen === Settings.get("genosTestPath"));
-        if (!path) return;
+        const path: unknown = Settings.get("genosTestPath");
+        const file = (["picture", "file"] as const).find((one) => path === `/open-${one}`);
+        const screen = file ? "/chat/test-chat-2" : SCREENS.find((one) => one === path);
+        if (!screen) return;
         // After the tabs are up, as if the person had opened it from there.
-        const timer = setTimeout(() => router.push(path), 1000);
-        return () => clearTimeout(timer);
+        const timers = [setTimeout(() => router.push(screen), 1000)];
+        if (file) {
+            const [address, name] = FILES[file];
+            const open = () =>
+                void latest.current(address, name).then(() => markScreenOpened(file));
+            timers.push(setTimeout(open, 4000));
+        }
+        return () => timers.forEach(clearTimeout);
     }, [signedIn]);
 }

@@ -1,4 +1,6 @@
 /** The shape of chat messages as genos-api and genos-sockets send them. */
+import type { ReactionChange } from "./reactions";
+
 export interface Message {
     id: string;
     channelId: string;
@@ -35,6 +37,35 @@ export function isMessage(value: unknown): value is Message {
     );
 }
 
+/** A reply shows in its chat only when its writer sent it there too. */
+export const inMainTimeline = (message: Message): boolean =>
+    !message.isThreadReply || message.alsoInChannel === true;
+
+/** A picture or file that was chosen on this device for a message. */
+export interface Attachment {
+    /** Its place on the device. */
+    id: string;
+    name: string;
+    mime: string;
+    /** In bytes. */
+    size: number;
+    /** In pixels. */
+    width?: number;
+    height?: number;
+    /** By its content: whether it can be drawn, and whether the system's viewer may show it. */
+    picture: boolean;
+    viewable: boolean;
+    /** Where the server has it, once it is there. */
+    url?: string;
+}
+
+/** Why a file will not be taken, however often it is sent. */
+export type SendProblem =
+    | { kind: "too-large"; limitMb: number | null }
+    /** It is no longer on the device. */
+    | { kind: "missing" }
+    | { kind: "refused" };
+
 /** A message written on this device that the server has not confirmed yet. */
 export interface Unsent {
     /** Sent with every attempt. The server keeps one message for one id, so a repeat is safe. */
@@ -46,7 +77,28 @@ export interface Unsent {
     createdAt: number;
     /** It will not be sent: refused, or its chat left the device. The text stays. */
     failed: boolean;
+    /** They go to the server first, one by one, and only then the message. */
+    attachments?: Attachment[];
+    /** Why it failed, if that was a file. */
+    problem?: SendProblem;
 }
+
+/** What just changed on the device, so an open screen reads only that again. */
+export type StoreChange =
+    | { kind: "messages"; ids: string[] }
+    /** Any message of the chat may have changed. */
+    | { kind: "chat"; channelId: string }
+    /** The chat's copy is gone, because the person is no longer in it. */
+    | { kind: "forgotten"; channelId: string }
+    | { kind: "unsent" }
+    /** An unsent message became this one. */
+    | { kind: "confirmed"; id: string; correlationId: string };
+
+/** The order of a timeline. Two messages can have the same time. */
+export const isOlder = (
+    a: Pick<Message, "tsSent" | "id">,
+    b: Pick<Message, "tsSent" | "id">
+): boolean => a.tsSent < b.tsSent || (a.tsSent === b.tsSent && a.id < b.id);
 
 /** Where messages are kept on the device. */
 export interface ChatStore {
@@ -61,10 +113,56 @@ export interface ChatStore {
     remove(ids: string[]): Promise<void>;
     /** New values for some fields of a stored message, if it is stored. */
     patch(id: string, fields: Record<string, unknown>): Promise<void>;
+    /** One reaction added or taken back, if the message is stored. */
+    react(id: string, change: ReactionChange): Promise<void>;
     /** The chat's copy leaves the device. What was not sent stays, marked failed. */
     forget(channelId: string): Promise<void>;
     addUnsent(unsent: Unsent): Promise<void>;
     unsent(): Promise<Unsent[]>;
-    removeUnsent(correlationId: string): Promise<void>;
-    failUnsent(correlationId: string): Promise<void>;
+    /** The server has it: the message takes the place of the unsent one, in one step. */
+    confirm(message: Message, correlationId: string): Promise<void>;
+    /**
+     * The person does not want to send it after all. `always` is for a failed one: any other can be
+     * on its way as soon as its files are on the server, and then it stays.
+     */
+    removeUnsent(correlationId: string, always?: boolean): Promise<void>;
+    failUnsent(correlationId: string, problem?: SendProblem): Promise<void>;
+    /** One of its files is on the server. */
+    fileUploaded(correlationId: string, fileId: string, url: string): Promise<void>;
+    /** A failed one waits to be sent again. */
+    retryUnsent(correlationId: string): Promise<void>;
+    /** One remembered value, such as when something was last fetched. */
+    mark(key: string): Promise<string | null>;
+    setMark(key: string, value: string): Promise<void>;
+}
+
+/** Who answered a message last, newest first, and when. How many is on the message itself. */
+export interface ThreadSummary {
+    people: string[];
+    last: string;
+}
+
+/** What an open chat reads. */
+export interface RoomStore {
+    cursor(channelId: string, timeline: Timeline): Promise<string | null>;
+    /**
+     * The main timeline without deleted messages, newest first, before a message or from the end.
+     * Only the part that is known to have no gap: a reply also sent to the chat can be on the
+     * device although the messages around it are not.
+     */
+    page(channelId: string, before: Message | null, limit: number): Promise<Message[]>;
+    byIds(ids: string[]): Promise<Message[]>;
+    /** The message before which the server has to be asked. `end`: there is nothing older. */
+    oldest(channelId: string): Promise<{ id: string | null; end: boolean }>;
+    /** An answer about what comes before that message. False when it no longer fits the copy. */
+    addOlder(
+        channelId: string,
+        before: string,
+        messages: Message[],
+        end: boolean
+    ): Promise<boolean>;
+    unsent(): Promise<Unsent[]>;
+    /** By the message that was answered. Only from the replies on the device. */
+    threads(rootIds: string[]): Promise<Record<string, ThreadSummary>>;
+    onChange(listener: (change: StoreChange) => void): () => void;
 }
