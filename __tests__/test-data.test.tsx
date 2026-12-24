@@ -2,13 +2,14 @@
 import { render, screen } from "@testing-library/react-native";
 import { Settings } from "react-native";
 
-import { fillWithTestChats, goTestOffline } from "@/features/data/test-chats";
+import { fillWithTestChats, fillWithTestTasks, goTestOffline } from "@/features/data/test-chats";
 import { createStore, migrate } from "@/features/offline/store";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 import { WelcomeScreen } from "@/features/session/welcome-screen";
 import { createChats } from "@shared/chats";
 import { createInbox } from "@shared/inbox";
+import { createTasks } from "@shared/tasks";
 
 import { nodeDatabase } from "./helpers/node-database";
 
@@ -73,6 +74,24 @@ test("without a connection it says since when, and the message only waits", asyn
     expect(chats.get()).toMatchObject({ offline: true, asOf: expect.any(Number) });
     expect(inbox.get().offline).toBe(true);
     expect(unsent).toMatchObject([{ failed: false }]);
+});
+
+test.each([
+    [undefined, 7],
+    ["empty", 0],
+])("the tasks of every picture are on the device, with the setting %s", async (value, count) => {
+    asked("genosTestTasks", value);
+    const db = nodeDatabase();
+    await migrate(db);
+    closing.push(() => db.close());
+    const store = createStore(db);
+    await fillWithTestTasks(store, "me");
+    const tasks = createTasks({ store, server: null });
+    closing.push(tasks.stop);
+    const keys = ["mine", "projects", "project:1", "task:test-task-214"] as const;
+    await Promise.all(keys.map(tasks.refresh));
+    expect(keys.map((key) => tasks.get(key).status)).toEqual(keys.map(() => "ready"));
+    expect(tasks.get("mine").value).toHaveLength(count);
 });
 
 test("a person can have no chats at all", async () => {

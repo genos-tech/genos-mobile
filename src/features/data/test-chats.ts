@@ -9,11 +9,13 @@ import { Settings } from "react-native";
 import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
+import type { Tasks } from "@shared/tasks";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { Starter } from "@shared/start-chat";
 
 export { fillWithTestInbox } from "./test-inbox";
+export { fillWithTestTasks } from "./test-tasks";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -375,7 +377,7 @@ export function testStarter(): Starter {
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox, "onOffline">[]): void {
+export function goTestOffline(...parts: Pick<Chats | Inbox | Tasks, "onOffline">[]): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 

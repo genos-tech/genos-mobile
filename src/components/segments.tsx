@@ -12,10 +12,13 @@ export function Segments<T extends string>({
     options,
     value,
     onChange,
+    grouped,
 }: {
-    options: { value: T; label: string; icon: SymbolViewProps["name"] }[];
+    options: { value: T; label: string; icon?: SymbolViewProps["name"] }[];
     value: T;
     onChange: (value: T) => void;
+    /** On the darker ground of a screen with cards. */
+    grouped?: boolean;
 }) {
     return (
         <View style={{ flex: 1, minHeight: MIN_TOUCH, justifyContent: "center" }}>
@@ -26,7 +29,7 @@ export function Segments<T extends string>({
                     end: 0,
                     height: HEIGHT,
                     borderRadius: HEIGHT / 2,
-                    backgroundColor: colors.sheetFill,
+                    backgroundColor: grouped ? colors.fill2 : colors.sheetFill,
                 }}
             />
             <View style={{ flexDirection: "row", paddingHorizontal: 2 }}>
@@ -60,11 +63,13 @@ export function Segments<T extends string>({
                                         }),
                                     }}
                                 >
-                                    <SymbolView
-                                        name={option.icon}
-                                        tintColor={colors.text}
-                                        size={16}
-                                    />
+                                    {option.icon ? (
+                                        <SymbolView
+                                            name={option.icon}
+                                            tintColor={colors.text}
+                                            size={16}
+                                        />
+                                    ) : null}
                                     <ThemedText
                                         variant="footnote"
                                         numberOfLines={1}

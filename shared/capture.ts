@@ -9,6 +9,7 @@
 import { ApiError } from "./api";
 import { type CaptureServer, SETTLED_MS, titleOf } from "./capture-server";
 import type { Person } from "./mentions";
+import type { Project } from "./projects";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -17,12 +18,7 @@ declare const clearTimeout: (id: number | undefined) => void;
 export const CAPTURE_KINDS = ["todo", "task", "note"] as const;
 export type CaptureKind = (typeof CAPTURE_KINDS)[number];
 
-export interface CaptureProject {
-    id: number;
-    name: string;
-    /** Only when it belongs to another team. */
-    teamId?: string;
-}
+export type CaptureProject = Project;
 
 /** What is in the sheet. Kept on the device while it is written. */
 export interface CaptureDraft {

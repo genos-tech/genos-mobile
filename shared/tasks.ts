@@ -1,0 +1,315 @@
+/**
+ * The tasks on the device. Everything a task screen shows is one page, kept whole: my tasks, the
+ * projects, the tasks of one project, one task with its comments. A page is shown from the device
+ * at once and asked for again while it is on a screen, so it also opens without a network.
+ */
+import { ApiError } from "./api";
+import type { Project } from "./projects";
+import type {
+    Found,
+    ProjectPage,
+    SearchOptions,
+    TaskPage,
+    TaskRow,
+    TaskServer,
+} from "./task-server";
+
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
+export type PageKey = "mine" | "projects" | `project:${number}` | `task:${string}`;
+
+export type PageValue<K extends PageKey> = K extends "mine"
+    ? TaskRow[]
+    : K extends "projects"
+      ? Project[]
+      : K extends `project:${number}`
+        ? ProjectPage
+        : TaskPage;
+
+export interface Page<T> {
+    /**
+     * "ready" as soon as there is something to show, however old. "gone": the server says that it
+     * is not there, or not for this person.
+     */
+    status: "loading" | "ready" | "failed" | "gone";
+    value: T | null;
+    /** When the server last gave it. */
+    asOf: number | null;
+}
+
+export interface TaskStore {
+    taskPage(key: string): Promise<{ at: number; value: unknown } | null>;
+    /** With `most`, only that many of the pages that start like `key` stay: the latest ones. */
+    putTaskPage(
+        key: string,
+        at: number,
+        value: unknown,
+        most?: { like: string; count: number }
+    ): Promise<void>;
+    removeTaskPage(key: string): Promise<void>;
+}
+
+export interface TasksOptions {
+    store: TaskStore;
+    /** Null in a build with no servers. */
+    server: TaskServer | null;
+    now?: () => number;
+    onError?: (error: unknown) => void;
+}
+
+const LOADING: Page<never> = { status: "loading", value: null, asOf: null };
+/** One change often comes as several events; one new answer has them all. */
+const SOON_MS = 1_000;
+const FIRST_PAUSE_MS = 5_000;
+const LONGEST_PAUSE_MS = 5 * 60_000;
+/** Opened tasks that stay on the device. */
+const KEEP_TASKS = 200;
+const PROJECT_CHAT = 3;
+
+/** genos-api itself said no, not something between the app and it. */
+const isGone = (error: unknown): boolean =>
+    error instanceof ApiError &&
+    error.fromApi &&
+    (error.kind === "not-found" || error.kind === "forbidden");
+
+/**
+ * The new value, but what did not change in it keeps its identity, so the screen does not draw it
+ * again: a whole list, or the rows of one that has others now.
+ */
+function keepSame(before: unknown, after: unknown): unknown {
+    if (before === null || after === null) return after;
+    if (typeof before !== "object" || typeof after !== "object") return after;
+    if (JSON.stringify(before) === JSON.stringify(after)) return before;
+    if (Array.isArray(before) && Array.isArray(after)) {
+        const idOf = (one: unknown) => (one as { id?: unknown } | null)?.id;
+        const old = new Map(before.map((one: unknown) => [idOf(one), one]));
+        return after.map((one: unknown) => {
+            const was = old.get(idOf(one));
+            return was && JSON.stringify(was) === JSON.stringify(one) ? was : one;
+        });
+    }
+    return Object.fromEntries(
+        Object.entries(after).map(([field, value]) => [
+            field,
+            keepSame((before as Record<string, unknown>)[field] ?? null, value),
+        ])
+    );
+}
+
+export function createTasks(options: TasksOptions) {
+    const { store, server, now = Date.now, onError = () => {} } = options;
+    const pages = new Map<PageKey, Page<unknown>>();
+    /** How many screens show it now. */
+    const watched = new Map<PageKey, number>();
+    const opening = new Map<PageKey, Promise<void>>();
+    const running = new Map<PageKey, Promise<void>>();
+    /** Something changed while the answer was on its way: it may not have it. */
+    const again = new Set<PageKey>();
+    const due = new Set<PageKey>();
+    const listeners = new Set<() => void>();
+    let offline = false;
+    let timer: number | undefined;
+    let retry: number | undefined;
+    let pause = FIRST_PAUSE_MS;
+    let stopped = false;
+
+    const tell = () => listeners.forEach((listener) => listener());
+    const get = <K extends PageKey>(key: K) => (pages.get(key) ?? LOADING) as Page<PageValue<K>>;
+    function set(key: PageKey, page: Page<unknown>) {
+        pages.set(key, page);
+        tell();
+    }
+
+    const ask = (from: TaskServer, key: PageKey): Promise<unknown> => {
+        if (key === "mine") return from.mine();
+        if (key === "projects") return from.projects();
+        const [kind, id = ""] = key.split(":");
+        if (kind === "task") return from.task(id);
+        return from.project(Number(id), get(key as `project:${number}`).value ?? undefined);
+    };
+
+    /** The device's copy, once. */
+    function open(key: PageKey): Promise<void> {
+        let done = opening.get(key);
+        if (!done) {
+            done = store
+                .taskPage(key)
+                .then((kept) => {
+                    if (stopped || pages.has(key)) return;
+                    if (kept) set(key, { status: "ready", value: kept.value, asOf: kept.at });
+                    // Nothing will come: there is no server to ask, or no way to it.
+                    else if (!server || offline) set(key, { ...LOADING, status: "failed" });
+                })
+                .catch((error: unknown) => {
+                    opening.delete(key);
+                    onError(error);
+                });
+            opening.set(key, done);
+        }
+        return done;
+    }
+
+    async function load(from: TaskServer, key: PageKey) {
+        await open(key);
+        do {
+            again.delete(key);
+            const at = now();
+            const before = get(key);
+            try {
+                const value = await ask(from, key);
+                if (stopped) return;
+                set(key, { status: "ready", value: keepSame(before.value, value), asOf: at });
+                const most = key.startsWith("task:")
+                    ? { like: "task:", count: KEEP_TASKS }
+                    : undefined;
+                // It is on the screen. That the device cannot keep it is no reason to hide it.
+                await store.putTaskPage(key, at, value, most).catch(onError);
+                pause = FIRST_PAUSE_MS;
+            } catch (error) {
+                if (stopped) return;
+                if (isGone(error)) {
+                    set(key, { status: "gone", value: null, asOf: at });
+                    await store.removeTaskPage(key).catch(onError);
+                    return;
+                }
+                onError(error);
+                if (get(key).value === null) set(key, { ...LOADING, status: "failed" });
+                return later();
+            }
+        } while (again.has(key) && !stopped);
+    }
+
+    function refresh(key: PageKey): Promise<void> {
+        if (!server || stopped) return open(key);
+        const current = running.get(key);
+        if (current) {
+            again.add(key);
+            return current;
+        }
+        const mine = load(server, key).finally(() => running.delete(key));
+        running.set(key, mine);
+        return mine;
+    }
+
+    /** All that is on a screen. */
+    const refreshShown = () => Promise.all([...watched.keys()].map(refresh)).then(() => {});
+
+    /** Tried again by itself only while someone looks at it. */
+    function later() {
+        if (retry !== undefined || stopped) return;
+        retry = setTimeout(() => {
+            retry = undefined;
+            void refreshShown();
+        }, pause);
+        pause = Math.min(pause * 2, LONGEST_PAUSE_MS);
+    }
+
+    function soon(key: PageKey) {
+        if (!watched.has(key)) return;
+        due.add(key);
+        timer ??= setTimeout(() => {
+            timer = undefined;
+            const keys = [...due];
+            due.clear();
+            keys.filter((one) => watched.has(one)).forEach((one) => void refresh(one));
+        }, SOON_MS);
+    }
+
+    const lists = () => [...watched.keys()].filter((key) => !key.startsWith("task:"));
+
+    return {
+        get,
+        isOffline: () => offline,
+
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+
+        refresh,
+
+        /** While a page is on a screen: it is asked for now, and again when something happens. */
+        watch(key: PageKey) {
+            watched.set(key, (watched.get(key) ?? 0) + 1);
+            void refresh(key);
+            let on = true;
+            return () => {
+                if (!on) return;
+                on = false;
+                const left = (watched.get(key) ?? 1) - 1;
+                if (left) watched.set(key, left);
+                else watched.delete(key);
+            };
+        },
+
+        /** The person asked for another try: the screen shows that it is under way. */
+        retry(key: PageKey) {
+            if (get(key).status === "failed") set(key, LOADING);
+            return refresh(key);
+        },
+
+        /** Rejects without a connection. */
+        async search(query: string, where?: SearchOptions): Promise<Found> {
+            if (!server) throw new ApiError("offline");
+            return server.search(query, where);
+        },
+
+        /**
+         * There is no event for a changed task as such, but its card in the project's chat is
+         * written again with every change, and a comment is a reply to that card.
+         */
+        onEvent(name: string, payload: unknown) {
+            const event = (payload ?? {}) as Record<string, unknown>;
+            if (name === "activity.created") {
+                const { taskId } = (event.meta ?? {}) as Record<string, unknown>;
+                if (taskId == null) return;
+                soon(`task:${String(taskId)}`);
+                lists().forEach(soon);
+            } else if (
+                (name === "message.created" || name === "message.updated") &&
+                event.channelKind === PROJECT_CHAT
+            ) {
+                if (event.isThreadReply === true) {
+                    // It names the card and not the task, so the open one is asked for again.
+                    [...watched.keys()].filter((key) => key.startsWith("task:")).forEach(soon);
+                } else if (event.taskId != null) {
+                    soon(`task:${String(event.taskId)}`);
+                    lists().forEach(soon);
+                }
+            } else if (name === "membership.removed") {
+                [...watched.keys()].forEach(soon);
+            }
+        },
+
+        /** The live connection is up. What happened before that is in the new answers. */
+        onConnected() {
+            offline = false;
+            pause = FIRST_PAUSE_MS;
+            clearTimeout(retry);
+            retry = undefined;
+            tell();
+            return refreshShown();
+        },
+
+        /** There has been no connection for a while. */
+        onOffline() {
+            offline = true;
+            for (const key of watched.keys()) {
+                if (get(key).status === "loading" && !running.has(key)) {
+                    pages.set(key, { ...LOADING, status: "failed" });
+                }
+            }
+            tell();
+        },
+
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+            clearTimeout(retry);
+        },
+    };
+}
+
+export type Tasks = ReturnType<typeof createTasks>;
