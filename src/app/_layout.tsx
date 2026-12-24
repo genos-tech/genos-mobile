@@ -9,6 +9,7 @@ import { startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
+import { colors } from "@/theme";
 import { navigationTheme } from "@/theme/navigation";
 import { isOpen } from "@shared/session";
 
@@ -55,6 +56,7 @@ export default function RootLayout() {
         presentation: "formSheet",
         sheetGrabberVisible: true,
         sheetAllowedDetents: [0.5, 1],
+        contentStyle: { backgroundColor: colors.raised },
     } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
