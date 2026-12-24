@@ -4,14 +4,17 @@
  * at once and asked for again while it is on a screen, so it also opens without a network.
  */
 import { ApiError } from "./api";
+import type { Person } from "./mentions";
 import type { Project } from "./projects";
-import type {
-    Found,
-    ProjectPage,
-    SearchOptions,
-    TaskPage,
-    TaskRow,
-    TaskServer,
+import {
+    ACTIVE,
+    type Found,
+    type ProjectPage,
+    type SearchOptions,
+    type TaskChange,
+    type TaskPage,
+    type TaskRow,
+    type TaskServer,
 } from "./task-server";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
@@ -98,6 +101,53 @@ function keepSame(before: unknown, after: unknown): unknown {
     );
 }
 
+/** The page as it is after a change of one task. The same page when it does not have the task. */
+function changed(key: PageKey, value: unknown, id: string, change: TaskChange): unknown {
+    const { status, ...others } = change;
+    const row = <T extends TaskRow>(one: T): T =>
+        one.id === id ? { ...one, ...others, ...status } : one;
+    const rows = (list: TaskRow[]) => (list.some((one) => one.id === id) ? list.map(row) : list);
+    if (value === null || key === "projects") return value;
+    if (key === "mine") {
+        const list = value as TaskRow[];
+        const next = rows(list);
+        if (next === list) return list;
+        // What is finished, or somebody else's now, is not in this list.
+        return next.filter(
+            (one, index) =>
+                one === list[index] ||
+                (ACTIVE.includes(one.status) &&
+                    one.assignee?.userId === list[index]?.assignee?.userId)
+        );
+    }
+    if (key.startsWith("project:")) {
+        const page = value as ProjectPage;
+        const next = rows(page.rows);
+        return next === page.rows ? page : { ...page, rows: next };
+    }
+    const page = value as TaskPage;
+    const children = rows(page.children);
+    if (page.task.id !== id && children === page.children) return page;
+    return { ...page, task: row(page.task), children };
+}
+
+/** Whether both say the same. The server keeps the fields of a body in an order of its own. */
+function isSame(a: unknown, b: unknown): boolean {
+    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return a === b;
+    const [left, right] = [a as Record<string, unknown>, b as Record<string, unknown>];
+    const keys = Object.keys(left);
+    return (
+        Array.isArray(a) === Array.isArray(b) &&
+        keys.length === Object.keys(right).length &&
+        keys.every((key) => key in right && isSame(left[key], right[key]))
+    );
+}
+
+/** The request may have done its work although it failed here. */
+const isUnclear = (error: unknown): boolean =>
+    !(error instanceof ApiError) ||
+    (!error.unsent && (error.kind === "offline" || error.kind === "server"));
+
 export function createTasks(options: TasksOptions) {
     const { store, server, now = Date.now, onError = () => {} } = options;
     const pages = new Map<PageKey, Page<unknown>>();
@@ -109,6 +159,13 @@ export function createTasks(options: TasksOptions) {
     const again = new Set<PageKey>();
     const due = new Set<PageKey>();
     const listeners = new Set<() => void>();
+    /** What was changed here, and when it was saved, by a count. Not yet: null. */
+    let changes: { id: string; change: TaskChange; failed: boolean; saved: number | null }[] = [];
+    let count = 0;
+    /** The last change of each task: the next one waits for it. */
+    const lastOf = new Map<string, Promise<unknown>>();
+    /** Comments nobody knows about whether they arrived, with those that were there before. */
+    const unclear = new Map<string, { body: unknown[]; known: Set<number> }>();
     let offline = false;
     let timer: number | undefined;
     let retry: number | undefined;
@@ -157,9 +214,15 @@ export function createTasks(options: TasksOptions) {
             again.delete(key);
             const at = now();
             const before = get(key);
+            const asked = ++count;
             try {
-                const value = await ask(from, key);
+                let value = await ask(from, key);
                 if (stopped) return;
+                for (const { id, change, failed, saved } of changes) {
+                    // Saved after this was asked for: the answer may not have it.
+                    if (failed || (saved !== null && saved < asked)) continue;
+                    value = changed(key, value, id, change);
+                }
                 set(key, { status: "ready", value: keepSame(before.value, value), asOf: at });
                 const most = key.startsWith("task:")
                     ? { like: "task:", count: KEEP_TASKS }
@@ -219,6 +282,18 @@ export function createTasks(options: TasksOptions) {
 
     const lists = () => [...watched.keys()].filter((key) => !key.startsWith("task:"));
 
+    /** Whether a comment like this is there that was not there before. */
+    async function arrived(from: TaskServer, id: string): Promise<boolean> {
+        const sent = unclear.get(id);
+        if (!sent) return false;
+        const found = (await from.comments(id)).some(
+            (one) =>
+                one.by.userId === from.me && !sent.known.has(one.id) && isSame(one.body, sent.body)
+        );
+        if (found) unclear.delete(id);
+        return found;
+    }
+
     return {
         get,
         isOffline: () => offline,
@@ -249,6 +324,85 @@ export function createTasks(options: TasksOptions) {
             if (get(key).status === "failed") set(key, LOADING);
             return refresh(key);
         },
+
+        /**
+         * Shown at once wherever the task is, then saved. Rejects when it was not saved, and what
+         * was there before is back.
+         */
+        async change(id: string, change: TaskChange): Promise<void> {
+            if (!server || offline) throw new ApiError("offline", undefined, false, true);
+            const mine: (typeof changes)[number] = { id, change, failed: false, saved: null };
+            const shown = new Map<PageKey, { before: unknown; after: unknown }>();
+            // Only an answer that is still on its way can need the ones before.
+            if (!running.size) changes = changes.filter((one) => one.saved === null);
+            changes.push(mine);
+            for (const [key, page] of pages) {
+                const after = changed(key, page.value, id, change);
+                if (after === page.value) continue;
+                shown.set(key, { before: page.value, after });
+                pages.set(key, { ...page, value: after });
+            }
+            tell();
+            // One after the other: the last choice must be the one that stays.
+            const saved = (lastOf.get(id) ?? Promise.resolve()).then(() =>
+                server.change(id, change)
+            );
+            const settled = saved.catch(() => {});
+            lastOf.set(id, settled);
+            try {
+                await saved;
+                mine.saved = ++count;
+            } catch (error) {
+                mine.failed = true;
+                mine.saved = ++count;
+                for (const [key, { before, after }] of shown) {
+                    const page = pages.get(key);
+                    if (page?.value === after) pages.set(key, { ...page, value: before });
+                }
+                tell();
+                onError(error);
+                throw error;
+            } finally {
+                if (lastOf.get(id) === settled) lastOf.delete(id);
+                void refreshShown();
+            }
+        },
+
+        /**
+         * Rejects when it is not sure that the comment is there: the text must stay then. The same
+         * text can be sent again. One that did arrive is found and not written twice.
+         */
+        async comment(id: string, body: unknown[]): Promise<void> {
+            if (!server || offline) throw new ApiError("offline", undefined, false, true);
+            const last = unclear.get(id);
+            const again = last && isSame(last.body, body) ? last : null;
+            if (!again || !(await arrived(server, id))) {
+                const known =
+                    again?.known ??
+                    new Set(get(`task:${id}`).value?.comments.map((one) => one.id) ?? []);
+                try {
+                    await server.comment(id, body);
+                    unclear.delete(id);
+                } catch (error) {
+                    if (!isUnclear(error)) throw error;
+                    unclear.set(id, { body, known });
+                    if (!(await arrived(server, id).catch(() => false))) {
+                        onError(error);
+                        throw error;
+                    }
+                }
+            }
+            await refresh(`task:${id}`);
+        },
+
+        /** Who a task can be given to. Null: it could not be asked. */
+        people: (projectId: number): Promise<Person[] | null> =>
+            server && !offline
+                ? server.people(projectId).catch((error: unknown) => {
+                      onError(error);
+                      return null;
+                  })
+                : Promise.resolve(null),
 
         /** Rejects without a connection. */
         async search(query: string, where?: SearchOptions): Promise<Found> {

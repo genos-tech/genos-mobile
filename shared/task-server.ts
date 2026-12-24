@@ -1,7 +1,8 @@
 /** What the task screens ask of the server, as small rows of our own. */
 import { type Api, ApiError } from "./api";
 import type { MediaKind } from "./body";
-import { type Project, myProjects } from "./projects";
+import type { Person } from "./mentions";
+import { type Project, myProjects, projectPeople } from "./projects";
 
 /** In the order of the web app. */
 export const STATUSES = [
@@ -45,6 +46,18 @@ export interface CustomStatus {
     status: Status;
     /** What a task without a name of its own is called. */
     isDefault: boolean;
+    /** Turned off: tasks that have it keep it, and no other gets it. */
+    isOff: boolean;
+}
+
+/** What a person changes of a task: only the fields that are there. */
+export interface TaskChange {
+    /** With the project's own name for it, where it has names. */
+    status?: { status: Status; customStatus: number | null };
+    priority?: string;
+    assignee?: Person;
+    /** Null takes the date away. */
+    due?: string | null;
 }
 
 /** Another task or a milestone that a task names. */
@@ -220,6 +233,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 name: text(row.name),
                 status: statusOf(row.category),
                 isDefault: row.isDefault === true && row.isArchived !== true,
+                isOff: row.isArchived === true,
             }));
     }
 
@@ -312,6 +326,29 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
     return {
         projects,
         comments,
+        me: userId,
+
+        /** Who a task can be given to, and who can be named on it. */
+        people: (projectId: number) => projectPeople(api, projectId),
+
+        /** Safe to repeat. A milestone is changed the same way, by its task. */
+        async change(id: string, { status, priority, assignee, due }: TaskChange) {
+            await api.put("/api/v2/task/", {
+                task_id: Number(id),
+                ...(status && {
+                    status: status.status,
+                    ...(status.customStatus !== null && { custom_status: status.customStatus }),
+                }),
+                ...(priority !== undefined && { priority }),
+                ...(assignee && { assignee: assignee.userId }),
+                ...(due !== undefined && { due_date: due }),
+            });
+        },
+
+        /** Not safe to repeat: every call is one more comment. */
+        async comment(id: string, body: unknown[]) {
+            await api.post("/api/v2/task/comment/", { task_id: Number(id), comment_body: body });
+        },
 
         /** The person's own unfinished tasks, of all their projects. */
         async mine(): Promise<TaskRow[]> {
