@@ -1,6 +1,9 @@
 import { useCallback, useRef } from "react";
 import type { HostInstance, LayoutChangeEvent } from "react-native";
 
+/** DIAGNOSIS */
+export const source = { how: "" };
+
 export type Size = { width: number; height: number };
 
 /**
@@ -18,10 +21,13 @@ export function useSize(onSize: ((size: Size) => void) | undefined) {
     const ref = useCallback((view: Pick<HostInstance, "measure"> | null) => {
         view?.measure((_x, _y, width, height) => {
             // Nothing yet: its place comes later, with an event.
+            source.how = "read";
             if (width || height) first.current?.({ width, height });
         });
     }, []);
-    const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+        source.how = "event";
         onSize?.({ width: layout.width, height: layout.height });
+    };
     return { ref, onLayout };
 }
