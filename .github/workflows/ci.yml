@@ -172,7 +172,7 @@ jobs:
               timeout-minutes: 5
               run: scripts/test-transfer.sh
             - name: Try opening a notification
-              if: always()
+              if: always() && matrix.part == 3
               timeout-minutes: 5
               run: scripts/test-push-seal.sh
             - name: Keep the screenshots for a week
