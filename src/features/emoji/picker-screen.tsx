@@ -232,7 +232,6 @@ export function PickerScreen() {
                 scrollEventThrottle={32}
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="on-drag"
-                automaticallyAdjustKeyboardInsets
                 contentContainerStyle={{
                     paddingHorizontal: SIDE,
                     paddingBottom: insets.bottom + spacing.md,

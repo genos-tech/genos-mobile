@@ -58,7 +58,6 @@ export function GifScreen() {
                 contentContainerStyle={{ gap: GAP, paddingHorizontal: spacing.md, flexGrow: 1 }}
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="on-drag"
-                automaticallyAdjustKeyboardInsets
                 onEndReached={more}
                 onEndReachedThreshold={0.6}
                 renderItem={({ item }) => (
