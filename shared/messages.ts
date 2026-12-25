@@ -64,6 +64,8 @@ export type SendProblem =
     | { kind: "too-large"; limitMb: number | null }
     /** It is no longer on the device. */
     | { kind: "missing" }
+    /** A cropped photo the server cannot process. */
+    | { kind: "cropped" }
     | { kind: "refused" };
 
 /** A message written on this device that the server has not confirmed yet. */
