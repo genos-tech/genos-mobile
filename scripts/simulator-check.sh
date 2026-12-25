@@ -396,8 +396,8 @@ check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 check thread-light light thread "${thread[@]}"
-# Writing a reply in a group chat: the box that sends it to the chat as well.
-reply=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/thread/test-chat-4-2)
+# Writing a reply outside a project: the box that sends it to the chat as well.
+reply=(-genosTestSession 1 -genosTestPath /chat/test-chat-1/thread/test-chat-1-last)
 check thread-write-light light write "${reply[@]}" -genosTestPress write
 check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTestPress write
 check thread-dark dark thread "${thread[@]}"

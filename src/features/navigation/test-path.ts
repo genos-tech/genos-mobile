@@ -31,6 +31,8 @@ const SCREENS = [
     // At one message, as from the search.
     "/chat/test-chat-2?messageId=test-chat-2-2",
     "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1",
+    // A thread outside a project, where a reply can also go to the chat.
+    "/chat/test-chat-1/thread/test-chat-1-last",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
 ] as const;
