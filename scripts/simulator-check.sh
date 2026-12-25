@@ -331,12 +331,14 @@ check emoji-light light emoji "${emoji[@]}"
 check emoji-dark dark emoji "${emoji[@]}"
 check emoji-japanese light emoji "${emoji[@]}" "${japanese[@]}"
 largest emoji-large-text light emoji "${emoji[@]}"
+check emoji-query-light light emoji "${emoji[@]}" -genosTestQuery party
 
 gif=("${chat[@]}" -genosTestPress gif)
 check gif-light light gif "${gif[@]}"
 check gif-dark dark gif "${gif[@]}"
 check gif-japanese light gif "${gif[@]}" "${japanese[@]}"
 largest gif-large-text light gif "${gif[@]}"
+check gif-query-light light gif "${gif[@]}" -genosTestQuery demo
 check gif-chosen-light light chat "${chat[@]}" -genosTestPress gif-chosen
 check gif-chosen-dark dark chat "${chat[@]}" -genosTestPress gif-chosen
 
