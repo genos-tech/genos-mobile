@@ -97,8 +97,9 @@ export function useChoices(naming: Naming | null, here: Person[]): Choice[] {
             .get()
             .chats.filter((chat) => chat.kind === ChatKind.group)
             .map((chat) => ({ id: chat.id, name: chatName(chat, data.userId, t.chats.row) }));
-        // While the next answer is on its way, the last one stays: it is matched by the server.
-        const tasks = query ? found.rows : NO_TASKS;
+        // While the next letter's answer is on its way the last one stays; an answer to other
+        // words, from an earlier "#", does not.
+        const tasks = found.query && query.startsWith(found.query) ? found.rows : NO_TASKS;
         return hashChoices(query, { tasks, notes, chats, projects });
     }, [sign, query, here, team, groups, notes, projects, found, data, t]);
 }
