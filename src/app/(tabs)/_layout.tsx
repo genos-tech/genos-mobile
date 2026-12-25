@@ -1,5 +1,6 @@
 import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
+import { useState } from "react";
 
 import { useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxCount } from "@/features/inbox/use-inbox";
@@ -27,7 +28,11 @@ export default function TabsLayout() {
     };
     // The bottom of a chat or a task belongs to the field to write in, that of a page of the web
     // app to the page.
-    const writing = useSegments().some((segment) => WITHOUT_BAR.has(segment));
+    const segments: string[] = useSegments();
+    const asks = segments.some((segment) => WITHOUT_BAR.has(segment));
+    const [writing, setWriting] = useState(asks);
+    // A sheet over a chat is not a page of a tab: under it the bar stays as it was.
+    if (segments[0] === "(tabs)" && asks !== writing) setWriting(asks);
     return (
         <NativeTabs
             tintColor={colors.selectedTab}

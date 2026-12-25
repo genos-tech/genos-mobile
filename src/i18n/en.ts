@@ -231,6 +231,7 @@ export const en = {
                 assignedYou: "{place} was assigned to you",
                 closed: "{name} closed {place}",
                 news: "Something new",
+                via: "via {app}",
             },
             reminder: {
                 message: "Reminder for this message",
@@ -445,7 +446,7 @@ export const en = {
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",
-        current: "Reminder: {time}. Pick another time to change it.",
+        current: "Reminder: {time}. Pick another time.",
         minutes: "In 20 minutes",
         hour: "In 1 hour",
         hours: "In 3 hours",

@@ -15,7 +15,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                part: [taps, pictures]
+                part: [all]
         env:
             PART: ${{ matrix.part }}
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
