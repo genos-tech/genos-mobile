@@ -208,7 +208,7 @@ test("a change waits: all of it is shown, and one tap allows it", async () => {
     expect(screen.getByLabelText("Project: Kiosk launch")).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Due date: Fri.*2099$/)).toBeOnTheScreen();
     expect(screen.getByText(/Danish/)).toBeOnTheScreen();
-    expect(screen.getByText(/This can’t be undone\.$/)).toBeOnTheScreen();
+    expect(screen.getByText(/After that, it can’t be undone\.$/)).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Open on the web" })).toBeNull();
     expect(button("Don’t create")).toBeEnabled();
     await fireEvent.press(button("Create task"));

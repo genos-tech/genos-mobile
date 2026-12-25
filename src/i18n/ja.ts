@@ -598,7 +598,7 @@ export const ja: Messages = {
     ask: {
         open: "Genosに質問",
         title: "仕事のことを質問",
-        body: "あなたが開けるチャット、タスク、ノートを読んで答えます。",
+        body: "開けるチャット、タスク、ノートから答えます。",
         note: "回答にはチームのAIクレジットを使います。間違うこともあるため、参照元を確認してください。",
         ideas: {
             today: "今日やるべきことは？",
@@ -693,7 +693,7 @@ export const ja: Messages = {
                 note: "作成しない",
             },
             safe: "許可するまで何も変更されません。",
-            final: "この操作は取り消せません。",
+            final: "許可するまで何も変更されません。許可すると取り消せません。",
             before: "現在：{value}",
             removed: "削除",
             fields: {
@@ -731,7 +731,7 @@ export const ja: Messages = {
             leads: "リンク先：{address}",
         },
         problem: {
-            kept: "質問は入力欄に残っています。",
+            kept: "{why}質問は入力欄に残っています。",
             limit: {
                 title: "Genosは今、回答できません",
                 body: "チームのプランの上限に達しました。チャット、タスク、ノート、検索は引き続き使えます。",

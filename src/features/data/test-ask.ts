@@ -25,6 +25,8 @@ type Words =
     | "change";
 interface Texts extends Record<Words, string> {
     /** The question, how many days ago, and how many questions followed. */
+    /** The question before any other change. */
+    changeOther: string;
     earlier: [string, number, number][];
     /** A new task, as the server names its parts. */
     task: Record<string, unknown>;
@@ -42,6 +44,7 @@ const TEXTS: Record<"en" | "ja", Texts> = {
         chat: "Kiosk launch",
         note: "Plan for the demo day",
         change: "Make a task for the Danish ticket screen, for me, due Friday",
+        changeOther: "Bring the tasks for the demo up to date",
         earlier: [
             ["What is still open before the demo on Thursday?", 0, 2],
             ["Summarize the notes of the visit to the museum", 0, 1],
@@ -74,6 +77,7 @@ const TEXTS: Record<"en" | "ja", Texts> = {
         chat: "キオスク公開準備",
         note: "デモ当日の計画",
         change: "デンマーク語のチケット画面のタスクを金曜期限で私に作って",
+        changeOther: "デモのタスクを最新の状態にして",
         earlier: [
             ["木曜日のデモまでに残っている作業は？", 0, 2],
             ["博物館訪問のノートを要約して", 0, 1],
@@ -177,7 +181,7 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
     }),
 };
 PLAYS.stopped = PLAYS.come!;
-/** Another change, with the same question before it. */
+/** Another change. Genos found the tasks before. */
 const instead =
     (tool_name: string, args: (t: Texts) => object, more = {}) =>
     (t: Texts) => {
@@ -185,6 +189,7 @@ const instead =
         return {
             says: [
                 ...says.slice(0, -1),
+                sources(t),
                 { ...says.at(-1), tool_name, arguments: args(t), ...more },
             ],
             then,
@@ -278,7 +283,9 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     });
     if (!play || play.startsWith("earlier")) return ask;
     if (live) follow(ask, play);
-    ask.write(play.startsWith("change") ? t.change : t.question);
+    ask.write(
+        play === "change" ? t.change : play.startsWith("change") ? t.changeOther : t.question
+    );
     if (play === "typed") return ask;
     ask.send();
     // Once the half answer is there.

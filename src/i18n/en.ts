@@ -568,7 +568,7 @@ export const en = {
     ask: {
         open: "Ask Genos",
         title: "Ask about your work",
-        body: "Genos reads the chats, tasks and notes you can open.",
+        body: "From the chats, tasks and notes you can open.",
         /** Under the suggestions, before the first question. */
         note: "Answers use your team’s AI credits. They can be wrong: open the sources.",
         /** They are put into the field, so the person can change them before they are sent. */
@@ -669,7 +669,7 @@ export const en = {
                 note: "Don’t create",
             },
             safe: "Nothing is changed before you say so.",
-            final: "This can’t be undone.",
+            final: "Nothing is changed before you say so. After that, it can’t be undone.",
             before: "Now: {value}",
             removed: "Removed",
             fields: {
@@ -708,7 +708,8 @@ export const en = {
             leads: "Link to {address}",
         },
         problem: {
-            kept: "Your question is still in the field.",
+            /** Why the question was not taken, and that it is not lost. */
+            kept: "{why} Your question is still in the field.",
             limit: {
                 title: "Genos can’t answer right now",
                 body: "A limit of your team’s plan was reached. Chats, tasks, notes and search still work.",

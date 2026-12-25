@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
 import { MessageBody } from "@/features/chat/message-body";
 import { openTarget } from "@/features/links/open-target";
+import { STATUS, StatusIcon } from "@/features/tasks/status";
 import { type Messages, useMessages } from "@/i18n";
 import { type Times, useTimes } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
@@ -23,6 +24,8 @@ import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 
 import { Card } from "./card";
+
+const isStatus = (value: string): value is keyof typeof STATUS => Object.hasOwn(STATUS, value);
 
 const titleOf = ({ kind, subject }: Change, t: Messages["ask"]) =>
     format(t.change.ask[kind], { name: subject });
@@ -145,9 +148,7 @@ function Allow({
                     style={{ flexGrow: 1, backgroundColor: colors.fill2 }}
                 />
             </View>
-            <ThemedText variant="footnote">
-                {final ? `${t.change.safe} ${t.change.final}` : t.change.safe}
-            </ThemedText>
+            <ThemedText variant="footnote">{final ? t.change.final : t.change.safe}</ThemedText>
         </View>
     );
 }
@@ -191,9 +192,14 @@ function Row({ row }: { row: ChangeRow }) {
                 {label}
             </ThemedText>
             <View style={large ? null : { flex: 1 }}>
-                <ThemedText variant="secondary" style={{ color: colors.text }}>
-                    {now}
-                </ThemedText>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    {field === "status" && isStatus(value) ? (
+                        <StatusIcon status={value} size={17} />
+                    ) : null}
+                    <ThemedText variant="secondary" style={{ color: colors.text, flexShrink: 1 }}>
+                        {now}
+                    </ThemedText>
+                </View>
                 {was ? <ThemedText variant="footnote">{was}</ThemedText> : null}
             </View>
         </View>
