@@ -14,16 +14,23 @@ const SCREENS = [
     "/ask",
     "/capture",
     "/chat/test-chat-2",
+    "/flagged",
     "/inbox",
     "/new-chat",
     "/notes",
     "/notes/mine?folder=2",
     "/notes/team",
     "/project/1",
+    // Without a reminder, and with one that is set.
+    "/remind?messageId=test-chat-2-0",
+    "/remind?messageId=test-chat-2-2",
     "/task/test-task-214",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
+    // At one message, as from the search.
+    "/chat/test-chat-2?messageId=test-chat-2-2",
+    "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
 ] as const;

@@ -22,12 +22,16 @@ import { createStore, migrate } from "@/features/offline/store";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
-import type { Api } from "@shared/api";
+import { type Api, ApiError } from "@shared/api";
+import type { RefWords } from "@shared/body";
+import { createCapture } from "@shared/capture";
+import { createFlags } from "@shared/flags";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
 import { createOutgoing } from "@shared/outgoing";
 import { createRoom } from "@shared/room";
+import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
@@ -41,6 +45,7 @@ jest.mock("expo-router", () => ({
             mockHeader = props.options ?? {};
             return null;
         },
+        SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar,
     },
     useIsFocused: () => mockFocused,
     useRouter: () => mockRouter,
@@ -128,14 +133,21 @@ const settle = () => act(async () => void (await new Promise((done) => setTimeou
 
 async function setup(
     history: Message[],
-    { down = false, unread = 0, replies = [] as Message[], older = [] as Message[] } = {}
+    {
+        down = false,
+        unread = 0,
+        replies = [] as Message[],
+        older = [] as Message[],
+        lost = false,
+    } = {}
 ) {
     const db = nodeDatabase();
     await migrate(db);
     const store = createStore(db);
-    const link: { up: boolean; answer: unknown; olderDown?: boolean } = {
+    const link: { up: boolean; answer: unknown; olderDown?: boolean; lost?: boolean } = {
         up: true,
         answer: null,
+        lost,
     };
     const api = {
         get: async (path: string) => {
@@ -143,6 +155,12 @@ async function setup(
             if (path.endsWith("/older/")) {
                 if (link.olderDown) throw new Error("down");
                 return { messages: older, hasMore: false };
+            }
+            if (path.startsWith("/api/v3/messages/")) {
+                if (link.lost) throw new Error("down");
+                const one = [...history, ...replies].find((m) => path.endsWith(`/${m.id}/`));
+                if (!one) throw new ApiError("not-found", 404, true);
+                return one;
             }
             const messages = path.endsWith("/messages/") ? history : replies;
             return { server_time: new Date(START).toISOString(), data: { messages } };
@@ -192,9 +210,10 @@ async function setup(
     await chats.open();
     running.push(sync, chats);
     const reads = { seen: jest.fn((_: Message) => true) };
-    const room = (channelId: string) =>
+    const room = (channelId: string, at?: string) =>
         createRoom({
             channelId,
+            at,
             store,
             api,
             catchUp: sync.catchUp,
@@ -203,23 +222,41 @@ async function setup(
         });
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp });
+    const search = (refs: RefWords, channelId?: string) =>
+        createSearch({ store, api, teamId: "t", channelId, refs });
     const did = jest.fn(async (_name: string, _payload: unknown): Promise<unknown> => {
         return link.up ? { ok: true } : null;
     });
     const me = { userId: "me", userName: "Mika Lund" };
     const actions = createActions({ store, send: did, me, refresh: async () => true });
+    const flags = createFlags({
+        store,
+        api: null,
+        send: did,
+        connected: () => link.up,
+        chats,
+    });
+    const capture = createCapture({
+        store,
+        server: null,
+        me: { userId: "me", name: "Mika Lund" },
+        newId: () => "capture",
+        today: () => "2026-12-24",
+    });
+    running.push(flags, capture);
     const people = async () => [
         { userId: "ben", name: "Ben Okafor" },
         { userId: "misaki", name: "佐藤 美咲" },
     ];
     const rooms = new Set();
     const data = {
-        ...{ store, sync, chats, room, thread, rooms, reads, actions, people, outgoing },
+        ...{ store, sync, chats, room, thread, search, rooms, reads, actions, people, outgoing },
+        ...{ flags, capture },
         userId: "me",
     };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
-    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing };
+    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing, flags, capture };
 }
 
 const show = async () => {
@@ -544,11 +581,84 @@ test("the menu of a message has what this person can do with it", async () => {
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
-    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy"]);
-    expect(await offered("Text 2")).toEqual(["Reply in thread", "Copy", "Edit", "Delete"]);
+    const later = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
+    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", ...later]);
+    expect(await offered("Text 2")).toEqual([
+        ...["Reply in thread", "Copy", "Edit"],
+        ...later,
+        "Delete",
+    ]);
     // Others have answered it.
-    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit"]);
-    expect(await offered("Print signs")).toEqual(["Copy"]);
+    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit", ...later]);
+    // It is a task already.
+    expect(await offered("Print signs")).toEqual(["Copy", ...later.slice(0, 3)]);
+});
+
+test("a flag shows on the message at once, and is taken off or marked done there", async () => {
+    const { did } = await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    expect(did).toHaveBeenLastCalledWith("flag.add", { message_id: "m00001" });
+    expect(screen.getByTestId("mark-flagged")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Text 1\. Flagged$/)).toBeOnTheScreen();
+    await openMenu("Text 1");
+    expect(choice("Flag for later")).toBeNull();
+    await pick("Remove flag");
+    expect(did).toHaveBeenLastCalledWith("flag.remove", { message_id: "m00001" });
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    await openMenu("Text 1");
+    await pick("Mark done");
+    expect(did).toHaveBeenLastCalledWith("flag.complete", { message_id: "m00001" });
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+});
+
+test("a flag offline: the person is told, and nothing changes", async () => {
+    const { did, link } = await setup([message(1)]);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show();
+    link.up = false;
+    await openMenu("Text 1");
+    await pick("Flag for later");
+    expect(alert).toHaveBeenCalledWith("No connection", expect.any(String));
+    expect(did).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("mark-flagged")).toBeNull();
+});
+
+test("a reminder that is set shows on the message and in its menu", async () => {
+    const { flags, store } = await setup([message(1)]);
+    const at = new Date(Date.now() + 86_400_000).setHours(9, 0, 0, 0);
+    const flag = { id: "f1", messageId: "m00001", tsCreated: new Date().toISOString() };
+    const reminder = { messageId: "m00001", remindAt: new Date(at).toISOString() };
+    await store.setMark("flags.open", JSON.stringify([flag]));
+    await store.setMark("flags.reminders", JSON.stringify([reminder]));
+    await flags.open();
+    await show();
+    expect(screen.getByLabelText(/Flagged\. Reminder: Tomorrow \d+:00/)).toBeOnTheScreen();
+    await openMenu("Text 1");
+    await pick(screen.getByRole("menuitem", { name: /^Reminder: / }).props.accessibilityLabel);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/remind?messageId=m00001");
+});
+
+test("a message opens in quick capture with its words and the way back to it", async () => {
+    const { capture } = await setup([message(1), message(2, { body: [], bodyText: "" })]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Add to To-Do");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/capture");
+    expect(capture.get().draft).toMatchObject({
+        kind: "todo",
+        text: "Text 1",
+        source: {
+            from: "From DM",
+            href: "https://genosai.dev/workspace/chat/dm/c1/message/1",
+        },
+    });
+    await openMenu("Text 1");
+    await pick("Create task");
+    expect(capture.get().draft).toMatchObject({ kind: "task", text: "Text 1" });
 });
 
 test("a tap opens the thread, and a reply sent to the chat opens the one it is in", async () => {
@@ -1013,4 +1123,141 @@ test.each([
     if (!words) return expect(mockHeader.headerTitle).toBeUndefined();
     const bar = await render(mockHeader.headerTitle!());
     expect(bar.getByText(words)).toBeOnTheScreen();
+});
+
+describe("search and one message", () => {
+    const pause = (ms: number) =>
+        act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+    const many = Array.from({ length: 120 }, (_, i) => message(i));
+    const text = (n: number) => screen.queryByText(`Text ${n}`);
+
+    test("search in the chat: its messages, over the chat, and the field makes room", async () => {
+        await setup(many);
+        await show();
+        const search = screen.getByLabelText("Search this chat");
+        await fireEvent(search, "focus");
+        expect(screen.queryByLabelText("Message")).toBeNull();
+        await fireEvent.changeText(search, "text 7");
+        await pause(550);
+        const rows = screen.getAllByRole("button", { name: /^Ben Okafor\. Text \d+\./ });
+        // 7, 70 to 79, and the others with a 7; the newest first.
+        expect(rows[0]!.props.accessibilityLabel).toMatch(/Text 117/);
+        await fireEvent.press(rows[0]!);
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1?messageId=m00117");
+        await fireEvent.changeText(search, "");
+        await fireEvent(search, "blur");
+        expect(screen.getByLabelText("Message")).toBeOnTheScreen();
+        expect(text(119)).toBeOnTheScreen();
+    });
+
+    test("a new name of the chat reaches the bar while it is searched, and the search stays", async () => {
+        const { store, chats } = await setup(many);
+        await show();
+        const search = screen.getByLabelText("Search this chat");
+        await fireEvent(search, "focus");
+        await fireEvent.changeText(search, "text 117");
+        await pause(550);
+        const [chat] = await store.chats();
+        const group = { kind: 3, title: "New name", memberCount: 1 };
+        await act(async () => chats.onEvent("channel.updated", { ...chat, ...group }));
+        expect(mockHeader).toMatchObject({ title: "New name" });
+        expect(screen.getAllByRole("button", { name: /Text 117/ })).toHaveLength(1);
+    });
+
+    test("a changed text is still there after a search", async () => {
+        await setup([message(1, own)]);
+        await show();
+        await openMenu("Text 1");
+        await pick("Edit");
+        await fireEvent.changeText(screen.getByLabelText("Edit message"), "Text one");
+        const search = screen.getByLabelText("Search this chat");
+        await fireEvent(search, "focus");
+        await fireEvent.changeText(search, "text");
+        expect(screen.queryByLabelText("Edit message")).toBeNull();
+        await fireEvent.changeText(search, "");
+        await fireEvent(search, "blur");
+        expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
+    });
+
+    test("opened at a message: it is marked and said, and one button leads to the end", async () => {
+        await setup(many);
+        const ready = jest.fn();
+        await render(<ChatScreen id="c1" messageId="m00050" onReady={ready} />);
+        await pause(1_300);
+        expect(ready).toHaveBeenCalled();
+        expect(text(50)).toBeOnTheScreen();
+        expect(text(119)).toBeNull();
+        expect(screen.getAllByTestId("found")).toHaveLength(1);
+        expect(screen.getByLabelText(/^Found message\. Ben Okafor/)).toHaveTextContent(/Text 50/);
+        await fireEvent.press(screen.getByRole("button", { name: "Newest messages" }));
+        await settle();
+        expect(text(119)).toBeOnTheScreen();
+        expect(screen.queryByTestId("found")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Newest messages" })).toBeNull();
+    });
+
+    test("what was read long ago does not become the last thing that was read", async () => {
+        const { reads, store, chats } = await setup(many);
+        let see: (m: Message) => void = () => {};
+        function Probe() {
+            see = useRead("c1", undefined, true);
+            return null;
+        }
+        AppState.currentState = "active";
+        await render(<Probe />);
+        await act(async () => see(message(50)));
+        expect(reads.seen).not.toHaveBeenCalled();
+        await store.putChats([{ ...chat, unreadCount: 2, lastReadSeq: 100 }], []);
+        await act(() => chats.open());
+        await act(async () => see(message(99)));
+        expect(reads.seen).not.toHaveBeenCalled();
+        await act(async () => see(message(101)));
+        expect(reads.seen).toHaveBeenCalledTimes(1);
+    });
+
+    test("a message written there goes to the end of the chat, and the chat with it", async () => {
+        await setup(many);
+        await render(<ChatScreen id="c1" messageId="m00050" />);
+        await settle();
+        await type("On my way");
+        await settle();
+        expect(screen.getByText("On my way")).toBeOnTheScreen();
+        expect(text(119)).toBeOnTheScreen();
+    });
+
+    test("a message that is gone: the chat as always, with one line about it", async () => {
+        await setup(many);
+        await render(<ChatScreen id="c1" messageId="m09999" />);
+        await settle();
+        expect(screen.getByText("This message isn’t available any more.")).toBeOnTheScreen();
+        expect(text(119)).toBeOnTheScreen();
+    });
+
+    test("a message that cannot be fetched can be tried again, or left", async () => {
+        await setup(many, { lost: true });
+        await render(<ChatScreen id="c1" messageId="m09999" />);
+        await settle();
+        expect(screen.getByText("Couldn’t load this message")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+        await settle();
+        await fireEvent.press(screen.getByRole("button", { name: "Newest messages" }));
+        await settle();
+        expect(text(119)).toBeOnTheScreen();
+    });
+
+    test("a thread opened at a reply marks it, and says when it is gone", async () => {
+        const replies = [1, 2, 3].map((n) =>
+            message(500 + n, { isThreadReply: true, threadRootId: "m00005" })
+        );
+        await setup([message(5, { replyCount: 3 })], { replies });
+        const view = await render(<ThreadScreen chatId="c1" rootId="m00005" messageId="m00502" />);
+        await pause(1_300);
+        expect(screen.getByLabelText(/^Found message/)).toHaveTextContent(/Text 502/);
+        await view.rerender(
+            <ThreadScreen key="b" chatId="c1" rootId="m00005" messageId="m00599" />
+        );
+        await pause(300);
+        expect(screen.queryByTestId("found")).toBeNull();
+        expect(screen.getByText("This message isn’t available any more.")).toBeOnTheScreen();
+    });
 });

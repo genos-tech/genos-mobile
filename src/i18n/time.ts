@@ -46,6 +46,8 @@ export interface Times {
     day(at: number, now: number): string;
     /** A day to come: "Today", "Tomorrow", "Fri", and the date when it is a week away or more. */
     coming(at: number, now: number): string;
+    /** A moment to come, with its day: "Tomorrow 9:00". */
+    ahead(at: number, now: number): string;
 }
 
 export function createTimes(
@@ -84,6 +86,9 @@ export function createTimes(
             const weekday = locale.startsWith("ja") ? "long" : "short";
             if (days > 1 && days < 7) return written(at, { weekday });
             return written(at, { day: "numeric", month: "short" });
+        },
+        ahead(at, now) {
+            return `${this.coming(at, now)} ${clock(at)}`;
         },
         short(at, now) {
             const days = daysBetween(at, now);

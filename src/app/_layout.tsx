@@ -25,7 +25,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 // Held until the first screen is ready, so the app never shows a blank frame.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function RootLayout() {
+function Root() {
     const t = useMessages();
     const scheme = useColorScheme();
     const session = useSessionState();
@@ -69,65 +69,78 @@ export default function RootLayout() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
-                <PortalProvider>
-                    {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
-                    {!outdated && open ? <KeptViewKeeper /> : null}
-                    <Stack>
-                        <Stack.Protected guard={outdated}>
-                            <Stack.Screen name="update" options={{ headerShown: false }} />
-                        </Stack.Protected>
-                        <Stack.Protected guard={!outdated && open !== null}>
-                            {/* The title is what the back button of a screen over the tabs says. */}
-                            <Stack.Screen
-                                name="(tabs)"
-                                options={{ headerShown: false, title: t.back }}
-                            />
-                            <Stack.Screen
-                                name="ask"
-                                options={{
-                                    title: t.ask.open,
-                                    headerBackButtonDisplayMode: "minimal",
-                                }}
-                            />
-                            <Stack.Screen
-                                name="new-chat"
-                                options={{ presentation: "modal", title: t.newChat.title }}
-                            />
-                            <Stack.Screen
-                                name="capture"
-                                options={{
-                                    ...sheet,
-                                    title: t.capture.title,
-                                    headerShown: false,
-                                }}
-                            />
-                            <Stack.Screen
-                                name="account"
-                                options={{ ...sheet, title: t.account.open }}
-                            />
-                            <Stack.Screen
-                                name="settings"
-                                options={{ ...solidBar, presentation: "modal", title: "" }}
-                            />
-                        </Stack.Protected>
-                        <Stack.Protected guard={!outdated && account !== null && open === null}>
-                            <Stack.Screen name="welcome" options={{ headerShown: false }} />
-                        </Stack.Protected>
-                        <Stack.Protected guard={!outdated && account === null}>
-                            <Stack.Screen
-                                name="sign-in"
-                                options={{ headerShown: false, title: t.signIn.submit }}
-                            />
-                            <Stack.Screen
-                                name="two-step"
-                                options={{ ...solidBar, title: t.twoStep.title }}
-                            />
-                        </Stack.Protected>
-                    </Stack>
-                    {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
-                    {open ? <WebPartCheck /> : null}
-                </PortalProvider>
+                {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
+                {!outdated && open ? <KeptViewKeeper /> : null}
+                <Stack>
+                    <Stack.Protected guard={outdated}>
+                        <Stack.Screen name="update" options={{ headerShown: false }} />
+                    </Stack.Protected>
+                    <Stack.Protected guard={!outdated && open !== null}>
+                        {/* The title is what the back button of a screen over the tabs says. */}
+                        <Stack.Screen
+                            name="(tabs)"
+                            options={{ headerShown: false, title: t.back }}
+                        />
+                        <Stack.Screen
+                            name="ask"
+                            options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
+                        />
+                        <Stack.Screen
+                            name="new-chat"
+                            options={{ presentation: "modal", title: t.newChat.title }}
+                        />
+                        <Stack.Screen
+                            name="capture"
+                            options={{
+                                ...sheet,
+                                title: t.capture.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="remind"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.remind.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="account"
+                            options={{ ...sheet, title: t.account.open }}
+                        />
+                        <Stack.Screen
+                            name="settings"
+                            options={{ ...solidBar, presentation: "modal", title: "" }}
+                        />
+                    </Stack.Protected>
+                    <Stack.Protected guard={!outdated && account !== null && open === null}>
+                        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+                    </Stack.Protected>
+                    <Stack.Protected guard={!outdated && account === null}>
+                        <Stack.Screen
+                            name="sign-in"
+                            options={{ headerShown: false, title: t.signIn.submit }}
+                        />
+                        <Stack.Screen
+                            name="two-step"
+                            options={{ ...solidBar, title: t.twoStep.title }}
+                        />
+                    </Stack.Protected>
+                </Stack>
+                {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
+                {open ? <WebPartCheck /> : null}
             </KeyboardProvider>
         </ThemeProvider>
+    );
+}
+
+/** Around everything: the screens hold the places that the kept web view is moved to. */
+export default function RootLayout() {
+    return (
+        <PortalProvider>
+            <Root />
+        </PortalProvider>
     );
 }

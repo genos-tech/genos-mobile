@@ -489,20 +489,22 @@ test("what the parts ask for at once, at the first connection and at the next on
         "/api/v3/activities/",
         "/api/v3/channels/",
         "/api/v3/channels/changed/",
+        "/api/v3/flags/",
         "/api/v3/pins/",
+        "/api/v3/reminders/",
     ];
     const paths = () => asked().map((path) => path.split("?")[0]);
     try {
         await openChats();
         const data = (await startData(account))!;
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
-        expect(paths().sort()).toEqual(lists);
+        await waitFor(() => expect(paths().sort()).toEqual(lists));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
         await act(async () => mockSockets[0]!.connect());
         await waitFor(() => expect(data.inbox.get().asOf).toBeGreaterThan(asOf));
         // Nothing for each chat, and no more than a phone sends to one server at once.
-        expect(paths().sort()).toEqual(lists);
+        await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
         mockFetch.mockImplementation(answer);
