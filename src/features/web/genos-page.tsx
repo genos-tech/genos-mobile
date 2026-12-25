@@ -5,18 +5,19 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, View } from "react-native";
+import { AccessibilityInfo } from "react-native";
 
+import { TakingShape } from "@/components/loading/taking-shape";
 import { useOpenFile } from "@/features/files/use-files";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { WebPart } from "@/platform/web-part";
-import { colors } from "@/theme";
+import { pageShape } from "@shared/loading-shape";
 import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
 
+import { KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
 
 /** How long the title says that the link was copied, as on a task. */
@@ -75,29 +76,16 @@ export function GenosPage({
     const shown = copied ? t.tasks.copied : held?.bar.title || title;
 
     if (!teamId) return null;
+    const path = page({ teamId, language });
     return (
         <>
             <Stack.Screen options={{ title: shown }} />
             {held ? <PageBar bar={held.bar} press={held.press} /> : null}
-            <WebPart
+            <KeptWebPart
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
-                source={{ kind: "page", path: page({ teamId, language }) }}
-                cover={
-                    <View
-                        style={{
-                            flex: 1,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            backgroundColor: colors.background,
-                        }}
-                    >
-                        <ActivityIndicator
-                            accessibilityLabel={t.loading}
-                            color={colors.textTertiary}
-                        />
-                    </View>
-                }
+                path={path}
+                cover={<TakingShape shape={pageShape(path)} />}
                 onOpenLink={(url) => {
                     const target = openable(url);
                     if (modal && target && "app" in target && router.canDismiss())

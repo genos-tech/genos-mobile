@@ -1,7 +1,9 @@
 import { View } from "react-native";
 
+import { Bone } from "@/components/loading/bone";
+import { BreathingMark } from "@/components/loading/breathing-mark";
 import { useMessages } from "@/i18n";
-import { colors, radius, spacing } from "@/theme";
+import { spacing } from "@/theme";
 
 const LINES = [
     [120, "92%", "64%"],
@@ -9,13 +11,6 @@ const LINES = [
     [140, "86%", "78%"],
     [96, "70%"],
 ] as const;
-
-const bar = (width: number | `${number}%`, height: number) => ({
-    width,
-    height,
-    borderRadius: radius.full,
-    backgroundColor: colors.fill,
-});
 
 /** Messages without words, at the bottom, where the newest will be. */
 export function ChatSkeleton() {
@@ -29,15 +24,16 @@ export function ChatSkeleton() {
         >
             {LINES.map(([name, ...lines]) => (
                 <View key={name} style={{ flexDirection: "row", gap: 10 }}>
-                    <View style={bar(36, 36)} />
+                    <Bone width={36} height={36} />
                     <View style={{ flex: 1, gap: 10, paddingTop: 4 }}>
-                        <View style={bar(name, 11)} />
+                        <Bone width={name} height={11} />
                         {lines.map((width) => (
-                            <View key={width} style={bar(width, 12)} />
+                            <Bone key={width} width={width} height={12} />
                         ))}
                     </View>
                 </View>
             ))}
+            <BreathingMark />
         </View>
     );
 }

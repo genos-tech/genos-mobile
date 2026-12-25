@@ -109,7 +109,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             <TaskSkeleton rows={3} />
         )
     ) : page.status === "loading" ? (
-        <TaskSkeleton />
+        <TaskSkeleton rows={5} screen />
     ) : !ready ? (
         <Failed onRetry={retry} />
     ) : part === "projects" ? (

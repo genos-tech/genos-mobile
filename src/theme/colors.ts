@@ -42,6 +42,15 @@ const light = {
 
 export type ColorName = keyof typeof light;
 
+/**
+ * The light that runs across an outline while a screen is on its way. It is part of a gradient,
+ * which takes no color that follows the system by itself.
+ */
+export const sweepLight = {
+    light: "rgba(124,58,237,0.16)",
+    dark: "rgba(167,139,250,0.22)",
+} as const;
+
 export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
     light,
     dark: {
