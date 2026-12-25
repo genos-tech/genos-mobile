@@ -1,10 +1,11 @@
+import { SymbolView } from "expo-symbols";
 import { Pressable, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { useMessages } from "@/i18n";
-import { colors, spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { ThreadSummary } from "@shared/messages";
 import type { ReactionGroup } from "@shared/reactions";
@@ -14,17 +15,24 @@ const CHIP = 30;
 const AROUND = { top: 7, bottom: 7, left: 3, right: 3 };
 const FACE = 22;
 
-/** One capsule for each emoji. A tap adds the person's own reaction or takes it back. */
+/**
+ * One capsule for each emoji. A tap adds the person's own reaction or takes it back. The last one
+ * opens the picker, as on the web: holding the message must not be the only way there.
+ */
 export function Reactions({
     groups,
     onPress,
     onLongPress,
+    onAdd,
 }: {
     groups: ReactionGroup[];
     onPress: (emoji: string) => void;
     /** Shows who gave it. */
     onLongPress: (emoji: string) => void;
+    /** Chooses one from all of them. */
+    onAdd: () => void;
 }) {
+    const t = useMessages();
     return (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
             {groups.map(({ emoji, count, mine }) => (
@@ -61,6 +69,28 @@ export function Reactions({
                     </ThemedText>
                 </Pressable>
             ))}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.reactions.add}
+                hitSlop={AROUND}
+                onPress={onAdd}
+                style={({ pressed }) => ({
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    minHeight: CHIP,
+                    minWidth: MIN_TOUCH,
+                    paddingHorizontal: 10,
+                    borderRadius: CHIP / 2,
+                    borderCurve: "continuous",
+                    backgroundColor: colors.fill,
+                    opacity: pressed ? 0.6 : 1,
+                })}
+            >
+                <SymbolView name="face.smiling" tintColor={colors.textSecondary} size={17} />
+                <SymbolView name="plus" tintColor={colors.textSecondary} size={10} />
+            </Pressable>
         </View>
     );
 }
