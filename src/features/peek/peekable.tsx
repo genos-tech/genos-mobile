@@ -11,6 +11,8 @@ import type { Peek } from "./peek";
 const NONE: RowAction[] = [];
 /** Of the window's height. */
 const HEIGHT = 0.55;
+/** The system keeps its preview this far from each side of the window. */
+const SIDE = 16;
 
 /**
  * The link hands its own press to what it is given. It ends here, so that a tap on the row does
@@ -41,15 +43,16 @@ export function Peekable({
     actions?: RowAction[];
     children: ReactNode;
 }) {
-    const { height } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     if (!peek && !actions.length) return <Hold fill={fill}>{children}</Hold>;
     return (
         <Link href={path as Href} asChild>
             <Link.Trigger>
                 <Hold fill={fill}>{children}</Hold>
             </Link.Trigger>
+            {/* Without a width the words are laid out wider than the box and cut at its edge. */}
             {peek ? (
-                <Link.Preview style={{ height: height * HEIGHT }}>
+                <Link.Preview style={{ width: width - SIDE * 2, height: height * HEIGHT }}>
                     <PeekContent peek={peek} />
                 </Link.Preview>
             ) : null}
