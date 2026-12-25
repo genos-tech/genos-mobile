@@ -11,6 +11,7 @@ out="$2"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 program="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 mkdir -p "$out"
+touch "$out/.started" # only reports of a crash from after this are this run's
 
 # The newest iOS runtime on the machine, on its current standard iPhone.
 runtime="$(xcrun simctl list runtimes ios available -j | python3 -c \
@@ -46,6 +47,21 @@ explain() {
     limited 100 xcrun simctl spawn "$device" log show --last 4m --style compact \
         --predicate "process == \"$program\"" >"$out/$name-log.txt" 2>&1 || true
     echo "--- process '${pid:-none}'; $name-threads.txt and $name-log.txt are with the screenshots"
+    [ -n "$pid" ] || ended "$name"
+}
+
+# ended <name>: an app that is gone wrote nothing about why. The system did: its lines about the
+# app are kept, and the report it writes of a crash.
+ended() {
+    local name="$1"
+    limited 100 xcrun simctl spawn "$device" log show --last 5m --style compact \
+        --predicate "process != \"$program\" AND eventMessage CONTAINS \"$bundle\"" \
+        >"$out/$name-system-log.txt" 2>&1 || true
+    echo "--- $name: what the system said of the app's end ($name-system-log.txt)"
+    grep -iE "exit|terminat|crash|jetsam|kill" "$out/$name-system-log.txt" | tail -20 || true
+    find "$HOME/Library/Logs/DiagnosticReports" -name "$program*" -newer "$out/.started" \
+        -exec cp {} "$out/" \; -exec echo "--- report of a crash, with the screenshots:" {} \; \
+        2>/dev/null || true
 }
 
 # start <name> [launch arguments...]: now and then a simulator does not know yet the app it has just
@@ -66,6 +82,17 @@ start() {
     done
     echo "$said" >&2
     return 1
+}
+
+# slow_start: the app's own lines about a process of the web part that the system took three
+# seconds or more to start (about one is usual), or nothing.
+slow_start() {
+    local pid
+    pid="$(pgrep -f "/$program.app/$program" | head -1 || true)"
+    [ -n "$pid" ] || return 0
+    limited 100 xcrun simctl spawn "$device" log show --last 5m --style compact \
+        --predicate "process == \"$program\" AND eventMessage CONTAINS \"seconds to launch\"" \
+        2>/dev/null | grep -E "\[$pid:.* took ([3-9]|[1-9][0-9]+)\.[0-9]+ seconds to launch" || true
 }
 
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
@@ -90,7 +117,8 @@ shoot() {
             wanted_part="ready"
             ;;
     esac
-    local deadline=$((SECONDS + 120))
+    # A slow runner can take two minutes to start a process of the web part.
+    local deadline=$((SECONDS + 180))
     while [ "$SECONDS" -lt "$deadline" ]; do
         seen="$(preference genosOpenedScreen)"
         store="$(preference genosStore)"
@@ -112,6 +140,17 @@ shoot() {
         return 1
     fi
     if [ "$part" != "$wanted_part" ]; then
+        # A page still loading when the system's file viewer covers it never answers, however
+        # long it is waited for. So after a slow start, and only then, the screen is asked once more.
+        local slow=""
+        [ -n "${asked_again:-}" ] || slow="$(slow_start)"
+        if [ -n "$slow" ]; then
+            echo "NOTE $name: the system was slow to start the web part, asking once more."
+            echo "$slow"
+            local asked_again=1
+            shoot "$name" "$appearance" "$screen" "$@"
+            return
+        fi
         echo "FAIL $name: the web part did not answer." >&2
         return 1
     fi

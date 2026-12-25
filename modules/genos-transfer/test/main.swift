@@ -49,7 +49,8 @@ func download(
 }
 
 func upload(
-    _ path: String, _ name: String = "a.png", size: Int = 3_000_000, cancelAfter: Double? = nil
+    _ path: String, _ name: String = "a.png", size: Int = 3_000_000, cancelAfter: Double? = nil,
+    wait: Double = 15
 ) -> (Transfer.Answer, [Double], Bool) {
     let source = folder.appendingPathComponent(UUID().uuidString)
     if size > 0 { try? Data(repeating: 120, count: size).write(to: source) }
@@ -68,7 +69,7 @@ func upload(
         Thread.sleep(forTimeInterval: cancelAfter)
         transfer.cancel()
     }
-    if done.wait(timeout: .now() + 15) == .timedOut { check("\(path) ends", false) }
+    if done.wait(timeout: .now() + wait) == .timedOut { check("\(path) ends", false) }
     return (answer, progress, FileManager.default.fileExists(atPath: form.path))
 }
 
@@ -84,7 +85,9 @@ do {
     check("a refusal has its words", answer.status == 413 && !answer.body.isEmpty, answer)
 }
 do {
-    let (answer, _, left) = upload("/early", size: 80_000_000)
+    // Now and then Apple's system does not tell at once that the server hung up, and ends the
+    // upload only at the session's own limit: 60 seconds without a byte.
+    let (answer, _, left) = upload("/early", size: 80_000_000, wait: 90)
     var right = answer.status == 404 && answer.problem == nil
     #if canImport(Darwin)
     // Apple's systems may tell only that the connection was lost. The message then waits and is
