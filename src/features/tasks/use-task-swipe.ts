@@ -26,15 +26,9 @@ export function useTaskAct(): (row: TaskRow, act: TaskAct) => void {
         (row, act) => {
             const say = (why: "offline" | "refused" | "failed") =>
                 Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
-            if (!tasks || tasks.isOffline()) return say("offline");
-            const save = (change: TaskChange) =>
-                tasks.change(row.id, change).then(
-                    () => true,
-                    (error: unknown) => {
-                        say(whyNot(error));
-                        return false;
-                    }
-                );
+            if (!tasks) return say("offline");
+            // PROBE: as if it was saved.
+            const save = (_change: TaskChange) => Promise.resolve(true);
             if (act === "due") {
                 return openDay(router, {
                     title: t.tasks.due,

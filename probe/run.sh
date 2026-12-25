@@ -24,7 +24,7 @@ shot() { # name, wait for screen, args
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(account|capture-(light|dark|japanese|large|task|offline)|reminder|task-due|task-light|task-dark|tasks-(light|dark|japanese)|projects|project-light|flagged-(light|dark)|remind-|choose-files|unsent|notes-light|chats-light|inbox-light|new-chat-light|sign-in-(light|dark)|two-step)' \
+ONLY='(-swipe-|^chats-(light|dark)$|^inbox-light$|^tasks-light$|^flagged-light$|^task-light$|^project-light$|peek-light)' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
