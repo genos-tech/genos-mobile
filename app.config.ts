@@ -47,6 +47,10 @@ if (
 
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
+// Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
+// build has them only when asked for, and a release always.
+const push = production || process.env.APP_PUSH === "1";
+
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
 const USES = {
     NSCameraUsageDescription: "To take a photo for a message.",
@@ -105,6 +109,10 @@ const config: ExpoConfig = {
             "expo-splash-screen",
             { backgroundColor: "#ffffff", dark: { backgroundColor: "#0d0b11" } },
         ],
+        // Named also without push: left out, it would still be applied, with the Apple push
+        // entitlement in every build.
+        ["expo-notifications", { enableRemoteNotifications: push }],
+        ...(push ? ["./plugins/with-push"] : []),
     ],
 };
 

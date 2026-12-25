@@ -1,0 +1,36 @@
+import Foundation
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto  // swift-crypto, for the test on Linux
+#endif
+
+/// The words of a notification, as genos-api sealed them for this phone (`app_push_message.py`).
+struct PushWords: Decodable, Equatable {
+    let title: String
+    let subtitle: String
+    let body: String
+    let url: String
+    let category: String
+}
+
+/// Opens the sealed part of a notification. Apple carries it and cannot read it.
+enum PushSeal {
+    static let context = Data("genos.push.v1".utf8)
+
+    /// `genos` is the payload's own part: `{v: 1, sealed: base64(nonce, ciphertext, tag)}`.
+    /// Nil for anything else, a changed one and one sealed with another key included.
+    static func open(_ genos: Any?, key: Data) -> PushWords? {
+        guard key.count == 32,
+            let part = genos as? [String: Any],
+            (part["v"] as? NSNumber)?.intValue == 1,
+            let text = part["sealed"] as? String,
+            let sealed = Data(base64Encoded: text),
+            let box = try? AES.GCM.SealedBox(combined: sealed),
+            let plain = try? AES.GCM.open(
+                box, using: SymmetricKey(data: key), authenticating: context)
+        else { return nil }
+        return try? JSONDecoder().decode(PushWords.self, from: plain)
+    }
+}

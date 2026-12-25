@@ -1,0 +1,164 @@
+/**
+ * Notifications while somebody is signed in. It draws nothing: the permission question is the
+ * system's, and a notification is shown by iOS.
+ *
+ * The question is asked at the first chat the person opens, not at the start: by then it is clear
+ * what it would be about. Signing out forgets the phone, also with no network: the key is removed,
+ * and the server's registration ends with the session.
+ */
+import * as Crypto from "expo-crypto";
+import * as Notifications from "expo-notifications";
+import { router, usePathname } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Settings } from "react-native";
+
+import { useUnreadChats } from "@/features/chats/use-chats";
+import { useDataState } from "@/features/data/data";
+import { useInboxCount } from "@/features/inbox/use-inbox";
+import { openScreen } from "@/features/links/open-address";
+import { api, session } from "@/features/session/session";
+import { useLanguage } from "@/i18n";
+import { keyStore } from "@/platform/key-store";
+import { log } from "@/platform/log";
+import { phone, pushBuilt } from "@/platform/push";
+import type { OpenAccount } from "@shared/session";
+
+import { HEARTBEAT_MS, HEARTBEAT_PATH, isOnScreen, linkOf, register, surfaceOf } from "./push";
+
+// Sign-out, a new sign-in, and a clearing that was interrupted.
+session.addWiper(() => phone.forget());
+
+const failed = (event: string) => (error: unknown) =>
+    log.warn(event, { name: (error as Error).name });
+
+const DEVICE_ID = "genosDeviceId";
+
+/** A number of this installation: the registration and the heartbeats say the same one. */
+async function deviceId(): Promise<string> {
+    const kept = await keyStore.get(DEVICE_ID);
+    if (kept) return kept;
+    const made = Crypto.randomUUID();
+    await keyStore.set(DEVICE_ID, made);
+    return made;
+}
+
+function useInFront(): boolean {
+    // "inactive" is the app under a system alert or the control centre: still in front.
+    const [front, setFront] = useState(() => AppState.currentState !== "background");
+    useEffect(() => {
+        const subscription = AppState.addEventListener("change", (state) =>
+            setFront(state !== "background")
+        );
+        return () => subscription.remove();
+    }, []);
+    return front;
+}
+
+export function PushHost({ account }: { account: OpenAccount }) {
+    return pushBuilt ? <Push account={account} /> : null;
+}
+
+function Push({ account }: { account: OpenAccount }) {
+    const path = usePathname();
+    const front = useInFront();
+    const language = useLanguage();
+    const { userId, teamId } = account;
+
+    // A notification that arrives while the app is open.
+    const onScreen = useRef(path);
+    useEffect(() => {
+        onScreen.current = path;
+    }, [path]);
+    useEffect(() => {
+        Notifications.setNotificationHandler({
+            handleNotification: async (notification) => {
+                const show = !isOnScreen(notification.request.content.data, onScreen.current);
+                return {
+                    shouldShowBanner: show,
+                    shouldShowList: show,
+                    shouldPlaySound: show,
+                    shouldSetBadge: true,
+                };
+            },
+        });
+        return () => Notifications.setNotificationHandler(null);
+    }, []);
+
+    // A tap, also the one that started the app.
+    const response = Notifications.useLastNotificationResponse();
+    useEffect(() => {
+        if (!response) return;
+        // After this render: the router takes nothing before its first one is done.
+        const timer = setTimeout(() => {
+            const link = linkOf(response.notification.request.content.data);
+            // Taken once: not again at the next sign-in.
+            Notifications.clearLastNotificationResponse();
+            if (!link) return;
+            if (link.screen === "chat" && link.threadId) {
+                router.push(`/chat/${link.id}/thread/${link.threadId}`);
+            } else openScreen(link);
+        });
+        return () => clearTimeout(timer);
+    }, [response]);
+
+    // At each start and return: the phone's address can change, and so can the permission.
+    const inChat = path.startsWith("/chat/");
+    const asked = useRef(false);
+    useEffect(() => {
+        if (!front || !api) return;
+        // The pictures of the simulator check would have the question over them.
+        const picturing =
+            process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && Settings.get("genosTestPath");
+        const ask = inChat && !asked.current && !picturing;
+        if (ask) asked.current = true;
+        let current = true;
+        const client = api;
+        deviceId()
+            .then((id) =>
+                register({
+                    api: client,
+                    phone,
+                    teamId,
+                    deviceId: id,
+                    language,
+                    ask,
+                    still: () => current && session.state.status === "signed-in",
+                })
+            )
+            .catch(failed("push.register_failed"));
+        return () => {
+            current = false;
+        };
+    }, [front, inChat, userId, teamId, language]);
+
+    // What the person is looking at, while the app is in front.
+    const surface = surfaceOf(path);
+    useEffect(() => {
+        if (!front || !api) return;
+        const client = api;
+        const beat = () =>
+            void deviceId()
+                .then((id) => client.post(HEARTBEAT_PATH, { device_id: id, surface }))
+                .catch(failed("push.heartbeat_failed"));
+        beat();
+        const timer = setInterval(beat, HEARTBEAT_MS);
+        return () => clearInterval(timer);
+    }, [front, surface, userId]);
+    useEffect(() => {
+        if (front || !api || session.state.status !== "signed-in") return;
+        const client = api;
+        // Or the server would take the phone for looked at for another minute and a half.
+        deviceId()
+            .then((id) => client.delete(HEARTBEAT_PATH, undefined, { device_id: id }))
+            .catch(failed("push.heartbeat_failed"));
+    }, [front]);
+
+    // The icon says what the tabs say. While the app is closed, the notification brings the number.
+    const ready = useDataState().status === "ready";
+    const count = useUnreadChats() + useInboxCount();
+    useEffect(() => {
+        if (ready) phone.setBadge(count).catch(failed("push.badge_failed"));
+    }, [ready, count, front]);
+
+    return null;
+}

@@ -1,0 +1,91 @@
+/**
+ * What the app does about notifications: registers this phone, says what the person is looking
+ * at, and knows where a tapped notification leads.
+ */
+import type { Phone } from "@/platform/push";
+import { toRoute } from "@/features/links/to-route";
+import type { Api } from "@shared/api";
+import { type AppLink, parseLink } from "@shared/links";
+
+export const PUSH_PATH = "/api/v2/app/push/";
+export const HEARTBEAT_PATH = "/api/v2/user/presence/heartbeat/";
+/** The server forgets what a device looks at after 90 seconds without word. */
+export const HEARTBEAT_MS = 45_000;
+
+export type Registration = "registered" | "off" | "not-asked" | "refused";
+
+/**
+ * Tells the server how to reach this phone. `ask`: this is a moment to ask for the permission.
+ * Nobody is asked while the server sends no notifications.
+ */
+export async function register({
+    api,
+    phone,
+    teamId,
+    deviceId,
+    language,
+    ask,
+    still,
+}: {
+    api: Pick<Api, "get" | "post">;
+    phone: Phone;
+    teamId: string;
+    deviceId: string;
+    language: string;
+    ask: boolean;
+    /** False once the person signed out: then nothing more is done. */
+    still: () => boolean;
+}): Promise<Registration> {
+    let permission = await phone.permission();
+    if (permission === "denied") return "refused";
+    if (permission === "undetermined" && !ask) return "not-asked";
+    const answer = await api.get<{ enabled?: unknown } | null>(PUSH_PATH);
+    if (answer?.enabled !== true || !still()) return "off";
+    if (permission === "undetermined") permission = await phone.ask();
+    if (permission !== "granted" || !still()) return "refused";
+    const address = await phone.address();
+    const key = await phone.key();
+    if (!still()) return "off";
+    await api.post(PUSH_PATH, {
+        token: address.token,
+        environment: address.environment,
+        bundle_id: address.bundleId,
+        key,
+        device_id: deviceId,
+        language,
+        // Team ids of a test session are not ids.
+        ...(/^[0-9a-f-]{36}$/i.test(teamId) ? { team_id: teamId } : {}),
+    });
+    return "registered";
+}
+
+/** Where a notification's address leads, or null when it leads nowhere. */
+export function linkOf(data: unknown): AppLink | null {
+    const url = (data as { url?: unknown } | null | undefined)?.url;
+    return typeof url === "string" && url ? parseLink(url) : null;
+}
+
+/** The app's path of what a link shows, as `usePathname` says it. */
+function pathOf(link: AppLink): string {
+    if (link.screen === "chat" && link.threadId) return `/chat/${link.id}/thread/${link.threadId}`;
+    return toRoute(link).split("?")[0]!;
+}
+
+/** Whether the person is looking at what a notification is about: then it is not shown. */
+export function isOnScreen(data: unknown, path: string): boolean {
+    const link = linkOf(data);
+    return link !== null && "id" in link && pathOf(link) === path;
+}
+
+/**
+ * What is on the screen, as the server names it (`presence.py`): it then files no activity, and
+ * so pushes nothing, about a conversation that is being read. "" for every other screen.
+ */
+export function surfaceOf(path: string): string {
+    const thread = /^\/chat\/[^/]+\/thread\/([^/]+)$/.exec(path)?.[1];
+    if (thread) return `thread:${thread}`;
+    const chat = /^\/chat\/([^/]+)$/.exec(path)?.[1];
+    if (chat) return `channel:${chat}`;
+    const task = /^\/task\/(\d+)(\/|$)/.exec(path)?.[1];
+    return task ? `task:${task}` : "";
+}
