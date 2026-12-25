@@ -123,6 +123,7 @@ test("the page says what the project is and who is in it", async () => {
     expect(screen.getByLabelText("Code, KSK")).toBeOnTheScreen();
     expect(screen.getByLabelText("Working days, Mon, Wed, Fri")).toBeOnTheScreen();
     expect(screen.getByLabelText("Tags, Hardware")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Created, Mar \d, 2026$/)).toBeOnTheScreen();
 });
 
 test("without a network what was last read is shown, and says so", async () => {

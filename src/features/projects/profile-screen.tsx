@@ -13,9 +13,7 @@ import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { retryData, useDataState } from "@/features/data/data";
 import { useLanguage, useMessages } from "@/i18n";
-import { useTimes } from "@/i18n/time";
 import { log } from "@/platform/log";
-import { useToday } from "@/platform/use-today";
 import { colors, spacing, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import type { ProfileAnswer } from "@shared/project-profile";
@@ -66,8 +64,6 @@ function useProfile(id: number) {
 
 export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: () => void }) {
     const t = useMessages();
-    const times = useTimes();
-    const today = useToday();
     const language = useLanguage();
     const large = useLargeText();
     const { answer, failed, retry } = useProfile(id);
@@ -90,7 +86,10 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
               },
               profile.created && {
                   name: t.project.created,
-                  value: times.day(profile.created, today),
+                  // It may be years back, so with its year.
+                  value: new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+                      profile.created
+                  ),
               },
               profile.labels.length && {
                   name: t.project.tags,

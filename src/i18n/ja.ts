@@ -707,7 +707,7 @@ export const ja: Messages = {
         private: "プライベート",
         members: "メンバー",
         roles: { owner: "オーナー", editor: "編集者", viewer: "閲覧者" },
-        from: "{team} のメンバー",
+        from: "{team}のメンバー",
         details: "詳細",
         code: "コード",
         workingDays: "稼働日",
