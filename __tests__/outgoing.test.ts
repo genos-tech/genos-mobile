@@ -7,7 +7,13 @@ import { join } from "node:path";
 import { createStore, migrate } from "@/features/offline/store";
 import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
 import type { Message } from "@shared/messages";
-import { createOutgoing, type Picked, type Uploader, withFiles } from "@shared/outgoing";
+import {
+    createOutgoing,
+    type Picked,
+    type Uploader,
+    withFiles,
+    withFilesHere,
+} from "@shared/outgoing";
 import { createSync } from "@shared/sync";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -461,4 +467,45 @@ test("one that was opened stays for the other app when its message is sent", asy
     held[0]!();
     await next(0);
     expect(new File(lent!.uri).exists).toBe(true);
+});
+
+const GIF = "https://media3.giphy.com/media/abc/giphy.gif#size=480x270";
+const linkOf = () => ({
+    name: "Yes GIF",
+    url: GIF,
+    preview: "https://media3.giphy.com/media/abc/200w.gif",
+    width: 480,
+    height: 270,
+});
+
+test("a GIF goes as the web's picture block, with nothing uploaded, also after a restart", async () => {
+    const first = await setup();
+    await first.outgoing.link("c1", linkOf());
+    const again = await setup(first.db);
+    expect(again.outgoing.chosen("c1")).toHaveLength(1);
+    await again.write("Yes!");
+    expect(again.log).toEqual(["send Yes!"]);
+    expect(again.sent[0]!.body).toEqual([
+        { type: "image", props: { url: GIF, name: "Yes GIF" }, children: [] },
+    ]);
+});
+
+test("a GIF that waits is shown from its address, also between files that are still here", async () => {
+    const { outgoing } = await setup();
+    await outgoing.add("c1", [picked("one.png")]);
+    await outgoing.link("c1", linkOf());
+    const [file, gif] = outgoing.chosen("c1");
+    expect(withFilesHere([], [file!, gif!])).toEqual([
+        { type: "image", props: { url: `outgoing:${file!.id}`, name: "one.png" }, children: [] },
+        { type: "image", props: { url: GIF, name: "Yes GIF" }, children: [] },
+    ]);
+    await outgoing.remove("c1", gif!.id);
+    expect(outgoing.chosen("c1")).toEqual([file]);
+});
+
+test("a GIF counts towards the ten of one message", async () => {
+    const { outgoing } = await setup();
+    for (let n = 0; n < 10; n += 1) expect(await outgoing.link("c1", linkOf())).toBe(true);
+    expect(await outgoing.link("c1", linkOf())).toBe(false);
+    expect(outgoing.chosen("c1")).toHaveLength(10);
 });

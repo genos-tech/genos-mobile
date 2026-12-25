@@ -2,6 +2,7 @@ import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Image, Pressable, ScrollView, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
+import { GifPreview } from "@/features/gif/preview";
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { shownName } from "@shared/file-kind";
@@ -53,10 +54,18 @@ function Tile({
 }) {
     const t = useMessages();
     const name = shownName(file.name);
-    const uri = file.picture ? uriOf(file.id) : null;
+    const uri = file.picture && !file.linked ? uriOf(file.id) : null;
     return (
         <View>
-            {uri ? (
+            {file.linked ? (
+                <View
+                    accessible
+                    accessibilityLabel={`${t.chats.row.media.gif} ${name}`}
+                    style={[tile, { width: TILE, height: TILE, overflow: "hidden" }]}
+                >
+                    <GifPreview url={file.linked.preview} title={name} />
+                </View>
+            ) : uri ? (
                 <Image
                     accessible
                     accessibilityLabel={`${t.chats.row.media.image} ${name}`}
