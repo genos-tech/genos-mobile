@@ -6,7 +6,7 @@ import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { api, session } from "@/features/session/session";
+import { api as anyones, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
@@ -15,6 +15,7 @@ import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
+import { apiUntil } from "@shared/api";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
@@ -140,6 +141,11 @@ async function start(account: OpenAccount): Promise<Running> {
         if (kind === "confirmed" || kind === "unsent") void outgoing.tidy();
     });
     const { userId, teamId } = account;
+    let ended = false;
+    const api = anyones && apiUntil(anyones, () => ended);
+    const end = () => {
+        ended = true;
+    };
     const rooms = new Set<Room | Thread>();
     const stopFiles = [() => files.stop(), () => outgoing.stop()];
     const unreadIn = (chats: Chats, channelId: string) => {
@@ -265,6 +271,7 @@ async function start(account: OpenAccount): Promise<Running> {
             userId,
             stop: () =>
                 stopAll([
+                    end,
                     () => presence.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
@@ -370,6 +377,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const stop = () =>
         stopAll([
+            end,
             () => sync.stop(),
             () => chats.stop(),
             () => presence.stop(),

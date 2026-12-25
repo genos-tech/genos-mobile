@@ -119,6 +119,14 @@ async function upsert(tx: Tx, message: Message) {
     );
 }
 
+/** The mark of a thread the server gave in full. It goes when its chat is fetched anew. */
+const fullThread = (channelId: string, rootId: string) => `thread.full.${channelId}.${rootId}`;
+
+async function dropFullThreads(tx: Tx, channelId: string) {
+    const start = fullThread(channelId, "");
+    await tx.run("DELETE FROM mark WHERE substr(key, 1, ?) = ?", [start.length, start]);
+}
+
 /** Whether there was such a message. */
 async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>) {
     const [row] = await tx.all<{ json: string }>("SELECT json FROM message WHERE id = ?", [id]);
@@ -248,6 +256,7 @@ export function createStore(
                     );
                 }
                 for (const message of messages) await upsert(tx, message);
+                if (whole) await dropFullThreads(tx, channelId);
                 if (whole && timeline === "main") {
                     // The newest part only when the server says so, else all there is.
                     const all = !delta.force_full_reload || !messages.length;
@@ -421,13 +430,27 @@ export function createStore(
             if (found) tell({ kind: "messages", ids: [id] });
         },
 
-        async addReplies(wanted) {
+        async addReplies(wanted, last) {
             let replies: Message[] = [];
             await db.transaction(async (tx) => {
                 replies = wanted();
                 for (const reply of replies) await upsert(tx, reply);
+                const whole = last?.();
+                if (whole) {
+                    await tx.run("INSERT OR REPLACE INTO mark (key, value) VALUES (?, ?)", [
+                        fullThread(whole.channelId, whole.rootId),
+                        "1",
+                    ]);
+                }
             });
             if (replies.length) tell({ kind: "messages", ids: replies.map((reply) => reply.id) });
+        },
+
+        async gaveAll(channelId, rootId) {
+            const rows = await db.all("SELECT 1 FROM mark WHERE key = ?", [
+                fullThread(channelId, rootId),
+            ]);
+            return rows.length > 0;
         },
 
         async replies(rootId) {
@@ -464,6 +487,7 @@ export function createStore(
                 for (const table of ["message", "cursor", "floor"]) {
                     await tx.run(`DELETE FROM ${table} WHERE channel_id = ?`, [channelId]);
                 }
+                await dropFullThreads(tx, channelId);
                 await tx.run("UPDATE unsent SET failed = 1 WHERE channel_id = ?", [channelId]);
             });
             tell({ kind: "forgotten", channelId });

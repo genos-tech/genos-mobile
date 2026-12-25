@@ -1,4 +1,4 @@
-import { ApiError, createApi, type Transport } from "@shared/api";
+import { ApiError, apiUntil, createApi, type Transport } from "@shared/api";
 import { LiveConnection, type LiveSocket } from "@shared/live";
 import { serverBase } from "@shared/url";
 
@@ -293,4 +293,19 @@ test("it stops saying so when the connection is stopped or lost", async () => {
     await tick(300_000);
     expect(sockets[1]!.told).toEqual([PING]);
     expect(jest.getTimerCount()).toBe(0);
+});
+
+test("a request of a sign-in that has ended does not leave under the next one", async () => {
+    const { client, calls } = api([200, 200]);
+    let ended = false;
+    const mine = apiUntil(client, () => ended);
+    await mine.get("/comments/");
+    ended = true;
+    await expect(mine.post("/comments/", { body: "mine" })).rejects.toMatchObject({
+        kind: "signed-out",
+        unsent: true,
+    });
+    await expect(mine.put("/task/", {})).rejects.toBeInstanceOf(ApiError);
+    await expect(mine.delete("/task/")).rejects.toBeInstanceOf(ApiError);
+    expect(calls).toHaveLength(1);
 });
