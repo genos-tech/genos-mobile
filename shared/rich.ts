@@ -423,15 +423,17 @@ export function sameBody(one: unknown[], other: unknown[]): boolean {
     return read(one) === read(other);
 }
 
-/** What a tag of the field is in plain words: the end of a line, or nothing. */
-const inWords = (_tag: string, closing: string, name: string): string =>
-    name === "br" || (closing && /^(p|li|h[1-6])$/.test(name)) ? "\n" : "";
-
 /** The words of a kept text, one line each. */
 export function draftPlain(draft: string): string {
     if (!draft.startsWith(RICH)) return draft;
-    // One pass: the field writes "<" only to open a tag, and a new line only after one.
-    const text = draft.slice(RICH.length).replace(/<(\/?)([a-z0-9]*)[^<>]*>\n?/g, inWords);
+    let text = "";
+    let afterTag = false;
+    for (const [, closing, tag = "", , words] of draft.slice(RICH.length).matchAll(TOKEN)) {
+        // The new line that follows a tag only lays out the HTML.
+        if (words !== undefined) text += afterTag ? words.replace(/^\n/, "") : words;
+        else if (tag === "br" || (closing && /^(p|li|h[1-6])$/.test(tag))) text += "\n";
+        afterTag = words === undefined;
+    }
     return decode(text).replace(/\n$/, "");
 }
 
