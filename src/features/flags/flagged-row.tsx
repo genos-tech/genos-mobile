@@ -7,7 +7,7 @@ import { MEDIA_ICON } from "@/components/media-icon";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, useLargeText } from "@/theme";
 import { messageLine } from "@shared/chat-row";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
@@ -180,7 +180,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                 })}
             >
                 <SymbolView
-                    name={done ? "checkmark.circle.fill" : "circle"}
+                    name={done ? icons.doneFilled : icons.done}
                     tintColor={done ? colors.ok : colors.textTertiary}
                     size={CHECK}
                 />

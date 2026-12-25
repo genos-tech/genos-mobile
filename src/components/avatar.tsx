@@ -1,7 +1,7 @@
 import { SymbolView } from "expo-symbols";
 import { StyleSheet, View } from "react-native";
 
-import { colors, radius } from "@/theme";
+import { colors, icons, radius } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
@@ -11,12 +11,15 @@ export function Avatar({
     kind = "person",
     size,
     online,
+    onSheet,
 }: {
     name: string;
     kind?: "person" | "group" | "project";
     size: number;
     /** Draws the green dot. Say it in words next to it. */
     online?: boolean;
+    /** On a card of a sheet, whose ground is the usual one of a picture. */
+    onSheet?: boolean;
 }) {
     const dot = Math.round(size * 0.29);
     const circle = (
@@ -30,7 +33,7 @@ export function Avatar({
                 borderRadius: radius.full,
                 borderWidth: StyleSheet.hairlineWidth,
                 borderColor: colors.separator,
-                backgroundColor: colors.fill,
+                backgroundColor: onSheet ? colors.fill2 : colors.fill,
                 alignItems: "center",
                 justifyContent: "center",
             }}
@@ -50,7 +53,7 @@ export function Avatar({
                 </ThemedText>
             ) : (
                 <SymbolView
-                    name={kind === "group" ? "person.2.fill" : "list.bullet.rectangle.fill"}
+                    name={kind === "group" ? "person.2.fill" : icons.taskFilled}
                     tintColor={colors.textSecondary}
                     size={Math.round(size * 0.46)}
                 />

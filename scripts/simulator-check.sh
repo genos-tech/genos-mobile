@@ -381,6 +381,15 @@ check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
+# The other lists to pick from, and the status one again in the dark, in Japanese and large.
+for one in priority effort assignee; do
+    check "task-$one-light" light "task-$one" "${task[@]}" -genosTestPress "task-$one"
+    check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
+done
+check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+check task-status-japanese light task-status "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-status
+largest task-status-large-text light task-status "${task[@]}" -genosTestPress task-status
 check task-due-light light task-due "${task[@]}" -genosTestPress task-due
 check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
 check task-write-light light write "${task[@]}" -genosTestPress write

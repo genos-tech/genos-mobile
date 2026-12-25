@@ -1,13 +1,16 @@
+import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { Named } from "@/features/pick/option";
+import { openPick, type PickOption } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
-import { choose } from "@/platform/choose";
 import { useToday } from "@/platform/use-today";
-import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, useIconScale } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
 
 import { nextDays, reminderTimes } from "./days";
@@ -76,8 +79,12 @@ export function CaptureChips({
     disabled: boolean;
     onChange: (fields: Partial<CaptureDraft>) => void;
 }) {
-    const t = useMessages().capture;
+    const messages = useMessages();
+    const t = messages.capture;
+    const searchPeople = messages.newChat.search;
     const times = useTimes();
+    const router = useRouter();
+    const scale = useIconScale();
     const [busy, setBusy] = useState(false);
     const shown = useRef(true);
     const sending = useRef(disabled);
@@ -92,31 +99,91 @@ export function CaptureChips({
     }, [disabled]);
     const now = useToday();
     const me = draft.person?.userId === capture.me.userId;
-
-    const dayChoices = (key: "day" | "due") =>
-        nextDays(now).map((day) => ({
-            title: times.coming(noonOf(day), now),
-            run: () => onChange({ [key]: day }),
-        }));
     const moment = (at: number) => times.ahead(at, now);
 
+    /** An option that is a symbol and words: a day, a time, or none of either. */
+    const plain = (
+        key: string,
+        icon: SymbolViewProps["name"],
+        name: string,
+        selected: boolean
+    ): PickOption => ({
+        key,
+        name,
+        selected,
+        shown: (
+            <Named
+                mark={
+                    <SymbolView name={icon} tintColor={colors.textSecondary} size={20 * scale} />
+                }
+                name={name}
+            />
+        ),
+    });
+    const chooseDay = () => {
+        const chosen = draft.day ?? dateOf(now);
+        openPick(router, {
+            title: t.day.title,
+            options: nextDays(now).map((day) =>
+                plain(day, "calendar", times.coming(noonOf(day), now), day === chosen)
+            ),
+            onPick: (day) => onChange({ day }),
+        });
+    };
+    const chooseDue = () =>
+        openPick(router, {
+            title: t.due.title,
+            options: [
+                plain("", "minus.circle", t.due.none, draft.due === null),
+                ...nextDays(now).map((day) =>
+                    plain(day, "calendar", times.coming(noonOf(day), now), day === draft.due)
+                ),
+            ],
+            onPick: (due) => onChange({ due: due || null }),
+        });
     const chooseReminder = () => {
         const offered = reminderTimes();
-        const at = (title: string, remindAt: number | null) => ({
-            title,
-            run: () => onChange({ remindAt }),
+        const offers: [string, number | null][] = [
+            [t.reminder.none, null],
+            [t.reminder.minutes, offered.minutes],
+            [t.reminder.hour, offered.hour],
+            [t.reminder.hours, offered.hours],
+            ...offered.mornings.map((time): [string, number] => [moment(time), time]),
+        ];
+        openPick(router, {
+            title: t.reminder.title,
+            options: offers.map(([name, at], index) =>
+                plain(
+                    String(index),
+                    at === null ? "bell.slash" : "bell",
+                    name,
+                    at === draft.remindAt
+                )
+            ),
+            onPick: (key) => onChange({ remindAt: offers[Number(key)]![1] }),
         });
-        choose(
-            t.reminder.title,
-            [
-                at(t.reminder.none, null),
-                at(t.reminder.minutes, offered.minutes),
-                at(t.reminder.hour, offered.hour),
-                at(t.reminder.hours, offered.hours),
-                ...offered.mornings.map((time) => at(moment(time), time)),
-            ],
-            t.cancel
-        );
+    };
+    /** A person of one project is not in every other one. */
+    const chooseProject = () => {
+        const { projects } = capture.get();
+        openPick(router, {
+            title: projects.length ? t.project.title : t.noProject,
+            options: projects.map(({ id, name }) => ({
+                key: String(id),
+                name,
+                selected: id === project?.id,
+                shown: (
+                    <Named
+                        mark={<Avatar kind="project" name={name} size={28 * scale} />}
+                        name={name}
+                    />
+                ),
+            })),
+            onPick: (key) => {
+                const next = projects.find(({ id }) => String(id) === key);
+                if (next) onChange({ project: next, person: capture.me });
+            },
+        });
     };
     const choosePerson = async () => {
         setBusy(true);
@@ -125,14 +192,28 @@ export function CaptureChips({
         setBusy(false);
         // Meanwhile it may be on its way, or for another project with other people.
         if (sending.current || capture.get().project?.id !== project?.id) return;
-        choose(
-            t.person.title,
-            people.map((person) => ({
-                title: person.userId === capture.me.userId ? t.person.me : person.name,
-                run: () => onChange({ person }),
-            })),
-            t.cancel
-        );
+        openPick(router, {
+            title: t.person.title,
+            search: searchPeople,
+            options: people.map((person) => {
+                const name = person.userId === capture.me.userId ? t.person.me : person.name;
+                return {
+                    key: person.userId,
+                    name,
+                    selected: person.userId === (draft.person ?? capture.me).userId,
+                    shown: (
+                        <Named
+                            mark={<Avatar name={person.name} size={28 * scale} />}
+                            name={name}
+                        />
+                    ),
+                };
+            }),
+            onPick: (key) => {
+                const person = people.find((one) => one.userId === key);
+                if (person) onChange({ person });
+            },
+        });
     };
 
     if (draft.kind === "note") return null;
@@ -150,7 +231,7 @@ export function CaptureChips({
                         name={t.day.name}
                         text={times.coming(noonOf(draft.day ?? dateOf(now)), now)}
                         disabled={disabled}
-                        onPress={() => choose(t.day.title, dayChoices("day"), t.cancel)}
+                        onPress={chooseDay}
                     />
                     <Chip
                         icon="bell"
@@ -163,11 +244,11 @@ export function CaptureChips({
             ) : (
                 <>
                     <Chip
-                        icon="list.bullet.rectangle"
+                        icon={icons.task}
                         name={t.project.name}
                         text={project?.name ?? t.project.none}
                         disabled={disabled}
-                        onPress={() => chooseProject(capture, onChange, t)}
+                        onPress={chooseProject}
                     />
                     <Chip
                         icon="person"
@@ -184,36 +265,10 @@ export function CaptureChips({
                             draft.due === null ? t.due.none : times.coming(noonOf(draft.due), now)
                         }
                         disabled={disabled}
-                        onPress={() =>
-                            choose(
-                                t.due.title,
-                                [
-                                    { title: t.due.none, run: () => onChange({ due: null }) },
-                                    ...dayChoices("due"),
-                                ],
-                                t.cancel
-                            )
-                        }
+                        onPress={chooseDue}
                     />
                 </>
             )}
         </ScrollView>
-    );
-}
-
-/** A person of one project is not in every other one. */
-function chooseProject(
-    capture: Capture,
-    onChange: (fields: Partial<CaptureDraft>) => void,
-    t: ReturnType<typeof useMessages>["capture"]
-) {
-    const { projects } = capture.get();
-    choose(
-        projects.length ? t.project.title : t.noProject,
-        projects.map((project) => ({
-            title: project.name,
-            run: () => onChange({ project, person: capture.me }),
-        })),
-        t.cancel
     );
 }

@@ -26,7 +26,7 @@ export const testGrant = (): Grant => ({
     ...tokens(),
     account: {
         userId: "test-user",
-        teamId: "test-team",
+        teamId: "test-team-1",
         name: "Mika Lund",
         email: "mika@example.com",
     },

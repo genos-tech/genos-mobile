@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
-import { ActionSheetIOS, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { CaptureScreen } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
@@ -11,12 +11,17 @@ import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
 import { chooseFrom } from "./helpers/menu";
+import { picks } from "./helpers/picks";
 
-const mockRouter = { navigate: jest.fn(), back: jest.fn() };
+const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
 let mockPath = "/";
 let mockOffline = false;
 jest.mock("expo-router", () => ({
     Color: {},
+    Stack: {
+        Screen: ({ options }: { options: { headerTitle: () => React.ReactNode } }) =>
+            options.headerTitle(),
+    },
     useRouter: () => mockRouter,
     usePathname: () => mockPath,
     get router() {
@@ -64,18 +69,6 @@ const field = () => screen.getByLabelText("Quick capture");
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const type = (text: string) => fireEvent.changeText(field(), text);
 
-/** Chooses from the system's list of choices. */
-function answers(...titles: string[]) {
-    return jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(({ options }, done) => {
-            const title = titles.shift();
-            const index = options.findIndex((option) => option === title);
-            if (index < 0) throw new Error(`no ${title} in ${options.join(", ")}`);
-            done(index);
-        });
-}
-
 test("written, saved, and the sheet closes; the line says it and takes it back", async () => {
     const { sent, capture, view } = await open();
     expect(button("Save")).toBeDisabled();
@@ -114,10 +107,7 @@ test("undo that takes long does not pull the person back from somewhere else", a
 test("the list of people does not open for another project, or after the sheet closed", async () => {
     const { capture, view, link } = await open();
     await fireEvent.press(button("Task"));
-    const sheet = jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(() => {});
-    sheet.mockClear();
+    const asked = picks(mockRouter.push);
     for (const leave of [
         () => capture.change({ project: { id: 2, name: "Museum visits" } }),
         () => view.unmount(),
@@ -128,26 +118,29 @@ test("the list of people does not open for another project, or after the sheet c
         await act(async () => leave());
         await act(async () => answer());
     }
-    expect(sheet).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
 });
 
 test("the sheet closes and opens: the text and the choices are still there", async () => {
     const { capture, view } = await open();
     await fireEvent.press(button("Task"));
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    answers("Museum visits", "Ben Okafor", "Tomorrow");
+    const asked = picks(mockRouter.push, "Museum visits", "Ben Okafor", "Tomorrow");
     await type("Danish version");
     await fireEvent.press(await screen.findByRole("button", { name: /^Project, Kiosk launch/ }));
     await fireEvent.press(button("Assignee, Me"));
     await fireEvent.press(button("Due date, No due date"));
-    await fireEvent.press(button("Close"));
-    expect(mockRouter.back).toHaveBeenCalled();
     await view.unmount();
     await act(async () => {});
 
     await render(<CaptureScreen />);
     expect(field()).toHaveDisplayValue("Danish version");
     expect(button("Task")).toBeSelected();
+    expect(asked.map(({ title, ticked }) => [title, ticked])).toEqual([
+        ["Which project?", ["Kiosk launch"]],
+        ["Who does it?", ["Me"]],
+        ["Due when?", ["No due date"]],
+    ]);
     expect(button("Project, Museum visits")).toBeOnTheScreen();
     expect(button("Assignee, Ben Okafor")).toBeOnTheScreen();
     expect(button("Due date, Tomorrow")).toBeOnTheScreen();

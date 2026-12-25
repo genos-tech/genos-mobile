@@ -7,6 +7,7 @@ import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
+import { icons } from "@/theme";
 import { findNotes, type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
@@ -15,7 +16,7 @@ import { useNotes } from "./use-notes";
 const ICONS: Record<Section, SymbolViewProps["name"]> = {
     mine: "person",
     team: "person.2",
-    task: "list.bullet.rectangle",
+    task: icons.task,
     shared: "person.crop.circle.badge.checkmark",
     chat: "bubble.left",
 };

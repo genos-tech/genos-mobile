@@ -10,7 +10,6 @@ export const ja: Messages = {
     capture: {
         open: "クイックメモ",
         title: "クイックメモ",
-        close: "閉じる",
         placeholder: "何を書き留めますか？",
         line: "書き留める…",
         kinds: {
@@ -410,7 +409,6 @@ export const ja: Messages = {
         title: "リマインドを設定",
         body: "受信箱でお知らせします。メッセージはフラグ付きのままです。",
         current: "{time}にリマインドします。別の時間を選ぶと変更できます。",
-        close: "閉じる",
         minutes: "20分後",
         hour: "1時間後",
         hours: "3時間後",
@@ -522,6 +520,14 @@ export const ja: Messages = {
             medium: "通常",
             low: "低",
             minimal: "最低",
+        },
+        effort: "工数",
+        efforts: {
+            minimal: "最小",
+            low: "小",
+            moderate: "中",
+            high: "大",
+            extensive: "特大",
         },
         more: "その他",
         copyLink: "リンクをコピー",
@@ -671,7 +677,11 @@ export const ja: Messages = {
         signedInAs: "{name} でサインイン中",
         settings: "設定",
         signOut: "サインアウト",
-        close: "閉じる",
+        team: "チーム",
+        leave: {
+            title: "サインアウトしますか？",
+            body: "まだ送信されていないメッセージやメモは、この端末から削除されます。",
+        },
     },
     placeholder: {
         title: "準備中",

@@ -147,3 +147,15 @@ export const colors: Record<ColorName, ColorValue> =
         : (Object.fromEntries(
               names.map((name) => [name, Platform.OS === "ios" ? ios(name) : light[name]])
           ) as Record<ColorName, ColorValue>);
+
+/** Colors that are data, the web app's, the same in light and dark: a dot for each effort. */
+export const EFFORT_DOTS = {
+    Minimal: "#9ca3af",
+    Low: "#34d399",
+    Moderate: "#3b82f6",
+    High: "#f59e0b",
+    Extensive: "#ef4444",
+} as const;
+
+/** The web app's "Ready" status, which a project gets without a color of its own. */
+export const READY_STATUS = "#8b5cf6";
