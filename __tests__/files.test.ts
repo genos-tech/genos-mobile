@@ -17,6 +17,7 @@ test.each([
         "https://media4.giphy.com/media/abc/giphy.gif?cid=1#size=4x4",
         { url: "https://media4.giphy.com/media/abc/giphy.gif?cid=1", own: false },
     ],
+    ["HTTPS://i.giphy.com/@a/b.gif", { url: "https://i.giphy.com/@a/b.gif", own: false }],
 ])("%s is fetched", (address, source) => {
     expect(sourceOf(address, BASE)).toEqual(source);
 });
@@ -42,6 +43,10 @@ test.each([
     "http://media.giphy.com/a.gif",
     "https://giphy.com.evil.example/a.gif",
     "https://notgiphy.com/a.gif",
+    "https://giphy.com@pictures.example/a.gif",
+    "https://giphy.com:x@pictures.example/a.gif",
+    "https://giphy.com?@pictures.example/a.gif",
+    "https://giphy.com",
 ])("%s is not fetched", (address) => {
     expect(sourceOf(address, BASE)).toBeNull();
 });
