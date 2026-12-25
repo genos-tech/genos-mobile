@@ -170,3 +170,24 @@ test("a note that closes itself leads back", async () => {
     await say({ type: "close" });
     expect(screen).toHavePathname("/");
 });
+
+test("the description of a task has its own screen below the bar, and leads back", async () => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push("/task/57/description?projectId=1"));
+    expect(mockView.props.source.uri).toBe(
+        `https://genosai.dev${descriptionPage(1, "57", { teamId: teamId!, language: "en" })}`
+    );
+    expect(clearBars()).toMatchObject({ Description: false });
+    await say({ type: "close" });
+    expect(screen).toHavePathname("/");
+});
+
+test.each(["", "?projectId=x", "?projectId=0"])(
+    "a description with no real project opens no page (%s)",
+    async (query) => {
+        await renderRouter(app, { initialUrl: "/" });
+        await act(async () => router.push(`/task/57/description${query}`));
+        expect(screen.getByText("Not found")).toBeOnTheScreen();
+        expect(mockView.props.source).toBeUndefined();
+    }
+);

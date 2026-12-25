@@ -371,6 +371,13 @@ check task-due-light light task-due "${task[@]}" -genosTestPress task-due
 check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
 check task-write-light light write "${task[@]}" -genosTestPress write
 check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
+# The editor of its description, behind the button. The simulator cannot load the editor itself:
+# the picture shows the screen around it.
+check task-description-light light task-description "${task[@]}" -genosTestPress task-description
+check task-description-japanese light task-description "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-description
+check description-dark dark description -genosTestSession 1 \
+    -genosTestPath "/task/test-task-214/description?projectId=1"
 notes=(-genosTestSession 1 -genosTestPath /notes)
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
