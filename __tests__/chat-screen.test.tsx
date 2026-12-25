@@ -40,7 +40,8 @@ jest.mock("expo-router", () => ({
     Color: {},
     Stack: {
         Screen: (props: { options?: object }) => {
-            mockHeader = props.options ?? {};
+            // As in the navigation: what a screen sets is laid over what it set before.
+            mockHeader = { ...mockHeader, ...props.options };
             return null;
         },
         SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar,
@@ -52,7 +53,7 @@ jest.mock("expo-router", () => ({
     },
 }));
 let mockFocused = true;
-let mockHeader: { headerTitle?: () => React.ReactElement } = {};
+let mockHeader: { title?: string; headerTitle?: () => React.ReactElement } = {};
 // The pickers and the rewriting of pictures are the system's.
 jest.mock("@/platform/pick", () => ({
     pickPhotos: jest.fn(),
@@ -125,6 +126,7 @@ afterEach(() => running.splice(0).forEach((one) => one.stop()));
 beforeEach(() => {
     jest.clearAllMocks();
     mockFocused = true;
+    mockHeader = {};
 });
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
@@ -1169,4 +1171,23 @@ describe("search and one message", () => {
         expect(screen.queryByTestId("found")).toBeNull();
         expect(screen.getByText("This message isn’t available any more.")).toBeOnTheScreen();
     });
+});
+
+test("the bar follows a chat that drops to one member, and one that grows again", async () => {
+    const { chats } = await setup([message(1)]);
+    const group = { id: "c1", kind: 2, title: "Design review", memberCount: 8 };
+    chats.onEvent("channel.updated", group);
+    await show();
+    expect(mockHeader.headerTitle).toBeDefined();
+
+    await act(() =>
+        chats.onEvent("channel.updated", { ...group, title: "Kiosk review", memberCount: 1 })
+    );
+    expect(mockHeader.title).toBe("Kiosk review");
+    // Without its two lines the bar shows the plain title.
+    expect(mockHeader.headerTitle).toBeUndefined();
+
+    await act(() => chats.onEvent("channel.updated", { ...group, memberCount: 2 }));
+    const bar = await render(mockHeader.headerTitle!());
+    expect(bar.getByText("2 members")).toBeOnTheScreen();
 });

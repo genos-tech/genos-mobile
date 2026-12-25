@@ -284,6 +284,8 @@ check found-dark dark chat "${found[@]}"
 largest found-large-text light chat "${found[@]}"
 check found-thread-light light thread -genosTestSession 1 \
     -genosTestPath "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1"
+# One member is left while it is open: the bar has the new name and no line of members.
+check chat-alone-light light chat-alone "${chat[@]}" -genosTestPress chat-alone
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
