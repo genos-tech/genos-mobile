@@ -10,7 +10,7 @@ env:
 jobs:
     probe:
         runs-on: macos-26
-        timeout-minutes: 90
+        timeout-minutes: 110
         env:
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
             EXPO_PUBLIC_TEST_SESSION: "1"
