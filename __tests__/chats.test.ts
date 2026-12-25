@@ -440,6 +440,41 @@ test("a busy chat of another team does not fetch the list again and again", asyn
     expect(ids()).toContain("other");
 });
 
+// A direct chat is in every team both its people are on, and its notices name the team it was
+// started in.
+test.each([
+    ["channel.created", { id: "dm", kind: 1, teamId: "t2" }],
+    ["channel.appeared", { channelId: "dm", kind: 1, teamId: "t2" }],
+])("%s of a direct chat from another team is asked about at once", async (name, event) => {
+    const { chats, server, ids, wait, subscribed } = await setup();
+    await chats.onConnected();
+    server.answer = [chat("c1"), chat("dm", { kind: 1 })];
+    chats.onEvent(name, event);
+    await wait();
+    expect(ids().sort()).toEqual(["c1", "dm"]);
+    expect(subscribed).toEqual(["dm"]);
+});
+
+test("a direct chat this team does not list is asked about once", async () => {
+    const { chats, server, ids, wait } = await setup();
+    await chats.onConnected();
+    chats.onEvent("channel.created", { id: "dm", kind: 1, teamId: "t2" });
+    await wait();
+    expect(ids()).toEqual(["c1"]);
+    chats.onEvent("message.created", message(1, { id: "x1", channelId: "dm" }));
+    await wait(10_000);
+    expect(server.calls).toBe(2);
+});
+
+test("a new group chat of another team is not asked about", async () => {
+    const { chats, server, wait, subscribed } = await setup();
+    await chats.onConnected();
+    chats.onEvent("channel.created", { id: "g", kind: 2, teamId: "t2" });
+    await wait(10_000);
+    expect(server.calls).toBe(1);
+    expect(subscribed).toEqual([]);
+});
+
 test("a chat missing from the server's list leaves the device", async () => {
     const { chats, server, store, ids } = await setup([chat("c1"), chat("c2")]);
     await chats.onConnected();
