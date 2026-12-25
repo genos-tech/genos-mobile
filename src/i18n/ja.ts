@@ -236,6 +236,7 @@ export const ja: Messages = {
                 assignedYou: "{place} があなたに割り当てられました",
                 closed: "{name} が {place} をクローズ",
                 news: "新しいお知らせ",
+                via: "{app} 経由",
             },
             reminder: {
                 message: "メッセージのリマインダー",

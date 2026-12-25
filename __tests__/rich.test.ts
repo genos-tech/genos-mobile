@@ -162,6 +162,10 @@ test("a kept text is plain words where that is all it is", () => {
     expect(draftOf(bold)).toBe(RICH + bold);
     expect(draftPlain(RICH + bold)).toBe("Hi\nthere");
     expect(draftPlain("Hi")).toBe("Hi");
+    // An empty line stays one.
+    expect(draftPlain(`${RICH}<html>\n<p><b>a</b></p>\n<br>\n<p>b &lt;c&gt;</p>\n</html>`)).toBe(
+        "a\n\nb <c>"
+    );
 });
 
 test("a plain kept text goes into the field with its people and team emoji", () => {
