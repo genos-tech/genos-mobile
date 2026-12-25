@@ -343,6 +343,9 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+# The reminder of a to-do, a menu at its chip.
+check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
+check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder
 check capture-message-light light capture "${capture[@]}" -genosTestCapture message
 check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
     "${japanese[@]}"
@@ -392,6 +395,8 @@ check task-status-japanese light task-status "${task[@]}" "${japanese[@]}" \
 largest task-status-large-text light task-status "${task[@]}" -genosTestPress task-status
 check task-due-light light task-due "${task[@]}" -genosTestPress task-due
 check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
+check task-due-japanese light task-due "${task[@]}" "${japanese[@]}" -genosTestPress task-due
+largest task-due-large-text light task-due "${task[@]}" -genosTestPress task-due
 check task-write-light light write "${task[@]}" -genosTestPress write
 check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
 # The editor of its description, behind the button. The simulator cannot load the editor itself:
@@ -418,6 +423,7 @@ account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
+largest account-large-text light account "${account[@]}"
 
 # web_cache: the system must not keep an answer of the server in its web cache. A small server gives
 # one that may be kept for an hour. First with the cache left on, as an older version of the app
