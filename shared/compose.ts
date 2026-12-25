@@ -1,5 +1,6 @@
 /** Turns typed text into the web editor's block format, and back. */
 import { readBody, type RefWords } from "./body";
+import { shortcode } from "./emoji";
 import { type Person, splitMentions } from "./mentions";
 
 /** Japanese and Chinese go on without a space, and are not part of an address as it is copied. */
@@ -11,19 +12,42 @@ type TextPart = { type: "text"; text: string; styles: Record<string, never> };
 type Part =
     | TextPart
     | { type: "link"; href: string; content: TextPart[] }
-    | { type: "mention"; props: { userId: string; userName: string } };
+    | { type: "mention"; props: { userId: string; userName: string } }
+    | { type: "customEmoji"; props: { name: string; url: string } };
+
+/** A team's emoji that can stand in a text: the web keeps its picture's address in the body. */
+export interface NamedPicture {
+    name: string;
+    url: string;
+}
 
 const plain = (text: string): TextPart => ({ type: "text", text, styles: {} });
 
-const named = (text: string, people: Person[]): Part[] =>
-    splitMentions(text, people).map((part) =>
+/** `:name:` of a known picture becomes that picture. Any other stays as it was typed. */
+function pictured(text: string, emoji: NamedPicture[]): Part[] {
+    const found: Part[] = [];
+    let from = 0;
+    for (let at = text.indexOf(":"); at >= 0; at = text.indexOf(":", at + 1)) {
+        if (at < from) continue;
+        const one = emoji.find(({ name }) => text.startsWith(shortcode(name), at));
+        if (!one) continue;
+        if (at > from) found.push(plain(text.slice(from, at)));
+        found.push({ type: "customEmoji", props: { name: one.name, url: one.url } });
+        from = at + shortcode(one.name).length;
+    }
+    if (from < text.length) found.push(plain(text.slice(from)));
+    return found;
+}
+
+const named = (text: string, people: Person[], emoji: NamedPicture[]): Part[] =>
+    splitMentions(text, people).flatMap((part): Part[] =>
         typeof part === "string"
-            ? plain(part)
-            : { type: "mention", props: { userId: part.userId, userName: part.name } }
+            ? pictured(part, emoji)
+            : [{ type: "mention", props: { userId: part.userId, userName: part.name } }]
     );
 
 /** Addresses first: "https://example.com/@Ben" names nobody. */
-function parts(line: string, people: Person[]): Part[] {
+function parts(line: string, people: Person[], emoji: NamedPicture[]): Part[] {
     const found: Part[] = [];
     let from = 0;
     for (const match of line.matchAll(ADDRESS)) {
@@ -34,18 +58,21 @@ function parts(line: string, people: Person[]): Part[] {
             address = address.slice(0, -1).replace(AFTER, "");
         }
         if (/^https?:\/\/$/i.test(address)) continue;
-        if (match.index > from) found.push(...named(line.slice(from, match.index), people));
+        if (match.index > from) {
+            found.push(...named(line.slice(from, match.index), people, emoji));
+        }
         found.push({ type: "link", href: address, content: [plain(address)] });
         from = match.index + address.length;
     }
-    if (from < line.length) found.push(...named(line.slice(from), people));
+    if (from < line.length) found.push(...named(line.slice(from), people, emoji));
     return found;
 }
 
 /** Null when there is nothing to send. Every line is a paragraph, as in the web editor. */
 export function compose(
     typed: string,
-    people: Person[] = []
+    people: Person[] = [],
+    emoji: NamedPicture[] = []
 ): { body: unknown[]; bodyText: string } | null {
     const text = typed
         .replace(/\r\n?/g, "\n")
@@ -57,7 +84,7 @@ export function compose(
         body: lines.map((line) => ({
             type: "paragraph",
             props: {},
-            content: parts(line, people),
+            content: parts(line, people, emoji),
             children: [],
         })),
         // Shown where there is room for one line only.
@@ -81,7 +108,9 @@ const isPlainPart = (part: unknown): boolean => {
             typeof content === "string" || (Array.isArray(content) && content.every(isPlainPart))
         );
     }
-    return type === "mention" && !!(props as Raw | undefined)?.userId;
+    const values = props as Raw | undefined;
+    if (type === "customEmoji") return !!values?.name && !!values.url;
+    return type === "mention" && !!values?.userId;
 };
 
 /** Looks at the block itself: what is read for the screen no longer tells everything apart. */
@@ -98,27 +127,29 @@ const isPlainBlock = (block: unknown): boolean => {
 };
 
 /**
- * The text of a message for the message field, with the people it names. Null when the field could
- * not give the same message back, such as one with a list or bold words: editing it here would
- * lose them.
+ * The text of a message for the message field, with the people and the team emoji it names. Null
+ * when the field could not give the same message back, such as one with a list or bold words:
+ * editing it here would lose them.
  */
 export function editable(
     body: unknown,
     words: RefWords
-): { text: string; people: Person[] } | null {
+): { text: string; people: Person[]; emoji: NamedPicture[] } | null {
     if (!Array.isArray(body) || !body.every(isPlainBlock)) return null;
     const people: Person[] = [];
+    const emoji: NamedPicture[] = [];
     const lines: string[] = [];
     for (const block of readBody(body, words)) {
         if (block.kind !== "text" || block.role !== "paragraph" || block.depth) return null;
         for (const run of block.content) {
-            const { text, href, mention, link, ...styles } = run;
+            const { text, href, mention, link, picture, ...styles } = run;
             if (link || Object.keys(styles).length || (href && href !== text)) return null;
+            if (picture) emoji.push(picture);
             if (!mention) continue;
             if (!mention.userId) return null;
             people.push({ userId: mention.userId, name: text.replace(/^@/, "") });
         }
         lines.push(block.content.map((run) => run.text).join(""));
     }
-    return lines.length ? { text: lines.join("\n"), people } : null;
+    return lines.length ? { text: lines.join("\n"), people, emoji } : null;
 }

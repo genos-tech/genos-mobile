@@ -1,19 +1,48 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useEffect, useRef } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+    type ReactNode,
+    type Ref,
+    useEffect,
+    useImperativeHandle,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
+import {
+    I18nManager,
+    Keyboard,
+    type LayoutChangeEvent,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    useWindowDimensions,
+    View,
+    type ViewStyle,
+} from "react-native";
+import { KeyboardController } from "react-native-keyboard-controller";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiGlyph } from "@/features/emoji/glyph";
+import { useEmoji } from "@/features/emoji/use-emoji";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { haptics } from "@/platform/haptics";
+import { useReducedMotion } from "@/platform/reduced-motion";
+import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing } from "@/theme";
+import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { groupReactions } from "@shared/reactions";
 
+import { setHeld, whereIs } from "./held";
+import { MENU_GAP, placeMenu } from "./menu-place";
 import { type Me, MessageRow } from "./message-row";
 
-const QUICK = ["👍", "🎉", "❤️", "👀", "🙏"];
 /** Longer than the menu needs to fade away. */
 const GONE_MS = Platform.OS === "ios" ? 700 : 0;
 
@@ -28,30 +57,34 @@ export interface MenuItem {
 
 const card = {
     backgroundColor: colors.raised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.separator,
     borderCurve: "continuous",
+    boxShadow: "0 8px 28px rgba(0, 0, 0, 0.16)",
 } as const;
 
-/** What can be done with one message, over the chat it is in. */
-export function MessageMenu({
-    message,
-    me,
-    times,
-    items,
-    onReact,
-    onClose,
-}: {
-    /** Null while it is closed. */
-    message: Message | null;
+/** From the edge of the screen to the cards. */
+const EDGE = 12;
+/** To the lifted message, which must be as wide as its row for its lines to stay as they are. */
+const LIFTED_EDGE = 6;
+
+interface MenuProps {
     me: Me;
     times: Times;
     items: MenuItem[];
     onReact: (message: Message, emoji: string) => void;
+    /** Any other emoji. */
+    onMore: (message: Message) => void;
+}
+
+/** What can be done with one message, over the chat it is in. */
+export function MessageMenu({
+    message,
+    onClose,
+    ...props
+}: MenuProps & {
+    /** Null while it is closed. */
+    message: Message | null;
     onClose: () => void;
 }) {
-    const t = useMessages();
-    const insets = useSafeAreaInsets();
     /** Another sheet can only come up when this one is gone. */
     const next = useRef<(() => void) | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -62,156 +95,300 @@ export function MessageMenu({
         next.current = null;
         run?.();
     };
-    const close = (then?: () => void) => {
+    const gone = (then?: () => void) => {
         next.current = then ?? null;
         onClose();
         // Only iOS tells when it is gone, and what was chosen must happen in any case.
         if (then) timer.current = setTimeout(runNext, GONE_MS);
     };
-    const mine = new Set(
-        message
-            ? groupReactions(message, me.userId).flatMap((one) => (one.mine ? one.emoji : []))
-            : []
-    );
+    const lifted = useRef<Closes>(null);
     return (
         <Modal
             visible={message !== null}
             transparent
-            animationType="fade"
-            onRequestClose={() => close()}
+            // The menu moves by itself.
+            animationType="none"
+            onRequestClose={() => lifted.current?.close()}
             onDismiss={runNext}
         >
-            <View
-                accessibilityViewIsModal
-                onAccessibilityEscape={() => close()}
-                style={{ flex: 1 }}
+            {message ? (
+                <Lifted key={message.id} {...props} message={message} ref={lifted} onGone={gone} />
+            ) : null}
+        </Modal>
+    );
+}
+
+interface Closes {
+    close: () => void;
+}
+
+/** The message comes out of its row, and what belongs to it grows from the message. */
+function Lifted({
+    message,
+    me,
+    times,
+    items,
+    onReact,
+    onMore,
+    ref,
+    onGone,
+}: MenuProps & {
+    message: Message;
+    ref: Ref<Closes>;
+    /** It is back in its row. `then` is what was chosen. */
+    onGone: (then?: () => void) => void;
+}) {
+    const t = useMessages();
+    const insets = useSafeAreaInsets();
+    const { height: screen } = useWindowDimensions();
+    const still = useReducedMotion();
+    const { quick } = useEmoji();
+    const [rowTop, setRowTop] = useState<number | null>(null);
+    const [sizes, setSizes] = useState<{ above?: number; message?: number; below?: number }>({});
+    /** How far it is to the row when it goes back. Null before that. */
+    const [leaving, setLeaving] = useState<{ by: number | null } | null>(null);
+    const typing = useRef(false);
+
+    const { above, message: tall, below } = sizes;
+    const ready = above !== undefined && tall !== undefined && below !== undefined;
+    const place = placeMenu({
+        top: insets.top + spacing.sm,
+        bottom: screen - insets.bottom - spacing.sm,
+        row: rowTop,
+        message: tall ?? 0,
+        above: above ?? 0,
+        below: below ?? 0,
+    });
+    const size =
+        (part: keyof typeof sizes) =>
+        ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+            setSizes((now) =>
+                now[part] === layout.height ? now : { ...now, [part]: layout.height }
+            );
+
+    useLayoutEffect(() => {
+        whereIs(message.id, setRowTop);
+        // It would cover the menu. What is typed stays, and it comes back afterwards.
+        typing.current = Keyboard.isVisible();
+        if (typing.current) Keyboard.dismiss();
+        return () => setHeld(null);
+    }, [message.id]);
+    useEffect(() => {
+        if (!ready) return;
+        setHeld(message.id);
+        haptics.caught();
+    }, [ready, message.id]);
+
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(timer.current), []);
+    const close = (then?: () => void) => {
+        if (leaving) return;
+        whereIs(message.id, (now) => setLeaving({ by: now === null ? null : place.toRow(now) }));
+        timer.current = setTimeout(() => {
+            setHeld(null);
+            onGone(then);
+            if (!then && typing.current) KeyboardController.setFocusTo("current");
+        }, motion.change);
+    };
+    useImperativeHandle(ref, () => ({ close: () => close() }));
+
+    const by = leaving ? leaving.by : rowTop === null ? null : place.toRow(rowTop);
+    /** Between its row and its place. What has no way there, or may not move, fades. */
+    const moves = (away: ViewStyle): object | null =>
+        ready
+            ? {
+                  animationName: { [leaving ? "to" : "from"]: away },
+                  animationDuration: leaving ? motion.change : motion.move,
+                  animationTimingFunction: EASE_OUT,
+                  animationFillMode: "both",
+              }
+            : null;
+    const faded = still || by === null;
+    const grows = faded
+        ? { opacity: 0 }
+        : { opacity: 0, transform: [{ translateY: by }, { scale: 0.7 }] };
+    const side = I18nManager.isRTL ? "right" : "left";
+
+    const mine = new Set(
+        groupReactions(message, me.userId).flatMap((one) => (one.mine ? one.emoji : []))
+    );
+    return (
+        <View
+            accessibilityViewIsModal
+            onAccessibilityEscape={() => close()}
+            style={{ flex: 1, opacity: ready ? 1 : 0 }}
+        >
+            <Animated.View
+                pointerEvents="none"
+                style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: colors.scrim },
+                    moves({ opacity: 0 }),
+                ]}
+            />
+            <ScrollView
+                testID="message-menu"
+                alwaysBounceVertical={false}
+                showsVerticalScrollIndicator={false}
+                // Otherwise, with a keyboard up, the first tap only puts it away.
+                keyboardShouldPersistTaps="always"
+                contentContainerStyle={{
+                    flexGrow: 1,
+                    alignItems: "flex-start",
+                    gap: MENU_GAP,
+                    paddingTop: place.top - MENU_GAP - (above ?? 0),
+                    paddingBottom: insets.bottom + spacing.sm,
+                }}
             >
-                <View
+                {/* A tap beside the cards closes the menu. It is in the list, behind the
+                    cards: a list takes every touch over it, so nothing under it gets one. */}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chat.close}
+                    onPress={() => close()}
+                    style={StyleSheet.absoluteFill}
+                />
+                <Animated.View
+                    onLayout={size("above")}
+                    style={[
+                        card,
+                        {
+                            flexDirection: "row",
+                            borderRadius: 26,
+                            paddingHorizontal: 6,
+                            marginHorizontal: EDGE,
+                            transformOrigin: `${side} bottom`,
+                        },
+                        moves(grows),
+                    ]}
+                >
+                    {quick.map((emoji) => (
+                        <Quick
+                            key={emoji}
+                            label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
+                            selected={mine.has(emoji)}
+                            onPress={() => {
+                                onReact(message, emoji);
+                                close();
+                            }}
+                        >
+                            {/* Its button has a fixed size, so it has too. */}
+                            <EmojiGlyph value={emoji} size={25} scaled={false} />
+                        </Quick>
+                    ))}
+                    <Quick label={t.emoji.more} onPress={() => close(() => onMore(message))}>
+                        <View
+                            style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: radius.full,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                backgroundColor: colors.fill,
+                            }}
+                        >
+                            <SymbolView
+                                name="plus"
+                                weight="semibold"
+                                tintColor={colors.textSecondary}
+                                size={18}
+                            />
+                        </View>
+                    </Quick>
+                </Animated.View>
+                <Animated.View
                     pointerEvents="none"
                     style={[
-                        StyleSheet.absoluteFill,
-                        { backgroundColor: colors.background, opacity: 0.86 },
+                        card,
+                        {
+                            alignSelf: "stretch",
+                            height: ready ? place.height : undefined,
+                            marginHorizontal: LIFTED_EDGE,
+                            borderRadius: 20,
+                        },
+                        moves(faded ? { opacity: 0 } : { transform: [{ translateY: by }] }),
                     ]}
-                />
-                <ScrollView
-                    alwaysBounceVertical={false}
-                    // Otherwise, with a keyboard up, the first tap only puts it away.
-                    keyboardShouldPersistTaps="always"
-                    contentContainerStyle={{
-                        flexGrow: 1,
-                        justifyContent: "center",
-                        alignItems: "flex-start",
-                        gap: 10,
-                        paddingHorizontal: 12,
-                        paddingTop: insets.top + spacing.sm,
-                        paddingBottom: insets.bottom + spacing.sm,
-                    }}
                 >
-                    {/* A tap beside the cards closes the menu. It is in the list, behind the
-                        cards: a list takes every touch over it, so nothing under it gets one. */}
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t.chat.close}
-                        onPress={() => close()}
-                        style={StyleSheet.absoluteFill}
-                    />
-                    {message ? (
-                        <>
-                            <View
-                                style={[
-                                    card,
-                                    {
-                                        flexDirection: "row",
-                                        borderRadius: 26,
-                                        paddingHorizontal: 6,
-                                    },
-                                ]}
-                            >
-                                {QUICK.map((emoji) => (
-                                    <Pressable
-                                        key={emoji}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={format(t.chat.react, { emoji })}
-                                        accessibilityState={{ selected: mine.has(emoji) }}
-                                        onPress={() => {
-                                            onReact(message, emoji);
-                                            close();
-                                        }}
-                                        style={({ pressed }) => ({
-                                            width: 48,
-                                            height: 52,
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                            opacity: pressed ? 0.5 : 1,
-                                        })}
-                                    >
-                                        <View
-                                            style={{
-                                                width: MIN_TOUCH,
-                                                height: MIN_TOUCH,
-                                                borderRadius: radius.full,
-                                                alignItems: "center",
-                                                justifyContent: "center",
-                                                backgroundColor: mine.has(emoji)
-                                                    ? colors.accentSubtle
-                                                    : undefined,
-                                            }}
-                                        >
-                                            {/* Its button has a fixed size, so it has too. */}
-                                            <ThemedText
-                                                allowFontScaling={false}
-                                                style={{ fontSize: 25, lineHeight: 32 }}
-                                            >
-                                                {emoji}
-                                            </ThemedText>
-                                        </View>
-                                    </Pressable>
-                                ))}
-                            </View>
-                            <View
-                                pointerEvents="none"
-                                style={[
-                                    card,
-                                    {
-                                        alignSelf: "stretch",
-                                        maxHeight: 200,
-                                        overflow: "hidden",
-                                        borderRadius: 20,
-                                        paddingVertical: 5,
-                                    },
-                                ]}
-                            >
-                                <MessageRow
-                                    item={message}
-                                    me={me}
-                                    times={times}
-                                    day={null}
-                                    isNew={false}
-                                    offline={false}
-                                    bare
-                                />
-                            </View>
-                            <View
-                                accessibilityRole="menu"
-                                style={[
-                                    card,
-                                    {
-                                        minWidth: 266,
-                                        maxWidth: "100%",
-                                        borderRadius: 26,
-                                        paddingVertical: spacing.sm,
-                                    },
-                                ]}
-                            >
-                                {items.map((item) => (
-                                    <Row key={item.title} {...item} run={() => close(item.run)} />
-                                ))}
-                            </View>
-                        </>
-                    ) : null}
-                </ScrollView>
+                    {/* Cut in here: what is cut off has no shadow. */}
+                    <View style={{ flexShrink: 1, overflow: "hidden", borderRadius: 20 }}>
+                        <View
+                            onLayout={size("message")}
+                            style={{ flexShrink: 0, marginHorizontal: -LIFTED_EDGE }}
+                        >
+                            <MessageRow
+                                item={message}
+                                me={me}
+                                times={times}
+                                day={null}
+                                isNew={false}
+                                offline={false}
+                                bare
+                            />
+                        </View>
+                    </View>
+                </Animated.View>
+                <Animated.View
+                    accessibilityRole="menu"
+                    onLayout={size("below")}
+                    style={[
+                        card,
+                        {
+                            minWidth: 266,
+                            marginHorizontal: EDGE,
+                            borderRadius: 26,
+                            paddingVertical: spacing.sm,
+                            transformOrigin: `${side} top`,
+                        },
+                        moves(grows),
+                    ]}
+                >
+                    {items.map((item) => (
+                        <Row key={item.title} {...item} run={() => close(item.run)} />
+                    ))}
+                </Animated.View>
+            </ScrollView>
+        </View>
+    );
+}
+
+/** One of the row above the menu. */
+function Quick({
+    label,
+    selected,
+    onPress,
+    children,
+}: {
+    label: string;
+    selected?: boolean;
+    onPress: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <Press
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={selected === undefined ? undefined : { selected }}
+            onPress={onPress}
+            style={{
+                width: 46,
+                height: 52,
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            <View
+                style={{
+                    width: MIN_TOUCH,
+                    height: MIN_TOUCH,
+                    borderRadius: radius.full,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: selected ? colors.accentSubtle : undefined,
+                }}
+            >
+                {children}
             </View>
-        </Modal>
+        </Press>
     );
 }
 

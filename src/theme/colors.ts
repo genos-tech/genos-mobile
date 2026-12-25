@@ -18,6 +18,8 @@ const light = {
     segment: "#ffffff",
     /** `raised`, over the system's glass, where the rows behind it made its words hard to read. */
     onGlass: "rgba(255,255,255,0.82)",
+    /** Over the chat while one message is held. The chat stays to be seen behind it. */
+    scrim: "rgba(32,28,38,0.34)",
     text: "#1f1c24",
     textSecondary: "#5e5a66",
     textTertiary: "#6b6772",
@@ -65,6 +67,7 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         sheetFill: "#332f39",
         segment: "#5a5563",
         onGlass: "rgba(37,34,42,0.82)",
+        scrim: "rgba(0,0,0,0.62)",
         text: "#f6f4f9",
         textSecondary: "#b4b1b9",
         textTertiary: "#a09da6",
@@ -104,6 +107,7 @@ const android = (): Record<ColorName, ColorValue> => {
         sheetFill: c.surfaceContainerHighest,
         segment: c.surface,
         onGlass: c.surfaceContainerHigh,
+        scrim: "rgba(0,0,0,0.34)",
         text: c.onSurface,
         textSecondary: c.onSurfaceVariant,
         textTertiary: c.onSurfaceVariant,

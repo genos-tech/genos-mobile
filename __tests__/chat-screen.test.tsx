@@ -11,6 +11,7 @@ import {
     AppState,
     Linking,
     ScrollView,
+    StyleSheet,
     View,
 } from "react-native";
 
@@ -18,10 +19,13 @@ import { ChatScreen } from "@/features/chat/chat-screen";
 import { ThreadScreen } from "@/features/chat/thread-screen";
 import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
+import { answerEmoji } from "@/features/emoji/pick";
 import { createStore, migrate } from "@/features/offline/store";
+import { haptics } from "@/platform/haptics";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
+import { createEmoji } from "@shared/emoji-store";
 import { type Api, ApiError } from "@shared/api";
 import type { RefWords } from "@shared/body";
 import { createCapture } from "@shared/capture";
@@ -248,6 +252,8 @@ async function setup(
         today: () => "2026-12-24",
     });
     running.push(flags, capture);
+    const emoji = createEmoji({ store, server: null });
+    await emoji.open();
     const people = async () => [
         { userId: "ben", name: "Ben Okafor" },
         { userId: "misaki", name: "佐藤 美咲" },
@@ -255,12 +261,15 @@ async function setup(
     const rooms = new Set();
     const data = {
         ...{ store, sync, chats, room, thread, search, rooms, reads, actions, people, outgoing },
-        ...{ flags, capture },
+        ...{ flags, capture, emoji },
         userId: "me",
     };
     const state = { status: "ready", data } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
-    return { store, sync, chats, link, reads, data, did, sent, uploads, outgoing, flags, capture };
+    return {
+        ...{ store, sync, chats, link, reads, data, did, sent, uploads, outgoing, flags },
+        ...{ capture, emoji },
+    };
 }
 
 const show = async () => {
@@ -558,9 +567,11 @@ const openMenu = async (text: string) => {
     await settle();
 };
 const choice = (name: string) => screen.queryByRole("menuitem", { name });
+/** The message goes back to its row first. */
+const menuGone = () => act(async () => void (await new Promise((done) => setTimeout(done, 200))));
 const pick = async (name: string) => {
     await fireEvent.press(choice(name)!);
-    await settle();
+    await menuGone();
 };
 
 test("the menu of a message has what this person can do with it", async () => {
@@ -577,7 +588,7 @@ test("the menu of a message has what this person can do with it", async () => {
             .getAllByRole("menuitem")
             .map((one) => one.props.accessibilityLabel as string);
         await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-        await settle();
+        await menuGone();
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
@@ -680,7 +691,7 @@ test("reactions: from the menu and on the message, and a failed one is taken bac
     await show();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "React with 🎉" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🎉" }));
     const chip = () => screen.queryByRole("button", { name: "🎉 1" });
     expect(chip()).toBeSelected();
@@ -713,7 +724,7 @@ test("editing: the text is in the field, and what was being written comes back",
     expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
     link.up = true;
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("message.edit", {
         message_id: "m00001",
         body: [expect.objectContaining({ type: "paragraph" })],
@@ -958,7 +969,7 @@ test("the press that closes the menu is in its list, behind the cards", async ()
     // The first child is drawn under the cards that follow it.
     expect(beside.parent!.children[0]).toBe(beside);
     await fireEvent.press(beside);
-    await settle();
+    await menuGone();
     expect(choice("Copy")).toBeNull();
 });
 
@@ -1291,4 +1302,126 @@ test("the bar follows a chat that drops to one member, and one that grows again"
     await act(() => chats.onEvent("channel.updated", { ...group, memberCount: 2 }));
     const bar = await render(mockHeader.headerTitle!());
     expect(bar.getByText("2 members")).toBeOnTheScreen();
+});
+
+const PARTY = { name: "party", url: "https://api.example.test/media/team_emoji/p.png" };
+/** What the team has, as it was kept at an earlier start. */
+const withTeamEmoji = async (store: { setMark(key: string, value: string): Promise<void> }) => {
+    await store.setMark("emoji.team", JSON.stringify([{ ...PARTY, builtIn: false }]));
+};
+
+test("the + of the menu opens the picker, and what is chosen there is only ever added", async () => {
+    const { did } = await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
+    await menuGone();
+    expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
+    await act(async () => answerEmoji("🚀"));
+    await settle();
+    expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🚀" }));
+    expect(screen.getByRole("button", { name: "🚀 1" })).toBeOnTheScreen();
+
+    // The same one again does not take it back.
+    did.mockClear();
+    await openMenu("Text 1");
+    await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
+    await menuGone();
+    await act(async () => answerEmoji("🚀"));
+    await settle();
+    expect(did).not.toHaveBeenCalled();
+});
+
+test("the row above the menu starts with what the person chose on the web", async () => {
+    const { store, emoji } = await setup([message(1)]);
+    await store.setMark("emoji.quick", JSON.stringify(["✅", "👀"]));
+    await emoji.open();
+    await show();
+    await openMenu("Text 1");
+    const offered = screen
+        .getAllByRole("button", { name: /^React with/ })
+        .map((one) => one.props.accessibilityLabel);
+    expect(offered).toEqual(["✅", "👀", "👍", "🎉", "❤️"].map((one) => `React with ${one}`));
+});
+
+test("a long press on a reaction asks who gave it", async () => {
+    const reactions = [{ id: "r", emoji: "👍", user: { userId: "ben", userName: "Ben Okafor" } }];
+    await setup([message(1, { reactions })]);
+    await show();
+    await fireEvent(screen.getByRole("button", { name: "👍 1" }), "longPress");
+    expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: "/reactions",
+        params: { messageId: "m00001", emoji: "👍" },
+    });
+    // VoiceOver reads the message as one, so it has an action for it.
+    mockRouter.push.mockClear();
+    const row = screen.getByLabelText(/Text 1/);
+    const who = (row.props.accessibilityActions as { name: string; label: string }[]).find(
+        (one) => one.label === "Who reacted"
+    )!;
+    await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: who.name } });
+    expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: "/reactions",
+        params: { messageId: "m00001" },
+    });
+});
+
+test("the emoji button puts a choice where the cursor is, and it is sent as the web does", async () => {
+    const { store, emoji, sent } = await setup([message(1)]);
+    await withTeamEmoji(store);
+    await emoji.open();
+    await show();
+    await fireEvent.changeText(field(), "Well done");
+    await fireEvent(field(), "selectionChange", {
+        nativeEvent: { selection: { start: 4, end: 4 } },
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
+    await act(async () => answerEmoji(":party:"));
+    expect(field().props.value).toBe("Well:party: done");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect((sent[0] as { body: { content: unknown[] }[] }).body[0]!.content).toContainEqual({
+        type: "customEmoji",
+        props: PARTY,
+    });
+});
+
+test("closing the picker without a choice leaves the text as it was", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "Well");
+    await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
+    await act(async () => answerEmoji(null));
+    expect(field().props.value).toBe("Well");
+});
+
+test("a held message leaves its row empty until it is back, and is felt once", async () => {
+    const felt = jest.spyOn(haptics, "caught");
+    await setup([message(1), message(2)]);
+    await show();
+    const rowIsEmpty = () => {
+        const all = screen.getAllByLabelText(/Text 1$/, { includeHiddenElements: true });
+        const row = all.find((one) => one.props.accessibilityActions)!;
+        return StyleSheet.flatten(row.props.style).opacity === 0;
+    };
+    await openMenu("Text 1");
+    // It is not shown before it is known where everything fits.
+    expect(rowIsEmpty()).toBe(false);
+    const height = (of: Parameters<typeof fireEvent>[0], points: number) =>
+        fireEvent(of, "layout", { nativeEvent: { layout: { height: points } } });
+    const held = screen
+        .getAllByLabelText(/Text 1$/)
+        .find((one) => !one.props.accessibilityActions)!;
+    await height(screen.getByRole("button", { name: "More reactions" }), 52);
+    await height(held, 80);
+    expect(rowIsEmpty()).toBe(false);
+    await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    expect(rowIsEmpty()).toBe(true);
+    expect(felt).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    expect(rowIsEmpty()).toBe(false);
+    expect(felt).toHaveBeenCalledTimes(1);
 });
