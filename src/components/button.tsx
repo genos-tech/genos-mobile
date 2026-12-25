@@ -19,6 +19,8 @@ const VARIANTS = {
     /** Next to other companies' names, which are not in our color. */
     neutral: { background: colors.fill, text: colors.text },
     link: { background: undefined, text: colors.accentText },
+    /** Takes something away. */
+    danger: { background: colors.fill, text: colors.danger },
 } as const;
 
 export function Button({

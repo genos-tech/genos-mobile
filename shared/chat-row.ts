@@ -2,6 +2,7 @@
 import { bodyOf, type MediaKind, previewOf, type RefWords } from "./body";
 import { type Chat, ChatKind } from "./chats";
 import { format } from "./format";
+import type { Message } from "./messages";
 import { noticeOf, type NoticeWords } from "./notice";
 
 export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
@@ -96,7 +97,7 @@ export function chatRow(chat: Chat, userId: string, words: RowWords, draft = "")
                 : direct
                   ? null
                   : (sender.userName?.split(/\s/)[0] ?? null),
-        ...(draft ? { text: draft, media: null } : lastLine(chat, words)),
+        ...(draft ? { text: draft, media: null } : messageLine(last, words)),
         draft: !!draft,
         at: last ? Date.parse(last.tsSent) || null : null,
         unread: !chat.unreadCount
@@ -108,8 +109,11 @@ export function chatRow(chat: Chat, userId: string, words: RowWords, draft = "")
     };
 }
 
-function lastLine(chat: Chat, words: RowWords): Pick<ChatRow, "text" | "media"> {
-    const last = chat.latestMessage;
+/** What a message says in a list, with a sign for what is not text. */
+export function messageLine(
+    last: Message | null,
+    words: RowWords
+): Pick<ChatRow, "text" | "media"> {
     if (!last || last.deletedAt) return { text: "", media: null };
     const notice = noticeOf(last, words.notices);
     if (notice) return { text: notice.text, media: null };

@@ -155,6 +155,8 @@ export function ChatScreen({
                   })
             : null
     );
+    const answered = messages.find(({ replyCount }) => Number(replyCount) > 0);
+    useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[]) => {
