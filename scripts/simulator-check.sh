@@ -4,14 +4,21 @@
 # printed, its log and what its threads did are kept with the screenshots, and the check fails at
 # the end.
 # A screen whose picture stays empty fails too.
-# Usage: simulator-check.sh <App.app> <output folder>
+# Usage: simulator-check.sh <App.app> <output folder> [<part> <of how many>]
+# With a part, this machine takes its share of the list below and others take the rest: the first of
+# three takes the checks 1, 4, 7 and so on. `<output folder>.txt` says what became of each check, for
+# `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
+# app after its check go inside `if [ "$taken" ]; then`.
 set -euo pipefail
 
 app="$1"
 out="$2"
+part="${3:-1}"
+parts="${4:-1}"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 program="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 mkdir -p "$out"
+: >"$out.txt"
 touch "$out/.started" # only reports of a crash from after this are this run's
 
 # The newest iOS runtime on the machine, on its current standard iPhone.
@@ -200,25 +207,40 @@ shoot() {
 }
 
 failed=0
+asked=0
+taken=""
 # check <the arguments of shoot>. Each function handles its own errors: `set -e` is off in here.
+# `size`, if set, is the text size. Leaves in `taken` whether this part took the picture.
 check() {
+    taken=""
+    if [ $((asked % parts + 1)) = "$part" ]; then taken=1; fi
+    asked=$((asked + 1))
+    # The lines after such a check ask a server on this machine what it heard, so each part has it.
+    case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    if [ -z "$taken" ]; then
+        echo "OTHER $1" >>"$out.txt"
+        return
+    fi
     # More would tell nothing new, and the job must end before its time limit.
     if [ "$failed" -ge 6 ]; then
         echo "SKIP $1: six screens failed already."
+        echo "SKIP $1" >>"$out.txt"
         return
     fi
-    shoot "$@" && return
-    failed=$((failed + 1))
-    explain "$1"
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size "$size" || true
+    if shoot "$@"; then
+        echo "PASS $1" >>"$out.txt"
+    else
+        echo "FAIL $1" >>"$out.txt"
+        failed=$((failed + 1))
+        explain "$1"
+    fi
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
 # largest <check arguments...>: at the largest text size the person can choose.
-largest() {
-    xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large || true
-    check "$@"
-    xcrun simctl ui "$device" content_size large || true
-}
+largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
 # A new install opens on sign-in. The signed-in screens need the test session.
 check sign-in-light light sign-in
@@ -248,14 +270,16 @@ largest update-large-text light update "${old[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
-human=""
-for _ in $(seq 30); do
-    human="$(preference genosHumanCheckResult)"
-    [ "$human" = "passed" ] && break
-    sleep 1
-done
-[ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
-    echo "NOTE sign-in-human-check: the check did not answer." >&2
+if [ "$taken" ]; then
+    human=""
+    for _ in $(seq 30); do
+        human="$(preference genosHumanCheckResult)"
+        [ "$human" = "passed" ] && break
+        sleep 1
+    done
+    [ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
+        echo "NOTE sign-in-human-check: the check did not answer." >&2
+fi
 chats=(-genosTestSession 1)
 check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
@@ -496,7 +520,7 @@ web_cache() {
     fi
     echo "PASS web-cache: no answer of the server is kept."
 }
-if ! web_cache; then
+if [ "$part" = "$parts" ] && ! web_cache; then
     failed=$((failed + 1))
     explain web-cache
 fi
