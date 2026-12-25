@@ -1059,6 +1059,20 @@ describe("search and one message", () => {
         expect(text(119)).toBeOnTheScreen();
     });
 
+    test("a new name of the chat reaches the bar while it is searched, and the search stays", async () => {
+        const { store, chats } = await setup(many);
+        await show();
+        const search = screen.getByLabelText("Search this chat");
+        await fireEvent(search, "focus");
+        await fireEvent.changeText(search, "text 117");
+        await pause(550);
+        const [chat] = await store.chats();
+        const group = { kind: 3, title: "New name", memberCount: 1 };
+        await act(async () => chats.onEvent("channel.updated", { ...chat, ...group }));
+        expect(mockHeader).toMatchObject({ title: "New name" });
+        expect(screen.getAllByRole("button", { name: /Text 117/ })).toHaveLength(1);
+    });
+
     test("a changed text is still there after a search", async () => {
         await setup([message(1, own)]);
         await show();

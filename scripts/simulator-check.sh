@@ -216,7 +216,8 @@ check search-offline-light light search "${search[@]}" -genosTestOffline 1
 check search-none-light light search -genosTestSession 1 -genosTestPress search \
     -genosTestQuery giraffe
 # The same, typed a second after the field was opened, as a person does. Above it is typed at once,
-# while the bar still moves. In both the first result is below the field.
+# while the bar still moves. In both the first result is below the field. A field that did not open,
+# or lost the keyboard before the picture, fails the check.
 search_later=(-genosTestTypeLater 1)
 check search-later-light light search "${search[@]}" "${search_later[@]}"
 check search-later-dark dark search "${search[@]}" "${search_later[@]}"
@@ -225,10 +226,15 @@ check search-later-japanese light search -genosTestSession 1 -genosTestPress sea
 largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
     -genosTestOffline 1
-check search-chat-light light search-chat "${chat[@]}" -genosTestPress search-chat \
-    -genosTestQuery hours
-check search-chat-dark dark search-chat "${chat[@]}" -genosTestPress search-chat \
-    -genosTestQuery hours
+search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check search-chat-light light search-chat "${search_chat[@]}"
+check search-chat-dark dark search-chat "${search_chat[@]}"
+check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
+check search-chat-later-dark dark search-chat "${search_chat[@]}" "${search_later[@]}"
+# The chat gets another name and more members while the field is open: it stays open.
+check search-chat-renamed-light light search-chat "${search_chat[@]}" -genosTestChatChange 1
+check search-chat-renamed-later-light light search-chat "${search_chat[@]}" "${search_later[@]}" \
+    -genosTestChatChange 1
 found=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=test-chat-2-2")
 check found-light light chat "${found[@]}"
 check found-dark dark chat "${found[@]}"

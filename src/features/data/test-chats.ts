@@ -6,6 +6,7 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
@@ -370,6 +371,18 @@ export function testStarter(): Starter {
         direct: async () => "test-chat-1",
         group: async () => "test-chat-2",
     };
+}
+
+/** The chat that is open gets another name and more members, once the job has pressed. */
+export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
+    if (!Settings.get("genosTestChatChange")) return;
+    afterTestPress(() =>
+        chats.onEvent("channel.updated", {
+            id: "test-chat-2",
+            title: "Kiosk launch 2027",
+            memberCount: 12,
+        })
+    );
 }
 
 const isOffline = () => !!Settings.get("genosTestOffline");

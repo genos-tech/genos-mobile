@@ -174,8 +174,11 @@ async function start(account: OpenAccount): Promise<Running> {
         await chats.open();
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
+            const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
+                "./test-chats"
+            );
             goTestOffline(chats, inbox);
+            changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
         }

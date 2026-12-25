@@ -1,8 +1,7 @@
 import { Stack } from "expo-router";
 import { type ComponentProps, useRef } from "react";
-import { Settings } from "react-native";
 
-import { useTestPress } from "@/platform/test-press";
+import { useTestSearch } from "./test-search";
 
 type Bar = ComponentProps<typeof Stack.SearchBar>;
 type Commands = NonNullable<NonNullable<Bar["ref"]>["current"]>;
@@ -22,17 +21,11 @@ export function SearchBar({
     onOpen?: (open: boolean) => void;
 }) {
     const field = useRef<Commands>(null);
-    useTestPress(test, () => {
-        const words = String(Settings.get("genosTestQuery") ?? "");
-        const type = () => {
-            field.current?.setText(words);
-            onType(words);
-        };
-        field.current?.focus();
-        // A person types once the field and the keyboard are there.
-        if (Settings.get("genosTestTypeLater")) setTimeout(type, 1000);
-        else type();
-    });
+    const tellTest = useTestSearch(test, field, onType);
+    const tell = (open: boolean) => {
+        tellTest(open);
+        onOpen?.(open);
+    };
     return (
         <Stack.SearchBar
             ref={field}
@@ -45,11 +38,11 @@ export function SearchBar({
             hideWhenScrolling={false}
             autoCapitalize="none"
             onChangeText={(event) => onType(event.nativeEvent.text)}
-            onFocus={() => onOpen?.(true)}
-            onBlur={() => onOpen?.(false)}
+            onFocus={() => tell(true)}
+            onBlur={() => tell(false)}
             onCancelButtonPress={() => {
                 onType("");
-                onOpen?.(false);
+                tell(false);
             }}
         />
     );
