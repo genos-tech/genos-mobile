@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 
-import { useDataState } from "@/features/data/data";
+import { retryData, useDataState } from "@/features/data/data";
 import { EarlierScreen, groupOf } from "@/features/ask/earlier-screen";
 import { ApiError } from "@shared/api";
 import type { Ask, AskSession } from "@shared/ask";
@@ -36,14 +37,18 @@ const one = (id: string, when: number, more: Partial<AskSession> = {}): AskSessi
     ...more,
 });
 
-async function open(sessions: jest.Mock, sessionId: string | null = null) {
+async function open(
+    sessions: jest.Mock,
+    sessionId: string | null = null,
+    turns: { state: string }[] = []
+) {
     const ask = {
         subscribe: () => () => {},
         get: () => state,
         sessions,
-        open: jest.fn(async () => {}),
+        open: jest.fn(async (_id: string) => {}),
     };
-    const state = { turns: [], sessionId, draft: "", problem: null, opening: null };
+    const state = { turns, sessionId, draft: "", problem: null, opening: null };
     const data = { ask: ask as unknown as Ask };
     jest.mocked(useDataState).mockReturnValue({ status: "ready", data } as never);
     const onReady = jest.fn();
@@ -76,11 +81,42 @@ test("a tap goes on with that conversation, and the open one is only shown", asy
     expect(screen.getByText(/, 2 questions$/)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: /^Question b/ })).toBeSelected();
 
+    await fireEvent.press(screen.getByRole("button", { name: /^Question a/ }));
+    // A second tap comes while the sheet goes away.
+    await fireEvent.press(screen.getByRole("button", { name: /^Question a/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(ask.open.mock.calls).toEqual([["a"]]);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test("the open one is only shown again, also while it is answered", async () => {
+    const sessions = jest.fn(async () => [one("b", at(24))]);
+    const { ask } = await open(sessions, "b", [{ state: "running" }]);
     await fireEvent.press(screen.getByRole("button", { name: /^Question b/ }));
     expect(ask.open).not.toHaveBeenCalled();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test("another one asks before it stops an answer", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockReturnValue();
+    const sessions = jest.fn(async () => [one("a", at(24))]);
+    const { ask } = await open(sessions, "b", [{ state: "running" }]);
     await fireEvent.press(screen.getByRole("button", { name: /^Question a/ }));
+    expect(ask.open).not.toHaveBeenCalled();
+    const [{ options }, choose] = sheet.mock.calls[0]!;
+    expect(options).toEqual(["Stop the answer", "Cancel"]);
+    await act(() => choose(1));
+    expect(ask.open).not.toHaveBeenCalled();
+    await act(() => choose(0));
     expect(ask.open).toHaveBeenCalledWith("a");
-    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test("what is kept on the device could not be opened: that is tried again", async () => {
+    jest.mocked(useDataState).mockReturnValue({ status: "failed" } as never);
+    await render(<EarlierScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(retryData).toHaveBeenCalled();
 });
 
 test("a search waits for a pause, and the list stays until the answer is there", async () => {

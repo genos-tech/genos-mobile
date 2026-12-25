@@ -353,7 +353,9 @@ describe("earlier conversations", () => {
     });
 
     test.each([
-        [new ApiError("not-found", 404), "gone"],
+        [new ApiError("not-found", 404, true), "gone"],
+        // Not from Genos, so it says nothing about the conversation.
+        [new ApiError("not-found", 404), "failed"],
         [new ApiError("offline"), "failed"],
     ])("%s", async (error, status) => {
         const { ask } = conversation({ get: () => Promise.reject(error) });
@@ -361,6 +363,29 @@ describe("earlier conversations", () => {
         expect(ask.get().opening).toEqual({ id: "s1", status });
         ask.startNew();
         expect(ask.get().opening).toBeNull();
+    });
+
+    test("one that is still being answered is not an empty conversation", async () => {
+        const get = (async () => ({ turns: [] })) as unknown as Api["get"];
+        const { ask, send } = conversation({ get });
+        await ask.open("s1");
+        expect(ask.get()).toMatchObject({ opening: { status: "unanswered" }, sessionId: null });
+        // A new question does not go into what the person cannot see.
+        expect((await send("Else")).body).toMatchObject({ new_conversation: true });
+    });
+
+    test("a question that ran a skill runs it again", async () => {
+        const skill = { id: "skill-1", version_no: 3, slug: "weekly" };
+        const row = { run_id: "1", query: "/weekly go", answer: "", status: "cancelled", skill };
+        const get = (async () => ({ turns: [row] })) as unknown as Api["get"];
+        const { ask, server } = conversation({ get });
+        await ask.open("s1");
+        ask.again();
+        await server.settle();
+        expect(server.last().body).toMatchObject({
+            query: "/weekly go",
+            skill: { id: "skill-1", version_no: 3 },
+        });
     });
 
     test("the one opened last is shown, whichever comes first", async () => {
