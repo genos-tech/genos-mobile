@@ -21,8 +21,11 @@ declare const clearTimeout: (id: number | undefined) => void;
 
 /** Text comes in many small pieces. The screen is drawn again only this often. */
 const DRAW_MS = 80;
-/** The server says something at every step. After so long a silence the connection is dead. */
-const SILENCE_MS = 120_000;
+/**
+ * After so long a silence the connection is dead. The server says something at every step, but one
+ * step can think for minutes, and closing the connection ends its work.
+ */
+const SILENCE_MS = 300_000;
 
 /** Why a question was not taken. The server's own words speak of buying, so they are not kept. */
 export type AskProblem = "limit" | "busy" | "away" | "offline" | "failed";
@@ -93,6 +96,8 @@ export interface AskOptions {
 
 const EMPTY = { turns: [], sessionId: null, problem: null, opening: null };
 const RUNS = "/api/v2/agent";
+/** The header with the conversation that a question was put into. */
+const SESSION = "X-Genos-Session";
 
 const FAILURES: [RegExp, AskFailure][] = [
     [/\bAI credits\b/, "limit"],
@@ -262,8 +267,11 @@ export function createAsk({
         current = stream;
         listen();
         try {
-            await stream.reply;
+            const reply = await stream.reply;
             if (!mine()) return;
+            // Told at the start, so an answer that has no end still belongs to a conversation.
+            const sessionId = reply.header?.(SESSION);
+            if (sessionId) publish({ sessionId });
             onTaken();
             const lines = createLines((line) => {
                 const event = mine() && readEvent(line);
@@ -350,7 +358,8 @@ export function createAsk({
         again() {
             const turn = last();
             if (!turn || !isOver(turn)) return;
-            const keeps = turn.answer || turn.state === "done";
+            // A yes may have been heard, also when nothing was answered to it.
+            const keeps = turn.answer || turn.decision || turn.state === "done";
             void ask(turn.question, keeps ? state.turns : state.turns.slice(0, -1), false);
         },
 

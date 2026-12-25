@@ -14,6 +14,7 @@ function answer(pieces: Uint8Array[], then: () => Promise<unknown> = async () =>
     };
     const asked = jest.fn(async (_url: string, _init: RequestInit) => ({
         status: 200,
+        headers: new Headers({ "X-Genos-Session": "s1" }),
         json: async () => ({}),
         body: { getReader: () => ({ read }) },
     }));
@@ -25,7 +26,9 @@ test("hands on the text as it comes, also when a letter is cut in two", async ()
     const bytes = new TextEncoder().encode("残り一つ 🎟️");
     const asked = answer([bytes.slice(0, 4), bytes.slice(4, 14), bytes.slice(14)]);
     const stream = openStream("https://api.example.com/x/", init);
-    expect((await stream.reply).status).toBe(200);
+    const reply = await stream.reply;
+    expect(reply.status).toBe(200);
+    expect(reply.header?.("x-genos-session")).toBe("s1");
     const heard: string[] = [];
     await stream.read((text) => heard.push(text));
     expect(heard.join("")).toBe("残り一つ 🎟️");

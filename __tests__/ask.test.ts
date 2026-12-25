@@ -119,6 +119,30 @@ test("stopping ends it on the server too, and what came stays", async () => {
     expect(ask.get().turns.map((one) => one.state)).toEqual(["stopped", "running"]);
 });
 
+test("a stopped first answer still belongs to its conversation", async () => {
+    const { ask, send } = conversation();
+    const asked = await send("Summarize the kiosk project");
+    await asked.take(200, {}, "s7");
+    ask.stop();
+    const { body } = await send("Only the open tasks");
+    expect(body).toMatchObject({ session_id: "s7", resume: true });
+    expect(body).not.toHaveProperty("new_conversation");
+});
+
+test("a yes that was perhaps heard stays on the screen when it is asked again", async () => {
+    const { ask, server, send, turn } = conversation();
+    const asked = await send("Make a task");
+    await asked.take();
+    await asked.say(CARD);
+    void ask.decide("approve");
+    await server.settle();
+    await server.last().take();
+    await server.last().drop();
+    expect(turn()).toMatchObject({ state: "lost", decision: "approve", answer: "" });
+    ask.again();
+    expect(ask.get().turns.map((one) => one.state)).toEqual(["lost", "running"]);
+});
+
 test("stopped before the server said a word, the question is not back in the field", async () => {
     const { ask, server, kept, send, turn } = conversation();
     await send("Quick");
@@ -178,13 +202,13 @@ test.each(["end", "drop"] as const)(
     }
 );
 
-test("two minutes of silence are a lost connection", async () => {
+test("minutes of silence are a lost connection", async () => {
     const { send, turn } = conversation();
     const asked = await send("What is open?");
     await asked.take();
-    jest.advanceTimersByTime(110_000);
+    jest.advanceTimersByTime(280_000);
     await asked.say({ type: "tool_call_start", step: 1, tool_name: "search_tasks" });
-    jest.advanceTimersByTime(110_000);
+    jest.advanceTimersByTime(280_000);
     expect(turn().state).toBe("running");
     jest.advanceTimersByTime(20_000);
     expect(turn().state).toBe("lost");

@@ -16,7 +16,7 @@ const DEEPEST = 8;
 const ESCAPED = /[\\`*_{}[\]()#+\-.!|~<>]/;
 const WEB = /https?:\/\/[^\s<>"'`、。，）」]+/y;
 const LINK =
-    /!?\[((?:\\.|[^\]\\])*)\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))*)>?(?:\s+["'][^"']*["'])?\s*\)/y;
+    /!?\[((?:\\.|\[[^[\]]*\]|[^[\]\\])*)\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))*)>?(?:\s+["'][^"']*["'])?\s*\)/y;
 const ANGLE = /<(https?:\/\/[^\s<>]+|[^\s<>@]+@[^\s<>@]+)>/y;
 const BREAK = /<br\s*\/?>/iy;
 const MARKS: [string, keyof TextStyle][] = [
@@ -31,7 +31,22 @@ const match = (pattern: RegExp, text: string, at: number) => {
     pattern.lastIndex = at;
     return pattern.exec(text);
 };
+/** A half-written link at the end. */
+const HALF_LINK = /!?\[(?:\[[^[\]]*\]|[^[\]])*(?:\[[^[\]]*|\](?:\([^)]*)?)?$/;
 const isWord = (letter: string | undefined) => !!letter && /[\p{L}\p{N}]/u.test(letter);
+
+/** A full stop after an address belongs to the sentence, and so does the end of a bracket. */
+function trimAddress(found: string): string {
+    const count = (bracket: string) => found.split(bracket).length;
+    let open = count(")") - count("(");
+    let end = found.length;
+    for (; /[.,;:!?*_~)\]]/.test(found[end - 1] ?? ""); end -= 1) {
+        if (found[end - 1] !== ")") continue;
+        if (open <= 0) break;
+        open -= 1;
+    }
+    return found.slice(0, end);
+}
 
 /** Where the style that starts before `from` ends, or -1. */
 function closing(text: string, mark: string, from: number): number {
@@ -113,11 +128,10 @@ export function readInline(
                 continue;
             }
         }
-        if (letter === "h" && !style.href && !isWord(text[at - 1])) {
+        if (letter === "h" && !style.href && !/[a-z\d]/i.test(text[at - 1] ?? "")) {
             const found = match(WEB, text, at);
             if (found) {
-                // The full stop after an address belongs to the sentence.
-                const href = found[0].replace(/[.,;:!?*_~)\]]+$/, "");
+                const href = trimAddress(found[0]);
                 flush();
                 runs.push({ ...style, text: href, href });
                 at += href.length;
@@ -152,8 +166,10 @@ export function readInline(
     return runs;
 }
 
-const FENCE = /^\s*(`{3,}|~{3,})/;
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+/** A line such as "```npm test``` runs it" only begins with code. */
+const FENCE = /^(\s*)(`{3,}(?!.*`)|~{3,})/;
+const FENCE_END = /^\s*(`{3,}|~{3,})\s*$/;
+const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/;
 const DIVIDER = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const ITEM = /^(\s*)(?:([-*+•])|(\d{1,9})[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
 const QUOTE = /^ {0,3}>\s?/;
@@ -166,10 +182,23 @@ const cells = (line: string): string[] =>
         .split(/(?<!\\)\|/)
         .map((cell) => cell.trim().replaceAll("\\|", "|"));
 
+const isTable = (line: string, next = ""): boolean =>
+    line.includes("|") && TABLE_LINE.test(next) && cells(line).length === cells(next).length;
+
+/** Whether the text ends inside a block of code. */
+function endsInCode(lines: string[]): boolean {
+    let fence: string | undefined;
+    for (const line of lines) {
+        if (!fence) fence = FENCE.exec(line)?.[2];
+        else if (FENCE_END.exec(line)?.[1]!.startsWith(fence)) fence = undefined;
+    }
+    return !!fence;
+}
+
 /** Leaves out what is only half there: a link without its end, or a mark without its text. */
 function finished(text: string): string {
     const start = text.lastIndexOf("\n") + 1;
-    let last = text.slice(start).replace(/!?\[[^\]]*(?:\](?:\([^)]*)?)?$/, "");
+    let last = text.slice(start).replace(HALF_LINK, "");
     last = last.replace(/[*_~`]+$/, "");
     for (const mark of ["`", "**"]) {
         // An end is added, so the words have their look from the start.
@@ -180,8 +209,8 @@ function finished(text: string): string {
 
 export function readMarkdown(source: string, options: MarkdownOptions = {}): Block[] {
     const whole = source.replace(/\r\n?/g, "\n");
-    const inFence = whole.split("\n").filter((line) => FENCE.test(line)).length % 2 === 1;
-    const lines = (options.growing && !inFence ? finished(whole) : whole).split("\n");
+    let lines = whole.split("\n");
+    if (options.growing && !endsInCode(lines)) lines = finished(whole).split("\n");
     const blocks: Block[] = [];
     const key = () => String(blocks.length);
     /** The lists that are open, from the outside in. */
@@ -207,14 +236,15 @@ export function readMarkdown(source: string, options: MarkdownOptions = {}): Blo
 
     for (let at = 0; at < lines.length; at += 1) {
         const line = lines[at]!;
-        const fence = FENCE.exec(line)?.[1];
+        const [, before = "", fence] = FENCE.exec(line) ?? [];
         if (fence) {
             close();
             const code: string[] = [];
             for (at += 1; at < lines.length; at += 1) {
-                const end = FENCE.exec(lines[at]!)?.[1];
-                if (end?.startsWith(fence)) break;
-                code.push(lines[at]!);
+                if (FENCE_END.exec(lines[at]!)?.[1]!.startsWith(fence)) break;
+                // Code under an item stands as far in as the item, which is no part of it.
+                const space = /^\s*/.exec(lines[at]!)![0].length;
+                code.push(lines[at]!.slice(Math.min(space, before.length)));
             }
             blocks.push({
                 key: key(),
@@ -258,17 +288,27 @@ export function readMarkdown(source: string, options: MarkdownOptions = {}): Blo
         } else if (HEADING.test(line)) {
             close();
             lists = [];
-            const [, signs, text] = HEADING.exec(line)!;
-            open = { role: "heading", depth: 0, lines: [text!], more: { level: signs!.length } };
+            const [, signs, title] = HEADING.exec(line)!;
+            // Signs at the end only repeat those at the start, but "C#" is a name.
+            const text = title!.trimEnd().replace(/(?:^|\s)#+$/, "");
+            open = { role: "heading", depth: 0, lines: [text], more: { level: signs!.length } };
             close();
         } else if (QUOTE.test(line)) {
-            const text = line.replace(QUOTE, "");
+            const quoted = line.replace(QUOTE, "");
+            if (!quoted.trim()) {
+                close();
+                continue;
+            }
+            const isItem = ITEM.test(quoted);
+            const text = isItem ? quoted.replace(/^\s*[-*+]\s/, "• ") : quoted;
+            if (isItem && open?.role === "quote") open.lines.push(`${open.lines.pop()}<br>`);
             if (open?.role !== "quote") {
                 close();
                 open = { role: "quote", depth: 0, lines: [] };
             }
             open.lines.push(text);
-        } else if (line.includes("|") && TABLE_LINE.test(lines[at + 1] ?? "") && !open) {
+        } else if (isTable(line, lines[at + 1])) {
+            close();
             const head = cells(line);
             const rows = [head];
             for (at += 2; at < lines.length && lines[at]!.includes("|"); at += 1) {

@@ -56,6 +56,21 @@ test("a name with words becomes a link, and an id as its words becomes the title
     );
 });
 
+test("a name in code is an example and stays, and brackets may be in the words of a link", () => {
+    const task = source("task", "task:12", { title: "Tickets" });
+    for (const answer of [
+        "The id `task:12` means that.",
+        "```\nGET task:12\n```",
+        "```\ntask:12",
+    ]) {
+        expect(cited(answer, task)).toBe(answer);
+        expect(citedSources(answer, [task])).toEqual([]);
+    }
+    expect(cited("[Fix [mobile] bug](task:12) `x` (task:12).", task)).toBe(
+        `[Fix [mobile] bug](${SOURCE_SCHEME}task:12) \`x\`.`
+    );
+});
+
 test("a chat is found without its prefix and with a wrong end, a task never by a likeness", () => {
     const thread = source("chat", `gm:${chat}:thread:4`);
     const link = `[they](${SOURCE_SCHEME}chat:gm:${chat}:thread:4)`;

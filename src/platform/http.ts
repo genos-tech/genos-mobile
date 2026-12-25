@@ -45,6 +45,7 @@ export const openStream: StreamTransport = (url, init) => {
         reply: asked.then((reply) => ({
             status: reply.status,
             json: () => reply.json() as Promise<unknown>,
+            header: (name) => reply.headers.get(name),
         })),
         async read(onText) {
             const reader = (await asked).body?.getReader();

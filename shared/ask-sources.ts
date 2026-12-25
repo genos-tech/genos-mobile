@@ -127,7 +127,7 @@ const EVENT = `calendar_event:${UUID}:[\\w-]+`;
 const token = (end: string) => `(?:${KINDS}:[^${end}\\s]+|${EVENT}|${CHAT}[^${end}\\s]*)`;
 
 const SEPARATORS = ",;、，";
-const LINK = new RegExp(`\\[([^\\]]+?)\\]\\((${token(")")})\\)`, "g");
+const LINK = new RegExp(`\\[((?:\\[[^[\\]]*\\]|[^[\\]])+?)\\]\\((${token(")")})\\)`, "g");
 const SINGLE = new RegExp(`[ \\t]?\\[(${token("\\]")})\\](?!\\()`, "g");
 const MEMBER = token(`\\]${SEPARATORS}`);
 const GROUP = new RegExp(
@@ -144,6 +144,9 @@ const BARE = new RegExp(
 );
 const ONLY_A_NAME = new RegExp(`^${token("\\s")}$`);
 const HAS_UUID = new RegExp(UUID);
+
+/** Code, at every other place of a split. A name in it is an example. */
+const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/;
 
 /** Stands where something was taken out, so only the brackets around it are tidied. */
 const GONE = "\uE000";
@@ -227,20 +230,26 @@ export const cite = (
     known: Known,
     labelFor: (source: AskSource) => string
 ): string =>
-    takeOut(answer, known, labelFor)
-        .replace(ROW_OF_GONE, GONE)
-        .replace(new RegExp(`[ \\t]+${GONE}`, "g"), GONE)
-        .replace(EMPTY_BRACKETS, "")
-        .replaceAll(GONE, "");
+    answer
+        .split(CODE)
+        .map((part, index) =>
+            index % 2
+                ? part
+                : takeOut(part, known, labelFor)
+                      .replace(ROW_OF_GONE, GONE)
+                      .replace(new RegExp(`[ \\t]+${GONE}`, "g"), GONE)
+                      .replace(EMPTY_BRACKETS, "")
+                      .replaceAll(GONE, "")
+        )
+        .join("");
 
 /** The sources an answer names, and those Genos made or changed. The others were only looked at. */
 export function citedSources(answer: string, sources: AskSource[]): AskSource[] {
     const known = byKey(sources);
     const cited = new Set<string | null>();
-    // A name in code is an example.
-    const prose = answer.replace(/```[\s\S]*?```|`[^`\n]*`/g, "");
+    const prose = answer.split(CODE).filter((_, index) => index % 2 === 0);
     takeOut(
-        prose,
+        prose.join("\n"),
         known,
         () => "",
         (name) => cited.add(resolve(name, known))

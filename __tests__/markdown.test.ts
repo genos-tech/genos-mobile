@@ -91,6 +91,55 @@ test.each([
     ],
 ])("the styles of %s", (text, expected) => expect(readInline(text)).toEqual(expected));
 
+test("a table and code directly under other text, also under an item", () => {
+    expect(shape("Tasks:\n| A | B |\n|---|---|\n| 1 | 2 |")).toEqual([
+        "paragraph 0 Tasks:",
+        "table 0 A\tB\n1\t2",
+    ]);
+    expect(shape("a | b\n---")).toEqual(["paragraph 0 a | b", "divider 0 "]);
+    expect(readMarkdown("1. Run:\n   ```bash\n   npm ci\n     x\n   ```")[1]).toMatchObject({
+        code: "npm ci\n  x",
+    });
+});
+
+test("only a line of nothing but a fence begins or ends code", () => {
+    expect(shape("```npm test``` runs it.\n\nThen go on.")).toEqual([
+        "paragraph 0 npm test runs it.",
+        "paragraph 0 Then go on.",
+    ]);
+    expect(shape("````\n```python\nx\n```\n````\nafter")).toEqual([
+        "code 0 ```python\nx\n```",
+        "paragraph 0 after",
+    ]);
+    expect(shape("```npm test``` runs **i", true)).toEqual(["paragraph 0 npm test runs i"]);
+});
+
+test("a heading keeps a sign that belongs to its last word", () => {
+    expect(shape("## Examples in C#\n# F# ##\n# #")).toEqual([
+        "heading 0 Examples in C#",
+        "heading 0 F#",
+        "heading 0 ",
+    ]);
+});
+
+test("a quote keeps its parts and its items apart", () => {
+    expect(shape("> - a\n> - b\n>\n> next\n> line")).toEqual([
+        "quote 0 • a\n• b",
+        "quote 0 next line",
+    ]);
+});
+
+test("an address in Japanese text, and one that ends in a bracket", () => {
+    const hrefs = (text: string) => readInline(text).flatMap(({ href }) => href ?? []);
+    expect(hrefs("詳細はhttps://a.dev/x を見る")).toEqual(["https://a.dev/x"]);
+    expect(hrefs("See https://a.dev/P_(genus)")).toEqual(["https://a.dev/P_(genus)"]);
+    expect(hrefs("(see https://a.dev/P_(genus)).")).toEqual(["https://a.dev/P_(genus)"]);
+    expect(hrefs("(see https://a.dev/p)")).toEqual(["https://a.dev/p"]);
+    expect(hrefs("[a [b] c](https://a.dev)")).toEqual(Array(1).fill("https://a.dev"));
+    expect(shape("See [Fix [mobile] bu", true)).toEqual(["paragraph 0 See"]);
+    expect(shape("See [Fix [mob", true)).toEqual(["paragraph 0 See"]);
+});
+
 test("only a web or mail address, or one the caller knows, becomes a link", () => {
     const link = (href: string) =>
         href === "genos-source:task:1" ? { link: { screen: "task" as const, id: "1" } } : null;
@@ -126,5 +175,7 @@ test("a made-up text does not take long", () => {
     for (const piece of ["**a ", "*a ", "_a ", "[", "[a](", "`", "| ", "> ", "- "]) {
         readMarkdown(piece.repeat(10_000), { growing: true });
     }
+    readMarkdown(`# a${" ".repeat(20_000)}b`);
+    readMarkdown(`See https://a.dev/${")".repeat(20_000)}`);
     expect(Date.now() - started).toBeLessThan(5_000);
 });

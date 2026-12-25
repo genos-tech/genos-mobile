@@ -6,7 +6,7 @@ export interface Asked {
     body: Record<string, unknown>;
     token: string;
     /** Takes the question, or refuses it. */
-    take(status?: number, body?: unknown): Promise<void>;
+    take(status?: number, body?: unknown, sessionId?: string): Promise<void>;
     say(...events: Record<string, unknown>[]): Promise<void>;
     /** Text as it comes over the line, which may end anywhere. */
     piece(text: string): Promise<void>;
@@ -33,8 +33,12 @@ export function askServer() {
             body: JSON.parse(init.body) as Record<string, unknown>,
             token: init.headers.Authorization!,
             closed: false,
-            take(status = 200, body = {}) {
-                reply.resolve({ status, json: async () => body });
+            take(status = 200, body = {}, sessionId) {
+                reply.resolve({
+                    status,
+                    json: async () => body,
+                    header: (name) => (name === "X-Genos-Session" ? (sessionId ?? null) : null),
+                });
                 return settle();
             },
             say: (...events) =>

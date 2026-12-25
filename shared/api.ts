@@ -137,7 +137,9 @@ export function createStreams(options: {
                 current = options.open(`${options.base}${path}`, {
                     method: "POST",
                     headers: {
-                        Accept: "application/x-ndjson",
+                        // Not the type of the pieces: the server would refuse to answer in one
+                        // that it does not list.
+                        Accept: "*/*",
                         Authorization: `Bearer ${access}`,
                         "Content-Type": "application/json",
                     },
