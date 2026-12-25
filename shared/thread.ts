@@ -9,9 +9,15 @@ export interface ThreadStore {
     replies(rootId: string): Promise<Message[]>;
     /**
      * A page of older replies, all or nothing. An older copy never replaces a newer one. `wanted`
-     * is asked when the write is due, after everything written before it.
+     * is asked when the write is due, after everything written before it. `last` is asked then
+     * too: it names the thread when the server has nothing older than this page.
      */
-    addReplies(wanted: () => Message[]): Promise<void>;
+    addReplies(
+        wanted: () => Message[],
+        last?: () => { channelId: string; rootId: string } | null
+    ): Promise<void>;
+    /** The server gave the thread in full, and its chat was not fetched anew since. */
+    gaveAll(channelId: string, rootId: string): Promise<boolean>;
     cursor(channelId: string, timeline: "threads"): Promise<string | null>;
     unsent(): Promise<Unsent[]>;
     onChange(listener: (change: StoreChange) => void): () => void;
@@ -56,6 +62,8 @@ export function createThread(options: ThreadOptions) {
     let settled = false;
     /** The message's count was asked for, so replies that are not here are older ones. */
     let counted = false;
+    /** The server has nothing older: a count that is larger is of replies it does not give. */
+    let full = false;
     /** The chat's copy was replaced, so its older replies may be gone again. */
     let replaced = false;
     let filling: Promise<void> | null = null;
@@ -84,14 +92,18 @@ export function createThread(options: ThreadOptions) {
 
     /** How many replies the message counts that are not here. */
     const uncounted = () => (Number(state.root?.replyCount ?? 0) || 0) - state.replies.length;
+    /** How many of them there is a point in asking the server for. */
+    const older = () => (full ? 0 : uncounted());
 
     async function read() {
-        const [[stored], replies, unsent, known] = await Promise.all([
+        const [[stored], replies, unsent, known, gaveAll] = await Promise.all([
             store.byIds([rootId]),
             store.replies(rootId),
             store.unsent(),
             store.cursor(channelId, "threads"),
+            store.gaveAll(channelId, rootId),
         ]);
+        full = gaveAll;
         // A chat that is fetched anew can leave the message out, and it is still there.
         const root = stored ?? state.root;
         const before = new Map(state.replies.map((reply) => [reply.id, reply]));
@@ -144,8 +156,8 @@ export function createThread(options: ThreadOptions) {
         const path = `/api/v3/channels/${encodeURIComponent(channelId)}/messages/older/`;
         let oldest: Message | null = null;
         try {
-            while (!closed && state.status !== "gone" && uncounted() > 0) {
-                publish({ older: "loading", missing: uncounted() });
+            while (!closed && state.status !== "gone" && older() > 0) {
+                publish({ older: "loading", missing: older() });
                 changedSince.clear();
                 const asked = closings;
                 const answer: { messages?: unknown; hasMore?: unknown } = await from.get(path, {
@@ -159,8 +171,9 @@ export function createThread(options: ThreadOptions) {
                 // Nothing of it is kept once the thread was left or the chat is not this
                 // person's, and nothing that was changed or deleted since it was asked for.
                 const stale = () => replaced || asked !== closings || state.status === "gone";
-                await store.addReplies(() =>
-                    stale() ? [] : page.filter((one) => !changedSince.has(one.id))
+                await store.addReplies(
+                    () => (stale() ? [] : page.filter((one) => !changedSince.has(one.id))),
+                    () => (answer.hasMore === false && !stale() ? { channelId, rootId } : null)
                 );
                 // The chat was fetched anew, or the thread was opened again: from the start.
                 if (stale()) {
@@ -181,7 +194,7 @@ export function createThread(options: ThreadOptions) {
             publish({ older: "idle", missing: 0 });
         } catch (error) {
             onError(error);
-            publish({ older: "failed", missing: Math.max(0, uncounted()) });
+            publish({ older: "failed", missing: Math.max(0, older()) });
         }
     }
 
@@ -214,7 +227,7 @@ export function createThread(options: ThreadOptions) {
         }
         await next(async () => {
             await read();
-            publish({ missing: Math.max(0, uncounted()) });
+            publish({ missing: Math.max(0, older()) });
             if (state.status !== "loading") return;
             publish({ status: state.root && !api ? "ready" : "failed" });
         });
