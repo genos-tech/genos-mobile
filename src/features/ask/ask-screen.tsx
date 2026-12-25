@@ -16,6 +16,7 @@ import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
+import { format } from "@shared/format";
 
 import { AskField } from "./ask-field";
 import { FirstQuestion } from "./first-question";
@@ -149,7 +150,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                                     title={refused.title}
                                     body={
                                         draft.trim()
-                                            ? `${refused.body} ${t.problem.kept}`
+                                            ? format(t.problem.kept, { why: refused.body })
                                             : refused.body
                                     }
                                 />
