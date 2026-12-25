@@ -382,6 +382,11 @@ inbox=(-genosTestSession 1 -genosTestPath /inbox)
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
+# The activities alone: a close that no person made, and a row written through an AI app.
+rows=(-genosTestInbox activities)
+check inbox-rows-light light inbox "${inbox[@]}" "${rows[@]}"
+check inbox-rows-dark dark inbox "${inbox[@]}" "${rows[@]}"
+check inbox-rows-japanese light inbox "${inbox[@]}" "${rows[@]}" "${japanese[@]}"
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.
 words=(-genosTestInbox words -genosTestPress inbox-answer)

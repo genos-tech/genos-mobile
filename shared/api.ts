@@ -38,11 +38,28 @@ export type Transport = (
     init: { method: string; headers: Record<string, string>; body?: string }
 ) => Promise<Reply>;
 
+/** An answer that arrives in pieces, from the moment it is asked for. */
+export interface Stream {
+    /** The server's first word. Rejects when there is none. */
+    reply: Promise<Reply>;
+    /** Hands on each piece of text. Resolves at the end, and rejects when it breaks off. */
+    read(onText: (text: string) => void): Promise<void>;
+    /** Ends it now, on the server too. */
+    close(): void;
+}
+
+export type StreamTransport = (
+    url: string,
+    init: { method: string; headers: Record<string, string>; body: string }
+) => Stream;
+
+export type OpenStream = (path: string, body: unknown) => Stream;
+
 export interface Api {
     get<T>(path: string, query?: Record<string, string | undefined>): Promise<T>;
     post<T>(path: string, body: unknown): Promise<T>;
     put<T>(path: string, body: unknown): Promise<T>;
-    delete(path: string, query?: Record<string, string>): Promise<void>;
+    delete(path: string, query?: Record<string, string>, body?: unknown): Promise<void>;
 }
 
 export function createApi(options: {
@@ -82,15 +99,7 @@ export function createApi(options: {
                     throw new ApiError("server", reply.status);
                 }
             }
-            const { status } = reply;
-            throw new ApiError(
-                kindOf(status),
-                status,
-                (status === 403 || status === 404) && (await isApiRefusal(reply)),
-                false,
-                (status === 413 || status === 429) && (await isPlanLimit(reply)),
-                status === 410 ? await codeOf(reply) : undefined
-            );
+            throw await refusal(reply);
         }
     }
 
@@ -103,10 +112,75 @@ export function createApi(options: {
 
     return {
         get: (path, query = {}) => request("GET", withQuery(path, query)),
-        delete: (path, query = {}) => request("DELETE", withQuery(path, query)),
+        delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), body),
         post: (path, body) => request("POST", path, body),
         put: (path, body) => request("PUT", path, body),
     };
+}
+
+/**
+ * The same for an answer that arrives in pieces: the token is renewed once here too.
+ */
+export function createStreams(options: {
+    base: string;
+    open: StreamTransport;
+    token: (options?: { refused?: string }) => Promise<string | null>;
+}): OpenStream {
+    return (path, body) => {
+        let current: Stream | null = null;
+        let closed = false;
+        async function start(): Promise<Reply> {
+            if (!path.startsWith("/")) throw new ApiError("rejected");
+            let access = await options.token();
+            for (let attempt = 0; ; attempt += 1) {
+                if (closed || !access) throw new ApiError("offline", undefined, false, true);
+                current = options.open(`${options.base}${path}`, {
+                    method: "POST",
+                    headers: {
+                        // Not the type of the pieces: the server would refuse to answer in one
+                        // that it does not list.
+                        Accept: "*/*",
+                        Authorization: `Bearer ${access}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify(body),
+                });
+                const reply = await current.reply.catch(() => {
+                    throw new ApiError("offline");
+                });
+                if (reply.status === 401 && attempt === 0) {
+                    access = await options.token({ refused: access });
+                    continue;
+                }
+                if (reply.status >= 200 && reply.status < 300) return reply;
+                throw await refusal(reply);
+            }
+        }
+        return {
+            reply: start(),
+            async read(onText) {
+                await current?.read(onText).catch(() => {
+                    throw new ApiError("offline");
+                });
+            },
+            close() {
+                closed = true;
+                current?.close();
+            },
+        };
+    };
+}
+
+async function refusal(reply: Reply): Promise<ApiError> {
+    const { status } = reply;
+    return new ApiError(
+        kindOf(status),
+        status,
+        (status === 403 || status === 404) && (await isApiRefusal(reply)),
+        false,
+        (status === 413 || status === 429) && (await isPlanLimit(reply)),
+        status === 410 ? await codeOf(reply) : undefined
+    );
 }
 
 /**
@@ -150,6 +224,6 @@ export function apiUntil(api: Api, ended: () => boolean): Api {
         get: (path, query) => go(() => api.get(path, query)),
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
-        delete: (path, query) => go(() => api.delete(path, query)),
+        delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
 }

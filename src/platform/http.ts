@@ -2,9 +2,16 @@
  * The app's way of sending a request to the Genos servers. No answer is kept by the system: the
  * native part `WebCacheOff` sees to that, because `fetch` ignores the option `cache` here.
  */
-import type { Transport } from "@shared/api";
+import type { StreamTransport, Transport } from "@shared/api";
 
 const LONGEST_MS = 30_000;
+
+const SAFE = {
+    // The system would keep and send cookies by default. The app has its own session.
+    credentials: "omit",
+    // A token or password is never carried on to another address.
+    redirect: "error",
+} as const;
 
 export const send: Transport = async (url, init) => {
     const giveUp = new AbortController();
@@ -13,10 +20,7 @@ export const send: Transport = async (url, init) => {
     try {
         const reply = await fetch(url, {
             ...init,
-            // The system would keep and send cookies by default. The app has its own session.
-            credentials: "omit",
-            // A token or password is never carried on to another address.
-            redirect: "error",
+            ...SAFE,
             signal: giveUp.signal,
         });
         const text = await reply.text();
@@ -28,4 +32,33 @@ export const send: Transport = async (url, init) => {
     } finally {
         clearTimeout(timer);
     }
+};
+
+/**
+ * An answer that arrives in pieces. It has no time limit here, because a long answer is a good
+ * one: whoever reads it closes it when nothing comes any more.
+ */
+export const openStream: StreamTransport = (url, init) => {
+    const stop = new AbortController();
+    const asked = fetch(url, { ...init, ...SAFE, signal: stop.signal });
+    return {
+        reply: asked.then((reply) => ({
+            status: reply.status,
+            json: () => reply.json() as Promise<unknown>,
+            header: (name) => reply.headers.get(name),
+        })),
+        async read(onText) {
+            const reader = (await asked).body?.getReader();
+            if (!reader) throw new Error("No body");
+            // A letter of several bytes can be cut in two. The decoder keeps the first half.
+            const decoder = new TextDecoder();
+            for (;;) {
+                const { done, value } = await reader.read();
+                const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+                if (text) onText(text);
+                if (done) return;
+            }
+        },
+        close: () => stop.abort(),
+    };
 };
