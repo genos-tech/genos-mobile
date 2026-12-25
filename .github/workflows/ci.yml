@@ -8,7 +8,7 @@ name: CI
 
 on:
     push:
-        branches: [main]
+        branches: [main, a-nativelook-probe-whole]
     pull_request:
         types: [opened, synchronize, reopened, ready_for_review]
 
@@ -88,7 +88,6 @@ jobs:
     simulator-javascript:
         name: iPhone simulator, JavaScript
         if: github.event_name == 'push' || !github.event.pull_request.draft
-        needs: [checks, ios-project]
         runs-on: ubuntu-24.04
         timeout-minutes: 15
         outputs:
