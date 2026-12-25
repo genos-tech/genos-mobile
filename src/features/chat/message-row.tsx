@@ -58,6 +58,9 @@ export interface RowActions {
     /** Opens the thread. Left out inside of one. */
     reply?: (message: Message) => void;
     react: (message: Message, emoji: string) => void;
+    /** Shows who reacted, starting with one emoji. */
+    who: (message: Message, emoji?: string) => void;
+    reactMore: (message: Message) => void;
     /** For one that was not sent, or not yet. */
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
@@ -262,6 +265,12 @@ function Content(props: RowProps) {
             open,
         })),
         ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
+        ...(message && on && groups.length
+            ? [
+                  { name: t.reactions.who, open: () => on.who(message) },
+                  { name: t.reactions.add, open: () => on.reactMore(message) },
+              ]
+            : []),
         ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
     ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
@@ -388,7 +397,8 @@ function Content(props: RowProps) {
                     <Reactions
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}
-                        onLongPress={() => openMenu?.()}
+                        onLongPress={(emoji) => on?.who(message, emoji)}
+                        onAdd={() => on?.reactMore(message)}
                     />
                 ) : null}
                 {message && replies ? (

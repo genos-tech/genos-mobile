@@ -30,6 +30,8 @@ import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
+import { createEmoji, type Emoji } from "@shared/emoji-store";
+import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
@@ -50,6 +52,10 @@ export interface Data {
     presence: Presence;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
+    /** The team's emoji, the quick reactions and those used of late. */
+    emoji: Emoji;
+    /** The server's GIF search; without words, what is popular now. */
+    gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
     capture: Capture;
     /** Requests, mentions and reminders. */
@@ -165,6 +171,19 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     await capture.open();
     const presence = createPresence();
+    const asked = api;
+    const emoji = createEmoji({
+        store,
+        server:
+            asked && liveBase
+                ? {
+                      team: () =>
+                          asked.get(`/api/v2/team-emoji/?team_id=${encodeURIComponent(teamId)}`),
+                      settings: () => asked.get("/api/v2/user/preferences/ui-settings/"),
+                  }
+                : null,
+        onError,
+    });
     const inbox = createInbox({
         store,
         server: api && liveBase ? createInboxServer(api, teamId) : null,
@@ -177,25 +196,30 @@ async function start(account: OpenAccount): Promise<Running> {
         server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
         onError,
     });
-    const asked = api;
     const notes = createNotes({
         store,
         load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
         onError,
     });
+    /** With no server there is nothing to find. */
+    let gifs: Data["gifs"] = async () => readGifs(null);
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const {
                 fillWithTestCapture,
                 fillWithTestChats,
+                fillWithTestEmoji,
                 fillWithTestFlags,
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
                 testTaskPeople,
+                testGifs,
             } = await import("./test-chats");
+            gifs = testGifs;
             await fillWithTestChats(store, userId);
+            await fillWithTestEmoji(store);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
@@ -205,6 +229,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
+        await emoji.open();
         await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
@@ -255,6 +280,8 @@ async function start(account: OpenAccount): Promise<Running> {
             chats,
             presence,
             starter,
+            emoji,
+            gifs,
             capture,
             inbox,
             flags,
@@ -275,6 +302,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 stopAll([
                     end,
                     () => presence.stop(),
+                    () => emoji.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
                     () => flags.stop(),
@@ -294,7 +322,11 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onConnected().catch(onError);
             void capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
-            void inbox.onConnected().finally(() => flags.onConnected());
+            void inbox
+                .onConnected()
+                .finally(() => flags.onConnected())
+                // Last: nothing waits for it, and the catalog is large.
+                .finally(() => emoji.refresh());
             void tasks.onConnected();
             void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
@@ -365,6 +397,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
 
     await reads.open();
+    await emoji.open();
     await chats.open();
     await inbox.open();
     await flags.open();
@@ -384,6 +417,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => sync.stop(),
             () => chats.stop(),
             () => presence.stop(),
+            () => emoji.stop(),
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
@@ -422,6 +456,15 @@ async function start(account: OpenAccount): Promise<Running> {
         chats,
         presence,
         starter: createStarter({ api: from, teamId, userId }),
+        emoji,
+        gifs: async (query, offset) =>
+            readGifs(
+                await from.get(GIF_PATH, {
+                    q: query || undefined,
+                    offset,
+                    limit: String(GIF_PAGE),
+                })
+            ),
         capture,
         inbox,
         flags,
