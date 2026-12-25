@@ -86,7 +86,6 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                 ready && chats.length ? (
                     <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
                         <FilterChips value={filter} onChange={setFilter} />
-                        {filter === "all" ? <FlaggedLink /> : null}
                         {offline === null ? null : (
                             <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
                                 <Pill
@@ -97,6 +96,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                                 />
                             </View>
                         )}
+                        {filter === "all" ? <FlaggedLink /> : null}
                     </View>
                 ) : undefined
             }
