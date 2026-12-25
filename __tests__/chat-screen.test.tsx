@@ -84,20 +84,29 @@ jest.mock("@/features/session/session", () => ({
         account: { userId: "me", teamId: "t", name: "Mika Lund" },
     }),
 }));
-// The system tells when a sheet is gone; its stand-in for tests does not.
+// The system tells when a sheet is up and when it is gone; its stand-in for tests does not.
 jest.mock("react-native/Libraries/Modal/Modal", () => {
     const { useEffect, useRef } = jest.requireActual("react");
-    function MockModal(props: { visible: boolean; onDismiss?: () => void; children: unknown }) {
-        const { visible, onDismiss, children } = props;
-        const before = useRef(visible);
+    function MockModal(props: {
+        visible: boolean;
+        onShow?: () => void;
+        onDismiss?: () => void;
+        children: unknown;
+    }) {
+        const { visible, onShow, onDismiss, children } = props;
+        const before = useRef(false);
         useEffect(() => {
+            if (!before.current && visible) mockSheet.up = () => onShow?.();
+            if (!before.current && visible && !mockSheet.slow) onShow?.();
             if (before.current && !visible) onDismiss?.();
             before.current = visible;
-        }, [visible, onDismiss]);
+        }, [visible, onShow, onDismiss]);
         return visible ? children : null;
     }
     return { __esModule: true, default: MockModal };
 });
+/** A slow sheet is only up once the test calls `up`. */
+const mockSheet = { slow: false, up: () => {} };
 // Every call is one row drawn.
 jest.mock("@shared/notice", () => {
     const actual = jest.requireActual("@shared/notice");
@@ -1421,6 +1430,7 @@ test("a held message leaves its row empty until it is back, and is felt once", a
         const row = all.find((one) => one.props.accessibilityActions)!;
         return StyleSheet.flatten(row.props.style).opacity === 0;
     };
+    mockSheet.slow = true;
     await openMenu("Text 1");
     // It is not shown before it is known where everything fits.
     expect(rowIsEmpty()).toBe(false);
@@ -1433,6 +1443,10 @@ test("a held message leaves its row empty until it is back, and is felt once", a
     await height(held, 80);
     expect(rowIsEmpty()).toBe(false);
     await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    // Nor before the system has the sheet on the screen: nobody would see it move.
+    expect(rowIsEmpty()).toBe(false);
+    await act(async () => mockSheet.up());
+    mockSheet.slow = false;
     expect(rowIsEmpty()).toBe(true);
     expect(felt).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));

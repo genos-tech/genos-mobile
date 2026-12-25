@@ -90,6 +90,8 @@ export function MessageMenu({
     /** Another sheet can only come up when this one is gone. */
     const next = useRef<(() => void) | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    /** The system has it on the screen, which can be a while after it was drawn. */
+    const [shown, setShown] = useState(false);
     useEffect(() => () => clearTimeout(timer.current), []);
     const runNext = () => {
         clearTimeout(timer.current);
@@ -99,6 +101,7 @@ export function MessageMenu({
     };
     const gone = (then?: () => void) => {
         next.current = then ?? null;
+        setShown(false);
         onClose();
         // Only iOS tells when it is gone, and what was chosen must happen in any case.
         if (then) timer.current = setTimeout(runNext, GONE_MS);
@@ -111,10 +114,18 @@ export function MessageMenu({
             // The menu moves by itself.
             animationType="none"
             onRequestClose={() => lifted.current?.close()}
+            onShow={() => setShown(true)}
             onDismiss={runNext}
         >
             {message ? (
-                <Lifted key={message.id} {...props} message={message} ref={lifted} onGone={gone} />
+                <Lifted
+                    key={message.id}
+                    {...props}
+                    message={message}
+                    shown={shown}
+                    ref={lifted}
+                    onGone={gone}
+                />
             ) : null}
         </Modal>
     );
@@ -132,10 +143,13 @@ function Lifted({
     items,
     onReact,
     onMore,
+    shown,
     ref,
     onGone,
 }: MenuProps & {
     message: Message;
+    /** Before that nobody would see it move. */
+    shown: boolean;
     ref: Ref<Closes>;
     /** It is back in its row. `then` is what was chosen. */
     onGone: (then?: () => void) => void;
@@ -152,7 +166,8 @@ function Lifted({
     const typing = useRef(false);
 
     const { above, message: tall, below } = sizes;
-    const ready = above !== undefined && tall !== undefined && below !== undefined;
+    const sized = above !== undefined && tall !== undefined && below !== undefined;
+    const ready = sized && shown;
     const place = placeMenu({
         top: insets.top + spacing.sm,
         bottom: screen - insets.bottom - spacing.sm,
@@ -314,7 +329,7 @@ function Lifted({
                         card,
                         {
                             alignSelf: "stretch",
-                            height: ready ? place.height : undefined,
+                            height: sized ? place.height : undefined,
                             marginHorizontal: LIFTED_EDGE,
                             borderRadius: 20,
                         },
