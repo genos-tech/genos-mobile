@@ -1,6 +1,6 @@
 /**
- * One task or milestone, from the device's copy at once. The description is only read here: it is
- * written in the web part for notes, so its button waits for that.
+ * One task or milestone, from the device's copy at once. The description is only read here: its
+ * button opens the editor on a screen of its own.
  */
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
@@ -11,6 +11,7 @@ import {
     ActivityIndicator,
     FlatList,
     Linking,
+    Pressable,
     RefreshControl,
     View,
 } from "react-native";
@@ -29,7 +30,7 @@ import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { colors, radius, spacing, useIconScale, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { taskAddress } from "@shared/links";
 import { statusName } from "@shared/task-list";
@@ -42,6 +43,7 @@ import { dueText, PriorityBars, priorityName, StatusPill } from "./status";
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
 import { usePage, useTasks } from "./use-tasks";
 
@@ -290,6 +292,8 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const edit = useEdits({ task, statuses });
     useTestPress("task-status", edit.status);
     useTestPress("task-due", edit.due);
+    const editDescription = useEditDescription(task);
+    useTestPress("task-description", editDescription);
     const due = dueText(task, today, times, t);
     const people = task.assignees.length
         ? task.assignees
@@ -383,7 +387,34 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {field.below}
                 </Fragment>
             ))}
-            <View style={{ padding: spacing.md, paddingBottom: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                    <Heading text={t.tasks.description} count={0} />
+                </View>
+                {editDescription ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t.tasks.editDescription}
+                        onPress={editDescription}
+                        style={({ pressed }) => ({
+                            minWidth: MIN_TOUCH,
+                            minHeight: MIN_TOUCH,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            // Level with the heading, which has more room above than below.
+                            marginTop: 6,
+                            opacity: pressed ? 0.5 : 1,
+                        })}
+                    >
+                        <SymbolView
+                            name="pencil"
+                            tintColor={colors.accentText}
+                            size={20 * scale}
+                        />
+                    </Pressable>
+                ) : null}
+            </View>
+            <View style={{ paddingHorizontal: spacing.md, paddingBottom: 6 }}>
                 {blocks.length ? (
                     <MessageBody blocks={blocks} />
                 ) : (
