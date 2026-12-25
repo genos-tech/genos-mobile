@@ -79,6 +79,8 @@ test("Expo's fetch still takes settings without a web cache", () => {
         /@objc\s+public static func setCustomURLSessionConfigurationProvider\(_ /
     );
     expect(fetch).toContain("concreteConfig = urlSessionConfigurationProvider()");
+    // Longer than the app waits for a silent answer of Genos (`shared/ask.ts`).
+    expect(ours).toContain("timeoutIntervalForRequest = 600");
 });
 
 test("the app asks the server through that fetch, and not another way", () => {

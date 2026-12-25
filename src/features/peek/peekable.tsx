@@ -45,15 +45,19 @@ export function Peekable({
 }) {
     const { width, height } = useWindowDimensions();
     if (!peek && !actions.length) return <Hold fill={fill}>{children}</Hold>;
+    const size = { width: width - SIDE * 2, height: height * HEIGHT };
     return (
         <Link href={path as Href} asChild>
             <Link.Trigger>
                 <Hold fill={fill}>{children}</Hold>
             </Link.Trigger>
-            {/* Without a width the words are laid out wider than the box and cut at its edge. */}
             {peek ? (
-                <Link.Preview style={{ width: width - SIDE * 2, height: height * HEIGHT }}>
-                    <PeekContent peek={peek} />
+                <Link.Preview style={size}>
+                    {/* The words need their width before the preview is up: they are not broken into
+                        lines again when it gets its size, and long ones are cut at its edge. */}
+                    <View style={size}>
+                        <PeekContent peek={peek} />
+                    </View>
                 </Link.Preview>
             ) : null}
             <Link.Menu>
