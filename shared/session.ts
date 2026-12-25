@@ -87,6 +87,8 @@ const MOST_ENDINGS = 5;
 
 /** Renew when the access token has less than this left. */
 const RENEW_MARGIN_MS = 30_000;
+/** A web part keeps its token and asks for the next one five minutes before the end. */
+const LASTING_MS = 6 * 60_000;
 
 /** Removes something a session left on the device: a database, drafts, web data. */
 export type Wiper = () => Promise<void>;
@@ -208,13 +210,12 @@ export class Session {
      * A token to send now, or null when there is none to be had. After a request was refused,
      * pass the refused token: it is renewed once, however many requests were refused together.
      */
-    async accessToken(options: { refused?: string } = {}): Promise<string | null> {
+    async accessToken(
+        options: { refused?: string; lasting?: boolean } = {}
+    ): Promise<string | null> {
         const access = this.access;
-        if (
-            access &&
-            access.token !== options.refused &&
-            access.expiresAt - this.now() > RENEW_MARGIN_MS
-        ) {
+        const margin = options.lasting ? LASTING_MS : RENEW_MARGIN_MS;
+        if (access && access.token !== options.refused && access.expiresAt - this.now() > margin) {
             return access.token;
         }
         if (this.state_.status !== "signed-in") return null;
