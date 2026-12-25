@@ -18,7 +18,7 @@ import {
 
 import { Avatar } from "@/components/avatar";
 import { Heading } from "@/components/heading";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
@@ -246,10 +246,7 @@ export function TaskScreen({
                         style={{ backgroundColor: colors.grouped }}
                         keyboardDismissMode="interactive"
                         keyboardShouldPersistTaps="handled"
-                        contentContainerStyle={{
-                            flexGrow: 1,
-                            paddingBottom: covered + spacing.md,
-                        }}
+                        contentContainerStyle={{ paddingBottom: covered + spacing.md }}
                         refreshControl={
                             <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                         }
@@ -262,17 +259,19 @@ export function TaskScreen({
                             ) : undefined
                         }
                         ListEmptyComponent={
-                            page.status === "gone" ? (
-                                <Message
-                                    icon="questionmark.circle"
-                                    title={t.tasks.gone.title}
-                                    body={t.tasks.gone.body}
-                                />
-                            ) : page.status === "failed" ? (
-                                <Failed onRetry={retry} />
-                            ) : (
-                                <TaskSkeleton rows={4} screen />
-                            )
+                            <EmptyPlace>
+                                {page.status === "gone" ? (
+                                    <Message
+                                        icon="questionmark.circle"
+                                        title={t.tasks.gone.title}
+                                        body={t.tasks.gone.body}
+                                    />
+                                ) : page.status === "failed" ? (
+                                    <Failed onRetry={retry} />
+                                ) : (
+                                    <TaskSkeleton rows={4} screen />
+                                )}
+                            </EmptyPlace>
                         }
                         ListFooterComponent={
                             value && !value.comments.length ? (

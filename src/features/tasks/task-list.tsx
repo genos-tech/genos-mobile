@@ -5,7 +5,7 @@ import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
 import { retryData } from "@/features/data/data";
@@ -111,11 +111,12 @@ export function TaskList({
                 )
             }
             contentInsetAdjustmentBehavior="automatic"
-            automaticallyAdjustKeyboardInsets
+            // No room for the keyboard: a drag puts it away, and the room the system's own
+            // setting adds leaves the list scrolled to where its end is behind the top bar.
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+            contentContainerStyle={{ paddingBottom: spacing.lg }}
             refreshControl={
                 onRefresh ? (
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
@@ -132,7 +133,7 @@ export function TaskList({
                     ) : null}
                 </>
             }
-            ListEmptyComponent={empty}
+            ListEmptyComponent={<EmptyPlace>{empty}</EmptyPlace>}
             ListFooterComponent={rows.length ? footer : undefined}
         />
     );

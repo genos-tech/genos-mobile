@@ -72,6 +72,12 @@ export interface ActivityRow {
 
 export const INBOX_PATH = "/workspace/inbox";
 
+/** The app's own name, the same in every language. */
+const GENOS = "Genos";
+
+/** A close that no person made: a merged pull request, or another automation. */
+const closedByGenos = ({ actor, meta }: Feed): boolean => !actor && meta.taskClosed === true;
+
 const NOTES: Record<number, NoteKind> = { 1: "personal", 2: "task", 3: "chat" };
 const SURFACE_NOTES: Record<number, NoteKind> = {
     [Surface.personalNote]: "personal",
@@ -157,7 +163,7 @@ function feedTarget({ message, meta, surface, chatId }: Feed): Target | null {
 function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: string): Sentence {
     const { actor, message, meta, surface, type } = entry;
     const { said } = words;
-    const name = actor?.name || words.someone;
+    const name = closedByGenos(entry) ? GENOS : actor?.name || words.someone;
     const aboutTask = surface === Surface.task || !!message?.commentId || !!message?.taskId;
     const place = aboutTask
         ? string(meta.displayId) || message?.displayId || ""
@@ -279,7 +285,7 @@ export function activityRow(
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
     return {
-        picture: { person: entry.actor?.name || words.someone },
+        picture: closedByGenos(entry) ? "genos" : { person: entry.actor?.name || words.someone },
         sentence: feedSentence(entry, words, chats, userId),
         text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
         target: feedTarget(entry),
