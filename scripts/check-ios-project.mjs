@@ -31,6 +31,20 @@ if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosMenu
 if (!linked.some((one) => one.appDelegateSubscribers.includes("WebCacheOff"))) {
     problems.push("the web cache must be turned off at the start");
 }
+// Without one of these the app builds and runs, and no notification arrives or can be read.
+const entitlements = readFileSync(`ios/${app}/${app}.entitlements`, "utf8");
+if (!entitlements.includes("<key>aps-environment</key>")) {
+    problems.push("a release must be able to get notifications");
+}
+if (!entitlements.includes("<string>group.dev.genosai.app</string>")) {
+    problems.push("the app must share its group with the notification extension");
+}
+if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.notifications"?;/.test(project)) {
+    problems.push("the notification extension must be in the project");
+}
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPush"))) {
+    problems.push("the key of the notifications must be linked");
+}
 if (problems.length) {
     console.error(`Release project check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);
