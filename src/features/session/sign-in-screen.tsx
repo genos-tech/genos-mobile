@@ -12,6 +12,7 @@ import { useMessages } from "@/i18n";
 import { openWebsite } from "@/platform/browser";
 import { HumanCheck, type HumanCheckHandle, humanCheckKey } from "@/platform/human-check";
 import { markScreenOpened } from "@/platform/simulator-check";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import type { Refused } from "@shared/app-session";
 
@@ -43,6 +44,8 @@ export function SignInScreen() {
     const emailField = useRef<TextFieldRef>(null);
     const passwordField = useRef<TextFieldRef>(null);
     const check = useRef<HumanCheckHandle>(null);
+
+    useTestPress("sign-in-email", () => emailField.current?.focus());
 
     useEffect(() => {
         if (pending) router.push("/two-step");

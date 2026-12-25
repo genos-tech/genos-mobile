@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Localization from "expo-localization";
 import { AccessibilityInfo, Alert, Linking } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { InboxScreen } from "@/features/inbox/inbox-screen";
+import { MIN_TOUCH } from "@/theme";
 import { ApiError } from "@shared/api";
 
 import {
@@ -16,6 +18,13 @@ import {
     testInbox,
 } from "./helpers/inbox";
 
+jest.mock("react-native-keyboard-controller", () => {
+    const { createElement } = jest.requireActual("react");
+    const { ScrollView } = jest.requireActual("react-native");
+    return {
+        KeyboardAwareScrollView: jest.fn((props: object) => createElement(ScrollView, props)),
+    };
+});
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
@@ -316,4 +325,12 @@ test.each([
     await setup(askedBy(via));
     expect(screen.getByText(said)).toBeOnTheScreen();
     locales.mockRestore();
+});
+
+test("the keyboard gets its room without the list jumping under the bar", async () => {
+    await setup();
+    const [props] = jest.mocked(KeyboardAwareScrollView).mock.lastCall!;
+    // Room below the field for the button that sends.
+    expect(props.bottomOffset).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(props).not.toHaveProperty("automaticallyAdjustKeyboardInsets");
 });
