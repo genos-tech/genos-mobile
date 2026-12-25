@@ -21,6 +21,8 @@ import { AppState } from "react-native";
 
 import { startData, useDataState } from "@/features/data/data";
 import { session } from "@/features/session/session";
+import { update } from "@/features/update/update";
+import { VERSIONS_PATH } from "@shared/app-version";
 import type { Account } from "@shared/session";
 
 import { account, grant } from "./helpers/fake-session";
@@ -39,11 +41,17 @@ interface FakeSocket {
 const mockSockets: FakeSocket[] = [];
 /** What was sent over any of them. */
 const mockSent: string[] = [];
+/** What was sent with no answer asked for. */
+const mockTold: string[] = [];
 
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
     getRandomBytes: (length: number) => new Uint8Array(length),
     randomUUID: () => jest.requireActual("node:crypto").randomUUID(),
+}));
+jest.mock("expo-constants", () => ({
+    __esModule: true,
+    default: { expoConfig: { version: "1.0.0" } },
 }));
 jest.mock("@/platform/servers", () => ({
     servers: { api: "https://api.example.test", live: "https://live.example.test" },
@@ -60,6 +68,7 @@ jest.mock("@/platform/socket", () => ({
                 mockSent.push(name);
                 return { ok: true };
             },
+            send: (name: string) => void mockTold.push(name),
             close: socket.close,
         };
     },
@@ -122,11 +131,14 @@ const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
     text: async () => JSON.stringify(answers[new URL(url).pathname] ?? {}),
     headers: new Headers(),
 }));
-/** What was asked for, without the calls that end a session. */
+/**
+ * What was asked for, without the calls that end a session and the question which versions the
+ * server takes: that one is asked at every start, and says nothing about the person.
+ */
 const asked = () =>
     mockFetch.mock.calls
         .map(([url]) => url.replace(API, ""))
-        .filter((path) => !path.includes("/session/"));
+        .filter((path) => !path.includes("/session/") && path !== VERSIONS_PATH);
 
 async function openAs(over: Partial<Account>) {
     await renderRouter("./src/app", { initialUrl: "/" });
@@ -204,6 +216,31 @@ test("a sign-out stops the connection and leaves nothing on the device or in mem
     expect(asked()).toEqual([]);
 });
 
+test("a version that is too old stops sending, keeps what is written, and goes on later", async () => {
+    await openChats();
+    const old = (await startData(account))!;
+    await old.store.setDraft("c1", "Not sent yet");
+    const [socket] = mockSockets;
+    try {
+        answers[VERSIONS_PATH] = { iphone: { minimum: "2.0.0" } };
+        await act(async () => void (await update.check()));
+        expect(await screen.findByText("Update Genos")).toBeOnTheScreen();
+        await waitFor(() => expect(socket!.close).toHaveBeenCalled());
+        mockFetch.mockClear();
+        await act(async () => old.sync!.flush());
+        expect(asked()).toEqual([]);
+        expect(files.size).toBe(1);
+        expect(mockSockets).toHaveLength(1);
+    } finally {
+        delete answers[VERSIONS_PATH];
+    }
+    await act(async () => void (await update.check()));
+    await waitFor(() => expect(mockSockets).toHaveLength(2));
+    const now = (await startData(account))!;
+    expect(now).not.toBe(old);
+    expect((await now.store.drafts()).c1).toBe("Not sent yet");
+});
+
 test("an open chat goes with the sign-out, with what was typed and written in it", async () => {
     await openChats();
     const data = (await startData(account))!;
@@ -230,6 +267,53 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(await next.store.unsent()).toEqual([]);
     await act(async () => data.reads!.flush());
     expect(mockSent).toEqual([]);
+});
+
+test("after a break the chats on the screen are brought up to date first", async () => {
+    const list = answers["/api/v3/channels/"];
+    const others = ["c2", "c3", "c4"];
+    answers["/api/v3/channels/"] = {
+        channels: [chat, ...others.map((id) => ({ ...chat, id, title: id, latestMessage: null }))],
+    };
+    const nothing = { server_time: TIME, data: { messages: [] } };
+    for (const id of others) {
+        answers[`/api/v3/channels/${id}/messages/`] = nothing;
+        answers[`/api/v3/channels/${id}/threads/`] = nothing;
+    }
+    // The message of the thread that is opened below.
+    const root = { ...message, id: "m9", channelId: "c3", seq: 1, replyCount: 0 };
+    answers["/api/v3/channels/c3/messages/"] = { server_time: TIME, data: { messages: [root] } };
+    await openChats();
+    const data = (await startData(account))!;
+    await act(async () => {
+        for (const id of ["c1", ...others]) await data.sync!.catchUp(id);
+    });
+    // c4 is opened, then a thread of c3 over it.
+    await act(async () => router.push("/chat/c4"));
+    await act(async () => router.push("/chat/c3/thread/m9"));
+    await waitFor(() => expect(data.rooms.size).toBe(2));
+    const fetched = () =>
+        asked().flatMap((path) => /^\/api\/v3\/channels\/(c\d)\/messages\//.exec(path)?.[1] ?? []);
+    await waitFor(() => expect(fetched()).toContain("c3"));
+    mockFetch.mockClear();
+
+    await act(async () => mockSockets[0]!.connect());
+    await waitFor(() => expect(fetched()).toHaveLength(4));
+    // The thread on top, the chat under it, then the list from the top.
+    expect(fetched()).toEqual([
+        "c3",
+        "c4",
+        ...data.chats
+            .get()
+            .chats.map((one) => one.id)
+            .filter((id) => id !== "c3" && id !== "c4"),
+    ]);
+
+    answers["/api/v3/channels/"] = list;
+    for (const id of others) {
+        delete answers[`/api/v3/channels/${id}/messages/`];
+        delete answers[`/api/v3/channels/${id}/threads/`];
+    }
 });
 
 test("what was written in quick capture is sent once, and goes with the sign-out", async () => {
@@ -391,6 +475,8 @@ test("what the parts ask for at once, at the first connection and at the next on
     let most = 0;
     const answer = mockFetch.getMockImplementation()!;
     mockFetch.mockImplementation(async (url, init) => {
+        // Not of the parts: the app asks it before it knows who is signed in.
+        if (url.endsWith(VERSIONS_PATH)) return answer(url, init);
         most = Math.max(most, (now += 1));
         await new Promise((done) => setTimeout(done, 5));
         now -= 1;
@@ -430,6 +516,31 @@ test("what was read just before the app is left is kept", async () => {
     data.reads!.seen(message);
     await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
     expect(await data.store.mark("reads.last")).toBe('{"c1":"m1"}');
+});
+
+test("the app reports its person while it is in front, not in the background", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    // Only the listeners of this sign-in are to hear the app's state change.
+    listen.mockClear();
+    await openChats();
+    const to = async (state: "active" | "background") =>
+        act(async () => listen.mock.calls.forEach(([, listener]) => listener(state)));
+    expect(mockTold).toContain("presence.ping");
+
+    mockTold.length = 0;
+    await to("background");
+    jest.useFakeTimers();
+    try {
+        await act(() => jest.advanceTimersByTimeAsync(300_000));
+        expect(mockTold).toEqual([]);
+    } finally {
+        jest.useRealTimers();
+    }
+
+    await to("active");
+    await waitFor(() => expect(mockSockets).toHaveLength(2));
+    await act(async () => mockSockets[1]!.connect());
+    expect(mockTold).toEqual(["presence.ping"]);
 });
 
 test("the next person sees nothing of the one before", async () => {
