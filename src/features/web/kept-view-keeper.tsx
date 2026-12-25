@@ -127,7 +127,11 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
         if (message.type === "close") keptView.closedAway(shown.key);
         return false;
     };
-    const inFront = () => keptView.handlers(keptView.state().shown?.key ?? "");
+    /** The screen that has the view, when it is the one in front. */
+    const inFront = () => {
+        const { front, shown } = keptView.state();
+        return shown && front === shown.key ? keptView.handlers(shown.key) : undefined;
+    };
 
     return (
         <Portal hostName={view.shown?.key} style={StyleSheet.absoluteFill}>

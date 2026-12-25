@@ -297,6 +297,16 @@ describe("the rules of a web part stay", () => {
         expect(session.accessToken).toHaveBeenCalledTimes(1);
     });
 
+    test("a change of account said from behind another screen closes nothing", async () => {
+        await start();
+        await go("/a");
+        await ready();
+        await go("/native");
+        await say({ type: "account-changed" });
+        expect(checkAccount).toHaveBeenCalled();
+        expect(screen).toHavePathname("/native");
+    });
+
     test("the app asks the server when the account changed there", async () => {
         await start();
         await go("/a");
