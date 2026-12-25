@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiGlyph } from "@/features/emoji/glyph";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -21,7 +22,8 @@ export function Reactions({
 }: {
     groups: ReactionGroup[];
     onPress: (emoji: string) => void;
-    onLongPress: () => void;
+    /** Shows who gave it. */
+    onLongPress: (emoji: string) => void;
 }) {
     return (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
@@ -33,7 +35,7 @@ export function Reactions({
                     accessibilityState={{ selected: mine }}
                     hitSlop={AROUND}
                     onPress={() => onPress(emoji)}
-                    onLongPress={onLongPress}
+                    onLongPress={() => onLongPress(emoji)}
                     style={({ pressed }) => ({
                         flexDirection: "row",
                         alignItems: "center",
@@ -46,9 +48,7 @@ export function Reactions({
                         opacity: pressed ? 0.6 : 1,
                     })}
                 >
-                    <ThemedText variant="footnote" style={{ color: colors.text }}>
-                        {emoji}
-                    </ThemedText>
+                    <EmojiGlyph value={emoji} size={13} />
                     <ThemedText
                         variant="footnote"
                         style={{

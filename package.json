@@ -17,6 +17,7 @@
         "prebuild:ios": "expo prebuild --platform ios --clean --no-install"
     },
     "dependencies": {
+        "@emoji-mart/data": "1.2.1",
         "@expo/metro-runtime": "58.0.19",
         "@react-native-community/datetimepicker": "9.2.1",
         "expo": "58.1.5",

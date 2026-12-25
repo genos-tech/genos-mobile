@@ -160,6 +160,7 @@ genos-frontend). A new kind of page has to be let in there first.
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
 | `@react-native-community/datetimepicker`                                                                                               | The system's calendar, for a due date                       |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
+| `@emoji-mart/data`                                                                                                                     | The emoji list and its English words, the web picker's own  |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |
 | `react-native-keyboard-controller`                                                                                                     | The message field follows the keyboard, also under a finger |

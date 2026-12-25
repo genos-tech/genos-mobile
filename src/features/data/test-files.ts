@@ -9,6 +9,18 @@ import type { Downloader } from "@shared/files";
 import type { Outgoing } from "@shared/outgoing";
 
 const CONTENT: Record<string, string> = {
+    // Two emoji of the invented team.
+    "test-emoji-party.png":
+        "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA2klEQVR42u2aMQ6AIAxFvYSbg5P3P4gn" +
+        "ctFN42AE+uGXT5swou8lCqVlmiKeOPb5TBldQruTsYLTRNDgzURqg1cVaQ0PlWDBQyTY8CYJL/BFEt7g" +
+        "syW6FvAKnyzRtYB3+F+J3Aety3aPlnPh8LkglrmfElb4VBDLXF0BxOfTWuAlUbISsP8BswBzFYIJuNkP" +
+        "QiAEQmAgAdQmRN2NrS+n50KlKUGVNAKdTpQM2KGGIUE9kVkl3J2La4PrVyWiMhf1UdEK9bgNDokWk0ST" +
+        "T6LNKtPolrlqIHPZgx0XbNqPpnAYFJ8AAAAASUVORK5CYII=",
+    "test-emoji-genos.png":
+        "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAApklEQVR42u2Z2w2AIBAEqcvabNkaNP6a" +
+        "EKMex6y3m/BJmCE8LtCa08+6bPvZpOFlJaQFrvBSEj14GQlpgTt4vIQFFOCxEhawwEO4aIFQyTcwWX1C" +
+        "wWc1afhfSEgvI/l9MOQUQsFTJVLuAxQ8RWJarYMBzxbBVp/46rT07KcKSO8Bn0AWqHyRfYGQFMA9u5QR" +
+        "wD4ARw6KFMD/5IwcJE0gs1hsjuPUyAH6XkdUmZ7xFgAAAABJRU5ErkJggg==",
     // Two small screens on a table.
     "test-chat-kiosks.png":
         "iVBORw0KGgoAAAANSUhEUgAAAsQAAAG8BAMAAAAr4q6BAAAAFVBMVEX7+PDm3M3JtJi5r6IuXn3FVmsr" +
