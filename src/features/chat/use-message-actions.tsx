@@ -122,8 +122,15 @@ export function useMessageActions(
         [t, data]
     );
     const rows = useMemo<RowActions>(
-        () => ({ menu: setOpen, reply: onReply, react, who, notSent }),
-        [onReply, react, who, notSent]
+        () => ({
+            menu: setOpen,
+            reply: onReply,
+            react,
+            reactMore: (message) => void reactMore(message),
+            who,
+            notSent,
+        }),
+        [onReply, react, reactMore, who, notSent]
     );
 
     const edit = (message: Message) => {

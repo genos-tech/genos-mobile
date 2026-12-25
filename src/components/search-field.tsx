@@ -39,6 +39,8 @@ export function SearchField({
                 autoCorrect={false}
                 autoCapitalize="none"
                 returnKeyType="search"
+                // Larger, and the words fill the field to its edge.
+                maxFontSizeMultiplier={1.4}
                 style={[type.body.style, { flex: 1, minHeight: MIN_TOUCH }]}
             />
             {value ? (
