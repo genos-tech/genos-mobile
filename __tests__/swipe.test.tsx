@@ -112,6 +112,33 @@ test("an open row closes with a tap on it, with a scroll, and when another one o
     expect(screen.queryByTestId("close-swiped")).toBeNull();
 });
 
+test("beside an open row a tap only closes it; the next one opens the row", async () => {
+    await rows(2);
+    /** Whether the row keeps a touch from what is on it, which the system asks from the outside in. */
+    const takes = (index: number) => {
+        let view = screen.getByText(`Row ${index}`, { includeHiddenElements: true }).parent;
+        while (view && !view.props.onStartShouldSetResponderCapture) view = view.parent;
+        return view!.props as {
+            onStartShouldSetResponderCapture: () => boolean;
+            onResponderGrant: () => void;
+        };
+    };
+    expect(takes(1).onStartShouldSetResponderCapture()).toBe(false);
+    await swipe(0, -20, -120);
+    expect(takes(0).onStartShouldSetResponderCapture()).toBe(false);
+    expect(takes(1).onStartShouldSetResponderCapture()).toBe(true);
+    await act(async () => takes(1).onResponderGrant());
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+    expect(takes(1).onStartShouldSetResponderCapture()).toBe(false);
+    // Nor after a finger that came back, or a long swipe.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    await swipe(0, -20, -120, -4);
+    expect(takes(1).onStartShouldSetResponderCapture()).toBe(false);
+    await swipe(0, -20, -600);
+    expect(did).toEqual(["mute"]);
+    expect(takes(1).onStartShouldSetResponderCapture()).toBe(false);
+});
+
 test("a screen reader has the same actions", async () => {
     await rows();
     const row = screen.getByRole("button");

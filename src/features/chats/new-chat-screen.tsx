@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { LineSymbol } from "@/components/line-symbol";
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -264,7 +264,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             title={words.group}
                             onPress={() => setGroup(true)}
                             end={
-                                <SymbolView
+                                <LineSymbol
                                     name="chevron.forward"
                                     tintColor={colors.textTertiary}
                                     size={14}
@@ -290,7 +290,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             onPress={() => (group ? choose(item.userId) : write(item))}
                             end={
                                 group ? (
-                                    <SymbolView
+                                    <LineSymbol
                                         name={checked ? "checkmark.circle.fill" : "circle"}
                                         tintColor={
                                             checked ? colors.accentText : colors.textTertiary
