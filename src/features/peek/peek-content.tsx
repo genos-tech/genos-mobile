@@ -247,7 +247,9 @@ function TaskPeek({ id }: { id: string }) {
                 {page.status === "loading" ? (
                     <TaskSkeleton screen />
                 ) : (
-                    <Said text={t.error.title} />
+                    <Said
+                        text={page.status === "gone" ? t.tasks.gone.title : t.tasks.failed.title}
+                    />
                 )}
             </Frame>
         );
