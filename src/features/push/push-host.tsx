@@ -33,13 +33,24 @@ const failed = (event: string) => (error: unknown) =>
 
 const DEVICE_ID = "genosDeviceId";
 
-/** A number of this installation: the registration and the heartbeats say the same one. */
-async function deviceId(): Promise<string> {
+async function readDeviceId(): Promise<string> {
     const kept = await keyStore.get(DEVICE_ID);
     if (kept) return kept;
     const made = Crypto.randomUUID();
     await keyStore.set(DEVICE_ID, made);
     return made;
+}
+
+let readId: Promise<string> | null = null;
+
+/** A number of this installation: the registration and the heartbeats say the same one. */
+function deviceId(): Promise<string> {
+    // Read once: two that ask at the same time must not make two.
+    readId ??= readDeviceId().catch((error: unknown) => {
+        readId = null;
+        throw error;
+    });
+    return readId;
 }
 
 function useInFront(): boolean {
@@ -102,15 +113,14 @@ function Push({ account }: { account: OpenAccount }) {
     }, [response]);
 
     // At each start and return: the phone's address can change, and so can the permission.
-    const inChat = path.startsWith("/chat/");
-    const asked = useRef(false);
+    const [reachedChat, setReachedChat] = useState(false);
+    if (!reachedChat && path.startsWith("/chat/")) setReachedChat(true);
     useEffect(() => {
         if (!front || !api) return;
         // The pictures of the simulator check would have the question over them.
         const picturing =
             process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && Settings.get("genosTestPath");
-        const ask = inChat && !asked.current && !picturing;
-        if (ask) asked.current = true;
+        const ask = reachedChat && !picturing;
         let current = true;
         const client = api;
         deviceId()
@@ -129,7 +139,7 @@ function Push({ account }: { account: OpenAccount }) {
         return () => {
             current = false;
         };
-    }, [front, inChat, userId, teamId, language]);
+    }, [front, reachedChat, userId, teamId, language]);
 
     // What the person is looking at, while the app is in front.
     const surface = surfaceOf(path);

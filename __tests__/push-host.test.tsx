@@ -1,5 +1,6 @@
 /** Notifications in the running app, with the app's own routes and a phone that is played. */
 import { act } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { renderRouter, screen } from "expo-router/testing-library";
 
 import { session } from "@/features/session/session";
@@ -97,6 +98,20 @@ test("a tap that starts the app opens the thread, and the permission is asked in
     // What is being read is not shown again; anything else is.
     expect((await about("/workspace/chat/gm/chat-1/thread/root-1")).shouldShowBanner).toBe(false);
     expect((await about("/workspace/chat/gm/chat-2")).shouldShowBanner).toBe(true);
+});
+
+test("going from chat to chat does not register again", async () => {
+    mockPhone.permission.mockResolvedValue("granted");
+    await start("/chat/chat-1");
+    const before = posted(PUSH_PATH).length;
+    for (const next of ["/inbox", "/chat/chat-2", "/inbox"]) {
+        await act(async () => {
+            router.navigate(next);
+            jest.advanceTimersByTime(100);
+        });
+    }
+    expect(posted(PUSH_PATH)).toHaveLength(before);
+    mockPhone.permission.mockResolvedValue("undetermined");
 });
 
 test("a tap opens a task, and nobody is asked for anything outside a chat", async () => {

@@ -27,6 +27,7 @@ function fakes({
         post: jest.fn(async (path: string, body: unknown) => {
             posted.push([path, body]);
         }) as never,
+        delete: jest.fn(async () => {}) as never,
     };
     const run = (over: Partial<Parameters<typeof register>[0]> = {}) =>
         register({
@@ -94,6 +95,12 @@ test("a no is kept to, and no key is made", async () => {
     }
 });
 
+test("a phone switched off in the Settings is taken off the server", async () => {
+    const { api, run } = fakes({ permission: "denied" });
+    await run({ ask: false });
+    expect(api.delete).toHaveBeenCalledWith(PUSH_PATH);
+});
+
 test("nothing is registered for someone who signed out meanwhile", async () => {
     const { posted, phone, run } = fakes();
     let signedIn = true;
@@ -102,6 +109,7 @@ test("nothing is registered for someone who signed out meanwhile", async () => {
         return { token: "ab".repeat(32), environment: "sandbox", bundleId: "x" };
     };
     await run({ still: () => signedIn });
+    expect(phone.key).not.toHaveBeenCalled();
     expect(posted).toEqual([]);
 });
 
@@ -137,6 +145,9 @@ test("only what is on the screen is not shown", () => {
     expect(isOnScreen({ url: "/workspace/tasks/project/3/task/57" }, "/task/57")).toBe(true);
     expect(isOnScreen({ url: "/workspace/inbox" }, "/inbox")).toBe(false);
     expect(isOnScreen(null, "/chat/chat-1")).toBe(false);
+    // Asked for at this time, so shown over its own chat too.
+    expect(isOnScreen({ url: CHAT, category: "message_reminder" }, "/chat/chat-1")).toBe(false);
+    expect(isOnScreen({ url: CHAT, category: "chats" }, "/chat/chat-1")).toBe(true);
 });
 
 test("the server is told what is being read, in its own words", () => {

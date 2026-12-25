@@ -27,7 +27,7 @@ export async function register({
     ask,
     still,
 }: {
-    api: Pick<Api, "get" | "post">;
+    api: Pick<Api, "get" | "post" | "delete">;
     phone: Phone;
     teamId: string;
     deviceId: string;
@@ -37,13 +37,20 @@ export async function register({
     still: () => boolean;
 }): Promise<Registration> {
     let permission = await phone.permission();
-    if (permission === "denied") return "refused";
+    if (permission === "denied") {
+        // Switched off in the Settings of iOS: while the server has this phone, it sends here and
+        // not to the web app installed on it, and nothing is shown.
+        await api.delete(PUSH_PATH);
+        return "refused";
+    }
     if (permission === "undetermined" && !ask) return "not-asked";
     const answer = await api.get<{ enabled?: unknown } | null>(PUSH_PATH);
     if (answer?.enabled !== true || !still()) return "off";
     if (permission === "undetermined") permission = await phone.ask();
     if (permission !== "granted" || !still()) return "refused";
     const address = await phone.address();
+    // Not after a sign-out: a key made now would stay on the phone.
+    if (!still()) return "off";
     const key = await phone.key();
     if (!still()) return "off";
     await api.post(PUSH_PATH, {
@@ -71,8 +78,13 @@ function pathOf(link: AppLink): string {
     return toRoute(link).split("?")[0]!;
 }
 
-/** Whether the person is looking at what a notification is about: then it is not shown. */
+/**
+ * Whether the person is looking at what a notification is about: then it is not shown. A reminder
+ * is shown all the same: it was asked for at this time.
+ */
 export function isOnScreen(data: unknown, path: string): boolean {
+    const category = (data as { category?: unknown } | null | undefined)?.category;
+    if (typeof category === "string" && category.endsWith("_reminder")) return false;
     const link = linkOf(data);
     return link !== null && "id" in link && pathOf(link) === path;
 }
