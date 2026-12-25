@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { TextInput, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
 import { SendButton } from "@/components/send-button";
@@ -300,7 +301,7 @@ function Line({
                 minHeight: choices || action ? MIN_TOUCH : undefined,
             }}
         >
-            <SymbolView name={icon} tintColor={color} size={16} />
+            <LineSymbol name={icon} tintColor={color} size={16} />
             <ThemedText
                 variant="footnote"
                 numberOfLines={3}
@@ -309,7 +310,7 @@ function Line({
                 {text}
             </ThemedText>
             {choices ? (
-                <SymbolView name="chevron.up.chevron.down" tintColor={color} size={11} />
+                <LineSymbol name="chevron.up.chevron.down" tintColor={color} size={11} />
             ) : null}
         </View>
     );

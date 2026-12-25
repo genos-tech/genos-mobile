@@ -98,7 +98,12 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
 
     return (
         <>
-            <SearchBar placeholder={t.search.everywhere} test="search" onType={search.setTyped} />
+            <SearchBar
+                placeholder={t.search.everywhere}
+                test="search"
+                onType={search.setTyped}
+                largeTitle
+            />
             <MovingList
                 // Covered by what was found.
                 accessibilityElementsHidden={searching}

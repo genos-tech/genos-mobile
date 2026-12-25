@@ -20,8 +20,15 @@ jest.mock("expo-router", () => ({
     },
     Link: jest.requireActual("./helpers/link").Link,
     Color: {},
-    Stack: { SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar },
+    Stack: {
+        SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar,
+        Screen: ({ options }: { options: object }) => {
+            Object.assign(mockBar, options);
+            return null;
+        },
+    },
 }));
+const mockBar: { headerLargeTitleEnabled?: boolean } = {};
 const mockRouter = { push: mockPush };
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
 jest.mock("@/features/session/session", () => ({
@@ -386,6 +393,16 @@ describe("search", () => {
         expect(props.contentInsetAdjustmentBehavior).toBe("automatic");
         // It would scroll the first results behind the field.
         expect(props.automaticallyAdjustKeyboardInsets).toBeFalsy();
+    });
+
+    test("the large title makes room, so that what is found begins below the field", async () => {
+        await open();
+        await type("");
+        expect(mockBar.headerLargeTitleEnabled).toBe(true);
+        await type("chat");
+        expect(mockBar.headerLargeTitleEnabled).toBe(false);
+        await type("");
+        expect(mockBar.headerLargeTitleEnabled).toBe(true);
     });
 
     test("a search that is not complete says so, and can be tried again", async () => {

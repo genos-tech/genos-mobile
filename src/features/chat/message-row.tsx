@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
@@ -496,7 +497,7 @@ function State({
                 paddingTop: 2,
             }}
         >
-            <SymbolView name={icon} tintColor={color} size={strong ? 17 : 15} />
+            <LineSymbol name={icon} tintColor={color} size={strong ? 17 : 15} />
             <ThemedText
                 variant="footnote"
                 style={{ flexShrink: 1, color, fontWeight: strong ? "500" : undefined }}
@@ -559,14 +560,14 @@ function TaskCard({
                 backgroundColor: pressed ? colors.fill2 : colors.fill,
             })}
         >
-            <SymbolView name={icon} tintColor={colors[color]} size={22} />
+            <LineSymbol name={icon} tintColor={colors[color]} size={22} />
             <View style={{ flex: 1 }}>
                 <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
                     {title}
                 </ThemedText>
                 <ThemedText variant="footnote">{detail}</ThemedText>
             </View>
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={16} />
+            <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={16} />
         </Pressable>
     );
 }

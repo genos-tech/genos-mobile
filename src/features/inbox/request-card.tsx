@@ -4,6 +4,7 @@ import { TextInput, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import type { TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
@@ -124,7 +125,7 @@ function QuestionCard({
                             variant={option === recommended ? "primary" : "neutral"}
                             icon={
                                 option === recommended ? (
-                                    <SymbolView
+                                    <LineSymbol
                                         name="star.fill"
                                         tintColor={colors.onAccent}
                                         size={15}
@@ -450,7 +451,7 @@ function Said({
                 minHeight: MIN_TOUCH,
             }}
         >
-            <SymbolView name={icon} tintColor={TONE[icon]} size={17} />
+            <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
             <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
                 {text}
             </ThemedText>

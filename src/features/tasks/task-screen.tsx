@@ -187,7 +187,7 @@ export function TaskScreen({
                 </Stack.Toolbar>
             ) : null}
             <ListWithField
-                ground={colors.grouped}
+                ground="grouped"
                 field={
                     value ? (
                         <CommentField page={value} onSent={() => (wrote.current = true)} />

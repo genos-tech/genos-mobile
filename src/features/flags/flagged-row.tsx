@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { ChangingSymbol } from "@/components/moves";
 import { Press } from "@/components/press";
@@ -169,7 +170,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                             ) : null}
                             <View style={{ flexDirection: "row", gap: 6 }}>
                                 {media ? (
-                                    <SymbolView
+                                    <LineSymbol
                                         name={MEDIA_ICON[media]}
                                         tintColor={colors.textSecondary}
                                         size={17}

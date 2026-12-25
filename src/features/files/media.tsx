@@ -1,7 +1,8 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
@@ -124,7 +125,7 @@ function Opening({ state, narrow }: { state: FileState; narrow: boolean }) {
                 accessibilityLabel={problem}
                 style={[OVER, { alignSelf: "center", bottom: 0, paddingHorizontal: 0 }]}
             >
-                <SymbolView name="exclamationmark.circle" tintColor={colors.text} size={22} />
+                <LineSymbol name="exclamationmark.circle" tintColor={colors.text} size={22} />
             </View>
         );
     }
@@ -201,7 +202,7 @@ function FileCard({
                 {loading ? (
                     <ActivityIndicator color={colors.textSecondary} />
                 ) : (
-                    <SymbolView name={icon} tintColor={colors.textSecondary} size={22} />
+                    <LineSymbol name={icon} tintColor={colors.textSecondary} size={22} />
                 )}
             </View>
             <View style={{ flex: 1 }}>

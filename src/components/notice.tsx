@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { AccessibilityInfo, View } from "react-native";
-import { SymbolView } from "expo-symbols";
 
 import { colors, radius, spacing } from "@/theme";
 
+import { LineSymbol } from "./line-symbol";
 import { ThemedText } from "./themed-text";
 
 /** Something the person has to know before they go on. VoiceOver says it when it appears. */
@@ -31,7 +31,7 @@ export function Notice({
             }}
         >
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                <SymbolView
+                <LineSymbol
                     name={kind === "error" ? "exclamationmark.circle.fill" : "info.circle.fill"}
                     size={20}
                     tintColor={kind === "error" ? colors.danger : colors.info}

@@ -78,7 +78,7 @@ export function GenosLine() {
                             ? colors.ok
                             : !notice && toCheck
                               ? colors.danger
-                              : colors.textTertiary
+                              : colors.textSecondary
                     }
                     size={18}
                 />
@@ -89,7 +89,7 @@ export function GenosLine() {
                     maxFontSizeMultiplier={1.3}
                     style={{
                         flexShrink: 1,
-                        color: row || notice || toCheck ? colors.text : colors.textTertiary,
+                        color: row || notice || toCheck ? colors.text : colors.textSecondary,
                     }}
                 >
                     {row

@@ -1,9 +1,10 @@
 import { useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuItem } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
 import { Named } from "@/features/pick/option";
@@ -52,7 +53,7 @@ function Chip({
             {busy ? (
                 <ActivityIndicator size="small" color={colors.textSecondary} />
             ) : (
-                <SymbolView name={icon} tintColor={colors.textSecondary} size={18} />
+                <LineSymbol name={icon} tintColor={colors.textSecondary} size={18} />
             )}
             <ThemedText
                 variant="secondary"

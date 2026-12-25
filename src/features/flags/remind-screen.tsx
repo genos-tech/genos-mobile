@@ -1,6 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { LineSymbol } from "@/components/line-symbol";
 import { Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { reminderTimes } from "@/features/capture/days";
@@ -274,7 +274,7 @@ const Problem = ({ text }: { text: string }) => (
             paddingVertical: spacing.sm,
         }}
     >
-        <SymbolView name="exclamationmark.circle.fill" tintColor={colors.danger} size={16} />
+        <LineSymbol name="exclamationmark.circle.fill" tintColor={colors.danger} size={16} />
         <ThemedText
             variant="footnote"
             style={{ flexShrink: 1, fontWeight: "500", color: colors.danger }}

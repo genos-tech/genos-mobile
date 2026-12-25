@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { type Messages, useMessages } from "@/i18n";
@@ -94,7 +94,7 @@ export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () 
                 <ThemedText variant="secondary" style={{ fontWeight: "500", color: colors.text }}>
                     {name}
                 </ThemedText>
-                <SymbolView name="xmark" tintColor={colors.textSecondary} size={12} />
+                <LineSymbol name="xmark" tintColor={colors.textSecondary} size={12} />
             </View>
         </Press>
     );
