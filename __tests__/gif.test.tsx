@@ -159,3 +159,17 @@ test("with less movement asked for, the pictures stand still", async () => {
     expect(mockAsked).toContain("https://media.giphy.com/media/a/200w_s.gif?cid=1");
     expect(mockAsked.some((address) => address.endsWith("200w.gif?cid=1"))).toBe(false);
 });
+
+// A form sheet sizes its list natively: with a third sibling the list is laid over the search.
+test("the sheet holds one header that stays a view, and then the list", async () => {
+    server(async () => answer(["a"]));
+    const view = await render(<GifScreen />);
+    await pass();
+    const { children } = view.toJSON() as unknown as {
+        children: { type: string; props: { collapsable?: boolean } }[];
+    };
+    const [header, list, ...more] = children;
+    expect(header?.props.collapsable).toBe(false);
+    expect(list?.type).toBe("RCTScrollView");
+    expect(more).toEqual([]);
+});
