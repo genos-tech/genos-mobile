@@ -16,6 +16,12 @@ const SCREENS = [
     "/chat/test-chat-2",
     "/inbox",
     "/new-chat",
+    "/notes",
+    "/notes/mine?folder=2",
+    "/notes/team",
+    "/project/1",
+    "/task/test-task-214",
+    "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
     // At one message, as from the search.
     "/chat/test-chat-2?messageId=test-chat-2-2",

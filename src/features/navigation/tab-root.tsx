@@ -1,13 +1,20 @@
 import { Stack, useRouter } from "expo-router";
+import type { ReactNode } from "react";
 
-import { MessageView } from "@/components/message-view";
 import { useCapture } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
 import { format } from "@shared/format";
 
 /** What the header of every tab's first screen has. The chats also have "New chat". */
-export function TabToolbar({ compose }: { compose?: boolean }) {
+export function TabToolbar({
+    compose,
+    menu,
+}: {
+    compose?: boolean;
+    /** More buttons and menus, themselves: the bar does not look inside a component. */
+    menu?: ReactNode;
+}) {
     const t = useMessages();
     const router = useRouter();
     const toCheck = useCapture()?.items.filter((item) => item.stopped).length ?? 0;
@@ -21,7 +28,7 @@ export function TabToolbar({ compose }: { compose?: boolean }) {
                 />
             </Stack.Toolbar>
             {/* Where the system has no line above the tab bar, its two buttons are here. */}
-            {hasTabBarAccessory && !compose ? null : (
+            {hasTabBarAccessory && !compose && !menu ? null : (
                 <Stack.Toolbar placement="right">
                     {hasTabBarAccessory ? null : (
                         <Stack.Toolbar.Button
@@ -48,19 +55,9 @@ export function TabToolbar({ compose }: { compose?: boolean }) {
                             onPress={() => router.push("/new-chat")}
                         />
                     ) : null}
+                    {menu}
                 </Stack.Toolbar>
             )}
-        </>
-    );
-}
-
-/** PLACEHOLDER content of a tab's first screen. */
-export function TabRoot() {
-    const t = useMessages();
-    return (
-        <>
-            <TabToolbar />
-            <MessageView title={t.placeholder.title} body={t.placeholder.body} />
         </>
     );
 }

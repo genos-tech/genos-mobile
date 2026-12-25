@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import type { Activity } from "@shared/inbox";
 import { activityRow, type ChatNames, spoken, type Target } from "@shared/inbox-row";
 
@@ -18,7 +18,6 @@ const END_COLUMN = 56;
 /** The check, in its place to touch, and what is left of the row after that. */
 const CHECK = 23;
 const END = 4;
-export const CORNER = 20;
 
 /** One row of the activities. Drawn again only when it, the day or the language changes. */
 export const ActivityCard = memo(function ActivityCard({
@@ -59,8 +58,14 @@ export const ActivityCard = memo(function ActivityCard({
                 backgroundColor: pressed ? colors.fill : colors.surface,
                 borderCurve: "continuous",
                 overflow: "hidden",
-                ...(first && { borderTopStartRadius: CORNER, borderTopEndRadius: CORNER }),
-                ...(last && { borderBottomStartRadius: CORNER, borderBottomEndRadius: CORNER }),
+                ...(first && {
+                    borderTopStartRadius: radius.rows,
+                    borderTopEndRadius: radius.rows,
+                }),
+                ...(last && {
+                    borderBottomStartRadius: radius.rows,
+                    borderBottomEndRadius: radius.rows,
+                }),
             }}
         >
             <View

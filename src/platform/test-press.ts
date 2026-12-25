@@ -22,7 +22,8 @@ export const afterTestPress = (happens: () => void) => void after.push(happens);
  */
 export function useTestPress(
     name: string,
-    press: (() => void | Promise<void>) | null,
+    /** May return a promise: the press is done when that is. */
+    press: (() => unknown) | null,
     still?: () => boolean
 ): void {
     const latest = useRef({ press, still });
@@ -42,7 +43,7 @@ export function useTestPress(
                 }, MOVES_MS);
             };
             const going = latest.current.press?.();
-            if (going) void going.then(done);
+            if (going instanceof Promise) void going.then(done);
             else done();
         }, MOVES_MS);
         return () => clearTimeout(timer);

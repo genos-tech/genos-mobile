@@ -24,12 +24,15 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
 import { createSearch, type Search } from "@shared/search";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
+import { createTaskServer } from "@shared/task-server";
+import { createTasks, type Tasks } from "@shared/tasks";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
@@ -49,6 +52,9 @@ export interface Data {
     capture: Capture;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
+    tasks: Tasks;
+    /** The lists of notes. A note itself opens in the editor of the web app. */
+    notes: Notes;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -157,15 +163,32 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         onError,
     });
+    const tasks = createTasks({
+        store,
+        server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
+        onError,
+    });
+    const asked = api;
+    const notes = createNotes({
+        store,
+        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        onError,
+    });
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { fillWithTestCapture, fillWithTestChats, fillWithTestInbox } = await import(
-                "./test-chats"
-            );
+            const {
+                fillWithTestCapture,
+                fillWithTestChats,
+                fillWithTestInbox,
+                fillWithTestNotes,
+                fillWithTestTasks,
+            } = await import("./test-chats");
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await fillWithTestTasks(store, userId);
+            await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
@@ -177,7 +200,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
                 "./test-chats"
             );
-            goTestOffline(chats, inbox);
+            goTestOffline(chats, inbox, tasks, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
@@ -212,6 +235,8 @@ async function start(account: OpenAccount): Promise<Running> {
             starter,
             capture,
             inbox,
+            tasks,
+            notes,
             sync: null,
             reads: null,
             room,
@@ -228,6 +253,8 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => presence.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
+                    () => tasks.stop(),
+                    () => notes.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -242,6 +269,8 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onConnected().catch(onError);
             void capture.onConnected();
             void inbox.onConnected();
+            void tasks.onConnected();
+            void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
         },
         onDropped: () => {
@@ -252,12 +281,15 @@ async function start(account: OpenAccount): Promise<Running> {
         onOffline: () => {
             chats.onOffline();
             inbox.onOffline();
+            tasks.onOffline();
+            notes.onOffline();
         },
         onEvent: (name, payload) => {
             // The message is stored first: the list counts unread ones from the store.
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
             inbox.onEvent(name, payload);
+            tasks.onEvent(name, payload);
             presence.onEvent(name, payload);
         },
     });
@@ -315,6 +347,8 @@ async function start(account: OpenAccount): Promise<Running> {
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
+            () => tasks.stop(),
+            () => notes.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -349,6 +383,8 @@ async function start(account: OpenAccount): Promise<Running> {
         starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,
+        tasks,
+        notes,
         sync,
         reads,
         room,

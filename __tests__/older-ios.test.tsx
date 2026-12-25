@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import { TabRoot } from "@/features/navigation/tab-root";
+import { TabToolbar } from "@/features/navigation/tab-root";
 
 const mockPush = jest.fn();
 
@@ -28,14 +28,14 @@ test.each([
     ["Quick capture", "/capture"],
     ["Ask Genos", "/ask"],
 ])("without the line, %s is in the navigation bar", async (name, path) => {
-    await render(<TabRoot />);
+    await render(<TabToolbar />);
     await fireEvent.press(screen.getByRole("button", { name }));
     expect(mockPush).toHaveBeenLastCalledWith(path);
 });
 
 test("without the line, the button says that a text was not saved", async () => {
     mockState = { items: [{ stopped: "refused" }, { stopped: null }] };
-    await render(<TabRoot />);
+    await render(<TabToolbar />);
     expect(
         screen.getByRole("button", { name: "Quick capture, 1 text needs a look" })
     ).toBeVisible();

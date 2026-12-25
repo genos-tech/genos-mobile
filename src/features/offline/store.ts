@@ -17,11 +17,13 @@ import {
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
 import { plain, type SearchStore, searchText } from "@shared/search";
+import type { TaskStore } from "@shared/tasks";
 import type { ThreadStore } from "@shared/thread";
 
 import { captureStore } from "./capture-store";
 import type { Database, Tx } from "./database";
 import { inboxStore } from "./inbox-store";
+import { taskStore } from "./task-store";
 
 /** One entry per version of the tables. Add to the end; never change a released one. */
 const MIGRATIONS: (string | ((tx: Tx) => Promise<void>))[][] = [
@@ -60,6 +62,7 @@ const MIGRATIONS: (string | ((tx: Tx) => Promise<void>))[][] = [
         `CREATE TABLE inbox_waiting (
             key TEXT PRIMARY KEY, created INTEGER NOT NULL, json TEXT NOT NULL)`,
     ],
+    [`CREATE TABLE task_page (key TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL)`],
     [`ALTER TABLE message ADD COLUMN words TEXT NOT NULL DEFAULT ''`, fillWords],
 ];
 
@@ -163,7 +166,14 @@ const oldestOf = (messages: Message[]): Message | null =>
 
 export function createStore(
     db: Database
-): ChatStore & ChatListStore & RoomStore & ThreadStore & SearchStore & CaptureStore & InboxStore {
+): ChatStore &
+    ChatListStore &
+    RoomStore &
+    ThreadStore &
+    SearchStore &
+    CaptureStore &
+    InboxStore &
+    TaskStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
@@ -194,6 +204,7 @@ export function createStore(
     return {
         ...captureStore(db),
         ...inboxStore(db),
+        ...taskStore(db),
 
         onChange(listener) {
             listeners.add(listener);

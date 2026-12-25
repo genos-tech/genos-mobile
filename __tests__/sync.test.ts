@@ -144,10 +144,13 @@ test("the tables of an older version get what is new, and keep what is in them",
         message(`m${i}`, { bodyText: `Text ${i}` })
     );
     await store.applyDelta("c1", "main", delta(many) as Delta);
-    // As the versions before quick capture and before the inbox left them.
+    // As the versions before quick capture, before the inbox, before tasks and before search left
+    // them.
     for (const [version, gone] of [
-        [4, ["capture", "inbox", "inbox_waiting"]],
-        [5, ["inbox", "inbox_waiting"]],
+        [4, ["capture", "inbox", "inbox_waiting", "task_page"]],
+        [5, ["inbox", "inbox_waiting", "task_page"]],
+        [6, ["task_page"]],
+        [7, []],
     ] as const) {
         for (const table of gone) await db.run(`DROP TABLE ${table}`);
         await db.run("ALTER TABLE message DROP COLUMN words");
@@ -155,6 +158,7 @@ test("the tables of an older version get what is new, and keep what is in them",
         await migrate(db);
         expect(await store.captured()).toEqual([]);
         expect(await store.waiting()).toEqual([]);
+        expect(await store.taskPage("mine")).toBeNull();
         expect((await store.drafts()).c1).toBe("half a thought");
         // The messages that were there can be searched.
         const found = await store.find(["text"], { before: null, limit: 1_000 });

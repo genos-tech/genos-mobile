@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { act } from "react";
-import { Linking } from "react-native";
+import { Linking, Text } from "react-native";
 
 import { session } from "@/features/session/session";
+import { servers } from "@/platform/servers";
 import { WebPart } from "@/platform/web-part";
 import { isAllowedAddress, pageUrl, parseFromWeb, type WebPartSource } from "@shared/web-part";
 
@@ -21,9 +22,12 @@ jest.mock("react-native-webview", () => {
         },
     };
 });
+jest.mock("@/platform/servers", () => ({
+    servers: { api: "https://api.example.com", live: null },
+}));
 jest.mock("@/platform/key-store", () => ({ keyStore: {}, installMark: {} }));
 
-const page: WebPartSource = { kind: "page", path: "/workspace/notes/my/1" };
+const page: WebPartSource = { kind: "page", path: "/app/workspace/notes/my/1" };
 const bundled: WebPartSource = { kind: "bundled", html: "<p></p>" };
 
 beforeEach(() => {
@@ -34,8 +38,13 @@ afterEach(() => jest.restoreAllMocks());
 
 test.each([
     ["https://genosai.dev/workspace/notes/my/1", page, true],
-    ["https://genosai.dev", page, true],
-    ["https://genosai.dev?x=1", page, true],
+    ["https://genosai.dev/app/workspace/notes/my/1?team=t1", page, true],
+    ["https://genosai.dev/workspace?x=1", page, true],
+    ["https://genosai.dev", page, false],
+    ["https://genosai.dev/", page, false],
+    ["https://genosai.dev/pricing", page, false],
+    ["https://genosai.dev/application", page, false],
+    ["https://genosai.dev//other.example/workspace", page, false],
     ["https://genosai.dev.other.example/", page, false],
     ["https://genosai.dev@other.example/", page, false],
     ["https://genosai.dev:8443/", page, false],
@@ -58,6 +67,7 @@ test.each([
     ['{"type":"ready","extra":1}', { type: "ready" }],
     ['{"type":"open-link","url":"/task/1"}', { type: "open-link", url: "/task/1" }],
     ['{"type":"open-link"}', null],
+    ['{"type":"account-changed"}', { type: "account-changed" }],
     ['{"type":"sign-out"}', null],
     ['"ready"', null],
     ["null", null],
@@ -80,7 +90,7 @@ test("the token goes to an allowed page that asks, and only to it", async () => 
     expect(mockView.injected[0]).toContain("short-lived");
     expect(mockView.injected[0]).not.toContain("renewal");
     // The page checks where it is again before it takes the token.
-    expect(mockView.injected[0]).toContain('if(location.origin==="https://genosai.dev")');
+    expect(mockView.injected[0]).toContain('if(location.origin==="https://genosai.dev"&&');
 });
 
 test("other addresses are blocked; a tapped link opens outside the app", async () => {
@@ -88,13 +98,27 @@ test("other addresses are blocked; a tapped link opens outside the app", async (
     jest.spyOn(console, "warn").mockImplementation(() => {});
     await render(<WebPart source={page} />);
     const start = mockView.props.onShouldStartLoadWithRequest;
-    expect(start({ url: "https://genosai.dev/x", navigationType: "other" })).toBe(true);
+    expect(start({ url: "https://genosai.dev/workspace/x", navigationType: "other" })).toBe(true);
     expect(start({ url: "https://other.example/", navigationType: "other" })).toBe(false);
     expect(open).not.toHaveBeenCalled();
     expect(start({ url: "https://other.example/", navigationType: "click" })).toBe(false);
     expect(start({ url: "tel:123", navigationType: "click" })).toBe(false);
     expect(start({ url: "mailto:a@b.example", navigationType: "click" })).toBe(false);
     expect(open.mock.calls).toEqual([["https://other.example/"], ["mailto:a@b.example"]]);
+});
+
+test("the page itself, and no frame in it, may hand a key to an authenticator app", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no such app"));
+    open.mockClear();
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    await render(<WebPart source={page} />);
+    const start = mockView.props.onShouldStartLoadWithRequest;
+    const url = "otpauth://totp/Genos?secret=A";
+    expect(start({ url, isTopFrame: false, navigationType: "click" })).toBe(false);
+    expect(start({ url, isTopFrame: true, navigationType: "other" })).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    expect(start({ url, isTopFrame: true, navigationType: "click" })).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
 });
 
 test("the view keeps nothing and lets the library open nothing by itself", async () => {
@@ -119,6 +143,12 @@ test("an inline frame loads, but never as the page itself", async () => {
     const start = mockView.props.onShouldStartLoadWithRequest;
     expect(start({ url: "about:srcdoc", isTopFrame: false, navigationType: "other" })).toBe(true);
     expect(start({ url: "about:srcdoc", isTopFrame: true, navigationType: "other" })).toBe(false);
+    // A note that is a page: from genos-api only, and in its frame only.
+    const note = `${servers.api}/h/signed-1`;
+    expect(start({ url: note, isTopFrame: false, navigationType: "other" })).toBe(true);
+    expect(start({ url: note, isTopFrame: true, navigationType: "other" })).toBe(false);
+    const other = `${servers.api}/media/a.html`;
+    expect(start({ url: other, isTopFrame: false, navigationType: "other" })).toBe(false);
     expect(
         start({ url: "https://other.example/", isTopFrame: false, navigationType: "other" })
     ).toBe(false);
@@ -127,6 +157,23 @@ test("an inline frame loads, but never as the page itself", async () => {
 test("with no token to be had, the page is told so", async () => {
     jest.spyOn(session, "accessToken").mockResolvedValue(null);
     await render(<WebPart source={page} />);
-    await send('{"type":"need-token"}', "https://genosai.dev/x");
+    await send('{"type":"need-token"}', "https://genosai.dev/workspace/x");
     await waitFor(() => expect(mockView.injected[0]).toContain("token-unavailable"));
+});
+
+test("a page that never says it is ready ends in the error screen, and can be tried again", async () => {
+    jest.useFakeTimers();
+    try {
+        await render(<WebPart source={page} cover={<Text>Wait</Text>} />);
+        expect(screen.getByText("Wait")).toBeOnTheScreen();
+        await act(async () => jest.advanceTimersByTime(30_000));
+        await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+        expect(screen.getByText("Wait")).toBeOnTheScreen();
+        await send('{"type":"ready"}', "https://genosai.dev/workspace/x");
+        await act(async () => jest.advanceTimersByTime(60_000));
+        expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+        expect(screen.queryByText("Wait")).toBeNull();
+    } finally {
+        jest.useRealTimers();
+    }
 });

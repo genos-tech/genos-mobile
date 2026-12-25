@@ -2,13 +2,20 @@
 import { render, screen } from "@testing-library/react-native";
 import { Settings } from "react-native";
 
-import { fillWithTestChats, goTestOffline } from "@/features/data/test-chats";
+import {
+    fillWithTestChats,
+    fillWithTestNotes,
+    fillWithTestTasks,
+    goTestOffline,
+} from "@/features/data/test-chats";
 import { createStore, migrate } from "@/features/offline/store";
 import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 import { WelcomeScreen } from "@/features/session/welcome-screen";
 import { createChats } from "@shared/chats";
 import { createInbox } from "@shared/inbox";
+import { createNotes, shelfOf } from "@shared/notes";
+import { createTasks } from "@shared/tasks";
 
 import { nodeDatabase } from "./helpers/node-database";
 
@@ -75,6 +82,24 @@ test("without a connection it says since when, and the message only waits", asyn
     expect(unsent).toMatchObject([{ failed: false }]);
 });
 
+test.each([
+    [undefined, 7],
+    ["empty", 0],
+])("the tasks of every picture are on the device, with the setting %s", async (value, count) => {
+    asked("genosTestTasks", value);
+    const db = nodeDatabase();
+    await migrate(db);
+    closing.push(() => db.close());
+    const store = createStore(db);
+    await fillWithTestTasks(store, "me");
+    const tasks = createTasks({ store, server: null });
+    closing.push(tasks.stop);
+    const keys = ["mine", "projects", "project:1", "task:test-task-214"] as const;
+    await Promise.all(keys.map(tasks.refresh));
+    expect(keys.map((key) => tasks.get(key).status)).toEqual(keys.map(() => "ready"));
+    expect(tasks.get("mine").value).toHaveLength(count);
+});
+
 test("a person can have no chats at all", async () => {
     asked("genosTestChats", "empty");
     const { chats } = await filled();
@@ -92,4 +117,26 @@ test.each([
     await render(<WelcomeScreen />);
     expect(await screen.findByText("Mika Lund")).toBeOnTheScreen();
     expect(screen.queryAllByText(/Kiosk Works|Lindholm|佐藤/)).toHaveLength(count);
+});
+
+test("the notes of every picture are on the device", async () => {
+    const database = nodeDatabase();
+    await migrate(database);
+    const store = createStore(database);
+    asked();
+    await fillWithTestNotes(store);
+    const notes = createNotes({ store, load: null });
+    closing.push(notes.stop);
+    await notes.refresh();
+    const { value } = notes.get();
+    expect(value!.recent.length).toBeGreaterThan(5);
+    expect(shelfOf(value!, "mine", 2).notes.map(({ depth }) => depth)).toEqual([0, 1, 1]);
+    expect(shelfOf(value!, "team", null).folders).toHaveLength(1);
+
+    asked("genosTestNotes", "empty");
+    await fillWithTestNotes(store);
+    const none = createNotes({ store, load: null });
+    closing.push(none.stop);
+    await none.refresh();
+    expect(none.get().value).toEqual({ notes: [], folders: [], recent: [] });
 });
