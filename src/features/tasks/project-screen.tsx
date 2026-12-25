@@ -99,7 +99,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
             <TaskSkeleton rows={3} />
         )
     ) : page.status === "loading" ? (
-        <TaskSkeleton />
+        <TaskSkeleton rows={5} screen />
     ) : !ready ? (
         <Failed onRetry={retry} />
     ) : filter !== "all" && open.length ? (

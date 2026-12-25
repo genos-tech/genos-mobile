@@ -65,6 +65,7 @@
     },
     "jest": {
         "preset": "jest-expo",
+        "resolver": "react-native-reanimated/jest/resolver",
         "testPathIgnorePatterns": [
             "/node_modules/",
             "/ios/",

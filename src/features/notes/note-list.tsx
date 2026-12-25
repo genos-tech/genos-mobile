@@ -6,6 +6,8 @@ import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
+import { Bone } from "@/components/loading/bone";
+import { BreathingMark } from "@/components/loading/breathing-mark";
 import { Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
@@ -152,30 +154,25 @@ export function NoteList({
 /** Rows without words, while there is nothing on the device yet. */
 function Skeleton() {
     const t = useMessages();
-    const bar = (width: `${number}%`) => (
-        <View
-            style={{ width, height: 12, borderRadius: radius.full, backgroundColor: colors.fill }}
-        />
-    );
     return (
-        <View
-            accessible
-            accessibilityLabel={t.loading}
-            accessibilityState={{ busy: true }}
-            style={{
-                margin: spacing.md,
-                marginTop: spacing.sm,
-                borderRadius: radius.rows,
-                borderCurve: "continuous",
-                backgroundColor: colors.surface,
-            }}
-        >
-            {[62, 48, 74, 56, 68].map((width) => (
-                <View key={width} style={{ gap: 12, padding: 14, paddingVertical: 16 }}>
-                    {bar(`${width}%`)}
-                    {bar("36%")}
-                </View>
-            ))}
+        <View accessible accessibilityLabel={t.loading} accessibilityState={{ busy: true }}>
+            <View
+                style={{
+                    margin: spacing.md,
+                    marginTop: spacing.sm,
+                    borderRadius: radius.rows,
+                    borderCurve: "continuous",
+                    backgroundColor: colors.surface,
+                }}
+            >
+                {([62, 48, 74, 56, 68] as const).map((width) => (
+                    <View key={width} style={{ gap: 12, padding: 14, paddingVertical: 16 }}>
+                        <Bone width={`${width}%`} height={12} />
+                        <Bone width="36%" height={12} />
+                    </View>
+                ))}
+            </View>
+            <BreathingMark />
         </View>
     );
 }

@@ -5,13 +5,14 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, View } from "react-native";
+import { AccessibilityInfo } from "react-native";
 
+import { TakingShape } from "@/components/loading/taking-shape";
 import { useOpenFile } from "@/features/files/use-files";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { colors } from "@/theme";
+import { pageShape } from "@shared/loading-shape";
 import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
@@ -75,6 +76,7 @@ export function GenosPage({
     const shown = copied ? t.tasks.copied : held?.bar.title || title;
 
     if (!teamId) return null;
+    const path = page({ teamId, language });
     return (
         <>
             <Stack.Screen options={{ title: shown }} />
@@ -82,22 +84,8 @@ export function GenosPage({
             <KeptWebPart
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
-                path={page({ teamId, language })}
-                cover={
-                    <View
-                        style={{
-                            flex: 1,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            backgroundColor: colors.background,
-                        }}
-                    >
-                        <ActivityIndicator
-                            accessibilityLabel={t.loading}
-                            color={colors.textTertiary}
-                        />
-                    </View>
-                }
+                path={path}
+                cover={<TakingShape shape={pageShape(path)} />}
                 onOpenLink={(url) => {
                     const target = openable(url);
                     if (modal && target && "app" in target && router.canDismiss())
