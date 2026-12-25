@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Platform, StyleSheet, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -18,6 +19,8 @@ import { findChats, type Hit, MOST_HITS } from "@shared/search";
 import { HitRow } from "./hit-row";
 import type { useSearch } from "./use-search";
 
+/** The system's bar while its search field is open. */
+const FIELD_BAR = 54;
 /** More of them would push the messages off the screen. */
 const FEW = 4;
 
@@ -136,7 +139,10 @@ export function SearchResults({
     // Not `automaticallyAdjustKeyboardInsets`: with each change of the keyboard it scrolls to where
     // the list would begin without the bar over it, and the first results are behind the field.
     const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
-    const covered = { bottom: keyboard };
+    const insets = useSafeAreaInsets();
+    // Not left to the system: under a large title it sometimes keeps the title's room, now empty.
+    const top = Platform.OS === "ios" ? insets.top + FIELD_BAR : 0;
+    const bottom = Math.max(keyboard, insets.bottom);
 
     const onlyHere = offline || server === "offline";
     const state_ = !current
@@ -160,9 +166,11 @@ export function SearchResults({
                 data={rows}
                 keyExtractor={keyOf}
                 renderItem={renderItem}
-                contentInsetAdjustmentBehavior="automatic"
-                contentInset={covered}
-                scrollIndicatorInsets={covered}
+                contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                contentContainerStyle={{ paddingTop: top }}
+                contentInset={{ bottom }}
+                scrollIndicatorInsets={{ top, bottom }}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 ListHeaderComponent={
