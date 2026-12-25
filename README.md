@@ -139,6 +139,14 @@ other address; it keeps no cookies or storage. A tapped link to elsewhere opens 
 messages it may exchange are listed in [`shared/web-part.ts`](shared/web-part.ts): a web part can
 get the short-lived access token, never the renewal token.
 
+The app keeps one web view for the pages of the workspace and moves it, as a native view, to the
+screen that needs it ([`kept-view.ts`](src/features/web/kept-view.ts)), so the web app loads its
+code once per run and is then only sent from page to page. It is built a moment after the app opens,
+waits unseen on an empty page, and is destroyed at sign-out and for another person, team or
+language. A screen shows it only once the page of that screen says it is there. What it says to the
+web app and hears from it is in [`shared/kept-web.ts`](shared/kept-web.ts); a web app that does not
+answer that way gets a view per screen.
+
 A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the addresses in
 [`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
 web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
@@ -160,6 +168,7 @@ genos-frontend). A new kind of page has to be let in there first.
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
 | `@react-native-community/datetimepicker`                                                                                               | The system's calendar, for a due date                       |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
+| `react-native-teleport`                                                                                                                | Moves the one kept web view into the screen that needs it   |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |
 | `react-native-keyboard-controller`                                                                                                     | The message field follows the keyboard, also under a finger |
