@@ -57,7 +57,8 @@ const CONTENT: Record<string, string> = {
 };
 
 const download: Downloader = ({ url, to }) => {
-    const content = CONTENT[url.split("/").pop() ?? ""];
+    // A picture that is drawn small is asked for with "?w=800" behind its name.
+    const content = CONTENT[url.split("?")[0]!.split("/").pop() ?? ""];
     if (content) new File(to).writeSync(content, { encoding: "base64" });
     return {
         answer: Promise.resolve({ status: content ? 200 : 404, problem: "" }),
