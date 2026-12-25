@@ -148,3 +148,18 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
     await change({ id: "m1", reactions: [] } as Partial<Message>);
     expect(screen.getByText("No reactions any more")).toBeOnTheScreen();
 });
+
+// A form sheet sizes its list natively. With anything but one header before it, the list is laid
+// over the search field. No render or press shows that, so the shape itself is held here.
+test("the sheet holds one header that stays a view, and then the list", async () => {
+    await ready();
+    const view = await render(<PickerScreen />);
+    // Two or more siblings come under a nameless root.
+    const { children } = view.toJSON() as unknown as {
+        children: { type: string; props: { collapsable?: boolean } }[];
+    };
+    const [header, list, ...more] = children;
+    expect(header?.props.collapsable).toBe(false);
+    expect(list?.type).toBe("RCTScrollView");
+    expect(more).toEqual([]);
+});
