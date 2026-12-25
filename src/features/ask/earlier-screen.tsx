@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/themed-text";
 import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 import type { Ask, AskSession } from "@shared/ask";
 import { format } from "@shared/format";
 
@@ -177,6 +177,7 @@ function Row({
     current: boolean;
     onPress: () => void;
 }) {
+    const large = useLargeText();
     return (
         <Pressable
             accessibilityRole="button"
@@ -201,7 +202,7 @@ function Row({
                 }}
             >
                 <View style={{ flex: 1, gap: 2 }}>
-                    <ThemedText numberOfLines={2}>{question}</ThemedText>
+                    <ThemedText numberOfLines={large ? 5 : 2}>{question}</ThemedText>
                     <ThemedText variant="footnote">{detail}</ThemedText>
                 </View>
                 {current ? (

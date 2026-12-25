@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
-import { type LayoutChangeEvent, Pressable, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
@@ -50,6 +50,7 @@ export const Turn = memo(function Turn({
     onLayout?: (event: LayoutChangeEvent) => void;
 }) {
     const t = useMessages().ask;
+    const { width } = useWindowDimensions();
     const { question, answer, sources, state } = turn;
     const running = state === "running";
     const cited = useMemo(
@@ -64,7 +65,8 @@ export const Turn = memo(function Turn({
                 accessibilityLabel={format(t.question, { text: question })}
                 style={{
                     alignSelf: "flex-end",
-                    maxWidth: "86%",
+                    // Whole points: with a part of one, a line that just fits is measured as two.
+                    maxWidth: Math.floor((width - 2 * spacing.md) * 0.86),
                     paddingHorizontal: spacing.md,
                     paddingVertical: 10,
                     borderRadius: radius.group,
