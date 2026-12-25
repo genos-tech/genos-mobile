@@ -13,7 +13,7 @@ final class HeldTests: XCTestCase {
         sleep(3)
     }
     func say(_ name: String) {
-        print("PROBE \(name) | menu=\(app.menuItems.allElementsBoundByIndex.map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.prefix(16).map(\.label))")
+        print("PROBE \(name) | bar=\(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Write something down'")).count) | menu=\(app.menuItems.allElementsBoundByIndex.map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.prefix(16).map(\.label))")
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
@@ -44,7 +44,7 @@ final class HeldTests: XCTestCase {
     func test4Choice() {
         open("/chat/test-chat-2")
         hold(0.5, 0.5)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind me'")).firstMatch.tap(); sleep(2); say("held-remind")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind'")).firstMatch.tap(); sleep(2); say("held-remind")
     }
     func test5Large() {
         // A message that was sent.

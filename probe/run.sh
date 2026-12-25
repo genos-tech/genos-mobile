@@ -34,7 +34,7 @@ brew install ffmpeg >/dev/null 2>&1
 xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/taps.mp4" >/dev/null 2>&1 &
 film=$!
 TEST_RUNNER_APP_ID="$bundle" xcodebuild test -project Probe.xcodeproj -scheme Tests \
-    -only-testing:Tests/HeldTests/test3Choose -retry-tests-on-failure -test-iterations 3 \
+    -only-testing:Tests/DateTests/test1Due -only-testing:Tests/HeldTests/test4Choice -retry-tests-on-failure -test-iterations 3 \
     -destination "id=$device" -resultBundlePath "$out/taps.xcresult" >"$out/taps.log" 2>&1
 kill -INT "$film"; wait "$film"
 pref genosFrames | tr '|' '\n' >"$out/frames.txt"
@@ -44,7 +44,7 @@ xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path 
 rm -rf "$out/taps.xcresult"
 echo "TIME tapped $SECONDS"
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(search-chat-light|reminder-menu-(light|dark)|remind-dark|chat-peek-light)$' \
+ONLY='^(capture-light|reminder-menu-dark|capture-message-light)$' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 echo "TIME done $SECONDS"
 fi

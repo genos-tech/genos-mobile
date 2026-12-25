@@ -11,7 +11,7 @@ final class DateTests: XCTestCase {
         app.launch()
     }
     func say(_ name: String) {
-        print("PROBE \(name) | buttons=\(app.buttons.allElementsBoundByIndex.map(\.label))")
+        print("PROBE \(name) | bar=\(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Write something down'")).count) | buttons=\(app.buttons.allElementsBoundByIndex.map(\.label))")
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
