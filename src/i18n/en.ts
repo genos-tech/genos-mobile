@@ -435,6 +435,12 @@ export const en = {
             failed: "Genos didn’t answer. Your text is still here.",
         },
         noDescription: "No description",
+        description: "Description",
+        editDescription: "Edit description",
+        editOffline: {
+            title: "You’re offline",
+            body: "Editing the description needs a connection.",
+        },
         links: "Links",
         files: "Files",
         subTasks: "Sub-tasks",
