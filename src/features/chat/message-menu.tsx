@@ -1,19 +1,21 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
+import { EmojiGlyph } from "@/features/emoji/glyph";
+import { useEmoji } from "@/features/emoji/use-emoji";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { groupReactions } from "@shared/reactions";
 
 import { type Me, MessageRow } from "./message-row";
 
-const QUICK = ["👍", "🎉", "❤️", "👀", "🙏"];
 /** Longer than the menu needs to fade away. */
 const GONE_MS = Platform.OS === "ios" ? 700 : 0;
 
@@ -40,6 +42,7 @@ export function MessageMenu({
     times,
     items,
     onReact,
+    onMore,
     onClose,
 }: {
     /** Null while it is closed. */
@@ -48,10 +51,13 @@ export function MessageMenu({
     times: Times;
     items: MenuItem[];
     onReact: (message: Message, emoji: string) => void;
+    /** Any other emoji. */
+    onMore: (message: Message) => void;
     onClose: () => void;
 }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
+    const { quick } = useEmoji();
     /** Another sheet can only come up when this one is gone. */
     const next = useRef<(() => void) | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -127,46 +133,44 @@ export function MessageMenu({
                                     },
                                 ]}
                             >
-                                {QUICK.map((emoji) => (
-                                    <Pressable
+                                {quick.map((emoji) => (
+                                    <Quick
                                         key={emoji}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={format(t.chat.react, { emoji })}
-                                        accessibilityState={{ selected: mine.has(emoji) }}
+                                        label={format(t.chat.react, {
+                                            emoji: nameOf(emoji) ?? emoji,
+                                        })}
+                                        selected={mine.has(emoji)}
                                         onPress={() => {
                                             onReact(message, emoji);
                                             close();
                                         }}
-                                        style={({ pressed }) => ({
-                                            width: 48,
-                                            height: 52,
+                                    >
+                                        {/* Its button has a fixed size, so it has too. */}
+                                        <EmojiGlyph value={emoji} size={25} scaled={false} />
+                                    </Quick>
+                                ))}
+                                <Quick
+                                    label={t.emoji.more}
+                                    onPress={() => close(() => onMore(message))}
+                                >
+                                    <View
+                                        style={{
+                                            width: 34,
+                                            height: 34,
+                                            borderRadius: radius.full,
                                             alignItems: "center",
                                             justifyContent: "center",
-                                            opacity: pressed ? 0.5 : 1,
-                                        })}
+                                            backgroundColor: colors.fill,
+                                        }}
                                     >
-                                        <View
-                                            style={{
-                                                width: MIN_TOUCH,
-                                                height: MIN_TOUCH,
-                                                borderRadius: radius.full,
-                                                alignItems: "center",
-                                                justifyContent: "center",
-                                                backgroundColor: mine.has(emoji)
-                                                    ? colors.accentSubtle
-                                                    : undefined,
-                                            }}
-                                        >
-                                            {/* Its button has a fixed size, so it has too. */}
-                                            <ThemedText
-                                                allowFontScaling={false}
-                                                style={{ fontSize: 25, lineHeight: 32 }}
-                                            >
-                                                {emoji}
-                                            </ThemedText>
-                                        </View>
-                                    </Pressable>
-                                ))}
+                                        <SymbolView
+                                            name="plus"
+                                            weight="semibold"
+                                            tintColor={colors.textSecondary}
+                                            size={18}
+                                        />
+                                    </View>
+                                </Quick>
                             </View>
                             <View
                                 pointerEvents="none"
@@ -212,6 +216,48 @@ export function MessageMenu({
                 </ScrollView>
             </View>
         </Modal>
+    );
+}
+
+/** One of the row above the menu. */
+function Quick({
+    label,
+    selected,
+    onPress,
+    children,
+}: {
+    label: string;
+    selected?: boolean;
+    onPress: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={selected === undefined ? undefined : { selected }}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                width: 46,
+                height: 52,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? 0.5 : 1,
+            })}
+        >
+            <View
+                style={{
+                    width: MIN_TOUCH,
+                    height: MIN_TOUCH,
+                    borderRadius: radius.full,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: selected ? colors.accentSubtle : undefined,
+                }}
+            >
+                {children}
+            </View>
+        </Pressable>
     );
 }
 

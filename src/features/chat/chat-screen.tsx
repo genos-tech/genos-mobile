@@ -30,6 +30,7 @@ import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
+import type { NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
 
@@ -143,6 +144,7 @@ export function ChatScreen({
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    useTestPress("reactions", newest ? () => rows.who(newest) : null);
     // Everybody else leaves and the chat gets a new name, for the picture of the bar.
     useTestPress(
         "chat-alone",
@@ -159,9 +161,9 @@ export function ChatScreen({
     useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
 
     const toEnd = useRef(false);
-    const send = async (text: string, people: Person[]) => {
+    const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {
         toEnd.current = true;
-        await writeMessage(data, { key: id, channelId: id, parentId: null }, text, people);
+        await writeMessage(data, { key: id, channelId: id, parentId: null }, text, people, emoji);
         if (newer !== "end") setAt(undefined);
     };
     // Once the new row is there: before that the list would move away from it again.

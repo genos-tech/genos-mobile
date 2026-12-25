@@ -165,6 +165,8 @@ export interface Inline extends TextStyle {
     target?: Target;
     /** The person or the group it names. */
     mention?: { userId?: string };
+    /** A team's emoji. `text` is its `:name:`, for where only text can be shown. */
+    picture?: { name: string; url: string };
 }
 
 export type TextRole = "paragraph" | "heading" | "quote" | "bullet" | "number" | "check" | "alert";
@@ -263,6 +265,9 @@ function inlines(content: unknown, words: RefWords, href?: string, depth = 0): I
         const values = (isNode(part.props) ? part.props : {}) as Record<string, unknown>;
         if (part.type === "mention" || part.type === "mentionGroup") {
             run.mention = { userId: text(values.userId) || undefined };
+        }
+        if (part.type === "customEmoji" && typeof values.url === "string" && values.url) {
+            run.picture = { name: text(values.name), url: values.url };
         }
         const link = reference(part.type, values);
         if (link) run.link = link;

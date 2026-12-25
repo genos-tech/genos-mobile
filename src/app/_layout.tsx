@@ -112,6 +112,28 @@ function Root() {
                             options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
                         />
                         <Stack.Screen
+                            name="emoji"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.emoji.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="reactions"
+                            options={{ ...sheet, title: t.reactions.title, headerShown: false }}
+                        />
+                        <Stack.Screen
+                            name="gif"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.gif.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />
