@@ -96,7 +96,7 @@ export const withFiles = (body: unknown[], files: Attachment[] = []): unknown[] 
 export const withFilesHere = (body: unknown[], files: Attachment[] = []): unknown[] =>
     withFiles(
         body,
-        files.map(({ url: _, ...file }) => file)
+        files.map(({ url, ...file }) => (file.linked ? { ...file, url } : file))
     );
 
 export type Outgoing = ReturnType<typeof createOutgoing>;
@@ -240,7 +240,7 @@ export function createOutgoing(options: OutgoingOptions) {
             const sent = new Set(waiting.map(({ id }) => id));
             const left = Object.entries(chosen).map(([key, files]): [string, Attachment[]] => [
                 key,
-                files.filter(({ id }) => !sent.has(id) && folder.uri(id)),
+                files.filter(({ id, linked }) => !sent.has(id) && (linked || folder.uri(id))),
             ]);
             chosen = Object.fromEntries(left.filter(([, files]) => files.length));
             [...waiting, ...Object.values(chosen).flat()].forEach((file) =>
@@ -314,6 +314,26 @@ export function createOutgoing(options: OutgoingOptions) {
                 }
             }
             return { tooLarge, tooMany, limit };
+        },
+
+        /**
+         * Chooses a picture that is on a server already, such as a GIF: nothing of it is uploaded.
+         * False when the message is full.
+         */
+        async link(
+            key: string,
+            gif: { name: string; url: string; preview: string; width?: number; height?: number }
+        ): Promise<boolean> {
+            if (stopped || (chosen[key]?.length ?? 0) >= MOST_FILES) return false;
+            const { name, url, preview, width, height } = gif;
+            const file: Attachment = {
+                ...{ id: newId(), name, mime: "image/gif", size: 0, url, linked: { preview } },
+                ...{ picture: true, viewable: true },
+                ...(width && height && { width, height }),
+            };
+            here.set(file.id, file);
+            await choose(key, [...(chosen[key] ?? []), file]);
+            return true;
         },
 
         async remove(key: string, id: string) {

@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Alert } from "react-native";
 
 import { type Data, useDataState } from "@/features/data/data";
+import { pickEmoji } from "@/features/emoji/pick";
 import { useFlags, useTell } from "@/features/flags/use-flags";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -14,11 +15,12 @@ import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
-import { compose, editable } from "@shared/compose";
+import { compose, editable, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import { format } from "@shared/format";
 import { messageAddress } from "@shared/links";
 import type { Message, Unsent } from "@shared/messages";
+import { reactionsOf } from "@shared/reactions";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
 import type { Me, RowActions } from "./message-row";
@@ -28,6 +30,7 @@ export interface Editing {
     message: Message;
     text: string;
     people: Person[];
+    emoji: NamedPicture[];
 }
 
 /** Which words say where a message is. */
@@ -58,7 +61,7 @@ export function useMessageActions(
     rows: RowActions;
     editing: Editing | null;
     stopEditing: () => void;
-    save: (text: string, people: Person[]) => Promise<void>;
+    save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
 } {
     const t = useMessages();
     const state = useDataState();
@@ -73,6 +76,26 @@ export function useMessageActions(
         (message: Message, emoji: string) =>
             void data?.actions.react(message, emoji).then(tell, () => tell("refused")),
         [data, tell]
+    );
+    /** From the picker a choice only ever adds: one already given is not taken back there. */
+    const reactMore = useCallback(
+        async (message: Message) => {
+            const value = await pickEmoji();
+            if (!value) return;
+            const given = reactionsOf(message).some(
+                (one) => one.emoji === value && one.user?.userId === me.userId
+            );
+            if (!given) react(message, value);
+        },
+        [react, me.userId]
+    );
+    const who = useCallback(
+        (message: Message, emoji?: string) =>
+            router.push({
+                pathname: "/reactions",
+                params: { messageId: message.id, ...(emoji && { emoji }) },
+            }),
+        []
     );
     const notSent = useCallback(
         (item: Unsent, text: string) =>
@@ -99,8 +122,15 @@ export function useMessageActions(
         [t, data]
     );
     const rows = useMemo<RowActions>(
-        () => ({ menu: setOpen, reply: onReply, react, notSent }),
-        [onReply, react, notSent]
+        () => ({
+            menu: setOpen,
+            reply: onReply,
+            react,
+            reactMore: (message) => void reactMore(message),
+            who,
+            notSent,
+        }),
+        [onReply, react, reactMore, who, notSent]
     );
 
     const edit = (message: Message) => {
@@ -251,17 +281,18 @@ export function useMessageActions(
                 times={times}
                 items={open ? itemsOf(open) : []}
                 onReact={react}
+                onMore={(message) => void reactMore(message)}
                 onClose={() => setOpen(null)}
             />
         ),
         rows,
         editing,
         stopEditing: () => setEditing(null),
-        async save(text, people) {
+        async save(text, people, emoji) {
             // By the time there is an answer, another message can be in the field.
             const saved = editing;
             if (!saved || !data) return;
-            const changed = compose(text, people);
+            const changed = compose(text, people, emoji);
             if (!changed) return;
             if (text.trim() !== saved.text.trim()) {
                 const { body, bodyText } = changed;

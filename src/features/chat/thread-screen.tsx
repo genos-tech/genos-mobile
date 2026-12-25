@@ -25,6 +25,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
 import { format } from "@shared/format";
+import type { NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 
 import { MessageField } from "./composer";
@@ -129,10 +130,10 @@ export function ThreadScreen({
         list.current?.scrollToEnd({ animated: true });
     };
 
-    const send = async (text: string, people: Person[]) => {
+    const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {
         place.current.sent = true;
         const field = { key: rootId, channelId: chatId, parentId: rootId };
-        await writeMessage(data, field, text, people);
+        await writeMessage(data, field, text, people, emoji);
     };
     const onViewable = useCallback(
         ({ viewableItems }: { viewableItems: { item: Item }[] }) => {
