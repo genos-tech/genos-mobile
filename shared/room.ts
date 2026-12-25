@@ -264,6 +264,7 @@ export function createRoom(options: RoomOptions) {
         });
 
     return {
+        channelId,
         get: (): RoomState => state,
 
         subscribe(listener: () => void) {
