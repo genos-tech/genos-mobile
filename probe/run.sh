@@ -23,11 +23,9 @@ shot() { # name, wait for screen, args
     xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null 2>&1
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
-chat=(-genosTestPath /chat/test-chat-2)
-shot choose-files choose-files "${chat[@]}" -genosTestPress choose-files
-xcrun simctl ui "$device" appearance dark
-shot unsent-menu unsent-menu "${chat[@]}" -genosTestPress unsent-menu
-xcrun simctl ui "$device" appearance light
+sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
+ONLY='^(account|capture-(light|dark|japanese|large|task|offline)|reminder|task-due|task-light|task-dark|tasks-(light|dark|japanese)|projects|project-light|flagged-(light|dark)|remind-|choose-files|unsent|notes-light|chats-light|inbox-light|new-chat-light|sign-in-(light|dark)|two-step)' \
+    "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
