@@ -55,14 +55,17 @@ export function useUndo(): { text: string; undo: () => void } | null {
     );
 }
 
-/** On a system without a line above the tab bar: at the bottom of the list. */
-export function UndoBar() {
+/**
+ * On a system without a line above the tab bar: at the bottom of the list. With `over`, which is
+ * how much of the end of the list is covered, on every system: that screen has no tab bar.
+ */
+export function UndoBar({ over }: { over?: number }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
     const done = useUndo();
     // Not in another screen, or later in this one.
     useEffect(() => () => set(null), []);
-    if (hasTabBarAccessory) return null;
+    if (hasTabBarAccessory && over === undefined) return null;
     if (!done) return null;
     return (
         <View
@@ -71,7 +74,7 @@ export function UndoBar() {
                 position: "absolute",
                 start: spacing.md,
                 end: spacing.md,
-                bottom: insets.bottom + spacing.sm,
+                bottom: over ?? insets.bottom + spacing.sm,
                 alignItems: "center",
             }}
         >

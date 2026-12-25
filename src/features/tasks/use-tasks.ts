@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useDataState } from "@/features/data/data";
 import { ApiError } from "@shared/api";
 import type { Found, SearchOptions } from "@shared/task-server";
-import type { Page, PageKey, PageValue, Tasks } from "@shared/tasks";
+import { changedRows, type Page, type PageKey, type PageValue, type Tasks } from "@shared/tasks";
 
 const never = () => () => {};
 const NOT_YET: Page<never> = { status: "loading", value: null, asOf: null };
@@ -94,6 +94,21 @@ export function useTaskSearch(query: string | null, where: SearchOptions): Searc
         };
     }, [asked, tasks, ask, query]);
 
+    // The answer is not a page of the store, which would show there what is changed in its rows.
+    useEffect(
+        () =>
+            tasks?.follow((id, change) => {
+                // It was not saved: as it is on the server again.
+                if (!change) return setAttempt((count) => count + 1);
+                setAnswer((now) => {
+                    const rows = now?.found && changedRows(now.found.rows, id, change);
+                    if (!now?.found || !rows || rows === now.found.rows) return now;
+                    return { ...now, found: { ...now.found, rows } };
+                });
+            }),
+        [tasks]
+    );
+
     // What was found without a connection is not all: back online, the same is asked again.
     const offline = useOffline();
     const wasOffline = useRef(offline);
@@ -107,14 +122,17 @@ export function useTaskSearch(query: string | null, where: SearchOptions): Searc
         if (busy || !mine?.found) return;
         const { found } = mine;
         setBusy(true);
-        ask(found.rows.length)
+        // One that was changed since may not be among them any more on the server.
+        const states = only ? only.split(",") : null;
+        ask(found.rows.filter((row) => !states || states.includes(row.status)).length)
             .then((next) =>
                 setAnswer((now) => {
                     // Another question was asked meanwhile.
-                    if (now !== mine) return now;
-                    const known = new Set(found.rows.map((row) => row.id));
+                    if (now?.to !== mine.to || !now.found) return now;
+                    const here = now.found.rows;
+                    const known = new Set(here.map((row) => row.id));
                     const rows = next.rows.filter((row) => !known.has(row.id));
-                    return { ...now, found: { rows: [...found.rows, ...rows], more: next.more } };
+                    return { ...now, found: { rows: [...here, ...rows], more: next.more } };
                 })
             )
             // What is there stays; the end of the list asks again.

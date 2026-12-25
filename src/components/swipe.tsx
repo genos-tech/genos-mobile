@@ -89,6 +89,8 @@ export function Swipe({
     /** How far the row is aside: more than 0 shows the leading side, also right to left. */
     const x = useSharedValue(0);
     const start = useSharedValue(0);
+    /** The side this swipe is for, until the finger is up. The other one is another swipe. */
+    const way = useSharedValue<Side | 0>(0);
     const far = useSharedValue(false);
     const full = useSharedValue(0);
     const direction = I18nManager.isRTL ? -1 : 1;
@@ -157,16 +159,16 @@ export function Swipe({
                     "worklet";
                     start.set(x.get());
                     const towards = start.get() || event.translationX * direction;
-                    const next = towards > 0 ? 1 : -1;
-                    if (next === 1 ? most : least) scheduleOnRN(begin, next as Side);
+                    const next: Side = towards > 0 ? 1 : -1;
+                    const has = (next === 1 ? most : least) !== 0;
+                    way.set(has ? next : 0);
+                    if (has) scheduleOnRN(begin, next);
                 },
                 onUpdate: (event: { translationX: number }) => {
                     "worklet";
-                    const from = start.get();
-                    const at = from + event.translationX * direction;
-                    // An open row closes first; the other side is another swipe.
-                    const low = from > 0 || !least ? 0 : -width;
-                    const high = from < 0 || !most ? 0 : width;
+                    const at = start.get() + event.translationX * direction;
+                    const low = way.get() === -1 ? -width : 0;
+                    const high = way.get() === 1 ? width : 0;
                     const now = Math.min(Math.max(at, low), high);
                     x.set(now);
                     const reach = Math.max(width * FAR, (now > 0 ? most : -least) + ACTION / 2);
@@ -176,8 +178,16 @@ export function Swipe({
                     full.set(withTiming(isFar ? 1 : 0, TAKE));
                     if (isFar) scheduleOnRN(haptics.caught);
                 },
-                onDeactivate: (event: { velocityX: number }) => {
+                onDeactivate: (event: { velocityX: number; canceled: boolean }) => {
                     "worklet";
+                    if (event.canceled) {
+                        // The system took the finger, such as for a call: nobody let go here.
+                        full.set(withTiming(0, TAKE));
+                        far.set(false);
+                        moveTo(0);
+                        scheduleOnRN(end, 0);
+                        return;
+                    }
                     const now = x.get();
                     const speed = event.velocityX * direction;
                     if (far.get()) {
@@ -194,7 +204,7 @@ export function Swipe({
                     scheduleOnRN(end, opens ? place : 0);
                 },
             }),
-            [most, least, width, direction, x, start, far, full, moveTo, begin, end, runFirst]
+            [most, least, width, direction, x, start, way, far, full, moveTo, begin, end, runFirst]
         )
     );
 

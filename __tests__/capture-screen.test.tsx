@@ -17,8 +17,10 @@ import { picks } from "./helpers/picks";
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
 let mockPath = "/";
 let mockOffline = false;
+let mockFocused = true;
 jest.mock("expo-router", () => ({
     Link: jest.requireActual("./helpers/link").Link,
+    useIsFocused: () => mockFocused,
     Color: {},
     Stack: {
         Screen: ({ options }: { options: { headerTitle: () => React.ReactNode } }) =>
@@ -112,14 +114,20 @@ test("the list of people does not open for another project, or after the sheet c
     const asked = picks(mockRouter.push);
     for (const leave of [
         () => capture.change({ project: { id: 2, name: "Museum visits" } }),
+        // Another sheet is over this one meanwhile.
+        async () => {
+            mockFocused = false;
+            await view.rerender(<CaptureScreen />);
+        },
         () => view.unmount(),
     ]) {
         let answer = () => {};
         link.wait = new Promise<void>((resolve) => (answer = resolve));
         await fireEvent.press(button("Assignee, Me"));
-        await act(async () => leave());
+        await act(async () => void (await leave()));
         await act(async () => answer());
     }
+    mockFocused = true;
     expect(asked).toEqual([]);
 });
 
