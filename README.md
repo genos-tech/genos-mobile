@@ -73,6 +73,25 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 - A person whose team the server does not know chooses it once. Nothing is loaded before that.
 - New accounts and forgotten passwords are for the website, in the browser.
 
+## Notifications
+
+The server (genos-api) talks to Apple itself; no push service of anybody else is in between.
+
+- A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
+  them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
+  Notifications and App Groups for the app, and App Groups for its extension. Choose the team in
+  Xcode for both targets, `Genos…` and `GenosNotifications`.
+- The permission is asked at the first chat the person opens, and only when the server sends
+  notifications at all.
+- A notification's words are sealed by the server with a key this phone made
+  ([`modules/genos-push`](modules/genos-push)). Apple carries it and cannot read it. The
+  notification service extension opens it on the phone; when it cannot, iOS shows "You have a new
+  notification" and nothing of the message. `scripts/test-push-seal.sh` tries it on a sample the
+  server sealed.
+- Sign-out removes the key and what is in the notification centre, and the server's registration
+  ends with the session.
+- A tap opens the chat, thread, task or note. What is on the screen is not shown again.
+
 ## A version that is too old
 
 At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server
@@ -165,6 +184,8 @@ genos-frontend). A new kind of page has to be let in there first.
 | `expo`, `react`, `react-native`                                                                                                        | The framework                                               |
 | `expo-router` (with `@expo/metro-runtime`, `expo-constants`, `expo-linking`, `react-native-screens`, `react-native-safe-area-context`) | Native tabs, stacks, sheets and links                       |
 | `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`                                                     | Expo Router needs them; pinned to the SDK's versions        |
+| `expo-notifications`                                                                                                                   | The system's permission, address, taps and icon number      |
+| `expo-application`                                                                                                                     | Whether Apple's test or live server sends to this build     |
 | `expo-secure-store`                                                                                                                    | The device's key store, for the session                     |
 | `expo-sqlite` (with SQLCipher)                                                                                                         | The store on the device: queries, transactions, encryption  |
 | `expo-crypto`                                                                                                                          | Random keys and message ids                                 |
