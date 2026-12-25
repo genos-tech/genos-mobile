@@ -231,6 +231,7 @@ export const en = {
                 assignedYou: "{place} was assigned to you",
                 closed: "{name} closed {place}",
                 news: "Something new",
+                via: "via {app}",
             },
             reminder: {
                 message: "Reminder for this message",
