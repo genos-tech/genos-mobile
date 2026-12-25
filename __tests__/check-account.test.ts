@@ -1,0 +1,37 @@
+import { checkAccount } from "@/features/session/check-account";
+import { session } from "@/features/session/session";
+import { testGrant } from "@/features/session/test-session";
+import { ApiError } from "@shared/api";
+import { myTeams } from "@shared/teams";
+
+jest.mock("@/platform/servers", () => ({
+    servers: { api: "https://api.example.test", live: null },
+}));
+jest.mock("@/platform/key-store", () => {
+    const { MemoryStore } = jest.requireActual("./helpers/fake-session");
+    return {
+        keyStore: new MemoryStore(),
+        installMark: { isFreshInstall: () => false, set: () => {} },
+    };
+});
+jest.mock("@/platform/http", () => ({ send: jest.fn(async () => Promise.reject(new Error())) }));
+jest.mock("@shared/teams", () => ({ myTeams: jest.fn() }));
+
+const teamId = testGrant().account.teamId!;
+const team = (id: string) => ({ id, name: "A", guest: false });
+
+// A page of the web app only gives the hint. What it means is the server's word.
+test.each([
+    { who: "left the team", answer: async () => [team("other")], status: "signed-out" },
+    { who: "is in the team", answer: async () => [team(teamId)], status: "signed-in" },
+    {
+        who: "cannot be asked about",
+        answer: () => Promise.reject(new ApiError("offline")),
+        status: "signed-in",
+    },
+])("someone who $who is $status", async ({ answer, status }) => {
+    await session.start(testGrant());
+    jest.mocked(myTeams).mockImplementation(answer);
+    await checkAccount();
+    expect(session.state.status).toBe(status);
+});

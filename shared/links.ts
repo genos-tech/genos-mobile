@@ -14,13 +14,17 @@ export type NoteKind = "personal" | "task" | "chat";
 
 export type AppLink =
     | { screen: "chats" | "inbox" | "tasks" | "notes" }
+    /** The settings, on one of their tabs. */
+    | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
     | { screen: "task"; id: string; commentId?: string }
     | { screen: "note"; id: string; kind: NoteKind };
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
-const NOTE_KINDS: readonly string[] = ["personal", "task", "chat"];
+const NOTE_KINDS: readonly unknown[] = ["personal", "task", "chat"];
+
+export const isNoteKind = (value: unknown): value is NoteKind => NOTE_KINDS.includes(value);
 
 /** The kinds of chat as the web app writes them in an address. */
 const CHAT_PATHS: Record<number, string> = { 1: "dm", 2: "gm", 3: "pm", 4: "mdm" };
@@ -79,7 +83,7 @@ export function parseLink(url: string): AppLink | null {
     const address = read(url);
     if (!address) return null;
     const { parts, query, web } = address;
-    if (parts[0] === "workspace") return parseWeb(parts.slice(1));
+    if (parts[0] === "workspace") return parseWeb(parts.slice(1), query);
     // Other pages of the site (the public pages) are not screens of the app.
     if (web) return parts.length === 0 ? { screen: "chats" } : null;
 
@@ -104,15 +108,13 @@ export function parseLink(url: string): AppLink | null {
     if (first === "task") return { screen: "task", id, ...(commentId && { commentId }) };
     if (first === "note") {
         const kind = param(query, "kind");
-        return kind && NOTE_KINDS.includes(kind)
-            ? { screen: "note", id, kind: kind as NoteKind }
-            : null;
+        return isNoteKind(kind) ? { screen: "note", id, kind } : null;
     }
     return null;
 }
 
 /** The web app's routes under `/workspace`. */
-function parseWeb(parts: string[]): AppLink | null {
+function parseWeb(parts: string[], query: string): AppLink | null {
     const [area, ...rest] = parts;
     const after = (name: string) => {
         const at = rest.indexOf(name);
@@ -156,7 +158,15 @@ function parseWeb(parts: string[]): AppLink | null {
         }
         case "inbox":
             return { screen: "inbox" };
+        case "settings": {
+            const tab = param(query, "tab");
+            return { screen: "settings", ...(tab && { tab }) };
+        }
         default:
             return null;
     }
 }
+
+/** The address of a task that also works for someone without the app. */
+export const taskAddress = (projectId: number, taskId: string): string =>
+    `https://${GENOS_WEB_HOST}/workspace/tasks/project/${projectId}/task/${taskId}`;

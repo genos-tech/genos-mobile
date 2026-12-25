@@ -18,6 +18,12 @@ export function useMessages(): Messages {
     return pickMessages(useLocales()[0]?.languageCode);
 }
 
+/** The code of the language the app is shown in. */
+export function useLanguage(): keyof typeof CATALOGS {
+    const code = useLocales()[0]?.languageCode;
+    return code && code in CATALOGS ? (code as keyof typeof CATALOGS) : "en";
+}
+
 /** For code outside React. */
 export function getMessages(): Messages {
     return pickMessages(getLocales()[0]?.languageCode);

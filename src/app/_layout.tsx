@@ -106,6 +106,10 @@ export default function RootLayout() {
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />
+                        <Stack.Screen
+                            name="settings"
+                            options={{ ...solidBar, presentation: "modal", title: "" }}
+                        />
                     </Stack.Protected>
                     <Stack.Protected guard={!outdated && account !== null && open === null}>
                         <Stack.Screen name="welcome" options={{ headerShown: false }} />

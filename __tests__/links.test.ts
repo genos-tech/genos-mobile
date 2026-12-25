@@ -27,6 +27,8 @@ test.each([
         `/chat/${uuid}?threadId=7&commentId=9`,
     ],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
+    ["https://genosai.dev/workspace/settings?tab=developer", "/settings?tab=developer"],
+    ["https://genosai.dev/workspace/settings?tab=../x", "/settings"],
     ["genos://task/57", "/task/57"],
     [`genos://chat/${uuid}?threadId=7&messageId=9`, `/chat/${uuid}?threadId=7&messageId=9`],
     ["genos://note/12?kind=task", "/note/12?kind=task"],

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
 import { Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { ThemedText } from "@/components/themed-text";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { useSessionState } from "@/features/session/session";
@@ -193,36 +193,5 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 )
             }
         />
-    );
-}
-
-function Heading({ text, count }: { text: string; count: number }) {
-    return (
-        <View
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel={count ? `${text}, ${count}` : text}
-            style={{
-                flexDirection: "row",
-                alignItems: "baseline",
-                gap: 7,
-                paddingTop: 14,
-                paddingHorizontal: spacing.md,
-                paddingBottom: spacing.sm,
-            }}
-        >
-            <ThemedText variant="title3">{text}</ThemedText>
-            {count ? (
-                <ThemedText
-                    style={{
-                        color: colors.textTertiary,
-                        fontWeight: "500",
-                        fontVariant: ["tabular-nums"],
-                    }}
-                >
-                    {count}
-                </ThemedText>
-            ) : null}
-        </View>
     );
 }

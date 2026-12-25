@@ -205,6 +205,42 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Search in every chat, then in this one, and the chat and a thread opened at what was found.
+search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
+check search-light light search "${search[@]}"
+check search-dark dark search "${search[@]}"
+check search-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${japanese[@]}"
+largest search-large-text light search "${search[@]}"
+check search-offline-light light search "${search[@]}" -genosTestOffline 1
+check search-none-light light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery giraffe
+# The same, typed a second after the field was opened, as a person does. Above it is typed at once,
+# while the bar still moves. In both the first result is below the field. A field that did not open,
+# or lost the keyboard before the picture, fails the check.
+search_later=(-genosTestTypeLater 1)
+check search-later-light light search "${search[@]}" "${search_later[@]}"
+check search-later-dark dark search "${search[@]}" "${search_later[@]}"
+check search-later-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${search_later[@]}" "${japanese[@]}"
+largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
+check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
+    -genosTestOffline 1
+search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check search-chat-light light search-chat "${search_chat[@]}"
+check search-chat-dark dark search-chat "${search_chat[@]}"
+check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
+check search-chat-later-dark dark search-chat "${search_chat[@]}" "${search_later[@]}"
+# The chat gets another name and more members while the field is open: it stays open.
+check search-chat-renamed-light light search-chat "${search_chat[@]}" -genosTestChatChange 1
+check search-chat-renamed-later-light light search-chat "${search_chat[@]}" "${search_later[@]}" \
+    -genosTestChatChange 1
+found=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=test-chat-2-2")
+check found-light light chat "${found[@]}"
+check found-dark dark chat "${found[@]}"
+largest found-large-text light chat "${found[@]}"
+check found-thread-light light thread -genosTestSession 1 \
+    -genosTestPath "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1"
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
@@ -272,6 +308,42 @@ check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
+tasks=(-genosTestSession 1 -genosTestPath /tasks)
+check tasks-light light tasks "${tasks[@]}"
+check tasks-dark dark tasks "${tasks[@]}"
+check tasks-japanese light tasks "${tasks[@]}" "${japanese[@]}"
+largest tasks-large-text light tasks "${tasks[@]}"
+check tasks-offline-light light tasks "${tasks[@]}" -genosTestOffline 1
+check tasks-empty-light light tasks "${tasks[@]}" -genosTestTasks empty
+check projects-light light projects "${tasks[@]}" -genosTestPress projects
+project=(-genosTestSession 1 -genosTestPath /project/1)
+check project-light light project "${project[@]}"
+check project-dark dark project "${project[@]}"
+check project-japanese light project "${project[@]}" "${japanese[@]}"
+check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
+check task-light light task "${task[@]}"
+check task-dark dark task "${task[@]}"
+check task-japanese light task "${task[@]}" "${japanese[@]}"
+largest task-large-text light task "${task[@]}"
+check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+check task-status-light light task-status "${task[@]}" -genosTestPress task-status
+check task-due-light light task-due "${task[@]}" -genosTestPress task-due
+check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
+check task-write-light light write "${task[@]}" -genosTestPress write
+check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
+notes=(-genosTestSession 1 -genosTestPath /notes)
+check notes-light light notes "${notes[@]}"
+check notes-dark dark notes "${notes[@]}"
+check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
+largest notes-large-text light notes "${notes[@]}"
+check notes-offline-light light notes "${notes[@]}" -genosTestOffline 1
+check notes-empty-light light notes "${notes[@]}" -genosTestNotes empty
+check notes-team-light light notes-section -genosTestSession 1 -genosTestPath /notes/team
+folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
+check notes-folder-light light notes-section "${folder[@]}"
+check notes-folder-dark dark notes-section "${folder[@]}"
+largest notes-folder-large-text light notes-section "${folder[@]}"
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"

@@ -1,0 +1,150 @@
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { memo } from "react";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { ThemedText } from "@/components/themed-text";
+import { useMessages } from "@/i18n";
+import type { Times } from "@/i18n/time";
+import { colors, spacing, useLargeText } from "@/theme";
+import { chatName, partnerId } from "@shared/chat-row";
+import { type Chat, ChatKind } from "@shared/chats";
+import { format } from "@shared/format";
+import type { Hit } from "@shared/search";
+
+const AVATAR = 48;
+const PERSON = 36;
+const GAP = 12;
+const MARK = 14;
+
+/** Opens the chat at the message, the thread at the reply, or the task it is a comment of. */
+export function openHit({ channelId, messageId, rootId, taskId }: Hit): void {
+    if (taskId) return router.push(`/task/${taskId}`);
+    const place = rootId ? `/chat/${channelId}/thread/${rootId}` : `/chat/${channelId}`;
+    router.push(messageId ? `${place}?messageId=${messageId}` : place);
+}
+
+/** One message that was found: where it is, who wrote it, and the words around the find. */
+export const HitRow = memo(function HitRow({
+    hit,
+    chat,
+    inChat,
+    userId,
+    times,
+    now,
+}: {
+    hit: Hit;
+    /** Null when the list does not have it. */
+    chat: Chat | null;
+    /** Only one chat is searched, so its name would say nothing. */
+    inChat: boolean;
+    userId: string;
+    times: Times;
+    now: number;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
+    const { sender, parts } = hit;
+    const place = chat ? chatName(chat, userId, t.chats.row) : (hit.title ?? t.chats.row.unnamed);
+    const mine = sender?.userId === userId;
+    const direct = chat?.kind === ChatKind.direct;
+    // The first word is enough next to the name of the chat, as in the list of chats.
+    const said = !sender
+        ? null
+        : mine
+          ? t.chats.row.you
+          : direct && sender.userId === partnerId(chat)
+            ? null
+            : sender.name.split(/\s/)[0] || t.chat.someone;
+    const title = inChat && sender ? sender.name || t.chat.someone : place;
+    const from = inChat ? null : said;
+    const line = parts.map((part) => part.text).join("");
+    const time = hit.at ? times.short(hit.at, now) : "";
+    const spoken = [
+        title,
+        from ? format(t.chats.row.said, { name: from, text: line }) : line,
+        hit.rootId && t.search.inThread,
+        time,
+    ];
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={spoken.filter(Boolean).join(". ")}
+            onPress={() => openHit(hit)}
+            style={({ pressed }) => ({
+                flexDirection: large ? "column" : "row",
+                gap: large ? spacing.xs : GAP,
+                paddingStart: spacing.md,
+                paddingTop: GAP,
+                backgroundColor: pressed ? colors.fill : colors.background,
+            })}
+        >
+            <Avatar
+                name={title}
+                kind={
+                    direct || (inChat && sender)
+                        ? "person"
+                        : chat?.kind === ChatKind.project
+                          ? "project"
+                          : "group"
+                }
+                size={inChat ? PERSON : AVATAR}
+            />
+            <View
+                style={{
+                    flex: large ? undefined : 1,
+                    gap: 2,
+                    paddingBottom: GAP,
+                    paddingEnd: spacing.md,
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: colors.separator,
+                }}
+            >
+                <View
+                    style={{
+                        flexDirection: large ? "column" : "row",
+                        alignItems: large ? "flex-start" : "center",
+                        gap: large ? 0 : spacing.sm,
+                    }}
+                >
+                    <ThemedText
+                        numberOfLines={large ? undefined : 1}
+                        style={{ flex: large ? undefined : 1, fontWeight: "500" }}
+                    >
+                        {title}
+                    </ThemedText>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                        {hit.rootId ? (
+                            <SymbolView
+                                testID="mark-thread"
+                                name="arrowshape.turn.up.left"
+                                tintColor={colors.textTertiary}
+                                size={mark}
+                            />
+                        ) : null}
+                        <ThemedText
+                            variant="footnote"
+                            style={{ color: colors.textTertiary, fontVariant: ["tabular-nums"] }}
+                        >
+                            {time}
+                        </ThemedText>
+                    </View>
+                </View>
+                <ThemedText variant="secondary" numberOfLines={large ? undefined : 2}>
+                    {from ? format(t.chats.row.said, { name: from, text: "" }) : null}
+                    {parts.map((part, index) =>
+                        part.found ? (
+                            <Text key={index} style={{ fontWeight: "700", color: colors.text }}>
+                                {part.text}
+                            </Text>
+                        ) : (
+                            part.text
+                        )
+                    )}
+                </ThemedText>
+            </View>
+        </Pressable>
+    );
+});

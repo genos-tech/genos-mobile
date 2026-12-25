@@ -1,6 +1,7 @@
 /** Starting a direct or a group chat: who can be chosen, and making the chat. */
 import { type Api, ApiError } from "./api";
 import { ChatKind } from "./chats";
+import { plain } from "./search";
 
 export interface Colleague {
     userId: string;
@@ -78,9 +79,6 @@ export function createStarter(options: { api: Api; teamId: string; userId: strin
             }),
     };
 }
-
-/** The same letters in another width or case are the same letters. */
-const plain = (value: string): string => value.normalize("NFKC").toLocaleLowerCase();
 
 export function findColleagues(people: Colleague[], query: string): Colleague[] {
     const wanted = plain(query.trim());

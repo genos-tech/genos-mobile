@@ -200,10 +200,12 @@ test("older replies that could not be loaded are said, and asked for again", asy
     server.olderDown = true;
     await thread.open();
     expect(thread.get()).toMatchObject({ status: "ready", older: "failed", missing: 4 });
+    // A reply that is not here may still be there.
+    expect(thread.get().complete).toBe(false);
     expect(texts()).toEqual(["text 6"]);
     server.olderDown = false;
     await thread.onConnected();
-    expect(thread.get()).toMatchObject({ older: "idle", missing: 0 });
+    expect(thread.get()).toMatchObject({ older: "idle", missing: 0, complete: true });
     expect(texts()).toEqual(OLDEST_FIRST);
 });
 

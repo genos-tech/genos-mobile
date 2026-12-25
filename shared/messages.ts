@@ -94,11 +94,12 @@ export type StoreChange =
     /** An unsent message became this one. */
     | { kind: "confirmed"; id: string; correlationId: string };
 
+/** Where something is in a timeline. */
+export type Place = Pick<Message, "tsSent" | "id">;
+
 /** The order of a timeline. Two messages can have the same time. */
-export const isOlder = (
-    a: Pick<Message, "tsSent" | "id">,
-    b: Pick<Message, "tsSent" | "id">
-): boolean => a.tsSent < b.tsSent || (a.tsSent === b.tsSent && a.id < b.id);
+export const isOlder = (a: Place, b: Place): boolean =>
+    a.tsSent < b.tsSent || (a.tsSent === b.tsSent && a.id < b.id);
 
 /** Where messages are kept on the device. */
 export interface ChatStore {
@@ -150,7 +151,14 @@ export interface RoomStore {
      * Only the part that is known to have no gap: a reply also sent to the chat can be on the
      * device although the messages around it are not.
      */
-    page(channelId: string, before: Message | null, limit: number): Promise<Message[]>;
+    page(channelId: string, before: Place | null, limit: number): Promise<Message[]>;
+    /**
+     * A message of that part with up to so many on each side of it, newest first. Null when it is
+     * not there.
+     */
+    around(channelId: string, id: string, newer: number, older: number): Promise<Message[] | null>;
+    /** The ones that come right after a place in that part, newest first. */
+    newer(channelId: string, after: Place, limit: number): Promise<Message[]>;
     byIds(ids: string[]): Promise<Message[]>;
     /** The message before which the server has to be asked. `end`: there is nothing older. */
     oldest(channelId: string): Promise<{ id: string | null; end: boolean }>;

@@ -29,5 +29,7 @@ test("a link that starts the app is still followed after the session is read", a
         '{"userId":"u","teamId":"t","name":"Sample","email":"s@example.com"}'
     );
     await renderRouter("./src/app", { initialUrl: "/task/57" });
-    expect(await screen.findByText("Reference 57")).toBeOnTheScreen();
+    // What the task screen shows with nothing on the device and no answer.
+    expect(await screen.findByText("Couldn’t load the tasks")).toBeOnTheScreen();
+    expect(screen).toHavePathname("/task/57");
 });

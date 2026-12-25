@@ -6,14 +6,19 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
+import type { Notes } from "@shared/notes";
+import type { Tasks } from "@shared/tasks";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { Starter } from "@shared/start-chat";
 
 export { fillWithTestInbox } from "./test-inbox";
+export { fillWithTestNotes } from "./test-notes";
+export { fillWithTestTasks } from "./test-tasks";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -372,10 +377,22 @@ export function testStarter(): Starter {
     };
 }
 
+/** The chat that is open gets another name and more members, once the job has pressed. */
+export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
+    if (!Settings.get("genosTestChatChange")) return;
+    afterTestPress(() =>
+        chats.onEvent("channel.updated", {
+            id: "test-chat-2",
+            title: "Kiosk launch 2027",
+            memberCount: 12,
+        })
+    );
+}
+
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox, "onOffline">[]): void {
+export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onOffline">[]): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 
@@ -470,7 +487,7 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
 
 export async function fillWithTestChats(
     store: ChatListStore &
-        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
+        Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
@@ -520,6 +537,10 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
+    // For the search. The two chats that the pictures show from the inside have their own.
+    for (const { id, latestMessage } of rows) {
+        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+    }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {

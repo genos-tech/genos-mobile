@@ -90,6 +90,12 @@ screen has no Update button.
   what arrives, fetches what was missed, and sends what was written here until the server has it,
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
+- Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
+  the server, by words only, without AI. What the server adds comes after. The server has no
+  search inside one chat, so there the app fetches older messages page by page and reads those.
+- `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
+  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
+  pages until it is there, at most ten before it asks the person.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
@@ -127,11 +133,16 @@ screen has no Update button.
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
-the app (the note editor, screens not built for phones), except for the human check at sign-in. It shows a page that ships with the app,
-or a page of `https://genosai.dev`, and no other address; it keeps no cookies or storage. A tapped
-link to elsewhere opens in the browser. The messages it may exchange are listed in
-[`shared/web-part.ts`](shared/web-part.ts): a web part can get the short-lived access token, never
-the renewal token. Pages of the web app need to learn to take that token before they can be shown.
+the app (the note editor, screens not built for phones), except for the human check at sign-in. It
+shows a page that ships with the app, or a page of the workspace at `https://genosai.dev`, and no
+other address; it keeps no cookies or storage. A tapped link to elsewhere opens in the browser. The
+messages it may exchange are listed in [`shared/web-part.ts`](shared/web-part.ts): a web part can
+get the short-lived access token, never the renewal token.
+
+A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the addresses in
+[`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
+web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
+genos-frontend). A new kind of page has to be let in there first.
 
 ## Libraries, and why
 
@@ -147,6 +158,7 @@ the renewal token. Pages of the web app need to learn to take that token before 
 | `expo-image-picker`                                                                                                                    | The system's photo picker, without a permission, and camera |
 | `expo-image-manipulator`                                                                                                               | Writes a chosen picture anew: smaller, without its place    |
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
+| `@react-native-community/datetimepicker`                                                                                               | The system's calendar, for a due date                       |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |

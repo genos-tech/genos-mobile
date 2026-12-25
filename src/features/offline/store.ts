@@ -16,14 +16,17 @@ import {
 } from "@shared/messages";
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
+import { plain, type SearchStore, searchText } from "@shared/search";
+import type { TaskStore } from "@shared/tasks";
 import type { ThreadStore } from "@shared/thread";
 
 import { captureStore } from "./capture-store";
 import type { Database, Tx } from "./database";
 import { inboxStore } from "./inbox-store";
+import { taskStore } from "./task-store";
 
 /** One entry per version of the tables. Add to the end; never change a released one. */
-const MIGRATIONS: string[][] = [
+const MIGRATIONS: (string | ((tx: Tx) => Promise<void>))[][] = [
     [
         `CREATE TABLE message (
             id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, thread INTEGER NOT NULL,
@@ -59,13 +62,37 @@ const MIGRATIONS: string[][] = [
         `CREATE TABLE inbox_waiting (
             key TEXT PRIMARY KEY, created INTEGER NOT NULL, json TEXT NOT NULL)`,
     ],
+    [`CREATE TABLE task_page (key TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL)`],
+    [`ALTER TABLE message ADD COLUMN words TEXT NOT NULL DEFAULT ''`, fillWords],
 ];
+
+const NO_REFS = { note: "", chat: "", project: "" };
+/** What a message is found by: all a person can read in it, in one case and width. */
+const foldedWords = (message: Message) => plain(searchText(message, NO_REFS));
+
+/** Those that are on the device already. */
+async function fillWords(tx: Tx) {
+    for (let after = ""; ; ) {
+        const rows = await tx.all<{ id: string; json: string }>(
+            "SELECT id, json FROM message WHERE id > ? ORDER BY id LIMIT 500",
+            [after]
+        );
+        for (const { id, json } of rows) {
+            const words = foldedWords(JSON.parse(json) as Message);
+            await tx.run("UPDATE message SET words = ? WHERE id = ?", [words, id]);
+        }
+        if (rows.length < 500) return;
+        after = rows.at(-1)!.id;
+    }
+}
 
 export async function migrate(db: Database): Promise<void> {
     const [row] = await db.all<{ user_version: number }>("PRAGMA user_version");
     for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version += 1) {
         await db.transaction(async (tx) => {
-            for (const statement of MIGRATIONS[version] ?? []) await tx.run(statement);
+            for (const step of MIGRATIONS[version] ?? []) {
+                await (typeof step === "string" ? tx.run(step) : step(tx));
+            }
             await tx.run(`PRAGMA user_version = ${version + 1}`);
         });
     }
@@ -73,11 +100,12 @@ export async function migrate(db: Database): Promise<void> {
 
 async function upsert(tx: Tx, message: Message) {
     await tx.run(
-        `INSERT INTO message (id, channel_id, thread, ts_sent, updated, json)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO message (id, channel_id, thread, ts_sent, updated, json, words)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET
             channel_id = excluded.channel_id, thread = excluded.thread,
-            ts_sent = excluded.ts_sent, updated = excluded.updated, json = excluded.json
+            ts_sent = excluded.ts_sent, updated = excluded.updated, json = excluded.json,
+            words = excluded.words
          WHERE excluded.updated >= message.updated`,
         [
             message.id,
@@ -86,6 +114,7 @@ async function upsert(tx: Tx, message: Message) {
             message.tsSent,
             Date.parse(message.tsUpdated) || 0,
             JSON.stringify(message),
+            foldedWords(message),
         ]
     );
 }
@@ -94,8 +123,10 @@ async function upsert(tx: Tx, message: Message) {
 async function patchMessage(tx: Tx, id: string, fields: Record<string, unknown>) {
     const [row] = await tx.all<{ json: string }>("SELECT json FROM message WHERE id = ?", [id]);
     if (!row) return false;
-    await tx.run("UPDATE message SET json = ? WHERE id = ?", [
-        JSON.stringify({ ...(JSON.parse(row.json) as Message), ...fields }),
+    const message: Message = { ...(JSON.parse(row.json) as Message), ...fields };
+    await tx.run("UPDATE message SET json = ?, words = ? WHERE id = ?", [
+        JSON.stringify(message),
+        foldedWords(message),
         id,
     ]);
     return true;
@@ -135,7 +166,14 @@ const oldestOf = (messages: Message[]): Message | null =>
 
 export function createStore(
     db: Database
-): ChatStore & ChatListStore & RoomStore & ThreadStore & CaptureStore & InboxStore {
+): ChatStore &
+    ChatListStore &
+    RoomStore &
+    ThreadStore &
+    SearchStore &
+    CaptureStore &
+    InboxStore &
+    TaskStore {
     const listeners = new Set<(change: StoreChange) => void>();
     const tell = (change: StoreChange) => listeners.forEach((listener) => listener(change));
 
@@ -166,6 +204,7 @@ export function createStore(
     return {
         ...captureStore(db),
         ...inboxStore(db),
+        ...taskStore(db),
 
         onChange(listener) {
             listeners.add(listener);
@@ -267,6 +306,54 @@ export function createStore(
                     AND (? IS NULL OR (message.ts_sent, message.id) < (?, ?))
                  ORDER BY message.ts_sent DESC, message.id DESC LIMIT ?`,
                 [channelId, before ? 1 : null, before?.tsSent ?? "", before?.id ?? "", limit]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message);
+        },
+
+        async around(channelId, id, newer, older) {
+            const [row] = await db.all<{ ts_sent: string; id: string }>(
+                `SELECT message.ts_sent, message.id FROM message LEFT JOIN floor USING (channel_id)
+                 WHERE channel_id = ? AND message.id = ? AND ${SHOWN}
+                    AND (message.ts_sent, message.id)
+                        >= (ifnull(floor.ts_sent, ''), ifnull(floor.id, ''))`,
+                [channelId, id]
+            );
+            if (!row) return null;
+            const at = { tsSent: row.ts_sent, id: row.id };
+            const [after, before] = await Promise.all([
+                this.newer(channelId, at, newer),
+                // With the message itself.
+                this.page(channelId, { tsSent: at.tsSent, id: `${at.id}\uffff` }, older + 1),
+            ]);
+            return [...after, ...before];
+        },
+
+        async newer(channelId, after, limit) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT message.json FROM message
+                 WHERE channel_id = ? AND ${SHOWN} AND (message.ts_sent, message.id) > (?, ?)
+                 ORDER BY message.ts_sent, message.id LIMIT ?`,
+                [channelId, after.tsSent, after.id, limit]
+            );
+            return rows.map((r) => JSON.parse(r.json) as Message).reverse();
+        },
+
+        async find(words, { channelId, before, limit }) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT json FROM message
+                 WHERE ${channelId ? "channel_id = ?" : "channel_id IN (SELECT id FROM chat)"}
+                    ${words.map(() => "AND instr(words, ?) > 0").join(" ")}
+                    AND (? IS NULL OR (ts_sent, id) < (?, ?))
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 ORDER BY ts_sent DESC, id DESC LIMIT ?`,
+                [
+                    ...(channelId ? [channelId] : []),
+                    ...words,
+                    before ? 1 : null,
+                    before?.tsSent ?? "",
+                    before?.id ?? "",
+                    limit,
+                ]
             );
             return rows.map((r) => JSON.parse(r.json) as Message);
         },
