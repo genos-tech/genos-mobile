@@ -73,6 +73,9 @@ test("a day of the calendar is taken at once; its wheel only once the check is p
     await show(null, "None");
     await turnTo(2027, 1, 25);
     await turnTo(2027, 2, 25);
+    // The system tells of the last one twice.
+    await turnTo(2027, 2, 25);
+    expect(mockRouter.back).not.toHaveBeenCalled();
     expect(onPick).not.toHaveBeenCalled();
     await fireEvent.press(button(/^Choose, .*Feb/));
     expect(onPick).toHaveBeenCalledWith("2027-02-25");
