@@ -11,7 +11,11 @@ import { createChats } from "@shared/chats";
 import { chatMessage, testFlags } from "./helpers/flags";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
+    Color: {},
+    useRouter: () => mockRouter,
+}));
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));

@@ -647,6 +647,11 @@ export const en = {
         title: "Not built yet",
         body: "This screen comes in a later step.",
     },
+    peek: {
+        action: "Preview",
+        open: "Open",
+        note: "Note",
+    },
     detail: {
         chat: "Chat",
         task: "Task",

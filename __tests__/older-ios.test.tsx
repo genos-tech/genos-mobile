@@ -21,7 +21,12 @@ jest.mock("expo-router", () => {
         ({ children }: { children: React.ReactNode }) => <>{children}</>,
         { Button }
     );
-    return { Color: {}, useRouter: () => ({ push: mockPush }), Stack: { Toolbar } };
+    return {
+        Link: jest.requireActual("./helpers/link").Link,
+        Color: {},
+        useRouter: () => ({ push: mockPush }),
+        Stack: { Toolbar },
+    };
 });
 
 test.each([

@@ -678,6 +678,11 @@ export const ja: Messages = {
         title: "準備中",
         body: "この画面は今後追加されます。",
     },
+    peek: {
+        action: "プレビュー",
+        open: "開く",
+        note: "ノート",
+    },
     detail: {
         chat: "チャット",
         task: "タスク",

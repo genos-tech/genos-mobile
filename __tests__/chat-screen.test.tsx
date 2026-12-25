@@ -39,6 +39,7 @@ import { nodeDatabase } from "./helpers/node-database";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
     Stack: {
         Screen: (props: { options?: object }) => {

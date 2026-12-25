@@ -31,6 +31,7 @@ jest.mock("expo-router", () => {
             const front = mockFront.now;
             useEffect(() => (front ? effect() : undefined), [effect, front]);
         },
+        Link: jest.requireActual("./helpers/link").Link,
         Color: {},
     };
 });

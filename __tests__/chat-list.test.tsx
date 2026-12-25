@@ -18,6 +18,7 @@ jest.mock("expo-router", () => ({
     get router() {
         return mockRouter;
     },
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
     Stack: { SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar },
 }));
