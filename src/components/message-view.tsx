@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useSize } from "@/platform/size";
@@ -18,6 +18,9 @@ interface MessageProps {
 const PLACE = 0.54;
 const ABOVE = 0.1;
 
+/** The room above a message: only in an `EmptyPlace`, not in a sheet or a chat. */
+const RoomAbove = createContext(0);
+
 /**
  * What a list or a screen shows when it has nothing: empty, not found, failed, still on its way.
  *
@@ -29,12 +32,16 @@ const ABOVE = 0.1;
 export function EmptyPlace({ children }: { children: ReactNode }) {
     const { height } = useWindowDimensions();
     return (
-        <View style={{ minHeight: height * PLACE, paddingTop: height * ABOVE }}>{children}</View>
+        // No room above here: rows that stand for a list on its way start where its rows will.
+        <View style={{ minHeight: height * PLACE }}>
+            <RoomAbove value={height * ABOVE}>{children}</RoomAbove>
+        </View>
     );
 }
 
 /** Says something in the middle of a place that has nothing else to show. */
 export function Message({ icon, title, body, children }: MessageProps) {
+    const above = use(RoomAbove);
     return (
         <View
             style={{
@@ -42,6 +49,7 @@ export function Message({ icon, title, body, children }: MessageProps) {
                 alignItems: "center",
                 gap: spacing.sm,
                 padding: spacing.lg,
+                paddingTop: spacing.lg + above,
             }}
         >
             <View style={{ flexGrow: 1 }} />
