@@ -59,6 +59,16 @@ interface NativeProps {
     style: StyleProp<ViewStyle>;
 }
 
+/**
+ * What was chosen is told by its words and not by its place: the choices can change while the menu
+ * is open, and another one must not run in place of the one that was tapped.
+ */
+const withKeys = (items: MenuItem[]) =>
+    items.map((item, index) => {
+        const same = items.slice(0, index).filter(({ title }) => title === item.title).length;
+        return { ...item, key: `${item.title}#${same}` };
+    });
+
 const NativeMenu: ComponentType<NativeProps> | null =
     Platform.OS === "ios" ? requireNativeView<NativeProps>("GenosMenu") : null;
 
@@ -123,7 +133,7 @@ export function Menu({
             </Pressable>
         );
     }
-    const keyed = items.map(({ run: _, ...item }, index) => ({ ...item, key: String(index) }));
+    const keyed = withKeys(items).map(({ run: _, ...item }) => item);
     const groups = [
         keyed.filter((item) => !item.destructive),
         keyed.filter((item) => item.destructive),
@@ -140,7 +150,11 @@ export function Menu({
                 heading={title}
                 disabled={disabled}
                 groups={groups}
-                onChoose={({ nativeEvent }) => items[Number(nativeEvent.key)]?.run()}
+                onChoose={({ nativeEvent }) =>
+                    withKeys(items)
+                        .find(({ key }) => key === nativeEvent.key)
+                        ?.run()
+                }
                 onPressed={({ nativeEvent }) => setPressed(nativeEvent.pressed)}
                 // For the tests only: the system reads `name` of the button inside.
                 accessibilityLabel={label}

@@ -44,6 +44,25 @@ test("what deletes stands last and apart, and each choice does its own thing", a
     expect(run.mock.calls).toEqual([["closed"], ["delete"]]);
 });
 
+test("choices that change under an open menu do not change what a tap does", async () => {
+    const menu = (all: MenuItem[]) => (
+        <Menu label="Status" items={all}>
+            <Text>Open</Text>
+        </Menu>
+    );
+    const { rerender } = await render(menu(items));
+    const [, , last] = screen.getByLabelText("Status").props.groups.flat();
+    await rerender(menu([{ title: "Again", icon: "circle", run: () => run("again") }, ...items]));
+    const tap = () =>
+        fireEvent(screen.getByLabelText("Status"), "choose", { nativeEvent: { key: last.key } });
+    await tap();
+    expect(run.mock.calls).toEqual([["delete"]]);
+    // Gone meanwhile: then nothing.
+    await rerender(menu(items.slice(1)));
+    await tap();
+    expect(run).toHaveBeenCalledTimes(1);
+});
+
 test("the button shows that it is held, until its menu is closed", async () => {
     await render(
         <Menu label="Status" items={items}>
