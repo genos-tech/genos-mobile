@@ -653,7 +653,7 @@ export const en = {
             ask: {
                 createTask: "Create this task?",
                 updateTask: "Change this task?",
-                comment: "Post this comment on {name}?",
+                comment: "Post this comment?",
                 note: "Create this note?",
             },
             yes: {
@@ -675,7 +675,7 @@ export const en = {
             fields: {
                 title: "New title",
                 status: "Status",
-                reason: "Reason",
+                reason: "Posted as your comment",
                 project: "Project",
                 milestone: "Milestone",
                 parent: "Part of",
@@ -702,7 +702,10 @@ export const en = {
                 end: "Added at the end of the description",
                 start: "Added at the start of the description",
                 removed: "The description is removed",
+                none: "No description, unless the project has a template.",
             },
+            /** Where a link in the text leads. */
+            leads: "Link to {address}",
         },
         problem: {
             kept: "Your question is still in the field.",

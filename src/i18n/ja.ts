@@ -677,7 +677,7 @@ export const ja: Messages = {
             ask: {
                 createTask: "このタスクを作成しますか？",
                 updateTask: "このタスクを変更しますか？",
-                comment: "{name}にこのコメントを投稿しますか？",
+                comment: "このコメントを投稿しますか？",
                 note: "このノートを作成しますか？",
             },
             yes: {
@@ -699,7 +699,7 @@ export const ja: Messages = {
             fields: {
                 title: "新しいタイトル",
                 status: "ステータス",
-                reason: "理由",
+                reason: "あなたのコメントとして投稿",
                 project: "プロジェクト",
                 milestone: "マイルストーン",
                 parent: "親タスク",
@@ -726,7 +726,9 @@ export const ja: Messages = {
                 end: "説明の最後に追加",
                 start: "説明の最初に追加",
                 removed: "説明を削除します",
+                none: "説明なし（プロジェクトのテンプレートがある場合を除く）",
             },
+            leads: "リンク先：{address}",
         },
         problem: {
             kept: "質問は入力欄に残っています。",

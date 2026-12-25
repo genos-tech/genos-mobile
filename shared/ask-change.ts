@@ -4,6 +4,9 @@
  * null, and the change is looked at on the web.
  */
 import type { AskCard } from "./ask-events";
+import type { AskSource } from "./ask-sources";
+import type { Inline } from "./body";
+import { readMarkdown } from "./markdown";
 
 export type ChangeKind = "createTask" | "updateTask" | "comment" | "note";
 
@@ -36,7 +39,7 @@ export interface ChangeRow {
 
 export interface Change {
     kind: ChangeKind;
-    /** What it is about: the new title, or the task that is changed. */
+    /** What it is about: the new title, or the id of the task that is changed. */
     subject: string;
     rows: ChangeRow[];
     /** The text, as Markdown, and what becomes of the one that is there. */
@@ -48,7 +51,14 @@ export interface Change {
 /** A longer text is read on a larger screen. */
 const LONGEST = 1_500;
 /** A number or an id in place of a name: the server could not name it for this person. */
-const NO_NAME = /^\s*(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27})\s*$/i;
+const NO_NAME = /^(?:\d+|[0-9a-f]{32})$/i;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/**
+ * What the server reads in a text and the app would draw as plain words, or not at all: a person or
+ * a group to tell, something in Genos, a picture, a tag, a link without words or with its address
+ * somewhere else.
+ */
+const HIDDEN = /\]\(\s*<?\s*(?!https?:\/\/)|\[\s*\]\(|!\[|<\/?[a-z!](?!ttps?:)|^\s*\[[^\]]+\]:/im;
 
 /** A day that the calendar has. */
 function isDay(day: string): boolean {
@@ -68,7 +78,8 @@ const words: Read = (value) => {
 };
 const name: Read = (value) => {
     const said = words(value);
-    if (NO_NAME.test(said)) throw UNKNOWN;
+    // An id is also written in brackets, without its lines, or as a "urn:uuid:".
+    if (NO_NAME.test(said.replace(/^urn:uuid:|[{}\s-]/gi, ""))) throw UNKNOWN;
     return said;
 };
 const date: Read = (value) => {
@@ -112,7 +123,7 @@ function reader(args: Args) {
         take,
         text: (key: string) => {
             const text = words(take(key));
-            if (text.length > LONGEST) throw UNKNOWN;
+            if (text.length > LONGEST || HIDDEN.test(text)) throw UNKNOWN;
             return text;
         },
         rows(fields: typeof TASK, before: Args = {}, clears = false): ChangeRow[] {
@@ -133,8 +144,19 @@ function reader(args: Args) {
 
 const ofTask = (keys: string[]) => TASK.filter(([key]) => keys.includes(key));
 const NEW_TASK = TASK.filter(([key]) => key !== "reason");
-/** Moving to another project gives new ids and takes tags away, so the web explains it. */
-const CHANGED_TASK = TASK.filter(([key]) => key !== "project_id");
+/**
+ * Not a move: to another project, parent or milestone it takes sub-tasks along and changes more than
+ * it says. Not the tags: the new ones replace all, and the server does not say which are lost.
+ */
+const CHANGED_TASK = ofTask([
+    "status",
+    "reason",
+    "due_date",
+    "start_date",
+    "priority",
+    "effort_level",
+    "collaborators",
+]);
 const NOTE_PLACES = new Set(["personal", "team", "task", "chat"]);
 
 function read({ tool, args }: AskCard): Omit<Change, "final"> {
@@ -159,6 +181,8 @@ function read({ tool, args }: AskCard): Omit<Change, "final"> {
             from.take("base_body_hash");
             const title = from.has("title") ? words(from.take("title")) : "";
             if (args.status === "Deleted") throw UNKNOWN;
+            // The new ones replace all, so those of now have to be known.
+            if (from.has("collaborators") && !("collaborators" in before)) throw UNKNOWN;
             const rows = from.rows(CHANGED_TASK, before, true);
             let body: Change["body"];
             for (const [key, as] of [
@@ -188,12 +212,14 @@ function read({ tool, args }: AskCard): Omit<Change, "final"> {
             const rows: ChangeRow[] = [{ field: "place", value: place }];
             if (place === "chat") {
                 // The id says nothing to a person; the server adds the name.
-                from.take("chat_id");
+                // As an address it can also name a thread.
+                if (!UUID.test(words(from.take("chat_id")))) throw UNKNOWN;
                 rows.push({ field: "chat", value: name(from.take("chat_name")) });
             }
-            rows.push(...from.rows([["folder_id", "folder", name]]));
-            rows.push(...from.rows(ofTask(["project_id"])));
-            rows.push(...from.rows([["task_id", "task", name]]));
+            if (place === "task") {
+                rows.push(...from.rows(ofTask(["project_id"])));
+                rows.push(...from.rows([["task_id", "task", name]]));
+            } else if (place !== "chat") rows.push(...from.rows([["folder_id", "folder", name]]));
             const text = from.has("content_text") ? from.text("content_text") : "";
             from.end();
             return { kind: "note", subject, rows, ...(text && { body: { text, as: "new" } }) };
@@ -216,4 +242,24 @@ export function changeOf(card: AskCard): Change | null {
         if (error === UNKNOWN) return null;
         throw error;
     }
+}
+
+/** The title of the task that is changed, if the answer found it. Its id alone says little. */
+export const subjectSource = (change: Change, sources: AskSource[]): AskSource | undefined =>
+    sources.find(
+        ({ entity_type, task_display_id }) =>
+            entity_type === "task" && task_display_id === change.subject
+    );
+
+/** The addresses behind words. A person who allows a text has to see where its links lead. */
+export function addressesOf(text: string): string[] {
+    const found = new Set<string>();
+    const look = (runs: Inline[]) => {
+        for (const { href, text: words } of runs) if (href && words !== href) found.add(href);
+    };
+    for (const block of readMarkdown(text)) {
+        if (block.kind === "text") look(block.content);
+        else if (block.kind === "table") block.rows.flat().forEach(look);
+    }
+    return [...found];
 }

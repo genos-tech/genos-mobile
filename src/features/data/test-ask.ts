@@ -195,8 +195,9 @@ PLAYS["change-update"] = instead("update_task", (t) => ({
     task_id: "KSK-219",
     status: "WIP",
     due_date: "2027-01-08",
-    milestone_id: t.chat,
-    current: { milestone_id: t.note },
+    start_date: "2026-12-28",
+    current: { start_date: "2026-12-21" },
+    body_append: t.comment.body_text,
 }));
 PLAYS["change-web"] = instead("update_tasks_bulk", () => ({ updates: [] }));
 

@@ -79,7 +79,13 @@ export const Turn = memo(function Turn({
             {!running && answer ? <Copy answer={answer} sources={sources} /> : null}
             <Sources sources={cited} />
             {state === "waiting" && last ? (
-                <Waiting ask={ask} card={turn.card!} sessionId={sessionId} offline={offline} />
+                <Waiting
+                    ask={ask}
+                    card={turn.card!}
+                    sources={sources}
+                    sessionId={sessionId}
+                    offline={offline}
+                />
             ) : null}
             <Ending turn={turn} ask={last ? ask : null} offline={offline} />
         </View>

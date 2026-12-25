@@ -10,8 +10,15 @@ import { type Messages, useMessages } from "@/i18n";
 import { type Times, useTimes } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
 import type { Ask } from "@shared/ask";
-import { type Change, type ChangeRow, changeOf } from "@shared/ask-change";
+import {
+    addressesOf,
+    type Change,
+    type ChangeRow,
+    changeOf,
+    subjectSource,
+} from "@shared/ask-change";
 import type { AskCard } from "@shared/ask-events";
+import { type AskSource, sourceTarget } from "@shared/ask-sources";
 import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 
@@ -29,27 +36,43 @@ export function changeTitle(card: AskCard, t: Messages["ask"]): string {
 export function Waiting({
     ask,
     card,
+    sources,
     sessionId,
     offline,
 }: {
     ask: Ask | null;
     card: AskCard;
+    /** What the answer found: also the task that is changed. */
+    sources: AskSource[];
     sessionId: string | null;
     offline: boolean;
 }) {
     const change = useMemo(() => changeOf(card), [card]);
     return change ? (
-        <Allow change={change} ask={ask} offline={offline} />
+        <Allow change={change} sources={sources} ask={ask} offline={offline} />
     ) : (
         <OnTheWeb ask={ask} sessionId={sessionId} offline={offline} />
     );
 }
 
 /** All of the change, and a yes and a no that say what they do. */
-function Allow({ change, ask, offline }: { change: Change; ask: Ask | null; offline: boolean }) {
+function Allow({
+    change,
+    sources,
+    ask,
+    offline,
+}: {
+    change: Change;
+    sources: AskSource[];
+    ask: Ask | null;
+    offline: boolean;
+}) {
     const t = useMessages().ask;
     const { kind, subject, rows, body, final } = change;
     const blocks = useMemo(() => (body?.text ? readMarkdown(body.text) : []), [body]);
+    const addresses = useMemo(() => addressesOf(body?.text ?? ""), [body]);
+    const about = subjectSource(change, sources);
+    const target = about && sourceTarget(about);
     return (
         <View
             style={{
@@ -68,8 +91,19 @@ function Allow({ change, ask, offline }: { change: Change; ask: Ask | null; offl
                 >
                     {titleOf(change, t)}
                 </ThemedText>
-                {/* A comment names its task in the line above. */}
-                {kind === "comment" ? null : <ThemedText variant="title3">{subject}</ThemedText>}
+                {kind === "createTask" || kind === "note" ? (
+                    <ThemedText variant="title3">{subject}</ThemedText>
+                ) : (
+                    // Another task than the one that was meant shows here, so it can be opened.
+                    <ThemedText
+                        variant="title3"
+                        accessibilityRole={target ? "link" : undefined}
+                        onPress={target ? () => openTarget(target) : undefined}
+                        style={target ? { color: colors.accentText } : null}
+                    >
+                        {[subject, about?.title].filter(Boolean).join(" ")}
+                    </ThemedText>
+                )}
             </View>
             {rows.length ? (
                 <View style={{ gap: spacing.sm }}>
@@ -84,7 +118,14 @@ function Allow({ change, ask, offline }: { change: Change; ask: Ask | null; offl
                         <ThemedText variant="footnote">{t.change.text[body.as]}</ThemedText>
                     )}
                     {body.text ? <MessageBody blocks={blocks} gap={spacing.sm} /> : null}
+                    {addresses.map((address) => (
+                        <ThemedText key={address} variant="footnote">
+                            {format(t.change.leads, { address })}
+                        </ThemedText>
+                    ))}
                 </View>
+            ) : kind === "createTask" ? (
+                <ThemedText variant="footnote">{t.change.text.none}</ThemedText>
             ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <Button
