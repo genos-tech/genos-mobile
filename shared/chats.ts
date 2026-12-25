@@ -487,10 +487,14 @@ export function createChats(options: ChatsOptions) {
         const channelId = typeof event.channelId === "string" ? event.channelId : null;
         const id = typeof event.id === "string" ? event.id : null;
         const appeared = () => {
-            if (typeof event.teamId === "string" && event.teamId !== teamId) return;
+            const other = typeof event.teamId === "string" && event.teamId !== teamId;
+            // A direct chat names the team it was started in and is in every team both its
+            // people are on: this team's list says whether it is one of them.
+            if (other && event.kind !== ChatKind.direct) return;
             const appearing = channelId ?? id;
             if (appearing) {
                 elsewhere.delete(appearing);
+                if (other) wanted.add(appearing);
                 subscribe(appearing);
             }
             refreshSoon();

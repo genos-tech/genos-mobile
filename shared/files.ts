@@ -86,7 +86,9 @@ export function sourceOf(
     const [, scheme, host = "", path = ""] =
         /^(?:(https?):\/\/([^/?#@]+))?(\/?[^?]*)/i.exec(plain) ?? [];
     if (scheme && /^https:/i.test(plain) && /^([a-z0-9-]+\.)*giphy\.com$/i.test(host)) {
-        return { url: plain, own: false };
+        // Built again from what was checked: the server is the host, and nothing else.
+        const rest = plain.slice(`${scheme}://${host}`.length);
+        return rest.startsWith("/") ? { url: `https://${host}${rest}`, own: false } : null;
     }
     const server = /^(https?:\/\/([^/]+))/.exec(base ?? "");
     if (!server || (scheme && host.toLowerCase() !== server[2]!.toLowerCase())) return null;
