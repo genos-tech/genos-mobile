@@ -6,6 +6,8 @@
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { TextInput } from "react-native";
 
+import { draftPlain, RICH } from "../shared/rich";
+
 export const commands: string[] = [];
 /** The latest state of the field, to hand it what only the native side could make. */
 export const enriched: { props?: Props; html?: string } = {};
@@ -27,27 +29,18 @@ type Props = {
 };
 
 const escape = (text: string) =>
-    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const unescape = (text: string) =>
     text
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, "&");
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
 const fromText = (text: string) =>
     `<html>\n${text
         .split("\n")
         .map((line) => (line ? `<p>${escape(line)}</p>` : "<br>"))
         .join("\n")}\n</html>`;
-const toText = (html: string) =>
-    unescape(
-        html
-            .replace(/<\/?(html|ul|ol|blockquote|codeblock)\b[^>]*>\n?/g, "")
-            .replace(/<br>/g, "\n")
-            .replace(/<\/(p|li|h[1-6])>\n?/g, "\n")
-            .replace(/<[^>]*>/g, "")
-    ).replace(/\n$/, "");
+const toText = (html: string) => draftPlain(RICH + html);
 
 export function EnrichedTextInput(props: Props) {
     const html = useRef(props.defaultValue ?? "");
@@ -83,7 +76,7 @@ export function EnrichedTextInput(props: Props) {
             },
             setMention: (sign: string, shown: string, attributes: Record<string, string> = {}) => {
                 const values = Object.entries(attributes)
-                    .map(([name, value]) => ` ${name}="${value}"`)
+                    .map(([name, value]) => ` ${name}="${escape(value)}"`)
                     .join("");
                 const mention =
                     `<mention text="${escape(shown)}" indicator="${sign}"${values}>` +
