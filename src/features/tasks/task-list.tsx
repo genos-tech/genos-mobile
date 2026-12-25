@@ -1,14 +1,14 @@
 /** The list that the tasks of this person, of a project and of a search have in common. */
 import type { ReactElement } from "react";
 import { useCallback, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
-import { closeSwiped } from "@/components/swipe";
+import { MovingList } from "@/components/moving-list";
 import { UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
 import { openScreen } from "@/features/links/open-address";
@@ -94,10 +94,9 @@ export function TaskList({
     };
     return (
         <>
-            <FlatList
+            <MovingList
                 data={rows}
                 keyExtractor={keyOf}
-                onScrollBeginDrag={closeSwiped}
                 renderItem={({ item }) =>
                     "heading" in item ? (
                         <Heading text={item.heading} count={item.count} />

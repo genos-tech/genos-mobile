@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import {
     ActivityIndicator,
-    Pressable,
     type PressableProps,
     type StyleProp,
     View,
     type ViewStyle,
 } from "react-native";
 
+import { Press } from "./press";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
@@ -52,13 +52,13 @@ export function Button({
     const { ground, text } = VARIANTS[variant];
     const background = ground && colors[ground === "fill" && onSheet ? "sheetFill" : ground];
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             accessibilityLabel={title}
             accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
             disabled={disabled || busy}
             onPress={onPress}
-            style={({ pressed }) => [
+            style={[
                 {
                     minHeight: MIN_TOUCH,
                     // Long titles wrap instead of leaving the row.
@@ -73,7 +73,7 @@ export function Button({
                     borderRadius: radius.full,
                     borderCurve: "continuous",
                     backgroundColor: background ?? undefined,
-                    opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
+                    opacity: disabled ? 0.4 : 1,
                 },
                 style,
             ]}
@@ -90,6 +90,6 @@ export function Button({
             >
                 {title}
             </ThemedText>
-        </Pressable>
+        </Press>
     );
 }

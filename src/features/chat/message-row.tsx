@@ -12,6 +12,7 @@ import {
 
 import { Avatar } from "@/components/avatar";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
+import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
 import {
     canOpen,
@@ -87,6 +88,10 @@ interface RowProps {
     bare?: boolean;
 }
 
+/** Later it was not sent from this screen just now, but read from the device. */
+const JUST_SENT_MS = 1000;
+const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt < JUST_SENT_MS;
+
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
     const { item, day, isNew } = props;
@@ -105,7 +110,13 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 </ThemedText>
             ) : null}
             {isNew ? <NewLine label={t.chat.new} /> : null}
-            {notice ? <Notice {...notice} /> : <Content {...props} />}
+            {notice ? (
+                <Notice {...notice} />
+            ) : (
+                <Comes how="settle" on={isJustSent(item)}>
+                    <Content {...props} />
+                </Comes>
+            )}
         </View>
     );
 });
@@ -372,7 +383,7 @@ function Content(props: RowProps) {
                         )}
                     </Menu>
                 ) : null}
-                {message && groups.length ? (
+                {message && !bare ? (
                     <Reactions
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}

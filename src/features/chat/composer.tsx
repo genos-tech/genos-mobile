@@ -13,6 +13,8 @@ import {
 
 import { Avatar } from "@/components/avatar";
 import { Menu } from "@/components/menu";
+import { Press } from "@/components/press";
+import { SendButton } from "@/components/send-button";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
@@ -31,7 +33,6 @@ import { usePeople } from "./use-room";
 
 /** Typing pauses this long before the text is kept on the device. */
 const KEEP_MS = 400;
-const SEND = 34;
 
 const shape = { borderRadius: MIN_TOUCH / 2, borderCurve: "continuous" } as const;
 
@@ -300,14 +301,11 @@ export function Composer({
                                 >
                                     {t.chat.editing}
                                 </ThemedText>
-                                <Pressable
+                                <Press
                                     accessibilityRole="button"
                                     accessibilityLabel={t.chat.cancel}
                                     onPress={onCancel}
-                                    style={({ pressed }) => [
-                                        touch,
-                                        { opacity: pressed ? 0.5 : 1 },
-                                    ]}
+                                    style={[touch, ,]}
                                 >
                                     <SymbolView
                                         name="xmark"
@@ -315,7 +313,7 @@ export function Composer({
                                         tintColor={colors.textSecondary}
                                         size={15}
                                     />
-                                </Pressable>
+                                </Press>
                             </View>
                         ) : null}
                         <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
@@ -349,39 +347,13 @@ export function Composer({
                                     },
                                 ]}
                             />
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={onCancel ? t.chat.save : t.chat.send}
-                                accessibilityState={{ disabled: !canSend, busy }}
-                                disabled={!canSend}
+                            <SendButton
+                                label={onCancel ? t.chat.save : t.chat.send}
+                                icon={onCancel ? "checkmark" : "arrow.up"}
+                                ready={canSend}
+                                busy={busy}
                                 onPress={send}
-                                style={touch}
-                            >
-                                {({ pressed }) => (
-                                    <View
-                                        style={{
-                                            width: SEND,
-                                            height: SEND,
-                                            borderRadius: SEND / 2,
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                            backgroundColor: canSend
-                                                ? colors.accent
-                                                : colors.fill2,
-                                            opacity: pressed ? 0.7 : 1,
-                                        }}
-                                    >
-                                        <SymbolView
-                                            name={onCancel ? "checkmark" : "arrow.up"}
-                                            weight="semibold"
-                                            tintColor={
-                                                canSend ? colors.onAccent : colors.textTertiary
-                                            }
-                                            size={18}
-                                        />
-                                    </View>
-                                )}
-                            </Pressable>
+                            />
                         </View>
                     </Surface>
                 </View>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
 
 import { MEDIA_ICON } from "@/components/media-icon";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useReducedMotion } from "@/platform/reduced-motion";
@@ -65,10 +66,11 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
         const file = state.status === "ready" ? state.file : null;
         const size = sizeIn(url) ?? file?.size;
         return (
-            <Pressable
+            <Press
+                dim={0.8}
                 onPress={onPress}
                 onLongPress={onLongPress}
-                style={({ pressed }) => ({
+                style={{
                     ...(size ? frameOf(size) : USUAL),
                     maxWidth: "100%",
                     alignItems: "center",
@@ -77,8 +79,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                     borderRadius: radius.card,
                     borderCurve: "continuous",
                     backgroundColor: colors.fill,
-                    opacity: pressed ? 0.8 : 1,
-                })}
+                }}
             >
                 {file ? (
                     <Image
@@ -96,7 +97,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                 {file && !waiting ? (
                     <Opening state={whole} narrow={!!size && frameOf(size).width < NARROW} />
                 ) : null}
-            </Pressable>
+            </Press>
         );
     }
     return <FileCard {...{ block, state, onPress, onLongPress }} />;

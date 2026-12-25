@@ -11,7 +11,6 @@ import {
     ActivityIndicator,
     FlatList,
     Linking,
-    Pressable,
     RefreshControl,
     View,
 } from "react-native";
@@ -20,6 +19,7 @@ import { Avatar } from "@/components/avatar";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
+import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
@@ -416,26 +416,25 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     <Heading text={t.tasks.description} count={0} />
                 </View>
                 {editDescription ? (
-                    <Pressable
+                    <Press
                         accessibilityRole="button"
                         accessibilityLabel={t.tasks.editDescription}
                         onPress={editDescription}
-                        style={({ pressed }) => ({
+                        style={{
                             minWidth: MIN_TOUCH,
                             minHeight: MIN_TOUCH,
                             alignItems: "center",
                             justifyContent: "center",
                             // Level with the heading, which has more room above than below.
                             marginTop: 6,
-                            opacity: pressed ? 0.5 : 1,
-                        })}
+                        }}
                     >
                         <SymbolView
                             name="pencil"
                             tintColor={colors.accentText}
                             size={20 * scale}
                         />
-                    </Pressable>
+                    </Press>
                 ) : null}
             </View>
             <View style={{ paddingHorizontal: spacing.md, paddingBottom: 6 }}>

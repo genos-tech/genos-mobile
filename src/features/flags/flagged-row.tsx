@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { MEDIA_ICON } from "@/components/media-icon";
+import { ChangingSymbol } from "@/components/moves";
+import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { messagePeek } from "@/features/peek/peek";
@@ -213,7 +215,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                             ) : null}
                         </View>
                     </Pressable>
-                    <Pressable
+                    <Press
                         accessibilityRole="button"
                         accessibilityLabel={format(done ? t.flagged.reopen : t.flagged.markDone, {
                             name: name || text,
@@ -222,20 +224,19 @@ export const FlaggedRow = memo(function FlaggedRow({
                             haptics.selection();
                             onMark(id, !done);
                         }}
-                        style={({ pressed }) => ({
+                        style={{
                             width: MIN_TOUCH + spacing.md,
                             minHeight: MIN_TOUCH,
                             paddingTop: GAP,
                             alignItems: "center",
-                            opacity: pressed ? 0.5 : 1,
-                        })}
+                        }}
                     >
-                        <SymbolView
+                        <ChangingSymbol
                             name={done ? icons.doneFilled : icons.done}
                             tintColor={done ? colors.ok : colors.textTertiary}
                             size={CHECK}
                         />
-                    </Pressable>
+                    </Press>
                     {large ? null : (
                         <View
                             style={{
