@@ -5,7 +5,8 @@ app="$1" out="$2"
 mkdir -p "$out"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 runtime="$(xcrun simctl list runtimes ios available -j | python3 -c 'import json,sys; r=json.load(sys.stdin)["runtimes"]; print(max(r, key=lambda x: [int(p) for p in x["version"].split(".")])["identifier"])')"
-device="$(xcrun simctl create probe 'iPhone 17' "$runtime")"
+device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"][sys.argv[1]]; print(next((x["udid"] for x in d if x["name"]=="iPhone 17"),""))' "$runtime")"
+[ -n "$device" ] || device="$(xcrun simctl create probe 'iPhone 17' "$runtime")"
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
@@ -23,22 +24,18 @@ shot() { # name, wait for screen, args
     xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null 2>&1
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
-sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(chats-(light|dark|large)|chat-(light|dark|large|offline)|thread-(light|dark|large)|found-light|search-(light|dark|large|none|offline|later-light|chat-light)|inbox-(light|dark|large|japanese)|tasks-(light|large)|task-(light|large|end)|project-(light|japanese)|notes-|flagged-(light|large)|capture-(light|large|task)|remind-(light|large)|account-(light|large)|new-chat-light|chosen-light|message-menu-light)' \
-    "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
+echo "TIME ready $SECONDS"
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
 cd "$here" && xcodegen generate
-brew install ffmpeg >/dev/null 2>&1
-xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/taps.mp4" >/dev/null 2>&1 &
-film=$!
 TEST_RUNNER_APP_ID="$bundle" xcodebuild test -project Probe.xcodeproj -scheme Tests \
     -destination "id=$device" -resultBundlePath "$out/taps.xcresult" >"$out/taps.log" 2>&1
-kill -INT "$film"; wait "$film"
-mkdir -p "$out/film"
-# Twenty pictures a second, five seconds to a sheet.
-ffmpeg -loglevel error -i "$out/taps.mp4" -vf "fps=20,scale=180:-1,tile=20x5" "$out/film/%03d.jpg"
 grep PROBE "$out/taps.log" || tail -60 "$out/taps.log"
 xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path "$out/taps" || true
 rm -rf "$out/taps.xcresult"
+echo "TIME tapped $SECONDS"
+sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
+ONLY='^(tasks-dark|tasks-japanese|task-(dark|japanese|due)|projects|project-dark|reminder|unsent|choose-files|account-(dark|japanese)|capture-(dark|japanese|offline)|notes-dark|inbox-offline|chats-(japanese|offline)|chat-japanese|thread-japanese)' \
+    "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
+echo "TIME done $SECONDS"
