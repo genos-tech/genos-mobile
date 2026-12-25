@@ -37,10 +37,12 @@ export function quickDays(today: string): string[] {
 
 /**
  * Whether the calendar only turned to another month, with its wheel. It tells of that as if the
- * same day of that month was chosen, or the last one where the month is shorter.
+ * same day of that month was chosen, or the last one where the month is shorter. A day before
+ * `least` becomes that one.
  */
-export function onlyTurned(from: string, to: string): boolean {
+export function onlyTurned(from: string, to: string, least?: string): boolean {
     if (from.slice(0, 7) === to.slice(0, 7)) return false;
     const [year, month, day] = to.split("-").map(Number) as [number, number, number];
-    return day === Math.min(Number(from.slice(8)), new Date(year, month, 0).getDate());
+    const same = Math.min(Number(from.slice(8)), new Date(year, month, 0).getDate());
+    return day === same || (to === least && same < day);
 }

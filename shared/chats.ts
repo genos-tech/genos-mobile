@@ -661,6 +661,8 @@ export function createChats(options: ChatsOptions) {
                     const others = list.filter((row) => row?.chat_id !== chat.id);
                     const mine = { chat_type: chat.kind, chat_id: chat.id, chat_name: name };
                     await api.put(PREFERENCES, { muted_chats: on ? [...others, mine] : others });
+                    // A list that was asked for meanwhile is from before it, too.
+                    show(on);
                     return "done";
                 } catch (error) {
                     show(before);

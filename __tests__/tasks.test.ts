@@ -247,6 +247,23 @@ test("a search finds finished tasks too, page by page", async () => {
     expect(new Set(closed.rows.map((row) => row.status))).toEqual(new Set(["Closed"]));
 });
 
+test("a change made while a search is on its way is in its answer", async () => {
+    const server = new FakeTaskServer();
+    server.tasks = [task(1), task(2)];
+    const { tasks } = await testTasks(server);
+    let answer = () => {};
+    server.gate = new Promise((resolve) => (answer = resolve));
+    const search = tasks.search("task");
+    await tasks.change("1", { status: { status: "Closed", customStatus: null } });
+    answer();
+    expect((await search).rows.map(({ id, status }) => [id, status])).toEqual(
+        expect.arrayContaining([
+            ["1", "Closed"],
+            ["2", "Open"],
+        ])
+    );
+});
+
 describe("while it is on a screen", () => {
     const setup = async () => {
         jest.useFakeTimers();
