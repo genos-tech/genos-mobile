@@ -164,13 +164,13 @@ jobs:
               if: always() && matrix.part == 1
               timeout-minutes: 5
               run: scripts/test-transfer.sh
-            - name: Keep this part's screenshots for the last job
+            - name: Keep the screenshots for a week
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: simulator-part-${{ matrix.part }}
                   path: ${{ runner.temp }}/part
-                  retention-days: 3
+                  retention-days: 7
                   if-no-files-found: ignore
 
     # People, scripts and agents read this job's name and its artifact: keep both.
@@ -198,7 +198,7 @@ jobs:
                   mkdir -p "$RUNNER_TEMP/parts" "$RUNNER_TEMP/screenshots"
                   find "$RUNNER_TEMP/parts" -mindepth 2 -type f \
                       -exec cp {} "$RUNNER_TEMP/screenshots/" \;
-            - name: Keep the screenshots for a week
+            - name: Keep all the screenshots as one
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: simulator-screenshots
