@@ -154,10 +154,11 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
 test("the sheet holds one header that stays a view, and then the list", async () => {
     await ready();
     const view = await render(<PickerScreen />);
-    const [header, list, ...more] = view.toJSON() as unknown as {
-        type: string;
-        props: { collapsable?: boolean };
-    }[];
+    // Two or more siblings come under a nameless root.
+    const { children } = view.toJSON() as unknown as {
+        children: { type: string; props: { collapsable?: boolean } }[];
+    };
+    const [header, list, ...more] = children;
     expect(header?.props.collapsable).toBe(false);
     expect(list?.type).toBe("RCTScrollView");
     expect(more).toEqual([]);
