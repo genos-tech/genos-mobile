@@ -8,10 +8,13 @@ import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
+import { closeSwiped } from "@/components/swipe";
+import { UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
+import { TEST_PRESSES } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -80,6 +83,9 @@ export function TaskList({
 }) {
     const times = useTimes();
     const today = useToday();
+    /** The one whose actions the simulator job takes a picture of. */
+    const second = TEST_PRESSES ? rows.filter((item) => "row" in item)[1] : undefined;
+    const swiped = second && "row" in second ? second.row.id : null;
     const [pulled, setPulled] = useState(false);
     const pull = async () => {
         setPulled(true);
@@ -87,55 +93,60 @@ export function TaskList({
         setPulled(false);
     };
     return (
-        <FlatList
-            data={rows}
-            keyExtractor={keyOf}
-            renderItem={({ item }) =>
-                "heading" in item ? (
-                    <Heading text={item.heading} count={item.count} />
-                ) : "project" in item ? (
-                    <ProjectLine project={item.project} first={item.first} last={item.last} />
-                ) : (
-                    <TaskLine
-                        row={item.row}
-                        status={item.status}
-                        detail={item.detail}
-                        tint={item.tint}
-                        under={item.under}
-                        first={item.first}
-                        last={item.last}
-                        today={today}
-                        times={times}
-                        onOpen={openTask}
-                    />
-                )
-            }
-            contentInsetAdjustmentBehavior="automatic"
-            // No room for the keyboard: a drag puts it away, and the room the system's own
-            // setting adds leaves the list scrolled to where its end is behind the top bar.
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ paddingBottom: spacing.lg }}
-            refreshControl={
-                onRefresh ? (
-                    <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
-                ) : undefined
-            }
-            onEndReached={onEnd ?? undefined}
-            onEndReachedThreshold={0.6}
-            ListHeaderComponent={
-                <>
-                    {header}
-                    {/* A heading brings its own room. */}
-                    {rows[0] && !("heading" in rows[0]) ? (
-                        <View style={{ height: spacing.sm }} />
-                    ) : null}
-                </>
-            }
-            ListEmptyComponent={<EmptyPlace>{empty}</EmptyPlace>}
-            ListFooterComponent={rows.length ? footer : undefined}
-        />
+        <>
+            <FlatList
+                data={rows}
+                keyExtractor={keyOf}
+                onScrollBeginDrag={closeSwiped}
+                renderItem={({ item }) =>
+                    "heading" in item ? (
+                        <Heading text={item.heading} count={item.count} />
+                    ) : "project" in item ? (
+                        <ProjectLine project={item.project} first={item.first} last={item.last} />
+                    ) : (
+                        <TaskLine
+                            row={item.row}
+                            status={item.status}
+                            detail={item.detail}
+                            tint={item.tint}
+                            under={item.under}
+                            first={item.first}
+                            last={item.last}
+                            today={today}
+                            times={times}
+                            onOpen={openTask}
+                            testPress={item.row.id === swiped ? "task-swipe" : undefined}
+                        />
+                    )
+                }
+                contentInsetAdjustmentBehavior="automatic"
+                // No room for the keyboard: a drag puts it away, and the room the system's own
+                // setting adds leaves the list scrolled to where its end is behind the top bar.
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                style={{ backgroundColor: colors.grouped }}
+                contentContainerStyle={{ paddingBottom: spacing.lg }}
+                refreshControl={
+                    onRefresh ? (
+                        <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
+                    ) : undefined
+                }
+                onEndReached={onEnd ?? undefined}
+                onEndReachedThreshold={0.6}
+                ListHeaderComponent={
+                    <>
+                        {header}
+                        {/* A heading brings its own room. */}
+                        {rows[0] && !("heading" in rows[0]) ? (
+                            <View style={{ height: spacing.sm }} />
+                        ) : null}
+                    </>
+                }
+                ListEmptyComponent={<EmptyPlace>{empty}</EmptyPlace>}
+                ListFooterComponent={rows.length ? footer : undefined}
+            />
+            <UndoBar />
+        </>
     );
 }
 

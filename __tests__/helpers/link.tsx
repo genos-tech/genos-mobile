@@ -16,5 +16,8 @@ export const Link = Object.assign(
     {
         Trigger: ({ children }: Props) => children,
         Preview: () => null,
+        /** The menu of a held row: it says the same as the row's actions for a screen reader. */
+        Menu: () => null,
+        MenuAction: () => null,
     }
 );

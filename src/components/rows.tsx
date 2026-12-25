@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 
 import { colors, radius, spacing } from "@/theme";
 
@@ -29,6 +29,8 @@ export function CardRow({
     onSheet,
     onPress,
     style,
+    around,
+    spoken,
     children,
 }: Place & {
     /** The line starts below the text, after a symbol of this width. */
@@ -44,35 +46,31 @@ export function CardRow({
     onSheet?: boolean;
     onPress?: () => void;
     style?: ViewStyle;
+    /** What moves the row inside its card, such as a swipe. */
+    around?: (row: ReactNode) => ReactNode;
+    /** What a screen reader can do with it besides opening it. */
+    spoken?: Pick<ViewProps, "accessibilityActions" | "onAccessibilityAction">;
     children: ReactNode;
 }) {
     const [touched, setPressed] = useState(false);
     const pressed = touched || held;
     const top = first ? radius.rows : 0;
     const bottom = last ? radius.rows : 0;
-    return (
-        <View
-            style={{
-                marginHorizontal: spacing.md,
-                backgroundColor: onSheet
-                    ? pressed
-                        ? colors.fill2
-                        : colors.sheetFill
-                    : pressed
-                      ? colors.fill
-                      : colors.surface,
-                borderCurve: "continuous",
-                borderTopStartRadius: top,
-                borderTopEndRadius: top,
-                borderBottomStartRadius: bottom,
-                borderBottomEndRadius: bottom,
-            }}
-        >
+    const ground = onSheet
+        ? pressed
+            ? colors.fill2
+            : colors.sheetFill
+        : pressed
+          ? colors.fill
+          : colors.surface;
+    const row = (
+        <View style={{ backgroundColor: ground }}>
             <Pressable
                 accessible
                 accessibilityRole={onPress ? "button" : undefined}
                 accessibilityLabel={label}
                 accessibilityState={{ busy, selected }}
+                {...spoken}
                 disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}
@@ -93,6 +91,21 @@ export function CardRow({
                     }}
                 />
             )}
+        </View>
+    );
+    return (
+        <View
+            style={{
+                marginHorizontal: spacing.md,
+                borderCurve: "continuous",
+                overflow: "hidden",
+                borderTopStartRadius: top,
+                borderTopEndRadius: top,
+                borderBottomStartRadius: bottom,
+                borderBottomEndRadius: bottom,
+            }}
+        >
+            {around ? around(row) : row}
         </View>
     );
 }

@@ -10,6 +10,9 @@ import { markScreenOpened } from "./simulator-check";
 /** The screen must have come in first, and then what was opened. */
 const MOVES_MS = 1500;
 
+/** Only then is a row told that it is the one to press: a list draws no row again for it. */
+export const TEST_PRESSES = process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1";
+
 let pressed = false;
 const after: (() => void)[] = [];
 

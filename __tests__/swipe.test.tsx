@@ -1,0 +1,108 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
+import { Pressable, Text } from "react-native";
+
+import { closeSwiped, type RowAction, spokenActions, Swipe } from "@/components/swipe";
+
+import { swipe } from "./helpers/swipes";
+
+jest.mock("expo-haptics", () => ({
+    impactAsync: jest.fn(async () => {}),
+    selectionAsync: jest.fn(async () => {}),
+    ImpactFeedbackStyle: { Light: "light" },
+    NotificationFeedbackType: {},
+}));
+
+const did: string[] = [];
+const action = (key: string): RowAction => ({
+    key,
+    title: key,
+    icon: "bell",
+    color: "info",
+    run: () => void did.push(key),
+});
+const onPress = jest.fn();
+beforeEach(() => {
+    did.length = 0;
+    jest.clearAllMocks();
+});
+
+const rows = (count = 1, trailing = [action("mute"), action("pin")], leading = [action("read")]) =>
+    render(
+        <>
+            {Array.from({ length: count }, (_, index) => (
+                <Swipe key={index} leading={leading} trailing={trailing}>
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={onPress}
+                        {...spokenActions(...leading, ...trailing)}
+                    >
+                        <Text>{`Row ${index}`}</Text>
+                    </Pressable>
+                </Swipe>
+            ))}
+        </>
+    );
+const behind = (name: string) => screen.queryByText(name, { includeHiddenElements: true });
+
+test("a short swipe shows the actions; one of them runs once and the row closes", async () => {
+    await rows();
+    expect(behind("mute")).toBeNull();
+    await swipe(0, -20, -120);
+    expect(did).toEqual([]);
+    await fireEvent.press(behind("pin")!);
+    expect(did).toEqual(["pin"]);
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+});
+
+test("a long swipe does the first action, with one vibration where it catches", async () => {
+    await rows();
+    await swipe(0, -20, -300, -500, -600);
+    expect(did).toEqual(["mute"]);
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    // The row is back in its place.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    await swipe(0, 20, 700);
+    expect(did).toEqual(["mute", "read"]);
+});
+
+test("a finger that comes back does nothing", async () => {
+    await rows();
+    await swipe(0, -20, -600, -20);
+    expect(did).toEqual([]);
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+});
+
+test("a side without actions does not move", async () => {
+    await rows(1, [action("mute")], []);
+    await swipe(0, 20, 700);
+    expect(did).toEqual([]);
+    expect(behind("mute")).toBeNull();
+});
+
+test("an open row closes with a tap on it, with a scroll, and when another one opens", async () => {
+    await rows(2);
+    await swipe(0, -20, -120);
+    await fireEvent.press(screen.getByTestId("close-swiped"));
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+    expect(onPress).not.toHaveBeenCalled();
+    await swipe(0, -20, -120);
+    await swipe(1, -20, -120);
+    expect(screen.getAllByTestId("close-swiped")).toHaveLength(1);
+    await act(async () => closeSwiped());
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+});
+
+test("a screen reader has the same actions", async () => {
+    await rows();
+    const row = screen.getByRole("button");
+    expect(row.props.accessibilityActions).toEqual([
+        { name: "read", label: "read" },
+        { name: "mute", label: "mute" },
+        { name: "pin", label: "pin" },
+    ]);
+    await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "pin" } });
+    expect(did).toEqual(["pin"]);
+});

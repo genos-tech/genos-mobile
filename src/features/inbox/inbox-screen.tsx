@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { closeSwiped } from "@/components/swipe";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
@@ -89,10 +90,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         [inbox, notKept]
     );
     const done = useCallback(
-        (key: string) => {
-            haptics.selection();
-            inbox?.mark(key, true).catch(notKept);
-        },
+        (key: string) => void inbox?.mark(key, true).catch(notKept),
         [inbox, notKept]
     );
     /** Opening it is seeing it. */
@@ -125,6 +123,11 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                   peek(first.key, peekOf(first.row.target, words)!.peek, first.row.target!);
               }
             : null
+    );
+
+    const remind = useCallback(
+        (messageId: string) => router.push(`/remind?messageId=${messageId}`),
+        [router]
     );
 
     const pull = async () => {
@@ -160,6 +163,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         <FlatList
             data={rows}
             keyExtractor={keyOf}
+            onScrollBeginDrag={closeSwiped}
             renderItem={({ item }) =>
                 "heading" in item ? (
                     <Heading text={item.heading} count={item.count} />
@@ -186,6 +190,8 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                         onOpen={open}
                         onDone={done}
                         onPeek={peek}
+                        onRemind={remind}
+                        testPress={item.first ? "inbox-swipe" : undefined}
                     />
                 )
             }

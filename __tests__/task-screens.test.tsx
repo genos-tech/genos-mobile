@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Text } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -13,6 +14,7 @@ import { ApiError } from "@shared/api";
 import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
+import { swipe } from "./helpers/swipes";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -120,6 +122,8 @@ interface Choice {
     chosen?: boolean;
 }
 
+const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
+
 describe("the tab", () => {
     test("my tasks by day, each with one name that says it all", async () => {
         await show(full(), <TasksScreen />);
@@ -131,6 +135,49 @@ describe("the tab", () => {
         expect(button("Label the keys. Open. KSK-3. Front desk")).toBeOnTheScreen();
         await fireEvent.press(button(/^Print tickets/));
         expect(mockPush).toHaveBeenCalledWith("/task/2");
+    });
+
+    test("a swipe closes a task, which can be taken back, or asks for its day", async () => {
+        const server = full();
+        const Line = () => {
+            const done = useUndo();
+            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+        };
+        await show(
+            server,
+            <>
+                <TasksScreen />
+                <Line />
+            </>
+        );
+        await screen.findByText("Print tickets");
+        await swipe(0, 20, 700);
+        await fireEvent.press(await screen.findByText("KSK-1 closed. Undo"));
+        expect(await screen.findByText("Order printer paper")).toBeOnTheScreen();
+        expect(screen.queryByText("KSK-1 closed. Undo")).toBeNull();
+        expect(bodies(server)).toEqual([
+            { task_id: 1, status: "Closed" },
+            { task_id: 1, status: "WIP" },
+        ]);
+        const asked = picks(mockPush, "2027-01-05");
+        await fireEvent(button(/^Print tickets/), "accessibilityAction", {
+            nativeEvent: { actionName: "due" },
+        });
+        expect(asked).toMatchObject([{ title: "Due date", ticked: [day(0)] }]);
+        await waitFor(() =>
+            expect(bodies(server).at(-1)).toEqual({ task_id: 2, due_date: "2027-01-05" })
+        );
+    });
+
+    test("a milestone is not closed with a swipe", async () => {
+        const server = full();
+        server.tasks[0]!.isMilestone = true;
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        const names = (name: RegExp) =>
+            button(name).props.accessibilityActions.map((one: { name: string }) => one.name);
+        expect(names(/^Order printer paper/)).toEqual(["peek", "due"]);
+        expect(names(/^Print tickets/)).toEqual(["peek", "close", "due"]);
     });
 
     test("the filter shows what it does, and one tap takes it back", async () => {
@@ -407,8 +454,6 @@ describe("changing a task", () => {
         await screen.findByText("What it is about");
         return { server, ...made };
     };
-    const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
-
     test("status and priority are chosen from a menu, the person from a sheet", async () => {
         const asked = picks(mockPush, "Clara Jensen");
         const { server } = await open();

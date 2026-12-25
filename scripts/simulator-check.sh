@@ -213,6 +213,9 @@ check() {
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
+# Arabic is not one of the app's languages yet. This turns the layout around, for the parts that move.
+turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection YES \
+    -NSForceRightToLeftWritingDirection YES)
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() {
     xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large || true
@@ -264,6 +267,13 @@ largest chats-large-text light chats "${chats[@]}"
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# What a swipe shows behind a row.
+swiped=("${chats[@]}" -genosTestPress chat-swipe)
+check chat-swipe-light light chat-swipe "${swiped[@]}"
+check chat-swipe-dark dark chat-swipe "${swiped[@]}"
+check chat-swipe-japanese light chat-swipe "${swiped[@]}" "${japanese[@]}"
+check chat-swipe-turned light chat-swipe "${swiped[@]}" "${turned[@]}"
+largest chat-swipe-large-text light chat-swipe "${swiped[@]}"
 # What a held chat shows, as a sheet: the system's own preview needs a finger.
 check chat-peek-light light chat-peek "${chats[@]}" -genosTestPress chat-peek
 check chat-peek-dark dark chat-peek "${chats[@]}" -genosTestPress chat-peek
@@ -336,6 +346,10 @@ check flagged-japanese light flagged "${flagged[@]}" "${japanese[@]}"
 largest flagged-large-text light flagged "${flagged[@]}"
 check flagged-offline-light light flagged "${flagged[@]}" -genosTestOffline 1
 check flagged-empty-light light flagged "${flagged[@]}" -genosTestFlags empty
+swiped=("${flagged[@]}" -genosTestPress flagged-swipe)
+check flagged-swipe-light light flagged-swipe "${swiped[@]}"
+check flagged-swipe-dark dark flagged-swipe "${swiped[@]}"
+check flagged-swipe-japanese light flagged-swipe "${swiped[@]}" "${japanese[@]}"
 # When to be reminded of a message: none is set, and one is.
 remind=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-0")
 remind_set=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-2")
@@ -400,6 +414,10 @@ check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
+swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
+check inbox-swipe-light light inbox-swipe "${swiped[@]}"
+check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
+check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
 tasks=(-genosTestSession 1 -genosTestPath /tasks)
 check tasks-light light tasks "${tasks[@]}"
 check tasks-dark dark tasks "${tasks[@]}"
@@ -407,6 +425,11 @@ check tasks-japanese light tasks "${tasks[@]}" "${japanese[@]}"
 largest tasks-large-text light tasks "${tasks[@]}"
 check tasks-offline-light light tasks "${tasks[@]}" -genosTestOffline 1
 check tasks-empty-light light tasks "${tasks[@]}" -genosTestTasks empty
+swiped=("${tasks[@]}" -genosTestPress task-swipe)
+check task-swipe-light light task-swipe "${swiped[@]}"
+check task-swipe-dark dark task-swipe "${swiped[@]}"
+check task-swipe-japanese light task-swipe "${swiped[@]}" "${japanese[@]}"
+largest task-swipe-large-text light task-swipe "${swiped[@]}"
 check projects-light light projects "${tasks[@]}" -genosTestPress projects
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"

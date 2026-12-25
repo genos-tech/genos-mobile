@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { solidBar } from "@/theme/navigation";
+import { edgeBack, solidBar } from "@/theme/navigation";
 
 /**
  * One native stack per tab. The chat, task and note screens belong to all of them, so a task
@@ -39,8 +39,10 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="chat/[id]" options={solidBar} />
             <Stack.Screen name="chat/[id]/thread/[root]" options={solidBar} />
             <Stack.Screen name="note/[id]" options={solidBar} />
+            <Stack.Screen name="task/[id]" options={edgeBack} />
             <Stack.Screen name="task/[id]/description" options={solidBar} />
             <Stack.Screen name="dashboard" options={solidBar} />
+            <Stack.Screen name="project/[id]" options={edgeBack} />
             <Stack.Screen name="project/[id]/board" options={solidBar} />
             <Stack.Screen name="project/[id]/manage" options={solidBar} />
         </Stack>

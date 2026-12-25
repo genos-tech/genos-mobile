@@ -48,6 +48,13 @@ export function peekOf(
     }
 }
 
+/** A message in its chat or its thread. */
+export function messagePeek({ channelId, id, isThreadReply, threadRootId }: Message): Peek {
+    return isThreadReply && typeof threadRootId === "string"
+        ? { kind: "thread", chatId: channelId, rootId: threadRootId }
+        : { kind: "chat", id: channelId, messageId: id };
+}
+
 /** The same address, saying which row of the inbox was looked into before it was opened. */
 export const peekedPath = (path: string, key: string): string =>
     `${path}${path.includes("?") ? "&" : "?"}peeked=${encodeURIComponent(key)}`;

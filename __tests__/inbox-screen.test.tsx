@@ -17,6 +17,7 @@ import {
     stopInboxes,
     testInbox,
 } from "./helpers/inbox";
+import { swipe } from "./helpers/swipes";
 
 jest.mock("react-native-keyboard-controller", () => {
     const { createElement } = jest.requireActual("react");
@@ -171,6 +172,23 @@ test("a tap opens the thing and ticks it off; the check mark only ticks it off",
     await fireEvent.press(button(/^Reminder for this to-do/));
     expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/todo/2026-12-24/item/5");
     expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+test("a swipe ticks a row off, or asks when to be reminded of its message", async () => {
+    const { server } = await setup();
+    const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
+    const names = () => row().props.accessibilityActions.map(({ name }: { name: string }) => name);
+    expect(names()).toEqual(["peek", "done", "remind"]);
+    await swipe(0, 20, 700);
+    await after(() => server.activities[0]!.isRead === true);
+    // It stays in its place, and there is nothing more to tick off.
+    expect(names()).toEqual(["peek", "remind"]);
+    await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "remind" } });
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/remind\?messageId=.+/));
+    // A to-do has no message.
+    expect(button(/^(New\. )?Reminder for this to-do/).props.accessibilityActions).toEqual([
+        { name: "done", label: "Done" },
+    ]);
 });
 
 test("a question opens its task, a request its note, a reply its thread", async () => {

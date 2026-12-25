@@ -223,6 +223,28 @@ const spoken = (name: string) =>
         screen.getByRole("button", { name: new RegExp(`^${name}\\.`) }).props.accessibilityLabel
     );
 
+test("a chat is read, muted or pinned from its row, which offers the way back", async () => {
+    marked.pins = ["b"];
+    const chats = setup(() => [chat("a", 5, { unreadCount: 2 }), chat("b", 6)]);
+    const pin = jest.spyOn(chats, "pin").mockResolvedValue("done");
+    const mute = jest.spyOn(chats, "mute").mockResolvedValue("done");
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}\\.`) });
+    const labels = (name: string) =>
+        row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
+    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    const say = (name: string, actionName: string) =>
+        fireEvent(row(name), "accessibilityAction", { nativeEvent: { actionName } });
+    await say("Chat a", "read");
+    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin"]);
+    await say("Chat a", "pin");
+    expect(pin).toHaveBeenCalledWith("a", true);
+    await say("Chat b", "mute");
+    expect(mute).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }), "Chat b", true);
+});
+
 test("a pinned chat comes first with a pin, a muted one has its mark, and both are said", async () => {
     marked.pins = ["c"];
     marked.muted = ["b"];

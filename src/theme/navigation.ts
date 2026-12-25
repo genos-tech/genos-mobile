@@ -32,3 +32,9 @@ export const solidBar = {
     headerTransparent: false,
     scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
 } as const;
+
+/**
+ * For a screen with rows that are swiped. From iOS 26 on, a swipe anywhere goes back; here it does
+ * so from the edge only, as in the system's own lists.
+ */
+export const edgeBack = { fullScreenGestureEnabled: false } as const;
