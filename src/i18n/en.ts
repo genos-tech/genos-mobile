@@ -446,7 +446,7 @@ export const en = {
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",
-        current: "Reminder: {time}. Pick another time to change it.",
+        current: "Reminder: {time}. Pick another time.",
         minutes: "In 20 minutes",
         hour: "In 1 hour",
         hours: "In 3 hours",

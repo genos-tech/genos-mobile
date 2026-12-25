@@ -1177,6 +1177,9 @@ describe("search and one message", () => {
         const rows = screen.getAllByRole("button", { name: /^Ben Okafor\. Text \d+\./ });
         // 7, 70 to 79, and the others with a 7; the newest first.
         expect(rows[0]!.props.accessibilityLabel).toMatch(/Text 117/);
+        // The bar of a chat is solid: the results already begin below it.
+        const found = screen.getByTestId("search-results");
+        expect(found.props.contentContainerStyle).toEqual({ paddingTop: 0 });
         await fireEvent.press(rows[0]!);
         expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1?messageId=m00117");
         await fireEvent.changeText(search, "");

@@ -141,7 +141,8 @@ export function SearchResults({
     const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
     const insets = useSafeAreaInsets();
     // Not left to the system: under a large title it sometimes keeps the title's room, now empty.
-    const top = Platform.OS === "ios" ? insets.top + FIELD_BAR : 0;
+    // Only the list of chats lies under its bar: that of a chat is solid, and this begins below it.
+    const top = Platform.OS === "ios" && !channelId ? insets.top + FIELD_BAR : 0;
     const bottom = Math.max(keyboard, insets.bottom);
 
     const onlyHere = offline || server === "offline";
