@@ -82,22 +82,84 @@ jobs:
                   npm run prebuild:ios
                   node scripts/check-ios-project.mjs
 
-    # The iPhone simulator, in three steps: one Mac builds the app, several take the pictures, and
-    # the last job puts them together and says how it went.
-    simulator-build:
-        name: iPhone simulator, build
+    # The iPhone simulator. Linux makes the app's JavaScript and puts it into the app of an earlier
+    # build if nothing native changed since; otherwise a Mac builds the app. Three Macs share the
+    # pictures, and the last job puts them together and says how it went.
+    simulator-javascript:
+        name: iPhone simulator, JavaScript
         if: github.event_name == 'push' || !github.event.pull_request.draft
         needs: [checks, ios-project]
-        runs-on: macos-26
-        timeout-minutes: 45
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        outputs:
+            native: ${{ steps.native.outputs.key }}
+            reused: ${{ steps.earlier.outputs.cache-matched-key }}
         env:
-            # Lets the app tell the check which screen opened. Refused for a release build.
+            &simulator-app # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
             EXPO_PUBLIC_TEST_SESSION: "1"
             # With notifications, so that the extension that opens them is compiled.
             APP_PUSH: "1"
             # Any page of the store: it shows the button, and nothing opens it.
             EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - name: Make the JavaScript as Xcode does
+              run: |
+                  sudo install -d -o "$USER" "$XCODE_PLACE"
+                  scripts/simulator-bundle.sh "$RUNNER_TEMP/bundle" "$XCODE_PLACE"
+              env:
+                  XCODE_PLACE: /Users/runner/work/_temp/build/Build/Products/Release-iphonesimulator
+            - name: What the compiled part depends on
+              id: native
+              run: |
+                  key="$(scripts/native-key.sh)"
+                  echo "key=simulator-native-$key" | tee -a "$GITHUB_OUTPUT"
+            # `main` always builds everything, so what others use again stays fresh and proven.
+            - name: Look for an earlier build with the same
+              id: earlier
+              if: github.event_name == 'pull_request'
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: native-app.tgz
+                  key: ${{ steps.native.outputs.key }}-none
+                  restore-keys: ${{ steps.native.outputs.key }}-
+            - name: Put the JavaScript into it
+              if: steps.earlier.outputs.cache-matched-key
+              run: |
+                  tar -xzf native-app.tgz -C "$RUNNER_TEMP"
+                  rm -r "$RUNNER_TEMP/GenosDev.app/main.jsbundle" "$RUNNER_TEMP/GenosDev.app/assets"
+                  cp -R "$RUNNER_TEMP/bundle/." "$RUNNER_TEMP/GenosDev.app/"
+                  tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" GenosDev.app
+            - name: Keep the app for three days
+              if: steps.earlier.outputs.cache-matched-key
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: simulator-app
+                  path: ${{ runner.temp }}/app.tgz
+                  retention-days: 3
+            - name: Keep the JavaScript, to compare it with Xcode's
+              if: "!steps.earlier.outputs.cache-matched-key"
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: simulator-javascript
+                  path: ${{ runner.temp }}/bundle
+                  retention-days: 3
+
+    simulator-build:
+        name: iPhone simulator, build
+        needs: simulator-javascript
+        if: "!needs.simulator-javascript.outputs.reused"
+        runs-on: macos-26
+        timeout-minutes: 45
+        env: *simulator-app
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -127,6 +189,28 @@ jobs:
               run: |
                   cd "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator"
                   tar -czf "$RUNNER_TEMP/app.tgz" GenosDev.app
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: simulator-javascript
+                  path: ${{ runner.temp }}/bundle
+            # Only then may a later run put its own JavaScript into this app.
+            - name: Is the JavaScript of Linux the same as Xcode's?
+              id: same
+              run: |
+                  app="$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app"
+                  if cmp "$RUNNER_TEMP/bundle/main.jsbundle" "$app/main.jsbundle" &&
+                      diff -r "$RUNNER_TEMP/bundle/assets" "$app/assets"; then
+                      cp "$RUNNER_TEMP/app.tgz" native-app.tgz
+                      echo "yes=1" >>"$GITHUB_OUTPUT"
+                  else
+                      echo "::warning::It differs, so no later run uses this build again."
+                  fi
+            - name: Keep the build for later runs
+              if: steps.same.outputs.yes
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: native-app.tgz
+                  key: ${{ needs.simulator-javascript.outputs.native }}-${{ github.run_id }}-${{ github.run_attempt }}
             # For the next jobs, and to look into a failure without building again.
             - name: Keep the app for three days
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -137,7 +221,11 @@ jobs:
 
     simulator-pictures:
         name: iPhone simulator, pictures ${{ matrix.part }} of ${{ strategy.job-total }}
-        needs: simulator-build
+        needs: [simulator-javascript, simulator-build]
+        # The build is skipped when an earlier one is used.
+        if: >-
+            !cancelled() && needs.simulator-javascript.result == 'success' &&
+            (needs.simulator-build.result == 'success' || needs.simulator-build.result == 'skipped')
         runs-on: macos-26
         timeout-minutes: 75
         strategy:
@@ -159,8 +247,13 @@ jobs:
               with:
                   name: simulator-app
                   path: ${{ runner.temp }}
-            - name: Unpack the app
-              run: tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+            # Signed again, as new JavaScript breaks the signature. "-": see the build.
+            - name: Unpack the app and sign it
+              run: |
+                  tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+                  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags \
+                      "$RUNNER_TEMP/GenosDev.app"
+                  codesign --verify --deep --strict "$RUNNER_TEMP/GenosDev.app"
             - name: Open the app and take screenshots
               run: |
                   scripts/simulator-check.sh "$RUNNER_TEMP/GenosDev.app" \
@@ -188,8 +281,8 @@ jobs:
     simulator:
         name: iPhone simulator build and first screen
         # Also when a part failed or was stopped: what there is, is kept.
-        if: always() && needs.simulator-build.result != 'skipped'
-        needs: [simulator-build, simulator-pictures]
+        if: always() && needs.simulator-javascript.result != 'skipped'
+        needs: [simulator-javascript, simulator-build, simulator-pictures]
         runs-on: ubuntu-24.04
         timeout-minutes: 10
         steps:
@@ -221,8 +314,11 @@ jobs:
             - name: Every job before passed
               if: always()
               env:
+                  JAVASCRIPT: ${{ needs.simulator-javascript.result }}
+                  REUSED: ${{ needs.simulator-javascript.outputs.reused }}
                   BUILD: ${{ needs.simulator-build.result }}
                   PICTURES: ${{ needs.simulator-pictures.result }}
               run: |
-                  echo "Build: $BUILD. Pictures: $PICTURES. A failure is explained in that job's log."
-                  [ "$BUILD" = success ] && [ "$PICTURES" = success ]
+                  echo "JavaScript: $JAVASCRIPT. Build: $BUILD (used again: ${REUSED:-none})."
+                  echo "Pictures: $PICTURES. A failure is explained in that job's log."
+                  [ "$JAVASCRIPT" = success ] && [ "$PICTURES" = success ]
