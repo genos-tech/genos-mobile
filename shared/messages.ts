@@ -57,6 +57,8 @@ export interface Attachment {
     viewable: boolean;
     /** Where the server has it, once it is there. */
     url?: string;
+    /** Set for one that is not a file of this device but has an address already, such as a GIF. */
+    linked?: { preview: string };
 }
 
 /** Why a file will not be taken, however often it is sent. */

@@ -6,6 +6,7 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    Text,
     TextInput,
     useWindowDimensions,
     View,
@@ -18,11 +19,14 @@ import { SendButton } from "@/components/send-button";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
+import { pickEmoji } from "@/features/emoji/pick";
+import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
+import type { NamedPicture } from "@shared/compose";
 import { format } from "@shared/format";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
@@ -61,7 +65,7 @@ function Surface({ children }: { children: ReactNode }) {
 /** How many "@" there are: with each new one, the people of the chat are wanted. */
 export const countSigns = (text: string) => text.split("@").length - 1;
 
-type Write = (text: string, people: Person[]) => Promise<void>;
+type Write = (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
 
 /**
  * The field of a chat or a thread. While a message is edited it takes the place of the new one,
@@ -96,6 +100,11 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
+    // For the picture of a GIF that waits in the field.
+    useTestPress(
+        "gif-chosen",
+        () => void data.gifs("").then(({ gifs }) => gifs[0] && chosen.link(gifs[0]))
+    );
     if (editing) {
         return (
             <Composer
@@ -103,6 +112,7 @@ export function MessageField({
                 {...shared}
                 draft={editing.text}
                 named={editing.people}
+                pictures={editing.emoji}
                 placeholder={t.chat.editing}
                 onSend={onSave}
                 refused={() => t.chat.notSaved}
@@ -125,11 +135,13 @@ export function MessageField({
 }
 
 const NOBODY: Person[] = [];
+const NONE: NamedPicture[] = [];
 
 /** Where a message or a comment is written. What is typed is kept, also when the app is closed. */
 export function Composer({
     draft,
     named = NOBODY,
+    pictures = NONE,
     chosen,
     uriOf,
     placeholder,
@@ -144,6 +156,8 @@ export function Composer({
     draft: string;
     /** People the text names already. */
     named?: Person[];
+    /** Team emoji the text has already: they keep their picture, also one the team removed. */
+    pictures?: NamedPicture[];
     /** Left out where only the text can be changed. */
     chosen?: ChosenFiles;
     uriOf?: Outgoing["uri"];
@@ -168,6 +182,10 @@ export function Composer({
     const name = short ?? t.chat.writeShort;
     const large = useLargeText();
     const { height } = useWindowDimensions();
+    const { team } = useEmoji();
+    const emojiName = useMessages().emoji.add;
+    const gifName = useMessages().gif.add;
+    const focused = useRef(false);
     const [text, setText] = useState(draft);
     const [cursor, setCursor] = useState(draft.length);
     /** Set for one moment, to put the cursor after a name in the middle of the text. */
@@ -229,7 +247,7 @@ export function Composer({
     const canSend = (text.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
     const send = () => {
         if (!canSend) return;
-        const written = onSend(text, [...picked.current, ...people]);
+        const written = onSend(text, [...picked.current, ...people], [...pictures, ...team]);
         if (refused) {
             setBusy(true);
             written.then(
@@ -256,6 +274,36 @@ export function Composer({
         leave("");
     };
 
+    /** Where the text and the cursor are when the picker comes back. */
+    const now = useRef({ text, cursor });
+    useEffect(() => {
+        now.current = { text, cursor };
+    }, [text, cursor]);
+    const insert = (value: string) => {
+        const { text, cursor } = now.current;
+        const next = cursor + value.length;
+        change(text.slice(0, cursor) + value + text.slice(cursor));
+        setCursor(next);
+        setJump(next);
+    };
+    const addEmoji = async () => {
+        const typing = focused.current;
+        const value = await pickEmoji();
+        if (!here.current) return;
+        if (value) insert(value);
+        // The keyboard comes back where it was.
+        if (typing) field.current?.focus();
+    };
+
+    const addGif = async () => {
+        const typing = focused.current;
+        await chosen?.addGif();
+        if (typing && here.current) field.current?.focus();
+    };
+
+    // Not awaited: the press is done when the picker is up, not when it is closed again.
+    useTestPress("emoji", chosen ? () => void addEmoji() : null);
+    useTestPress("gif", chosen ? () => void addGif() : null);
     useTestPress("write", () => {
         field.current?.focus();
         change("@");
@@ -329,6 +377,8 @@ export function Composer({
                                     setJump(undefined);
                                 }}
                                 multiline
+                                onFocus={() => (focused.current = true)}
+                                onBlur={() => (focused.current = false)}
                                 autoFocus={!!onCancel}
                                 placeholder={large ? name : placeholder}
                                 placeholderTextColor={colors.textSecondary}
@@ -347,6 +397,29 @@ export function Composer({
                                     },
                                 ]}
                             />
+                            <Press
+                                accessibilityRole="button"
+                                accessibilityLabel={emojiName}
+                                onPress={() => void addEmoji()}
+                                style={touch}
+                            >
+                                <SymbolView
+                                    name="face.smiling"
+                                    tintColor={colors.textSecondary}
+                                    size={22}
+                                />
+                            </Press>
+                            {/* Gives its room to the text once there is some; "+" has it too. */}
+                            {chosen && !text ? (
+                                <Press
+                                    accessibilityRole="button"
+                                    accessibilityLabel={gifName}
+                                    onPress={() => void addGif()}
+                                    style={touch}
+                                >
+                                    <GifMark />
+                                </Press>
+                            ) : null}
                             <SendButton
                                 label={onCancel ? t.chat.save : t.chat.send}
                                 icon={onCancel ? "checkmark" : "arrow.up"}
@@ -389,6 +462,30 @@ const touch = {
     alignItems: "center",
     justifyContent: "center",
 } as const;
+
+/** The word in a frame: the system has no symbol for it. */
+function GifMark() {
+    return (
+        <View
+            style={{
+                paddingHorizontal: 3,
+                height: 19,
+                justifyContent: "center",
+                borderRadius: 5,
+                borderWidth: 1.5,
+                borderColor: colors.textSecondary,
+            }}
+        >
+            {/* A mark like the symbols beside it, so it keeps its size. */}
+            <Text
+                allowFontScaling={false}
+                style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary }}
+            >
+                GIF
+            </Text>
+        </View>
+    );
+}
 
 /** Who can be named, over the field while a name is typed. */
 function People({ people, onPick }: { people: Person[]; onPick: (person: Person) => void }) {

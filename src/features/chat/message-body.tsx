@@ -3,9 +3,10 @@ import { createContext, type ReactNode, use } from "react";
 import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
+import { EmojiGlyph } from "@/features/emoji/glyph";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
-import { colors, radius, spacing, type TypeVariant } from "@/theme";
+import { colors, radius, spacing, type, type TypeVariant } from "@/theme";
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
 
@@ -69,6 +70,16 @@ function Runs({
         <ThemedText variant={variant} style={[{ writingDirection: "auto", flexShrink: 1 }, style]}>
             {content.map((run, index) => {
                 const open = targetOf(run);
+                if (run.picture) {
+                    return (
+                        <EmojiGlyph
+                            key={index}
+                            value={run.text}
+                            url={run.picture.url}
+                            size={type[variant].style.fontSize}
+                        />
+                    );
+                }
                 return (
                     <ThemedText
                         key={index}
