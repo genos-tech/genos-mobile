@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Message as Notice } from "@/components/message-view";
+import { EmptyPlace, Message as Notice } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
 import { useChats } from "@/features/chats/use-chats";
@@ -105,7 +105,6 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
             }}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.background }}
-            contentContainerStyle={{ flexGrow: 1 }}
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 ready && offline !== null ? (
@@ -124,26 +123,28 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
                 ) : undefined
             }
             ListEmptyComponent={
-                ready ? (
-                    <Notice
-                        icon="flag"
-                        title={t.flagged.empty.title}
-                        body={t.flagged.empty.body}
-                    />
-                ) : broken || state?.status === "failed" ? (
-                    <Notice
-                        icon="exclamationmark.circle"
-                        title={t.flagged.failed.title}
-                        body={t.flagged.failed.body}
-                    >
-                        <Button
-                            title={t.error.retry}
-                            onPress={() => (actions ? void actions.retry() : retryData())}
+                <EmptyPlace>
+                    {ready ? (
+                        <Notice
+                            icon="flag"
+                            title={t.flagged.empty.title}
+                            body={t.flagged.empty.body}
                         />
-                    </Notice>
-                ) : (
-                    <ListSkeleton screen />
-                )
+                    ) : broken || state?.status === "failed" ? (
+                        <Notice
+                            icon="exclamationmark.circle"
+                            title={t.flagged.failed.title}
+                            body={t.flagged.failed.body}
+                        >
+                            <Button
+                                title={t.error.retry}
+                                onPress={() => (actions ? void actions.retry() : retryData())}
+                            />
+                        </Notice>
+                    ) : (
+                        <ListSkeleton screen />
+                    )}
+                </EmptyPlace>
             }
         />
     );

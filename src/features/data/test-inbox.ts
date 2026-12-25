@@ -110,6 +110,21 @@ export async function fillWithTestInbox(
             sender: { userId: "clara", name: "Clara Jensen" },
             optionals: { note_title: t.note, note_type: 1, note_id: 12 },
         }),
+        // A merged pull request closed it: no person did.
+        feed(8, "", t.task, {
+            at: now - 15 * MINUTE,
+            type: FeedType.reply,
+            surface: Surface.task,
+            actor: null,
+            message: null,
+            meta: {
+                taskClosed: true,
+                closedByPrMerge: true,
+                displayId: "KSK-204",
+                taskId: 204,
+                firstLineContent: t.task,
+            },
+        }),
         feed(3, t.mention[0]!, t.mention[1]!, { at: now - 20 * MINUTE }),
         feed(4, "Daniel Reyes", t.comment, {
             at: now - 61 * MINUTE,
@@ -137,5 +152,10 @@ export async function fillWithTestInbox(
         }),
         feed(7, "Aiko Mori", t.reply, { at: now - 3 * DAY, type: FeedType.reply, read: true }),
     ];
-    await store.putEntries(entries, [], { "inbox.as_of": String(now - 12 * MINUTE) });
+    // Without the requests, so that the picture shows the first activities whole.
+    const shown =
+        Settings.get("genosTestInbox") === "activities"
+            ? entries.filter((entry) => entry.kind === "feed")
+            : entries;
+    await store.putEntries(shown, [], { "inbox.as_of": String(now - 12 * MINUTE) });
 }

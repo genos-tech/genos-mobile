@@ -2,6 +2,8 @@
 # Compiles the file transfer and the switch of the web cache, and tries them against two small
 # servers: one that is the app's own, and one that a redirect points to. With Swift on macOS;
 # elsewhere in Docker, where nothing else is needed.
+# The upload that a server refuses half way is tried on macOS only: a fault of Swift's Linux
+# networking can stop the program there.
 set -euo pipefail
 cd "$(dirname "$0")/../modules/genos-transfer"
 

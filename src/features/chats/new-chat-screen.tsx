@@ -13,7 +13,7 @@ import {
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { retryData, useDataState } from "@/features/data/data";
@@ -209,7 +209,6 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 style={{ backgroundColor: colors.background }}
-                contentContainerStyle={{ flexGrow: 1 }}
                 ListHeaderComponent={
                     searching || !people ? undefined : group ? (
                         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
@@ -304,19 +303,21 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                     );
                 }}
                 ListEmptyComponent={
-                    people === undefined ? (
-                        <ListSkeleton />
-                    ) : people === null ? (
-                        <Message
-                            icon="exclamationmark.circle"
-                            title={words.loadFailed.title}
-                            body={words.loadFailed.body}
-                        >
-                            <Button title={t.error.retry} onPress={retry} />
-                        </Message>
-                    ) : (
-                        <Message title={searching ? words.noPeople : words.alone} />
-                    )
+                    <EmptyPlace>
+                        {people === undefined ? (
+                            <ListSkeleton />
+                        ) : people === null ? (
+                            <Message
+                                icon="exclamationmark.circle"
+                                title={words.loadFailed.title}
+                                body={words.loadFailed.body}
+                            >
+                                <Button title={t.error.retry} onPress={retry} />
+                            </Message>
+                        ) : (
+                            <Message title={searching ? words.noPeople : words.alone} />
+                        )}
+                    </EmptyPlace>
                 }
             />
         </>
