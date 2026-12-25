@@ -195,6 +195,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         variant="done"
+                        tintColor={colors.accent}
                         disabled={!name.trim() || !loaded || busy !== null}
                         onPress={create}
                     >
