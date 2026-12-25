@@ -22,6 +22,7 @@ import type { Ask, AskOpening } from "@shared/ask";
 import { AskField } from "./ask-field";
 import { FirstQuestion } from "./first-question";
 import { Card } from "./card";
+import { leave } from "./leave";
 import { spokenEnd, Turn } from "./turn";
 import { useAsk } from "./use-ask";
 import { useFollow } from "./use-follow";
@@ -78,7 +79,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                     <Stack.Toolbar.Button
                         icon="square.and.pencil"
                         accessibilityLabel={t.startNew}
-                        onPress={() => ask?.startNew()}
+                        onPress={() => leave(state, messages, () => ask?.startNew())}
                     />
                 ) : null}
             </Stack.Toolbar>
@@ -104,6 +105,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                         running={running}
                         offline={offline}
                         first={!last}
+                        opening={opening?.status === "loading"}
                     />
                 }
             >
@@ -172,7 +174,13 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     );
 }
 
-/** An earlier conversation that is on its way, or that did not come. */
+const ICONS = {
+    failed: "exclamationmark.circle",
+    gone: "questionmark.circle",
+    unanswered: "clock",
+} as const;
+
+/** An earlier conversation that is on its way, or that has nothing to show. */
 function Opening({ opening, ask }: { opening: AskOpening; ask: Ask | null }) {
     const messages = useMessages();
     const t = messages.ask.opening;
@@ -193,13 +201,13 @@ function Opening({ opening, ask }: { opening: AskOpening; ask: Ask | null }) {
     }
     return (
         <EmptyPlace>
-            <Message
-                icon={status === "gone" ? "questionmark.circle" : "exclamationmark.circle"}
-                {...t[status]}
-            >
-                {status === "failed" ? (
-                    <Button title={messages.error.retry} onPress={() => ask?.open(id)} />
-                ) : null}
+            <Message icon={ICONS[status]} {...t[status]}>
+                {status === "gone" ? null : (
+                    <Button
+                        title={status === "failed" ? messages.error.retry : t.look}
+                        onPress={() => void ask?.open(id)}
+                    />
+                )}
             </Message>
         </EmptyPlace>
     );

@@ -779,6 +779,15 @@ export const ja: Messages = {
                 title: "この会話は表示できません",
                 body: "削除されたか、対象の内容を開けなくなりました。",
             },
+            unanswered: {
+                title: "まだ回答がありません",
+                body: "Genosがまだ回答を作成中の可能性があります。",
+            },
+            look: "もう一度確認",
+        },
+        leave: {
+            title: "Genosが回答中です。移動すると、回答はここで止まります。",
+            stop: "回答を停止",
         },
         broken: {
             title: "Genosへの質問を開けませんでした",

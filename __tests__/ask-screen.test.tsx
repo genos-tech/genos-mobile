@@ -185,15 +185,50 @@ test("offline: it can be typed and not sent", async () => {
     expect(screen.getByText("Offline. Your question stays here")).toBeOnTheScreen();
 });
 
-test("a change waits: it is allowed on the web, and a no is said here", async () => {
-    const opened = jest.spyOn(Linking, "openURL").mockResolvedValue();
+test("a change waits: all of it is shown, and one tap allows it", async () => {
     const { server, send, say } = await open();
     await send("Make a task");
     await say({
         type: "tool_call_pending_approval",
         step: 2,
         tool_name: "create_task",
-        arguments: { title: "Ticket screen" },
+        arguments: {
+            title: "Ticket screen",
+            project_id: "Kiosk launch",
+            due_date: "2099-01-02",
+            priority: "High",
+            content_text: "In **Danish**",
+        },
+        undoable: false,
+        approval_token: "yes",
+        run_id: "run",
+    });
+    expect(said).toHaveBeenLastCalledWith("Create this task?", { queue: true });
+    expect(screen.getByText("Ticket screen")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Project: Kiosk launch")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Due date: Friday.*2099$/)).toBeOnTheScreen();
+    expect(screen.getByText(/Danish/)).toBeOnTheScreen();
+    expect(screen.getByText(/This can’t be undone\.$/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Open on the web" })).toBeNull();
+    expect(button("Don’t create")).toBeEnabled();
+    await fireEvent.press(button("Create task"));
+    await act(server.settle);
+    expect(server.last()).toMatchObject({
+        path: "/api/v2/agent/decide/",
+        body: { decision: "approve", run_id: "run", approval_token: "yes" },
+    });
+    expect(screen.queryByText("Create this task?")).toBeNull();
+});
+
+test("a change waits: what the phone cannot show is allowed on the web", async () => {
+    const opened = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    const { server, send, say } = await open();
+    await send("Make a task");
+    await say({
+        type: "tool_call_pending_approval",
+        step: 2,
+        tool_name: "update_tasks_bulk",
+        arguments: { updates: [] },
         approval_token: "yes",
         run_id: "run",
     });
@@ -296,7 +331,9 @@ test("an earlier conversation comes back, or says why not", async () => {
         .fn()
         .mockRejectedValueOnce(new ApiError("server"))
         .mockResolvedValueOnce({ turns: [{ query: "Old", answer: "Yes.", status: "done" }] })
-        .mockRejectedValueOnce(new ApiError("not-found"));
+        .mockRejectedValueOnce(new ApiError("not-found", 404, true))
+        .mockResolvedValueOnce({ turns: [] })
+        .mockReturnValueOnce(new Promise(() => {}));
     const { ask, send } = await open({ get });
     await fireEvent.press(button("Earlier questions"));
     expect(mockRouter.push).toHaveBeenCalledWith("/earlier-questions");
@@ -313,6 +350,15 @@ test("an earlier conversation comes back, or says why not", async () => {
     await act(() => ask.open("s2"));
     expect(screen.getByText("This conversation isn’t available")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+
+    // The web still waits for its answer.
+    await act(() => ask.open("s3"));
+    expect(screen.getByText("No answer yet")).toBeOnTheScreen();
+    await fireEvent.changeText(field(), "Else");
+    expect(button("Send question")).toBeEnabled();
+    await fireEvent.press(button("Look again"));
+    // Until it is there, a question would not know where to go.
+    expect(button("Send question")).toBeDisabled();
 });
 
 test.each([

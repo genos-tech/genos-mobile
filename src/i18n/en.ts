@@ -744,6 +744,16 @@ export const en = {
                 title: "This conversation isn’t available",
                 body: "It was removed, or you can no longer open what it was about.",
             },
+            unanswered: {
+                title: "No answer yet",
+                body: "Genos may still be working on it.",
+            },
+            look: "Look again",
+        },
+        /** Before going to another conversation while an answer arrives. */
+        leave: {
+            title: "Genos is still answering. If you leave, the answer stops here.",
+            stop: "Stop the answer",
         },
         broken: {
             title: "Couldn’t open Ask Genos",

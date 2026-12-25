@@ -9,12 +9,14 @@ import { Heading } from "@/components/heading";
 import { Bone } from "@/components/loading/bone";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
+import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { colors, spacing } from "@/theme";
 import type { Ask, AskSession } from "@shared/ask";
 import { format } from "@shared/format";
 
+import { leave } from "./leave";
 import { useAsk } from "./use-ask";
 
 /** Typing pauses this long before the server is asked. */
@@ -76,10 +78,21 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
         if (loaded) onReady?.();
     }, [loaded, onReady]);
 
-    const open = (id: string) => {
-        // The one on the screen is only shown again: loading it would stop its answer.
-        if (id !== state.sessionId) void ask?.open(id);
+    /** A second tap while the sheet goes away would close the screen behind it too. */
+    const closing = useRef(false);
+    const close = () => {
+        if (closing.current) return;
+        closing.current = true;
         router.back();
+    };
+    const open = (id: string) => {
+        if (closing.current) return;
+        // The one on the screen is only shown again: loading it would stop its answer.
+        if (id === state.sessionId) return close();
+        leave(state, messages, () => {
+            void ask?.open(id);
+            close();
+        });
     };
     const groups = GROUPS.map((group) => ({
         group,
@@ -98,11 +111,7 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
                 onCancelButtonPress={() => setQuery("")}
             />
             <Stack.Toolbar placement="left">
-                <Stack.Toolbar.Button
-                    icon="xmark"
-                    accessibilityLabel={t.close}
-                    onPress={() => router.back()}
-                />
+                <Stack.Toolbar.Button icon="xmark" accessibilityLabel={t.close} onPress={close} />
             </Stack.Toolbar>
             <SectionList
                 sections={groups}
@@ -137,7 +146,10 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
                                 title={t.failed.title}
                                 body={t.failed.body}
                             >
-                                <Button title={messages.error.retry} onPress={retry} />
+                                <Button
+                                    title={messages.error.retry}
+                                    onPress={broken ? retryData : retry}
+                                />
                             </Message>
                         ) : !sessions ? (
                             <Loading label={messages.loading} />
