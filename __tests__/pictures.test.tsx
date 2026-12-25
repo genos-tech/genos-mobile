@@ -3,9 +3,12 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
 import { Avatar } from "@/components/avatar";
+import { MessageRow } from "@/features/chat/message-row";
+import type { Times } from "@/i18n/time";
 import { messageFiles } from "@/platform/file-folder";
 import type { Api } from "@shared/api";
 import { createFiles, type Downloader } from "@shared/files";
+import type { Message } from "@shared/messages";
 import { createPictures, type PicturesStore } from "@shared/pictures";
 
 const mockData: { pictures?: unknown; files?: unknown; chats?: unknown } = {};
@@ -171,6 +174,35 @@ test("a picture that was taken away is not brought back by an old message", asyn
     await settle();
     expect(asked).toEqual([]);
     expect(picture()).toBeNull();
+});
+
+test("a message shows the picture of who wrote it", async () => {
+    const asked = files();
+    await listOf();
+    const message = {
+        id: "m1",
+        channelId: "c1",
+        seq: 1,
+        sender: { userId: "ben", userName: "Ben", avatarImgPath: "user_profiles/ben/1.png" },
+        body: [],
+        bodyText: "Hello",
+        tsSent: "2026-03-04T10:00:00Z",
+        tsUpdated: "2026-03-04T10:00:00Z",
+        deletedAt: null,
+    };
+    await render(
+        <MessageRow
+            item={message as unknown as Message}
+            me={{ userId: "me", name: "Mika" }}
+            times={{ clock: () => "10:00" } as unknown as Times}
+            day={null}
+            isNew={false}
+            offline={false}
+        />
+    );
+    await settle();
+    expect(asked.map((one) => one.url)).toEqual([`${BASE}/media/user_profiles/ben/1.png`]);
+    expect(picture()).toBeTruthy();
 });
 
 test("an address elsewhere is not fetched, and a picture that is gone leaves the letter", async () => {

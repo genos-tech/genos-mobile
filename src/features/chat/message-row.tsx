@@ -174,7 +174,7 @@ function Content(props: RowProps) {
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine } = senderOf(item, me);
+    const { name, mine, userId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -305,7 +305,7 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            <Avatar name={sender} size={AVATAR} />
+            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{

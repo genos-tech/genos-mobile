@@ -40,6 +40,8 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         const path = testPicture(name);
         return path ? [[name, path]] : [];
     });
+    // Who does the test tasks.
+    people.push(["daniel", "user_profiles/test-person-a.png"]);
     await store.setMark("pictures:people", JSON.stringify(people));
 }
 const DAY = 24 * 60 * MINUTE;
@@ -559,8 +561,12 @@ export async function fillWithTestChats(
                           avatarImgPath: testPicture(chat.name),
                       }
                     : null,
-            // The first group has a picture of its own.
-            ...(index === 2 && { profileImageUrl: "channel_profiles/test-group.png" }),
+            // A group and the project have pictures of their own.
+            ...(index === 3 && { profileImageUrl: "channel_profiles/test-group.png" }),
+            ...(chat.kind === ChatKind.project && {
+                projectId: 1,
+                profileImageUrl: "project_profiles/test-project.png",
+            }),
             unreadCount: chat.unread ?? 0,
             mentionedAt: chat.mention ? 1 : null,
             memberCount: chat.kind === direct ? null : 8,
