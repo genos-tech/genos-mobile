@@ -285,6 +285,25 @@ check message-menu-light light message-menu "${chat[@]}" -genosTestPress message
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
     "${japanese[@]}"
+# One that is flagged, with a reminder.
+check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
+check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
+largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
+# The messages that were flagged for later.
+flagged=(-genosTestSession 1 -genosTestPath /flagged)
+check flagged-light light flagged "${flagged[@]}"
+check flagged-dark dark flagged "${flagged[@]}"
+check flagged-japanese light flagged "${flagged[@]}" "${japanese[@]}"
+largest flagged-large-text light flagged "${flagged[@]}"
+check flagged-offline-light light flagged "${flagged[@]}" -genosTestOffline 1
+check flagged-empty-light light flagged "${flagged[@]}" -genosTestFlags empty
+# When to be reminded of a message: none is set, and one is.
+remind=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-0")
+remind_set=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-2")
+check remind-light light remind "${remind[@]}"
+check remind-dark dark remind "${remind_set[@]}"
+check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
+largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
@@ -314,6 +333,9 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+check capture-message-light light capture "${capture[@]}" -genosTestCapture message
+check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
+    "${japanese[@]}"
 check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 # What waits for the person, and an inbox with nothing in it.
 inbox=(-genosTestSession 1 -genosTestPath /inbox)

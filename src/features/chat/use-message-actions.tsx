@@ -1,15 +1,23 @@
 import * as Clipboard from "expo-clipboard";
+import { router } from "expo-router";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Alert } from "react-native";
 
 import { type Data, useDataState } from "@/features/data/data";
+import { useFlags, useTell } from "@/features/flags/use-flags";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
+import { haptics } from "@/platform/haptics";
+import { useToday } from "@/platform/use-today";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { chatName } from "@shared/chat-row";
+import { ChatKind } from "@shared/chats";
 import { compose, editable } from "@shared/compose";
 import type { Person } from "@shared/mentions";
+import { format } from "@shared/format";
+import { messageAddress } from "@shared/links";
 import type { Message, Unsent } from "@shared/messages";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
@@ -20,6 +28,21 @@ export interface Editing {
     message: Message;
     text: string;
     people: Person[];
+}
+
+/** Which words say where a message is. */
+function placeOf({ taskId, isThreadReply, channelKind }: Message, kind: number | undefined) {
+    if (taskId != null) return isThreadReply ? "taskComment" : "task";
+    switch (Number(channelKind ?? kind)) {
+        case ChatKind.direct:
+            return isThreadReply ? "directThread" : "direct";
+        case ChatKind.people:
+            return isThreadReply ? "peopleThread" : "people";
+        case ChatKind.project:
+            return "project";
+        default:
+            return isThreadReply ? "groupThread" : "group";
+    }
 }
 
 /**
@@ -43,14 +66,9 @@ export function useMessageActions(
     const [open, setOpen] = useState<Message | null>(null);
     const [editing, setEditing] = useState<Editing | null>(null);
 
-    const tell = useCallback(
-        (outcome: Outcome) => {
-            if (outcome === "done") return;
-            const words = outcome === "offline" ? t.chat.offlineAction : t.chat.refused;
-            Alert.alert(words.title, words.body);
-        },
-        [t]
-    );
+    const tell = useTell();
+    const flags = useFlags();
+    const now = useToday();
     const react = useCallback(
         (message: Message, emoji: string) =>
             void data?.actions.react(message, emoji).then(tell, () => tell("refused")),
@@ -103,12 +121,92 @@ export function useMessageActions(
             ],
             t.chat.cancel
         );
-    const copy = (message: Message) =>
-        void Clipboard.setStringAsync(
-            message.taskId != null && typeof message.bodyText === "string"
-                ? message.bodyText
-                : plainText(readBody(bodyOf(message), t.chats.row.refs), t.chats.row.media)
-        );
+    const textOf = (message: Message): string =>
+        message.taskId != null && typeof message.bodyText === "string"
+            ? message.bodyText
+            : plainText(readBody(bodyOf(message), t.chats.row.refs), t.chats.row.media);
+
+    const change = (outcome: Promise<Outcome> | undefined) => {
+        haptics.selection();
+        void outcome?.then(tell, () => tell("refused"));
+    };
+    /** Quick capture opens with the words of the message, and a link back to it. */
+    const capture = (kind: "todo" | "task", message: Message) => {
+        if (!data) return;
+        const chat = data.chats.get().chats.find(({ id }) => id === message.channelId) ?? null;
+        const sender = (message.sender as { userName?: string } | null)?.userName;
+        const text =
+            textOf(message).trim() ||
+            format(t.chat.messageFrom, { name: sender || t.chat.someone });
+        // Also when quick capture does not know it yet: a task must not go to another project.
+        const project =
+            typeof chat?.projectId === "number"
+                ? { id: chat.projectId, name: chatName(chat, data.userId, t.chats.row) }
+                : null;
+        const source = {
+            href: messageAddress(message, chat),
+            from: t.chat.source[placeOf(message, chat?.kind)],
+        };
+        const taken = data.capture.take({ kind, text, project, source });
+        // The text is in the sheet all the same.
+        taken.catch(() => {});
+        router.push("/capture");
+    };
+    /** What only this person sees: flags, reminders, and what they make of a message. */
+    const later = (message: Message): MenuItem[] => {
+        const { id } = message;
+        const flag = flags?.flags.get(id);
+        const flagged = !!flag && !flag.completedAt;
+        const at = flags?.reminders.get(id);
+        return [
+            ...(flagged
+                ? [
+                      {
+                          title: t.chat.flagDone,
+                          icon: "checkmark.circle" as const,
+                          apart: true,
+                          run: () => change(data?.flags.complete(id)),
+                      },
+                      {
+                          title: t.chat.unflag,
+                          icon: "flag.slash" as const,
+                          run: () => change(data?.flags.unflag(id)),
+                      },
+                  ]
+                : [
+                      {
+                          title: t.chat.flag,
+                          icon: "flag" as const,
+                          apart: true,
+                          run: () => change(data?.flags.flag(id)),
+                      },
+                  ]),
+            {
+                title:
+                    at === undefined
+                        ? t.chat.remind
+                        : format(t.chat.reminderSet, { time: times.ahead(at, now) }),
+                icon: at === undefined ? "bell" : "bell.fill",
+                run: () => router.push(`/remind?messageId=${id}`),
+            },
+            {
+                title: t.chat.addToTodo,
+                icon: "checklist",
+                apart: true,
+                run: () => capture("todo", message),
+            },
+            // It is a task already.
+            ...(message.taskId != null
+                ? []
+                : [
+                      {
+                          title: t.chat.createTask,
+                          icon: "list.bullet.rectangle" as const,
+                          run: () => capture("task", message),
+                      },
+                  ]),
+        ];
+    };
 
     const itemsOf = (message: Message): MenuItem[] => {
         const task = message.taskId != null;
@@ -122,10 +220,15 @@ export function useMessageActions(
                       },
                   ]
                 : []),
-            { title: t.chat.copy, icon: "doc.on.doc", run: () => copy(message) },
+            {
+                title: t.chat.copy,
+                icon: "doc.on.doc",
+                run: () => void Clipboard.setStringAsync(textOf(message)),
+            },
             ...(isMine(message, me.userId) && !task
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
+            ...later(message),
             ...(canDelete(message, me.userId) && !task
                 ? [
                       {

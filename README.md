@@ -122,6 +122,10 @@ screen has no Update button.
   is told before anything is sent.
 - What a picker left when the app was closed in the middle is deleted at sign-out and at the next
   start.
+- Flags and reminders of messages are the person's own ([`shared/flags.ts`](shared/flags.ts)). A
+  flag shows at once and is taken back when the server refuses it; a reminder shows once the server
+  has it. Offline neither changes. The server tells only which messages are flagged, so one that is
+  not on the device is fetched alone and kept apart from its chat, which must have no gaps.
 - Chats, typed text and unsent messages are in an SQLite database encrypted with SQLCipher. Its
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
@@ -162,6 +166,7 @@ genos-frontend). A new kind of page has to be let in there first.
 | `expo-glass-effect`                                                                                                                    | The system's glass behind the message field                 |
 | `expo-clipboard`                                                                                                                       | Copying a message                                           |
 | `expo-localization`                                                                                                                    | The device's language and right-to-left                     |
+| `@react-native-community/datetimepicker`                                                                                               | Apple's own date and time picker, for a reminder            |
 | `expo-splash-screen`                                                                                                                   | No blank frame at start                                     |
 
 No crash reporting service and no analytics: adding one is a decision still to be made.

@@ -18,6 +18,7 @@ import { connectSocket } from "@/platform/socket";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
+import { createFlags, type Flags } from "@shared/flags";
 import { createInbox, type Inbox } from "@shared/inbox";
 import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
@@ -52,6 +53,8 @@ export interface Data {
     capture: Capture;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
+    /** Messages flagged for later, and reminders of them. */
+    flags: Flags;
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
@@ -180,6 +183,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const {
                 fillWithTestCapture,
                 fillWithTestChats,
+                fillWithTestFlags,
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
@@ -187,6 +191,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
@@ -195,6 +200,15 @@ async function start(account: OpenAccount): Promise<Running> {
         await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
+        const flags = createFlags({
+            store,
+            api: null,
+            send: async () => null,
+            connected: () => false,
+            chats,
+            onError,
+        });
+        await flags.open();
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
@@ -235,6 +249,7 @@ async function start(account: OpenAccount): Promise<Running> {
             starter,
             capture,
             inbox,
+            flags,
             tasks,
             notes,
             sync: null,
@@ -253,6 +268,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => presence.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
+                    () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
                     ...stopFiles,
@@ -268,7 +284,8 @@ async function start(account: OpenAccount): Promise<Running> {
             files.onConnected();
             void sync.onConnected().catch(onError);
             void capture.onConnected();
-            void inbox.onConnected();
+            // After the inbox: a phone sends only a few requests to one server at once.
+            void inbox.onConnected().finally(() => flags.onConnected());
             void tasks.onConnected();
             void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
@@ -281,6 +298,7 @@ async function start(account: OpenAccount): Promise<Running> {
         onOffline: () => {
             chats.onOffline();
             inbox.onOffline();
+            flags.onOffline();
             tasks.onOffline();
             notes.onOffline();
         },
@@ -289,6 +307,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
             inbox.onEvent(name, payload);
+            flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
             presence.onEvent(name, payload);
         },
@@ -326,9 +345,19 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
 
+    const flags = createFlags({
+        store,
+        api,
+        send: (name, payload) => live.request(name, payload),
+        connected: () => live.connected,
+        chats,
+        onError,
+    });
+
     await reads.open();
     await chats.open();
     await inbox.open();
+    await flags.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
@@ -347,6 +376,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
+            () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
             () => subscription.remove(),
@@ -383,6 +413,7 @@ async function start(account: OpenAccount): Promise<Running> {
         starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,
+        flags,
         tasks,
         notes,
         sync,

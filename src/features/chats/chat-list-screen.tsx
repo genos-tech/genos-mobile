@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { FlaggedLink } from "@/features/flags/flagged-link";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
 import { useSearch } from "@/features/search/use-search";
@@ -111,6 +112,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                                     />
                                 </View>
                             )}
+                            {filter === "all" ? <FlaggedLink /> : null}
                         </View>
                     ) : undefined
                 }

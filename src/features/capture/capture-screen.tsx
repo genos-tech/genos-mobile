@@ -85,6 +85,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
         void capture.refreshProjects();
         return () => {
             open.current = false;
+            capture.end();
         };
     }, [capture]);
 
@@ -191,6 +192,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                 ]}
             />
             <View style={{ gap: 10, paddingTop: 10, paddingBottom: insets.bottom + spacing.xs }}>
+                {draft.source ? <Line icon="link" text={t.source} /> : null}
                 <Slot capture={capture} state={state} problem={problem} />
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>

@@ -6,6 +6,7 @@ import {
     Keyboard,
     type LayoutChangeEvent,
     Pressable,
+    useWindowDimensions,
     View,
 } from "react-native";
 
@@ -18,6 +19,7 @@ import {
     useOutgoing,
     useSending,
 } from "@/features/files/use-files";
+import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -34,6 +36,7 @@ import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
 const AVATAR = 36;
+const MARK = 13;
 
 export type Item = Message | Unsent;
 export const isUnsent = (item: Item): item is Unsent => "correlationId" in item;
@@ -215,6 +218,8 @@ function Content(props: RowProps) {
         if (unsent && (failed || sending)) on?.notSent(unsent, text);
     };
 
+    const flag = useFlagMark(bare ? null : (message?.id ?? null), times);
+
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
     /** Files that are not on the server yet: until then it can be taken back. */
@@ -231,6 +236,8 @@ function Content(props: RowProps) {
             .join(", "),
         replies ? format(t.chat.thread.replies, { count: replies }) : null,
         failedReply ? t.chat.thread.notSent : null,
+        flag ? t.chat.flagged : null,
+        flag?.remind ? format(t.chat.reminderSet, { time: flag.remind }) : null,
     ];
     // The whole message is one stop for VoiceOver; what can be opened in it is an action.
     const actions = [
@@ -320,6 +327,7 @@ function Content(props: RowProps) {
                     >
                         {edited ? `${time}, ${t.chat.edited}` : time}
                     </ThemedText>
+                    {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
                 </View>
                 {task ? (
                     <TaskCard {...task} onLongPress={openMenu} />
@@ -395,6 +403,46 @@ function Sending({ files }: { files: Attachment[] }) {
             color={colors.textSecondary}
             text={percent === null ? t.file.waiting : format(t.file.sending, { percent })}
         />
+    );
+}
+
+/** Beside the name: the person flagged this message, and when they are reminded of it. */
+function FlagMark({ remind, large }: { remind: string | null; large: boolean }) {
+    const size = MARK * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <View
+            style={{
+                // With large text it is wider than the screen: its words go on in a second line.
+                flexShrink: large ? 1 : 0,
+                maxWidth: "100%",
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "center",
+                gap: spacing.xs,
+            }}
+        >
+            <SymbolView
+                testID="mark-flagged"
+                name="flag.fill"
+                tintColor={colors.warn}
+                size={size}
+            />
+            {remind ? (
+                <>
+                    <SymbolView name="bell.fill" tintColor={colors.warn} size={size} />
+                    <ThemedText
+                        variant="footnote"
+                        style={{
+                            flexShrink: 1,
+                            color: colors.warn,
+                            fontVariant: ["tabular-nums"],
+                        }}
+                    >
+                        {remind}
+                    </ThemedText>
+                </>
+            ) : null}
+        </View>
     );
 }
 

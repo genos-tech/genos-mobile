@@ -98,7 +98,7 @@ export function CaptureChips({
             title: times.coming(noonOf(day), now),
             run: () => onChange({ [key]: day }),
         }));
-    const moment = (at: number) => `${times.coming(at, now)} ${times.clock(at)}`;
+    const moment = (at: number) => times.ahead(at, now);
 
     const chooseReminder = () => {
         const offered = reminderTimes();

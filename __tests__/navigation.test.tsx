@@ -62,6 +62,18 @@ test("a thread begins below the bar, as its chat does", async () => {
     expect(clearBars()).toMatchObject({ Thread: false });
 });
 
+test("the flagged messages open over the chats, also with where to look in a chat", async () => {
+    await renderRouter(app, { initialUrl: "/" });
+    await act(async () => router.push("/flagged"));
+    expect(screen).toHaveSegments(["(tabs)", "(chats)", "flagged"]);
+    expect(await screen.findByText("No flagged messages")).toBeOnTheScreen();
+    await act(async () => router.push("/chat/abc-1?messageId=m-1"));
+    expect(screen).toHavePathname("/chat/abc-1");
+    expect(await screen.findByLabelText("Message")).toBeOnTheScreen();
+    await act(async () => router.push("/remind?messageId=m-1"));
+    expect(screen).toHavePathname("/remind");
+});
+
 test("an unknown link from outside opens the home screen", async () => {
     await renderRouter(app, { initialUrl: "/nothing/here" });
     expect(screen).toHavePathname("/");

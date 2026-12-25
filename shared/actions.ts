@@ -3,6 +3,7 @@
  * safe, and takes it back when the server does not agree. None of this waits for a connection: a
  * change to what others already see would come as a surprise much later.
  */
+import { createTurns } from "./in-turn";
 import { isMessage, type Message } from "./messages";
 import { type Reaction, type ReactionChange, reactionsOf } from "./reactions";
 
@@ -31,7 +32,7 @@ export const canDelete = (message: Message, userId: string): boolean =>
 export const isMine = (message: Message, userId: string): boolean =>
     (message.sender as { userId?: string } | null)?.userId === userId;
 
-const outcomeOf = (ack: unknown): Outcome =>
+export const outcomeOf = (ack: unknown): Outcome =>
     !ack ? "offline" : (ack as { ok?: boolean }).ok ? "done" : "refused";
 
 /** Which chat a message is in, as every event wants it. */
@@ -42,18 +43,7 @@ const place = (message: Message) => ({
 });
 
 export function createActions({ store, send, me, refresh, now = Date.now }: ActionsOptions) {
-    /** One at a time for each message, so two quick taps end as the person saw them. */
-    const running = new Map<string, Promise<unknown>>();
-    function inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
-        const result = (running.get(id) ?? Promise.resolve()).then(work, work);
-        const last = result
-            .catch(() => {})
-            .then(() => {
-                if (running.get(id) === last) running.delete(id);
-            });
-        running.set(id, last);
-        return result;
-    }
+    const inTurn = createTurns();
 
     /** Sends one change and says how it went. */
     async function ask(message: Message, name: string, payload: object) {
