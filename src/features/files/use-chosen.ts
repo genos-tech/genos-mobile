@@ -3,6 +3,7 @@ import { Alert, Linking } from "react-native";
 
 import type { MenuItem } from "@/components/menu";
 import type { Data } from "@/features/data/data";
+import { pickGif } from "@/features/gif/pick";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
 import {
@@ -14,6 +15,7 @@ import {
     takePhoto,
 } from "@/platform/pick";
 import { format } from "@shared/format";
+import { type Gif, gifAddress } from "@shared/gif";
 import type { Attachment } from "@shared/messages";
 import { MOST_FILES, type Picked } from "@shared/outgoing";
 
@@ -25,6 +27,10 @@ export interface ChosenFiles {
     choices: MenuItem[];
     /** Says why nothing can be added. Null while there is room. */
     full: (() => void) | null;
+    /** Opens the GIF search and adds the one chosen there. */
+    addGif: () => Promise<void>;
+    /** Adds a GIF. */
+    link: (gif: Gif) => Promise<void>;
     remove: (id: string) => void;
 }
 
@@ -80,6 +86,16 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
                 Alert.alert(t.file.add.notAdded.title, t.file.add.notAdded.body);
             });
 
+    const link = async ({ title, url, preview, width, height }: Gif) => {
+        const gif = { name: title || "GIF", url: gifAddress({ url, width, height }), preview };
+        if (await outgoing.link(key, { ...gif, width, height })) return;
+        Alert.alert(format(t.file.add.tooMany, { count: MOST_FILES }));
+    };
+    const addGif = async () => {
+        const gif = await pickGif();
+        if (gif) await link(gif);
+    };
+
     const room = MOST_FILES - files.length - arriving;
     return {
         files,
@@ -94,7 +110,10 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
             },
             { title: t.file.add.camera, icon: "camera", run: from(takePhoto) },
             { title: t.file.add.files, icon: "folder", run: from(pickFiles) },
+            { title: t.gif.title, icon: "play.rectangle", run: () => void addGif() },
         ],
+        addGif,
+        link,
         remove: (id) => void outgoing.remove(key, id),
     };
 }

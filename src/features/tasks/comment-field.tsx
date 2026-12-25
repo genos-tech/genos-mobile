@@ -55,8 +55,8 @@ export function CommentField({ page, onSent }: { page: TaskPage; onSent: () => v
             placeholder={t.comment}
             short={t.commentShort}
             onDraft={(text) => void chats.saveDraft(key, text)}
-            onSend={async (text, named) => {
-                const written = compose(text, named);
+            onSend={async (text, named, emoji) => {
+                const written = compose(text, named, emoji);
                 if (!written) return;
                 await tasks.comment(id, written.body);
                 // Also when this screen was left meanwhile. What was typed since stays.

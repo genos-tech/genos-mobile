@@ -108,6 +108,28 @@ function Root() {
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
+                            name="emoji"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.emoji.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="reactions"
+                            options={{ ...sheet, title: t.reactions.title, headerShown: false }}
+                        />
+                        <Stack.Screen
+                            name="gif"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.gif.title,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />
