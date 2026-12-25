@@ -350,7 +350,10 @@ export function Composer({
                                 </Press>
                             </View>
                         ) : null}
-                        <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+                        <View
+                            // Large words need the whole width: the buttons go below them.
+                            style={large ? null : { flexDirection: "row", alignItems: "flex-end" }}
+                        >
                             <TextInput
                                 ref={field}
                                 value={text}
@@ -373,7 +376,7 @@ export function Composer({
                                 style={[
                                     type.body.style,
                                     {
-                                        flex: 1,
+                                        flex: large ? undefined : 1,
                                         minHeight: MIN_TOUCH,
                                         maxHeight: height * 0.3,
                                         paddingTop: onCancel ? 0 : 11,
@@ -383,25 +386,27 @@ export function Composer({
                                     },
                                 ]}
                             />
-                            <Press
-                                accessibilityRole="button"
-                                accessibilityLabel={emojiName}
-                                onPress={() => void addEmoji()}
-                                style={touch}
-                            >
-                                <SymbolView
-                                    name="face.smiling"
-                                    tintColor={colors.textSecondary}
-                                    size={22}
+                            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                                <Press
+                                    accessibilityRole="button"
+                                    accessibilityLabel={emojiName}
+                                    onPress={() => void addEmoji()}
+                                    style={touch}
+                                >
+                                    <SymbolView
+                                        name="face.smiling"
+                                        tintColor={colors.textSecondary}
+                                        size={22}
+                                    />
+                                </Press>
+                                <SendButton
+                                    label={onCancel ? t.chat.save : t.chat.send}
+                                    icon={onCancel ? "checkmark" : "arrow.up"}
+                                    ready={canSend}
+                                    busy={busy}
+                                    onPress={send}
                                 />
-                            </Press>
-                            <SendButton
-                                label={onCancel ? t.chat.save : t.chat.send}
-                                icon={onCancel ? "checkmark" : "arrow.up"}
-                                ready={canSend}
-                                busy={busy}
-                                onPress={send}
-                            />
+                            </View>
                         </View>
                     </Surface>
                 </View>
