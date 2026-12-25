@@ -25,7 +25,7 @@ shot() { # name, wait for screen, args
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
 echo "TIME ready $SECONDS"
-if true; then
+if false; then
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
@@ -44,7 +44,7 @@ xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path 
 rm -rf "$out/taps.xcresult"
 echo "TIME tapped $SECONDS"
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(search-chat-light|reminder-menu-(light|dark)|remind-dark|chat-peek-light)$' \
+ONLY='^(sign-in-light|sign-in-keyboard-light|sign-in-error|sign-in-large-text|two-step-light|choose-team-(light|dark)|update-(light|large-text)|welcome-light|ask-light|new-group-light|task-description-light|task-write-light|write-light|file-light|picture-light|project-filter-light|projects-light|chats-empty-light|tasks-empty-light|inbox-empty-light|flagged-empty-light|inbox-keyboard-light|chosen-dark|found-dark|capture-message-light)$' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 echo "TIME done $SECONDS"
 fi

@@ -2,7 +2,7 @@ name: probe
 # A throwaway branch that looks into one question. Never merged.
 on:
     push:
-        branches: [a-nativelook-probe-again]
+        branches: [a-nativelook-probe-rest]
 permissions:
     contents: read
     actions: read
