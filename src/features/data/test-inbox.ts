@@ -121,6 +121,7 @@ export async function fillWithTestInbox(
                 taskId: 207,
                 isComment: true,
                 firstLineContent: t.comment,
+                via: { kind: "oauth", app: "claude" },
             },
         }),
         item(5, {
