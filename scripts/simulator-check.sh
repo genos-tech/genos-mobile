@@ -400,6 +400,10 @@ check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
 check project-japanese light project "${project[@]}" "${japanese[@]}"
 check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+profile=(-genosTestSession 1 -genosTestPath /project/1/profile)
+check project-profile-light light project-profile "${profile[@]}"
+check project-profile-dark dark project-profile "${profile[@]}"
+check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"
