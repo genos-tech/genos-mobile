@@ -83,6 +83,8 @@ export function DayScreen() {
                         value={new Date(dayOf(turned ?? request.day ?? today))}
                         minimumDate={request.ahead ? new Date(dayOf(today)) : undefined}
                         accentColor={colors.accentText as string}
+                        // The system gives it a width of its own, less than the sheet's.
+                        style={{ alignSelf: "center" }}
                         onValueChange={(_event, date) => {
                             const next = dateOf(date.getTime());
                             const wheel = onlyTurned(
