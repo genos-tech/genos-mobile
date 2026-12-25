@@ -269,6 +269,18 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+notes=(-genosTestSession 1 -genosTestPath /notes)
+check notes-light light notes "${notes[@]}"
+check notes-dark dark notes "${notes[@]}"
+check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
+largest notes-large-text light notes "${notes[@]}"
+check notes-offline-light light notes "${notes[@]}" -genosTestOffline 1
+check notes-empty-light light notes "${notes[@]}" -genosTestNotes empty
+check notes-team-light light notes-section -genosTestSession 1 -genosTestPath /notes/team
+folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
+check notes-folder-light light notes-section "${folder[@]}"
+check notes-folder-dark dark notes-section "${folder[@]}"
+largest notes-folder-large-text light notes-section "${folder[@]}"
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"

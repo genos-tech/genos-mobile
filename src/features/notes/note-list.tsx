@@ -1,0 +1,181 @@
+/** The list that the tab, a folder and the search have in common. */
+import { router } from "expo-router";
+import type { SymbolViewProps } from "expo-symbols";
+import { type ReactElement, useState } from "react";
+import { FlatList, RefreshControl, View } from "react-native";
+
+import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
+import { Message } from "@/components/message-view";
+import { Pill } from "@/components/pill";
+import { placeOf, type Place } from "@/components/rows";
+import { openScreen } from "@/features/links/open-address";
+import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
+import { colors, radius, spacing } from "@/theme";
+import { format } from "@shared/format";
+import { keyOf, type NoteRow, type Section, type ShelfNote } from "@shared/notes";
+
+import { NoteLine, PlaceLine } from "./note-lines";
+import type { ShownNotes } from "./use-notes";
+
+export type ListRow =
+    | { key: string; heading: string }
+    | ({
+          key: string;
+          icon: SymbolViewProps["name"];
+          name: string;
+          count: number;
+          section: Section;
+          folder?: number;
+      } & Place)
+    | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place);
+
+export const openSection = (section: Section, folder?: number) =>
+    router.push(`/notes/${section}${folder === undefined ? "" : `?folder=${folder}`}`);
+
+const openNote = ({ id, kind }: NoteRow) => openScreen({ screen: "note", id, kind });
+
+export const noteRows = (
+    notes: (NoteRow | ShelfNote)[],
+    detail: (note: NoteRow) => string
+): ListRow[] =>
+    notes.map((note, index) => ({
+        key: `note:${keyOf(note)}`,
+        note,
+        depth: "depth" in note ? note.depth : 0,
+        detail: detail(note),
+        ...placeOf(index, notes.length),
+    }));
+
+export function NoteList({
+    rows,
+    shown,
+    empty,
+}: {
+    rows: ListRow[];
+    shown: ShownNotes;
+    /** What stands there when the lists came and have nothing for this screen. */
+    empty: ReactElement;
+}) {
+    const t = useMessages();
+    const times = useTimes();
+    const today = useToday();
+    const [pulled, setPulled] = useState(false);
+    const { page, offline, refresh, retry } = shown;
+    const pull = async () => {
+        setPulled(true);
+        await refresh();
+        setPulled(false);
+    };
+    return (
+        <FlatList
+            data={rows}
+            keyExtractor={(item) => item.key}
+            renderItem={({ item }) =>
+                "heading" in item ? (
+                    <Heading text={item.heading} count={0} />
+                ) : "note" in item ? (
+                    <NoteLine
+                        note={item.note}
+                        detail={item.detail}
+                        depth={item.depth}
+                        first={item.first}
+                        last={item.last}
+                        today={today}
+                        times={times}
+                        onOpen={openNote}
+                    />
+                ) : (
+                    <PlaceLine
+                        icon={item.icon}
+                        name={item.name}
+                        count={item.count}
+                        first={item.first}
+                        last={item.last}
+                        onOpen={() => openSection(item.section, item.folder)}
+                    />
+                )
+            }
+            contentInsetAdjustmentBehavior="automatic"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            style={{ backgroundColor: colors.grouped }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+            refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
+            ListHeaderComponent={
+                <>
+                    {offline && page.asOf !== null ? (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                paddingHorizontal: spacing.md,
+                                paddingVertical: spacing.xs,
+                            }}
+                        >
+                            <Pill
+                                grouped
+                                icon="wifi.slash"
+                                text={format(t.notes.offline, {
+                                    time: times.moment(page.asOf, today),
+                                })}
+                            />
+                        </View>
+                    ) : null}
+                    {/* A heading brings its own room. */}
+                    {rows[0] && !("heading" in rows[0]) ? (
+                        <View style={{ height: spacing.sm }} />
+                    ) : null}
+                </>
+            }
+            ListEmptyComponent={
+                page.status === "ready" ? (
+                    empty
+                ) : page.status === "loading" ? (
+                    <Skeleton />
+                ) : (
+                    <Message
+                        icon="exclamationmark.circle"
+                        title={t.notes.failed.title}
+                        body={t.notes.failed.body}
+                    >
+                        <Button title={t.error.retry} onPress={retry} />
+                    </Message>
+                )
+            }
+        />
+    );
+}
+
+/** Rows without words, while there is nothing on the device yet. */
+function Skeleton() {
+    const t = useMessages();
+    const bar = (width: `${number}%`) => (
+        <View
+            style={{ width, height: 12, borderRadius: radius.full, backgroundColor: colors.fill }}
+        />
+    );
+    return (
+        <View
+            accessible
+            accessibilityLabel={t.loading}
+            accessibilityState={{ busy: true }}
+            style={{
+                margin: spacing.md,
+                marginTop: spacing.sm,
+                borderRadius: radius.rows,
+                borderCurve: "continuous",
+                backgroundColor: colors.surface,
+            }}
+        >
+            {[62, 48, 74, 56, 68].map((width) => (
+                <View key={width} style={{ gap: 12, padding: 14, paddingVertical: 16 }}>
+                    {bar(`${width}%`)}
+                    {bar("36%")}
+                </View>
+            ))}
+        </View>
+    );
+}

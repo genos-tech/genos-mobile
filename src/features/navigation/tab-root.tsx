@@ -1,7 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 
-import { MessageView } from "@/components/message-view";
 import { useCapture } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
@@ -59,17 +58,6 @@ export function TabToolbar({
                     {menu}
                 </Stack.Toolbar>
             )}
-        </>
-    );
-}
-
-/** PLACEHOLDER content of a tab's first screen. */
-export function TabRoot() {
-    const t = useMessages();
-    return (
-        <>
-            <TabToolbar />
-            <MessageView title={t.placeholder.title} body={t.placeholder.body} />
         </>
     );
 }

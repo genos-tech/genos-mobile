@@ -455,6 +455,31 @@ export const ja: Messages = {
             body: "削除されたか、開く権限がありません。",
         },
     },
+    notes: {
+        sections: {
+            mine: "マイノート",
+            team: "チームノート",
+            task: "タスクノート",
+            shared: "自分と共有",
+            chat: "チャットノート",
+        },
+        count: "{count, plural, other {#件のノート}}",
+        recent: "最近の項目",
+        search: "タイトルでノートを検索",
+        untitled: "無題",
+        under: "サブノート",
+        offline: "オフラインです。ノートは{time}時点のものです",
+        empty: "ノートはありません",
+        noneFound: "ノートが見つかりません",
+        folderGone: {
+            title: "このフォルダは表示できません",
+            body: "削除されたか、開く権限がありません。",
+        },
+        failed: {
+            title: "ノートを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
     ask: {
         open: "Genosに質問",
     },
