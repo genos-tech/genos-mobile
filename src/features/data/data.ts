@@ -28,6 +28,8 @@ import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
+import { createTaskServer } from "@shared/task-server";
+import { createTasks, type Tasks } from "@shared/tasks";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
@@ -47,6 +49,7 @@ export interface Data {
     capture: Capture;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
+    tasks: Tasks;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -79,6 +82,8 @@ async function stopAll(parts: (() => unknown)[]): Promise<void> {
 }
 
 let running: Promise<Running | null> | null = null;
+/** Resolves when what was paused last has ended. Never rejects. */
+let paused: Promise<void> = Promise.resolve();
 
 /** What the screens see of it. */
 export type DataState =
@@ -103,6 +108,7 @@ const subscribe = (listener: () => void) => {
 export const useDataState = (): DataState => useSyncExternalStore(subscribe, () => shown);
 
 async function start(account: OpenAccount): Promise<Running> {
+    await paused;
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
@@ -150,15 +156,24 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         onError,
     });
+    const tasks = createTasks({
+        store,
+        server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
+        onError,
+    });
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { fillWithTestCapture, fillWithTestChats, fillWithTestInbox } = await import(
-                "./test-chats"
-            );
+            const {
+                fillWithTestCapture,
+                fillWithTestChats,
+                fillWithTestInbox,
+                fillWithTestTasks,
+            } = await import("./test-chats");
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await fillWithTestTasks(store, userId);
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
@@ -168,7 +183,7 @@ async function start(account: OpenAccount): Promise<Running> {
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
-            goTestOffline(chats, inbox);
+            goTestOffline(chats, inbox, tasks);
             hearTestPeople(presence);
             starter = testStarter();
         }
@@ -199,6 +214,7 @@ async function start(account: OpenAccount): Promise<Running> {
             starter,
             capture,
             inbox,
+            tasks,
             sync: null,
             reads: null,
             room,
@@ -214,6 +230,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => presence.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
+                    () => tasks.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -228,6 +245,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onConnected().catch(onError);
             void capture.onConnected();
             void inbox.onConnected();
+            void tasks.onConnected();
             rooms.forEach((room) => void room.onConnected());
         },
         onDropped: () => {
@@ -238,12 +256,14 @@ async function start(account: OpenAccount): Promise<Running> {
         onOffline: () => {
             chats.onOffline();
             inbox.onOffline();
+            tasks.onOffline();
         },
         onEvent: (name, payload) => {
             // The message is stored first: the list counts unread ones from the store.
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
             inbox.onEvent(name, payload);
+            tasks.onEvent(name, payload);
             presence.onEvent(name, payload);
         },
     });
@@ -270,6 +290,11 @@ async function start(account: OpenAccount): Promise<Running> {
         userId,
         newId: () => Crypto.randomUUID(),
         upload: outgoing.upload,
+        // What is on the screen, the newest screen first, then the chat list from the top.
+        first: () => [
+            ...[...rooms].reverse().map((room) => room.channelId),
+            ...chats.get().chats.map((chat) => chat.id),
+        ],
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
@@ -296,6 +321,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
+            () => tasks.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -327,6 +353,7 @@ async function start(account: OpenAccount): Promise<Running> {
         starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,
+        tasks,
         sync,
         reads,
         room,
@@ -365,7 +392,26 @@ export function retryData(): void {
     if (lastAccount) void startData(lastAccount);
 }
 
+/**
+ * Ends the connection and everything that is sent or asked for. What is on the device stays, also
+ * what waits to be sent: `startData` goes on with it.
+ */
+export function pauseData(): Promise<void> {
+    const current = running;
+    if (current) {
+        running = null;
+        show({ status: "starting" });
+        paused = current
+            .then((data) => data?.stop())
+            .catch((error: unknown) =>
+                log.error("data.pause_failed", { name: (error as Error).name })
+            );
+    }
+    return paused;
+}
+
 async function removeData(): Promise<void> {
+    await paused;
     const current = running;
     running = null;
     lastAccount = null;

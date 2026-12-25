@@ -1,0 +1,184 @@
+/** The list that the tasks of this person, of a project and of a search have in common. */
+import type { ReactElement } from "react";
+import { useCallback, useState } from "react";
+import { FlatList, RefreshControl, View } from "react-native";
+
+import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
+import { Message } from "@/components/message-view";
+import { Pill } from "@/components/pill";
+import { placeOf, type Place } from "@/components/rows";
+import { retryData } from "@/features/data/data";
+import { openScreen } from "@/features/links/open-address";
+import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
+import { colors, spacing } from "@/theme";
+import { format } from "@shared/format";
+import type { Project } from "@shared/projects";
+import type { TaskRow } from "@shared/task-server";
+import type { Page, PageKey } from "@shared/tasks";
+
+import { ProjectLine } from "./project-line";
+import { TaskLine } from "./task-line";
+import { type Search, useOffline, useTasks } from "./use-tasks";
+
+export type ListRow =
+    | { key: string; heading: string; count: number }
+    | ({ key: string; project: Project } & Place)
+    | ({ key: string; row: TaskRow; status: string; detail?: string; under?: number } & Place);
+
+const keyOf = (item: ListRow) => item.key;
+
+/** The rows of one card, below a heading if it has one. */
+export function group(
+    key: string,
+    heading: string | null,
+    rows: TaskRow[],
+    more: (row: TaskRow) => { status: string; detail?: string; under?: number }
+): ListRow[] {
+    return [
+        ...(heading && rows.length
+            ? [{ key: `heading:${key}`, heading, count: rows.length }]
+            : []),
+        ...rows.map((row, index) => ({
+            key: `task:${row.id}`,
+            row,
+            ...more(row),
+            ...placeOf(index, rows.length),
+        })),
+    ];
+}
+
+const openTask = (id: string) => openScreen({ screen: "task", id });
+
+export function TaskList({
+    rows,
+    header,
+    empty,
+    footer,
+    onRefresh,
+    onEnd,
+}: {
+    rows: ListRow[];
+    header?: ReactElement | null;
+    /** What stands there when there are no rows: loading, failed or really empty. */
+    empty: ReactElement;
+    /** Below the rows, while a part of them is not there yet. */
+    footer?: ReactElement;
+    onRefresh?: () => Promise<unknown> | void;
+    onEnd?: (() => void) | null;
+}) {
+    const times = useTimes();
+    const today = useToday();
+    const [pulled, setPulled] = useState(false);
+    const pull = async () => {
+        setPulled(true);
+        await onRefresh?.();
+        setPulled(false);
+    };
+    return (
+        <FlatList
+            data={rows}
+            keyExtractor={keyOf}
+            renderItem={({ item }) =>
+                "heading" in item ? (
+                    <Heading text={item.heading} count={item.count} />
+                ) : "project" in item ? (
+                    <ProjectLine project={item.project} first={item.first} last={item.last} />
+                ) : (
+                    <TaskLine
+                        row={item.row}
+                        status={item.status}
+                        detail={item.detail}
+                        under={item.under}
+                        first={item.first}
+                        last={item.last}
+                        today={today}
+                        times={times}
+                        onOpen={openTask}
+                    />
+                )
+            }
+            contentInsetAdjustmentBehavior="automatic"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            style={{ backgroundColor: colors.grouped }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+            refreshControl={
+                onRefresh ? (
+                    <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
+                ) : undefined
+            }
+            onEndReached={onEnd ?? undefined}
+            onEndReachedThreshold={0.6}
+            ListHeaderComponent={
+                <>
+                    {header}
+                    {/* A heading brings its own room. */}
+                    {rows[0] && !("heading" in rows[0]) ? (
+                        <View style={{ height: spacing.sm }} />
+                    ) : null}
+                </>
+            }
+            ListEmptyComponent={empty}
+            ListFooterComponent={rows.length ? footer : undefined}
+        />
+    );
+}
+
+/** One quiet line above a list. */
+export function Line({ text }: { text: string }) {
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.xs,
+            }}
+        >
+            <Pill grouped icon="wifi.slash" text={text} />
+        </View>
+    );
+}
+
+/** Says from when the page is, while there is no connection. */
+export function OfflineLine({ page }: { page: Page<unknown> }) {
+    const t = useMessages();
+    const times = useTimes();
+    const today = useToday();
+    const offline = useOffline();
+    if (!offline || page.asOf === null || page.status !== "ready") return null;
+    return <Line text={format(t.tasks.offline, { time: times.moment(page.asOf, today) })} />;
+}
+
+/** Try again, also when the device's own data could not be opened. */
+export function useRetry(key: PageKey) {
+    const tasks = useTasks();
+    return useCallback(() => (tasks ? void tasks.retry(key) : retryData()), [tasks, key]);
+}
+
+export function Failed({ onRetry }: { onRetry: () => void }) {
+    const t = useMessages();
+    return (
+        <Message
+            icon="exclamationmark.circle"
+            title={t.tasks.failed.title}
+            body={t.tasks.failed.body}
+        >
+            <Button title={t.error.retry} onPress={onRetry} />
+        </Message>
+    );
+}
+
+/** What a search shows: the server's answer, or what the device has until it comes. */
+export function shownOf(search: Search, here: TaskRow[]): TaskRow[] | null {
+    if (search.found) {
+        // The server looks for the words as they are typed, the device for each of them.
+        const known = new Set(search.found.map((row) => row.id));
+        return [...search.found, ...here.filter((row) => !known.has(row.id))];
+    }
+    if (search.offline) return here;
+    return here.length && !search.failed ? here : null;
+}

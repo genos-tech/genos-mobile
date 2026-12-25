@@ -40,6 +40,11 @@ test("the simulator build opens the screen it was asked for", async () => {
     expect(router.push).toHaveBeenCalledWith("/capture");
 });
 
+test.each(["/tasks", "/project/1", "/task/test-task-214"])("and %s", async (path) => {
+    await open(path, "1");
+    expect(router.push).toHaveBeenCalledWith(path);
+});
+
 test("it opens a file of the chat over the chat", async () => {
     await open("/open-picture", "1");
     expect(router.push).toHaveBeenCalledWith("/chat/test-chat-2");

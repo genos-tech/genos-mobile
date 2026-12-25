@@ -76,6 +76,8 @@ async function setup() {
     };
     let ids = 0;
     const errors: unknown[] = [];
+    /** The chats on the screen and the list's order, as the app would name them. */
+    const first: string[] = [];
     /** The chats that were reported as complete, and how much had been asked by then. */
     const complete: [string, number][] = [];
     const sync = createSync({
@@ -85,6 +87,7 @@ async function setup() {
         userId: "me",
         newId: () => `id-${++ids}`,
         now: () => ids,
+        first: () => first,
         onOwn: (own) => log.push(`own ${own.id}`),
         onCaughtUp: (channelId) => complete.push([channelId, log.length]),
         onError: (error) => errors.push(error),
@@ -116,6 +119,7 @@ async function setup() {
         link,
         answered,
         errors,
+        first,
         complete,
         write,
         shown,
@@ -134,16 +138,18 @@ test("the tables of an older version get what is new, and keep what is in them",
     const { db } = await setup();
     const store = createStore(db);
     await store.setDraft("c1", "half a thought");
-    // As the versions before quick capture and before the inbox left them.
+    // As the versions before quick capture, before the inbox and before tasks left them.
     for (const [version, gone] of [
-        [4, ["capture", "inbox", "inbox_waiting"]],
-        [5, ["inbox", "inbox_waiting"]],
+        [4, ["capture", "inbox", "inbox_waiting", "task_page"]],
+        [5, ["inbox", "inbox_waiting", "task_page"]],
+        [6, ["task_page"]],
     ] as const) {
         for (const table of gone) await db.run(`DROP TABLE ${table}`);
         await db.run(`PRAGMA user_version = ${version}`);
         await migrate(db);
         expect(await store.captured()).toEqual([]);
         expect(await store.waiting()).toEqual([]);
+        expect(await store.taskPage("mine")).toBeNull();
         expect((await store.drafts()).c1).toBe("half a thought");
     }
 });
@@ -616,6 +622,28 @@ describe("after being away", () => {
         await sync.onConnected();
         // The next question starts a little before the last answer.
         expect(question.since).toBe("2026-01-01T23:59:55.000Z");
+    });
+
+    test("the open chat is fetched first, then the others as they are named", async () => {
+        const { sync, question, tells, first, log } = await away();
+        question.answer = tells(["c1", "c2", "c3"]);
+        // c3 is the last in the store and on the screen. c9 is not on the device.
+        first.push("c3", "c9", "c2", "c3");
+        await sync.onConnected();
+        expect(log).toEqual(
+            ["c3", "c2", "c1"].flatMap((id) => [
+                `get /api/v3/channels/${id}/messages/`,
+                `get /api/v3/channels/${id}/threads/`,
+            ])
+        );
+    });
+
+    test("an open chat with nothing new is not fetched", async () => {
+        const { sync, question, tells, first, fetched } = await away();
+        question.answer = tells(["c1"]);
+        first.push("c3");
+        await sync.onConnected();
+        expect(fetched()).toEqual(["c1"]);
     });
 
     test("once a day every chat is asked, for history that only grew too old", async () => {

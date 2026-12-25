@@ -38,9 +38,13 @@ test("the app opens on chats", async () => {
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
 });
 
-test("a link to a task arrives on its screen", async () => {
+test("a link to a task opens it, and its project can follow", async () => {
     await renderRouter(app, { initialUrl: "/task/57" });
-    expect(screen.getByText("Reference 57")).toBeOnTheScreen();
+    expect(screen).toHavePathname("/task/57");
+    // Nothing on the device and no answer: the screen itself says so.
+    expect(await screen.findByText("Couldn’t load the tasks")).toBeOnTheScreen();
+    await act(async () => router.push("/project/3"));
+    expect(screen).toHavePathname("/project/3");
 });
 
 test("a link to a chat opens it, in the tab of the chats", async () => {
@@ -79,7 +83,7 @@ test("signed out, only sign-in can be opened, whatever the link says", async () 
     await session.signOut();
     await renderRouter(app, { initialUrl: "/task/57" });
     expect(screen).toHavePathname("/sign-in");
-    expect(screen.queryByText("Reference 57")).toBeNull();
+    expect(screen.queryByText("Couldn’t load the tasks")).toBeNull();
 });
 
 test("the test session signs in, and signing out leads back", async () => {

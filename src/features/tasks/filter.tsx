@@ -1,0 +1,106 @@
+import { Stack } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { Pressable, View } from "react-native";
+
+import { ThemedText } from "@/components/themed-text";
+import { type Messages, useMessages } from "@/i18n";
+import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import type { TaskFilter } from "@shared/task-list";
+
+import { STATUS } from "./status";
+
+export const PROJECT_FILTERS = [
+    "all",
+    "mine",
+    "Open",
+    "WIP",
+    "Blocked",
+    "Pending",
+    "Closed",
+] as const satisfies readonly TaskFilter[];
+/** All of these are the person's own, and none is finished. */
+export const MY_FILTERS = ["all", "Open", "WIP", "Blocked", "Pending"] as const;
+
+export const filterName = (filter: TaskFilter, t: Messages): string =>
+    filter === "all" || filter === "mine" ? t.tasks.filter[filter] : filter;
+
+const iconOf = (filter: TaskFilter) =>
+    filter === "all" ? "tray.full" : filter === "mine" ? "person" : STATUS[filter].icon;
+
+/** The button in the bar, with the system's menu. Not a component: the bar looks for the menu. */
+export const filterMenu = (
+    filters: readonly TaskFilter[],
+    value: TaskFilter,
+    onChange: (filter: TaskFilter) => void,
+    t: Messages
+) => (
+    <Stack.Toolbar.Menu
+        key="filter"
+        icon={
+            value === "all"
+                ? "line.3.horizontal.decrease"
+                : "line.3.horizontal.decrease.circle.fill"
+        }
+        accessibilityLabel={
+            value === "all"
+                ? t.tasks.filter.open
+                : `${t.tasks.filter.open}, ${filterName(value, t)}`
+        }
+    >
+        {filters.map((filter) => (
+            <Stack.Toolbar.MenuAction
+                key={filter}
+                icon={iconOf(filter) as "circle"}
+                isOn={filter === value}
+                onPress={() => onChange(filter)}
+            >
+                {filterName(filter, t)}
+            </Stack.Toolbar.MenuAction>
+        ))}
+    </Stack.Toolbar.Menu>
+);
+
+/** What the list is narrowed to, and the way back. */
+export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () => void }) {
+    const t = useMessages();
+    if (value === "all") return null;
+    const name = filterName(value, t);
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}. ${t.tasks.filter.remove}`}
+            onPress={onClear}
+            style={{
+                flexDirection: "row",
+                minHeight: MIN_TOUCH,
+                alignItems: "center",
+                paddingHorizontal: spacing.md,
+            }}
+        >
+            {({ pressed }) => (
+                <View
+                    style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        minHeight: 34,
+                        paddingVertical: 6,
+                        paddingStart: 14,
+                        paddingEnd: 11,
+                        borderRadius: radius.full,
+                        backgroundColor: colors.fill2,
+                        opacity: pressed ? 0.6 : 1,
+                    }}
+                >
+                    <ThemedText
+                        variant="secondary"
+                        style={{ fontWeight: "500", color: colors.text }}
+                    >
+                        {name}
+                    </ThemedText>
+                    <SymbolView name="xmark" tintColor={colors.textSecondary} size={12} />
+                </View>
+            )}
+        </Pressable>
+    );
+}

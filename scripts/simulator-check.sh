@@ -84,7 +84,7 @@ shoot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | two-step | welcome) ;; # nothing is opened before it is clear for whom
+        sign-in | two-step | welcome | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -166,6 +166,12 @@ team=(-genosTestSession 1 -genosTestPath /choose-team)
 check choose-team-light light welcome "${team[@]}"
 check choose-team-dark dark welcome "${team[@]}"
 check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
+# A version the server does not take any more.
+old=(-genosTestPath /update)
+check update-light light update "${old[@]}"
+check update-dark dark update "${old[@]}"
+check update-japanese light update "${old[@]}" "${japanese[@]}"
+largest update-large-text light update "${old[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
@@ -244,6 +250,25 @@ check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
+tasks=(-genosTestSession 1 -genosTestPath /tasks)
+check tasks-light light tasks "${tasks[@]}"
+check tasks-dark dark tasks "${tasks[@]}"
+check tasks-japanese light tasks "${tasks[@]}" "${japanese[@]}"
+largest tasks-large-text light tasks "${tasks[@]}"
+check tasks-offline-light light tasks "${tasks[@]}" -genosTestOffline 1
+check tasks-empty-light light tasks "${tasks[@]}" -genosTestTasks empty
+check projects-light light projects "${tasks[@]}" -genosTestPress projects
+project=(-genosTestSession 1 -genosTestPath /project/1)
+check project-light light project "${project[@]}"
+check project-dark dark project "${project[@]}"
+check project-japanese light project "${project[@]}" "${japanese[@]}"
+check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
+check task-light light task "${task[@]}"
+check task-dark dark task "${task[@]}"
+check task-japanese light task "${task[@]}" "${japanese[@]}"
+largest task-large-text light task "${task[@]}"
+check task-end-light light task-end "${task[@]}" -genosTestPress task-end
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"

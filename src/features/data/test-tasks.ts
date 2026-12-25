@@ -1,0 +1,164 @@
+/**
+ * Invented tasks for the pictures of the simulator check. Like the invented chats, they are never
+ * part of a release: `scripts/check-bundle.mjs` proves it.
+ */
+import { getLocales } from "expo-localization";
+import { Settings } from "react-native";
+
+import { dateOf } from "@/i18n/time";
+import type { Status, TaskPage, TaskRow } from "@shared/task-server";
+import type { TaskStore } from "@shared/tasks";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+const TEXTS = {
+    en: {
+        projects: ["Kiosk launch", "Museum visits", "Front desk"],
+        mine: [
+            "Send the price list to the Lindholm Museum",
+            "Print 200 test tickets",
+            "Opening hours text is cut off",
+            "Danish version of the welcome screen",
+            "Order printer paper",
+            "Train the front desk on refunds",
+            "Label the spare keys",
+        ],
+        milestone: "Demo at Lindholm",
+        body: "On the small kiosk the last line of the opening hours is hidden under the ticket button. Found by Priya at the front desk.",
+        children: [
+            "Check it in Danish and Japanese",
+            "Shorter title, up to 28 characters",
+            "Move the button down by one row",
+        ],
+        comments: [
+            "The hours should stay at the top. Two of three visitors read them first.",
+            "Then the button moves. I will send a picture of the small kiosk.",
+        ],
+        link: "Pictures of the small kiosk",
+        file: "opening-hours.pdf",
+    },
+    ja: {
+        projects: ["キオスク公開準備", "美術館訪問", "受付"],
+        mine: [
+            "リンドホルム美術館に価格表を送る",
+            "テスト用チケットを200枚印刷する",
+            "開館時間の文字が途中で切れる",
+            "ようこそ画面のデンマーク語版",
+            "用紙の発注",
+            "受付スタッフに払い戻しの手順を説明する",
+            "予備の鍵にラベルを貼る",
+        ],
+        milestone: "リンドホルムでのデモ",
+        body: "小型キオスクで、開館時間の最後の行がチケットボタンの下に隠れてしまいます。受付でPriyaが見つけました。",
+        children: [
+            "デンマーク語と日本語で確認する",
+            "タイトルを28文字以内に短くする",
+            "ボタンを1行下に移動する",
+        ],
+        comments: [
+            "開館時間は一番上に残しましょう。来館者3人中2人が最初に読んでいました。",
+            "ではボタンを動かします。小型キオスクの写真を送りますね。",
+        ],
+        link: "小型キオスクの写真",
+        file: "opening-hours.pdf",
+    },
+};
+
+const text = (value: string) => [{ type: "paragraph", content: [{ type: "text", text: value }] }];
+
+export async function fillWithTestTasks(
+    store: Pick<TaskStore, "putTaskPage">,
+    userId: string
+): Promise<void> {
+    const t = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
+    const now = Date.now();
+    const at = now - 12 * MINUTE;
+    const me = { userId, name: "Mika Lund" };
+    const daniel = { userId: "daniel", name: "Daniel Reyes" };
+    const row = (
+        number: number,
+        title: string,
+        status: Status,
+        days: number | null,
+        priority: string | null,
+        project: number,
+        over: Partial<TaskRow> = {}
+    ): TaskRow => ({
+        id: `test-task-${number}`,
+        displayId: `KSK-${number}`,
+        title,
+        status,
+        customStatus: null,
+        priority,
+        assignee: me,
+        due: days === null ? null : dateOf(now + days * DAY),
+        parentId: null,
+        projectId: project,
+        projectName: t.projects[project - 1]!,
+        isMilestone: false,
+        milestoneId: null,
+        ...over,
+    });
+    const mine = [
+        row(187, t.mine[0]!, "WIP", -2, "High", 2),
+        row(203, t.mine[1]!, "Blocked", -1, "Normal", 1),
+        row(214, t.mine[2]!, "WIP", 0, "High", 1),
+        row(207, t.mine[3]!, "Open", 3, "Normal", 1),
+        row(198, t.mine[4]!, "Pending", 3, "Low", 1),
+        row(220, t.mine[5]!, "Open", null, null, 3),
+        row(221, t.mine[6]!, "Open", null, null, 3),
+    ];
+    const milestone = row(180, t.milestone, "WIP", 9, "High", 1, {
+        isMilestone: true,
+        milestoneId: 1,
+        assignee: daniel,
+    });
+    const children = t.children.map((title, index) =>
+        row(230 + index, title, index ? "Closed" : "Open", index ? null : 1, null, 1, {
+            parentId: "test-task-214",
+            assignee: index ? daniel : me,
+        })
+    );
+    const project = [
+        milestone,
+        ...mine.filter((one) => one.projectId === 1),
+        ...children.slice(0, 1),
+    ];
+    const empty = Settings.get("genosTestTasks") === "empty";
+    await store.putTaskPage("mine", at, empty ? [] : mine);
+    await store.putTaskPage(
+        "projects",
+        at,
+        t.projects.map((name, index) => ({ id: index + 1, name }))
+    );
+    await store.putTaskPage("project:1", at, {
+        name: t.projects[0],
+        rows: project,
+        statuses: [],
+        since: "",
+    });
+    const page: TaskPage = {
+        task: {
+            ...mine[2]!,
+            assignees: [],
+            moreAssignees: 0,
+            body: text(t.body),
+            milestone: { id: milestone.id, displayId: milestone.displayId, title: t.milestone },
+            parent: null,
+            blockedBy: [],
+            links: [{ url: "https://example.com/kiosk", title: t.link }],
+            files: [{ url: "/media/test-chat-hours.pdf", name: t.file, kind: "file" }],
+        },
+        children,
+        done: { closed: 2, total: 3 },
+        comments: t.comments.map((comment, index) => ({
+            id: index + 1,
+            by: index ? me : daniel,
+            body: text(comment),
+            at: now - (index ? 40 : 95) * MINUTE,
+        })),
+        statuses: [],
+    };
+    await store.putTaskPage(`task:${mine[2]!.id}`, at, page);
+}

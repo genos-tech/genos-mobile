@@ -2,13 +2,14 @@
  * Quick capture: a few words become a to-do, a task or a note. The text is on the device before
  * anything is sent, and leaves it only when the server has it.
  *
- * The server takes no id of ours for these, so sending twice would make two. Therefore: nothing
- * is sent before the server was reached, a try is written down before it is made, and after a
- * lost answer the server is asked for the item before anything is sent again.
+ * Each one goes with an id of our own, and the server keeps one item for one id, so a try with
+ * no clear answer is simply made again. Undo must not take back a text that may be on the server:
+ * nothing is sent before the server was reached, and a try is written down before it is made.
  */
 import { ApiError } from "./api";
-import { type CaptureServer, SETTLED_MS, titleOf } from "./capture-server";
+import type { CaptureServer } from "./capture-server";
 import type { Person } from "./mentions";
+import type { Project } from "./projects";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -17,12 +18,7 @@ declare const clearTimeout: (id: number | undefined) => void;
 export const CAPTURE_KINDS = ["todo", "task", "note"] as const;
 export type CaptureKind = (typeof CAPTURE_KINDS)[number];
 
-export interface CaptureProject {
-    id: number;
-    name: string;
-    /** Only when it belongs to another team. */
-    teamId?: string;
-}
+export type CaptureProject = Project;
 
 /** What is in the sheet. Kept on the device while it is written. */
 export interface CaptureDraft {
@@ -39,6 +35,7 @@ export interface CaptureDraft {
 
 /** What the person has saved and the server does not have yet, as far as is known. */
 export interface Captured extends CaptureDraft {
+    /** Made here, and sent with it: the same for every try. */
     id: string;
     createdAt: number;
     /** When it was sent last with no clear answer: it may be there. */
@@ -46,7 +43,7 @@ export interface Captured extends CaptureDraft {
     /** How often the server answered and did not take it. */
     refusals: number;
     /** It is not sent any more until the person says so. */
-    stopped: null | "refused" | "unsure";
+    stopped: null | "refused";
     /** It is saved, and only its reminder is missing. */
     savedAs?: string;
 }
@@ -106,9 +103,6 @@ export interface CaptureOptions {
 
 const PROJECTS = "capture.projects";
 const LAST_PROJECT = "capture.project";
-const SAVED = "capture.saved";
-/** Enough for every capture of the time in which a lost answer is looked for. */
-const SAVED_KEPT = 50;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 /** After this the person need not wait: the text is safe, and sending goes on. */
@@ -119,15 +113,26 @@ const REACHED_MS = 10_000;
 /** A reminder whose time passed while there was no network comes as soon as possible. */
 const SOONEST_REMINDER_MS = 60_000;
 
-/** The server gave up on these, so nothing comes after them. A proxy says 502 or 504 earlier. */
+/** With these the server gave up. A proxy says 502 or 504 while it may still be at work. */
 const FINISHED = [500, 503];
 
 const kindOf = (error: unknown) => (error instanceof ApiError ? error : null);
+
+/** The server made it, and it was deleted or closed to this person since. */
+const GONE = "correlation_item_unavailable";
 
 /** Whether the request certainly made nothing. */
 function madeNothing(error: ApiError): boolean {
     if (error.unsent || error.status === 429) return true;
     return !["offline", "server"].includes(error.kind);
+}
+
+/**
+ * genos-api's own no. It looks for an item of this id before it refuses, so there is none. An
+ * answer of something in between says nothing about what an earlier try did.
+ */
+function isOwnNo(error: ApiError): boolean {
+    return error.limitReached || error.kind === "rejected" || error.fromApi;
 }
 
 function parse<T>(text: string | null, fallback: T): T {
@@ -172,8 +177,6 @@ export function createCapture(options: CaptureOptions) {
     const active = new Map<string, Promise<Step>>();
     /** On their way back into the sheet: not to be sent any more. */
     const taken = new Set<string>();
-    /** What this phone saved, as "todo:12", the newest last. */
-    let saved: string[] = [];
     /** The server's id of what was saved since the app started, by our own. */
     const made = new Map<string, string>();
     let lastProject: number | null = null;
@@ -232,19 +235,13 @@ export function createCapture(options: CaptureOptions) {
 
     const itemOf = (id: string) => all.find((item) => item.id === id);
 
-    async function remember(item: Captured, serverId: string) {
-        made.set(item.id, serverId);
-        saved = [...saved, `${item.kind}:${serverId}`].slice(-SAVED_KEPT);
-        await store.setMark(SAVED, JSON.stringify(saved)).catch(onError);
-    }
-
     /** The server has it. */
     async function done(from: CaptureServer, item: Captured, serverId: string): Promise<Step> {
         const next = { ...item, savedAs: serverId, triedAt: null };
         const reminds = item.kind === "todo" && item.remindAt !== null && serverId !== "";
-        // Off the list first: were that to fail, it must still be found on the server.
+        // Were this to fail, it is sent again, and the answer is the same item.
         await (reminds ? put(next) : remove(item.id));
-        await remember(item, serverId);
+        made.set(item.id, serverId);
         if (reminds) await setReminder(from, next);
         return "saved";
     }
@@ -263,30 +260,6 @@ export function createCapture(options: CaptureOptions) {
         return "saved";
     }
 
-    /** Asks the server for it after a lost answer. */
-    async function look(from: CaptureServer, item: Captured, finished: boolean): Promise<Step> {
-        let found: Awaited<ReturnType<CaptureServer["find"]>>;
-        try {
-            found = await from.find(item, saved);
-        } catch (error) {
-            onError(error);
-            const problem = kindOf(error);
-            if (!problem || !madeNothing(problem) || problem.kind === "signed-out") return "later";
-            // Such as a project the person has left: nobody can tell any more whether it is there.
-            const refusals = item.refusals + 1;
-            const over = refusals >= MOST_REFUSALS;
-            await put({ ...item, refusals, stopped: over ? "unsure" : null });
-            return "later";
-        }
-        if (found === "unclear") {
-            await put({ ...item, stopped: "unsure" });
-            return "later";
-        }
-        if (found !== "none") return done(from, item, found.id);
-        if (!finished && now() - (item.triedAt ?? 0) < SETTLED_MS) return "later";
-        return refused(item, "failed");
-    }
-
     async function refused(
         item: Captured,
         step: "failed" | "refused" | "limit",
@@ -300,12 +273,9 @@ export function createCapture(options: CaptureOptions) {
 
     async function send(from: CaptureServer, item: Captured): Promise<Step> {
         if (item.savedAs) return setReminder(from, item);
-        if (item.triedAt !== null) {
-            const step = await look(from, item, false);
-            const next = itemOf(item.id);
-            if (step !== "failed" || !next || next.stopped) return step;
-            item = next;
-        } else if (reachedAt === null || now() - reachedAt > REACHED_MS) {
+        /** A try with no clear answer was made, so it may be on the server. */
+        let mayBeThere = item.triedAt !== null;
+        if (!mayBeThere && (reachedAt === null || now() - reachedAt > REACHED_MS)) {
             // A question first: without a network this fails, and surely nothing was sent.
             try {
                 await from.reach();
@@ -317,29 +287,42 @@ export function createCapture(options: CaptureOptions) {
         }
         const tried = { ...item, triedAt: now() };
         await put(tried);
-        let serverId: string;
-        try {
-            serverId = await from.create(tried);
-            reachedAt = now();
-        } catch (error) {
-            onError(error);
-            reachedAt = null;
-            const problem = kindOf(error);
-            if (problem && madeNothing(problem)) {
-                if (problem.unsent || problem.kind === "signed-out") {
-                    await put({ ...tried, triedAt: null });
-                    return "later";
+        // Only when no answer was ever lost: after one, the server's trouble says nothing of it.
+        let gaveUp = !mayBeThere;
+        // After a lost answer once more at once: most of the time the network is back by then.
+        for (let tries = 0; tries < 2; tries += 1) {
+            let serverId: string;
+            try {
+                serverId = await from.create(tried);
+            } catch (error) {
+                onError(error);
+                reachedAt = null;
+                const problem = kindOf(error);
+                if (problem?.code === GONE) {
+                    // It was saved. Sent under another id it would be made a second time.
+                    await remove(item.id);
+                    return "saved";
                 }
-                if (problem.limitReached) return refused(tried, "limit");
-                if (problem.kind === "server") return refused(tried, "failed");
-                // Something between the app and the server can also answer 403 and 404.
-                return refused(tried, "refused", problem.kind === "rejected" || problem.fromApi);
+                if (problem && madeNothing(problem)) {
+                    const notSent = problem.unsent || problem.kind === "signed-out";
+                    if (mayBeThere && !isOwnNo(problem)) return "later";
+                    if (notSent) {
+                        await put({ ...tried, triedAt: null });
+                        return "later";
+                    }
+                    if (problem.limitReached) return refused(tried, "limit");
+                    if (problem.kind === "server") return refused(tried, "failed");
+                    // Something between the app and the server can also answer 403 and 404.
+                    return refused(tried, "refused", isOwnNo(problem));
+                }
+                mayBeThere = true;
+                gaveUp &&= FINISHED.includes(problem?.status ?? 0);
+                continue;
             }
-            const ended = { ...tried, triedAt: now() };
-            await put(ended);
-            return look(from, ended, FINISHED.includes(problem?.status ?? 0));
+            reachedAt = now();
+            return done(from, tried, serverId);
         }
-        return done(from, tried, serverId);
+        return gaveUp ? refused(tried, "failed") : "later";
     }
 
     function attempt(from: CaptureServer, id: string): Promise<Step> {
@@ -359,28 +342,11 @@ export function createCapture(options: CaptureOptions) {
         return run;
     }
 
-    /** Two with the same title at once: a lost answer could not tell which one is there. */
-    const waitsForTwin = (item: Captured) =>
-        !item.savedAs &&
-        all.some(
-            (other) =>
-                other.id !== item.id &&
-                other.kind === item.kind &&
-                !other.savedAs &&
-                !other.stopped &&
-                (active.has(other.id) || other.triedAt !== null) &&
-                titleOf(other.text) === titleOf(item.text)
-        );
-
     async function sendWaiting(from: CaptureServer) {
         const tried = new Set<string>();
         for (;;) {
             const next = all.find(
-                (item) =>
-                    !item.stopped &&
-                    !tried.has(item.id) &&
-                    !active.has(item.id) &&
-                    !waitsForTwin(item)
+                (item) => !item.stopped && !tried.has(item.id) && !active.has(item.id)
             );
             if (!next || stopped) break;
             tried.add(next.id);
@@ -462,16 +428,18 @@ export function createCapture(options: CaptureOptions) {
 
     /** Whether it is gone from the server. Rejects when nobody can tell. */
     async function takeOff(from: CaptureServer, item: Captured, id: string): Promise<boolean> {
-        try {
-            await from.remove(item.kind, id);
-            return true;
-        } catch (error) {
-            onError(error);
-            const problem = kindOf(error);
-            if (problem?.kind === "not-found") return true;
-            if (problem && madeNothing(problem)) return false;
-            // The answer was lost, not always the request.
-            return !(await from.has(item, id));
+        // The answer can be lost with the request done or not. Deleting is safe to repeat.
+        for (let tries = 0; ; tries += 1) {
+            try {
+                await from.remove(item.kind, id);
+                return true;
+            } catch (error) {
+                onError(error);
+                const problem = kindOf(error);
+                if (problem?.kind === "not-found") return true;
+                if (problem && madeNothing(problem)) return false;
+                if (tries) throw error;
+            }
         }
     }
 
@@ -486,15 +454,13 @@ export function createCapture(options: CaptureOptions) {
 
         /** The device's copy, before anything else happens. */
         async open() {
-            const [draft, items, ids, projects, last] = await Promise.all([
+            const [draft, items, projects, last] = await Promise.all([
                 store.captureDraft(),
                 store.captured(),
-                store.mark(SAVED),
                 store.mark(PROJECTS),
                 store.mark(LAST_PROJECT),
             ]);
             all = items;
-            saved = parse(ids, []);
             lastProject = Number(last) || null;
             const kept = upToDate({ ...empty(), ...draft });
             written = kept;
@@ -540,7 +506,7 @@ export function createCapture(options: CaptureOptions) {
                 lastProject = item.project.id;
                 void store.setMark(LAST_PROJECT, String(lastProject)).catch(onError);
             }
-            if (!server || waitsForTwin(item)) {
+            if (!server) {
                 told(item, "kept");
                 void flush();
                 return "kept";
@@ -618,7 +584,7 @@ export function createCapture(options: CaptureOptions) {
             }
         },
 
-        /** For one that is not sent any more: once more, although it may be there already. */
+        /** For one that is not sent any more: once more. */
         async retry(id: string) {
             const item = itemOf(id);
             if (!item) return;

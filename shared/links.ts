@@ -136,3 +136,7 @@ function parseWeb(parts: string[]): AppLink | null {
             return null;
     }
 }
+
+/** The address of a task that also works for someone without the app. */
+export const taskAddress = (projectId: number, taskId: string): string =>
+    `https://${GENOS_WEB_HOST}/workspace/tasks/project/${projectId}/task/${taskId}`;

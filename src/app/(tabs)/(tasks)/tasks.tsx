@@ -1,5 +1,8 @@
-import { TabRoot } from "@/features/navigation/tab-root";
+import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { markScreenOpened } from "@/platform/simulator-check";
+
+const onReady = () => markScreenOpened("tasks");
 
 export default function Tasks() {
-    return <TabRoot />;
+    return <TasksScreen onReady={onReady} />;
 }
