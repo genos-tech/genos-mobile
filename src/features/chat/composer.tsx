@@ -15,11 +15,14 @@ import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
+import { pickEmoji } from "@/features/emoji/pick";
+import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
+import type { NamedPicture } from "@shared/compose";
 import { format } from "@shared/format";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
@@ -59,7 +62,7 @@ function Surface({ children }: { children: ReactNode }) {
 /** How many "@" there are: with each new one, the people of the chat are wanted. */
 export const countSigns = (text: string) => text.split("@").length - 1;
 
-type Write = (text: string, people: Person[]) => Promise<void>;
+type Write = (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
 
 /**
  * The field of a chat or a thread. While a message is edited it takes the place of the new one,
@@ -102,6 +105,7 @@ export function MessageField({
                 {...shared}
                 draft={editing.text}
                 named={editing.people}
+                pictures={editing.emoji}
                 placeholder={t.chat.editing}
                 onSend={onSave}
                 refused={() => t.chat.notSaved}
@@ -124,11 +128,13 @@ export function MessageField({
 }
 
 const NOBODY: Person[] = [];
+const NONE: NamedPicture[] = [];
 
 /** Where a message or a comment is written. What is typed is kept, also when the app is closed. */
 export function Composer({
     draft,
     named = NOBODY,
+    pictures = NONE,
     chosen,
     uriOf,
     placeholder,
@@ -143,6 +149,8 @@ export function Composer({
     draft: string;
     /** People the text names already. */
     named?: Person[];
+    /** Team emoji the text has already: they keep their picture, also one the team removed. */
+    pictures?: NamedPicture[];
     /** Left out where only the text can be changed. */
     chosen?: ChosenFiles;
     uriOf?: Outgoing["uri"];
@@ -167,6 +175,9 @@ export function Composer({
     const name = short ?? t.chat.writeShort;
     const large = useLargeText();
     const { height } = useWindowDimensions();
+    const { team } = useEmoji();
+    const emojiName = useMessages().emoji.add;
+    const focused = useRef(false);
     const [text, setText] = useState(draft);
     const [cursor, setCursor] = useState(draft.length);
     /** Set for one moment, to put the cursor after a name in the middle of the text. */
@@ -228,7 +239,7 @@ export function Composer({
     const canSend = (text.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
     const send = () => {
         if (!canSend) return;
-        const written = onSend(text, [...picked.current, ...people]);
+        const written = onSend(text, [...picked.current, ...people], [...pictures, ...team]);
         if (refused) {
             setBusy(true);
             written.then(
@@ -255,6 +266,29 @@ export function Composer({
         leave("");
     };
 
+    /** Where the text and the cursor are when the picker comes back. */
+    const now = useRef({ text, cursor });
+    useEffect(() => {
+        now.current = { text, cursor };
+    }, [text, cursor]);
+    const insert = (value: string) => {
+        const { text, cursor } = now.current;
+        const next = cursor + value.length;
+        change(text.slice(0, cursor) + value + text.slice(cursor));
+        setCursor(next);
+        setJump(next);
+    };
+    const addEmoji = async () => {
+        const typing = focused.current;
+        const value = await pickEmoji();
+        if (!here.current) return;
+        if (value) insert(value);
+        // The keyboard comes back where it was.
+        if (typing) field.current?.focus();
+    };
+
+    // Not awaited: the press is done when the picker is up, not when it is closed again.
+    useTestPress("emoji", chosen ? () => void addEmoji() : null);
     useTestPress("write", () => {
         field.current?.focus();
         change("@");
@@ -343,6 +377,8 @@ export function Composer({
                                     setJump(undefined);
                                 }}
                                 multiline
+                                onFocus={() => (focused.current = true)}
+                                onBlur={() => (focused.current = false)}
                                 autoFocus={!!onCancel}
                                 placeholder={large ? name : placeholder}
                                 placeholderTextColor={colors.textSecondary}
@@ -361,6 +397,18 @@ export function Composer({
                                     },
                                 ]}
                             />
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={emojiName}
+                                onPress={() => void addEmoji()}
+                                style={({ pressed }) => [touch, { opacity: pressed ? 0.5 : 1 }]}
+                            >
+                                <SymbolView
+                                    name="face.smiling"
+                                    tintColor={colors.textSecondary}
+                                    size={22}
+                                />
+                            </Pressable>
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={onCancel ? t.chat.save : t.chat.send}
