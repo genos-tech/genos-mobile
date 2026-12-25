@@ -47,7 +47,16 @@ export function useTaskAct(): (row: TaskRow, act: TaskAct) => void {
                 if (!saved) return;
                 offerUndo(format(words, { task: row.displayId }), () => {
                     rowLeaves();
-                    void save({ status: before });
+                    // Its own word may be turned off in the project by now: then the plain one.
+                    const plain = { ...before, customStatus: null };
+                    tasks
+                        .change(row.id, { status: before })
+                        .catch((error: unknown) => {
+                            if (before.customStatus === null || whyNot(error) !== "refused")
+                                throw error;
+                            return tasks.change(row.id, { status: plain });
+                        })
+                        .catch((error: unknown) => say(whyNot(error)));
                 });
             });
         },

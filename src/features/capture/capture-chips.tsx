@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
@@ -111,14 +111,16 @@ export function CaptureChips({
     const router = useRouter();
     const scale = useIconScale();
     const [busy, setBusy] = useState(false);
-    const shown = useRef(true);
+    const focused = useIsFocused();
+    /** Also not under another sheet: a list that comes late must not come up over it. */
+    const inFront = useRef(focused);
     const sending = useRef(disabled);
     useEffect(() => {
-        shown.current = true;
+        inFront.current = focused;
         return () => {
-            shown.current = false;
+            inFront.current = false;
         };
-    }, []);
+    }, [focused]);
     useEffect(() => {
         sending.current = disabled;
     }, [disabled]);
@@ -178,7 +180,8 @@ export function CaptureChips({
     const chooseProject = () => {
         const { projects } = capture.get();
         openPick(router, {
-            title: projects.length ? t.project.title : t.noProject,
+            title: t.project.title,
+            none: t.noProject,
             options: projects.map(({ id, name }) => ({
                 key: String(id),
                 name,
@@ -199,8 +202,8 @@ export function CaptureChips({
     const choosePerson = async () => {
         setBusy(true);
         const people = await capture.people();
-        if (!shown.current) return;
         setBusy(false);
+        if (!inFront.current) return;
         // Meanwhile it may be on its way, or for another project with other people.
         if (sending.current || capture.get().project?.id !== project?.id) return;
         openPick(router, {

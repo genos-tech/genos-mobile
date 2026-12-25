@@ -26,6 +26,7 @@ import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
+import { UndoBar } from "@/components/undo";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -195,95 +196,105 @@ export function TaskScreen({
                 }
             >
                 {(covered) => (
-                    <FlatList
-                        ref={list}
-                        data={rows}
-                        keyExtractor={keyOf}
-                        renderItem={({ item }) =>
-                            "heading" in item ? (
-                                <Heading text={item.heading} count={item.count} />
-                            ) : "child" in item ? (
-                                <TaskLine
-                                    row={item.child}
-                                    status={statusName(item.child, value?.statuses)}
-                                    tint={tintOf(statusRow(item.child, value?.statuses))}
-                                    detail={item.child.assignee?.name}
-                                    first={item.first}
-                                    last={item.last}
-                                    today={today}
-                                    times={times}
-                                    onOpen={openTask}
-                                />
-                            ) : "attached" in item ? (
-                                <Attached task={item.attached} />
-                            ) : (
-                                <Comment
-                                    comment={item.comment}
-                                    time={times.moment(item.comment.at, today)}
-                                    marked={String(item.comment.id) === commentId}
-                                />
-                            )
-                        }
-                        onScrollToIndexFailed={({ index, highestMeasuredFrameIndex: known }) => {
-                            if (tries.current++ >= MOST_TRIES) return;
-                            // As far as it is known: that brings the next rows.
-                            if (known >= 0)
-                                list.current?.scrollToIndex({ index: known, animated: false });
-                            setTimeout(() => {
-                                // The rows can be fewer now, and the person may have taken over.
-                                if (index >= length.current || tries.current > MOST_TRIES) return;
-                                list.current?.scrollToIndex({
-                                    index,
-                                    viewPosition: 0.3,
-                                    animated: false,
-                                });
-                            }, TRY_AGAIN_MS);
-                        }}
-                        onScrollBeginDrag={() => {
-                            tries.current = MOST_TRIES + 1;
-                        }}
-                        contentInsetAdjustmentBehavior="automatic"
-                        style={{ backgroundColor: colors.grouped }}
-                        keyboardDismissMode="interactive"
-                        keyboardShouldPersistTaps="handled"
-                        contentContainerStyle={{ paddingBottom: covered + spacing.md }}
-                        refreshControl={
-                            <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
-                        }
-                        ListHeaderComponent={
-                            value ? (
-                                <>
-                                    <OfflineLine page={page} />
-                                    <Top page={value} />
-                                </>
-                            ) : undefined
-                        }
-                        ListEmptyComponent={
-                            <EmptyPlace>
-                                {page.status === "gone" ? (
-                                    <Message
-                                        icon="questionmark.circle"
-                                        title={t.tasks.gone.title}
-                                        body={t.tasks.gone.body}
+                    <>
+                        <FlatList
+                            ref={list}
+                            data={rows}
+                            keyExtractor={keyOf}
+                            renderItem={({ item }) =>
+                                "heading" in item ? (
+                                    <Heading text={item.heading} count={item.count} />
+                                ) : "child" in item ? (
+                                    <TaskLine
+                                        row={item.child}
+                                        status={statusName(item.child, value?.statuses)}
+                                        tint={tintOf(statusRow(item.child, value?.statuses))}
+                                        detail={item.child.assignee?.name}
+                                        first={item.first}
+                                        last={item.last}
+                                        today={today}
+                                        times={times}
+                                        onOpen={openTask}
                                     />
-                                ) : page.status === "failed" ? (
-                                    <Failed onRetry={retry} />
+                                ) : "attached" in item ? (
+                                    <Attached task={item.attached} />
                                 ) : (
-                                    <TaskSkeleton rows={4} screen />
-                                )}
-                            </EmptyPlace>
-                        }
-                        ListFooterComponent={
-                            value && !value.comments.length ? (
-                                <ThemedText
-                                    variant="secondary"
-                                    style={{ paddingHorizontal: spacing.md }}
-                                >
-                                    {t.tasks.noComments}
-                                </ThemedText>
-                            ) : undefined
-                        }
-                    />
+                                    <Comment
+                                        comment={item.comment}
+                                        time={times.moment(item.comment.at, today)}
+                                        marked={String(item.comment.id) === commentId}
+                                    />
+                                )
+                            }
+                            onScrollToIndexFailed={({
+                                index,
+                                highestMeasuredFrameIndex: known,
+                            }) => {
+                                if (tries.current++ >= MOST_TRIES) return;
+                                // As far as it is known: that brings the next rows.
+                                if (known >= 0)
+                                    list.current?.scrollToIndex({ index: known, animated: false });
+                                setTimeout(() => {
+                                    // The rows can be fewer now, and the person may have taken over.
+                                    if (index >= length.current || tries.current > MOST_TRIES)
+                                        return;
+                                    list.current?.scrollToIndex({
+                                        index,
+                                        viewPosition: 0.3,
+                                        animated: false,
+                                    });
+                                }, TRY_AGAIN_MS);
+                            }}
+                            onScrollBeginDrag={() => {
+                                tries.current = MOST_TRIES + 1;
+                            }}
+                            contentInsetAdjustmentBehavior="automatic"
+                            style={{ backgroundColor: colors.grouped }}
+                            keyboardDismissMode="interactive"
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={{ paddingBottom: covered + spacing.md }}
+                            refreshControl={
+                                <RefreshControl
+                                    refreshing={pulled}
+                                    onRefresh={() => void pull()}
+                                />
+                            }
+                            ListHeaderComponent={
+                                value ? (
+                                    <>
+                                        <OfflineLine page={page} />
+                                        <Top page={value} />
+                                    </>
+                                ) : undefined
+                            }
+                            ListEmptyComponent={
+                                <EmptyPlace>
+                                    {page.status === "gone" ? (
+                                        <Message
+                                            icon="questionmark.circle"
+                                            title={t.tasks.gone.title}
+                                            body={t.tasks.gone.body}
+                                        />
+                                    ) : page.status === "failed" ? (
+                                        <Failed onRetry={retry} />
+                                    ) : (
+                                        <TaskSkeleton rows={4} screen />
+                                    )}
+                                </EmptyPlace>
+                            }
+                            ListFooterComponent={
+                                value && !value.comments.length ? (
+                                    <ThemedText
+                                        variant="secondary"
+                                        style={{ paddingHorizontal: spacing.md }}
+                                    >
+                                        {t.tasks.noComments}
+                                    </ThemedText>
+                                ) : undefined
+                            }
+                        />
+                        <UndoBar over={covered} />
+                    </>
                 )}
             </ListWithField>
         </>

@@ -67,6 +67,8 @@ export class FakeTaskServer {
     written: { path: string; body: Row }[] = [];
     /** It does its work, but its answer is lost on the way. */
     lose = false;
+    /** A status of the project that was turned off: no task can be given it. */
+    off: number | null = null;
     /** Holds back what is written. */
     slow: Promise<void> | null = null;
 
@@ -77,6 +79,8 @@ export class FakeTaskServer {
         const no = this.refuse.get(`write ${path}`);
         if (no) throw no;
         const { task_id: id, ...fields } = body;
+        if (this.off !== null && fields.custom_status === this.off)
+            throw new ApiError("rejected", 400, true);
         if (path === "/api/v2/task/") {
             const own: Record<string, string> = {
                 custom_status: "customStatusId",
