@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ThemedText } from "@/components/themed-text";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
@@ -165,7 +165,6 @@ export function SearchResults({
                 scrollIndicatorInsets={covered}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ flexGrow: 1 }}
                 ListHeaderComponent={
                     state_ ? (
                         <View
@@ -192,11 +191,13 @@ export function SearchResults({
                     ) : undefined
                 }
                 ListEmptyComponent={
-                    !settled ? (
-                        <ListSkeleton />
-                    ) : broken ? undefined : (
-                        <Message icon="magnifyingglass" title={none} />
-                    )
+                    <EmptyPlace>
+                        {!settled ? (
+                            <ListSkeleton />
+                        ) : broken ? undefined : (
+                            <Message icon="magnifyingglass" title={none} />
+                        )}
+                    </EmptyPlace>
                 }
                 ListFooterComponent={
                     <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}>

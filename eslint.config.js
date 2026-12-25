@@ -13,6 +13,19 @@ const PHYSICAL_SIDES = {
     message: "Use the Start and End names, so right-to-left layouts work.",
 };
 
+// A list or screen that leaves the bars' room to the system must not stretch its content as well:
+// it could then be scrolled into empty space and stay there (see EmptyPlace in message-view).
+const STRETCHED_CONTENT = {
+    selector:
+        "JSXOpeningElement:has(> JSXAttribute[name.name='contentInsetAdjustmentBehavior']) > JSXAttribute[name.name='contentContainerStyle'] Property[key.name='flexGrow']",
+    message: "Do not stretch this content: use EmptyPlace for what an empty screen says.",
+};
+// The system's own keyboard room scrolls the list to where the top bar covers its beginning.
+const KEYBOARD_INSETS = {
+    selector: "JSXAttribute[name.name='automaticallyAdjustKeyboardInsets']",
+    message: "Use KeyboardAwareScrollView, or let a drag put the keyboard away.",
+};
+
 module.exports = defineConfig([
     { ignores: ["node_modules/", "ios/", "android/", "dist/", ".expo/"] },
     expo,
@@ -21,7 +34,13 @@ module.exports = defineConfig([
         files: ["src/**/*.{ts,tsx}"],
         rules: {
             "no-console": "error",
-            "no-restricted-syntax": ["error", HEX_COLOR, PHYSICAL_SIDES],
+            "no-restricted-syntax": [
+                "error",
+                HEX_COLOR,
+                PHYSICAL_SIDES,
+                STRETCHED_CONTENT,
+                KEYBOARD_INSETS,
+            ],
         },
     },
     {
