@@ -344,6 +344,13 @@ export function createAsk({
         }
     }
 
+    async function turnsOf(id: string): Promise<AskTurn[]> {
+        const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
+        const session = await server!.api.get<unknown>(path, { team_id: teamId });
+        const rows = isValues(session) && Array.isArray(session.turns) ? session.turns : [];
+        return rows.flatMap((row, index) => readTurn(row, index, index === rows.length - 1) ?? []);
+    }
+
     return {
         get: () => state,
         subscribe(listener: () => void) {
@@ -403,6 +410,23 @@ export function createAsk({
             }
         },
 
+        /** Whether the change that waits here was allowed or refused somewhere else. */
+        async check() {
+            const turn = last();
+            const { sessionId } = state;
+            if (turn?.state !== "waiting" || !sessionId || !server) return;
+            try {
+                const rows = await turnsOf(sessionId);
+                const now = rows.find(({ id }) => id === turn.card?.runId);
+                if (last() !== turn || now?.state === "waiting") return;
+                // Not told while the answer to it is still being written.
+                if (!now) setLast({ state: "settled" });
+                else setLast({ ...now, id: turn.id });
+            } catch (error) {
+                onError(error);
+            }
+        },
+
         /** Leaves this conversation. The server keeps it. */
         startNew() {
             cut({ state: "stopped" });
@@ -416,13 +440,7 @@ export function createAsk({
             publish({ ...EMPTY, opening: { id, status: "loading" } });
             const isWanted = () => state.opening?.id === id;
             try {
-                const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
-                const session = await server.api.get<unknown>(path, { team_id: teamId });
-                const rows =
-                    isValues(session) && Array.isArray(session.turns) ? session.turns : [];
-                const turns = rows.flatMap(
-                    (row, index) => readTurn(row, index, index === rows.length - 1) ?? []
-                );
+                const turns = await turnsOf(id);
                 if (isWanted()) publish({ turns, sessionId: id, opening: null });
             } catch (error) {
                 const gone = error instanceof ApiError && error.kind === "not-found";

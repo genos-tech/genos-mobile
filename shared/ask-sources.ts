@@ -127,7 +127,9 @@ const EVENT = `calendar_event:${UUID}:[\\w-]+`;
 const token = (end: string) => `(?:${KINDS}:[^${end}\\s]+|${EVENT}|${CHAT}[^${end}\\s]*)`;
 
 const SEPARATORS = ",;、，";
-const LINK = new RegExp(`\\[((?:\\[[^[\\]]*\\]|[^[\\]])+?)\\]\\((${token(")")})\\)`, "g");
+/** The words of a link. They can have brackets of their own, as in a title like "[Bug] ...". */
+const WORDS = "\\[((?:\\[[^[\\]]*\\]|[^[\\]])+?)\\]";
+const LINK = new RegExp(`${WORDS}\\((${token(")")})\\)`, "g");
 const SINGLE = new RegExp(`[ \\t]?\\[(${token("\\]")})\\](?!\\()`, "g");
 const MEMBER = token(`\\]${SEPARATORS}`);
 const GROUP = new RegExp(
@@ -245,7 +247,7 @@ export const cite = (
 
 /** The answer as a person copies it: a source is only its words, for its address works only here. */
 export const wordsOf = (...answer: Parameters<typeof cite>): string =>
-    cite(...answer).replace(new RegExp(`\\[([^\\]]*)\\]\\(${SOURCE_SCHEME}[^)]*\\)`, "g"), "$1");
+    cite(...answer).replace(new RegExp(`${WORDS}\\(${SOURCE_SCHEME}[^)]*\\)`, "g"), "$1");
 
 /** The sources an answer names, and those Genos made or changed. The others were only looked at. */
 export function citedSources(answer: string, sources: AskSource[]): AskSource[] {
