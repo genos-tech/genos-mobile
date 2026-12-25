@@ -90,6 +90,8 @@ function fakeSocket() {
         event?: (name: string, payload: unknown) => void;
     } = {};
     const sent: [string, unknown][] = [];
+    /** Sent with no answer asked for. */
+    const told: [string, unknown][] = [];
     const socket: LiveSocket = {
         onConnect: (h) => void (handlers.connect = h),
         onClose: (h) => void (handlers.close = h),
@@ -98,9 +100,10 @@ function fakeSocket() {
             sent.push([name, payload]);
             return { ok: true };
         },
+        send: (name, payload) => void told.push([name, payload]),
         close: jest.fn(),
     };
-    return { socket, handlers, sent };
+    return { socket, handlers, sent, told };
 }
 
 function connection() {
@@ -253,4 +256,41 @@ test("with no token it tries later; stopped, it stays stopped", async () => {
     await tick(60_000);
     expect(sockets).toHaveLength(1);
     await expect(live.request("message.send", {})).resolves.toBeNull();
+});
+
+const PING = ["presence.ping", {}];
+
+test("while connected it says the app is here, at once and then every 55 seconds", async () => {
+    const { live, sockets, tick } = connection();
+    live.start();
+    await tick();
+    expect(sockets[0]!.told).toEqual([]);
+    sockets[0]!.handlers.connect!();
+    expect(sockets[0]!.told).toEqual([PING]);
+    await tick(54_999);
+    expect(sockets[0]!.told).toHaveLength(1);
+    await tick(1);
+    expect(sockets[0]!.told).toEqual([PING, PING]);
+    await tick(110_000);
+    expect(sockets[0]!.told).toHaveLength(4);
+    // No answer is waited for, so a server that does not know the event is no error.
+    expect(sockets[0]!.sent).toEqual([]);
+    live.stop();
+});
+
+test("it stops saying so when the connection is stopped or lost", async () => {
+    const { live, sockets, tick } = connection();
+    live.start();
+    await tick();
+    sockets[0]!.handlers.connect!();
+    sockets[0]!.handlers.close!();
+    await tick(1_000);
+    await tick(300_000);
+    expect(sockets[0]!.told).toEqual([PING]);
+    sockets[1]!.handlers.connect!();
+    expect(sockets[1]!.told).toEqual([PING]);
+    live.stop();
+    await tick(300_000);
+    expect(sockets[1]!.told).toEqual([PING]);
+    expect(jest.getTimerCount()).toBe(0);
 });

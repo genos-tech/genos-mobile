@@ -82,6 +82,8 @@ async function stopAll(parts: (() => unknown)[]): Promise<void> {
 }
 
 let running: Promise<Running | null> | null = null;
+/** Resolves when what was paused last has ended. Never rejects. */
+let paused: Promise<void> = Promise.resolve();
 
 /** What the screens see of it. */
 export type DataState =
@@ -106,6 +108,7 @@ const subscribe = (listener: () => void) => {
 export const useDataState = (): DataState => useSyncExternalStore(subscribe, () => shown);
 
 async function start(account: OpenAccount): Promise<Running> {
+    await paused;
     const database = await openDatabase();
     await migrate(database);
     markCheck("genosStore", "encrypted");
@@ -287,6 +290,11 @@ async function start(account: OpenAccount): Promise<Running> {
         userId,
         newId: () => Crypto.randomUUID(),
         upload: outgoing.upload,
+        // What is on the screen, the newest screen first, then the chat list from the top.
+        first: () => [
+            ...[...rooms].reverse().map((room) => room.channelId),
+            ...chats.get().chats.map((chat) => chat.id),
+        ],
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
@@ -384,7 +392,26 @@ export function retryData(): void {
     if (lastAccount) void startData(lastAccount);
 }
 
+/**
+ * Ends the connection and everything that is sent or asked for. What is on the device stays, also
+ * what waits to be sent: `startData` goes on with it.
+ */
+export function pauseData(): Promise<void> {
+    const current = running;
+    if (current) {
+        running = null;
+        show({ status: "starting" });
+        paused = current
+            .then((data) => data?.stop())
+            .catch((error: unknown) =>
+                log.error("data.pause_failed", { name: (error as Error).name })
+            );
+    }
+    return paused;
+}
+
 async function removeData(): Promise<void> {
+    await paused;
     const current = running;
     running = null;
     lastAccount = null;

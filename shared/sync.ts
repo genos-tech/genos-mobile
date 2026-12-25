@@ -83,6 +83,8 @@ export interface SyncOptions {
     now?: () => number;
     /** Sends one file of a message. Left out: a message with files waits. */
     upload?: (file: Attachment, channelId: string) => Promise<Uploaded>;
+    /** The chats to bring up to date before the others after a break, in this order. */
+    first?: () => string[];
     /** A message of this person is on the server and in the store. */
     onOwn?: (message: Message) => void;
     /** The device has everything of this chat, as far as it goes back. */
@@ -102,9 +104,16 @@ const filesToSend = ({ attachments = [] }: Unsent) => attachments.filter((file) 
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+/** Those named in `first` go first, in that order, each once. The others keep their order. */
+function inOrder(channels: string[], first: string[]): string[] {
+    const rest = new Set(channels);
+    const ahead = first.filter((id) => rest.delete(id));
+    return [...ahead, ...rest];
+}
+
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
-    const { onOwn = () => {}, onCaughtUp = () => {}, upload } = options;
+    const { onOwn = () => {}, onCaughtUp = () => {}, upload, first = () => [] } = options;
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -195,7 +204,7 @@ export function createSync(options: SyncOptions) {
             const started = now();
             const full = started - Number(await store.mark(FULL_ROUND)) >= FULL_ROUND_MS;
             let complete = true;
-            for (const channelId of await store.channels()) {
+            for (const channelId of inOrder(await store.channels(), first())) {
                 if (stopped) return;
                 const unchanged = !full && known?.has(channelId) && !changed.has(channelId);
                 // One that was never fetched has a gap, whatever the server says.

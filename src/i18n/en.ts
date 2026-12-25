@@ -67,7 +67,6 @@ export const en = {
         noProject: "Your projects are not here yet. Try again when you’re online",
         check: "{count, plural, one {# text needs a look} other {# texts need a look}}",
         refusedItem: "Not saved: {title}",
-        unsureItem: "Maybe not saved: {title}",
         sendAgain: "Save again",
         edit: "Change it",
         delete: "Delete",
@@ -520,6 +519,17 @@ export const en = {
         title: "Not found",
         body: "This link does not lead to a screen in the app.",
         home: "Go to chats",
+    },
+    /** Instead of the whole app, when the server does not take this version any more. */
+    update: {
+        title: "Update Genos",
+        body: "This version is too old to work with Genos. Install the newest one to go on.",
+        get: "Update",
+        opensStore: "Opens the store",
+        checkAgain: "Check again",
+        stillOld: "This version is still too old.",
+        noAnswer: "Genos didn’t answer. Check your connection and try again.",
+        noStore: "The store could not be opened. Open it yourself and update Genos there.",
     },
     error: {
         title: "Something went wrong",
