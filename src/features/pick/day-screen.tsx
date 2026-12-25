@@ -27,6 +27,8 @@ export function DayScreen() {
     const [turned, setTurned] = useState<string | null>(null);
     const today = dateOf(now);
     const shown = useRef(request?.day ?? today);
+    /** At once, and not from the next drawing on: the wheel is faster than that. */
+    const wheeled = useRef(false);
     /** One tap counts, also while the sheet is still on its way down. */
     const picked = useRef(false);
     if (!request) return null;
@@ -50,6 +52,7 @@ export function DayScreen() {
                     <Stack.Toolbar.Button
                         icon="checkmark"
                         variant="done"
+                        tintColor={colors.accent}
                         accessibilityLabel={`${t.pick.take}, ${times.coming(dayOf(turned), now)}`}
                         onPress={() => pick(turned)}
                     />
@@ -88,12 +91,15 @@ export function DayScreen() {
                         style={{ alignSelf: "center" }}
                         onValueChange={(_event, date) => {
                             const next = dateOf(date.getTime());
+                            // The wheel tells of the day it stopped at more than once.
+                            if (wheeled.current && next === shown.current) return;
                             const wheel = onlyTurned(
                                 shown.current,
                                 next,
                                 request.ahead ? today : undefined
                             );
                             shown.current = next;
+                            wheeled.current = wheel;
                             if (wheel) setTurned(next);
                             else pick(next);
                         }}
