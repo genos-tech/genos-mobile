@@ -4,11 +4,13 @@ import { Pressable, TextInput, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import type { TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import type { Request, Verdict } from "@shared/inbox";
@@ -467,9 +469,12 @@ function OwnWords({
     onSend: () => void;
 }) {
     const t = useMessages().inbox.question;
+    const field = useRef<TextFieldRef>(null);
+    useTestPress("inbox-answer", () => field.current?.focus());
     return (
         <View style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
             <TextInput
+                ref={field}
                 accessibilityLabel={t.write}
                 placeholder={t.write}
                 placeholderTextColor={colors.textTertiary}
