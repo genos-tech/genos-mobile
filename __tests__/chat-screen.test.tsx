@@ -1347,6 +1347,18 @@ test("the row above the menu starts with what the person chose on the web", asyn
     expect(offered).toEqual(["✅", "👀", "👍", "🎉", "❤️"].map((one) => `React with ${one}`));
 });
 
+test("the last chip of the reactions opens the picker", async () => {
+    const reactions = [{ id: "r", emoji: "👍", user: { userId: "ben", userName: "Ben Okafor" } }];
+    const { did } = await setup([message(1, { reactions })]);
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Add a reaction" }));
+    await settle();
+    expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
+    await act(async () => answerEmoji("🚀"));
+    await settle();
+    expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🚀" }));
+});
+
 test("a long press on a reaction asks who gave it", async () => {
     const reactions = [{ id: "r", emoji: "👍", user: { userId: "ben", userName: "Ben Okafor" } }];
     await setup([message(1, { reactions })]);

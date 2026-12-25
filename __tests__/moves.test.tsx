@@ -25,7 +25,7 @@ const moving = (node: Node) =>
 const text = (words: string) => screen.getByText(words) as unknown as Node;
 const group = (emoji: string, count: number) => ({ emoji, count, mine: false, names: [] });
 const reactions = (...groups: ReturnType<typeof group>[]) => (
-    <Reactions groups={groups} onPress={() => {}} onLongPress={() => {}} />
+    <Reactions groups={groups} onPress={() => {}} onLongPress={() => {}} onAdd={() => {}} />
 );
 
 /** The system says that the person wants less movement. The app listens once, from the first part on. */

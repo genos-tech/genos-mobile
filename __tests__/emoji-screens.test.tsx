@@ -9,8 +9,15 @@ import { createEmoji } from "@shared/emoji-store";
 import type { Message } from "@shared/messages";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockSheet = jest.fn();
 jest.mock("expo-router", () => ({
     Color: {},
+    Stack: {
+        Screen: ({ options }: { options: object }) => {
+            mockSheet(options);
+            return null;
+        },
+    },
     useRouter: () => mockRouter,
     get router() {
         return mockRouter;
@@ -147,6 +154,21 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
     expect(screen.getByLabelText("Ben Okafor, 👍")).toBeOnTheScreen();
     await change({ id: "m1", reactions: [] } as Partial<Message>);
     expect(screen.getByText("No reactions any more")).toBeOnTheScreen();
+});
+
+test("the sheet of who reacted is as high as its content, up to half the screen", async () => {
+    await ready({ id: "m1", reactions: [by("ben", "Ben Okafor", "👍")] } as Partial<Message>);
+    await render(<WhoScreen messageId="m1" />);
+    await settle();
+    const list = screen.getByRole("header", { name: "Reactions" });
+    const tall = async (height: number) => {
+        await fireEvent(list, "contentSizeChange", 390, height);
+        return mockSheet.mock.calls.at(-1)![0].sheetAllowedDetents;
+    };
+    // The test window is 1334 high, with 34 under it.
+    expect(await tall(390)).toEqual([0.3]);
+    expect(await tall(100)).toEqual([0.2]);
+    expect(await tall(900)).toEqual([0.5, 1]);
 });
 
 // A form sheet sizes its list natively. With anything but one header before it, the list is laid

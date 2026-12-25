@@ -30,6 +30,8 @@ import { useEmoji } from "./use-emoji";
 const ROW = 48;
 const GLYPH = 30;
 const SIDE = spacing.sm;
+/** Larger than this, the words of the search field and the titles push the emoji off the sheet. */
+const MOST_SCALE = 1.4;
 
 type Id = "recent" | "team" | (string & {});
 type Row = { key: string } & ({ title: string } | { choices: Choice[] });
@@ -71,7 +73,7 @@ export function PickerScreen() {
 
     const columns = Math.max(1, Math.floor((width - 2 * SIDE) / MIN_TOUCH));
     const cell = (width - 2 * SIDE) / columns;
-    const header = Math.round(20 * fontScale) + spacing.md;
+    const header = Math.round(20 * Math.min(fontScale, MOST_SCALE)) + spacing.md;
 
     /** As they were when it came up: a choice must not move the others under the finger. */
     const [first] = useState(() => recent);
@@ -186,6 +188,7 @@ export function PickerScreen() {
                             autoCorrect={false}
                             autoCapitalize="none"
                             returnKeyType="search"
+                            maxFontSizeMultiplier={MOST_SCALE}
                             style={[type.body.style, { flex: 1, minHeight: MIN_TOUCH }]}
                         />
                         {query ? (
@@ -306,6 +309,7 @@ export function PickerScreen() {
                                 variant="footnote"
                                 accessibilityRole="header"
                                 numberOfLines={1}
+                                maxFontSizeMultiplier={MOST_SCALE}
                                 style={{ fontWeight: "600" }}
                             >
                                 {item.title}
