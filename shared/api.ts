@@ -42,7 +42,7 @@ export interface Api {
     get<T>(path: string, query?: Record<string, string | undefined>): Promise<T>;
     post<T>(path: string, body: unknown): Promise<T>;
     put<T>(path: string, body: unknown): Promise<T>;
-    delete(path: string, query?: Record<string, string>): Promise<void>;
+    delete(path: string, query?: Record<string, string>, body?: unknown): Promise<void>;
 }
 
 export function createApi(options: {
@@ -103,7 +103,7 @@ export function createApi(options: {
 
     return {
         get: (path, query = {}) => request("GET", withQuery(path, query)),
-        delete: (path, query = {}) => request("DELETE", withQuery(path, query)),
+        delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), body),
         post: (path, body) => request("POST", path, body),
         put: (path, body) => request("PUT", path, body),
     };
@@ -150,6 +150,6 @@ export function apiUntil(api: Api, ended: () => boolean): Api {
         get: (path, query) => go(() => api.get(path, query)),
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
-        delete: (path, query) => go(() => api.delete(path, query)),
+        delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
 }
