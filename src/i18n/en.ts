@@ -300,6 +300,7 @@ export const en = {
     reactions: {
         title: "Reactions",
         who: "Who reacted",
+        add: "Add a reaction",
         all: "All",
         you: "You",
         none: "No reactions any more",
