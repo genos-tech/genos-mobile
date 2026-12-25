@@ -95,6 +95,9 @@ function Root() {
                             name="capture"
                             options={{
                                 ...sheet,
+                                // Where the keyboard takes it anyway. From the half, a chip tapped
+                                // before the keyboard is up leaves the text under the keyboard.
+                                sheetInitialDetentIndex: "last",
                                 title: t.capture.title,
                             }}
                         />
