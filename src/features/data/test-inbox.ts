@@ -136,6 +136,7 @@ export async function fillWithTestInbox(
                 taskId: 207,
                 isComment: true,
                 firstLineContent: t.comment,
+                via: { kind: "oauth", app: "claude" },
             },
         }),
         item(5, {
@@ -151,5 +152,10 @@ export async function fillWithTestInbox(
         }),
         feed(7, "Aiko Mori", t.reply, { at: now - 3 * DAY, type: FeedType.reply, read: true }),
     ];
-    await store.putEntries(entries, [], { "inbox.as_of": String(now - 12 * MINUTE) });
+    // Without the requests, so that the picture shows the first activities whole.
+    const shown =
+        Settings.get("genosTestInbox") === "activities"
+            ? entries.filter((entry) => entry.kind === "feed")
+            : entries;
+    await store.putEntries(shown, [], { "inbox.as_of": String(now - 12 * MINUTE) });
 }
