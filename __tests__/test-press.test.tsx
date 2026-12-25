@@ -85,6 +85,16 @@ test("a press that takes a while is waited for, before the picture", async () =>
 
 test("what is not there any more when the picture is due does not count", async () => {
     await ask("1", "message-menu", true, { still: () => false });
-    jest.advanceTimersByTime(20_000);
+    jest.advanceTimersByTime(60_000);
     expect(Settings.set).not.toHaveBeenCalled();
+});
+
+test("what a slow simulator opens late counts too", async () => {
+    let open = false;
+    await ask("1", "message-menu", true, { still: () => open });
+    jest.advanceTimersByTime(8000);
+    expect(Settings.set).not.toHaveBeenCalled();
+    open = true;
+    jest.advanceTimersByTime(500);
+    expect(Settings.set).toHaveBeenCalledWith({ genosOpenedScreen: "message-menu" });
 });
