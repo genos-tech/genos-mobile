@@ -30,13 +30,13 @@ export function SettingsScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <GenosPage page={page} modal />
+            <GenosPage page={page} title="" modal />
         </>
     );
 }
 
 export function DashboardScreen() {
-    return <GenosPage page={dashboardPage} />;
+    return <GenosPage page={dashboardPage} title="" />;
 }
 
 function useProjectPage(page: (projectId: number, reader: Reader) => string) {
@@ -52,5 +52,5 @@ export function BoardScreen() {
 
 export function ManageProjectScreen() {
     const page = useProjectPage(projectPage);
-    return <GenosPage page={page} />;
+    return <GenosPage page={page} title="" />;
 }

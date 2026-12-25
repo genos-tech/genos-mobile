@@ -35,14 +35,14 @@ function fileName(url: string): string {
 export function GenosPage({
     page,
     modal = false,
-    title = "",
+    title,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
     /** Shown over the tabs: it goes away when a link of it leads to another screen of the app. */
     modal?: boolean;
-    /** The bar's title until the page says one. */
-    title?: string;
+    /** The bar's title while the page says none. Required: what is set here is what the bar says. */
+    title: string;
 }) {
     const t = useMessages();
     const router = useRouter();

@@ -17,7 +17,7 @@ export function NoteScreen() {
         [known, id]
     );
     // The note says its own title, in the page.
-    if (known) return <GenosPage page={page} />;
+    if (known) return <GenosPage page={page} title="" />;
     return (
         <>
             <Stack.Screen options={{ title: "" }} />

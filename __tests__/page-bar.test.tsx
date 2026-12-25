@@ -64,7 +64,7 @@ test("the screen keeps its own title until the page says one, and has no actions
 });
 
 test("what the page holds is in the bar, and a tap goes back to the page", async () => {
-    await render(<GenosPage page={page} />);
+    await render(<GenosPage page={page} title="" />);
     await say(bar);
     expect(title.now).toBe("Website Redesign");
     expect(screen.getByRole("button", { name: "More" })).toBeOnTheScreen();
@@ -82,7 +82,7 @@ test("what the page holds is in the bar, and a tap goes back to the page", async
 });
 
 test("a link the page asks to copy is on the clipboard, and the bar says so", async () => {
-    await render(<GenosPage page={page} />);
+    await render(<GenosPage page={page} title="" />);
     await say({ type: "copy-link", url });
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(url);
     expect(title.now).toBe("Link copied");
