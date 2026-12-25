@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { FlaggedLink } from "@/features/flags/flagged-link";
 import { SearchBar } from "@/features/search/search-bar";
@@ -92,7 +92,6 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                 renderItem={renderItem}
                 contentInsetAdjustmentBehavior="automatic"
                 style={{ backgroundColor: colors.background }}
-                contentContainerStyle={{ flexGrow: 1 }}
                 refreshControl={
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                 }
@@ -117,33 +116,35 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     ) : undefined
                 }
                 ListEmptyComponent={
-                    ready ? (
-                        chats.length ? (
-                            <Message title={t.chats.noneInFilter} />
-                        ) : (
+                    <EmptyPlace>
+                        {ready ? (
+                            chats.length ? (
+                                <Message title={t.chats.noneInFilter} />
+                            ) : (
+                                <Message
+                                    icon="bubble.left.and.bubble.right"
+                                    title={t.chats.empty}
+                                    body={t.chats.emptyBody}
+                                >
+                                    <Button
+                                        variant="primary"
+                                        title={t.chats.start}
+                                        onPress={() => router.push("/new-chat")}
+                                    />
+                                </Message>
+                            )
+                        ) : failed ? (
                             <Message
-                                icon="bubble.left.and.bubble.right"
-                                title={t.chats.empty}
-                                body={t.chats.emptyBody}
+                                icon="exclamationmark.circle"
+                                title={t.chats.failed.title}
+                                body={t.chats.failed.body}
                             >
-                                <Button
-                                    variant="primary"
-                                    title={t.chats.start}
-                                    onPress={() => router.push("/new-chat")}
-                                />
+                                <Button title={t.error.retry} onPress={retry} />
                             </Message>
-                        )
-                    ) : failed ? (
-                        <Message
-                            icon="exclamationmark.circle"
-                            title={t.chats.failed.title}
-                            body={t.chats.failed.body}
-                        >
-                            <Button title={t.error.retry} onPress={retry} />
-                        </Message>
-                    ) : (
-                        <ListSkeleton screen />
-                    )
+                        ) : (
+                            <ListSkeleton screen />
+                        )}
+                    </EmptyPlace>
                 }
             />
             {searching ? (

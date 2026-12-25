@@ -6,7 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
@@ -168,7 +168,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+            contentContainerStyle={{ paddingBottom: spacing.lg }}
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 ready && offline && state.asOf ? (
@@ -188,19 +188,25 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 ) : undefined
             }
             ListEmptyComponent={
-                ready ? (
-                    <Message icon="tray" title={t.inbox.empty.title} body={t.inbox.empty.body} />
-                ) : failed ? (
-                    <Message
-                        icon="exclamationmark.circle"
-                        title={t.inbox.failed.title}
-                        body={t.inbox.failed.body}
-                    >
-                        <Button title={t.error.retry} onPress={retry} />
-                    </Message>
-                ) : (
-                    <InboxSkeleton />
-                )
+                <EmptyPlace>
+                    {ready ? (
+                        <Message
+                            icon="tray"
+                            title={t.inbox.empty.title}
+                            body={t.inbox.empty.body}
+                        />
+                    ) : failed ? (
+                        <Message
+                            icon="exclamationmark.circle"
+                            title={t.inbox.failed.title}
+                            body={t.inbox.failed.body}
+                        >
+                            <Button title={t.error.retry} onPress={retry} />
+                        </Message>
+                    ) : (
+                        <InboxSkeleton />
+                    )}
+                </EmptyPlace>
             }
         />
     );

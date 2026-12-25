@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
@@ -14,11 +14,26 @@ interface MessageProps {
     children?: ReactNode;
 }
 
+/** Of the window's height: what an empty screen gets, and how much of that is above its message. */
+const PLACE = 0.54;
+const ABOVE = 0.1;
+
 /**
- * Says something in the middle of a screen that has nothing else to show. The place it gets is as
- * tall as the whole screen but starts below the title, and its end is behind the tab bar. So a
- * third of the free space above it is what looks like the middle.
+ * What a list or a screen shows when it has nothing: empty, not found, failed, still on its way.
+ *
+ * Its content must never be stretched to its own height (`flexGrow: 1`). The system adds the room
+ * of the bars around the content, so it could then be scrolled by that much and stay there, with
+ * the rows behind the bar and nothing below them. So the message gets a place of its own instead:
+ * tall enough to stand near the middle, and shorter than what the bars of any iPhone leave.
  */
+export function EmptyPlace({ children }: { children: ReactNode }) {
+    const { height } = useWindowDimensions();
+    return (
+        <View style={{ minHeight: height * PLACE, paddingTop: height * ABOVE }}>{children}</View>
+    );
+}
+
+/** Says something in the middle of a place that has nothing else to show. */
 export function Message({ icon, title, body, children }: MessageProps) {
     return (
         <View
@@ -68,9 +83,10 @@ export function MessageView({
             {...size}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: onSheet ? colors.raised : colors.background }}
-            contentContainerStyle={{ flexGrow: 1 }}
         >
-            <Message {...message} />
+            <EmptyPlace>
+                <Message {...message} />
+            </EmptyPlace>
         </ScrollView>
     );
 }
