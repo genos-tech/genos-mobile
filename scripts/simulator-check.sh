@@ -244,11 +244,66 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Search in every chat, then in this one, and the chat and a thread opened at what was found.
+search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
+check search-light light search "${search[@]}"
+check search-dark dark search "${search[@]}"
+check search-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${japanese[@]}"
+largest search-large-text light search "${search[@]}"
+check search-offline-light light search "${search[@]}" -genosTestOffline 1
+check search-none-light light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery giraffe
+# The same, typed a second after the field was opened, as a person does. Above it is typed at once,
+# while the bar still moves. In both the first result is below the field. A field that did not open,
+# or lost the keyboard before the picture, fails the check.
+search_later=(-genosTestTypeLater 1)
+check search-later-light light search "${search[@]}" "${search_later[@]}"
+check search-later-dark dark search "${search[@]}" "${search_later[@]}"
+check search-later-japanese light search -genosTestSession 1 -genosTestPress search \
+    -genosTestQuery デモ "${search_later[@]}" "${japanese[@]}"
+largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
+check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
+    -genosTestOffline 1
+search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check search-chat-light light search-chat "${search_chat[@]}"
+check search-chat-dark dark search-chat "${search_chat[@]}"
+check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
+check search-chat-later-dark dark search-chat "${search_chat[@]}" "${search_later[@]}"
+# The chat gets another name and more members while the field is open: it stays open.
+check search-chat-renamed-light light search-chat "${search_chat[@]}" -genosTestChatChange 1
+check search-chat-renamed-later-light light search-chat "${search_chat[@]}" "${search_later[@]}" \
+    -genosTestChatChange 1
+found=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=test-chat-2-2")
+check found-light light chat "${found[@]}"
+check found-dark dark chat "${found[@]}"
+largest found-large-text light chat "${found[@]}"
+check found-thread-light light thread -genosTestSession 1 \
+    -genosTestPath "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1"
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
     "${japanese[@]}"
+# One that is flagged, with a reminder.
+check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
+check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
+largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
+# The messages that were flagged for later.
+flagged=(-genosTestSession 1 -genosTestPath /flagged)
+check flagged-light light flagged "${flagged[@]}"
+check flagged-dark dark flagged "${flagged[@]}"
+check flagged-japanese light flagged "${flagged[@]}" "${japanese[@]}"
+largest flagged-large-text light flagged "${flagged[@]}"
+check flagged-offline-light light flagged "${flagged[@]}" -genosTestOffline 1
+check flagged-empty-light light flagged "${flagged[@]}" -genosTestFlags empty
+# When to be reminded of a message: none is set, and one is.
+remind=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-0")
+remind_set=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-2")
+check remind-light light remind "${remind[@]}"
+check remind-dark dark remind "${remind_set[@]}"
+check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
+largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
@@ -278,6 +333,9 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+check capture-message-light light capture "${capture[@]}" -genosTestCapture message
+check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
+    "${japanese[@]}"
 check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 # What waits for the person, and an inbox with nothing in it.
 inbox=(-genosTestSession 1 -genosTestPath /inbox)

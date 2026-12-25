@@ -1,0 +1,202 @@
+import { SymbolView } from "expo-symbols";
+import { memo } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { MEDIA_ICON } from "@/components/media-icon";
+import { ThemedText } from "@/components/themed-text";
+import { useMessages } from "@/i18n";
+import type { Times } from "@/i18n/time";
+import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
+import { messageLine } from "@shared/chat-row";
+import { format } from "@shared/format";
+import type { Message } from "@shared/messages";
+
+const AVATAR = 48;
+const LARGE_AVATAR = 64;
+const GAP = 12;
+const CHECK = 25;
+
+/** One flagged message: who wrote what, where, and the check that says it is done. */
+export const FlaggedRow = memo(function FlaggedRow({
+    id,
+    message,
+    chat,
+    done,
+    remindAt,
+    times,
+    now,
+    onOpen,
+    onMark,
+}: {
+    id: string;
+    /** Null until it is on the device. */
+    message: Message | null;
+    /** The name of its chat, or null when the list does not have it. */
+    chat: string | null;
+    done: boolean;
+    remindAt: number | null;
+    times: Times;
+    /** Any moment of the current day. */
+    now: number;
+    onOpen: (message: Message) => void;
+    onMark: (id: string, done: boolean) => void;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    const scale = Math.max(1, useWindowDimensions().fontScale);
+    const writer = (message?.sender as { userName?: string } | null | undefined)?.userName;
+    const name = message ? writer || t.chat.someone : "";
+    const { text, media } = message
+        ? messageLine(message, t.chats.row)
+        : { text: t.flagged.notHere, media: null };
+    const time = message ? times.short(Date.parse(message.tsSent) || 0, now) : "";
+    const remind = remindAt === null ? null : times.ahead(remindAt, now);
+    // In a direct chat both names are the same.
+    const place = chat && chat !== name ? chat : null;
+    const spoken = [
+        done && t.flagged.done,
+        [name, place].filter(Boolean).join(", "),
+        text,
+        time,
+        remind && format(t.chat.reminderSet, { time: remind }),
+    ];
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                borderBottomWidth: large ? StyleSheet.hairlineWidth : 0,
+                borderBottomColor: colors.separator,
+            }}
+        >
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={spoken.filter(Boolean).join(". ")}
+                disabled={!message}
+                onPress={() => message && onOpen(message)}
+                style={({ pressed }) => ({
+                    flex: 1,
+                    flexDirection: large ? "column" : "row",
+                    gap: large ? spacing.xs : GAP,
+                    paddingVertical: GAP,
+                    paddingStart: spacing.md,
+                    backgroundColor: pressed ? colors.fill : undefined,
+                    opacity: done ? 0.5 : 1,
+                })}
+            >
+                <Avatar name={name} size={large ? LARGE_AVATAR : AVATAR} />
+                <View style={{ flex: large ? undefined : 1, gap: 2 }}>
+                    <View
+                        style={{
+                            flexDirection: large ? "column" : "row",
+                            alignItems: large ? "flex-start" : "baseline",
+                            columnGap: spacing.sm,
+                        }}
+                    >
+                        {name ? (
+                            <ThemedText
+                                numberOfLines={large ? undefined : 1}
+                                style={{ flexShrink: 1, fontWeight: "500" }}
+                            >
+                                {name}
+                            </ThemedText>
+                        ) : null}
+                        <ThemedText
+                            variant="footnote"
+                            style={{
+                                flexShrink: 0,
+                                color: colors.textTertiary,
+                                fontVariant: ["tabular-nums"],
+                            }}
+                        >
+                            {time}
+                        </ThemedText>
+                    </View>
+                    {place ? (
+                        <ThemedText variant="footnote" numberOfLines={large ? undefined : 1}>
+                            {place}
+                        </ThemedText>
+                    ) : null}
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                        {media ? (
+                            <SymbolView
+                                name={MEDIA_ICON[media]}
+                                tintColor={colors.textSecondary}
+                                size={17}
+                                style={{ marginTop: 2 }}
+                            />
+                        ) : null}
+                        <ThemedText
+                            variant="secondary"
+                            numberOfLines={large ? 6 : 3}
+                            style={{
+                                flexShrink: 1,
+                                color: message ? colors.text : colors.textSecondary,
+                            }}
+                        >
+                            {text}
+                        </ThemedText>
+                    </View>
+                    {remind ? (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 6,
+                                paddingTop: 2,
+                            }}
+                        >
+                            <SymbolView
+                                name="bell.fill"
+                                tintColor={colors.warn}
+                                size={14 * scale}
+                            />
+                            <ThemedText
+                                variant="footnote"
+                                style={{
+                                    flexShrink: 1,
+                                    color: colors.warn,
+                                    fontVariant: ["tabular-nums"],
+                                }}
+                            >
+                                {remind}
+                            </ThemedText>
+                        </View>
+                    ) : null}
+                </View>
+            </Pressable>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={format(done ? t.flagged.reopen : t.flagged.markDone, {
+                    name: name || text,
+                })}
+                onPress={() => onMark(id, !done)}
+                style={({ pressed }) => ({
+                    width: MIN_TOUCH + spacing.md,
+                    minHeight: MIN_TOUCH,
+                    paddingTop: GAP,
+                    alignItems: "center",
+                    opacity: pressed ? 0.5 : 1,
+                })}
+            >
+                <SymbolView
+                    name={done ? "checkmark.circle.fill" : "circle"}
+                    tintColor={done ? colors.ok : colors.textTertiary}
+                    size={CHECK}
+                />
+            </Pressable>
+            {large ? null : (
+                <View
+                    style={{
+                        position: "absolute",
+                        bottom: 0,
+                        end: 0,
+                        start: spacing.md + AVATAR + GAP,
+                        height: StyleSheet.hairlineWidth,
+                        backgroundColor: colors.separator,
+                    }}
+                />
+            )}
+        </View>
+    );
+});

@@ -6,6 +6,7 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
@@ -376,6 +377,18 @@ export function testStarter(): Starter {
     };
 }
 
+/** The chat that is open gets another name and more members, once the job has pressed. */
+export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
+    if (!Settings.get("genosTestChatChange")) return;
+    afterTestPress(() =>
+        chats.onEvent("channel.updated", {
+            id: "test-chat-2",
+            title: "Kiosk launch 2027",
+            memberCount: 12,
+        })
+    );
+}
+
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
@@ -410,9 +423,57 @@ const toMessage =
         };
     };
 
-/** Something half written in quick capture. */
+/** Flagged for later: messages of the open chat, one with a reminder, and one of another chat. */
+export async function fillWithTestFlags(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
+    const language = testLanguage();
+    const now = Date.now();
+    const empty = !!Settings.get("genosTestFlags") || Settings.get("genosTestChats") === "empty";
+    const ago = (minutes: number) => new Date(now - minutes * MINUTE).toISOString();
+    const other = CHATS[language][4]!;
+    const elsewhere = toMessage(
+        "test-chat-5",
+        now,
+        userId
+    )({ by: other.by, ago: other.ago, blocks: [line(words(other.text))] }, 0);
+    const picture = `test-chat-2-${TALK[language].length - 2}`;
+    const flags = ["test-chat-2-2", picture, "test-chat-2-2-3", elsewhere.id].map(
+        (messageId, index) => ({
+            id: `test-chat-flag-${index}`,
+            messageId,
+            tsCreated: ago(10 + index),
+            completedAt: null,
+        })
+    );
+    const tomorrow = new Date(now + DAY).setHours(9, 0, 0, 0);
+    const reminder = {
+        messageId: "test-chat-2-2",
+        remindAt: new Date(tomorrow).toISOString(),
+    };
+    const mark = (key: string, value: unknown[]) =>
+        store.setMark(`flags.${key}`, JSON.stringify(empty ? [] : value));
+    await mark("open", flags);
+    await mark("reminders", [reminder]);
+    await mark("messages", [elsewhere]);
+}
+
+/** Something half written in quick capture, or a message that was taken there. */
 export function fillWithTestCapture(capture: Capture): Promise<void> {
     const japanese = getLocales()[0]?.languageCode === "ja";
+    const text = japanese
+        ? "デモの前に文面を確認してもらえますか？2つの案があります。"
+        : "Can you check the wording before the demo? Two versions:";
+    if (Settings.get("genosTestCapture") === "message") {
+        const source = {
+            href: "https://example.com/test-chat-2",
+            from: "",
+        };
+        const taken = capture.take({ kind: "todo", text, project: null, source });
+        // Opening the app puts away a message that nobody did anything with.
+        return taken.then(() => capture.change({ text }));
+    }
     return capture.change({
         text: japanese
             ? "印刷会社に電話して、用紙の納期を確認する"
@@ -426,7 +487,7 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
 
 export async function fillWithTestChats(
     store: ChatListStore &
-        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
+        Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
@@ -476,6 +537,10 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
+    // For the search. The two chats that the pictures show from the inside have their own.
+    for (const { id, latestMessage } of rows) {
+        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+    }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {

@@ -18,6 +18,7 @@ import { connectSocket } from "@/platform/socket";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
+import { createFlags, type Flags } from "@shared/flags";
 import { createInbox, type Inbox } from "@shared/inbox";
 import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
@@ -27,6 +28,8 @@ import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
+import type { RefWords } from "@shared/body";
+import { createSearch, type Search } from "@shared/search";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
@@ -50,16 +53,20 @@ export interface Data {
     capture: Capture;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
+    /** Messages flagged for later, and reminders of them. */
+    flags: Flags;
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
-    /** The chat, not opened yet. */
-    room: (channelId: string) => Room;
+    /** The chat, not opened yet. `at`: at that message instead of at its end. */
+    room: (channelId: string, at?: string) => Room;
     /** One thread of a chat, not opened yet. */
     thread: (channelId: string, rootId: string) => Thread;
+    /** Search in every chat, or in one. */
+    search: (refs: RefWords, channelId?: string) => Search;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -176,6 +183,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const {
                 fillWithTestCapture,
                 fillWithTestChats,
+                fillWithTestFlags,
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
@@ -183,6 +191,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
@@ -191,16 +200,29 @@ async function start(account: OpenAccount): Promise<Running> {
         await inbox.open();
         const chats = createChats({ store, api: null, userId, teamId, onError });
         await chats.open();
+        const flags = createFlags({
+            store,
+            api: null,
+            send: async () => null,
+            connected: () => false,
+            chats,
+            onError,
+        });
+        await flags.open();
         let starter: Starter | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { goTestOffline, hearTestPeople, testStarter } = await import("./test-chats");
+            const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
+                "./test-chats"
+            );
             goTestOffline(chats, inbox, tasks, notes);
+            changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
         }
-        const room = (channelId: string) =>
+        const room = (channelId: string, at?: string) =>
             createRoom({
                 channelId,
+                at,
                 store,
                 api: null,
                 catchUp: async () => true,
@@ -217,6 +239,8 @@ async function start(account: OpenAccount): Promise<Running> {
                 catchUp: async () => true,
                 onError,
             });
+        const search = (refs: RefWords, channelId?: string) =>
+            createSearch({ store, api: null, teamId, channelId, refs, onError });
         const nothing = async () => null;
         return {
             store,
@@ -225,12 +249,14 @@ async function start(account: OpenAccount): Promise<Running> {
             starter,
             capture,
             inbox,
+            flags,
             tasks,
             notes,
             sync: null,
             reads: null,
             room,
             thread,
+            search,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             people: nothing,
@@ -242,6 +268,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => presence.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
+                    () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
                     ...stopFiles,
@@ -257,7 +284,8 @@ async function start(account: OpenAccount): Promise<Running> {
             files.onConnected();
             void sync.onConnected().catch(onError);
             void capture.onConnected();
-            void inbox.onConnected();
+            // After the inbox: a phone sends only a few requests to one server at once.
+            void inbox.onConnected().finally(() => flags.onConnected());
             void tasks.onConnected();
             void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
@@ -270,6 +298,7 @@ async function start(account: OpenAccount): Promise<Running> {
         onOffline: () => {
             chats.onOffline();
             inbox.onOffline();
+            flags.onOffline();
             tasks.onOffline();
             notes.onOffline();
         },
@@ -278,6 +307,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
             inbox.onEvent(name, payload);
+            flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
             presence.onEvent(name, payload);
         },
@@ -315,9 +345,19 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
 
+    const flags = createFlags({
+        store,
+        api,
+        send: (name, payload) => live.request(name, payload),
+        connected: () => live.connected,
+        chats,
+        onError,
+    });
+
     await reads.open();
     await chats.open();
     await inbox.open();
+    await flags.open();
     live.start();
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
@@ -336,15 +376,17 @@ async function start(account: OpenAccount): Promise<Running> {
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
+            () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
         ]);
-    const room = (channelId: string) =>
+    const room = (channelId: string, at?: string) =>
         createRoom({
             channelId,
+            at,
             store,
             api,
             catchUp: sync.catchUp,
@@ -354,6 +396,8 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
+    const search = (refs: RefWords, channelId?: string) =>
+        createSearch({ store, api, teamId, channelId, refs, onError });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -369,12 +413,14 @@ async function start(account: OpenAccount): Promise<Running> {
         starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,
+        flags,
         tasks,
         notes,
         sync,
         reads,
         room,
         thread,
+        search,
         rooms,
         actions,
         people,

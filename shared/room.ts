@@ -4,7 +4,7 @@
  * replaces only the messages it is about, so everything else keeps its identity and is not drawn
  * again.
  */
-import type { Api } from "./api";
+import { type Api, ApiError } from "./api";
 import {
     inMainTimeline,
     isMessage,
@@ -15,8 +15,13 @@ import {
     type ThreadSummary,
     type Unsent,
 } from "./messages";
+import { fetchOlder } from "./older";
 
 const PAGE = 40;
+/** Around a message that is opened: a few after it, and enough before it to fill a screen. */
+export const AFTER_FOUND = 10;
+/** Pages of 500 that are fetched to get to a message, before the person is asked. As on the web. */
+const MOST_PAGES = 10;
 /** The server counts unread messages to 100, so from there the place is not known. */
 const TOO_MANY_UNREAD = 100;
 
@@ -28,6 +33,13 @@ export interface RoomState {
     /** "gone": the chat does not exist for this person. */
     status: "loading" | "ready" | "failed" | "gone";
     older: "more" | "loading" | "failed" | "end";
+    /** What comes after the messages. Only a chat opened at an old message has more. */
+    newer: "end" | "more" | "loading";
+    /**
+     * The message the chat was opened at. "missing": it was deleted, or is not for this person;
+     * then the chat is as always. "far": not among many older ones yet, and it can go on.
+     */
+    target: null | "looking" | "here" | "missing" | "far" | "failed";
     /** The first message that was unread when the chat was opened. */
     newFrom: string | null;
     /** Who answered, by message. */
@@ -38,6 +50,8 @@ export interface RoomState {
 
 export interface RoomOptions {
     channelId: string;
+    /** Opens the chat at this message instead of at its end. */
+    at?: string;
     store: RoomStore;
     /** Null in a build with no servers. */
     api: Api | null;
@@ -58,12 +72,14 @@ export interface RoomOptions {
 }
 
 export function createRoom(options: RoomOptions) {
-    const { channelId, store, api, catchUp, userId, unread, onError = () => {} } = options;
+    const { channelId, at, store, api, catchUp, userId, unread, onError = () => {} } = options;
     let state: RoomState = {
         messages: [],
         unsent: [],
         status: "loading",
         older: "more",
+        newer: at ? "more" : "end",
+        target: at ? "looking" : null,
         newFrom: null,
         threads: {},
         failedIn: [],
@@ -82,7 +98,8 @@ export function createRoom(options: RoomOptions) {
     function publish(change: Partial<RoomState>) {
         if (closed) return;
         state = { ...state, ...change };
-        if (settled && looking) {
+        // Not in the middle of the chat: there may be more unread ones after it.
+        if (settled && looking && state.newer === "end") {
             const first = firstNew();
             looking = first === undefined;
             state.newFrom = first ?? null;
@@ -131,6 +148,15 @@ export function createRoom(options: RoomOptions) {
     const same = (a: Message | undefined, b: Message) =>
         a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
+    /** Messages that did not change stay the same objects, so their rows are not drawn again. */
+    function kept(messages: Message[]): Message[] {
+        const before = new Map(state.messages.map((message) => [message.id, message]));
+        return messages.map((message) => {
+            const old = before.get(message.id);
+            return old && same(old, message) ? old : message;
+        });
+    }
+
     /** The summaries with these messages read again. The others, and equal ones, stay the same. */
     async function threadsWith(messages: Message[], roots: Iterable<string> = []) {
         const answered = messages.filter((m) => Number(m.replyCount) > 0).map((m) => m.id);
@@ -150,20 +176,84 @@ export function createRoom(options: RoomOptions) {
     }
 
     async function readAll() {
+        if (state.newer !== "end") {
+            // The copy was replaced, and what is on the screen may have left it.
+            if (!(await readAround()) && state.target === "here") {
+                publish({ target: "looking" });
+                void find();
+            }
+            return;
+        }
         const [messages, known] = await Promise.all([
             store.page(channelId, null, Math.max(PAGE, state.messages.length)),
             store.cursor(channelId, "main"),
         ]);
-        const before = new Map(state.messages.map((message) => [message.id, message]));
         publish({
             threads: await threadsWith(messages),
-            messages: messages.map((message) => {
-                const old = before.get(message.id);
-                return old && same(old, message) ? old : message;
-            }),
+            messages: kept(messages),
             older: "more",
             ...(known !== null && { status: "ready" as const }),
         });
+    }
+
+    /** The part of the chat with the message it was opened at. False when that is not here. */
+    async function readAround(): Promise<boolean> {
+        // As much on both sides as is there already: someone may be reading at its end.
+        const place = state.messages.findIndex((message) => message.id === at);
+        const newer = Math.max(AFTER_FOUND, place);
+        const older = Math.max(PAGE, state.messages.length - 1 - place);
+        const messages = await store.around(channelId, at!, newer, older);
+        if (!messages) return false;
+        const after = messages.findIndex((message) => message.id === at);
+        publish({
+            messages: kept(messages),
+            threads: await threadsWith(messages),
+            status: "ready",
+            older: "more",
+            newer: after < newer ? "end" : "more",
+            target: "here",
+        });
+        return true;
+    }
+
+    /** The end of the chat, as if it had been opened without a message. */
+    async function giveUp() {
+        await next(async () => {
+            publish({ target: "missing", newer: "end" });
+            await readAll();
+        });
+    }
+
+    let finding: Promise<void> | null = null;
+    /** Fetches older messages until the one it was opened at is among them. */
+    function find(): Promise<void> {
+        finding ??= (async () => {
+            try {
+                if (await next(readAround)) return;
+                if (!api) return await giveUp();
+                // The chat itself could not be loaded, so there is nothing to go back from.
+                if (state.status !== "ready") return publish({ target: "failed" });
+                const path = `/api/v3/messages/${encodeURIComponent(at!)}/`;
+                const message = await api.get<unknown>(path);
+                const shown =
+                    isMessage(message) &&
+                    message.channelId === channelId &&
+                    inMainTimeline(message) &&
+                    !message.deletedAt;
+                if (!shown) return await giveUp();
+                for (let page = 0; page < MOST_PAGES && !closed; page += 1) {
+                    const more = await fetchOlder(api, store, channelId);
+                    if (await next(readAround)) return;
+                    if (!more) return await giveUp();
+                }
+                publish({ target: "far" });
+            } catch (error) {
+                if (error instanceof ApiError && error.fromApi) return await giveUp();
+                onError(error);
+                publish({ target: "failed" });
+            }
+        })().finally(() => (finding = null));
+        return finding;
     }
 
     async function readSome(ids: string[]): Promise<Pick<RoomState, "messages" | "threads">> {
@@ -173,13 +263,15 @@ export function createRoom(options: RoomOptions) {
             state.messages.filter((m) => about.has(m.id)).map((message) => [message.id, message])
         );
         const oldest = state.messages.at(-1);
+        const newest = state.messages[0];
         const shown = [...rows.values()].filter(
             (row) =>
                 row.channelId === channelId &&
                 inMainTimeline(row) &&
                 !row.deletedAt &&
-                // What is older than the loaded part comes with its page.
-                (known.has(row.id) || !oldest || state.older === "end" || isOlder(oldest, row))
+                // What is older or newer than the loaded part comes with its page.
+                (known.has(row.id) || !oldest || state.older === "end" || isOlder(oldest, row)) &&
+                (state.newer === "end" || (!!newest && !isOlder(newest, row)))
         );
         const unchanged =
             shown.length === known.size && shown.every((row) => same(known.get(row.id), row));
@@ -240,19 +332,6 @@ export function createRoom(options: RoomOptions) {
         });
     }
 
-    async function fetchOlder(from: Api): Promise<boolean> {
-        const { id, end } = await store.oldest(channelId);
-        if (end || !id) return false;
-        const answer = await from.get<{ messages?: unknown; hasMore?: unknown }>(
-            `/api/v3/channels/${encodeURIComponent(channelId)}/messages/older/`,
-            { before: id }
-        );
-        if (!Array.isArray(answer?.messages)) throw new Error("not a page of messages");
-        const messages = answer.messages.filter(isMessage);
-        await store.addOlder(channelId, id, messages, answer.hasMore !== true);
-        return true;
-    }
-
     const readOlder = () =>
         next(async () => {
             const page = await store.page(channelId, state.messages.at(-1) ?? null, PAGE);
@@ -282,18 +361,24 @@ export function createRoom(options: RoomOptions) {
                 await readAll();
             });
             await update();
+            if (state.target === "looking") await find();
         },
 
         /** Another try after a failure. */
         async retry() {
+            if (state.target === "failed" || state.target === "far") {
+                publish({ target: "looking" });
+            }
             if (state.status === "failed") publish({ status: "loading" });
-            await update();
+            if (state.target !== "looking" || !settled) await update();
+            if (state.target === "looking") await find();
         },
 
         /** The connection is back: what failed without it is tried again. */
         async onConnected() {
             if (state.older === "failed") publish({ older: "more" });
-            if (state.status === "failed" || !settled) await this.retry();
+            const failed = state.status === "failed" || state.target === "failed";
+            if (failed || !settled) await this.retry();
         },
 
         async loadOlder() {
@@ -302,7 +387,7 @@ export function createRoom(options: RoomOptions) {
             publish({ older: "loading" });
             try {
                 if (await readOlder()) return;
-                const asked = api ? await fetchOlder(api) : false;
+                const asked = api ? await fetchOlder(api, store, channelId) : false;
                 if (asked && (await readOlder())) return;
                 const { end } = await store.oldest(channelId);
                 publish({ older: end || !asked ? "end" : "more" });
@@ -310,6 +395,28 @@ export function createRoom(options: RoomOptions) {
                 onError(error);
                 publish({ older: "failed" });
             }
+        },
+
+        async loadNewer() {
+            if (state.newer !== "more" || state.target !== "here") return;
+            publish({ newer: "loading" });
+            await next(async () => {
+                // The list may have been read again since, by what was waiting before this.
+                const newest = state.messages[0];
+                if (state.newer !== "loading" || state.target !== "here" || !newest) return;
+                try {
+                    const page = await store.newer(channelId, newest, PAGE);
+                    const threads = await threadsWith(page);
+                    publish({
+                        messages: [...page, ...state.messages],
+                        newer: page.length < PAGE ? "end" : "more",
+                        threads,
+                    });
+                } catch (error) {
+                    onError(error);
+                    publish({ newer: "more" });
+                }
+            });
         },
 
         close() {

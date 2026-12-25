@@ -5,6 +5,10 @@ import { FlatList, RefreshControl, View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { FlaggedLink } from "@/features/flags/flagged-link";
+import { SearchBar } from "@/features/search/search-bar";
+import { SearchResults } from "@/features/search/search-results";
+import { useSearch } from "@/features/search/use-search";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -38,8 +42,8 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const pinned = list?.pinned;
     const muted = list?.muted;
     const online = useOnline();
-    const renderItem = useCallback(
-        ({ item }: { item: Chat }) => {
+    const renderChat = useCallback(
+        (item: Chat) => {
             const partner = partnerId(item);
             return (
                 <ChatListRow
@@ -58,6 +62,10 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
         [drafts, pinned, muted, online, userId, times, now, open]
     );
 
+    const renderItem = useCallback(({ item }: { item: Chat }) => renderChat(item), [renderChat]);
+    const search = useSearch();
+    const searching = search.typed !== "";
+
     const ready = list?.status === "ready";
     useEffect(() => {
         if (ready) onReady?.();
@@ -73,60 +81,81 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     };
 
     return (
-        <FlatList
-            data={shown}
-            keyExtractor={keyOf}
-            renderItem={renderItem}
-            contentInsetAdjustmentBehavior="automatic"
-            style={{ backgroundColor: colors.background }}
-            contentContainerStyle={{ flexGrow: 1 }}
-            refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
-            ListHeaderComponent={
-                ready && chats.length ? (
-                    <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
-                        <FilterChips value={filter} onChange={setFilter} />
-                        {offline === null ? null : (
-                            <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
-                                <Pill
-                                    icon="wifi.slash"
-                                    text={format(t.chats.offline, {
-                                        time: times.moment(offline, now),
-                                    })}
+        <>
+            <SearchBar placeholder={t.search.everywhere} test="search" onType={search.setTyped} />
+            <FlatList
+                // Covered by what was found.
+                accessibilityElementsHidden={searching}
+                importantForAccessibility={searching ? "no-hide-descendants" : "auto"}
+                data={shown}
+                keyExtractor={keyOf}
+                renderItem={renderItem}
+                contentInsetAdjustmentBehavior="automatic"
+                style={{ backgroundColor: colors.background }}
+                contentContainerStyle={{ flexGrow: 1 }}
+                refreshControl={
+                    <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
+                }
+                ListHeaderComponent={
+                    ready && chats.length ? (
+                        <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
+                            <FilterChips value={filter} onChange={setFilter} />
+                            {offline === null ? null : (
+                                <View
+                                    style={{ flexDirection: "row", paddingHorizontal: spacing.md }}
+                                >
+                                    <Pill
+                                        icon="wifi.slash"
+                                        text={format(t.chats.offline, {
+                                            time: times.moment(offline, now),
+                                        })}
+                                    />
+                                </View>
+                            )}
+                            {filter === "all" ? <FlaggedLink /> : null}
+                        </View>
+                    ) : undefined
+                }
+                ListEmptyComponent={
+                    ready ? (
+                        chats.length ? (
+                            <Message title={t.chats.noneInFilter} />
+                        ) : (
+                            <Message
+                                icon="bubble.left.and.bubble.right"
+                                title={t.chats.empty}
+                                body={t.chats.emptyBody}
+                            >
+                                <Button
+                                    variant="primary"
+                                    title={t.chats.start}
+                                    onPress={() => router.push("/new-chat")}
                                 />
-                            </View>
-                        )}
-                    </View>
-                ) : undefined
-            }
-            ListEmptyComponent={
-                ready ? (
-                    chats.length ? (
-                        <Message title={t.chats.noneInFilter} />
-                    ) : (
+                            </Message>
+                        )
+                    ) : failed ? (
                         <Message
-                            icon="bubble.left.and.bubble.right"
-                            title={t.chats.empty}
-                            body={t.chats.emptyBody}
+                            icon="exclamationmark.circle"
+                            title={t.chats.failed.title}
+                            body={t.chats.failed.body}
                         >
-                            <Button
-                                variant="primary"
-                                title={t.chats.start}
-                                onPress={() => router.push("/new-chat")}
-                            />
+                            <Button title={t.error.retry} onPress={retry} />
                         </Message>
+                    ) : (
+                        <ListSkeleton />
                     )
-                ) : failed ? (
-                    <Message
-                        icon="exclamationmark.circle"
-                        title={t.chats.failed.title}
-                        body={t.chats.failed.body}
-                    >
-                        <Button title={t.error.retry} onPress={retry} />
-                    </Message>
-                ) : (
-                    <ListSkeleton />
-                )
-            }
-        />
+                }
+            />
+            {searching ? (
+                <SearchResults
+                    search={search}
+                    chats={chats}
+                    userId={userId}
+                    times={times}
+                    now={now}
+                    renderChat={renderChat}
+                />
+            ) : null}
+        </>
     );
 }
