@@ -25,6 +25,7 @@ shot() { # name, wait for screen, args
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
 echo "TIME ready $SECONDS"
+if [ "$PART" = taps ]; then
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
@@ -35,7 +36,9 @@ grep PROBE "$out/taps.log" || tail -60 "$out/taps.log"
 xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path "$out/taps" || true
 rm -rf "$out/taps.xcresult"
 echo "TIME tapped $SECONDS"
+else
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(tasks-dark|tasks-japanese|task-(dark|japanese|due)|projects|project-dark|reminder|unsent|choose-files|account-(dark|japanese)|capture-(dark|japanese|offline)|notes-dark|inbox-offline|chats-(japanese|offline)|chat-japanese|thread-japanese)' \
+ONLY='^(chats-(dark|japanese|offline-light)|search-(light|large-text|offline-light|later-light|chat-light)|inbox-(large-text|offline)|chat-(large-text|japanese|swipe-turned)|task-(dark|japanese|due-light|due-dark|status-light)|tasks-dark|project-dark|account-dark|account-japanese|reminder-menu-light|unsent-menu-light|choose-files-light|message-menu-(dark|japanese|large-text)|flagged-dark|remind-dark|capture-dark|thread-japanese)' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 echo "TIME done $SECONDS"
+fi
