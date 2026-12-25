@@ -494,6 +494,12 @@ export const ja: Messages = {
             failed: "Genosから応答がありません。入力した内容は残っています。",
         },
         noDescription: "説明はありません",
+        description: "説明",
+        editDescription: "説明を編集",
+        editOffline: {
+            title: "オフラインです",
+            body: "説明の編集には接続が必要です。",
+        },
         links: "リンク",
         files: "ファイル",
         subTasks: "サブタスク",

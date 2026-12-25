@@ -7,6 +7,7 @@ import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
 import { title } from "./helpers/task-bars";
@@ -20,10 +21,16 @@ jest.mock("expo-router", () => {
     const { bars: make } = jest.requireActual("./helpers/task-bars");
     return {
         Stack: make(),
-        router: { push: (path: string) => mockPush(path), navigate: mockPush },
+        router: {
+            push: (path: string) => mockPush(path),
+            navigate: (path: string) => mockPush(path),
+        },
         useRouter: () => ({ push: mockPush }),
         useIsFocused: () => mockFront.now,
-        useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+        useFocusEffect: (effect: () => void) => {
+            const front = mockFront.now;
+            useEffect(() => (front ? effect() : undefined), [effect, front]);
+        },
         Color: {},
     };
 });
@@ -296,8 +303,6 @@ describe("one task", () => {
         }
         expect(screen.getByText("What it is about")).toBeOnTheScreen();
         expect(screen.getByText("Comment 32")).toBeOnTheScreen();
-        // The description is written in a web part that is not there yet.
-        expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
     });
 
     test("what it names opens", async () => {
@@ -330,6 +335,58 @@ describe("one task", () => {
     test("without comments it says so", async () => {
         await show(full(), <TaskScreen id="1" />);
         expect(await screen.findByText("No comments yet")).toBeOnTheScreen();
+    });
+});
+
+describe("the description", () => {
+    const edit = () => button("Edit description");
+
+    test("its button opens the editor, for a task and for a milestone", async () => {
+        const server = full();
+        server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
+        server.details["10"] = { card: { kind: "milestone" } };
+        await show(server, <TaskScreen id="10" />);
+        expect(await screen.findByRole("header", { name: "Description" })).toBeOnTheScreen();
+        await fireEvent.press(edit());
+        expect(mockPush).toHaveBeenCalledWith("/task/10/description?projectId=1");
+    });
+
+    test("back from the editor the task is asked for, and once more a little later", async () => {
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("What it is about");
+        const asked = () => server.asked("/api/v3/tasks/cards/").length;
+        jest.useFakeTimers();
+        const show_ = async (front: boolean) => {
+            mockFront.now = front;
+            await screen.rerender(<TaskScreen id="1" />);
+        };
+        await fireEvent.press(edit());
+        await show_(false);
+        const before = asked();
+        await show_(true);
+        await act(async () => void (await jest.advanceTimersByTimeAsync(100)));
+        expect(asked()).toBe(before + 1);
+        await act(async () => void (await jest.advanceTimersByTimeAsync(ASK_AGAIN_MS)));
+        expect(asked()).toBe(before + 2);
+        // Another return, with no editor before it, asks once.
+        await show_(false);
+        await show_(true);
+        await act(async () => void (await jest.advanceTimersByTimeAsync(ASK_AGAIN_MS * 2)));
+        expect(asked()).toBe(before + 3);
+    });
+
+    test("without a connection the editor does not open, and it says why", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { tasks } = await show(full(), <TaskScreen id="1" />);
+        await screen.findByText("What it is about");
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(edit());
+        expect(alert).toHaveBeenCalledWith(
+            "You’re offline",
+            "Editing the description needs a connection."
+        );
+        expect(mockPush).not.toHaveBeenCalled();
     });
 });
 

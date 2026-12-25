@@ -21,6 +21,7 @@ const SCREENS = [
     "/notes/team",
     "/project/1",
     "/task/test-task-214",
+    "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
     // At one message, as from the search.

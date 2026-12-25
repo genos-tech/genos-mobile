@@ -27,6 +27,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="chat/[id]" options={solidBar} />
             <Stack.Screen name="chat/[id]/thread/[root]" options={solidBar} />
             <Stack.Screen name="note/[id]" options={solidBar} />
+            <Stack.Screen name="task/[id]/description" options={solidBar} />
             <Stack.Screen name="dashboard" options={solidBar} />
             <Stack.Screen name="project/[id]/board" options={solidBar} />
             <Stack.Screen name="project/[id]/manage" options={solidBar} />
