@@ -33,7 +33,11 @@ final class DateTests: XCTestCase {
         print("PROBE due after a day of the calendar: \(row.label)"); say("due-after-calendar")
         row.tap(); sleep(2)
         app.datePickers.firstMatch.buttons.firstMatch.tap(); sleep(1); say("due-wheel")
-        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "March"); sleep(2); say("due-wheel-turned")
+        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "March"); sleep(4); say("due-wheel-turned")
+        let take = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch
+        print("PROBE take: \(take.exists ? take.label : "none") alert=\(app.alerts.count)")
+        if take.exists { take.tap(); sleep(3) }
+        print("PROBE after take: alert=\(app.alerts.count)"); say("due-wheel-taken")
     }
 
     func test2Capture() {

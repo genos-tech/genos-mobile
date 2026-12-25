@@ -44,7 +44,7 @@ final class HeldTests: XCTestCase {
     func test4Choice() {
         open("/chat/test-chat-2")
         hold(0.5, 0.5)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind'")).firstMatch.tap(); sleep(2); say("held-remind")
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Remind'")).firstMatch.tap(); sleep(2); say("held-remind")
     }
     func test5Large() {
         // A message that was sent.

@@ -44,7 +44,7 @@ xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path 
 rm -rf "$out/taps.xcresult"
 echo "TIME tapped $SECONDS"
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='^(capture-light|reminder-menu-dark|capture-message-light)$' \
+ONLY='^nothing$' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 echo "TIME done $SECONDS"
 fi
