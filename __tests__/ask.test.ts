@@ -1,0 +1,401 @@
+import { type Api, ApiError, createStreams } from "@shared/api";
+import { createAsk } from "@shared/ask";
+
+import { askServer } from "./helpers/ask-server";
+
+const CARD = {
+    type: "tool_call_pending_approval",
+    step: 2,
+    tool_name: "create_task",
+    arguments: { title: "Ticket screen" },
+    approval_token: "yes-1",
+    run_id: "run-1",
+};
+const DONE = { type: "done", session_id: "s1", run_id: "run-1" };
+const text = (words: string) => ({ type: "answer_delta", text: words });
+
+function conversation(options: { get?: Api["get"]; draft?: string } = {}) {
+    const server = askServer();
+    const kept: string[] = [];
+    const tokens = ["a", "b"];
+    const ask = createAsk({
+        server: {
+            api: { get: options.get ?? jest.fn() } as unknown as Api,
+            open: createStreams({
+                base: "https://api.example.com",
+                open: server.open,
+                token: async (refused) => (refused ? tokens[1]! : tokens[0]!),
+            }),
+        },
+        teamId: "team",
+        locale: () => "ja",
+        draft: options.draft,
+        keepDraft: (value) => kept.push(value),
+    });
+    const send = async (question: string) => {
+        ask.write(question);
+        ask.send();
+        await server.settle();
+        return server.last();
+    };
+    const turn = () => ask.get().turns.at(-1)!;
+    return { ask, server, kept, send, turn };
+}
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+const draw = () => jest.advanceTimersByTime(100);
+
+test("asks nothing before it is sent, and not with an empty field", async () => {
+    const { ask, server } = conversation({ draft: "from last time" });
+    expect(ask.get().draft).toBe("from last time");
+    ask.write("  ");
+    ask.send();
+    await server.settle();
+    expect(server.asked).toHaveLength(0);
+});
+
+test("an answer: its steps, its text in pieces, its sources and its conversation", async () => {
+    const { ask, server, kept, send, turn } = conversation();
+    const first = await send("What is open?");
+    expect(first).toMatchObject({
+        path: "/api/v2/agent/ask/",
+        token: "Bearer a",
+        body: { query: "What is open?", team_id: "team", new_conversation: true, locale: "ja" },
+    });
+    expect(ask.get().draft).toBe("");
+    // The copy on the device goes only once the server has the question.
+    expect(kept).toEqual(["What is open?"]);
+    await first.take();
+    expect(kept).toEqual(["What is open?", ""]);
+    await first.say({ type: "tool_call_start", step: 1, tool_name: "search_tasks" });
+    expect(turn().steps).toEqual([{ step: 1, tool: "search_tasks", state: "running" }]);
+    await first.say(
+        { type: "tool_call_result", step: 1, tool_name: "search_tasks", summary: "3" },
+        { type: "sources", sources: [{ entity_type: "task", entity_id: "task:1" }] },
+        { type: "something_new" }
+    );
+    const line = JSON.stringify(text("残りは"));
+    await first.piece(line.slice(0, 20));
+    await first.piece(`${line.slice(20)}\n${JSON.stringify(text("一つ"))}\n`);
+    expect(turn().answer).toBe("");
+    draw();
+    expect(turn().answer).toBe("残りは一つ");
+    // Its last line has no line break.
+    await first.piece(JSON.stringify(DONE));
+    await first.end();
+    expect(turn()).toMatchObject({
+        state: "done",
+        answer: "残りは一つ",
+        steps: [{ step: 1, tool: "search_tasks", state: "done" }],
+        sources: [{ entity_type: "task", entity_id: "task:1" }],
+    });
+    const second = await send("And then?");
+    expect(second.body).toMatchObject({ session_id: "s1", resume: true });
+    expect(second.body).not.toHaveProperty("new_conversation");
+    expect(ask.get().turns).toHaveLength(2);
+    expect(server.asked).toHaveLength(2);
+});
+
+test("stopping ends it on the server too, and what came stays", async () => {
+    const { ask, send, turn } = conversation();
+    const asked = await send("Long one");
+    await asked.take();
+    await asked.say(text("Three things"), {
+        type: "tool_call_start",
+        step: 1,
+        tool_name: "search_tasks",
+    });
+    await asked.say(text(" are"));
+    ask.stop();
+    expect(asked.closed).toBe(true);
+    expect(turn()).toMatchObject({ state: "stopped", answer: "Three things are", steps: [] });
+    await asked.say(text(" late"), DONE);
+    draw();
+    expect(turn().answer).toBe("Three things are");
+    expect(ask.get().problem).toBeNull();
+    // Something was answered, so asking again adds to it.
+    ask.again();
+    expect(ask.get().turns.map((one) => one.state)).toEqual(["stopped", "running"]);
+});
+
+test("stopped before the server said a word, the question is not back in the field", async () => {
+    const { ask, server, kept, send, turn } = conversation();
+    await send("Quick");
+    ask.stop();
+    await server.settle();
+    expect(turn().state).toBe("stopped");
+    expect(ask.get()).toMatchObject({ draft: "", problem: null });
+    expect(kept.at(-1)).toBe("");
+    ask.again();
+    expect(ask.get().turns).toHaveLength(1);
+});
+
+test.each([
+    [429, { limit_reached: true, error: "Upgrade" }, "limit"],
+    [429, {}, "busy"],
+    [503, { category: "service_unavailable" }, "away"],
+    [400, {}, "failed"],
+])("refused with %s %j: the question is back, with why", async (status, body, problem) => {
+    const { ask, kept, send } = conversation();
+    const asked = await send("What is open?");
+    await asked.take(status, body);
+    expect(ask.get()).toMatchObject({ turns: [], problem, draft: "What is open?" });
+    expect(kept.at(-1)).toBe("What is open?");
+});
+
+test("without a network the question is back, before what was typed since", async () => {
+    const { ask, send } = conversation();
+    const asked = await send("First");
+    ask.write("Second");
+    await asked.drop();
+    expect(ask.get()).toMatchObject({ turns: [], problem: "offline", draft: "First\nSecond" });
+    await send("First");
+    expect(ask.get().problem).toBeNull();
+});
+
+test("a refused token is renewed once", async () => {
+    const { server, send, turn } = conversation();
+    const asked = await send("What is open?");
+    await asked.take(401);
+    expect(server.asked.map((one) => one.token)).toEqual(["Bearer a", "Bearer b"]);
+    await server.last().take();
+    await server.last().say(text("Nothing"), DONE);
+    expect(turn()).toMatchObject({ state: "done", answer: "Nothing" });
+});
+
+test.each(["end", "drop"] as const)(
+    "%s without a last word: the connection was lost",
+    async (how) => {
+        const { ask, send, turn } = conversation();
+        const asked = await send("What is open?");
+        await asked.take();
+        await asked.say(text("Three"));
+        await asked[how]();
+        expect(turn()).toMatchObject({ state: "lost", answer: "Three" });
+        ask.again();
+        expect(turn()).toMatchObject({ state: "running", question: "What is open?" });
+    }
+);
+
+test("two minutes of silence are a lost connection", async () => {
+    const { send, turn } = conversation();
+    const asked = await send("What is open?");
+    await asked.take();
+    jest.advanceTimersByTime(110_000);
+    await asked.say({ type: "tool_call_start", step: 1, tool_name: "search_tasks" });
+    jest.advanceTimersByTime(110_000);
+    expect(turn().state).toBe("running");
+    jest.advanceTimersByTime(20_000);
+    expect(turn().state).toBe("lost");
+    expect(asked.closed).toBe(true);
+});
+
+test.each([
+    ["You've run out of AI credits, so this request stopped partway. Or upgrade.", "limit"],
+    ["This conversation has grown too long for the AI model to answer in.", "tooLong"],
+    ["The AI model declined to answer this request.", "declined"],
+    ["Agent did not reach a final answer in 10 steps.", "narrower"],
+    ["Agent crashed (ref abc).", "failed"],
+])("the server's %s is said in the app's own words", async (message, failure) => {
+    const { send, turn } = conversation();
+    const asked = await send("What is open?");
+    await asked.take();
+    await asked.say({ type: "error", message });
+    expect(turn()).toMatchObject({ state: "failed", failure });
+    expect(JSON.stringify(turn())).not.toContain(message);
+});
+
+describe("a change that waits for a yes", () => {
+    async function waiting() {
+        const all = conversation();
+        const asked = await all.send("Make a task");
+        await asked.take();
+        await asked.say(
+            { type: "sources", sources: [{ entity_type: "note", entity_id: "note:task:3" }] },
+            CARD
+        );
+        return all;
+    }
+
+    test("shows all of it, and nothing is done yet", async () => {
+        const { server, turn } = await waiting();
+        expect(turn()).toMatchObject({
+            state: "waiting",
+            card: { tool: "create_task", args: { title: "Ticket screen" }, more: false },
+        });
+        expect(server.asked).toHaveLength(1);
+        expect(server.last().closed).toBe(true);
+    });
+
+    test.each(["approve", "reject"] as const)("%s goes on with the answer", async (decision) => {
+        const { ask, server, turn } = await waiting();
+        void ask.decide(decision);
+        // A second tap does nothing.
+        void ask.decide("approve");
+        await server.settle();
+        expect(server.asked).toHaveLength(2);
+        expect(server.last()).toMatchObject({
+            path: "/api/v2/agent/decide/",
+            body: { run_id: "run-1", approval_token: "yes-1", decision },
+        });
+        await server.last().take();
+        const made = { entity_type: "task", entity_id: "task:9", operated: true };
+        await server.last().say({ type: "sources", sources: [made] }, text("Done."), DONE);
+        expect(turn()).toMatchObject({ state: "done", answer: "Done.", decision });
+        expect(turn().sources.map((one) => one.entity_id)).toEqual(["note:task:3", "task:9"]);
+        expect(ask.get().sessionId).toBe("s1");
+    });
+
+    test.each([
+        [410, "expired", null],
+        [409, "settled", null],
+        [503, "waiting", "away"],
+    ])("an answer of %s to the yes: %s", async (status, state, problem) => {
+        const { ask, server, turn } = await waiting();
+        void ask.decide("approve");
+        await server.settle();
+        await server.last().take(status);
+        expect(turn().state).toBe(state);
+        expect(ask.get().problem).toBe(problem);
+    });
+
+    test("a yes whose answer was lost says so: it may have been done", async () => {
+        const { ask, server, turn } = await waiting();
+        void ask.decide("approve");
+        await server.settle();
+        await server.last().take();
+        await server.last().drop();
+        expect(turn()).toMatchObject({ state: "lost", decision: "approve" });
+    });
+
+    test("another question leaves it behind, and comes back when it is refused", async () => {
+        const { ask, send } = await waiting();
+        const next = await send("Something else");
+        expect(ask.get().turns.map((one) => one.state)).toEqual(["undecided", "running"]);
+        await next.take(503);
+        expect(ask.get().turns.map((one) => one.state)).toEqual(["waiting"]);
+    });
+});
+
+describe("earlier conversations", () => {
+    const turns = [
+        {
+            run_id: "1",
+            query: "Old",
+            answer: "",
+            status: "awaiting_approval",
+            pending_approval: CARD,
+        },
+        { run_id: "2", query: "Stopped", answer: "Half", status: "cancelled" },
+        {
+            run_id: "3",
+            query: "Broken",
+            answer: "",
+            status: "error",
+            error: "Agent crashed (ref x).",
+        },
+        { run_id: "4", query: "No credits", answer: "", status: "error", error: null },
+        { run_id: "5", query: "Fine", answer: "Yes", status: "done", sources: [] },
+        "nonsense",
+        {
+            run_id: "6",
+            query: "Make it",
+            answer: "",
+            status: "awaiting_approval",
+            pending_approval: CARD,
+        },
+    ];
+
+    test("one goes on where it was", async () => {
+        const get = jest.fn(async () => ({ turns })) as unknown as Api["get"];
+        const { ask, server, send } = conversation({ get });
+        const opening = ask.open("s/9");
+        expect(ask.get()).toMatchObject({ turns: [], opening: { id: "s/9", status: "loading" } });
+        await opening;
+        expect(get).toHaveBeenCalledWith("/api/v2/agent/sessions/s%2F9/", { team_id: "team" });
+        expect(ask.get().turns.map((one) => one.state)).toEqual([
+            "undecided",
+            "stopped",
+            "failed",
+            "refused",
+            "done",
+            "waiting",
+        ]);
+        expect((await send("Go on")).body).toMatchObject({ session_id: "s/9", resume: true });
+        ask.startNew();
+        expect(server.last().closed).toBe(true);
+        expect(ask.get()).toMatchObject({ turns: [], sessionId: null });
+    });
+
+    test.each([
+        [new ApiError("not-found", 404), "gone"],
+        [new ApiError("offline"), "failed"],
+    ])("%s", async (error, status) => {
+        const { ask } = conversation({ get: () => Promise.reject(error) });
+        await ask.open("s1");
+        expect(ask.get().opening).toEqual({ id: "s1", status });
+        ask.startNew();
+        expect(ask.get().opening).toBeNull();
+    });
+
+    test("the one opened last is shown, whichever comes first", async () => {
+        const answers = [Promise.withResolvers<unknown>(), Promise.withResolvers<unknown>()];
+        let calls = 0;
+        const get = (() => answers[calls++]!.promise) as unknown as Api["get"];
+        const { ask } = conversation({ get });
+        const both = [ask.open("s1"), ask.open("s2")];
+        answers[1]!.resolve({ turns: [turns[4]] });
+        answers[0]!.resolve({ turns: [turns[1]] });
+        await Promise.all(both);
+        expect(ask.get()).toMatchObject({ sessionId: "s2", turns: [{ question: "Fine" }] });
+    });
+
+    test("the list, newest first, and a search on the server", async () => {
+        const get = jest.fn(async () => ({
+            sessions: [
+                {
+                    session_id: "a",
+                    first_query: "A",
+                    last_active_at: "2026-12-01T10:00:00Z",
+                    turn_count: 1,
+                },
+                {
+                    session_id: "b",
+                    first_query: "B",
+                    last_active_at: "2026-12-25T10:00:00Z",
+                    turn_count: 2,
+                },
+                { first_query: "none" },
+            ],
+        })) as unknown as Api["get"];
+        const { ask } = conversation({ get });
+        const found = await ask.sessions(" B ");
+        expect(found.map((one) => [one.id, one.turns])).toEqual([
+            ["b", 2],
+            ["a", 1],
+        ]);
+        expect(get).toHaveBeenCalledWith("/api/v2/agent/sessions/", {
+            team_id: "team",
+            search: "B",
+        });
+    });
+});
+
+test("nothing goes on after a sign-out", async () => {
+    const { ask, server, kept, send } = conversation();
+    const asked = await send("Mine");
+    const heard = jest.fn();
+    ask.end();
+    ask.subscribe(heard);
+    await server.settle();
+    expect(asked.closed).toBe(true);
+    // It was not taken yet, so it is still on the device.
+    expect(kept).toEqual(["Mine"]);
+    ask.write("More");
+    ask.send();
+    ask.again();
+    await server.settle();
+    expect(server.asked).toHaveLength(1);
+    expect(heard).not.toHaveBeenCalled();
+});

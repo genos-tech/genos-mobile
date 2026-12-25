@@ -93,6 +93,12 @@ screen has no Update button.
 - Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
   the server, by words only, without AI. What the server adds comes after. The server has no
   search inside one chat, so there the app fetches older messages page by page and reads those.
+- An answer of Genos arrives in pieces, one JSON object in each line
+  ([`shared/ask.ts`](shared/ask.ts)). Nothing is asked before the person sends it. Stopping closes
+  the connection, which also ends it on the server; one that breaks off cannot be picked up again,
+  so what came stays and the question can be asked again. A name of a source in the text becomes a
+  link only if the server found that source ([`shared/ask-sources.ts`](shared/ask-sources.ts)). The
+  server's own words about limits are never shown, because they speak of buying.
 - `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
   The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
   pages until it is there, at most ten before it asks the person.
