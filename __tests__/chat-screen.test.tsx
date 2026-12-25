@@ -9,11 +9,14 @@ import {
     Alert,
     FlatList,
     AppState,
+    Keyboard,
     Linking,
     ScrollView,
     StyleSheet,
     View,
 } from "react-native";
+
+import { KeyboardController } from "react-native-keyboard-controller";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { ThreadScreen } from "@/features/chat/thread-screen";
@@ -1424,4 +1427,35 @@ test("a held message leaves its row empty until it is back, and is felt once", a
     await menuGone();
     expect(rowIsEmpty()).toBe(false);
     expect(felt).toHaveBeenCalledTimes(1);
+});
+
+test("a second tap while the menu goes away gives no second reaction", async () => {
+    const { did } = await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    const party = screen.getByRole("button", { name: "React with 🎉" });
+    await fireEvent.press(party);
+    await fireEvent.press(party);
+    await fireEvent.press(screen.getByRole("button", { name: "React with 👍" }));
+    await menuGone();
+    expect(did.mock.calls.filter(([what]) => what === "reaction.add")).toHaveLength(1);
+});
+
+test("the keyboard comes back after what stays in the chat, not after what leaves it", async () => {
+    await setup([message(1)]);
+    await show();
+    jest.spyOn(Keyboard, "isVisible").mockReturnValue(true);
+    const away = jest.spyOn(Keyboard, "dismiss");
+    const back = jest.spyOn(KeyboardController, "setFocusTo");
+    await openMenu("Text 1");
+    expect(away).toHaveBeenCalledTimes(1);
+    await pick("Copy");
+    expect(back).toHaveBeenCalledTimes(1);
+    await openMenu("Text 1");
+    await pick("Remind me…");
+    expect(back).toHaveBeenCalledTimes(1);
+    await openMenu("Text 1");
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    expect(back).toHaveBeenCalledTimes(2);
 });

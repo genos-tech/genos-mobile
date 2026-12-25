@@ -11,7 +11,6 @@ import {
 import {
     I18nManager,
     Keyboard,
-    type LayoutChangeEvent,
     Modal,
     Platform,
     Pressable,
@@ -33,6 +32,7 @@ import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useReducedMotion } from "@/platform/reduced-motion";
+import { type Size, useSize } from "@/platform/size";
 import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing } from "@/theme";
 import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
@@ -53,6 +53,8 @@ export interface MenuItem {
     destructive?: boolean;
     /** A line above it. */
     apart?: boolean;
+    /** The person is still in the chat afterwards, so the keyboard comes back. */
+    stays?: boolean;
 }
 
 const card = {
@@ -159,12 +161,17 @@ function Lifted({
         above: above ?? 0,
         below: below ?? 0,
     });
+    /** The way it came. Kept, as another one would let it all come in again. */
+    const [came, setCame] = useState<{ by: number | null } | null>(null);
+    if (ready && !came) setCame({ by: rowTop === null ? null : place.toRow(rowTop) });
     const size =
         (part: keyof typeof sizes) =>
-        ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-            setSizes((now) =>
-                now[part] === layout.height ? now : { ...now, [part]: layout.height }
-            );
+        ({ height }: Size) =>
+            setSizes((now) => (now[part] === height ? now : { ...now, [part]: height }));
+    // Without all three it would lie over the chat unseen.
+    const aboveSize = useSize(size("above"));
+    const messageSize = useSize(size("message"));
+    const belowSize = useSize(size("below"));
 
     useLayoutEffect(() => {
         whereIs(message.id, setRowTop);
@@ -181,18 +188,21 @@ function Lifted({
 
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
-    const close = (then?: () => void) => {
-        if (leaving) return;
+    /** At once, also for a second tap before the next drawing. */
+    const left = useRef(false);
+    const close = (then?: () => void, stays = !then) => {
+        if (left.current) return;
+        left.current = true;
         whereIs(message.id, (now) => setLeaving({ by: now === null ? null : place.toRow(now) }));
         timer.current = setTimeout(() => {
             setHeld(null);
             onGone(then);
-            if (!then && typing.current) KeyboardController.setFocusTo("current");
+            if (stays && typing.current) KeyboardController.setFocusTo("current");
         }, motion.change);
     };
     useImperativeHandle(ref, () => ({ close: () => close() }));
 
-    const by = leaving ? leaving.by : rowTop === null ? null : place.toRow(rowTop);
+    const by = (leaving ?? came)?.by ?? null;
     /** Between its row and its place. What has no way there, or may not move, fades. */
     const moves = (away: ViewStyle): object | null =>
         ready
@@ -216,6 +226,7 @@ function Lifted({
         <View
             accessibilityViewIsModal
             onAccessibilityEscape={() => close()}
+            pointerEvents={leaving ? "none" : "auto"}
             style={{ flex: 1, opacity: ready ? 1 : 0 }}
         >
             <Animated.View
@@ -249,7 +260,7 @@ function Lifted({
                     style={StyleSheet.absoluteFill}
                 />
                 <Animated.View
-                    onLayout={size("above")}
+                    {...aboveSize}
                     style={[
                         card,
                         {
@@ -268,6 +279,7 @@ function Lifted({
                             label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
                             selected={mine.has(emoji)}
                             onPress={() => {
+                                if (left.current) return;
                                 onReact(message, emoji);
                                 close();
                             }}
@@ -312,7 +324,7 @@ function Lifted({
                     {/* Cut in here: what is cut off has no shadow. */}
                     <View style={{ flexShrink: 1, overflow: "hidden", borderRadius: 20 }}>
                         <View
-                            onLayout={size("message")}
+                            {...messageSize}
                             style={{ flexShrink: 0, marginHorizontal: -LIFTED_EDGE }}
                         >
                             <MessageRow
@@ -329,7 +341,7 @@ function Lifted({
                 </Animated.View>
                 <Animated.View
                     accessibilityRole="menu"
-                    onLayout={size("below")}
+                    {...belowSize}
                     style={[
                         card,
                         {
@@ -343,7 +355,7 @@ function Lifted({
                     ]}
                 >
                     {items.map((item) => (
-                        <Row key={item.title} {...item} run={() => close(item.run)} />
+                        <Row key={item.title} {...item} run={() => close(item.run, item.stays)} />
                     ))}
                 </Animated.View>
             </ScrollView>

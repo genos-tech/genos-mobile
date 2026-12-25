@@ -20,12 +20,14 @@ export const useIsHeld = (id: string | null): boolean =>
     useSyncExternalStore(listen, () => id !== null && held === id);
 
 type Row = RefObject<HostInstance | null>;
-const rows = new Map<string, Row>();
+/** A message can have several: a thread shows the one it is about, over the chat. The last is seen. */
+const rows = new Map<string, readonly Row[]>();
 const keepRow = (id: string, row: Row) => {
-    rows.set(id, row);
+    rows.set(id, [...(rows.get(id) ?? []), row]);
     return () => {
-        // Another screen can show the same message meanwhile.
-        if (rows.get(id) === row) rows.delete(id);
+        const left = rows.get(id)?.filter((one) => one !== row) ?? [];
+        if (left.length) rows.set(id, left);
+        else rows.delete(id);
     };
 };
 
@@ -40,7 +42,9 @@ export function whereIs(id: string, then: (top: number | null) => void) {
         if (!told) then(top);
         told = true;
     };
-    rows.get(id)?.current?.measureInWindow((_x, y, _width, height) => tell(height ? y : null));
+    rows.get(id)
+        ?.at(-1)
+        ?.current?.measureInWindow((_x, y, _width, height) => tell(height ? y : null));
     // It answers at once, or the row is not there any more.
     tell(null);
 }
