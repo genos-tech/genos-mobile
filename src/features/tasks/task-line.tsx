@@ -20,6 +20,7 @@ export const TaskLine = memo(function TaskLine({
     row,
     status,
     detail,
+    tint,
     under = 0,
     first,
     last,
@@ -32,6 +33,8 @@ export const TaskLine = memo(function TaskLine({
     status: string;
     /** What this list does not say already: the project, or who does it. */
     detail?: string;
+    /** The project's own color of its status. */
+    tint?: string;
     /** How many open tasks hang under it. */
     under?: number;
     today: number;
@@ -64,7 +67,7 @@ export const TaskLine = memo(function TaskLine({
             style={{ flexDirection: "row", gap: GAP, paddingVertical: 11 }}
         >
             <View style={{ width: ICON * scale, alignItems: "center" }}>
-                <StatusIcon status={row.status} size={ICON * scale} />
+                <StatusIcon status={row.status} size={ICON * scale} tint={tint} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
                 <ThemedText

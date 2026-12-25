@@ -10,8 +10,9 @@ import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
+import { picks } from "./helpers/picks";
 
-const mockRouter = { navigate: jest.fn(), back: jest.fn() };
+const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
 let mockPath = "/";
 let mockOffline = false;
 jest.mock("expo-router", () => ({
@@ -113,10 +114,7 @@ test("undo that takes long does not pull the person back from somewhere else", a
 test("the list of people does not open for another project, or after the sheet closed", async () => {
     const { capture, view, link } = await open();
     await fireEvent.press(button("Task"));
-    const sheet = jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(() => {});
-    sheet.mockClear();
+    const asked = picks(mockRouter.push);
     for (const leave of [
         () => capture.change({ project: { id: 2, name: "Museum visits" } }),
         () => view.unmount(),
@@ -127,14 +125,14 @@ test("the list of people does not open for another project, or after the sheet c
         await act(async () => leave());
         await act(async () => answer());
     }
-    expect(sheet).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
 });
 
 test("the sheet closes and opens: the text and the choices are still there", async () => {
     const { capture, view } = await open();
     await fireEvent.press(button("Task"));
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    answers("Museum visits", "Ben Okafor", "Tomorrow");
+    const asked = picks(mockRouter.push, "Museum visits", "Ben Okafor", "Tomorrow");
     await type("Danish version");
     await fireEvent.press(await screen.findByRole("button", { name: /^Project, Kiosk launch/ }));
     await fireEvent.press(button("Assignee, Me"));
@@ -147,6 +145,11 @@ test("the sheet closes and opens: the text and the choices are still there", asy
     await render(<CaptureScreen />);
     expect(field()).toHaveDisplayValue("Danish version");
     expect(button("Task")).toBeSelected();
+    expect(asked.map(({ title, ticked }) => [title, ticked])).toEqual([
+        ["Which project?", ["Kiosk launch"]],
+        ["Who does it?", ["Me"]],
+        ["Due when?", ["No due date"]],
+    ]);
     expect(button("Project, Museum visits")).toBeOnTheScreen();
     expect(button("Assignee, Ben Okafor")).toBeOnTheScreen();
     expect(button("Due date, Tomorrow")).toBeOnTheScreen();

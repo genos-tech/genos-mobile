@@ -12,6 +12,7 @@ import {
     matches,
     statusesOf,
     statusName,
+    statusRow,
     stillOpen,
     type TaskFilter,
     topLevel,
@@ -29,6 +30,7 @@ import {
     TaskList,
     useRetry,
 } from "./task-list";
+import { tintOf } from "./status";
 import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
@@ -76,6 +78,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const { rows: top, under } = topLevel(open);
         const more = (row: TaskRow) => ({
             status: statusName(row, names),
+            tint: tintOf(statusRow(row, names)),
             detail: row.assignee?.name,
             under: asking ? 0 : under.get(row.id),
         });

@@ -33,13 +33,21 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { taskAddress } from "@shared/links";
-import { statusName } from "@shared/task-list";
+import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
 import { DueCalendar } from "./due-calendar";
 import { openProject } from "./project-line";
-import { dueText, PriorityBars, priorityName, StatusPill } from "./status";
+import {
+    dueText,
+    EffortDot,
+    effortName,
+    PriorityBars,
+    priorityName,
+    StatusPill,
+    tintOf,
+} from "./status";
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
@@ -198,6 +206,7 @@ export function TaskScreen({
                                 <TaskLine
                                     row={item.child}
                                     status={statusName(item.child, value?.statuses)}
+                                    tint={tintOf(statusRow(item.child, value?.statuses))}
                                     detail={item.child.assignee?.name}
                                     first={item.first}
                                     last={item.last}
@@ -291,6 +300,9 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const { projectId } = task;
     const edit = useEdits({ task, statuses });
     useTestPress("task-status", edit.status);
+    useTestPress("task-priority", edit.priority);
+    useTestPress("task-effort", edit.effort);
+    useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
@@ -350,6 +362,13 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             ) : null,
             choose: edit.priority,
         },
+        {
+            name: t.tasks.effort,
+            value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
+            quiet: !task.effort,
+            mark: task.effort ? <EffortDot effort={task.effort} size={11 * scale} /> : null,
+            choose: edit.effort,
+        },
         ...refs(t.tasks.milestone, "flag", [task.milestone]),
         ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
         ...refs(t.tasks.blockedBy, "nosign", task.blockedBy),
@@ -375,6 +394,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     <StatusPill
                         status={task.status}
                         name={statusName(task, statuses)}
+                        tint={tintOf(statusRow(task, statuses))}
                         size={22 * scale}
                         said={`${t.tasks.status}, ${statusName(task, statuses)}`}
                         onPress={edit.status}
