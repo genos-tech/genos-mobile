@@ -206,7 +206,7 @@ test("a change waits: all of it is shown, and one tap allows it", async () => {
     expect(said).toHaveBeenLastCalledWith("Create this task?", { queue: true });
     expect(screen.getByText("Ticket screen")).toBeOnTheScreen();
     expect(screen.getByLabelText("Project: Kiosk launch")).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Due date: Friday.*2099$/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Due date: Fri.*2099$/)).toBeOnTheScreen();
     expect(screen.getByText(/Danish/)).toBeOnTheScreen();
     expect(screen.getByText(/This can’t be undone\.$/)).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Open on the web" })).toBeNull();

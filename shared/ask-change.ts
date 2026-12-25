@@ -49,7 +49,12 @@ export interface Change {
 const LONGEST = 1_500;
 /** A number or an id in place of a name: the server could not name it for this person. */
 const NO_NAME = /^\s*(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27})\s*$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/** A day that the calendar has. */
+function isDay(day: string): boolean {
+    const at = Date.parse(`${day}T00:00:00Z`);
+    return !Number.isNaN(at) && new Date(at).toISOString().startsWith(day);
+}
 
 /** Thrown inside this file only. */
 const UNKNOWN = new Error("not for the phone");
@@ -67,9 +72,9 @@ const name: Read = (value) => {
     return said;
 };
 const date: Read = (value) => {
-    const said = words(value);
-    if (said && !DATE.test(said)) throw UNKNOWN;
-    return said.slice(0, 10);
+    const day = words(value).slice(0, 10);
+    if (day && !isDay(day)) throw UNKNOWN;
+    return day;
 };
 const list =
     (one: Read): Read =>

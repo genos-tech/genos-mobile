@@ -44,8 +44,8 @@ export interface Times {
     moment(at: number, now: number): string;
     /** The heading of a day in a chat: "Today", "Yesterday", "Monday, 2 March". */
     day(at: number, now: number): string;
-    /** Any day in full, before or after now: "Friday, 1 January". */
-    date(at: number, now: number): string;
+    /** A day of the calendar, "2027-01-01", in full. It is the same day in every time zone. */
+    date(day: string): string;
     /** A day to come: "Today", "Tomorrow", "Fri", and the date when it is a week away or more. */
     coming(at: number, now: number): string;
     /** A moment to come, with its day: "Tomorrow 9:00". */
@@ -62,15 +62,6 @@ export function createTimes(
     const written = (at: number, options: Intl.DateTimeFormatOptions) =>
         formatter(locale, { ...options, timeZone }).format(at);
     const clock = (at: number) => written(at, { hour: "numeric", minute: "2-digit", hour12 });
-    const date = (at: number, now: number) => {
-        const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-        return written(at, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            ...(thisYear ? {} : { year: "numeric" }),
-        });
-    };
     return {
         clock,
         moment(at, now) {
@@ -81,9 +72,22 @@ export function createTimes(
             const days = daysBetween(at, now);
             if (days <= 0) return words.today;
             if (days === 1) return words.yesterday;
-            return date(at, now);
+            const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+            return written(at, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                ...(thisYear ? {} : { year: "numeric" }),
+            });
         },
-        date,
+        date: (day) =>
+            formatter(locale, {
+                weekday: "short",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+            }).format(Date.parse(`${day}T00:00:00Z`)),
         coming(at, now) {
             const days = daysBetween(now, at);
             if (days === 0) return words.today;

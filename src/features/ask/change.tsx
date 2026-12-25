@@ -8,14 +8,12 @@ import { MessageBody } from "@/features/chat/message-body";
 import { openTarget } from "@/features/links/open-target";
 import { type Messages, useMessages } from "@/i18n";
 import { type Times, useTimes } from "@/i18n/time";
-import { useToday } from "@/platform/use-today";
 import { colors, radius, spacing, useLargeText } from "@/theme";
 import type { Ask } from "@shared/ask";
 import { type Change, type ChangeRow, changeOf } from "@shared/ask-change";
 import type { AskCard } from "@shared/ask-events";
 import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
-import { dayOf } from "@shared/task-list";
 
 import { Card } from "./card";
 
@@ -114,11 +112,11 @@ function Allow({ change, ask, offline }: { change: Change; ask: Ask | null; offl
 }
 
 /** A value as the rest of the app says it. */
-function said(field: ChangeRow["field"], value: string, messages: Messages, on: SaidOn): string {
+function said(field: ChangeRow["field"], value: string, messages: Messages, times: Times): string {
     switch (field) {
         case "due":
         case "start":
-            return on.times.date(dayOf(value), on.today);
+            return times.date(value);
         case "priority": {
             const names: Record<string, string> = messages.tasks.priorities;
             return names[value.toLowerCase()] ?? value;
@@ -131,20 +129,16 @@ function said(field: ChangeRow["field"], value: string, messages: Messages, on: 
             return value;
     }
 }
-interface SaidOn {
-    times: Times;
-    today: number;
-}
 
 function Row({ row }: { row: ChangeRow }) {
     const messages = useMessages();
     const t = messages.ask.change;
     const large = useLargeText();
-    const on = { times: useTimes(), today: useToday() };
+    const times = useTimes();
     const { field, value, before } = row;
     const label = t.fields[field];
-    const now = value ? said(field, value, messages, on) : t.removed;
-    const was = before && format(t.before, { value: said(field, before, messages, on) });
+    const now = value ? said(field, value, messages, times) : t.removed;
+    const was = before && format(t.before, { value: said(field, before, messages, times) });
     return (
         <View
             accessible

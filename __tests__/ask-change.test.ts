@@ -88,6 +88,7 @@ test.each<[string, string, object, object?]>([
     ["an id among names", "create_task", { ...task, collaborators: ["ben", ID] }],
     ["a parent by its number", "create_task", { ...task, parent_task_id: "12" }],
     ["a date in words", "create_task", { ...task, due_date: "Friday" }],
+    ["a day that is none", "create_task", { ...task, due_date: "2027-02-31" }],
     ["a long text", "create_task", { ...task, content_text: "a".repeat(1501) }],
     ["no title", "create_task", { project_id: "Kiosk launch" }],
     ["a move to another project", "update_task", { task_id: "KSK-1", project_id: "Other" }],
@@ -107,6 +108,6 @@ test.each<[string, string, object, object?]>([
     ],
     ["another place", "create_note", { title: "P", note_type: "wiki" }],
     ["people who are told", "add_comment", { task_id: "KSK-1", body_text: "a" }, { chat: {} }],
-])("on the web, because it cannot all be shown: %s", (_, tool, args, more) => {
+])("on the web, because it cannot all be shown: %s", (_, tool, args, more = {}) => {
     expect(change(tool, args, more)).toBeNull();
 });
