@@ -7,19 +7,19 @@ import {
     type NativeSyntheticEvent,
     Pressable,
     ScrollView,
-    TextInput,
     useWindowDimensions,
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SearchField } from "@/components/search-field";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
-import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, MIN_TOUCH, radius, spacing, type } from "@/theme";
+import { markScreenOpened, testQuery } from "@/platform/simulator-check";
+import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { type Choice, nameOf, searchEmoji, type Section, teamChoices } from "@shared/emoji";
 
 import { EmojiGlyph } from "./glyph";
@@ -59,7 +59,7 @@ export function PickerScreen() {
     const state = useDataState();
     const emoji = state.status === "ready" ? state.data.emoji : null;
     const { team, recent } = useEmoji();
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(testQuery);
     const [at, setAt] = useState<Id | null>(null);
     const list = useRef<FlatList<Row>>(null);
     const tabs = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -159,58 +159,15 @@ export function PickerScreen() {
         <>
             <View collapsable={false} style={{ paddingTop: spacing.lg }}>
                 <View style={{ paddingHorizontal: spacing.md }}>
-                    <View
-                        style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: spacing.sm,
-                            paddingStart: 12,
-                            borderRadius: radius.card,
-                            borderCurve: "continuous",
-                            backgroundColor: colors.sheetFill,
+                    <SearchField
+                        value={query}
+                        onChange={(next) => {
+                            setQuery(next);
+                            list.current?.scrollToOffset({ offset: 0, animated: false });
                         }}
-                    >
-                        <SymbolView
-                            name="magnifyingglass"
-                            tintColor={colors.textSecondary}
-                            size={17}
-                        />
-                        <TextInput
-                            value={query}
-                            onChangeText={(next) => {
-                                setQuery(next);
-                                list.current?.scrollToOffset({ offset: 0, animated: false });
-                            }}
-                            placeholder={t.search}
-                            placeholderTextColor={colors.textSecondary}
-                            accessibilityLabel={t.search}
-                            selectionColor={colors.accent}
-                            autoCorrect={false}
-                            autoCapitalize="none"
-                            returnKeyType="search"
-                            maxFontSizeMultiplier={MOST_SCALE}
-                            style={[type.body.style, { flex: 1, minHeight: MIN_TOUCH }]}
-                        />
-                        {query ? (
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={t.clear}
-                                onPress={() => setQuery("")}
-                                style={{
-                                    width: MIN_TOUCH,
-                                    height: MIN_TOUCH,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                }}
-                            >
-                                <SymbolView
-                                    name="xmark.circle.fill"
-                                    tintColor={colors.textTertiary}
-                                    size={18}
-                                />
-                            </Pressable>
-                        ) : null}
-                    </View>
+                        placeholder={t.search}
+                        clear={t.clear}
+                    />
                 </View>
                 {searching ? null : (
                     <ScrollView

@@ -23,6 +23,7 @@ import { ThreadScreen } from "@/features/chat/thread-screen";
 import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
 import { answerEmoji } from "@/features/emoji/pick";
+import { answerGif } from "@/features/gif/pick";
 import { createStore, migrate } from "@/features/offline/store";
 import { haptics } from "@/platform/haptics";
 import { outgoingFiles } from "@/platform/outgoing-folder";
@@ -1026,7 +1027,7 @@ describe("photos and files", () => {
     /** Taps + and one of the ways: photos, camera, files. */
     const add = async (index: number) => {
         const ways = menuChoices("Add to your message");
-        expect(ways).toEqual(["Photos", "Camera", "Files"]);
+        expect(ways).toEqual(["Photos", "Camera", "Files", "GIF"]);
         await chooseFrom("Add to your message", ways[index]!);
         await settle();
     };
@@ -1487,4 +1488,44 @@ test("the keyboard comes back after what stays in the chat, not after what leave
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await menuGone();
     expect(back).toHaveBeenCalledTimes(2);
+});
+
+const YES = {
+    id: "g",
+    title: "Yes GIF",
+    url: "https://media.giphy.com/media/g/giphy.gif",
+    preview: "https://media.giphy.com/media/g/200w.gif",
+    width: 480,
+    height: 270,
+};
+const gifBlock = {
+    type: "image",
+    props: { name: "Yes GIF", url: `${YES.url}#size=480x270` },
+    children: [],
+};
+
+test("a GIF waits in the field until it is sent, as on the web", async () => {
+    const { sent } = await setup([message(1)]);
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Add GIF" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/gif");
+    await act(async () => answerGif(YES));
+    await settle();
+    expect(screen.getByLabelText("GIF Yes GIF")).toBeOnTheScreen();
+    expect(sent).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect((sent[0] as { body: unknown[] }).body).toEqual([gifBlock]);
+    expect(screen.queryByLabelText("GIF Yes GIF")).toBeNull();
+});
+
+test("with text in the field the GIF button gives way, and + still has it", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "Well");
+    expect(screen.queryByRole("button", { name: "Add GIF" })).toBeNull();
+    await chooseFrom("Add to your message", "GIF");
+    expect(mockRouter.push).toHaveBeenCalledWith("/gif");
+    await act(async () => answerGif(null));
+    expect(field().props.value).toBe("Well");
 });

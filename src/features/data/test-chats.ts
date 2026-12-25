@@ -175,6 +175,18 @@ const GENOS_EMOJI = {
     type: "customEmoji",
     props: { name: "genos", url: "/media/test-emoji-genos.png" },
 };
+/** What the GIF search of the simulator check finds. */
+export const testGifs = async () => ({
+    gifs: ["Confetti", "Happy face", "Waves"].map((title, index) => ({
+        id: `test-gif-${index + 1}`,
+        title,
+        url: `/media/test-gif-${index + 1}.gif`,
+        preview: `/media/test-gif-${index + 1}.gif`,
+        width: 200,
+        height: 150,
+    })),
+    next: "",
+});
 const hours = (name: string) => ({
     type: "file",
     props: { name, url: "/media/test-chat-hours.pdf" },
