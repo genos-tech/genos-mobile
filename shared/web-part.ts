@@ -12,6 +12,29 @@ export type WebPartSource =
     /** A page that ships inside the app. */
     | { kind: "bundled"; html: string };
 
+/** One action of a page, drawn by the app in its own top bar. */
+export interface BarItem {
+    id: string;
+    /** In the person's language. */
+    label: string;
+    /** A name the app knows a symbol for; an unknown one has no symbol. */
+    icon: string;
+    /** A view that is switched on. */
+    on?: boolean;
+    danger?: boolean;
+    disabled?: boolean;
+    /** A count on a button. */
+    badge?: number;
+}
+
+/** What the app's top bar holds for a page: a title (empty leaves the app's own), buttons, and
+ *  the sections of the "more" menu. */
+export interface Bar {
+    title: string;
+    buttons: BarItem[];
+    menu: BarItem[][];
+}
+
 /** Everything a web part may ask of the app. Anything else is ignored. */
 export type FromWeb =
     | { type: "ready" }
@@ -19,15 +42,61 @@ export type FromWeb =
     | { type: "open-link"; url: string }
     | { type: "close" }
     /** The person left a team or deleted the account there. The app asks the server itself. */
-    | { type: "account-changed" };
+    | { type: "account-changed" }
+    /** The page has no header of its own: the app's bar shows this (only asked for by `bar=1`). */
+    | { type: "bar"; bar: Bar }
+    /** A Genos address to copy: a tap in the app's bar gives the page no clipboard. */
+    | { type: "copy-link"; url: string };
 
 /** Everything the app tells a web part. */
 export type ToWeb =
     | { type: "token"; accessToken: string }
     /** None can be had now (offline, or the server has trouble): ask again later. */
-    | { type: "token-unavailable" };
+    | { type: "token-unavailable" }
+    /** A button or menu line of the bar was tapped. */
+    | { type: "bar-action"; id: string };
 
 const LONGEST_MESSAGE = 4_096;
+/** A bar carries the words of a whole menu. */
+const LONGEST_BAR = 8_192;
+const LONGEST_LABEL = 200;
+/** More than a phone's bar and menu can sensibly hold. */
+const MOST_BUTTONS = 3;
+const MOST_ITEMS = 40;
+
+const text = (value: unknown): value is string =>
+    typeof value === "string" && value.length <= LONGEST_LABEL;
+
+function readItem(value: unknown): BarItem | null {
+    if (!value || typeof value !== "object") return null;
+    const { id, label, icon, on, danger, disabled, badge } = value as Record<string, unknown>;
+    if (!text(id) || !id || !text(label) || !text(icon)) return null;
+    return {
+        id,
+        label,
+        icon,
+        ...(on === true && { on }),
+        ...(danger === true && { danger }),
+        ...(disabled === true && { disabled }),
+        ...(typeof badge === "number" && Number.isInteger(badge) && badge > 0 && { badge }),
+    };
+}
+
+/** All of the items, or null when one of them is not one. */
+function readItems(value: unknown, most: number): BarItem[] | null {
+    if (!Array.isArray(value) || value.length > most) return null;
+    const items = value.map(readItem);
+    return items.every((item) => item !== null) ? items : null;
+}
+
+function readBar({ title, buttons, menu }: Record<string, unknown>): Bar | null {
+    const shown = readItems(buttons, MOST_BUTTONS);
+    if (!text(title) || !shown || !Array.isArray(menu) || menu.length > MOST_ITEMS) return null;
+    const sections = menu.map((section) => readItems(section, MOST_ITEMS));
+    if (!sections.every((section) => section !== null)) return null;
+    if (sections.flat().length > MOST_ITEMS) return null;
+    return { title, buttons: shown, menu: sections };
+}
 
 export function pageUrl(path: string): string {
     return `https://${GENOS_WEB_HOST}${path.startsWith("/") ? path : `/${path}`}`;
@@ -51,7 +120,7 @@ export const isNoteFrame = (url: string, api: string | null) =>
     api !== null && url.startsWith(`${api}/h/`);
 
 export function parseFromWeb(data: unknown): FromWeb | null {
-    if (typeof data !== "string" || data.length > LONGEST_MESSAGE) return null;
+    if (typeof data !== "string" || data.length > LONGEST_BAR) return null;
     let value: unknown;
     try {
         value = JSON.parse(data);
@@ -60,6 +129,7 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     }
     if (!value || typeof value !== "object") return null;
     const { type, url } = value as Record<string, unknown>;
+    if (type !== "bar" && data.length > LONGEST_MESSAGE) return null;
     if (
         type === "ready" ||
         type === "need-token" ||
@@ -69,5 +139,13 @@ export function parseFromWeb(data: unknown): FromWeb | null {
         return { type };
     }
     if (type === "open-link" && typeof url === "string") return { type, url };
+    // Only an address of Genos itself goes to the clipboard.
+    if (type === "copy-link" && typeof url === "string") {
+        return url.startsWith(pageUrl("/")) ? { type, url } : null;
+    }
+    if (type === "bar") {
+        const bar = readBar(value as Record<string, unknown>);
+        return bar && { type, bar };
+    }
     return null;
 }
