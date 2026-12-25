@@ -62,8 +62,8 @@ const config: ExpoConfig = {
     userInterfaceStyle: "automatic",
     ios: {
         bundleIdentifier: id,
-        // The Genos mark: on white, and on the system's own dark background in dark mode.
-        icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon.png" },
+        // The Genos mark alone, edge to edge: on white, and on the system's own dark background.
+        icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon-dark.png" },
         // iPad can be added later; Apple does not allow taking it away again.
         supportsTablet: false,
         // HTTPS only. A test build may also reach a development server on the local network.
