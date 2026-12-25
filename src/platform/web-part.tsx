@@ -29,6 +29,7 @@ import {
 
 import { log } from "./log";
 import { servers } from "./servers";
+import { useScreenTimes } from "./screen-times";
 
 /** The page itself waits 20 seconds for a token before it says that it could not open. */
 const LONGEST_WAIT_MS = 30_000;
@@ -49,6 +50,7 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
     const [life, setLife] = useState(0);
     const [covered, setCovered] = useState(true);
     const waiting = covered && !failed && cover !== undefined;
+    const timed = useScreenTimes(source.kind === "page" ? source.path : null, life);
     const fail = () => {
         setCovered(true);
         setFailed(new Error("web part did not load"));
@@ -76,13 +78,17 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
     const receive = async (message: FromWeb) => {
         switch (message.type) {
             case "ready":
+                timed("web_screen.ready");
                 setCovered(false);
                 return onReady?.();
             case "need-token": {
                 const accessToken = await session.accessToken({ lasting: true });
                 tell(accessToken ? { type: "token", accessToken } : { type: "token-unavailable" });
+                timed("web_screen.token_sent");
                 return;
             }
+            case "drawn":
+                return timed("web_screen.drawn");
             case "open-link":
                 return onOpenLink?.(message.url);
             case "close":

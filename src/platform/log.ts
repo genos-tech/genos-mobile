@@ -31,4 +31,7 @@ export const log = {
     info: (event: string, fields?: Fields) => write("info", event, fields),
     warn: (event: string, fields?: Fields) => write("warn", event, fields),
     error: (event: string, fields?: Fields) => write("error", event, fields),
+    /** How long something took. Written in a release build too: it is read off a real phone. */
+    timing: (event: string, fields?: Fields) =>
+        console.log(`[genos] ${event}`, clean(fields ?? {})),
 };
