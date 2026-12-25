@@ -138,16 +138,18 @@ test("the tables of an older version get what is new, and keep what is in them",
     const { db } = await setup();
     const store = createStore(db);
     await store.setDraft("c1", "half a thought");
-    // As the versions before quick capture and before the inbox left them.
+    // As the versions before quick capture, before the inbox and before tasks left them.
     for (const [version, gone] of [
-        [4, ["capture", "inbox", "inbox_waiting"]],
-        [5, ["inbox", "inbox_waiting"]],
+        [4, ["capture", "inbox", "inbox_waiting", "task_page"]],
+        [5, ["inbox", "inbox_waiting", "task_page"]],
+        [6, ["task_page"]],
     ] as const) {
         for (const table of gone) await db.run(`DROP TABLE ${table}`);
         await db.run(`PRAGMA user_version = ${version}`);
         await migrate(db);
         expect(await store.captured()).toEqual([]);
         expect(await store.waiting()).toEqual([]);
+        expect(await store.taskPage("mine")).toBeNull();
         expect((await store.drafts()).c1).toBe("half a thought");
     }
 });

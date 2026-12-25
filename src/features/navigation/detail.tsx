@@ -4,8 +4,8 @@ import { MessageView } from "@/components/message-view";
 import { useMessages } from "@/i18n";
 import { format } from "@shared/format";
 
-/** PLACEHOLDER for one chat, task or note: proves that navigation and links arrive here. */
-export function Detail({ kind }: { kind: "chat" | "task" | "note" }) {
+/** PLACEHOLDER for one note: proves that navigation and links arrive here. */
+export function Detail({ kind }: { kind: "note" }) {
     const t = useMessages();
     const { id } = useLocalSearchParams<{ id: string }>();
     return (

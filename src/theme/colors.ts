@@ -30,6 +30,14 @@ const light = {
     warn: "#92400e",
     info: "#1d4ed8",
     online: "#15803d",
+    /** Finished, but not done: the brown of the web app's "Rejected". */
+    rejected: "#6d4c41",
+    /** The grounds of a status that is written on its own color. */
+    dangerSubtle: "rgba(239,68,68,0.1)",
+    okSubtle: "rgba(34,197,94,0.12)",
+    warnSubtle: "rgba(245,158,11,0.13)",
+    infoSubtle: "rgba(59,130,246,0.1)",
+    rejectedSubtle: "rgba(141,110,99,0.14)",
 };
 
 export type ColorName = keyof typeof light;
@@ -59,6 +67,12 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         warn: "#fbbf24",
         info: "#60a5fa",
         online: "#22c55e",
+        rejected: "#bcaaa4",
+        dangerSubtle: "rgba(239,68,68,0.18)",
+        okSubtle: "rgba(34,197,94,0.18)",
+        warnSubtle: "rgba(245,158,11,0.18)",
+        infoSubtle: "rgba(59,130,246,0.18)",
+        rejectedSubtle: "rgba(141,110,99,0.24)",
     },
 };
 
@@ -91,6 +105,12 @@ const android = (): Record<ColorName, ColorValue> => {
         warn: c.tertiary,
         info: c.primary,
         online: c.tertiary,
+        rejected: c.onSurfaceVariant,
+        dangerSubtle: c.errorContainer,
+        okSubtle: c.surfaceContainerHigh,
+        warnSubtle: c.surfaceContainerHigh,
+        infoSubtle: c.surfaceContainerHigh,
+        rejectedSubtle: c.surfaceContainerHigh,
     };
 };
 

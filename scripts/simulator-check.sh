@@ -250,6 +250,25 @@ check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
+tasks=(-genosTestSession 1 -genosTestPath /tasks)
+check tasks-light light tasks "${tasks[@]}"
+check tasks-dark dark tasks "${tasks[@]}"
+check tasks-japanese light tasks "${tasks[@]}" "${japanese[@]}"
+largest tasks-large-text light tasks "${tasks[@]}"
+check tasks-offline-light light tasks "${tasks[@]}" -genosTestOffline 1
+check tasks-empty-light light tasks "${tasks[@]}" -genosTestTasks empty
+check projects-light light projects "${tasks[@]}" -genosTestPress projects
+project=(-genosTestSession 1 -genosTestPath /project/1)
+check project-light light project "${project[@]}"
+check project-dark dark project "${project[@]}"
+check project-japanese light project "${project[@]}" "${japanese[@]}"
+check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
+check task-light light task "${task[@]}"
+check task-dark dark task "${task[@]}"
+check task-japanese light task "${task[@]}" "${japanese[@]}"
+largest task-large-text light task "${task[@]}"
+check task-end-light light task-end "${task[@]}" -genosTestPress task-end
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"

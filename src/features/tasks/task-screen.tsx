@@ -1,0 +1,515 @@
+/**
+ * One task or milestone, from the device's copy at once. It is only read here. The description is
+ * written in the web part for notes, so its button waits for that.
+ */
+import * as Clipboard from "expo-clipboard";
+import { Stack } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, FlatList, Linking, RefreshControl, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { Heading } from "@/components/heading";
+import { Message } from "@/components/message-view";
+import { CardRow, placeOf, type Place } from "@/components/rows";
+import { ThemedText } from "@/components/themed-text";
+import { MessageBody } from "@/features/chat/message-body";
+import { Media } from "@/features/files/media";
+import { openAddress, openScreen } from "@/features/links/open-address";
+import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
+import { haptics } from "@/platform/haptics";
+import { useTestPress } from "@/platform/test-press";
+import { useToday } from "@/platform/use-today";
+import { colors, radius, spacing, useIconScale, useLargeText } from "@/theme";
+import { readBody } from "@shared/body";
+import { taskAddress } from "@shared/links";
+import { statusName } from "@shared/task-list";
+import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
+
+import { openProject } from "./project-line";
+import { dueText, PriorityBars, priorityName, StatusPill } from "./status";
+import { Failed, OfflineLine, useRetry } from "./task-list";
+import { TaskLine } from "./task-line";
+import { TaskSkeleton } from "./task-skeleton";
+import { usePage, useTasks } from "./use-tasks";
+
+type Row =
+    | { key: string; heading: string; count: number | string }
+    | ({ key: string; child: TaskRow } & Place)
+    | { key: string; attached: TaskPage["task"] }
+    | { key: string; comment: TaskComment };
+
+const keyOf = (row: Row) => row.key;
+const openTask = (id: string) => openScreen({ screen: "task", id });
+/** How long the title says that the link was copied. */
+const COPIED_MS = 1_600;
+/** The rows above a comment must be measured before the list can go there, a few at a time. */
+const TRY_AGAIN_MS = 80;
+const MOST_TRIES = 25;
+
+export function TaskScreen({
+    id,
+    commentId,
+    onReady,
+}: {
+    id: string;
+    /** The one that a link leads to. */
+    commentId?: string;
+    onReady?: () => void;
+}) {
+    const t = useMessages();
+    const times = useTimes();
+    const today = useToday();
+    const tasks = useTasks();
+    const key = `task:${id}` as const;
+    const page = usePage(key);
+    const retry = useRetry(key);
+    const [pulled, setPulled] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const list = useRef<FlatList<Row>>(null);
+    const ready = page.status === "ready";
+    const { value } = page;
+
+    useEffect(() => {
+        if (ready) onReady?.();
+    }, [ready, onReady]);
+    useTestPress("task-end", ready ? () => list.current?.scrollToEnd({ animated: false }) : null);
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), COPIED_MS);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    const rows = useMemo((): Row[] => {
+        if (!value) return [];
+        const { task, children, comments, done } = value;
+        return [
+            ...(children.length
+                ? [
+                      {
+                          key: "children",
+                          heading: task.isMilestone ? t.tasks.inMilestone : t.tasks.subTasks,
+                          count: `${done.closed}/${done.total}`,
+                      },
+                  ]
+                : []),
+            ...children.map((child, index) => ({
+                key: `task:${child.id}`,
+                child,
+                ...placeOf(index, children.length),
+            })),
+            { key: "attached", attached: task },
+            { key: "comments", heading: t.tasks.comments, count: comments.length },
+            ...comments.map((comment) => ({ key: `comment:${comment.id}`, comment })),
+        ];
+    }, [value, t]);
+
+    // Only once: the person may have moved on when newer comments come.
+    const went = useRef(false);
+    const tries = useRef(0);
+    const length = useRef(0);
+    useEffect(() => {
+        length.current = rows.length;
+    }, [rows]);
+    const target = commentId ? rows.findIndex(({ key }) => key === `comment:${commentId}`) : -1;
+    useEffect(() => {
+        if (target < 0 || went.current) return;
+        went.current = true;
+        list.current?.scrollToIndex({ index: target, viewPosition: 0.3, animated: false });
+    }, [target]);
+
+    const pull = async () => {
+        setPulled(true);
+        await tasks?.refresh(key);
+        setPulled(false);
+    };
+
+    const task = value?.task;
+    const address = task?.projectId ? taskAddress(task.projectId, task.id) : null;
+    const copy = async (link: string) => {
+        await Clipboard.setStringAsync(link);
+        haptics.success();
+        AccessibilityInfo.announceForAccessibility(t.tasks.copied);
+        setCopied(true);
+    };
+
+    return (
+        <>
+            <Stack.Screen
+                options={{ title: copied ? t.tasks.copied : task?.displayId || t.detail.task }}
+            />
+            {address ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                        <Stack.Toolbar.MenuAction icon="link" onPress={() => void copy(address)}>
+                            {t.tasks.copyLink}
+                        </Stack.Toolbar.MenuAction>
+                        <Stack.Toolbar.MenuAction
+                            icon="safari"
+                            onPress={() => void Linking.openURL(address)}
+                        >
+                            {t.tasks.openWeb}
+                        </Stack.Toolbar.MenuAction>
+                    </Stack.Toolbar.Menu>
+                </Stack.Toolbar>
+            ) : null}
+            <FlatList
+                ref={list}
+                data={rows}
+                keyExtractor={keyOf}
+                renderItem={({ item }) =>
+                    "heading" in item ? (
+                        <Heading text={item.heading} count={item.count} />
+                    ) : "child" in item ? (
+                        <TaskLine
+                            row={item.child}
+                            status={statusName(item.child, value?.statuses)}
+                            detail={item.child.assignee?.name}
+                            first={item.first}
+                            last={item.last}
+                            today={today}
+                            times={times}
+                            onOpen={openTask}
+                        />
+                    ) : "attached" in item ? (
+                        <Attached task={item.attached} />
+                    ) : (
+                        <Comment
+                            comment={item.comment}
+                            time={times.moment(item.comment.at, today)}
+                            marked={String(item.comment.id) === commentId}
+                        />
+                    )
+                }
+                onScrollToIndexFailed={({ index, highestMeasuredFrameIndex: known }) => {
+                    if (tries.current++ >= MOST_TRIES) return;
+                    // As far as it is known: that brings the next rows.
+                    if (known >= 0) list.current?.scrollToIndex({ index: known, animated: false });
+                    setTimeout(() => {
+                        // The rows can be fewer now, and the person may have taken over.
+                        if (index >= length.current || tries.current > MOST_TRIES) return;
+                        list.current?.scrollToIndex({
+                            index,
+                            viewPosition: 0.3,
+                            animated: false,
+                        });
+                    }, TRY_AGAIN_MS);
+                }}
+                onScrollBeginDrag={() => {
+                    tries.current = MOST_TRIES + 1;
+                }}
+                contentInsetAdjustmentBehavior="automatic"
+                style={{ backgroundColor: colors.grouped }}
+                contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+                refreshControl={
+                    <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
+                }
+                ListHeaderComponent={
+                    value ? (
+                        <>
+                            <OfflineLine page={page} />
+                            <Top page={value} />
+                        </>
+                    ) : undefined
+                }
+                ListEmptyComponent={
+                    page.status === "gone" ? (
+                        <Message
+                            icon="questionmark.circle"
+                            title={t.tasks.gone.title}
+                            body={t.tasks.gone.body}
+                        />
+                    ) : page.status === "failed" ? (
+                        <Failed onRetry={retry} />
+                    ) : (
+                        <TaskSkeleton rows={4} />
+                    )
+                }
+                ListFooterComponent={
+                    value && !value.comments.length ? (
+                        <ThemedText variant="secondary" style={{ paddingHorizontal: spacing.md }}>
+                            {t.tasks.noComments}
+                        </ThemedText>
+                    ) : undefined
+                }
+            />
+        </>
+    );
+}
+
+/** Everything above the sub-tasks. */
+function Top({ page: { task, statuses } }: { page: TaskPage }) {
+    const t = useMessages();
+    const times = useTimes();
+    const today = useToday();
+    const scale = useIconScale();
+    const { projectId } = task;
+    const due = dueText(task, today, times, t);
+    const people = task.assignees.length
+        ? task.assignees
+        : task.assignee
+          ? [task.assignee.name]
+          : [];
+    const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
+
+    const refs = (name: string, icon: SymbolViewProps["name"], list: (TaskRef | null)[]) =>
+        list.flatMap((one) =>
+            one
+                ? {
+                      name,
+                      value: one.title,
+                      mark: <Mark icon={icon} />,
+                      open: () => openTask(one.id),
+                  }
+                : []
+        );
+    const fields: Field[] = [
+        {
+            name: t.tasks.assignee,
+            value:
+                people.join(", ") + (task.moreAssignees ? ` +${task.moreAssignees}` : "") ||
+                t.tasks.nobody,
+            quiet: !people.length,
+            mark: people.length === 1 ? <Avatar name={people[0]!} size={26 * scale} /> : null,
+        },
+        {
+            name: t.tasks.due,
+            value: due?.text ?? t.tasks.nothing,
+            quiet: !due,
+            color: due?.color,
+            mark: due ? <Mark icon="calendar" color={due.color} /> : null,
+        },
+        {
+            name: t.tasks.priority,
+            value: task.priority ? priorityName(task.priority, t) : t.tasks.nothing,
+            quiet: !task.priority,
+            mark: task.priority ? (
+                <PriorityBars priority={task.priority} scale={1.25 * scale} />
+            ) : null,
+        },
+        ...refs(t.tasks.milestone, "flag", [task.milestone]),
+        ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
+        ...refs(t.tasks.blockedBy, "nosign", task.blockedBy),
+        ...(task.projectName
+            ? [
+                  {
+                      name: t.tasks.project,
+                      value: task.projectName,
+                      mark: null,
+                      open: projectId === null ? undefined : () => openProject(projectId),
+                  },
+              ]
+            : []),
+    ];
+
+    return (
+        <View>
+            <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
+                <ThemedText variant="title" accessibilityRole="header" selectable>
+                    {task.title}
+                </ThemedText>
+                <View style={{ flexDirection: "row", paddingBottom: 12 }}>
+                    <StatusPill
+                        status={task.status}
+                        name={statusName(task, statuses)}
+                        size={22 * scale}
+                    />
+                </View>
+            </View>
+            {fields.map((field, index) => (
+                <FieldRow
+                    key={`${field.name}:${index}`}
+                    field={field}
+                    {...placeOf(index, fields.length)}
+                />
+            ))}
+            <View style={{ padding: spacing.md, paddingBottom: 6 }}>
+                {blocks.length ? (
+                    <MessageBody blocks={blocks} />
+                ) : (
+                    <ThemedText variant="secondary">{t.tasks.noDescription}</ThemedText>
+                )}
+            </View>
+        </View>
+    );
+}
+
+/** The links and files of the task. */
+function Attached({ task }: { task: TaskPage["task"] }) {
+    const t = useMessages();
+    const scale = useIconScale();
+    return (
+        <View>
+            {task.links.length ? <Heading text={t.tasks.links} count={0} /> : null}
+            {task.links.map((link, index) => (
+                <CardRow
+                    key={link.url}
+                    {...placeOf(index, task.links.length)}
+                    indent={22 * scale + 12}
+                    label={link.title || link.url}
+                    onPress={() => openAddress(link.url)}
+                    style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        minHeight: 48,
+                        paddingVertical: 10,
+                    }}
+                >
+                    <SymbolView name="link" tintColor={colors.textSecondary} size={22 * scale} />
+                    <ThemedText numberOfLines={2} style={{ flex: 1, color: colors.accentText }}>
+                        {link.title || link.url}
+                    </ThemedText>
+                </CardRow>
+            ))}
+            {task.files.length ? (
+                <>
+                    <Heading text={t.tasks.files} count={0} />
+                    <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                        {task.files.map(({ url, name, kind }) => (
+                            <Media
+                                key={url}
+                                block={{
+                                    key: url,
+                                    depth: 0,
+                                    kind: "media",
+                                    media: kind,
+                                    url,
+                                    name,
+                                    caption: "",
+                                }}
+                            />
+                        ))}
+                    </View>
+                </>
+            ) : null}
+        </View>
+    );
+}
+
+function Mark({
+    icon,
+    color = colors.textSecondary,
+}: {
+    icon: SymbolViewProps["name"];
+    color?: typeof colors.text;
+}) {
+    return <SymbolView name={icon} tintColor={color} size={17 * useIconScale()} />;
+}
+
+interface Field {
+    name: string;
+    value: string;
+    /** Nothing is set. */
+    quiet?: boolean;
+    color?: typeof colors.text;
+    mark: ReactNode;
+    open?: () => void;
+}
+
+/** What it is and its value: next to each other where there is room, else below each other. */
+function FieldRow({ field, first, last }: { field: Field } & Place) {
+    const large = useLargeText();
+    const scale = useIconScale();
+    const { name, value, quiet, color, mark, open } = field;
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            label={`${name}, ${value}`}
+            onPress={open}
+            style={{
+                flexDirection: large ? "column" : "row",
+                flexWrap: large ? "nowrap" : "wrap",
+                alignItems: large ? "flex-start" : "center",
+                justifyContent: "space-between",
+                columnGap: spacing.md,
+                rowGap: 4,
+                minHeight: 48,
+                paddingVertical: 10,
+            }}
+        >
+            <ThemedText>{name}</ThemedText>
+            <View
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 7,
+                    flexShrink: 1,
+                }}
+            >
+                {mark}
+                <ThemedText
+                    style={{
+                        flexShrink: 1,
+                        color: color ?? (quiet ? colors.textTertiary : colors.textSecondary),
+                    }}
+                >
+                    {value}
+                </ThemedText>
+                {open ? (
+                    <SymbolView
+                        name="chevron.forward"
+                        tintColor={colors.textTertiary}
+                        size={13 * scale}
+                    />
+                ) : null}
+            </View>
+        </CardRow>
+    );
+}
+
+const PICTURE = 32;
+
+function Comment({
+    comment,
+    time,
+    marked,
+}: {
+    comment: TaskComment;
+    time: string;
+    /** The one that a link led to. */
+    marked: boolean;
+}) {
+    const t = useMessages();
+    const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                gap: 10,
+                marginHorizontal: spacing.sm,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: 10,
+                borderRadius: radius.card,
+                borderCurve: "continuous",
+                ...(marked && { backgroundColor: colors.accentSubtle }),
+            }}
+        >
+            <Avatar name={comment.by.name} size={PICTURE} />
+            <View style={{ flex: 1, gap: 2 }}>
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "baseline",
+                        columnGap: 7,
+                    }}
+                >
+                    <ThemedText
+                        variant="secondary"
+                        style={{ fontWeight: "600", color: colors.text }}
+                    >
+                        {comment.by.name}
+                    </ThemedText>
+                    <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
+                        {time}
+                    </ThemedText>
+                </View>
+                <MessageBody blocks={blocks} />
+            </View>
+        </View>
+    );
+}

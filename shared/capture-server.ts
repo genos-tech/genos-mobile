@@ -2,6 +2,7 @@
 import type { Api } from "./api";
 import type { Captured, CaptureKind, CaptureProject } from "./capture";
 import type { Person } from "./mentions";
+import { myProjects } from "./projects";
 import { myTeams } from "./teams";
 
 /** The same as in the web and desktop apps: a longer first line is cut, and kept whole below. */
@@ -107,27 +108,7 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
                 : api.delete("/api/v2/note/personal/", { team_id: teamId, note_id: id }),
 
         /** The projects this person can add a task to. */
-        async projects(): Promise<CaptureProject[]> {
-            const answer = await api.get<unknown>("/api/v2/project/projects/", {
-                team_id: teamId,
-                attendee_id: userId,
-            });
-            if (!Array.isArray(answer)) throw new Error("not a list of projects");
-            return rowsOf(answer).flatMap((row) =>
-                typeof row.projectId === "number" && row.isJoined === true && !row.archived
-                    ? [
-                          {
-                              id: row.projectId,
-                              name: String(row.projectName ?? ""),
-                              // A project another team shares belongs to that team.
-                              ...(typeof row.hostTeamId === "string" && {
-                                  teamId: row.hostTeamId,
-                              }),
-                          },
-                      ]
-                    : []
-            );
-        },
+        projects: (): Promise<CaptureProject[]> => myProjects(api, teamId, userId),
 
         /** Who a task in this project can be given to. */
         async people(projectId: number): Promise<Person[]> {

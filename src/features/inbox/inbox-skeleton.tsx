@@ -3,8 +3,6 @@ import { type DimensionValue, View } from "react-native";
 import { useMessages } from "@/i18n";
 import { colors, radius, spacing } from "@/theme";
 
-import { CORNER } from "./activity-card";
-
 const bar = (width: DimensionValue, height: number) => (
     <View style={{ width, height, borderRadius: radius.full, backgroundColor: colors.fill }} />
 );
@@ -14,7 +12,7 @@ export function InboxSkeleton() {
     const t = useMessages();
     const surface = {
         marginHorizontal: spacing.md,
-        borderRadius: CORNER,
+        borderRadius: radius.rows,
         borderCurve: "continuous",
         backgroundColor: colors.surface,
     } as const;
