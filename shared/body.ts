@@ -2,6 +2,7 @@
  * Reads a message body: the web editor's block format. It comes from other people and from older
  * versions, so anything can be missing or unknown, and nothing here throws.
  */
+import type { Target } from "./inbox-row";
 import type { AppLink, NoteKind } from "./links";
 import type { Message } from "./messages";
 
@@ -160,6 +161,8 @@ export interface Inline extends TextStyle {
     href?: string;
     /** Something in Genos. */
     link?: AppLink;
+    /** The same for what may have no screen here, such as a source of an answer. */
+    target?: Target;
     /** The person or the group it names. */
     mention?: { userId?: string };
     /** A team's emoji. `text` is its `:name:`, for where only text can be shown. */
