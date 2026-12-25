@@ -73,6 +73,14 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 - A person whose team the server does not know chooses it once. Nothing is loaded before that.
 - New accounts and forgotten passwords are for the website, in the browser.
 
+## A version that is too old
+
+At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server
+still takes ([`shared/app-version.ts`](shared/app-version.ts)). Below it, "Update Genos" is the only
+screen (`src/features/update/`), and nothing is sent or fetched any more; what waits stays on the
+device for the next version. Without a clear answer nothing changes, and the app never waits for one. `EXPO_PUBLIC_STORE_PAGE`, set at build time, is the app's page in the store: with none the
+screen has no Update button.
+
 ## Data and the network
 
 - `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_LIVE_URL` set the servers at build time. Release builds
@@ -115,11 +123,16 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
-the app (the note editor, screens not built for phones), except for the human check at sign-in. It shows a page that ships with the app,
-or a page of `https://genosai.dev`, and no other address; it keeps no cookies or storage. A tapped
-link to elsewhere opens in the browser. The messages it may exchange are listed in
-[`shared/web-part.ts`](shared/web-part.ts): a web part can get the short-lived access token, never
-the renewal token. Pages of the web app need to learn to take that token before they can be shown.
+the app (the note editor, screens not built for phones), except for the human check at sign-in. It
+shows a page that ships with the app, or a page of the workspace at `https://genosai.dev`, and no
+other address; it keeps no cookies or storage. A tapped link to elsewhere opens in the browser. The
+messages it may exchange are listed in [`shared/web-part.ts`](shared/web-part.ts): a web part can
+get the short-lived access token, never the renewal token.
+
+A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the addresses in
+[`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
+web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
+genos-frontend). A new kind of page has to be let in there first.
 
 ## Libraries, and why
 

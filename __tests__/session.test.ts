@@ -25,6 +25,17 @@ test("many requests that need a token cause one renewal, and the new token is sa
     expect(storedToken(store)).toBe("r2");
 });
 
+test("whoever keeps a token for longer gets one with minutes left, and nobody else renews for it", async () => {
+    const { session, server, clock } = setup();
+    await session.start({ ...grant, expiresIn: 30 * 60 });
+    clock.now += 20 * 60_000;
+    expect(await session.accessToken({ lasting: true })).toBe("a1");
+    clock.now += 5 * 60_000;
+    expect(await session.accessToken()).toBe("a1");
+    expect(await session.accessToken({ lasting: true })).toBe("a2");
+    expect(server.renewals).toBe(1);
+});
+
 test("requests refused together renew once; a later one gets the token already renewed", async () => {
     const { session, server } = setup();
     await session.start(grant);

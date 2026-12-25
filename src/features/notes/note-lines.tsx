@@ -1,0 +1,128 @@
+/** The rows of the note lists. */
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { memo } from "react";
+import { View } from "react-native";
+
+import { CardRow, type Place } from "@/components/rows";
+import { ThemedText } from "@/components/themed-text";
+import { useMessages } from "@/i18n";
+import type { Times } from "@/i18n/time";
+import { colors, spacing, useIconScale, useLargeText } from "@/theme";
+import { format } from "@shared/format";
+import type { NoteRow } from "@shared/notes";
+
+const ICON = 24;
+const GAP = 14;
+
+/** A section or a folder: opens a list. */
+export function PlaceLine({
+    icon,
+    name,
+    count,
+    first,
+    last,
+    onOpen,
+}: Place & {
+    icon: SymbolViewProps["name"];
+    name: string;
+    count: number;
+    onOpen: () => void;
+}) {
+    const t = useMessages();
+    const scale = useIconScale();
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            indent={ICON * scale + GAP}
+            label={`${name}, ${format(t.notes.count, { count })}`}
+            onPress={onOpen}
+            style={{ flexDirection: "row", alignItems: "center", gap: GAP, paddingVertical: 12 }}
+        >
+            <SymbolView name={icon} tintColor={colors.accentText} size={ICON * scale} />
+            <ThemedText style={{ flex: 1 }}>{name}</ThemedText>
+            <ThemedText style={{ color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
+                {count}
+            </ThemedText>
+            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={14 * scale} />
+        </CardRow>
+    );
+}
+
+/** A note under a note is moved in, but never so far that its title has no room. */
+const STEP = 18;
+const DEEPEST = 4;
+
+/** One note. Drawn again only when it, the day or the language changes. */
+export const NoteLine = memo(function NoteLine({
+    note,
+    detail,
+    depth = 0,
+    first,
+    last,
+    today,
+    times,
+    onOpen,
+}: Place & {
+    note: NoteRow;
+    /** What this list does not say already: where the note is. */
+    detail: string;
+    depth?: number;
+    today: number;
+    times: Times;
+    onOpen: (note: NoteRow) => void;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    const title = note.title || t.notes.untitled;
+    const time = note.at ? times.short(note.at, today) : "";
+    const under = depth ? t.notes.under : "";
+    const indent = Math.min(depth, DEEPEST) * STEP;
+    const when = time ? (
+        <ThemedText
+            variant="footnote"
+            style={{ color: colors.textTertiary, fontVariant: ["tabular-nums"] }}
+        >
+            {time}
+        </ThemedText>
+    ) : null;
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            indent={indent}
+            label={[title, under, detail, time].filter(Boolean).join(". ")}
+            onPress={() => onOpen(note)}
+            style={{
+                flexDirection: large ? "column" : "row",
+                gap: large ? spacing.xs : 12,
+                paddingTop: 11,
+                paddingBottom: 12,
+            }}
+        >
+            <View style={{ flex: large ? undefined : 1, gap: 2, marginStart: indent }}>
+                <ThemedText
+                    numberOfLines={large ? undefined : 2}
+                    style={{
+                        fontWeight: "500",
+                        color: note.title ? colors.text : colors.textSecondary,
+                    }}
+                >
+                    {title}
+                </ThemedText>
+                {detail ? (
+                    <ThemedText
+                        variant="secondary"
+                        numberOfLines={large ? 2 : 1}
+                        style={{ color: colors.textSecondary }}
+                    >
+                        {detail}
+                    </ThemedText>
+                ) : null}
+            </View>
+            {when ? (
+                <View style={large ? { marginStart: indent } : { paddingTop: 3 }}>{when}</View>
+            ) : null}
+        </CardRow>
+    );
+});

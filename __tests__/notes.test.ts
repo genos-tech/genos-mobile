@@ -1,0 +1,236 @@
+import { createStore, migrate } from "@/features/offline/store";
+import { type Api, ApiError } from "@shared/api";
+import {
+    createNotes,
+    findNotes,
+    loadNotes,
+    type NoteLists,
+    type NoteRow,
+    shelfOf,
+} from "@shared/notes";
+
+import { nodeDatabase } from "./helpers/node-database";
+
+const DAY = "2026-12-24T";
+const row = (noteId: number, over: object = {}) => ({
+    noteType: 1,
+    noteId,
+    parentNoteId: null,
+    folderId: null,
+    title: `Note ${noteId}`,
+    tsUpdated: `${DAY}09:00:00.123456Z`,
+    ...over,
+});
+
+/** What genos-api answers, by list. */
+const answers = (): Record<string, unknown> => ({
+    "personal/meta": [row(1, { folderId: 3 }), row(7, { title: "  " }), row(9, { folderId: 5 })],
+    "personal/folder": [{ folderId: 3, parentFolderId: null, name: "Visits" }],
+    "personal/shared/meta": [row(4, { ownerName: "Clara Jensen" })],
+    "team/meta": [row(9, { folderId: 5, ownerName: "Me" })],
+    "team/folder": [{ folderId: 5, parentFolderId: null, name: "Launch" }],
+    "task/meta": [row(1, { noteType: 2, displayId: "KSK-214", taskTitle: "Opening hours" })],
+    "chat/meta": [row(1, { noteType: 3, chatName: "Front desk" })],
+    "recent/meta": {
+        personalNotes: [row(1, { tsOpenedAt: `${DAY}10:00:00Z` })],
+        taskNotes: [row(8, { noteType: 2, taskTitle: "Old", tsOpenedAt: `${DAY}11:00:00Z` })],
+        chatNotes: [],
+    },
+});
+
+const serve = (lists: Record<string, unknown>) => {
+    const get = jest.fn(async (path: string) => {
+        const answer = lists[/note\/(.+)\/$/.exec(path)![1]!];
+        if (answer instanceof Error) throw answer;
+        return answer;
+    });
+    return { api: { get } as unknown as Api, get };
+};
+const load = (lists: Record<string, unknown>) => loadNotes(serve(lists).api, "team", "me");
+
+describe("what the server answers", () => {
+    test("each note once, with the place it belongs to", async () => {
+        const { api, get } = serve(answers());
+        const { notes } = await loadNotes(api, "team", "me");
+        expect(notes.map(({ kind, id, section, place }) => [kind, id, section, place])).toEqual([
+            ["personal", "9", "team", "Launch"],
+            ["personal", "1", "mine", "Visits"],
+            ["personal", "7", "mine", ""],
+            ["task", "1", "task", "KSK-214 Opening hours"],
+            ["personal", "4", "shared", "Clara Jensen"],
+            ["chat", "1", "chat", "Front desk"],
+        ]);
+        expect(notes[2]!.title).toBe("");
+        expect(get).toHaveBeenCalledWith("/api/v2/note/team/meta/", {
+            team_id: "team",
+            user_id: "me",
+        });
+    });
+
+    test("the last opened first, also one that is in no list", async () => {
+        const { recent } = await load(answers());
+        expect(recent.map(({ title, place, at }) => [title, place, at])).toEqual([
+            ["Note 8", "Old", Date.parse(`${DAY}11:00:00Z`)],
+            ["Note 1", "Visits", Date.parse(`${DAY}10:00:00Z`)],
+        ]);
+    });
+
+    test("a list that is not for this person is empty; any other failure is one", async () => {
+        const refused = { ...answers(), "team/meta": new ApiError("forbidden") };
+        expect((await load(refused)).notes.find(({ id }) => id === "9")!.section).toBe("mine");
+        await expect(
+            load({ ...answers(), "team/meta": new ApiError("offline") })
+        ).rejects.toThrow();
+        await expect(load({ ...answers(), "team/meta": { detail: "?" } })).rejects.toThrow();
+    });
+});
+
+const note = (id: string, at: number, over: Partial<NoteRow> = {}): NoteRow => ({
+    id,
+    kind: "personal",
+    section: "mine",
+    title: `Note ${id}`,
+    folder: null,
+    parent: null,
+    place: "",
+    at,
+    ...over,
+});
+const lists: NoteLists = {
+    notes: [
+        note("1", 1),
+        note("2", 5, { folder: 1 }),
+        note("3", 9, { folder: 1, parent: "2" }),
+        note("4", 7, { folder: 2 }),
+        note("5", 6, { parent: "99" }),
+        note("6", 8, { folder: 99 }),
+        note("7", 3, { section: "team", folder: 3 }),
+    ],
+    folders: [
+        { id: 1, section: "mine", name: "Visits", parent: null },
+        { id: 2, section: "mine", name: "Berlin", parent: 1 },
+        { id: 3, section: "team", name: "Launch", parent: 98 },
+        { id: 4, section: "mine", name: "Archive", parent: null },
+    ],
+    recent: [],
+};
+
+describe("a shelf", () => {
+    test("folders by name with all that is in them, then the notes that stand alone", () => {
+        const { folders, notes } = shelfOf(lists, "mine", null);
+        expect(folders.map(({ name, count }) => [name, count])).toEqual([
+            ["Archive", 0],
+            ["Visits", 3],
+        ]);
+        // The parent of one and the folder of another are not visible to this person.
+        expect(notes.map(({ id }) => id)).toEqual(["6", "5", "1"]);
+    });
+
+    test("in a folder, a note below the one it belongs to", () => {
+        const { folders, notes } = shelfOf(lists, "mine", 1);
+        expect(folders.map(({ name, count }) => [name, count])).toEqual([["Berlin", 1]]);
+        expect(notes.map(({ id, depth }) => [id, depth])).toEqual([
+            ["2", 0],
+            ["3", 1],
+        ]);
+    });
+
+    test("a folder whose own folder is hidden stands at the top", () => {
+        expect(shelfOf(lists, "team", null).folders.map(({ name }) => name)).toEqual(["Launch"]);
+    });
+});
+
+test("the search takes every word, from the title and the place", () => {
+    const some = {
+        ...lists,
+        notes: [
+            note("1", 1, { title: "Demo script", place: "Visits" }),
+            note("2", 2, { title: "印刷テストの結果" }),
+            note("3", 3, { title: "Demo of the kiosk" }),
+        ],
+    };
+    const found = (query: string) => findNotes(some, query).map(({ id }) => id);
+    expect(found("DEMO")).toEqual(["3", "1"]);
+    expect(found("visits demo")).toEqual(["1"]);
+    expect(found("テスト")).toEqual(["2"]);
+    expect(found("nothing")).toEqual([]);
+});
+
+describe("on the device", () => {
+    const stops: (() => void)[] = [];
+    afterEach(() => stops.splice(0).forEach((stop) => stop()));
+
+    async function made(load: (() => Promise<NoteLists>) | null, store?: never) {
+        const database = nodeDatabase();
+        await migrate(database);
+        const kept = store ?? createStore(database);
+        const onError = jest.fn();
+        const notes = createNotes({ store: kept, load, now: () => 1000, onError });
+        stops.push(notes.stop);
+        return { notes, store: kept, onError };
+    }
+
+    test("the lists are kept, and shown at once the next time, also without a network", async () => {
+        const first = await made(async () => lists);
+        await first.notes.refresh();
+        expect(first.notes.get()).toEqual({ status: "ready", value: lists, asOf: 1000 });
+
+        const offline = async () => Promise.reject(new ApiError("offline"));
+        const next = createNotes({ store: first.store, load: offline, now: () => 2000 });
+        stops.push(next.stop);
+        await next.refresh();
+        expect(next.get()).toEqual({ status: "ready", value: lists, asOf: 1000 });
+    });
+
+    test("nothing on the device and no answer: failed, and another try can work", async () => {
+        const load = jest.fn(async () => lists);
+        load.mockRejectedValueOnce(new ApiError("offline"));
+        const { notes, onError } = await made(load);
+        await notes.refresh();
+        expect(notes.get().status).toBe("failed");
+        expect(onError).toHaveBeenCalled();
+        const again = notes.retry();
+        expect(notes.get().status).toBe("loading");
+        await again;
+        expect(notes.get().status).toBe("ready");
+    });
+
+    test("asked for with a new connection only while a screen shows them", async () => {
+        const load = jest.fn(async () => lists);
+        const { notes } = await made(load);
+        await notes.onConnected();
+        expect(load).not.toHaveBeenCalled();
+        const leave = notes.watch();
+        await notes.refresh();
+        expect(load).toHaveBeenCalledTimes(1);
+        notes.onOffline();
+        expect(notes.isOffline()).toBe(true);
+        await notes.onConnected();
+        expect(notes.isOffline()).toBe(false);
+        expect(load).toHaveBeenCalledTimes(2);
+        leave();
+        leave();
+        await notes.onConnected();
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    test("the same answer draws nothing again, and an answer after the sign-out is dropped", async () => {
+        let answer = (_: NoteLists) => {};
+        const load = jest
+            .fn<Promise<NoteLists>, []>()
+            .mockResolvedValueOnce(lists)
+            .mockResolvedValueOnce(JSON.parse(JSON.stringify(lists)) as NoteLists)
+            .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        const { notes } = await made(load);
+        await notes.refresh();
+        await notes.refresh();
+        expect(notes.get().value).toBe(lists);
+        const last = notes.refresh();
+        await Promise.resolve();
+        notes.stop();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        answer({ notes: [], folders: [], recent: [] });
+        await last;
+        expect(notes.get().value).toBe(lists);
+    });
+});

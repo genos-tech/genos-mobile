@@ -67,7 +67,6 @@ export const en = {
         noProject: "Your projects are not here yet. Try again when you’re online",
         check: "{count, plural, one {# text needs a look} other {# texts need a look}}",
         refusedItem: "Not saved: {title}",
-        unsureItem: "Maybe not saved: {title}",
         sendAgain: "Save again",
         edit: "Change it",
         delete: "Delete",
@@ -386,6 +385,9 @@ export const en = {
         noneFound: "No tasks found",
         failed: { title: "Couldn’t load the tasks", body: "Genos didn’t answer." },
         searchOffline: "Offline. Only the tasks on this iPhone are searched",
+        dashboard: "Dashboard",
+        board: "Board",
+        manage: "Manage project",
         projectGone: {
             title: "This project isn’t available",
             body: "It was deleted, or you are no longer in it.",
@@ -443,6 +445,29 @@ export const en = {
             title: "This task isn’t available",
             body: "It was deleted, or you can’t open it.",
         },
+    },
+    notes: {
+        sections: {
+            mine: "My Notes",
+            team: "Team Notes",
+            task: "Task notes",
+            shared: "Shared with me",
+            chat: "Chat notes",
+        },
+        count: "{count, plural, one {# note} other {# notes}}",
+        recent: "Recent",
+        search: "Search notes by title",
+        untitled: "Untitled",
+        /** What a screen reader says of a note that is moved in below another one. */
+        under: "Sub-note",
+        offline: "Offline. Notes as of {time}",
+        empty: "No notes here",
+        noneFound: "No notes found",
+        folderGone: {
+            title: "This folder isn’t available",
+            body: "It was deleted, or you can’t open it.",
+        },
+        failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
     },
     ask: {
         open: "Ask Genos",
@@ -518,6 +543,7 @@ export const en = {
     account: {
         open: "Account",
         signedInAs: "Signed in as {name}",
+        settings: "Settings",
         signOut: "Sign out",
         close: "Close",
     },
@@ -535,6 +561,17 @@ export const en = {
         title: "Not found",
         body: "This link does not lead to a screen in the app.",
         home: "Go to chats",
+    },
+    /** Instead of the whole app, when the server does not take this version any more. */
+    update: {
+        title: "Update Genos",
+        body: "This version is too old to work with Genos. Install the newest one to go on.",
+        get: "Update",
+        opensStore: "Opens the store",
+        checkAgain: "Check again",
+        stillOld: "This version is still too old.",
+        noAnswer: "Genos didn’t answer. Check your connection and try again.",
+        noStore: "The store could not be opened. Open it yourself and update Genos there.",
     },
     error: {
         title: "Something went wrong",

@@ -38,11 +38,6 @@ test("the app opens on chats", async () => {
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
 });
 
-test("a link to a note arrives on that screen", async () => {
-    await renderRouter(app, { initialUrl: "/note/9?kind=task" });
-    expect(screen.getByText("Reference 9")).toBeOnTheScreen();
-});
-
 test("a link to a task opens it, and its project can follow", async () => {
     await renderRouter(app, { initialUrl: "/task/57" });
     expect(screen).toHavePathname("/task/57");

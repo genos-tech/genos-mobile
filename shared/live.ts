@@ -1,6 +1,7 @@
 /**
  * The live connection. It reconnects by itself, always with a current token, and says each time it
- * is connected so that what was missed can be fetched.
+ * is connected so that what was missed can be fetched. While it is connected it reports that its
+ * person is here: the app keeps it open only while it is in front.
  */
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -15,6 +16,8 @@ export interface LiveSocket {
     onEvent(handler: (name: string, payload: unknown) => void): void;
     /** Rejects when no answer arrives in time. */
     request(name: string, payload: unknown): Promise<unknown>;
+    /** No answer is asked for or waited for. */
+    send(name: string, payload: unknown): void;
     close(): void;
 }
 
@@ -34,6 +37,8 @@ const FIRST_RETRY_MS = 1_000;
 const LONGEST_RETRY_MS = 30_000;
 /** How often the open connection is given a renewed token. */
 const TOKEN_CHECK_MS = 20_000;
+/** Under a minute: the web counts a person it has not heard from for 60 s as gone. */
+const PRESENCE_PING_MS = 55_000;
 /** A short gap, such as at the start or when the network changes, is not worth telling. */
 const OFFLINE_AFTER_MS = 4_000;
 
@@ -46,6 +51,7 @@ export class LiveConnection {
     private bound = "";
     private retry: number | undefined;
     private check: number | undefined;
+    private ping: number | undefined;
     private gap: number | undefined;
 
     constructor(private readonly options: LiveOptions) {}
@@ -99,6 +105,9 @@ export class LiveConnection {
             clearTimeout(this.gap);
             this.gap = undefined;
             this.check = setInterval(() => void this.rebind(), TOKEN_CHECK_MS);
+            const report = () => socket.send("presence.ping", {});
+            report();
+            this.ping = setInterval(report, PRESENCE_PING_MS);
             this.options.onConnected();
         });
         socket.onClose(() => {
@@ -124,6 +133,7 @@ export class LiveConnection {
     private drop() {
         clearTimeout(this.retry);
         clearInterval(this.check);
+        clearInterval(this.ping);
         const { socket, online } = this;
         this.socket = null;
         this.online = false;

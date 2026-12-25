@@ -84,7 +84,7 @@ shoot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | two-step | welcome) ;; # nothing is opened before it is clear for whom
+        sign-in | two-step | welcome | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -166,6 +166,12 @@ team=(-genosTestSession 1 -genosTestPath /choose-team)
 check choose-team-light light welcome "${team[@]}"
 check choose-team-dark dark welcome "${team[@]}"
 check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
+# A version the server does not take any more.
+old=(-genosTestPath /update)
+check update-light light update "${old[@]}"
+check update-dark dark update "${old[@]}"
+check update-japanese light update "${old[@]}" "${japanese[@]}"
+largest update-large-text light update "${old[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
@@ -268,6 +274,18 @@ check task-due-light light task-due "${task[@]}" -genosTestPress task-due
 check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
 check task-write-light light write "${task[@]}" -genosTestPress write
 check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
+notes=(-genosTestSession 1 -genosTestPath /notes)
+check notes-light light notes "${notes[@]}"
+check notes-dark dark notes "${notes[@]}"
+check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
+largest notes-large-text light notes "${notes[@]}"
+check notes-offline-light light notes "${notes[@]}" -genosTestOffline 1
+check notes-empty-light light notes "${notes[@]}" -genosTestNotes empty
+check notes-team-light light notes-section -genosTestSession 1 -genosTestPath /notes/team
+folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
+check notes-folder-light light notes-section "${folder[@]}"
+check notes-folder-dark dark notes-section "${folder[@]}"
+largest notes-folder-large-text light notes-section "${folder[@]}"
 check ask-light light ask -genosTestSession 1 -genosTestPath /ask
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"

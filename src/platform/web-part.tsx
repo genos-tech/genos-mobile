@@ -7,44 +7,66 @@
  * before this code has decided, does not say whether a link was tapped, names a bundled page's
  * origin differently and keeps DOM storage.
  */
-import { useRef, useState } from "react";
-import { Linking } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
 import {
     type FromWeb,
     isAllowedAddress,
     isInlineFrame,
+    isNoteFrame,
     pageUrl,
     parseFromWeb,
     type ToWeb,
     type WebPartSource,
+    WORKSPACE_PATH,
 } from "@shared/web-part";
 
 import { log } from "./log";
+import { servers } from "./servers";
+
+/** The page itself waits 20 seconds for a token before it says that it could not open. */
+const LONGEST_WAIT_MS = 30_000;
 
 type Props = {
     source: WebPartSource;
+    /** Lies over the part until it says that it is ready. */
+    cover?: ReactNode;
     onReady?: () => void;
     onOpenLink?: (url: string) => void;
     onClose?: () => void;
 };
 
-export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
+export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) {
     const view = useRef<WebView<object>>(null);
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
     const [life, setLife] = useState(0);
+    const [covered, setCovered] = useState(true);
+    const waiting = covered && !failed && cover !== undefined;
+    const fail = () => {
+        setCovered(true);
+        setFailed(new Error("web part did not load"));
+    };
+    // A page whose code did not arrive says nothing.
+    useEffect(() => {
+        if (!waiting) return;
+        const timer = setTimeout(fail, LONGEST_WAIT_MS);
+        return () => clearTimeout(timer);
+    }, [waiting, life]);
 
     const tell = (message: ToWeb) => {
         const data = JSON.stringify(JSON.stringify(message));
         // Asked again at the moment of handing over: the page may have changed meanwhile.
         const here =
             source.kind === "page"
-                ? `location.origin===${JSON.stringify(new URL(pageUrl("/")).origin)}`
+                ? `location.origin===${JSON.stringify(new URL(pageUrl("/")).origin)}&&` +
+                  `${WORKSPACE_PATH}.test(location.pathname)`
                 : `location.href==="about:blank"`;
         view.current?.injectJavaScript(
             `if(${here})window.dispatchEvent(new MessageEvent("genos-native",{data:${data}}));true;`
@@ -54,9 +76,10 @@ export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
     const receive = async (message: FromWeb) => {
         switch (message.type) {
             case "ready":
+                setCovered(false);
                 return onReady?.();
             case "need-token": {
-                const accessToken = await session.accessToken();
+                const accessToken = await session.accessToken({ lasting: true });
                 tell(accessToken ? { type: "token", accessToken } : { type: "token-unavailable" });
                 return;
             }
@@ -64,14 +87,20 @@ export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
                 return onOpenLink?.(message.url);
             case "close":
                 return onClose?.();
+            case "account-changed":
+                onClose?.();
+                return checkAccount();
         }
     };
 
     if (failed) return <ErrorScreen error={failed} retry={() => setFailed(null)} />;
-    const fail = () => setFailed(new Error("web part did not load"));
+    const rebuild = () => {
+        setCovered(true);
+        setLife((n) => n + 1);
+    };
 
     // The type argument works around the library's default, which leaves no valid props.
-    return (
+    const part = (
         <WebView<object>
             ref={view}
             source={source.kind === "page" ? { uri: pageUrl(source.path) } : { html: source.html }}
@@ -82,10 +111,22 @@ export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
             onShouldStartLoadWithRequest={({ url, navigationType, isTopFrame }) => {
                 if (isAllowedAddress(url, source)) return true;
                 // A frame inside an allowed page. It cannot send messages or get the token.
-                if (isTopFrame === false && isInlineFrame(url)) return true;
-                // A link the person tapped opens outside; anything else is dropped.
-                if (navigationType === "click" && /^(https?|mailto):/.test(url)) {
-                    void Linking.openURL(url);
+                if (
+                    isTopFrame === false &&
+                    (isInlineFrame(url) || isNoteFrame(url, servers.api))
+                ) {
+                    return true;
+                }
+                // A link the person tapped opens outside; anything else is dropped. The page
+                // itself, but no frame in it, may hand a key to an authenticator app.
+                const tapped = navigationType === "click";
+                if (
+                    tapped &&
+                    (/^(https?|mailto):/.test(url) ||
+                        (isTopFrame !== false && url.startsWith("otpauth://")))
+                ) {
+                    // Nothing on the phone may be there to open it.
+                    Linking.openURL(url).catch(() => log.warn("link.open_failed", {}));
                 } else {
                     log.warn("web_part.blocked", {});
                 }
@@ -100,8 +141,8 @@ export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
             onError={fail}
             onHttpError={fail}
             // A reload would not bring a bundled page back.
-            onContentProcessDidTerminate={() => setLife((n) => n + 1)}
-            onRenderProcessGone={() => setLife((n) => n + 1)}
+            onContentProcessDidTerminate={rebuild}
+            onRenderProcessGone={rebuild}
             incognito
             allowFileAccess={false}
             allowsLinkPreview={false}
@@ -110,5 +151,12 @@ export function WebPart({ source, onReady, onOpenLink, onClose }: Props) {
             webviewDebuggingEnabled={__DEV__}
             style={{ backgroundColor: colors.background }}
         />
+    );
+    if (!cover) return part;
+    return (
+        <View style={{ flex: 1 }}>
+            {part}
+            {covered ? <View style={StyleSheet.absoluteFill}>{cover}</View> : null}
+        </View>
     );
 }

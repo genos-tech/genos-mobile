@@ -69,7 +69,6 @@ export const ja: Messages = {
             "プロジェクトをまだ読み込めていません。オンラインになってからもう一度お試しください",
         check: "{count, plural, one {確認が必要な項目が#件} other {確認が必要な項目が#件}}",
         refusedItem: "保存できませんでした：{title}",
-        unsureItem: "保存できていない可能性があります：{title}",
         sendAgain: "もう一度保存",
         edit: "内容を直す",
         delete: "削除",
@@ -414,6 +413,9 @@ export const ja: Messages = {
             body: "Genosから応答がありません。",
         },
         searchOffline: "オフライン。このiPhoneにあるタスクだけを検索しています",
+        dashboard: "ダッシュボード",
+        board: "ボード",
+        manage: "プロジェクトを管理",
         projectGone: {
             title: "このプロジェクトは表示できません",
             body: "削除されたか、メンバーではなくなりました。",
@@ -469,6 +471,31 @@ export const ja: Messages = {
         gone: {
             title: "このタスクは表示できません",
             body: "削除されたか、開く権限がありません。",
+        },
+    },
+    notes: {
+        sections: {
+            mine: "マイノート",
+            team: "チームノート",
+            task: "タスクノート",
+            shared: "自分と共有",
+            chat: "チャットノート",
+        },
+        count: "{count, plural, other {#件のノート}}",
+        recent: "最近の項目",
+        search: "タイトルでノートを検索",
+        untitled: "無題",
+        under: "サブノート",
+        offline: "オフラインです。ノートは{time}時点のものです",
+        empty: "ノートはありません",
+        noneFound: "ノートが見つかりません",
+        folderGone: {
+            title: "このフォルダは表示できません",
+            body: "削除されたか、開く権限がありません。",
+        },
+        failed: {
+            title: "ノートを読み込めませんでした",
+            body: "Genosから応答がありません。",
         },
     },
     ask: {
@@ -546,6 +573,7 @@ export const ja: Messages = {
     account: {
         open: "アカウント",
         signedInAs: "{name} でサインイン中",
+        settings: "設定",
         signOut: "サインアウト",
         close: "閉じる",
     },
@@ -563,6 +591,16 @@ export const ja: Messages = {
         title: "見つかりません",
         body: "このリンクに対応する画面はアプリにありません。",
         home: "チャットへ",
+    },
+    update: {
+        title: "Genosをアップデートしてください",
+        body: "このバージョンは古いため、Genosを利用できません。最新のバージョンをインストールしてください。",
+        get: "アップデート",
+        opensStore: "ストアを開きます",
+        checkAgain: "もう一度確認",
+        stillOld: "このバージョンはまだ古いままです。",
+        noAnswer: "Genosから応答がありません。接続を確認して、もう一度お試しください。",
+        noStore: "ストアを開けませんでした。ストアを直接開いてGenosをアップデートしてください。",
     },
     error: {
         title: "問題が発生しました",

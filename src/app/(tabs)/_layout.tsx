@@ -9,6 +9,15 @@ import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
 import { colors } from "@/theme";
 
+const WITHOUT_BAR: ReadonlySet<string> = new Set([
+    "chat",
+    "task",
+    "note",
+    "dashboard",
+    "board",
+    "manage",
+]);
+
 /** The system's own tab bar, with the Genos line above it. */
 export default function TabsLayout() {
     const t = useMessages();
@@ -16,8 +25,9 @@ export default function TabsLayout() {
         chats: useUnreadChats(),
         inbox: useInboxCount(),
     };
-    // The bottom of a chat or a task belongs to the field to write in.
-    const writing = useSegments().some((segment) => segment === "chat" || segment === "task");
+    // The bottom of a chat or a task belongs to the field to write in, that of a page of the web
+    // app to the page.
+    const writing = useSegments().some((segment) => WITHOUT_BAR.has(segment));
     return (
         <NativeTabs
             tintColor={colors.selectedTab}
