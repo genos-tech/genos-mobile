@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Alert } from "react-native";
 
+import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { useFlags, useTell } from "@/features/flags/use-flags";
 import { useMessages } from "@/i18n";
@@ -75,27 +76,28 @@ export function useMessageActions(
         [data, tell]
     );
     const notSent = useCallback(
-        (item: Unsent, text: string) =>
-            choose(
-                item.failed ? t.chat.notSentTitle : t.file.waiting,
-                [
-                    ...(item.failed
-                        ? [
-                              {
-                                  title: t.error.retry,
-                                  run: () => void data?.sync?.retry(item.correlationId),
-                              },
-                          ]
-                        : []),
-                    { title: t.chat.copy, run: () => void Clipboard.setStringAsync(text) },
-                    {
-                        title: t.chat.delete,
-                        destructive: true,
-                        run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
-                    },
-                ],
-                t.chat.cancel
-            ),
+        (item: Unsent, text: string): Choice[] => [
+            ...(item.failed
+                ? [
+                      {
+                          title: t.error.retry,
+                          icon: "arrow.clockwise" as const,
+                          run: () => void data?.sync?.retry(item.correlationId),
+                      },
+                  ]
+                : []),
+            {
+                title: t.chat.copy,
+                icon: "doc.on.doc",
+                run: () => void Clipboard.setStringAsync(text),
+            },
+            {
+                title: t.chat.delete,
+                icon: "trash",
+                destructive: true,
+                run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
+            },
+        ],
         [t, data]
     );
     const rows = useMemo<RowActions>(

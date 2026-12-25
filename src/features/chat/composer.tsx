@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Menu } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
@@ -94,7 +95,6 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
-    useTestPress("choose-files", chosen.add);
     if (editing) {
         return (
             <Composer
@@ -276,19 +276,7 @@ export function Composer({
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
                 {chosen ? (
                     <Surface>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t.file.add.title}
-                            onPress={chosen.add}
-                            style={({ pressed }) => [touch, { opacity: pressed ? 0.5 : 1 }]}
-                        >
-                            <SymbolView
-                                name="plus"
-                                weight="medium"
-                                tintColor={colors.text}
-                                size={20}
-                            />
-                        </Pressable>
+                        <AddFiles chosen={chosen} />
                     </Surface>
                 ) : null}
                 <View style={{ flex: 1 }}>
@@ -399,6 +387,27 @@ export function Composer({
                 </View>
             </View>
         </View>
+    );
+}
+
+/** The way to photos, the camera and files. */
+function AddFiles({ chosen: { choices, full } }: { chosen: ChosenFiles }) {
+    const label = useMessages().file.add.title;
+    const plus = <SymbolView name="plus" weight="medium" tintColor={colors.text} size={20} />;
+    const look = (pressed: boolean) => [touch, { opacity: pressed ? 0.5 : 1 }];
+    return full ? (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={full}
+            style={({ pressed }) => look(pressed)}
+        >
+            {plus}
+        </Pressable>
+    ) : (
+        <Menu label={label} items={choices} testPress="choose-files">
+            {(pressed) => <View style={look(pressed)}>{plus}</View>}
+        </Menu>
     );
 }
 

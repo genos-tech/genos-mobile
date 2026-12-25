@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, type RefObject, useMemo } from "react";
+import { memo, type ReactNode, type RefObject, useMemo, useRef } from "react";
 import {
     type AccessibilityActionEvent,
     type HostInstance,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
 import {
     canOpen,
@@ -56,7 +57,8 @@ export interface RowActions {
     reply?: (message: Message) => void;
     react: (message: Message, emoji: string) => void;
     /** For one that was not sent, or not yet. */
-    notSent: (item: Unsent, text: string) => void;
+    /** What can be done with one that was not sent, or not yet. */
+    notSent: (item: Unsent, text: string) => MenuItem[];
 }
 
 interface RowProps {
@@ -208,6 +210,7 @@ function Content(props: RowProps) {
     // The answers to a task are its comments, which belong to the task.
     const reply = message && !task ? on?.reply : undefined;
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
+    const unsentMenu = useRef<MenuHandle>(null);
     const openMenu = message && on ? () => on.menu(message) : undefined;
     const press = () => {
         if (bare) return;
@@ -215,7 +218,7 @@ function Content(props: RowProps) {
         if (Keyboard.isVisible()) return Keyboard.dismiss();
         if (task) return task.open();
         if (message) return reply ? reply(message) : openMenu?.();
-        if (unsent && (failed || sending)) on?.notSent(unsent, text);
+        unsentMenu.current?.open();
     };
 
     const flag = useFlagMark(bare ? null : (message?.id ?? null), times);
@@ -336,24 +339,38 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
-                {waiting ? (
+                {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
-                ) : sending ? (
-                    <Sending files={unsent.attachments!} />
                 ) : null}
-                {unsent && notSent ? (
-                    <Pressable
-                        onPress={() => on?.notSent(unsent, text)}
-                        hitSlop={10}
-                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                {unsent && on && (sending || notSent) ? (
+                    <Menu
+                        ref={unsentMenu}
+                        label={notSent ?? waiting ?? t.file.waiting}
+                        items={on.notSent(unsent, text)}
+                        testPress={notSent ? "unsent-menu" : undefined}
+                        style={{ alignSelf: "flex-start" }}
                     >
-                        <State
-                            icon="exclamationmark.circle.fill"
-                            color={colors.danger}
-                            text={notSent}
-                            strong
-                        />
-                    </Pressable>
+                        {(pressed) => (
+                            <View style={{ opacity: pressed ? 0.6 : 1 }}>
+                                {notSent ? (
+                                    <State
+                                        icon="exclamationmark.circle.fill"
+                                        color={colors.danger}
+                                        text={notSent}
+                                        strong
+                                    />
+                                ) : waiting ? (
+                                    <State
+                                        icon="clock"
+                                        color={colors.textSecondary}
+                                        text={waiting}
+                                    />
+                                ) : (
+                                    <Sending files={unsent.attachments!} />
+                                )}
+                            </View>
+                        )}
+                    </Menu>
                 ) : null}
                 {message && groups.length ? (
                     <Reactions

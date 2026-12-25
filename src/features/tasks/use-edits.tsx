@@ -4,17 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import type { MenuItem } from "@/components/menu";
 import { Named } from "@/features/pick/option";
 import { openPick, type PickOption } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { useIconScale } from "@/theme";
+import { colors, useIconScale } from "@/theme";
 import { ApiError } from "@shared/api";
 import { statusChoices, urgency } from "@shared/task-list";
 import { EFFORTS, PRIORITIES, type TaskChange, type TaskPage } from "@shared/task-server";
 
-import { EffortChip, effortName, PriorityBars, priorityName, StatusChip, tintOf } from "./status";
-import { useTasks } from "./use-tasks";
+import { effortColor, effortName, priorityName, prioritySymbol, STATUS, tintOf } from "./status";
+import { useOffline, useTasks } from "./use-tasks";
 
 /** Which words fit: without a connection, a no from Genos, or no answer. */
 export function whyNot(error: unknown): "offline" | "refused" | "failed" {
@@ -26,6 +27,7 @@ export function whyNot(error: unknown): "offline" | "refused" | "failed" {
 export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const t = useMessages();
     const tasks = useTasks();
+    const offline = useOffline();
     const router = useRouter();
     const scale = useIconScale();
     const { task, statuses } = page;
@@ -55,50 +57,42 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         return online;
     };
 
-    const status = () => {
-        const choices = statusChoices(task, statuses);
-        openPick(router, {
-            title: t.tasks.status,
-            options: choices.map(({ name, status, current, own }, index) => ({
-                key: String(index),
-                name,
-                selected: current,
-                shown: <StatusChip status={status} name={name} tint={tintOf(own)} />,
-            })),
-            onPick: (key) => {
-                const { status, customStatus } = choices[Number(key)]!;
-                save({ status: { status, customStatus } });
+    /** For a menu at the row. The one that is set is ticked, and choosing it changes nothing. */
+    const statusItems: MenuItem[] = statusChoices(task, statuses).map(
+        ({ name, status, customStatus, current, own }) => ({
+            title: name,
+            icon: STATUS[status].icon as string,
+            color: tintOf(own) ?? colors[STATUS[status].color],
+            chosen: current,
+            run: () => {
+                if (!current) save({ status: { status, customStatus } });
             },
-        });
-    };
-    const priority = () =>
-        openPick(router, {
-            title: t.tasks.priority,
-            options: PRIORITIES.map((one) => ({
-                key: one,
-                name: priorityName(one, t),
-                // By its level: an older name of one is the same.
-                selected: urgency(one) === urgency(task.priority),
-                shown: (
-                    <Named
-                        mark={<PriorityBars priority={one} scale={1.25 * scale} />}
-                        name={priorityName(one, t)}
-                    />
-                ),
-            })),
-            onPick: (key) => save({ priority: key }),
-        });
-    const effort = () =>
-        openPick(router, {
-            title: t.tasks.effort,
-            options: EFFORTS.map((one) => ({
-                key: one,
-                name: effortName(one, t),
-                selected: one.toLowerCase() === task.effort?.toLowerCase(),
-                shown: <EffortChip effort={one} name={effortName(one, t)} />,
-            })),
-            onPick: (key) => save({ effort: key }),
-        });
+        })
+    );
+    const priorityItems: MenuItem[] = PRIORITIES.map((one) => {
+        // By its level: an older name of one is the same.
+        const chosen = urgency(one) === urgency(task.priority);
+        return {
+            title: priorityName(one, t),
+            ...prioritySymbol(one),
+            chosen,
+            run: () => {
+                if (!chosen) save({ priority: one });
+            },
+        };
+    });
+    const effortItems: MenuItem[] = EFFORTS.map((one) => {
+        const chosen = one.toLowerCase() === task.effort?.toLowerCase();
+        return {
+            title: effortName(one, t),
+            icon: "circle.fill",
+            color: effortColor(one),
+            chosen,
+            run: () => {
+                if (!chosen) save({ effort: one });
+            },
+        };
+    });
     const assignee = async () => {
         if (!tasks || task.projectId === null) return;
         setAsking(true);
@@ -129,9 +123,12 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     };
 
     return {
-        status: () => isOnline() && status(),
-        priority: () => isOnline() && priority(),
-        effort: () => isOnline() && effort(),
+        /** Without a connection the menus do not open: a tap says why. */
+        offline,
+        sayOffline: () => say("offline"),
+        statusItems,
+        priorityItems,
+        effortItems,
         // A milestone is worked on by all who have a task in it.
         assignee:
             task.isMilestone || task.projectId === null

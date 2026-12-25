@@ -35,6 +35,7 @@ import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
@@ -367,28 +368,24 @@ test("sending: the text leaves the field, shows at once, and is one message in t
 
 test("a message that was refused can be sent again, copied or deleted", async () => {
     const { link } = await setup([message(1)]);
-    const sheet = jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(() => {});
     await show();
     link.answer = { ok: false, code: "FORBIDDEN" };
     await type("Too early");
-    const pick = async (index: number) => {
-        await fireEvent.press(screen.getByText("Not sent. Tap to try again"));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Try again", "Copy", "Delete", "Cancel"]);
-        chosen(index);
+    const words = "Not sent. Tap to try again";
+    const pick = async (title: string) => {
+        expect(menuChoices(words)).toEqual(["Try again", "Copy", "Delete"]);
+        await chooseFrom(words, title);
         await settle();
     };
-    await pick(1);
+    await pick("Copy");
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("Too early");
     link.answer = null;
-    await pick(0);
-    expect(screen.queryByText("Not sent. Tap to try again")).toBeNull();
+    await pick("Try again");
+    expect(screen.queryByLabelText(words)).toBeNull();
     expect(screen.getAllByText("Too early")).toHaveLength(1);
     link.answer = { ok: false, code: "FORBIDDEN" };
     await type("Never mind");
-    await pick(2);
+    await pick("Delete");
     expect(screen.queryByText("Never mind")).toBeNull();
 });
 
@@ -1004,13 +1001,9 @@ describe("photos and files", () => {
     };
     /** Taps + and one of the ways: photos, camera, files. */
     const add = async (index: number) => {
-        const sheet = jest
-            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-            .mockImplementation(() => {});
-        await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Photos", "Camera", "Files", "Cancel"]);
-        chosen(index);
+        const ways = menuChoices("Add to your message");
+        expect(ways).toEqual(["Photos", "Camera", "Files"]);
+        await chooseFrom("Add to your message", ways[index]!);
         await settle();
     };
     const send = async () => {
@@ -1032,7 +1025,9 @@ describe("photos and files", () => {
         await send();
         // It left the field, and waits in the chat.
         expect(screen.queryByRole("button", { name: "Remove sign.png" })).toBeNull();
-        expect(screen.getByText("Sending, 42%")).toBeOnTheScreen();
+        expect(
+            screen.getByText("Sending, 42%", { includeHiddenElements: true })
+        ).toBeOnTheScreen();
         const row = screen.getByLabelText(/^Mika Lund, .+ Photo sign\.png\. Not sent yet$/);
         expect(row.props.accessibilityActions).toContainEqual({ name: "activate" });
         expect(sent).toEqual([]);
@@ -1052,11 +1047,8 @@ describe("photos and files", () => {
         await fireEvent.changeText(field(), "Here");
         await send();
         expect(uploads).toHaveLength(1);
-        const sheet = jest.mocked(ActionSheetIOS.showActionSheetWithOptions);
-        await fireEvent.press(screen.getByText("Here"));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Copy", "Delete", "Cancel"]);
-        chosen(1);
+        expect(menuChoices("Not sent yet")).toEqual(["Copy", "Delete"]);
+        await chooseFrom("Not sent yet", "Delete");
         await settle();
         expect(await store.unsent()).toEqual([]);
         expect(screen.queryByText("Here")).toBeNull();
@@ -1082,7 +1074,7 @@ describe("photos and files", () => {
         await send();
         uploads[0]!.end(413, { error: "x", limit_mb: 5 });
         await settle();
-        expect(screen.getByText("Not sent: a file is larger than 5 MB")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Not sent: a file is larger than 5 MB")).toBeOnTheScreen();
     });
 
     test("no camera, and a picture that cannot be read: each is told", async () => {

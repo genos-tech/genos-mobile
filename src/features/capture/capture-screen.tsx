@@ -7,13 +7,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
 import { Segments } from "@/components/segments";
 import { ThemedText } from "@/components/themed-text";
 import { useIsOffline } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
@@ -283,21 +283,24 @@ function Slot({
                 icon="exclamationmark.circle.fill"
                 danger
                 text={text}
-                onPress={() =>
-                    choose(
-                        text,
-                        [
-                            { title: t.sendAgain, run: () => void capture.retry(stopped.id) },
-                            { title: t.edit, run: () => void capture.edit(stopped.id) },
-                            {
-                                title: t.delete,
-                                destructive: true,
-                                run: () => void capture.discard(stopped.id),
-                            },
-                        ],
-                        t.cancel
-                    )
-                }
+                choices={[
+                    {
+                        title: t.sendAgain,
+                        icon: "arrow.clockwise",
+                        run: () => void capture.retry(stopped.id),
+                    },
+                    {
+                        title: t.edit,
+                        icon: "pencil",
+                        run: () => void capture.edit(stopped.id),
+                    },
+                    {
+                        title: t.delete,
+                        icon: "trash",
+                        destructive: true,
+                        run: () => void capture.discard(stopped.id),
+                    },
+                ]}
             />
         );
     }
@@ -308,17 +311,39 @@ function Line({
     icon,
     text,
     danger = false,
-    onPress,
+    choices,
     action,
 }: {
     icon: SymbolViewProps["name"];
     text: string;
     danger?: boolean;
-    /** The whole line is a button. */
-    onPress?: () => void;
+    /** What can be done about it: the whole line opens them. */
+    choices?: MenuItem[];
     action?: { title: string; run: () => void };
 }) {
     const color = danger ? colors.danger : colors.textSecondary;
+    const line = (
+        <View
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                minHeight: choices || action ? MIN_TOUCH : undefined,
+            }}
+        >
+            <SymbolView name={icon} tintColor={color} size={16} />
+            <ThemedText
+                variant="footnote"
+                numberOfLines={3}
+                style={{ flexShrink: 1, fontWeight: "500", color }}
+            >
+                {text}
+            </ThemedText>
+            {choices ? (
+                <SymbolView name="chevron.up.chevron.down" tintColor={color} size={11} />
+            ) : null}
+        </View>
+    );
     return (
         <View
             style={{
@@ -328,31 +353,20 @@ function Line({
                 paddingHorizontal: 20,
             }}
         >
-            <Pressable
-                accessible
-                accessibilityRole={onPress ? "button" : "text"}
-                accessibilityLiveRegion="polite"
-                disabled={!onPress}
-                onPress={onPress}
-                style={({ pressed }) => ({
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    minHeight: onPress || action ? MIN_TOUCH : undefined,
-                    opacity: pressed ? 0.6 : 1,
-                })}
-            >
-                <SymbolView name={icon} tintColor={color} size={16} />
-                <ThemedText
-                    variant="footnote"
-                    numberOfLines={3}
-                    style={{ flexShrink: 1, fontWeight: "500", color }}
+            {choices ? (
+                <Menu label={text} items={choices} style={{ flex: 1 }}>
+                    {(pressed) => <View style={{ opacity: pressed ? 0.6 : 1 }}>{line}</View>}
+                </Menu>
+            ) : (
+                <View
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLiveRegion="polite"
+                    style={{ flex: 1 }}
                 >
-                    {text}
-                </ThemedText>
-                {onPress ? <SymbolView name="chevron.right" tintColor={color} size={11} /> : null}
-            </Pressable>
+                    {line}
+                </View>
+            )}
             {action ? <UndoButton title={action.title} onPress={action.run} /> : null}
         </View>
     );

@@ -26,6 +26,7 @@ export function CardRow({
     expanded,
     busy,
     selected,
+    held,
     onSheet,
     onPress,
     style,
@@ -40,13 +41,16 @@ export function CardRow({
     busy?: boolean;
     /** Only for a row that is one of a choice. */
     selected?: boolean;
+    /** Marked as held down from outside, such as while its menu is open. */
+    held?: boolean;
     /** A sheet stands out from the screen under it, so its cards need another ground. */
     onSheet?: boolean;
     onPress?: () => void;
     style?: ViewStyle;
     children: ReactNode;
 }) {
-    const [pressed, setPressed] = useState(false);
+    const [touched, setPressed] = useState(false);
+    const pressed = touched || held;
     const top = first ? radius.rows : 0;
     const bottom = last ? radius.rows : 0;
     return (

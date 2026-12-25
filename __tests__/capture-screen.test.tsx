@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
-import { ActionSheetIOS, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { CaptureScreen } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
@@ -10,6 +10,7 @@ import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
+import { chooseFrom } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
@@ -63,18 +64,6 @@ async function open(before?: (made: Awaited<ReturnType<typeof testCapture>>) => 
 const field = () => screen.getByLabelText("Quick capture");
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const type = (text: string) => fireEvent.changeText(field(), text);
-
-/** Chooses from the system's list of choices. */
-function answers(...titles: string[]) {
-    return jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(({ options }, done) => {
-            const title = titles.shift();
-            const index = options.findIndex((option) => option === title);
-            if (index < 0) throw new Error(`no ${title} in ${options.join(", ")}`);
-            done(index);
-        });
-}
 
 test("written, saved, and the sheet closes; the line says it and takes it back", async () => {
     const { sent, capture, view } = await open();
@@ -250,8 +239,7 @@ test("one that was refused with the sheet closed is offered again", async () => 
     expect(screen.getByText("1 text needs a look")).toBeOnTheScreen();
     await line.unmount();
     await render(<CaptureScreen />);
-    answers("Save again");
-    await fireEvent.press(button("Not saved: Odd one"));
+    await chooseFrom("Not saved: Odd one", "Save again");
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(capture.get().items).toEqual([]);
 });

@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { Alert, Linking } from "react-native";
 
+import type { MenuItem } from "@/components/menu";
 import type { Data } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { choose } from "@/platform/choose";
 import { log } from "@/platform/log";
 import {
     discard,
@@ -21,8 +21,10 @@ export interface ChosenFiles {
     files: Attachment[];
     /** How many are being made ready. */
     arriving: number;
-    /** Asks where from, and adds what was picked. */
-    add: () => void;
+    /** Where from. What is picked there is added. */
+    choices: MenuItem[];
+    /** Says why nothing can be added. Null while there is room. */
+    full: (() => void) | null;
     remove: (id: string) => void;
 }
 
@@ -82,18 +84,17 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
     return {
         files,
         arriving,
-        add() {
-            if (room <= 0) return Alert.alert(format(t.file.add.tooMany, { count: MOST_FILES }));
-            choose(
-                t.file.add.title,
-                [
-                    { title: t.file.add.photos, run: from(() => pickPhotos(room)) },
-                    { title: t.file.add.camera, run: from(takePhoto) },
-                    { title: t.file.add.files, run: from(pickFiles) },
-                ],
-                t.chat.cancel
-            );
-        },
+        full:
+            room > 0 ? null : () => Alert.alert(format(t.file.add.tooMany, { count: MOST_FILES })),
+        choices: [
+            {
+                title: t.file.add.photos,
+                icon: "photo.on.rectangle",
+                run: from(() => pickPhotos(room)),
+            },
+            { title: t.file.add.camera, icon: "camera", run: from(takePhoto) },
+            { title: t.file.add.files, icon: "folder", run: from(pickFiles) },
+        ],
         remove: (id) => void outgoing.remove(key, id),
     };
 }

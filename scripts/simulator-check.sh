@@ -342,6 +342,10 @@ check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
 largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
+# One that was not sent: what can be done about it.
+check unsent-menu-light light unsent-menu "${chat[@]}" -genosTestPress unsent-menu
+check unsent-menu-dark dark unsent-menu "${chat[@]}" -genosTestPress unsent-menu
+largest unsent-menu-large-text light unsent-menu "${chat[@]}" -genosTestPress unsent-menu
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"
