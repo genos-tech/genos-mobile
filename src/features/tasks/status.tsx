@@ -1,19 +1,10 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import type { Messages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import {
-    type ColorName,
-    colors,
-    EFFORT_DOTS,
-    MIN_TOUCH,
-    radius,
-    READY_STATUS,
-    useIconScale,
-} from "@/theme";
+import { type ColorName, colors, EFFORT_DOTS, MIN_TOUCH, radius, READY_STATUS } from "@/theme";
 import { format } from "@shared/format";
 import { dayOf, daysUntil, dueTone, urgency } from "@shared/task-list";
 import type { CustomStatus, Status, TaskRow } from "@shared/task-server";
@@ -52,79 +43,23 @@ export function StatusIcon({
 /** A color of the project or of the data, thinned to stand behind words. */
 const wash = (color: string) => `${color}29`;
 
-/** A short word with its mark, on its own color. */
-function Chip({ ground, children }: { ground: typeof colors.text; children: ReactNode }) {
-    return (
-        <View
-            style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 7,
-                paddingVertical: 6,
-                paddingHorizontal: 12,
-                borderRadius: radius.full,
-                backgroundColor: ground,
-                flexShrink: 1,
-            }}
-        >
-            {children}
-        </View>
-    );
-}
-
-/** A status as a chip, as the one on a task's screen. A project's own color is in the mark. */
-export function StatusChip({
-    status,
-    name,
-    tint,
-}: {
-    status: Status;
-    name: string;
-    tint?: string;
-}) {
-    const scale = useIconScale();
-    const { color, ground } = STATUS[status];
-    return (
-        <Chip ground={tint ? wash(tint) : colors[ground]}>
-            <StatusIcon status={status} size={17 * scale} tint={tint} />
-            <ThemedText
-                style={{
-                    fontWeight: "600",
-                    color: tint ? colors.text : colors[color],
-                    flexShrink: 1,
-                }}
-            >
-                {name}
-            </ThemedText>
-        </Chip>
-    );
-}
-
 /** The dot of an effort, in the web app's color for it. */
 export function EffortDot({ effort, size }: { effort: string; size: number }) {
-    const color = EFFORT_DOTS[effort as keyof typeof EFFORT_DOTS];
+    const color = effortColor(effort);
     return (
         <View
             style={{
                 width: size,
                 height: size,
                 borderRadius: radius.full,
-                backgroundColor: color ?? colors.textSecondary,
+                backgroundColor: color,
             }}
         />
     );
 }
 
-export function EffortChip({ effort, name }: { effort: string; name: string }) {
-    const scale = useIconScale();
-    const color = EFFORT_DOTS[effort as keyof typeof EFFORT_DOTS];
-    return (
-        <Chip ground={color ? wash(color) : colors.fill2}>
-            <EffortDot effort={effort} size={9 * scale} />
-            <ThemedText style={{ flexShrink: 1 }}>{name}</ThemedText>
-        </Chip>
-    );
-}
+export const effortColor = (effort: string) =>
+    EFFORT_DOTS[effort as keyof typeof EFFORT_DOTS] ?? colors.textSecondary;
 
 /** The status in words, on its own color. */
 export function StatusPill({
@@ -133,6 +68,7 @@ export function StatusPill({
     size,
     tint,
     said,
+    held,
     onPress,
 }: {
     status: Status;
@@ -142,7 +78,9 @@ export function StatusPill({
     tint?: string;
     /** What a screen reader says. */
     said: string;
-    onPress: () => void;
+    /** Its menu is open over it, and takes the taps. */
+    held?: boolean;
+    onPress?: () => void;
 }) {
     const { icon, color, ground } = STATUS[status];
     const mark = tint ?? colors[color];
@@ -160,7 +98,7 @@ export function StatusPill({
                 paddingHorizontal: 14,
                 borderRadius: radius.full,
                 backgroundColor: tint ? wash(tint) : colors[ground],
-                opacity: pressed ? 0.6 : 1,
+                opacity: pressed || held ? 0.6 : 1,
             })}
         >
             <SymbolView name={icon} tintColor={mark} size={size} />
@@ -175,6 +113,24 @@ export function StatusPill({
     );
 }
 
+const priorityColor = (level: number) =>
+    level === 5
+        ? colors.danger
+        : level === 4
+          ? colors.warn
+          : level === 3
+            ? colors.info
+            : colors.textSecondary;
+
+/** The same as a symbol of the system, for its menu. */
+export function prioritySymbol(priority: string) {
+    const level = urgency(priority);
+    const color = priorityColor(level);
+    return level === 5
+        ? { icon: "exclamationmark.triangle.fill" as const, color }
+        : { icon: "cellularbars" as const, color, level: level / 4 };
+}
+
 const BAR = { width: 3, gap: 1, step: 3 };
 
 /** Four bars, more of them for what is more urgent. Read out by the row they stand in. */
@@ -184,12 +140,12 @@ export function PriorityBars({ priority, scale = 1 }: { priority: string; scale?
         return (
             <SymbolView
                 name="exclamationmark.triangle.fill"
-                tintColor={colors.danger}
+                tintColor={priorityColor(level)}
                 size={14 * scale}
             />
         );
     }
-    const color = level === 4 ? colors.warn : level === 3 ? colors.info : colors.textSecondary;
+    const color = priorityColor(level);
     return (
         <View
             style={{
