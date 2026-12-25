@@ -30,8 +30,15 @@ if [ "$PART" = taps ]; then
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
 cd "$here" && xcodegen generate
+brew install ffmpeg >/dev/null 2>&1
+xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/taps.mp4" >/dev/null 2>&1 &
+film=$!
 TEST_RUNNER_APP_ID="$bundle" xcodebuild test -project Probe.xcodeproj -scheme Tests \
     -destination "id=$device" -resultBundlePath "$out/taps.xcresult" >"$out/taps.log" 2>&1
+kill -INT "$film"; wait "$film"
+pref genosFrames | tr '|' '\n' >"$out/frames.txt"
+mkdir -p "$out/film"
+ffmpeg -loglevel error -i "$out/taps.mp4" -vf "fps=30,scale=180:-1,tile=20x5" "$out/film/%03d.jpg"
 grep PROBE "$out/taps.log" || tail -60 "$out/taps.log"
 xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path "$out/taps" || true
 rm -rf "$out/taps.xcresult"

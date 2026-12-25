@@ -29,6 +29,10 @@ final class HeldTests: XCTestCase {
         sleep(1)
     }
 
+    func test1Moves() {
+        open("/chat/test-chat-2")
+        for y in [0.25, 0.5] { hold(0.5, y); sleep(1); outside(); sleep(1) }
+    }
     func test3Choose() {
         open("/chat/test-chat-2")
         hold(0.5, 0.5)

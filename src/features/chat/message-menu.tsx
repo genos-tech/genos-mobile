@@ -21,7 +21,8 @@ import {
     type ViewStyle,
 } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
-import Animated from "react-native-reanimated";
+import { Settings } from "react-native";
+import Animated, { measure, useAnimatedRef, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Press } from "@/components/press";
@@ -210,6 +211,9 @@ function Lifted({
         left.current = true;
         whereIs(message.id, (now) => setLeaving({ by: now === null ? null : place.toRow(now) }));
         timer.current = setTimeout(() => {
+            Settings.set({
+                genosFrames: `${String(Settings.get("genosFrames") ?? "")}|by ${String(came?.by)} ${frames.get()}`,
+            });
             setHeld(null);
             onGone(then);
             if (stays && typing.current) KeyboardController.setFocusTo("current");
@@ -217,6 +221,16 @@ function Lifted({
     };
     useImperativeHandle(ref, () => ({ close: () => close() }));
 
+    // PROBE: where the menu really is, frame by frame.
+    const spot = useAnimatedRef<View>();
+    const frames = useSharedValue("");
+    useFrameCallback(({ timeSinceFirstFrame, timeSincePreviousFrame }) => {
+        const now = measure(spot);
+        frames.set(
+            (was) =>
+                `${was} ${Math.round(timeSinceFirstFrame)}(+${Math.round(timeSincePreviousFrame ?? 0)}):${now ? `${Math.round(now.pageY)}w${Math.round(now.width)}` : "-"}`
+        );
+    });
     const by = (leaving ?? came)?.by ?? null;
     /** Between its row and its place. What has no way there, or may not move, fades. */
     const moves = (away: ViewStyle): object | null =>
@@ -369,6 +383,7 @@ function Lifted({
                         moves(grows),
                     ]}
                 >
+                    <View ref={spot} style={{ height: 1, alignSelf: "stretch" }} />
                     {items.map((item) => (
                         <Row key={item.title} {...item} run={() => close(item.run, item.stays)} />
                     ))}
