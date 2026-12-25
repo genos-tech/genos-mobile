@@ -29,6 +29,41 @@ const testPicture = (name: string): string | null => {
     return file ? `user_profiles/${file}.png` : null;
 };
 
+/** What a project's page shows, as it is kept on the device. */
+export async function fillWithTestProject(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
+    const ja = testLanguage() === "ja";
+    const member = (id: string, name: string, role: string, team = "") => ({
+        userId: id,
+        name,
+        picture: testPicture(name) ?? "",
+        role,
+        team,
+    });
+    await store.setMark(
+        "project-profile:1",
+        JSON.stringify({
+            name: ja ? "キオスク公開準備" : "Kiosk launch",
+            code: "KSK",
+            isPrivate: true,
+            workingDays: [1, 2, 3, 4, 5],
+            created: Date.now() - 90 * DAY,
+            members: [
+                member(userId, "Mika Lund", "owner"),
+                member("daniel", "Daniel Reyes", "editor"),
+                member("ben", "Ben Okafor", "editor"),
+                member("clara", "Clara Lind", "viewer", ja ? "印刷パートナー" : "Print partner"),
+            ],
+            labels: [
+                { id: 1, name: ja ? "ハードウェア" : "Hardware" },
+                { id: 2, name: ja ? "文面" : "Copy" },
+            ],
+        })
+    );
+}
+
 /** The team's list of pictures, as it is kept on the device. */
 export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
     const language = testLanguage();
@@ -559,6 +594,7 @@ export async function fillWithTestChats(
                           avatarImgPath: testPicture(chat.name),
                       }
                     : null,
+            ...(chat.kind === ChatKind.project && { projectId: 1 }),
             // The first group has a picture of its own.
             ...(index === 2 && { profileImageUrl: "channel_profiles/test-group.png" }),
             unreadCount: chat.unread ?? 0,

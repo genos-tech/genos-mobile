@@ -17,6 +17,7 @@ import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { chatPicture } from "@/features/pictures/use-picture";
+import { OpensProject } from "@/features/projects/project-title";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -216,22 +217,24 @@ export function ChatScreen({
                 // Always named: options are laid over the earlier ones, so a key left out stays.
                 headerTitle: chat
                     ? () => (
-                          <BarTitle
-                              name={name}
-                              detail={
-                                  members > 1
-                                      ? format(t.chat.members, { count: members })
-                                      : undefined
-                              }
-                              picture={
-                                  <Avatar
-                                      name={name}
-                                      kind={kindOf(chat)}
-                                      size={BAR_PICTURE}
-                                      {...chatPicture(chat)}
-                                  />
-                              }
-                          />
+                          <OpensProject id={projectOf(chat)} name={name}>
+                              <BarTitle
+                                  name={name}
+                                  detail={
+                                      members > 1
+                                          ? format(t.chat.members, { count: members })
+                                          : undefined
+                                  }
+                                  picture={
+                                      <Avatar
+                                          name={name}
+                                          kind={kindOf(chat)}
+                                          size={BAR_PICTURE}
+                                          {...chatPicture(chat)}
+                                      />
+                                  }
+                              />
+                          </OpensProject>
                       )
                     : undefined,
             }}
@@ -448,6 +451,10 @@ const kindOf = (chat: Chat | null | undefined) =>
         : chat?.kind === ChatKind.project
           ? "project"
           : "group";
+
+/** The project that a project's chat belongs to. */
+const projectOf = (chat: Chat) =>
+    chat.kind === ChatKind.project && typeof chat.projectId === "number" ? chat.projectId : null;
 
 /** A chat in which nothing was written yet. */
 function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) {

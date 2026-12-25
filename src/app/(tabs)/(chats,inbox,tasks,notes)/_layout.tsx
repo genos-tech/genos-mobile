@@ -31,6 +31,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="dashboard" options={solidBar} />
             <Stack.Screen name="project/[id]/board" options={solidBar} />
             <Stack.Screen name="project/[id]/manage" options={solidBar} />
+            <Stack.Screen name="project/[id]/profile" />
         </Stack>
     );
 }
