@@ -447,6 +447,7 @@ export const en = {
             tooLarge: "Not sent: a file is larger than {limit} MB",
             tooLargePlain: "Not sent: a file is too large",
             missing: "Not sent: a file is no longer on this iPhone",
+            cropped: "Not sent: a cropped photo can’t be processed. Save it as a JPEG first",
         },
     },
     tasks: {

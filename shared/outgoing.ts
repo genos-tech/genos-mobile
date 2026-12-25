@@ -209,6 +209,9 @@ export function createOutgoing(options: OutgoingOptions) {
             known = limit ?? known;
             return { problem: { kind: "too-large", limitMb: limit } };
         }
+        if (status === 422 && said.code === "picture_cropped") {
+            return { problem: { kind: "cropped" } };
+        }
         // Without the API's own words, something in between may have answered.
         const passes = status < 400 || status >= 500 || [401, 408, 429].includes(status);
         const refused = !passes && ("error" in said || "detail" in said);
