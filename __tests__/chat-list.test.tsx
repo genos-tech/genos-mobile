@@ -292,9 +292,10 @@ describe("search", () => {
         expect(screen.getByRole("header", { name: "Messages" })).toBeOnTheScreen();
         expect(screen.queryByRole("header", { name: "Chats" })).toBeNull();
         // The list below is covered, so only the results are read.
+        // With the time, which just after midnight is the day before.
         expect(results()).toEqual([
-            expect.stringMatching(/^Chat a\. Ben: Text of a\. \d/),
-            expect.stringMatching(/^Chat b\. Ben: Text of b\. In a thread\. \d/),
+            expect.stringMatching(/^Chat a\. Ben: Text of a\. (\d|Yesterday)/),
+            expect.stringMatching(/^Chat b\. Ben: Text of b\. In a thread\. (\d|Yesterday)/),
         ]);
         await fireEvent.press(screen.getByRole("button", { name: /^Chat a/ }));
         expect(mockPush).toHaveBeenLastCalledWith("/chat/a?messageId=a-30");
