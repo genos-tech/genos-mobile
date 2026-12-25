@@ -16,6 +16,7 @@ import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
 import {
+    type Bar,
     type FromWeb,
     isAllowedAddress,
     isInlineFrame,
@@ -42,6 +43,10 @@ type Props = {
     onReady?: () => void;
     onOpenLink?: (url: string) => void;
     onClose?: () => void;
+    /** What the page asks the app's top bar to hold, and the way to say which was tapped. Null
+     *  when there is no page to hold one. */
+    onBar?: (bar: Bar | null, press: (id: string) => void) => void;
+    onCopyLink?: (url: string) => void;
     // The rest is for the view that the app keeps and sends from page to page (`kept-view.ts`).
     ref?: Ref<WebPartHandle>;
     /** Asked about each message of an allowed page before it is acted on; false drops it. */
@@ -61,6 +66,8 @@ export function WebPart({
     ref,
     accept,
     onLost,
+    onBar,
+    onCopyLink,
 }: Props) {
     const view = useRef<WebView<object>>(null);
     const [failed, setFailed] = useState<Error | null>(null);
@@ -74,6 +81,10 @@ export function WebPart({
         setCovered(true);
         setFailed(new Error("web part did not load"));
     };
+    // The bar's buttons belonged to the page that is gone.
+    useEffect(() => {
+        if (failed) onBar?.(null, () => {});
+    }, [failed, onBar]);
     // A page whose code did not arrive says nothing.
     useEffect(() => {
         if (!waiting) return;
@@ -112,6 +123,10 @@ export function WebPart({
                 return timed("web_screen.drawn");
             case "open-link":
                 return onOpenLink?.(message.url);
+            case "bar":
+                return onBar?.(message.bar, (id) => tell({ type: "bar-action", id }));
+            case "copy-link":
+                return onCopyLink?.(message.url);
             case "close":
                 return onClose?.();
             case "account-changed":
@@ -122,6 +137,7 @@ export function WebPart({
 
     if (failed) return <ErrorScreen error={failed} retry={() => setFailed(null)} />;
     const rebuild = () => {
+        onBar?.(null, () => {});
         setCovered(true);
         setLife((n) => n + 1);
     };
@@ -144,14 +160,11 @@ export function WebPart({
                 ) {
                     return true;
                 }
-                // A link the person tapped opens outside; anything else is dropped. The page
-                // itself, but no frame in it, may hand a key to an authenticator app.
-                const tapped = navigationType === "click";
-                if (
-                    tapped &&
-                    (/^(https?|mailto):/.test(url) ||
-                        (isTopFrame !== false && url.startsWith("otpauth://")))
-                ) {
+                // A link the person tapped in the page opens outside, or hands a key to an
+                // authenticator app; anything else is dropped. A frame says "click" for its own
+                // scripts too, so nothing opens for one.
+                const tapped = navigationType === "click" && isTopFrame !== false;
+                if (tapped && /^(https?:|mailto:|otpauth:\/\/)/.test(url)) {
                     // Nothing on the phone may be there to open it.
                     Linking.openURL(url).catch(() => log.warn("link.open_failed", {}));
                 } else {

@@ -18,7 +18,7 @@ import { kindOf } from "@/platform/screen-times";
 import { WebPart, type WebPartHandle } from "@/platform/web-part";
 import { idlePath, keptPath, readKeptWords } from "@shared/kept-web";
 import type { Reader } from "@shared/web-address";
-import type { FromWeb } from "@shared/web-part";
+import type { Bar, FromWeb } from "@shared/web-part";
 
 import { keptView, useKeptView } from "./kept-view";
 import { useViewOwner } from "./view-owner";
@@ -115,14 +115,20 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
             }
             return false;
         }
-        const { visit, front, shown } = keptView.state();
+        const { visit, front, shown, ready } = keptView.state();
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;
         if (message.type === "drawn") {
             timed("web_screen.drawn");
             return false;
         }
-        // A link or a way back is taken only from the screen in front.
+        // The bar is its own screen's, in front or not. An empty one before the page is there
+        // is the last word of the page before, as it was taken down.
+        if (message.type === "bar") {
+            const { title, buttons, menu } = message.bar;
+            return ready || title !== "" || buttons.length > 0 || menu.length > 0;
+        }
+        // A link, a copy or a way back is taken only from the screen in front.
         if (front === shown.key) return true;
         if (message.type === "close") keptView.closedAway(shown.key);
         return false;
@@ -131,6 +137,15 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
     const inFront = () => {
         const { front, shown } = keptView.state();
         return shown && front === shown.key ? keptView.handlers(shown.key) : undefined;
+    };
+
+    /** A tap in the bar reaches the page only while it is still the one that drew it. */
+    const toBar = (bar: Bar | null, press: (id: string) => void) => {
+        const { visit, shown } = keptView.state();
+        if (!bar || !shown) return;
+        keptView.handlers(shown.key)?.bar(bar, (id) => {
+            if (keptView.state().visit === visit) press(id);
+        });
     };
 
     return (
@@ -142,6 +157,8 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
                 onLost={(how) => keptView.lost(how, first.life)}
                 onOpenLink={(url) => inFront()?.openLink(url)}
                 onClose={() => inFront()?.close()}
+                onBar={toBar}
+                onCopyLink={(url) => inFront()?.copyLink(url)}
             />
         </Portal>
     );

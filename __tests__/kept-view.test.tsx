@@ -10,6 +10,8 @@ import { keptView } from "@/features/web/kept-view";
 import { KeptViewKeeper, LONGEST_PAGE_MS, WARM_AFTER_MS } from "@/features/web/kept-view-keeper";
 import { KeptWebPart } from "@/features/web/kept-web-part";
 
+import type { Bar } from "@shared/web-part";
+
 import { say, web } from "./helpers/kept-web";
 
 jest.mock("react-native-webview", () => jest.requireActual("./helpers/kept-web").webViewMock);
@@ -23,6 +25,11 @@ jest.mock("@/platform/key-store", () => {
 jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn(async () => {}) }));
 
 const opened = jest.fn();
+const copied = jest.fn();
+/** What each screen's top bar was last given. */
+const bars = new Map<string, { bar: Bar | null; press: (id: string) => void }>();
+const hold = (name: string) => (bar: Bar | null, press: (id: string) => void) =>
+    void bars.set(name, { bar, press });
 const lines: [string, object][] = [];
 
 function Layout() {
@@ -47,6 +54,8 @@ const noteScreen = (name: string) =>
                 cover={<Text>{`cover ${name}`}</Text>}
                 onOpenLink={(url) => opened(name, url)}
                 onClose={() => router.back()}
+                onBar={hold(name)}
+                onCopyLink={(url) => copied(name, url)}
             />
         );
     };
@@ -78,6 +87,8 @@ const idle = (team = teamId) => `https://genosai.dev/app/idle?team=${team}&lang=
 beforeEach(async () => {
     web.reset();
     opened.mockClear();
+    copied.mockClear();
+    bars.clear();
     lines.length = 0;
     jest.spyOn(console, "log").mockImplementation((...line) => {
         lines.push(line as [string, object]);
@@ -313,6 +324,67 @@ describe("the rules of a web part stay", () => {
         await ready();
         await say({ type: "account-changed" });
         expect(checkAccount).toHaveBeenCalled();
+    });
+});
+
+describe("the top bar of a screen", () => {
+    const barOf = (title: string) => ({
+        type: "bar",
+        title,
+        buttons: [{ id: "a/ask", label: "Ask", icon: "ai" }],
+        menu: [],
+    });
+    const taps = () => web.view()!.told.filter(({ type }) => type === "bar-action");
+
+    test("is given by the page of that screen, and a tap goes back to it", async () => {
+        await start();
+        await go("/a");
+        await say(barOf("One"));
+        await ready();
+        expect(bars.get("1")!.bar).toMatchObject({ title: "One", buttons: [{ id: "a/ask" }] });
+        await act(async () => bars.get("1")!.press("a/ask"));
+        expect(taps()).toEqual([{ type: "bar-action", id: "a/ask" }]);
+    });
+
+    test("loses its buttons with the view, and a tap on them reaches no other page", async () => {
+        await start();
+        await go("/a");
+        await say(barOf("One"));
+        await ready();
+        const first = web.visit()!;
+        const { press } = bars.get("1")!;
+        await go("/b");
+        expect(bars.get("1")!.bar).toEqual({ title: "One", buttons: [], menu: [] });
+        await act(async () => press("a/ask"));
+        expect(taps()).toEqual([]);
+        // A late bar of the page before, and the empty one of its end, give the new one nothing.
+        await say({ ...barOf("Old"), visit: first });
+        await say({ type: "bar", title: "", buttons: [], menu: [] });
+        expect(bars.has("2")).toBe(false);
+        await say(barOf("Two"));
+        await ready();
+        expect(bars.get("2")!.bar).toMatchObject({ title: "Two" });
+        expect(bars.get("1")!.bar).toMatchObject({ title: "One", buttons: [] });
+        // Back: the first screen's page is drawn again and says its bar again.
+        await back();
+        await say(barOf("One"));
+        await ready();
+        expect(bars.get("1")!.bar).toMatchObject({ title: "One", buttons: [{ id: "a/ask" }] });
+    });
+
+    test("is kept up to date behind a native screen; a copy is taken only in front", async () => {
+        const url = "https://genosai.dev/workspace/notes/my/1";
+        await start();
+        await go("/a");
+        await ready();
+        await say({ type: "copy-link", url });
+        expect(copied).toHaveBeenCalledWith("1", url);
+        copied.mockClear();
+        await go("/native");
+        await say(barOf("Renamed"));
+        expect(bars.get("1")!.bar).toMatchObject({ title: "Renamed" });
+        await say({ type: "copy-link", url });
+        expect(copied).not.toHaveBeenCalled();
     });
 });
 

@@ -10,6 +10,8 @@ export interface FakeView {
     props: Record<string, any>;
     /** Where it was started, then each page it was sent to. */
     addresses: string[];
+    /** Everything else it was told. */
+    told: { type: string; id?: string }[];
     gone: boolean;
 }
 
@@ -56,6 +58,7 @@ function WebView({ ref, ...props }: Record<string, any>) {
             web.views.push({
                 props,
                 addresses: [props.source.uri ?? "about:blank"],
+                told: [],
                 gone: false,
             }) - 1
     );
@@ -69,7 +72,7 @@ function WebView({ ref, ...props }: Record<string, any>) {
             const told = data && JSON.parse(JSON.parse(data[1]!));
             if (told?.type === "open") {
                 web.views[id]!.addresses.push(`https://genosai.dev${told.path}`);
-            }
+            } else if (told) web.views[id]!.told.push(told);
         },
     }));
     useEffect(() => {

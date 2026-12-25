@@ -8,6 +8,8 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { Bar } from "@shared/web-part";
+
 export interface KeptScreen {
     /** The name of the screen's place for the view. */
     key: string;
@@ -21,6 +23,9 @@ export interface KeptScreen {
 export interface KeptHandlers {
     openLink: (url: string) => void;
     close: () => void;
+    /** What the top bar of the screen is to hold, and the way to say which was tapped. */
+    bar: (bar: Bar, press: (id: string) => void) => void;
+    copyLink: (url: string) => void;
 }
 
 export interface KeptState {
