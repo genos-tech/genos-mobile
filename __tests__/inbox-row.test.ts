@@ -106,6 +106,20 @@ test("a reaction, a photo, a deleted message and a person who left", () => {
     expect(says(activity("a", { actor: null }))).toBe("Someone mentioned you in Kiosk launch");
 });
 
+test("a close that no person made is Genos's, with its mark", () => {
+    const closed = activity("a", {
+        channelId: null,
+        message: null,
+        actor: null,
+        activityType: 1,
+        surfaceType: 5,
+        meta: { taskClosed: true, closedByPrMerge: true, displayId: "KSK-207", taskId: 207 },
+    });
+    expect(says(closed)).toBe("Genos closed KSK-207");
+    expect(says(closed, ja)).toBe("Genos が KSK-207 をクローズ");
+    expect(row(closed).picture).toBe("genos");
+});
+
 test("a name or a text is never taken for a part of the sentence", () => {
     const odd = { userId: "x", userName: "{place} $& {name}" };
     expect(says(activity("a", { actor: odd }))).toBe(

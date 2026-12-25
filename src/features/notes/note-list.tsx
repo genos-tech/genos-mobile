@@ -8,7 +8,7 @@ import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { Bone } from "@/components/loading/bone";
 import { BreathingMark } from "@/components/loading/breathing-mark";
-import { Message } from "@/components/message-view";
+import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
 import { openScreen } from "@/features/links/open-address";
@@ -101,11 +101,10 @@ export function NoteList({
                 )
             }
             contentInsetAdjustmentBehavior="automatic"
-            automaticallyAdjustKeyboardInsets
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
+            contentContainerStyle={{ paddingBottom: spacing.lg }}
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>
@@ -133,19 +132,21 @@ export function NoteList({
                 </>
             }
             ListEmptyComponent={
-                page.status === "ready" ? (
-                    empty
-                ) : page.status === "loading" ? (
-                    <Skeleton />
-                ) : (
-                    <Message
-                        icon="exclamationmark.circle"
-                        title={t.notes.failed.title}
-                        body={t.notes.failed.body}
-                    >
-                        <Button title={t.error.retry} onPress={retry} />
-                    </Message>
-                )
+                <EmptyPlace>
+                    {page.status === "ready" ? (
+                        empty
+                    ) : page.status === "loading" ? (
+                        <Skeleton />
+                    ) : (
+                        <Message
+                            icon="exclamationmark.circle"
+                            title={t.notes.failed.title}
+                            body={t.notes.failed.body}
+                        >
+                            <Button title={t.error.retry} onPress={retry} />
+                        </Message>
+                    )}
+                </EmptyPlace>
             }
         />
     );
