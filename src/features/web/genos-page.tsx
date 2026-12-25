@@ -6,10 +6,11 @@ import { ActivityIndicator, View } from "react-native";
 import { useOpenFile } from "@/features/files/use-files";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
-import { WebPart } from "@/platform/web-part";
 import { colors } from "@/theme";
 import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
+
+import { KeptWebPart } from "./kept-web-part";
 
 /** What stands last in the address of a file. Only a name to show: it decides nothing. */
 function fileName(url: string): string {
@@ -44,8 +45,8 @@ export function GenosPage({
 
     if (!teamId) return null;
     return (
-        <WebPart
-            source={{ kind: "page", path: page({ teamId, language }) }}
+        <KeptWebPart
+            path={page({ teamId, language })}
             cover={
                 <View
                     style={{

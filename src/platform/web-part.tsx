@@ -7,7 +7,7 @@
  * before this code has decided, does not say whether a link was tapped, names a bundled page's
  * origin differently and keeps DOM storage.
  */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -26,6 +26,7 @@ import {
     type WebPartSource,
     WORKSPACE_PATH,
 } from "@shared/web-part";
+import type { ToKeptWeb } from "@shared/kept-web";
 
 import { log } from "./log";
 import { servers } from "./servers";
@@ -41,16 +42,34 @@ type Props = {
     onReady?: () => void;
     onOpenLink?: (url: string) => void;
     onClose?: () => void;
+    // The rest is for the view that the app keeps and sends from page to page (`kept-view.ts`).
+    ref?: Ref<WebPartHandle>;
+    /** Asked about each message of an allowed page before it is acted on; false drops it. */
+    accept?: (message: FromWeb, data: string) => boolean;
+    /** The page did not load, or its process ended: the owner builds the view anew. */
+    onLost?: (how: "failed" | "ended") => void;
 };
 
-export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) {
+export type WebPartHandle = { tell: (message: ToWeb | ToKeptWeb) => void };
+
+export function WebPart({
+    source,
+    cover,
+    onReady,
+    onOpenLink,
+    onClose,
+    ref,
+    accept,
+    onLost,
+}: Props) {
     const view = useRef<WebView<object>>(null);
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
     const [life, setLife] = useState(0);
     const [covered, setCovered] = useState(true);
     const waiting = covered && !failed && cover !== undefined;
-    const timed = useScreenTimes(source.kind === "page" ? source.path : null, life);
+    // A kept view is sent to many screens: `kept-view-keeper.tsx` times them.
+    const timed = useScreenTimes(source.kind === "page" && !accept ? source.path : null, life);
     const fail = () => {
         setCovered(true);
         setFailed(new Error("web part did not load"));
@@ -62,7 +81,7 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
         return () => clearTimeout(timer);
     }, [waiting, life]);
 
-    const tell = (message: ToWeb) => {
+    const tell = (message: ToWeb | ToKeptWeb) => {
         const data = JSON.stringify(JSON.stringify(message));
         // Asked again at the moment of handing over: the page may have changed meanwhile.
         const here =
@@ -74,6 +93,8 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
             `if(${here})window.dispatchEvent(new MessageEvent("genos-native",{data:${data}}));true;`
         );
     };
+
+    useImperativeHandle(ref, () => ({ tell }));
 
     const receive = async (message: FromWeb) => {
         switch (message.type) {
@@ -142,13 +163,14 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
                 // The address of the frame that sent it.
                 if (!isAllowedAddress(nativeEvent.url, source)) return;
                 const message = parseFromWeb(nativeEvent.data);
-                if (message) void receive(message);
+                if (message && (accept?.(message, nativeEvent.data) ?? true))
+                    void receive(message);
             }}
-            onError={fail}
-            onHttpError={fail}
+            onError={onLost ? () => onLost("failed") : fail}
+            onHttpError={onLost ? () => onLost("failed") : fail}
             // A reload would not bring a bundled page back.
-            onContentProcessDidTerminate={rebuild}
-            onRenderProcessGone={rebuild}
+            onContentProcessDidTerminate={onLost ? () => onLost("ended") : rebuild}
+            onRenderProcessGone={onLost ? () => onLost("ended") : rebuild}
             incognito
             allowFileAccess={false}
             allowsLinkPreview={false}

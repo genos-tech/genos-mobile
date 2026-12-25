@@ -1,0 +1,149 @@
+/**
+ * Owns the one web view the app keeps (MIP-3847) and moves it, as a native view, into the place
+ * that the screen in front holds for it (`kept-web-part.tsx`). The web app in it starts once and is
+ * then sent from page to page, so only the first opening loads its code.
+ *
+ * It stands at the root of the app, only while somebody is signed in, and is taken down with the
+ * sign-in: a new person, team or language gets a new view. Between screens it waits, unseen, on a
+ * page with nothing of anybody on it.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Portal } from "react-native-teleport";
+
+import { useSessionState } from "@/features/session/session";
+import { useLanguage } from "@/i18n";
+import { log } from "@/platform/log";
+import { kindOf } from "@/platform/screen-times";
+import { WebPart, type WebPartHandle } from "@/platform/web-part";
+import { idlePath, keptPath, readKeptWords } from "@shared/kept-web";
+import type { Reader } from "@shared/web-address";
+import type { FromWeb } from "@shared/web-part";
+
+import { keptView, useKeptView } from "./kept-view";
+import { useViewOwner } from "./view-owner";
+
+/** After the app is open, so that it does not slow the first screen. */
+export const WARM_AFTER_MS = 3_000;
+/** As a view of its own waits (`web-part.tsx`). */
+export const LONGEST_PAGE_MS = 30_000;
+/** Test builds reach no server, so there is nothing to get ready. */
+const WARMS = process.env.EXPO_PUBLIC_TEST_SESSION !== "1";
+
+export function KeptViewKeeper() {
+    const owner = useViewOwner();
+    const session = useSessionState();
+    const language = useLanguage();
+    const view = useKeptView();
+    const teamId = session.status === "signed-in" ? session.account.teamId : null;
+    const opened = useRef({ visit: -1, at: 0 });
+
+    useLayoutEffect(() => {
+        if (owner) keptView.own(owner);
+    }, [owner]);
+    useEffect(() => () => keptView.reset(), []);
+    useEffect(() => {
+        if (!owner || !WARMS) return;
+        const timer = setTimeout(keptView.warm, WARM_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [owner]);
+
+    // A page whose code did not arrive says nothing. Counted only while its screen is in front.
+    const waitingInFront = view.shown !== null && !view.ready && view.front === view.shown.key;
+    useEffect(() => {
+        if (!waitingInFront) return;
+        const timer = setTimeout(() => keptView.lost("failed", view.life), LONGEST_PAGE_MS);
+        return () => clearTimeout(timer);
+    }, [waitingInFront, view.visit, view.life]);
+
+    // For the phone's console, as `screen-times.ts` writes for a view of its own.
+    useEffect(() => {
+        const { shown, visit, warm } = keptView.state();
+        if (!shown) return;
+        opened.current = { visit, at: Date.now() };
+        log.timing("web_screen.opened", { view: kindOf(shown.path), warm });
+    }, [view.visit]);
+    const timed = useCallback((event: string) => {
+        const { shown, visit } = keptView.state();
+        if (!shown || visit !== opened.current.visit) return;
+        log.timing(event, { view: kindOf(shown.path), ms: Date.now() - opened.current.at });
+    }, []);
+
+    if (!owner || !teamId || view.owner !== owner || !view.alive || view.unsupported) return null;
+    return (
+        <View
+            style={styles.waiting}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+        >
+            <Page key={`${owner}:${view.life}`} reader={{ teamId, language }} timed={timed} />
+        </View>
+    );
+}
+
+/** One web view, from its start to its end. */
+function Page({ reader, timed }: { reader: Reader; timed: (event: string) => void }) {
+    const view = useKeptView();
+    const handle = useRef<WebPartHandle>(null);
+    // Its first address stays: a new one would start the web app again.
+    const [first] = useState(() => ({
+        life: view.life,
+        visit: view.visit,
+        path: keptPath(view.shown?.path ?? idlePath(reader), view.visit),
+    }));
+    const sent = useRef(first.visit);
+
+    useEffect(() => {
+        if (!view.listening || view.visit === sent.current) return;
+        sent.current = view.visit;
+        const path = keptPath(view.shown?.path ?? idlePath(reader), view.visit);
+        handle.current?.tell({ type: "open", path });
+    }, [view.listening, view.visit, view.shown, reader]);
+
+    /** Whether `web-part.tsx` is to act on a message. */
+    const accept = (message: FromWeb, data: string) => {
+        // Said by the view, whichever page it is on.
+        if (message.type === "need-token" || message.type === "account-changed") return true;
+        const words = readKeptWords(data);
+        if (message.type === "ready") {
+            if (words.visit === null) keptView.tooOld(first.life);
+            else if (words.listening) keptView.listening(first.life);
+            else {
+                if (words.failed) keptView.stale();
+                if (keptView.ready(words.visit)) timed("web_screen.ready");
+            }
+            return false;
+        }
+        const { visit, front, shown } = keptView.state();
+        // A late word of the page before.
+        if (words.visit !== visit || !shown) return false;
+        if (message.type === "drawn") {
+            timed("web_screen.drawn");
+            return false;
+        }
+        // A link or a way back is taken only from the screen in front.
+        if (front === shown.key) return true;
+        if (message.type === "close") keptView.closedAway(shown.key);
+        return false;
+    };
+    const inFront = () => keptView.handlers(keptView.state().shown?.key ?? "");
+
+    return (
+        <Portal hostName={view.shown?.key} style={StyleSheet.absoluteFill}>
+            <WebPart
+                ref={handle}
+                source={{ kind: "page", path: first.path }}
+                accept={accept}
+                onLost={(how) => keptView.lost(how, first.life)}
+                onOpenLink={(url) => inFront()?.openLink(url)}
+                onClose={() => inFront()?.close()}
+            />
+        </Portal>
+    );
+}
+
+const styles = StyleSheet.create({
+    // Under everything and unseen, but in the window: a view outside it stops running its page.
+    waiting: { position: "absolute", top: 0, bottom: 0, start: 0, end: 0, opacity: 0 },
+});

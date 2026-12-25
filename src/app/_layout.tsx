@@ -3,6 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
@@ -10,6 +11,7 @@ import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
+import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
 import { navigationTheme, solidBar } from "@/theme/navigation";
@@ -67,57 +69,64 @@ export default function RootLayout() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
-                <Stack>
-                    <Stack.Protected guard={outdated}>
-                        <Stack.Screen name="update" options={{ headerShown: false }} />
-                    </Stack.Protected>
-                    <Stack.Protected guard={!outdated && open !== null}>
-                        {/* The title is what the back button of a screen over the tabs says. */}
-                        <Stack.Screen
-                            name="(tabs)"
-                            options={{ headerShown: false, title: t.back }}
-                        />
-                        <Stack.Screen
-                            name="ask"
-                            options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
-                        />
-                        <Stack.Screen
-                            name="new-chat"
-                            options={{ presentation: "modal", title: t.newChat.title }}
-                        />
-                        <Stack.Screen
-                            name="capture"
-                            options={{
-                                ...sheet,
-                                title: t.capture.title,
-                                headerShown: false,
-                            }}
-                        />
-                        <Stack.Screen
-                            name="account"
-                            options={{ ...sheet, title: t.account.open }}
-                        />
-                        <Stack.Screen
-                            name="settings"
-                            options={{ ...solidBar, presentation: "modal", title: "" }}
-                        />
-                    </Stack.Protected>
-                    <Stack.Protected guard={!outdated && account !== null && open === null}>
-                        <Stack.Screen name="welcome" options={{ headerShown: false }} />
-                    </Stack.Protected>
-                    <Stack.Protected guard={!outdated && account === null}>
-                        <Stack.Screen
-                            name="sign-in"
-                            options={{ headerShown: false, title: t.signIn.submit }}
-                        />
-                        <Stack.Screen
-                            name="two-step"
-                            options={{ ...solidBar, title: t.twoStep.title }}
-                        />
-                    </Stack.Protected>
-                </Stack>
-                {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
-                {open ? <WebPartCheck /> : null}
+                <PortalProvider>
+                    {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
+                    {!outdated && open ? <KeptViewKeeper /> : null}
+                    <Stack>
+                        <Stack.Protected guard={outdated}>
+                            <Stack.Screen name="update" options={{ headerShown: false }} />
+                        </Stack.Protected>
+                        <Stack.Protected guard={!outdated && open !== null}>
+                            {/* The title is what the back button of a screen over the tabs says. */}
+                            <Stack.Screen
+                                name="(tabs)"
+                                options={{ headerShown: false, title: t.back }}
+                            />
+                            <Stack.Screen
+                                name="ask"
+                                options={{
+                                    title: t.ask.open,
+                                    headerBackButtonDisplayMode: "minimal",
+                                }}
+                            />
+                            <Stack.Screen
+                                name="new-chat"
+                                options={{ presentation: "modal", title: t.newChat.title }}
+                            />
+                            <Stack.Screen
+                                name="capture"
+                                options={{
+                                    ...sheet,
+                                    title: t.capture.title,
+                                    headerShown: false,
+                                }}
+                            />
+                            <Stack.Screen
+                                name="account"
+                                options={{ ...sheet, title: t.account.open }}
+                            />
+                            <Stack.Screen
+                                name="settings"
+                                options={{ ...solidBar, presentation: "modal", title: "" }}
+                            />
+                        </Stack.Protected>
+                        <Stack.Protected guard={!outdated && account !== null && open === null}>
+                            <Stack.Screen name="welcome" options={{ headerShown: false }} />
+                        </Stack.Protected>
+                        <Stack.Protected guard={!outdated && account === null}>
+                            <Stack.Screen
+                                name="sign-in"
+                                options={{ headerShown: false, title: t.signIn.submit }}
+                            />
+                            <Stack.Screen
+                                name="two-step"
+                                options={{ ...solidBar, title: t.twoStep.title }}
+                            />
+                        </Stack.Protected>
+                    </Stack>
+                    {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
+                    {open ? <WebPartCheck /> : null}
+                </PortalProvider>
             </KeyboardProvider>
         </ThemeProvider>
     );
