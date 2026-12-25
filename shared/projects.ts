@@ -1,5 +1,6 @@
 /** The projects this person is in. */
 import type { Api } from "./api";
+import type { Person } from "./mentions";
 
 export interface Project {
     id: number;
@@ -25,5 +26,20 @@ export async function myProjects(api: Api, teamId: string, userId: string): Prom
                   },
               ]
             : []
+    );
+}
+
+/** Who a task in this project can be given to. */
+export async function projectPeople(api: Api, projectId: number): Promise<Person[]> {
+    const answer = await api.get<{ project_members?: unknown } | null>(
+        "/api/v2/project/members/",
+        { project_id: String(projectId) }
+    );
+    const members = answer?.project_members;
+    return (Array.isArray(members) ? members : []).flatMap(
+        (row: Record<string, unknown> | null) =>
+            typeof row?.attendee__id === "string"
+                ? [{ userId: row.attendee__id, name: String(row.attendee__username ?? "") }]
+                : []
     );
 }

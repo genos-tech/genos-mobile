@@ -2,7 +2,7 @@
 import type { Api } from "./api";
 import type { Captured, CaptureKind, CaptureProject } from "./capture";
 import type { Person } from "./mentions";
-import { myProjects } from "./projects";
+import { myProjects, projectPeople } from "./projects";
 import { myTeams } from "./teams";
 
 /** The same as in the web and desktop apps: a longer first line is cut, and kept whole below. */
@@ -31,10 +31,6 @@ function bodyOf(text: string) {
     const rest = all[0]!.trim().length > TITLE_LENGTH ? all : all.slice(1);
     return rest.length ? rest.map(paragraph) : null;
 }
-
-type Row = Record<string, unknown>;
-const rowsOf = (value: unknown): Row[] =>
-    Array.isArray(value) ? value.filter((row) => row !== null && typeof row === "object") : [];
 
 export function createCaptureServer(api: Api, userId: string, teamId: string) {
     const CREATE: Record<CaptureKind, (item: Captured) => Promise<unknown>> = {
@@ -111,17 +107,7 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
         projects: (): Promise<CaptureProject[]> => myProjects(api, teamId, userId),
 
         /** Who a task in this project can be given to. */
-        async people(projectId: number): Promise<Person[]> {
-            const answer = await api.get<{ project_members?: unknown } | null>(
-                "/api/v2/project/members/",
-                { project_id: String(projectId) }
-            );
-            return rowsOf(answer?.project_members).flatMap((row) =>
-                typeof row.attendee__id === "string"
-                    ? [{ userId: row.attendee__id, name: String(row.attendee__username ?? "") }]
-                    : []
-            );
-        },
+        people: (projectId: number): Promise<Person[]> => projectPeople(api, projectId),
     };
 }
 

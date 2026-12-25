@@ -1,5 +1,5 @@
 /** How tasks are put in order, filtered and named on the screens. No words of its own. */
-import { ACTIVE, type CustomStatus, type Status, type TaskRow } from "./task-server";
+import { ACTIVE, type CustomStatus, type Status, STATUSES, type TaskRow } from "./task-server";
 
 const PRIORITIES: Record<string, number> = {
     critical: 5,
@@ -38,6 +38,27 @@ export function statusName(row: TaskRow, names: CustomStatus[] = []): string {
     const own = names.find(({ id, status }) => id === row.customStatus && status === row.status);
     const usual = names.find(({ status, isDefault }) => isDefault && status === row.status);
     return (own ?? usual)?.name ?? row.status;
+}
+
+export interface StatusChoice {
+    name: string;
+    status: Status;
+    customStatus: number | null;
+}
+
+/** What the status of this task can be changed to, in the project's own words and order. */
+export function statusChoices(row: TaskRow, names: CustomStatus[] = []): StatusChoice[] {
+    const now = statusName(row, names);
+    const offered = names.length
+        ? names
+              .filter(({ isOff, status }) => !isOff && status !== "Deleted")
+              .map(({ id, name, status }) => ({ name, status, customStatus: id }))
+        : STATUSES.filter((status) => status !== "Deleted").map((status) => ({
+              name: status,
+              status,
+              customStatus: null,
+          }));
+    return offered.filter(({ name, status }) => name !== now || status !== row.status);
 }
 
 const byNumber = (a: TaskRow, b: TaskRow) => Number(b.id) - Number(a.id);

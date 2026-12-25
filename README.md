@@ -148,6 +148,7 @@ genos-frontend). A new kind of page has to be let in there first.
 | `expo-image-picker`                                                                                                                    | The system's photo picker, without a permission, and camera |
 | `expo-image-manipulator`                                                                                                               | Writes a chosen picture anew: smaller, without its place    |
 | `expo-web-browser`                                                                                                                     | The system's sign-in browser, for Google and GitHub         |
+| `@react-native-community/datetimepicker`                                                                                               | The system's calendar, for a due date                       |
 | `react-native-webview`                                                                                                                 | Web parts, with our own rules for addresses and messages    |
 | `socket.io-client`                                                                                                                     | The protocol genos-sockets speaks                           |
 | `expo-symbols`                                                                                                                         | Apple's symbols inside our own views                        |

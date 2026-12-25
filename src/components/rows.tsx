@@ -14,7 +14,8 @@ export const placeOf = (index: number, count: number): Place => ({
     last: index === count - 1,
 });
 
-const START = 14;
+/** The space before the text of a row. */
+export const ROW_START = 14;
 
 /** One row of a card, with a fine line to the next. A button when it opens something. */
 export function CardRow({
@@ -22,6 +23,8 @@ export function CardRow({
     last,
     indent = 0,
     label,
+    expanded,
+    busy,
     onPress,
     style,
     children,
@@ -30,6 +33,9 @@ export function CardRow({
     indent?: number;
     /** What a screen reader says for the whole row. */
     label?: string;
+    /** Only for a row that opens something below itself. */
+    expanded?: boolean;
+    busy?: boolean;
     onPress?: () => void;
     style?: ViewStyle;
     children: ReactNode;
@@ -53,11 +59,12 @@ export function CardRow({
                 accessible
                 accessibilityRole={onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                disabled={!onPress}
+                accessibilityState={{ expanded, busy }}
+                disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}
                 onPress={onPress}
-                style={[{ paddingHorizontal: START }, style]}
+                style={[{ paddingHorizontal: ROW_START }, style]}
             >
                 {children}
             </Pressable>
@@ -67,7 +74,7 @@ export function CardRow({
                         position: "absolute",
                         bottom: 0,
                         end: 0,
-                        start: START + indent,
+                        start: ROW_START + indent,
                         height: StyleSheet.hairlineWidth,
                         backgroundColor: colors.separator,
                     }}

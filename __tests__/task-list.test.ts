@@ -5,6 +5,7 @@ import {
     dueTone,
     finds,
     matches,
+    statusChoices,
     statusName,
     stillOpen,
     topLevel,
@@ -118,6 +119,7 @@ test("a status is called what the project calls it", () => {
         name: title,
         status: "Open",
         isDefault: false,
+        isOff: false,
         ...over,
     });
     const names = [name(1, "To do", { isDefault: true }), name(2, "Ready")];
@@ -126,6 +128,25 @@ test("a status is called what the project calls it", () => {
     // It was moved on without its old name being cleared.
     expect(statusName(row(1, { customStatus: 2, status: "WIP" }), names)).toBe("WIP");
     expect(statusName(row(1))).toBe("Open");
+
+    const offered = (one: TaskRow, all?: CustomStatus[]) =>
+        statusChoices(one, all).map((choice) => [choice.name, choice.status, choice.customStatus]);
+    const off = name(3, "Old", { isOff: true });
+    const gone = name(4, "Deleted", { status: "Deleted" });
+    const done = name(5, "Shipped", { status: "Closed", isDefault: true });
+    expect(offered(row(1), [...names, off, gone, done])).toEqual([
+        ["Ready", "Open", 2],
+        ["Shipped", "Closed", 5],
+    ]);
+    // It has the turned off one, and can go to all others.
+    expect(offered(row(1, { customStatus: 3 }), [...names, off])).toHaveLength(2);
+    expect(offered(row(1)).map(([title]) => title)).toEqual([
+        "WIP",
+        "Blocked",
+        "Pending",
+        "Closed",
+        "Rejected",
+    ]);
 });
 
 test("a filter and a search on the device", () => {
