@@ -1,14 +1,18 @@
-import { type DimensionValue, View } from "react-native";
+import { View } from "react-native";
 
+import { Bone } from "@/components/loading/bone";
+import { BreathingMark } from "@/components/loading/breathing-mark";
 import { useMessages } from "@/i18n";
 import { colors, radius, spacing } from "@/theme";
+import type { Width } from "@shared/loading-shape";
 
-const bar = (width: DimensionValue, height: number) => (
-    <View style={{ width, height, borderRadius: radius.full, backgroundColor: colors.fill }} />
-);
+const bar = (width: Width, height: number) => <Bone width={width} height={height} />;
 
-/** Rows without words, while there is nothing on the device yet. */
-export function TaskSkeleton({ rows = 6 }: { rows?: number }) {
+/**
+ * Rows without words, while there is nothing on the device yet. With `screen` the whole screen
+ * waits, and the mark breathes under them.
+ */
+export function TaskSkeleton({ rows = 6, screen = false }: { rows?: number; screen?: boolean }) {
     const t = useMessages();
     return (
         <View accessible accessibilityLabel={t.loading} accessibilityState={{ busy: true }}>
@@ -35,6 +39,7 @@ export function TaskSkeleton({ rows = 6 }: { rows?: number }) {
                     </View>
                 ))}
             </View>
+            {screen ? <BreathingMark style={{ marginTop: spacing.lg }} /> : null}
         </View>
     );
 }
