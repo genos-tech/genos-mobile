@@ -86,6 +86,18 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    // Everybody else leaves and the chat gets a new name, for the picture of the bar.
+    useTestPress(
+        "chat-alone",
+        data && chat && members > 1
+            ? () =>
+                  data.chats.onEvent("channel.updated", {
+                      ...chat,
+                      title: `${name} 2`,
+                      memberCount: 1,
+                  })
+            : null
+    );
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[]) => {
@@ -137,14 +149,16 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
         <Stack.Screen
             options={{
                 title: name,
-                ...(members > 1 && {
-                    headerTitle: () => (
-                        <BarTitle
-                            name={name}
-                            detail={format(t.chat.members, { count: members })}
-                        />
-                    ),
-                }),
+                // Always named: options are laid over the earlier ones, so a key left out stays.
+                headerTitle:
+                    members > 1
+                        ? () => (
+                              <BarTitle
+                                  name={name}
+                                  detail={format(t.chat.members, { count: members })}
+                              />
+                          )
+                        : undefined,
             }}
         />
     );

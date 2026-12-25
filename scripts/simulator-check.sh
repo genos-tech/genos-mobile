@@ -244,6 +244,8 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# One member is left while it is open: the bar has the new name and no line of members.
+check chat-alone-light light chat-alone "${chat[@]}" -genosTestPress chat-alone
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
