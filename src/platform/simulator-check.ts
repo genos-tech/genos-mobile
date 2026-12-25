@@ -27,3 +27,9 @@ export function markScreenOpened(screen: string) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return;
     if (Settings.get("genosExpectedScreen") === screen) markCheck("genosOpenedScreen", screen);
 }
+
+/** The words the job wants in the search field of a picker, for its picture. */
+export function testQuery(): string {
+    if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1") return "";
+    return String(Settings.get("genosTestQuery") ?? "");
+}

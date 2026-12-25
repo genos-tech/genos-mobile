@@ -7,7 +7,7 @@ import { SearchField } from "@/components/search-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { markScreenOpened } from "@/platform/simulator-check";
+import { markScreenOpened, testQuery } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import type { Gif } from "@shared/gif";
 
@@ -23,7 +23,7 @@ export function GifScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(testQuery);
     const { gifs, loading, problem, more, retry } = useGifSearch(query);
     const cell = Math.floor((width - 2 * spacing.md - GAP) / 2);
 

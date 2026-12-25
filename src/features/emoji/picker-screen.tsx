@@ -18,7 +18,7 @@ import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
-import { markScreenOpened } from "@/platform/simulator-check";
+import { markScreenOpened, testQuery } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { type Choice, nameOf, searchEmoji, type Section, teamChoices } from "@shared/emoji";
 
@@ -59,7 +59,7 @@ export function PickerScreen() {
     const state = useDataState();
     const emoji = state.status === "ready" ? state.data.emoji : null;
     const { team, recent } = useEmoji();
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(testQuery);
     const [at, setAt] = useState<Id | null>(null);
     const list = useRef<FlatList<Row>>(null);
     const tabs = useRef<ComponentRef<typeof ScrollView>>(null);
