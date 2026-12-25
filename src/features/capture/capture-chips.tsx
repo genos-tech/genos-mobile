@@ -142,6 +142,7 @@ export function CaptureChips({
             ahead: true,
             onPick: (due) => onChange({ due }),
         });
+    // No symbols: it would be the same bell on each, and take the room of the times.
     const reminders = (): MenuItem[] => {
         const set = draft.remindAt;
         const offer = (
@@ -149,21 +150,17 @@ export function CaptureChips({
             at: (times: ReturnType<typeof reminderTimes>) => number
         ): MenuItem => ({
             title,
-            icon: "bell",
             // From this moment, and not from when the menu was made.
             run: () => onChange({ remindAt: at(reminderTimes()) }),
         });
         return [
             {
                 title: t.reminder.none,
-                icon: "bell.slash",
                 chosen: set === null,
                 run: () => onChange({ remindAt: null }),
             },
             // Set a while ago, it is none of the times below.
-            ...(set === null
-                ? []
-                : [{ title: moment(set), icon: "bell" as const, chosen: true, run: () => {} }]),
+            ...(set === null ? [] : [{ title: moment(set), chosen: true, run: () => {} }]),
             offer(t.reminder.minutes, ({ minutes }) => minutes),
             offer(t.reminder.hour, ({ hour }) => hour),
             offer(t.reminder.hours, ({ hours }) => hours),
