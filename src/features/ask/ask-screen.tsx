@@ -21,7 +21,8 @@ import type { Ask, AskOpening } from "@shared/ask";
 
 import { AskField } from "./ask-field";
 import { FirstQuestion } from "./first-question";
-import { Card, spokenEnd, Turn } from "./turn";
+import { Card } from "./card";
+import { spokenEnd, Turn } from "./turn";
 import { useAsk } from "./use-ask";
 import { useFollow } from "./use-follow";
 

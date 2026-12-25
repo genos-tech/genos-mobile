@@ -1,12 +1,11 @@
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, Pressable, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
 import { MessageBody } from "@/features/chat/message-body";
-import { openTarget } from "@/features/links/open-target";
 import { type Messages, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
@@ -24,6 +23,7 @@ import {
 import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 
+import { changeTitle, Waiting } from "./change";
 import { sourceName, Sources } from "./sources";
 import { Steps } from "./steps";
 
@@ -79,7 +79,7 @@ export const Turn = memo(function Turn({
             {!running && answer ? <Copy answer={answer} sources={sources} /> : null}
             <Sources sources={cited} />
             {state === "waiting" && last ? (
-                <Waiting ask={ask} sessionId={sessionId} offline={offline} />
+                <Waiting ask={ask} card={turn.card!} sessionId={sessionId} offline={offline} />
             ) : null}
             <Ending turn={turn} ask={last ? ask : null} offline={offline} />
         </View>
@@ -247,80 +247,9 @@ function Ending({ turn, ask, offline }: { turn: AskTurn; ask: Ask | null; offlin
     );
 }
 
-/** A change that needs a yes. It is looked at and allowed on the web; a no can be said here. */
-function Waiting({
-    ask,
-    sessionId,
-    offline,
-}: {
-    ask: Ask | null;
-    sessionId: string | null;
-    offline: boolean;
-}) {
-    const t = useMessages().ask;
-    return (
-        <Card title={t.change.title} body={t.change.body}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                <Button
-                    small
-                    variant="primary"
-                    title={t.change.web}
-                    onPress={() =>
-                        openTarget({
-                            // The web opens the conversation with this change.
-                            web: sessionId
-                                ? `/workspace/genos?session=${encodeURIComponent(sessionId)}`
-                                : "/workspace/genos",
-                        })
-                    }
-                />
-                <Button
-                    small
-                    variant="neutral"
-                    title={t.change.no}
-                    disabled={offline}
-                    onPress={() => void ask?.decide("reject")}
-                    style={{ backgroundColor: colors.fill2 }}
-                />
-            </View>
-        </Card>
-    );
-}
-
-/** Something the person has to look at before the conversation goes on. */
-export function Card({
-    title,
-    body,
-    children,
-}: {
-    title: string;
-    body: string;
-    children?: ReactNode;
-}) {
-    return (
-        <View
-            style={{
-                gap: spacing.sm,
-                padding: spacing.md,
-                borderRadius: radius.group,
-                borderCurve: "continuous",
-                backgroundColor: colors.fill,
-            }}
-        >
-            <ThemedText variant="headline" accessibilityRole="header">
-                {title}
-            </ThemedText>
-            <ThemedText variant="secondary" style={{ marginBottom: children ? spacing.xs : 0 }}>
-                {body}
-            </ThemedText>
-            {children}
-        </View>
-    );
-}
-
 /** What a screen reader is told when the answer has come to its end. Nothing for a stop. */
 export function spokenEnd(turn: AskTurn, t: Messages["ask"]): string | null {
-    if (turn.state === "waiting") return t.change.title;
+    if (turn.state === "waiting") return changeTitle(turn.card!, t);
     if (turn.state === "stopped") return null;
     return endOf(turn, t)?.text ?? t.ready;
 }

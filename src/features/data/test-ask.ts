@@ -26,6 +26,9 @@ type Words =
 interface Texts extends Record<Words, string> {
     /** The question, how many days ago, and how many questions followed. */
     earlier: [string, number, number][];
+    /** A new task, as the server names its parts. */
+    task: Record<string, unknown>;
+    comment: Record<string, unknown>;
 }
 
 const TEXTS: Record<"en" | "ja", Texts> = {
@@ -47,6 +50,19 @@ const TEXTS: Record<"en" | "ja", Texts> = {
             ["Write a short update for the museum’s partners", 9, 2],
             ["What did we decide about the text of the opening hours?", 12, 4],
         ],
+        task: {
+            title: "Danish version of the ticket screen",
+            project_id: "Kiosk launch",
+            assignee_id: "Ada Lund",
+            due_date: "2027-01-01",
+            priority: "High",
+            content_text:
+                "The words are the same as on the paper ticket.\n\n- Button: **Print ticket**\n- Title: Your visit",
+        },
+        comment: {
+            task_id: "KSK-203",
+            body_text: "The paper is late. The print shop says **Wednesday**, before noon.",
+        },
     },
     ja: {
         question: "木曜日のデモまでに残っている作業は？",
@@ -66,6 +82,19 @@ const TEXTS: Record<"en" | "ja", Texts> = {
             ["博物館のパートナー向けに短い報告を書いて", 9, 2],
             ["開館時間の文言について何を決めた？", 12, 4],
         ],
+        task: {
+            title: "チケット画面のデンマーク語版",
+            project_id: "キオスク公開準備",
+            assignee_id: "ルンド 絵里",
+            due_date: "2027-01-01",
+            priority: "High",
+            content_text:
+                "文言は紙のチケットと同じです。\n\n- ボタン：**チケットを印刷**\n- タイトル：ご来館について",
+        },
+        comment: {
+            task_id: "KSK-203",
+            body_text: "用紙が遅れています。印刷会社によると**水曜日**の午前中に届きます。",
+        },
     },
 };
 const step = (state: "start" | "result", number: number, tool_name: string): Event => ({
@@ -131,14 +160,15 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
         says: [...LOOKED, sources(t), { type: "answer_delta", text: t.half }],
         then: "breaks",
     }),
-    change: () => ({
+    change: (t) => ({
         says: [
             ...LOOKED,
             {
                 type: "tool_call_pending_approval",
                 step: 2,
                 tool_name: "create_task",
-                arguments: {},
+                arguments: t.task,
+                undoable: true,
                 approval_token: "test",
                 run_id: "test-ask-run",
             },
@@ -147,6 +177,28 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
     }),
 };
 PLAYS.stopped = PLAYS.come!;
+/** Another change, with the same question before it. */
+const instead =
+    (tool_name: string, args: (t: Texts) => object, more = {}) =>
+    (t: Texts) => {
+        const { says, then } = PLAYS.change!(t);
+        return {
+            says: [
+                ...says.slice(0, -1),
+                { ...says.at(-1), tool_name, arguments: args(t), ...more },
+            ],
+            then,
+        };
+    };
+PLAYS["change-comment"] = instead("add_comment", (t) => t.comment, { undoable: false });
+PLAYS["change-update"] = instead("update_task", (t) => ({
+    task_id: "KSK-219",
+    status: "WIP",
+    due_date: "2027-01-08",
+    milestone_id: t.chat,
+    current: { milestone_id: t.note },
+}));
+PLAYS["change-web"] = instead("update_tasks_bulk", () => ({ updates: [] }));
 
 /** The assistant that these pictures need. `limit`: the server does not take the question. */
 function pretend(play: string, t: Texts): OpenStream {
@@ -225,7 +277,7 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     });
     if (!play || play.startsWith("earlier")) return ask;
     if (live) follow(ask, play);
-    ask.write(play === "change" ? t.change : t.question);
+    ask.write(play.startsWith("change") ? t.change : t.question);
     if (play === "typed") return ask;
     ask.send();
     // Once the half answer is there.

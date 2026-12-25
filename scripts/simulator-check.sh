@@ -455,6 +455,10 @@ check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
 check ask-limit-japanese dark ask "${genos[@]}" -genosTestAsk limit "${japanese[@]}"
 check ask-change-light light ask "${genos[@]}" -genosTestAsk change
 check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
+largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
+check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
+check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
+check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
 earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
 check ask-earlier-light light ask-earlier "${earlier[@]}"
 check ask-earlier-dark dark ask-earlier "${earlier[@]}"
