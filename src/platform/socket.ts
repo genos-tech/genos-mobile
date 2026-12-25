@@ -31,6 +31,7 @@ export function connectSocket(
         },
         onEvent: (handler) => void socket.onAny(handler),
         request: (name, payload) => socket.timeout(ANSWER_MS).emitWithAck(name, payload),
+        send: (name, payload) => void socket.emit(name, payload),
         close: () => {
             socket.removeAllListeners();
             socket.offAny();

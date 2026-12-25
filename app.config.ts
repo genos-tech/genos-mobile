@@ -34,6 +34,17 @@ if (siteKey && !/^[0-9A-Za-z_-]{10,64}$/.test(siteKey)) {
     throw new Error("EXPO_PUBLIC_TURNSTILE_SITE_KEY does not look like a site key.");
 }
 
+// The app's page in the store, for "Update Genos". The same rule as `src/platform/store-page.ts`.
+const storePage = process.env.EXPO_PUBLIC_STORE_PAGE;
+if (
+    storePage &&
+    !/^https:\/\/(apps\.apple\.com|testflight\.apple\.com|play\.google\.com)\/[\w./?=&-]+$/.test(
+        storePage
+    )
+) {
+    throw new Error("EXPO_PUBLIC_STORE_PAGE must be the app's page in its store.");
+}
+
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
