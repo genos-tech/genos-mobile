@@ -228,6 +228,7 @@ export function createThread(options: ThreadOptions) {
     }
 
     return {
+        channelId,
         get: (): ThreadState => state,
 
         subscribe(listener: () => void) {
