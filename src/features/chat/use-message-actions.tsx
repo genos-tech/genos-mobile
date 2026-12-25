@@ -197,11 +197,13 @@ export function useMessageActions(
                           title: t.chat.flagDone,
                           icon: "checkmark.circle" as const,
                           apart: true,
+                          stays: true,
                           run: () => change(data?.flags.complete(id)),
                       },
                       {
                           title: t.chat.unflag,
                           icon: "flag.slash" as const,
+                          stays: true,
                           run: () => change(data?.flags.unflag(id)),
                       },
                   ]
@@ -210,6 +212,7 @@ export function useMessageActions(
                           title: t.chat.flag,
                           icon: "flag" as const,
                           apart: true,
+                          stays: true,
                           run: () => change(data?.flags.flag(id)),
                       },
                   ]),
@@ -255,6 +258,7 @@ export function useMessageActions(
             {
                 title: t.chat.copy,
                 icon: "doc.on.doc",
+                stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
             },
             ...(isMine(message, me.userId) && !task
