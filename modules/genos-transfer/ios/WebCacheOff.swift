@@ -21,7 +21,11 @@ public final class WebCacheOff: ExpoAppDelegateSubscriber {
     /// needs no other library to build; `project.test.ts` checks that the name is still there.
     private func giveFetchItsOwnConfiguration() {
         let configuration: @convention(block) () -> URLSessionConfiguration? = {
-            Transfer.configuration()
+            let settings = Transfer.configuration()
+            // An answer of Genos can be silent for minutes. `src/platform/http.ts` gives every
+            // other request a limit of its own.
+            settings.timeoutIntervalForRequest = 600
+            return settings
         }
         let set = NSSelectorFromString("setCustomURLSessionConfigurationProvider:")
         guard let fetch = NSClassFromString("EXFetchCustomExtension") as? NSObject.Type,
