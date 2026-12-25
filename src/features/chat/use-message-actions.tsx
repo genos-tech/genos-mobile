@@ -125,7 +125,13 @@ export function useMessageActions(
         [t, data]
     );
     const rows = useMemo<RowActions>(
-        () => ({ menu: setOpen, reply: onReply, react, who, notSent }),
+        () => ({
+            menu: setOpen,
+            reply: onReply,
+            react,
+            who,
+            notSent,
+        }),
         [onReply, react, who, notSent]
     );
 

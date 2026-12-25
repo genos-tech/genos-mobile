@@ -35,6 +35,7 @@ import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
 
+import { useIsHeld, useRow } from "./held";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
@@ -60,7 +61,6 @@ export interface RowActions {
     react: (message: Message, emoji: string) => void;
     /** Shows who reacted, starting with one emoji. */
     who: (message: Message, emoji?: string) => void;
-    /** For one that was not sent, or not yet. */
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
 }
@@ -226,6 +226,11 @@ function Content(props: RowProps) {
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
     const unsentMenu = useRef<MenuHandle>(null);
     const openMenu = message && on ? () => on.menu(message) : undefined;
+    const id = bare ? null : (message?.id ?? null);
+    const own = useRef<HostInstance>(null);
+    const row = (found && props.mark) || own;
+    useRow(id, row);
+    const held = useIsHeld(id);
     const press = () => {
         if (bare) return;
         // The first tap beside the field only puts the keyboard away.
@@ -235,7 +240,7 @@ function Content(props: RowProps) {
         unsentMenu.current?.open();
     };
 
-    const flag = useFlagMark(bare ? null : (message?.id ?? null), times);
+    const flag = useFlagMark(id, times);
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
@@ -279,7 +284,7 @@ function Content(props: RowProps) {
 
     return (
         <Pressable
-            ref={found ? props.mark : undefined}
+            ref={row}
             accessible
             onPress={press}
             onLongPress={openMenu}
@@ -298,6 +303,7 @@ function Content(props: RowProps) {
                 gap: large ? spacing.xs : 10,
                 paddingVertical: 7,
                 paddingHorizontal: spacing.md,
+                opacity: held ? 0 : 1,
                 backgroundColor:
                     pressed && message ? colors.fill : found ? colors.accentSubtle : undefined,
             })}

@@ -7,6 +7,8 @@ import { SendButton } from "@/components/send-button";
 import { Reactions } from "@/features/chat/reactions";
 import { motion } from "@/theme";
 
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
+
 type Node = { props: { style?: unknown; jestInlineStyle?: unknown }; parent: Node | null };
 /** What the parts around a text or a symbol are told to do. */
 const styles = (node: Node | null): Record<string, unknown>[] =>

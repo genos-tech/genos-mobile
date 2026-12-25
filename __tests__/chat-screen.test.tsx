@@ -11,6 +11,7 @@ import {
     AppState,
     Linking,
     ScrollView,
+    StyleSheet,
     View,
 } from "react-native";
 
@@ -20,6 +21,7 @@ import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
 import { answerEmoji } from "@/features/emoji/pick";
 import { createStore, migrate } from "@/features/offline/store";
+import { haptics } from "@/platform/haptics";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
@@ -565,9 +567,11 @@ const openMenu = async (text: string) => {
     await settle();
 };
 const choice = (name: string) => screen.queryByRole("menuitem", { name });
+/** The message goes back to its row first. */
+const menuGone = () => act(async () => void (await new Promise((done) => setTimeout(done, 200))));
 const pick = async (name: string) => {
     await fireEvent.press(choice(name)!);
-    await settle();
+    await menuGone();
 };
 
 test("the menu of a message has what this person can do with it", async () => {
@@ -584,7 +588,7 @@ test("the menu of a message has what this person can do with it", async () => {
             .getAllByRole("menuitem")
             .map((one) => one.props.accessibilityLabel as string);
         await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-        await settle();
+        await menuGone();
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
@@ -687,7 +691,7 @@ test("reactions: from the menu and on the message, and a failed one is taken bac
     await show();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "React with 🎉" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🎉" }));
     const chip = () => screen.queryByRole("button", { name: "🎉 1" });
     expect(chip()).toBeSelected();
@@ -720,7 +724,7 @@ test("editing: the text is in the field, and what was being written comes back",
     expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
     link.up = true;
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("message.edit", {
         message_id: "m00001",
         body: [expect.objectContaining({ type: "paragraph" })],
@@ -965,7 +969,7 @@ test("the press that closes the menu is in its list, behind the cards", async ()
     // The first child is drawn under the cards that follow it.
     expect(beside.parent!.children[0]).toBe(beside);
     await fireEvent.press(beside);
-    await settle();
+    await menuGone();
     expect(choice("Copy")).toBeNull();
 });
 
@@ -1311,7 +1315,7 @@ test("the + of the menu opens the picker, and what is chosen there is only ever 
     await show();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
-    await settle();
+    await menuGone();
     expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
     await act(async () => answerEmoji("🚀"));
     await settle();
@@ -1322,7 +1326,7 @@ test("the + of the menu opens the picker, and what is chosen there is only ever 
     did.mockClear();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
-    await settle();
+    await menuGone();
     await act(async () => answerEmoji("🚀"));
     await settle();
     expect(did).not.toHaveBeenCalled();
@@ -1391,4 +1395,33 @@ test("closing the picker without a choice leaves the text as it was", async () =
     await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
     await act(async () => answerEmoji(null));
     expect(field().props.value).toBe("Well");
+});
+
+test("a held message leaves its row empty until it is back, and is felt once", async () => {
+    const felt = jest.spyOn(haptics, "caught");
+    await setup([message(1), message(2)]);
+    await show();
+    const rowIsEmpty = () => {
+        const all = screen.getAllByLabelText(/Text 1$/, { includeHiddenElements: true });
+        const row = all.find((one) => one.props.accessibilityActions)!;
+        return StyleSheet.flatten(row.props.style).opacity === 0;
+    };
+    await openMenu("Text 1");
+    // It is not shown before it is known where everything fits.
+    expect(rowIsEmpty()).toBe(false);
+    const height = (of: Parameters<typeof fireEvent>[0], points: number) =>
+        fireEvent(of, "layout", { nativeEvent: { layout: { height: points } } });
+    const held = screen
+        .getAllByLabelText(/Text 1$/)
+        .find((one) => !one.props.accessibilityActions)!;
+    await height(screen.getByRole("button", { name: "More reactions" }), 52);
+    await height(held, 80);
+    expect(rowIsEmpty()).toBe(false);
+    await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    expect(rowIsEmpty()).toBe(true);
+    expect(felt).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    expect(rowIsEmpty()).toBe(false);
+    expect(felt).toHaveBeenCalledTimes(1);
 });
