@@ -49,10 +49,18 @@ export function useTaskAct(): (row: TaskRow, act: TaskAct) => void {
             const words = act === "close" ? t.swipe.closed : t.swipe.reopened;
             void save({ status: { status, customStatus: null } }).then((saved) => {
                 if (!saved) return;
-                offerUndo(
-                    format(words, { task: row.displayId }),
-                    () => void save({ status: before })
-                );
+                offerUndo(format(words, { task: row.displayId }), () => {
+                    // Its own word may be turned off in the project by now: then the plain one.
+                    const plain = { ...before, customStatus: null };
+                    tasks
+                        .change(row.id, { status: before })
+                        .catch((error: unknown) => {
+                            if (before.customStatus === null || whyNot(error) !== "refused")
+                                throw error;
+                            return tasks.change(row.id, { status: plain });
+                        })
+                        .catch((error: unknown) => say(whyNot(error)));
+                });
             });
         },
         [t, tasks, router]

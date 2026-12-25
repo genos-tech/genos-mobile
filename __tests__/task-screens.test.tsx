@@ -169,6 +169,20 @@ describe("the tab", () => {
         );
     });
 
+    test("taken back to a status the project does not have any more, it gets the plain one", async () => {
+        const server = full();
+        Object.assign(server.tasks[0]!, { customStatusId: 9 });
+        server.off = 9;
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        await swipe(0, 20, 700);
+        await fireEvent.press(await screen.findByText("Undo"));
+        await waitFor(() => expect(server.find(1)!.status).toBe("WIP"));
+        expect(await screen.findByText("Order printer paper")).toBeOnTheScreen();
+        expect(alert).not.toHaveBeenCalled();
+    });
+
     test("a milestone is not closed with a swipe", async () => {
         const server = full();
         server.tasks[0]!.isMilestone = true;
@@ -316,6 +330,28 @@ describe("a project", () => {
         expect(screen.queryByText("Print tickets")).toBeNull();
     });
 
+    test("one that is opened again leaves the finished ones, and comes back if it was not saved", async () => {
+        const server = full();
+        server.tasks.push(task(7, { title: "Not done after all", status: "Rejected" }));
+        await show(server, <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Closed" }));
+        await screen.findByText("Old paper");
+        const reopen = () =>
+            fireEvent(button(/^Old paper/), "accessibilityAction", {
+                nativeEvent: { actionName: "reopen" },
+            });
+        jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
+        await reopen();
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+        expect(await screen.findByText("Old paper")).toBeOnTheScreen();
+        server.refuse.clear();
+        await reopen();
+        await waitFor(() => expect(screen.queryByText("Old paper")).toBeNull());
+        expect(screen.getByText("Not done after all")).toBeOnTheScreen();
+    });
+
     test("a search with a filter keeps both", async () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
@@ -372,6 +408,18 @@ describe("one task", () => {
         expect(mockPush.mock.calls.flat()).toEqual(["/task/90", "/project/1", "/task/6"]);
         await fireEvent.press(button("Pictures"));
         expect(openURL).toHaveBeenLastCalledWith("https://example.com/a");
+    });
+
+    test("a sub-task closed with a swipe can be taken back right there", async () => {
+        const server = detailed();
+        await show(server, <TaskScreen id="5" />);
+        await screen.findByText("Paper for guests");
+        await fireEvent(button(/^Cut the paper/), "accessibilityAction", {
+            nativeEvent: { actionName: "close" },
+        });
+        expect(await screen.findByText("KSK-6 closed")).toBeOnTheScreen();
+        await fireEvent.press(button("Undo"));
+        await waitFor(() => expect(server.find(6)!.status).toBe("Blocked"));
     });
 
     test("its link is copied, and the title says so for a moment", async () => {
