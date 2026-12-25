@@ -24,6 +24,7 @@ import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
+import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
@@ -130,9 +131,19 @@ export function ThreadScreen({
         list.current?.scrollToEnd({ animated: true });
     };
 
-    const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {
+    const send = async (
+        text: string,
+        people: Person[],
+        emoji: NamedPicture[],
+        alsoInChannel?: boolean
+    ) => {
         place.current.sent = true;
-        const field = { key: rootId, channelId: chatId, parentId: rootId };
+        const field = {
+            key: rootId,
+            channelId: chatId,
+            parentId: rootId,
+            ...(alsoInChannel && { alsoInChannel }),
+        };
         await writeMessage(data, field, text, people, emoji);
     };
     const onViewable = useCallback(
@@ -240,6 +251,8 @@ export function ThreadScreen({
                             messages={written}
                             placeholder={t.chat.thread.reply}
                             onSend={send}
+                            // A project's chat takes replies only in their threads.
+                            reply={!!chat && chat.kind !== ChatKind.project}
                             editing={editing}
                             onSave={save}
                             onStopEditing={stopEditing}

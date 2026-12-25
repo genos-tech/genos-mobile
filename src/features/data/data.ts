@@ -21,6 +21,14 @@ import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
 import { createFlags, type Flags } from "@shared/flags";
 import { createInbox, type Inbox } from "@shared/inbox";
+import {
+    addedNotice,
+    type Group,
+    GROUPS_PATH,
+    type NonMembers,
+    readGroups,
+    readNonMembers,
+} from "@shared/naming";
 import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
@@ -54,6 +62,14 @@ export interface Data {
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
+    /** Who else is in the team, for naming. Asked once. */
+    team: () => Promise<Person[]>;
+    /** The team's mention groups. */
+    groups: () => Promise<Group[]>;
+    /** Adds people to the chat or project they were named in. Resolves those it did not add. */
+    addMembers: (report: NonMembers) => Promise<string[]>;
+    /** Heard when a sent message names people who cannot read it. */
+    whenNotNotified: (listener: (report: NonMembers) => void) => () => void;
     /** The server's GIF search; without words, what is popular now. */
     gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
@@ -160,6 +176,26 @@ async function start(account: OpenAccount): Promise<Running> {
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
     const me = { userId, userName: account.name };
+    const unheard = new Set<(report: NonMembers) => void>();
+    const whenNotNotified = (listener: (report: NonMembers) => void) => {
+        unheard.add(listener);
+        return () => void unheard.delete(listener);
+    };
+    /** The team is long and changes rarely; one that could not be had is asked for again. */
+    const teamOf = (starter: Starter | null) => {
+        let asked: Promise<Person[]> | null = null;
+        return () =>
+            (asked ??= (starter?.people() ?? Promise.resolve([])).then(
+                (all) =>
+                    all
+                        .filter((one) => !one.external)
+                        .map(({ userId, name }) => ({ userId, name })),
+                (error: unknown) => {
+                    asked = null;
+                    throw error;
+                }
+            ));
+    };
     const capture = createCapture({
         store,
         server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
@@ -241,10 +277,11 @@ async function start(account: OpenAccount): Promise<Running> {
         });
         await flags.open();
         let starter: Starter | null = null;
+        let groups: Group[] = [];
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
-                "./test-chats"
-            );
+            const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
+                await import("./test-chats");
+            groups = TEST_GROUPS;
             goTestOffline(chats, inbox, tasks, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
@@ -278,6 +315,10 @@ async function start(account: OpenAccount): Promise<Running> {
             chats,
             presence,
             starter,
+            team: teamOf(starter),
+            groups: async () => groups,
+            addMembers: async ({ users }) => users.map((user) => user.userId),
+            whenNotNotified,
             emoji,
             gifs,
             capture,
@@ -381,6 +422,10 @@ async function start(account: OpenAccount): Promise<Running> {
         ],
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
+        onNotNotified: (value) => {
+            const report = readNonMembers(value);
+            if (report) unheard.forEach((listener) => listener(report));
+        },
         onError,
     });
 
@@ -448,11 +493,50 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const from = api;
     const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
+    const starter = createStarter({ api: from, teamId, userId });
+    // Each app tells the person it added; the server's join does not.
+    const tell = (report: NonMembers, added: string[]) =>
+        added.forEach((receiver) => {
+            const notice = addedNotice(teamId, { userId, name: account.name }, report, receiver);
+            void from.post("/api/v2/inbox/", notice).catch(onError);
+        });
+    const addMembers = async (report: NonMembers) => {
+        const ids = report.users.map((user) => user.userId);
+        let failed: string[] = [];
+        if (report.scope === "project") {
+            for (const id of ids) {
+                await from
+                    .post("/api/v2/project/join/", {
+                        team_id: teamId,
+                        project_id: Number(report.scopeId),
+                        attendee_id: id,
+                    })
+                    .catch((error: unknown) => {
+                        onError(error);
+                        failed.push(id);
+                    });
+            }
+        } else {
+            const ack = (await live
+                .request("channel.member.add", { channel_id: report.scopeId, user_ids: ids })
+                .catch(() => null)) as { ok?: boolean } | null;
+            if (!ack?.ok) failed = ids;
+        }
+        tell(
+            report,
+            ids.filter((id) => !failed.includes(id))
+        );
+        return failed;
+    };
     return {
         store,
         chats,
         presence,
-        starter: createStarter({ api: from, teamId, userId }),
+        starter,
+        team: teamOf(starter),
+        groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),
+        addMembers,
+        whenNotNotified,
         emoji,
         gifs: async (query, offset) =>
             readGifs(

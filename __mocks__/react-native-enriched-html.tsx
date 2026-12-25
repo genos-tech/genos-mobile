@@ -61,8 +61,8 @@ export function EnrichedTextInput(props: Props) {
         setText(words);
         props.onChangeText?.({ nativeEvent: { value: words } });
         props.onChangeHtml?.({ nativeEvent: { value: nextHtml } });
-        const naming = /(?:^|\s)@([^\s@]*)$/.exec(words);
-        if (naming) props.onChangeMention?.({ indicator: "@", text: naming[1]! });
+        const naming = /(?:^|\s)([@#])([^\s@#]*)$/.exec(words);
+        if (naming) props.onChangeMention?.({ indicator: naming[1]!, text: naming[2]! });
         else props.onEndMention?.("@");
     };
 
@@ -89,8 +89,9 @@ export function EnrichedTextInput(props: Props) {
                     `<mention text="${escape(shown)}" indicator="${sign}"${values}>` +
                     `${escape(shown)}</mention>`;
                 const inside = html.current || fromText("");
-                const query =
-                    sign === "@" ? /@[^<@\s]*(?=<\/(p|li)>\n(<\/[a-z]+>\n)*<\/html>$)/ : null;
+                const query = /[@#]/.test(sign)
+                    ? new RegExp(`${sign}[^<@#\\s]*(?=</(p|li)>\\n(</[a-z]+>\\n)*</html>$)`)
+                    : null;
                 set(
                     query?.test(inside)
                         ? inside.replace(query, `${mention} `)

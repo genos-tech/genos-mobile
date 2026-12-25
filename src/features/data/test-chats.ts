@@ -385,6 +385,8 @@ export function hearTestPeople(presence: Pick<Presence, "onEvent">): void {
     HERE.forEach((userId) => presence.onEvent("presence.changed", { userId, status: "online" }));
 }
 
+export const TEST_GROUPS = [{ id: "1", name: "design", members: 3 }];
+
 export function testStarter(): Starter {
     const language = testLanguage();
     const [guest, team] = GUEST[language];

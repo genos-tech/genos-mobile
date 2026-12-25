@@ -256,9 +256,35 @@ async function setup(
         { userId: "misaki", name: "佐藤 美咲" },
     ];
     const rooms = new Set();
+    // What can be named besides the people of the chat.
+    const naming = {
+        team: async () => [
+            { userId: "ben", name: "Ben Okafor" },
+            { userId: "out", name: "Noor Haddad" },
+        ],
+        groups: async () => [{ id: "7", name: "design", members: 3 }],
+        tasks: {
+            refresh: async () => {},
+            get: () => ({ value: [{ id: 4, name: "Kiosk" }] }),
+            search: async () => ({
+                rows: [
+                    {
+                        id: "215",
+                        projectId: 4,
+                        displayId: "KSK-214",
+                        title: "Ticket button",
+                        isMilestone: false,
+                    },
+                ],
+                more: false,
+            }),
+        },
+        notes: { refresh: async () => {}, get: () => ({ value: { notes: [] } }) },
+    };
     const data = {
         ...{ store, sync, chats, room, thread, search, rooms, reads, actions, people, outgoing },
         ...{ flags, capture, emoji },
+        ...naming,
         userId: "me",
     };
     const state = { status: "ready", data } as unknown as DataState;
@@ -787,6 +813,68 @@ test("naming someone: offered after @, and sent as the web does", async () => {
     });
 });
 
+test("after @: groups, and the rest of the team once something is typed", async () => {
+    const { sent } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "@");
+    await settle();
+    expect(screen.getByRole("button", { name: "Mention design" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Mention Noor Haddad" })).toBeNull();
+    await fireEvent.changeText(field(), "@no");
+    await settle();
+    expect(screen.getByText("Not in this chat")).toBeOnTheScreen();
+    await fireEvent.changeText(field(), "Hi @des");
+    await settle();
+    await fireEvent.press(screen.getByRole("button", { name: "Mention design" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent.at(-1)).toMatchObject({
+        body: [
+            {
+                content: [
+                    { text: "Hi " },
+                    {
+                        type: "mentionGroup",
+                        props: { groupId: "7", groupName: "design", memberCount: "3" },
+                    },
+                    { text: " " },
+                ],
+            },
+        ],
+    });
+});
+
+test("after #: a task from the server, and it is sent as the web's reference", async () => {
+    const { sent } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "See #tick");
+    await act(async () => void (await new Promise((done) => setTimeout(done, 300))));
+    await settle();
+    expect(screen.getByText("Task · KSK-214")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Link Ticket button" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent.at(-1)).toMatchObject({
+        body: [
+            {
+                content: [
+                    { text: "See " },
+                    {
+                        type: "hashTask",
+                        props: {
+                            projectId: "4",
+                            taskId: "215",
+                            displayId: "KSK-214",
+                            title: "Ticket button",
+                        },
+                    },
+                    { text: " " },
+                ],
+            },
+        ],
+    });
+});
+
 const reply = (n: number, over: Partial<Message> = {}) =>
     message(n, { isThreadReply: true, parentId: "m00001", threadRootId: "m00001", ...over });
 const showThread = async () => {
@@ -822,6 +910,25 @@ test("a thread: the message, its replies from the oldest on, and an answer", asy
     await settle();
     expect(choice("Copy")).toBeOnTheScreen();
     expect(choice("Reply in thread")).toBeNull();
+});
+
+test("a reply can also be sent to the chat, once", async () => {
+    const { did, sent } = await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    await showThread();
+    await fireEvent.changeText(screen.getByLabelText("Message"), "For everyone");
+    const box = () => screen.getByRole("checkbox", { name: "Also send to the chat" });
+    expect(box()).not.toBeChecked();
+    await fireEvent.press(box());
+    expect(box()).toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent.at(-1)).toMatchObject({ parent_id: "m00001", also_in_channel: true });
+    await fireEvent.changeText(screen.getByLabelText("Message"), "Only here");
+    expect(box()).not.toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(sent.at(-1)).not.toHaveProperty("also_in_channel");
+    expect(did).not.toHaveBeenCalledWith("channel.member.add", expect.anything());
 });
 
 test("a thread without replies, and one that could not be loaded", async () => {

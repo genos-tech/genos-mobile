@@ -369,6 +369,9 @@ check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
 largest rich-large-text light write-rich "${rich[@]}"
 check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
+# What can be named after "#".
+check name-hash-light light write-hash "${chat[@]}" -genosTestPress write-hash
+check name-hash-dark dark write-hash "${chat[@]}" -genosTestPress write-hash
 # Every kind of formatting goes into the native field and must come back the same.
 check rich-round-trip light round-trip "${chat[@]}" -genosTestPress round-trip
 echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
@@ -389,6 +392,10 @@ check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 check thread-light light thread "${thread[@]}"
+# Writing a reply in a group chat: the box that sends it to the chat as well.
+reply=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/thread/test-chat-4-2)
+check thread-write-light light write "${reply[@]}" -genosTestPress write
+check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTestPress write
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"

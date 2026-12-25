@@ -18,7 +18,7 @@ import {
     wordColors,
 } from "@/theme";
 
-import { type Format, type Formats } from "./rich-field";
+import { type Format, type Formats, type Sign } from "./rich-field";
 
 const BUTTONS: [Format, SymbolViewProps["name"]][] = [
     ["bold", "bold"],
@@ -166,7 +166,7 @@ export function FormatBar({
     onToggle,
     onColor,
     onChoosing,
-    onAt,
+    onBegin,
 }: {
     formats: Formats;
     /** The colors are open. */
@@ -174,7 +174,8 @@ export function FormatBar({
     onToggle: (format: Format) => void;
     onColor: (of: "words" | "ground", name: EditorColor | null) => void;
     onChoosing: (open: boolean) => void;
-    onAt: () => void;
+    /** "@" or "#" was pressed. */
+    onBegin: (sign: Sign) => void;
 }) {
     const t = useMessages();
     return (
@@ -205,7 +206,8 @@ export function FormatBar({
                 keyboardShouldPersistTaps="always"
                 contentContainerStyle={{ paddingHorizontal: spacing.xs }}
             >
-                <Button label={t.format.mention} symbol="at" onPress={onAt} />
+                <Button label={t.format.mention} symbol="at" onPress={() => onBegin("@")} />
+                <Button label={t.format.reference} symbol="number" onPress={() => onBegin("#")} />
                 {BUTTONS.map(([format, symbol]) => (
                     <Button
                         key={format}

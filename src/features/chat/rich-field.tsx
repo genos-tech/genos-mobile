@@ -24,7 +24,8 @@ import {
 } from "@/theme";
 import { draftHtml, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
-import { draftOf, withColorNames, withColorValues } from "@shared/rich";
+import { inlineText } from "@shared/body";
+import { draftOf, type NodePart, withColorNames, withColorValues } from "@shared/rich";
 
 export const FORMATS = [
     "bold",
@@ -59,9 +60,17 @@ export interface RichHandle {
     insert(text: string): void;
     toggle(format: Format): void;
     color(of: "words" | "ground", name: EditorColor | null): void;
-    /** Starts to name somebody. */
-    at(): void;
-    mention(person: Person): void;
+    /** Starts to name somebody, or something. */
+    begin(sign: Sign): void;
+    /** Puts what was chosen in place of what was typed. */
+    name(part: NodePart): void;
+}
+
+export type Sign = "@" | "#";
+/** What is being named: the sign it started with and what is typed after it. */
+export interface Naming {
+    sign: Sign;
+    query: string;
 }
 
 /** The library's name of each format. */
@@ -94,7 +103,9 @@ function formatsOf(state: OnChangeStateEvent): Formats {
     };
 }
 
-/** "#" is here so that a reference in a changed message keeps its look; ":" for emoji. */
+const isSign = (sign: string): sign is Sign => sign === "@" || sign === "#";
+
+/** ":" is here so that a team's emoji keeps its look. */
 const SIGNS = ["@", "#", ":"];
 
 export function RichField({
@@ -126,8 +137,8 @@ export function RichField({
     /** The words alone, on every change. */
     onText: (text: string) => void;
     onDraft: (draft: string) => void;
-    /** What is typed after an "@", or null when nobody is being named. */
-    onNaming: (query: string | null) => void;
+    /** Null when nothing is being named. */
+    onNaming: (naming: Naming | null) => void;
     onFormats: (formats: Formats) => void;
     onFocus: () => void;
     onBlur: () => void;
@@ -183,13 +194,13 @@ export function RichField({
                         : null,
                 });
             },
-            at: () => field.current?.startMention("@"),
-            mention: ({ userId, name }) =>
-                field.current?.setMention("@", `@${name}`, {
-                    kind: "mention",
-                    userId,
-                    userName: name,
-                }),
+            begin: (sign) => field.current?.startMention(sign),
+            name: (part) =>
+                field.current?.setMention(
+                    part.type.startsWith("hash") ? "#" : "@",
+                    inlineText(part, t.chats.row.refs),
+                    { kind: part.type, ...part.props }
+                ),
         };
     });
 
@@ -247,13 +258,13 @@ export function RichField({
             onChangeHtml={({ nativeEvent }) => onDraft(kept(nativeEvent.value))}
             onChangeState={({ nativeEvent }) => onFormats(formatsOf(nativeEvent))}
             onStartMention={(sign) => {
-                if (sign === "@") onNaming("");
+                if (isSign(sign)) onNaming({ sign, query: "" });
             }}
             onChangeMention={({ indicator, text }) => {
-                if (indicator === "@") onNaming(text);
+                if (isSign(indicator)) onNaming({ sign: indicator, query: text });
             }}
             onEndMention={(sign) => {
-                if (sign === "@") onNaming(null);
+                if (isSign(sign)) onNaming(null);
             }}
             onFocus={onFocus}
             onBlur={onBlur}
