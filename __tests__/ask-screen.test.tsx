@@ -211,6 +211,75 @@ test("a change waits: it is allowed on the web, and a no is said here", async ()
     expect(screen.getByText("Fine, nothing was changed.")).toBeOnTheScreen();
 });
 
+test("allowed on the web: the answer is here when the person is back", async () => {
+    const opened = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    const run = { run_id: "run", query: "Make a task", answer: "Made.", status: "done" };
+    const get = jest
+        .fn()
+        .mockResolvedValueOnce({
+            turns: [
+                {
+                    ...run,
+                    status: "awaiting_approval",
+                    pending_approval: {
+                        step: 1,
+                        tool_name: "create_task",
+                        arguments: {},
+                        approval_token: "yes",
+                        run_id: "run",
+                    },
+                },
+            ],
+        })
+        .mockRejectedValueOnce(new ApiError("offline"))
+        .mockResolvedValueOnce({ turns: [run] });
+    const { ask } = await open({ get });
+    await act(() => ask.open("s 1"));
+    await fireEvent.press(button("Open on the web"));
+    expect(opened).toHaveBeenCalledWith("https://genosai.dev/workspace/genos?session=s%201");
+    await act(() => ask.check());
+    expect(button("Open on the web")).toBeOnTheScreen();
+    await act(() => ask.check());
+    expect(screen.queryByText("Genos wants to change something")).toBeNull();
+    expect(screen.getByText("Made.")).toBeOnTheScreen();
+    // Nothing waits any more.
+    await act(() => ask.check());
+    expect(get).toHaveBeenCalledTimes(3);
+});
+
+test("a no: Genos works on, and does not say that it makes the change", async () => {
+    const { server, send, say } = await open();
+    await send("Make a task");
+    await say(text("I will make it."), {
+        type: "tool_call_pending_approval",
+        step: 2,
+        tool_name: "create_task",
+        arguments: {},
+        approval_token: "yes",
+        run_id: "run",
+    });
+    await fireEvent.press(button("Don’t do it"));
+    await act(server.settle);
+    expect(screen.getByLabelText("Thinking, in progress")).toBeOnTheScreen();
+    await say(start("create_task", 2), { ...result("create_task", 2), type: "tool_call_error" });
+    expect(screen.queryByText("Making the change")).toBeNull();
+    await say(text(" Fine, not made."));
+    expect(screen.queryByText("Thinking")).toBeNull();
+    // Later it says nothing for a while.
+    await act(() => jest.advanceTimersByTime(1500));
+    expect(screen.getByText("Thinking")).toBeOnTheScreen();
+});
+
+test("a suggestion never replaces the person's own words", async () => {
+    await open();
+    await fireEvent.press(button("What needs me today?"));
+    // Another one is still a free choice.
+    await fireEvent.press(button("Who is waiting for me?"));
+    expect(field()).toHaveDisplayValue("Who is waiting for me?");
+    await fireEvent.changeText(field(), "Who is waiting for me, and why?");
+    expect(screen.queryByRole("button", { name: "What needs me today?" })).toBeNull();
+});
+
 test("a new conversation starts empty", async () => {
     const { send, say } = await open();
     await send("First");

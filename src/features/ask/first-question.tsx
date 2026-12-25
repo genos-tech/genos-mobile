@@ -14,8 +14,16 @@ const IDEAS: { name: "today" | "changed" | "waiting"; icon: SymbolViewProps["nam
 ];
 
 /** Before the first question: what this is for, and three questions to start from. */
-export function FirstQuestion({ onIdea }: { onIdea: (question: string) => void }) {
+export function FirstQuestion({
+    typed,
+    onIdea,
+}: {
+    typed: string;
+    onIdea: (question: string) => void;
+}) {
     const t = useMessages().ask;
+    // A tap replaces what is in the field, so never the person's own words.
+    const own = typed.trim() !== "" && !IDEAS.some(({ name }) => t.ideas[name] === typed);
     return (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.xl, gap: spacing.lg }}>
             <View style={{ alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md }}>
@@ -36,7 +44,7 @@ export function FirstQuestion({ onIdea }: { onIdea: (question: string) => void }
                 </ThemedText>
             </View>
             <View style={{ gap: spacing.sm }}>
-                {IDEAS.map(({ name, icon }) => (
+                {(own ? [] : IDEAS).map(({ name, icon }) => (
                     <Pressable
                         key={name}
                         accessibilityRole="button"

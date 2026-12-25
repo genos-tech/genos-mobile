@@ -392,22 +392,25 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
-    // The system stops a sleeping app's connection without telling it.
-    const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") live.start();
-        else if (state === "background") {
-            // Kept on the device at least: the app may not wake up again.
-            void reads.flush();
-            live.stop();
-        }
-    });
     const ask = createAskWith(chats, {
         api,
         open: createStreams({
             base: servers.api!,
             open: openStream,
-            token: session.accessToken,
+            token: (options) => session.accessToken(options),
         }),
+    });
+    // The system stops a sleeping app's connection without telling it.
+    const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") {
+            live.start();
+            // A change may have been allowed on the web meanwhile.
+            void ask.check();
+        } else if (state === "background") {
+            // Kept on the device at least: the app may not wake up again.
+            void reads.flush();
+            live.stop();
+        }
     });
     const stop = () =>
         stopAll([

@@ -18,15 +18,24 @@ const FAILED = { name: "minus.circle", color: colors.textSecondary } as const;
  * What Genos does before it writes. The Genos mark breathes at what runs now. Once there is text,
  * only that one line is left, under it: what is above a text that is being read must not move.
  */
-export function Steps({ steps, writing }: { steps: AskStep[]; writing: boolean }) {
+export function Steps({
+    steps,
+    writing,
+    thinking,
+}: {
+    steps: AskStep[];
+    writing: boolean;
+    /** No more text has come for a while. */
+    thinking: boolean;
+}) {
     const t = useMessages().ask;
     const lines = stepLines(steps);
     const running = lines.some((line) => line.state === "running");
     const shown: (StepLine | null)[] = writing
         ? lines.filter((line) => line.state === "running")
-        : running
-          ? lines
-          : [...lines, null];
+        : [...lines];
+    // Null: nothing special, it thinks.
+    if (!running && (!writing || thinking)) shown.push(null);
     if (!shown.length) return null;
     return (
         <View style={{ gap: spacing.sm }}>

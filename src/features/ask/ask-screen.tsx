@@ -29,11 +29,11 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     const messages = useMessages();
     const t = messages.ask;
     const { ask, state, broken } = useAsk();
-    const { turns, draft, problem, opening } = state;
+    const { turns, draft, problem, sessionId, opening } = state;
     const offline = useIsOffline();
     const last = turns.at(-1);
     const running = last?.state === "running";
-    const follow = useFollow([last?.id, last?.decision, problem].join());
+    const follow = useFollow(last?.id, [last?.decision, problem].join());
     const size = useSize(follow.onSize, follow.list);
 
     const ready = ask !== null;
@@ -42,7 +42,6 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     }, [ready, onReady]);
 
     // Said once for each answer that arrives while the screen is open.
-    // One of an earlier conversation, which was opened meanwhile, is no news.
     const before = useRef(last);
     useEffect(() => {
         const was = before.current;
@@ -135,6 +134,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                                         key={turn.id}
                                         turn={turn}
                                         ask={ask}
+                                        sessionId={sessionId}
                                         last={turn === last}
                                         offline={offline}
                                         onLayout={turn === last ? follow.onLast : undefined}
@@ -142,7 +142,10 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                                 ))}
                             </View>
                         ) : refused ? null : (
-                            <FirstQuestion onIdea={(question) => ask?.write(question)} />
+                            <FirstQuestion
+                                typed={draft}
+                                onIdea={(question) => ask?.write(question)}
+                            />
                         )}
                         {refused ? (
                             <View

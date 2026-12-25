@@ -29,24 +29,28 @@ import { Steps } from "./steps";
 
 /** Longer than it takes to read one word. */
 const COPIED_MS = 2_000;
+/** Text comes several times a second. After this long without any, something is said about it. */
+const PAUSE_MS = 1_500;
 
 /** One question and what became of it. */
 export const Turn = memo(function Turn({
     turn,
     ask,
+    sessionId,
     last,
     offline,
     onLayout,
 }: {
     turn: AskTurn;
     ask: Ask | null;
+    sessionId: string | null;
     /** Only the last question can be asked again or decided. */
     last: boolean;
     offline: boolean;
     onLayout?: (event: LayoutChangeEvent) => void;
 }) {
     const t = useMessages().ask;
-    const { question, answer, sources, steps, state } = turn;
+    const { question, answer, sources, state } = turn;
     const running = state === "running";
     const cited = useMemo(
         () => (running ? [] : citedSources(answer, sources)),
@@ -71,14 +75,30 @@ export const Turn = memo(function Turn({
                 <ThemedText style={{ writingDirection: "auto" }}>{question}</ThemedText>
             </View>
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
-            {running ? <Steps steps={steps} writing={answer !== ""} /> : null}
+            {running ? <Working turn={turn} /> : null}
             {!running && answer ? <Copy answer={answer} sources={sources} /> : null}
             <Sources sources={cited} />
-            {state === "waiting" && last ? <Waiting ask={ask} offline={offline} /> : null}
+            {state === "waiting" && last ? (
+                <Waiting ask={ask} sessionId={sessionId} offline={offline} />
+            ) : null}
             <Ending turn={turn} ask={last ? ask : null} offline={offline} />
         </View>
     );
 });
+
+/** What Genos does now. */
+function Working({ turn }: { turn: AskTurn }) {
+    const { answer, steps, decision, card } = turn;
+    // Text that stops coming: Genos thinks. Right after a yes or no it always does.
+    const [paused, setPaused] = useState(decision ? answer : null);
+    useEffect(() => {
+        const timer = setTimeout(() => setPaused(answer), PAUSE_MS);
+        return () => clearTimeout(timer);
+    }, [answer]);
+    // The server names the tool also after a no, to say that it did not run.
+    const shown = decision === "reject" ? steps.filter(({ tool }) => tool !== card?.tool) : steps;
+    return <Steps steps={shown} writing={answer !== ""} thinking={paused === answer} />;
+}
 
 /** The whole width: an answer has lists, tables and code, which a bubble makes narrow. */
 function Answer({
@@ -228,7 +248,15 @@ function Ending({ turn, ask, offline }: { turn: AskTurn; ask: Ask | null; offlin
 }
 
 /** A change that needs a yes. It is looked at and allowed on the web; a no can be said here. */
-function Waiting({ ask, offline }: { ask: Ask | null; offline: boolean }) {
+function Waiting({
+    ask,
+    sessionId,
+    offline,
+}: {
+    ask: Ask | null;
+    sessionId: string | null;
+    offline: boolean;
+}) {
     const t = useMessages().ask;
     return (
         <Card title={t.change.title} body={t.change.body}>
@@ -237,7 +265,14 @@ function Waiting({ ask, offline }: { ask: Ask | null; offline: boolean }) {
                     small
                     variant="primary"
                     title={t.change.web}
-                    onPress={() => openTarget({ web: "/workspace/genos" })}
+                    onPress={() =>
+                        openTarget({
+                            // The web opens the conversation with this change.
+                            web: sessionId
+                                ? `/workspace/genos?session=${encodeURIComponent(sessionId)}`
+                                : "/workspace/genos",
+                        })
+                    }
                 />
                 <Button
                     small
