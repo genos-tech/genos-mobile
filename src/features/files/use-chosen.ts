@@ -13,6 +13,7 @@ import {
     prepare,
     takePhoto,
 } from "@/platform/pick";
+import { colors } from "@/theme";
 import { format } from "@shared/format";
 import type { Attachment } from "@shared/messages";
 import { MOST_FILES, type Picked } from "@shared/outgoing";
@@ -89,11 +90,11 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
         choices: [
             {
                 title: t.file.add.photos,
-                icon: "photo.on.rectangle",
+                icon: "circle.lefthalf.filled", color: colors.warn, chosen: true, detail: "probe",
                 run: from(() => pickPhotos(room)),
             },
-            { title: t.file.add.camera, icon: "camera", run: from(takePhoto) },
-            { title: t.file.add.files, icon: "folder", run: from(pickFiles) },
+            { title: t.file.add.camera, icon: "checkmark.circle.fill", color: colors.ok, run: from(takePhoto) },
+            { title: t.file.add.files, icon: "cellularbars", level: 0.5, color: colors.danger, run: from(pickFiles) },
         ],
         remove: (id) => void outgoing.remove(key, id),
     };

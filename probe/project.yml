@@ -1,0 +1,28 @@
+name: Probe
+options:
+    bundleIdPrefix: dev.probe
+targets:
+    Host:
+        type: application
+        platform: iOS
+        deploymentTarget: "18.0"
+        sources: [Host]
+        settings:
+            GENERATE_INFOPLIST_FILE: YES
+    Tests:
+        type: bundle.ui-testing
+        platform: iOS
+        deploymentTarget: "18.0"
+        sources: [Tests]
+        dependencies:
+            - target: Host
+        settings:
+            GENERATE_INFOPLIST_FILE: YES
+schemes:
+    Tests:
+        build:
+            targets:
+                Host: all
+                Tests: [test]
+        test:
+            targets: [Tests]
