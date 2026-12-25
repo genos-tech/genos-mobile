@@ -220,6 +220,8 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
                             minimumDate={new Date(now)}
                             maximumDate={new Date(now + LONGEST_MS)}
                             disabled={busy !== null}
+                            // The system's view has this much empty room before its first button.
+                            style={{ marginStart: -9 }}
                             onChange={(_, date) => {
                                 if (!date) return;
                                 setCustom(date.getTime());
@@ -272,9 +274,12 @@ const group = {
 const Line = () => (
     <View
         style={{
-            height: StyleSheet.hairlineWidth,
+            // Room for the line: a view as thin as it can be rounded away.
+            height: 1,
+            marginTop: -1,
             marginStart: spacing.md,
-            backgroundColor: colors.separator,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.separator,
         }}
     />
 );

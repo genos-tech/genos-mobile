@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { MEDIA_ICON } from "@/components/media-icon";
@@ -44,6 +44,7 @@ export const FlaggedRow = memo(function FlaggedRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const scale = Math.max(1, useWindowDimensions().fontScale);
     const writer = (message?.sender as { userName?: string } | null | undefined)?.userName;
     const name = message ? writer || t.chat.someone : "";
     const { text, media } = message
@@ -145,7 +146,11 @@ export const FlaggedRow = memo(function FlaggedRow({
                                 paddingTop: 2,
                             }}
                         >
-                            <SymbolView name="bell.fill" tintColor={colors.warn} size={14} />
+                            <SymbolView
+                                name="bell.fill"
+                                tintColor={colors.warn}
+                                size={14 * scale}
+                            />
                             <ThemedText
                                 variant="footnote"
                                 style={{

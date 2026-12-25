@@ -211,8 +211,8 @@ check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-m
 check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
     "${japanese[@]}"
 # One that is flagged, with a reminder.
-check flagged-menu-light light message-menu "${chat[@]}" -genosTestPress flagged-menu
-check flagged-menu-dark dark message-menu "${chat[@]}" -genosTestPress flagged-menu
+check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
+check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
 largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
 # The messages that were flagged for later.
 flagged=(-genosTestSession 1 -genosTestPath /flagged)

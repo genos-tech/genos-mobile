@@ -302,7 +302,7 @@ function Content(props: RowProps) {
                     >
                         {edited ? `${time}, ${t.chat.edited}` : time}
                     </ThemedText>
-                    {flag ? <FlagMark remind={flag.remind} /> : null}
+                    {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
                 </View>
                 {task ? (
                     <TaskCard {...task} onLongPress={openMenu} />
@@ -382,12 +382,14 @@ function Sending({ files }: { files: Attachment[] }) {
 }
 
 /** Beside the name: the person flagged this message, and when they are reminded of it. */
-function FlagMark({ remind }: { remind: string | null }) {
+function FlagMark({ remind, large }: { remind: string | null; large: boolean }) {
     const size = MARK * Math.max(1, useWindowDimensions().fontScale);
     return (
         <View
             style={{
-                flexShrink: 0,
+                // With large text it is wider than the screen: its words go on in a second line.
+                flexShrink: large ? 1 : 0,
+                maxWidth: "100%",
                 flexDirection: "row",
                 alignItems: "center",
                 alignSelf: "center",
@@ -405,7 +407,11 @@ function FlagMark({ remind }: { remind: string | null }) {
                     <SymbolView name="bell.fill" tintColor={colors.warn} size={size} />
                     <ThemedText
                         variant="footnote"
-                        style={{ color: colors.warn, fontVariant: ["tabular-nums"] }}
+                        style={{
+                            flexShrink: 1,
+                            color: colors.warn,
+                            fontVariant: ["tabular-nums"],
+                        }}
                     >
                         {remind}
                     </ThemedText>

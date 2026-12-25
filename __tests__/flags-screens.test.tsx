@@ -193,7 +193,7 @@ test("a reminder that is set shows, and can be removed", async () => {
     const { flags } = await setup();
     await flags.remind("m1", Date.now() + 90 * 60_000);
     await render(<RemindScreen messageId="m1" />);
-    expect(screen.getByText(/^Reminder set for .+\. Pick another time/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Reminder: .+\. Pick another time/)).toBeOnTheScreen();
     await fireEvent.press(button("Remove reminder"));
     await settle();
     expect(flags.get().reminders.size).toBe(0);

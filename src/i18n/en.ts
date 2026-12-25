@@ -369,7 +369,7 @@ export const en = {
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",
-        current: "Reminder set for {time}. Pick another time to change it.",
+        current: "Reminder: {time}. Pick another time to change it.",
         close: "Close",
         minutes: "In 20 minutes",
         hour: "In 1 hour",
@@ -379,7 +379,7 @@ export const en = {
         custom: "Or pick a date and time",
         set: "Set",
         remove: "Remove reminder",
-        saved: "Reminder set for {time}",
+        saved: "Reminder set: {time}",
         removed: "Reminder removed",
         offline: "You’re offline. Nothing was changed",
         refused: "Choose a time in the future, within the next year",
