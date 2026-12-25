@@ -664,6 +664,33 @@ export const en = {
             offline: { title: "No connection", body: "Try again when you are back online." },
             failed: { title: "That didn’t work", body: "Genos didn’t take it. Try again." },
         },
+        earlier: {
+            open: "Earlier questions",
+            title: "Earlier questions",
+            search: "Search your questions",
+            close: "Close",
+            groups: {
+                pinned: "Pinned",
+                today: "Today",
+                yesterday: "Yesterday",
+                before: "Earlier",
+            },
+            detail: "{at}, {count, plural, one {# question} other {# questions}}",
+            none: { title: "No questions yet", body: "What you ask Genos is kept here." },
+            noMatch: "No question with these words",
+            failed: {
+                title: "Couldn’t load your questions",
+                body: "Genos didn’t answer. Check your connection.",
+            },
+        },
+        /** An earlier conversation, opened from the list. */
+        opening: {
+            failed: { title: "Couldn’t open this conversation", body: "Genos didn’t answer." },
+            gone: {
+                title: "This conversation isn’t available",
+                body: "It was removed, or you can no longer open what it was about.",
+            },
+        },
         broken: {
             title: "Couldn’t open Ask Genos",
             body: "What is kept on this iPhone could not be read.",

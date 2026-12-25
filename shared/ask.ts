@@ -75,7 +75,12 @@ export interface AskState {
     /** Why the last question, or the last yes or no, was not taken. */
     problem: AskProblem | null;
     /** An earlier conversation that is being fetched, or that could not be. */
-    opening: { id: string; status: "loading" | "failed" | "gone" } | null;
+    opening: AskOpening | null;
+}
+
+export interface AskOpening {
+    id: string;
+    status: "loading" | "failed" | "gone";
 }
 
 export interface AskSession {
@@ -83,6 +88,8 @@ export interface AskSession {
     question: string;
     at: number;
     turns: number;
+    /** On the web, where one can be kept at the top. */
+    pinned: boolean;
 }
 
 export interface AskOptions {
@@ -160,6 +167,7 @@ function readSessions(value: unknown): AskSession[] {
                 question: typeof row.first_query === "string" ? row.first_query : "",
                 at: Date.parse(String(row.last_active_at)) || 0,
                 turns: Number(row.turn_count) || 0,
+                pinned: row.is_pinned === true,
             },
         ];
     });

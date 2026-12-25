@@ -389,15 +389,16 @@ describe("earlier conversations", () => {
                     first_query: "B",
                     last_active_at: "2026-12-25T10:00:00Z",
                     turn_count: 2,
+                    is_pinned: true,
                 },
                 { first_query: "none" },
             ],
         })) as unknown as Api["get"];
         const { ask } = conversation({ get });
         const found = await ask.sessions(" B ");
-        expect(found.map((one) => [one.id, one.turns])).toEqual([
-            ["b", 2],
-            ["a", 1],
+        expect(found.map((one) => [one.id, one.turns, one.pinned])).toEqual([
+            ["b", 2, true],
+            ["a", 1, false],
         ]);
         expect(get).toHaveBeenCalledWith("/api/v2/agent/sessions/", {
             team_id: "team",

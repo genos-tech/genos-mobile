@@ -13,7 +13,22 @@ import type { Ask, AskOptions } from "@shared/ask";
 type Server = NonNullable<AskOptions["server"]>;
 type Event = Record<string, unknown>;
 
-const TEXTS = {
+type Words =
+    | "question"
+    | "half"
+    | "rest"
+    | "tickets"
+    | "hours"
+    | "danish"
+    | "chat"
+    | "note"
+    | "change";
+interface Texts extends Record<Words, string> {
+    /** The question, how many days ago, and how many questions followed. */
+    earlier: [string, number, number][];
+}
+
+const TEXTS: Record<"en" | "ja", Texts> = {
     en: {
         question: "What is still open before the demo on Thursday?",
         half: "Three things are open. The first one is late.\n\n- [Print 200 test tickets](task:203): **blocked**, because the paper has not come.\n- [Opening hours text is cut off](task:214): Mika is on it",
@@ -24,6 +39,14 @@ const TEXTS = {
         chat: "Kiosk launch",
         note: "Plan for the demo day",
         change: "Make a task for the Danish ticket screen, for me, due Friday",
+        earlier: [
+            ["What is still open before the demo on Thursday?", 0, 2],
+            ["Summarize the notes of the visit to the museum", 0, 1],
+            ["Who is waiting for me?", 1, 3],
+            ["Which tasks did we close this week, and who worked on them?", 1, 1],
+            ["Write a short update for the museum’s partners", 9, 2],
+            ["What did we decide about the text of the opening hours?", 12, 4],
+        ],
     },
     ja: {
         question: "木曜日のデモまでに残っている作業は？",
@@ -35,10 +58,16 @@ const TEXTS = {
         chat: "キオスク公開準備",
         note: "デモ当日の計画",
         change: "デンマーク語のチケット画面のタスクを金曜期限で私に作って",
+        earlier: [
+            ["木曜日のデモまでに残っている作業は？", 0, 2],
+            ["博物館訪問のノートを要約して", 0, 1],
+            ["私を待っている人は？", 1, 3],
+            ["今週完了したタスクと担当者は？", 1, 1],
+            ["博物館のパートナー向けに短い報告を書いて", 9, 2],
+            ["開館時間の文言について何を決めた？", 12, 4],
+        ],
     },
 };
-type Texts = typeof TEXTS.en;
-
 const step = (state: "start" | "result", number: number, tool_name: string): Event => ({
     type: `tool_call_${state}`,
     step: number,
@@ -159,7 +188,24 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     const wanted: unknown = Settings.get("genosTestAsk");
     const play = typeof wanted === "string" ? wanted : "";
     const t = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
-    const api = { get: async () => ({}) } as unknown as Server["api"];
+    const now = Date.now();
+    const DAY = 86_400_000;
+    const sessions = t.earlier.map(([first_query, days, turn_count], index) => ({
+        session_id: `test-ask-${index}`,
+        first_query,
+        // Not by the hour: at night that would be another day.
+        last_active_at: new Date(now - days * DAY - index).toISOString(),
+        turn_count,
+        is_pinned: index === t.earlier.length - 1,
+    }));
+    const api = {
+        async get(path: string) {
+            if (play === "earlier-failed") throw new ApiError("server");
+            return path.endsWith("/sessions/")
+                ? { sessions: play === "earlier-none" ? [] : sessions }
+                : {};
+        },
+    } as unknown as Server["api"];
     const live = play.startsWith("live");
     const ask = make({
         api,
@@ -177,7 +223,7 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
                 })
               : pretend(play || "done", t),
     });
-    if (!play) return ask;
+    if (!play || play.startsWith("earlier")) return ask;
     if (live) follow(ask, play);
     ask.write(play === "change" ? t.change : t.question);
     if (play === "typed") return ask;

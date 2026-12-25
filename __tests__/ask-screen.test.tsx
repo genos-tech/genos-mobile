@@ -4,7 +4,7 @@ import { AccessibilityInfo, Linking } from "react-native";
 
 import { AskScreen } from "@/features/ask/ask-screen";
 import { useDataState } from "@/features/data/data";
-import { createStreams, type Api } from "@shared/api";
+import { type Api, ApiError, createStreams } from "@shared/api";
 import { createAsk } from "@shared/ask";
 
 import { askServer } from "./helpers/ask-server";
@@ -49,11 +49,11 @@ const task = (id: number, title: string) => ({
     title,
 });
 
-async function open({ offline = false } = {}) {
+async function open({ offline = false, get = jest.fn() } = {}) {
     const server = askServer();
     const ask = createAsk({
         server: {
-            api: {} as Api,
+            api: { get } as unknown as Api,
             open: createStreams({
                 base: "https://api.example.com",
                 open: server.open,
@@ -220,6 +220,30 @@ test("a new conversation starts empty", async () => {
     expect(screen.queryByRole("button", { name: "New conversation" })).toBeNull();
     const { body } = await send("Second");
     expect(body).toMatchObject({ new_conversation: true });
+});
+
+test("an earlier conversation comes back, or says why not", async () => {
+    const get = jest
+        .fn()
+        .mockRejectedValueOnce(new ApiError("server"))
+        .mockResolvedValueOnce({ turns: [{ query: "Old", answer: "Yes.", status: "done" }] })
+        .mockRejectedValueOnce(new ApiError("not-found"));
+    const { ask, send } = await open({ get });
+    await fireEvent.press(button("Earlier questions"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/earlier-questions");
+
+    await act(() => ask.open("s1"));
+    expect(screen.getByText("Couldn’t open this conversation")).toBeOnTheScreen();
+    expect(screen.queryByText("Ask about your work")).toBeNull();
+    await fireEvent.press(button("Try again"));
+    expect(screen.getByText("Yes.")).toBeOnTheScreen();
+    // It was answered long ago.
+    expect(said).not.toHaveBeenCalled();
+    expect((await send("And now?")).body).toMatchObject({ session_id: "s1", resume: true });
+
+    await act(() => ask.open("s2"));
+    expect(screen.getByText("This conversation isn’t available")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 test.each([

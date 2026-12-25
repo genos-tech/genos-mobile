@@ -698,6 +698,35 @@ export const ja: Messages = {
                 body: "Genosが受け付けませんでした。もう一度お試しください。",
             },
         },
+        earlier: {
+            open: "以前の質問",
+            title: "以前の質問",
+            search: "質問を検索",
+            close: "閉じる",
+            groups: {
+                pinned: "ピン留め",
+                today: "今日",
+                yesterday: "昨日",
+                before: "それ以前",
+            },
+            detail: "{at}・質問{count}件",
+            none: { title: "まだ質問はありません", body: "Genosへの質問はここに残ります。" },
+            noMatch: "この言葉を含む質問はありません",
+            failed: {
+                title: "質問を読み込めませんでした",
+                body: "Genosから応答がありません。接続を確認してください。",
+            },
+        },
+        opening: {
+            failed: {
+                title: "この会話を開けませんでした",
+                body: "Genosから応答がありません。",
+            },
+            gone: {
+                title: "この会話は表示できません",
+                body: "削除されたか、対象の内容を開けなくなりました。",
+            },
+        },
         broken: {
             title: "Genosへの質問を開けませんでした",
             body: "このiPhoneに保管されている内容を読み込めませんでした。",
