@@ -1,0 +1,21 @@
+import UserNotifications
+
+/// Opens a Genos notification on the phone, before iOS shows it. When it cannot, iOS shows what
+/// arrived: a fixed sentence with nothing of the message in it, never the sealed text.
+class NotificationService: UNNotificationServiceExtension {
+    override func didReceive(
+        _ request: UNNotificationRequest,
+        withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+    ) {
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent,
+            let key = PushKey.read(),
+            let words = PushSeal.open(content.userInfo["genos"], key: key)
+        else { return contentHandler(request.content) }
+        content.title = words.title
+        content.subtitle = words.subtitle
+        content.body = words.body
+        // Where expo-notifications reads the data of a notification from a server.
+        content.userInfo["body"] = ["url": words.url, "category": words.category]
+        contentHandler(content)
+    }
+}
