@@ -53,7 +53,7 @@ export const ActivityCard = memo(function ActivityCard({
     const row = activityRow(entry, t.inbox.words, t.chats.row, names, userId);
     const time = entry.at ? times.short(entry.at, now) : "";
     const looked = peekOf(row.target, [spoken(row.sentence), row.text ?? ""]);
-    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.text, time];
+    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, row.text, time];
     return (
         <View
             style={{
@@ -115,6 +115,14 @@ export const ActivityCard = memo(function ActivityCard({
                                 nameWeight={read ? "600" : "700"}
                                 style={{ fontWeight: "500", color: colors.text }}
                             />
+                            {row.via ? (
+                                <ThemedText
+                                    variant="footnote"
+                                    style={{ color: colors.textTertiary }}
+                                >
+                                    {row.via}
+                                </ThemedText>
+                            ) : null}
                             {row.text ? (
                                 <ThemedText
                                     variant="secondary"

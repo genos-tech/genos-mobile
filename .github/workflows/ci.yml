@@ -70,6 +70,11 @@ jobs:
             - run: npm ci
             - run: npm run bundle:ios
             - run: node scripts/check-bundle.mjs
+            # A free Apple developer team cannot sign push, so a local build must not ask for it.
+            - name: Generate a local project and check it
+              run: |
+                  npm run prebuild:ios
+                  node scripts/check-ios-local.mjs
             - name: Generate the release project and check it
               env:
                   APP_VARIANT: production
@@ -87,6 +92,8 @@ jobs:
             # Lets the app tell the check which screen opened. Refused for a release build.
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
             EXPO_PUBLIC_TEST_SESSION: "1"
+            # With notifications, so that the extension that opens them is compiled.
+            APP_PUSH: "1"
             # Any page of the store: it shows the button, and nothing opens it.
             EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
         steps:
@@ -137,6 +144,10 @@ jobs:
               if: always()
               timeout-minutes: 5
               run: scripts/test-transfer.sh
+            - name: Try opening a notification
+              if: always()
+              timeout-minutes: 5
+              run: scripts/test-push-seal.sh
             - name: Keep the screenshots for a week
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
