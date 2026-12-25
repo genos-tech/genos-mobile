@@ -44,7 +44,7 @@ export function useTestPress(
             const going = latest.current.press?.();
             if (going) void going.then(done);
             else done();
-        }, MOVES_MS);
+        }, Number(Settings.get("genosTestPressAfter") ?? MOVES_MS));
         return () => clearTimeout(timer);
     }, [name, there]);
 }

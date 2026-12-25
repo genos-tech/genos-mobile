@@ -479,7 +479,7 @@ export async function fillWithTestChats(
             dmPartner: chat.kind === direct ? { userId: chat.name, userName: chat.name } : null,
             unreadCount: chat.unread ?? 0,
             mentionedAt: chat.mention ? 1 : null,
-            memberCount: chat.kind === direct ? null : 8,
+            memberCount: chat.kind === direct || Settings.get("genosTestHeaderChange") === "appear" ? null : 8,
             latestMessage: last,
             tsCreated: sent,
         };

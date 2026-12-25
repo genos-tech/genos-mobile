@@ -179,6 +179,7 @@ async function start(account: OpenAccount): Promise<Running> {
             );
             goTestOffline(chats, inbox);
             changeTestChat(chats);
+            (globalThis as any).probeChats = chats;
             hearTestPeople(presence);
             starter = testStarter();
         }
