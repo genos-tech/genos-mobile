@@ -3,6 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
@@ -10,6 +11,7 @@ import { useTestPath } from "@/features/navigation/test-path";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
+import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
 import { navigationTheme, solidBar } from "@/theme/navigation";
@@ -23,7 +25,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 // Held until the first screen is ready, so the app never shows a blank frame.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function RootLayout() {
+function Root() {
     const t = useMessages();
     const scheme = useColorScheme();
     const session = useSessionState();
@@ -67,6 +69,8 @@ export default function RootLayout() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
+                {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
+                {!outdated && open ? <KeptViewKeeper /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
@@ -142,5 +146,14 @@ export default function RootLayout() {
                 {open ? <WebPartCheck /> : null}
             </KeyboardProvider>
         </ThemeProvider>
+    );
+}
+
+/** Around everything: the screens hold the places that the kept web view is moved to. */
+export default function RootLayout() {
+    return (
+        <PortalProvider>
+            <Root />
+        </PortalProvider>
     );
 }

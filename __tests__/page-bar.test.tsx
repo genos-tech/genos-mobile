@@ -4,6 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { act } from "react";
 
 import { GenosPage } from "@/features/web/genos-page";
+import { keptView } from "@/features/web/kept-view";
 import { session } from "@/features/session/session";
 import { parseFromWeb } from "@shared/web-part";
 
@@ -25,7 +26,7 @@ jest.mock("react-native-webview", () => {
 });
 jest.mock("expo-router", () => {
     const { bars: make } = jest.requireActual("./helpers/task-bars");
-    return { Stack: make(), useRouter: () => ({}) };
+    return { Stack: make(), useRouter: () => ({}), useFocusEffect: () => {} };
 });
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@/features/files/use-files", () => ({ useOpenFile: () => jest.fn() }));
@@ -53,6 +54,9 @@ const bar = {
 };
 
 beforeEach(() => {
+    // A screen with a view of its own, as with a web app that cannot be sent from page to page.
+    // With the view the app keeps: `kept-view.test.tsx`.
+    keptView.tooOld(keptView.state().life);
     mockView.injected = [];
     title.now = "";
 });

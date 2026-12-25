@@ -16,15 +16,9 @@ import {
 import { isAllowedAddress, pageUrl } from "@shared/web-part";
 
 import { clearBars } from "./helpers/bars";
+import { say, web } from "./helpers/kept-web";
 
-const mockView = { props: {} as Record<string, any> };
-
-jest.mock("react-native-webview", () => ({
-    WebView: (props: Record<string, any>) => {
-        mockView.props = props;
-        return null;
-    },
-}));
+jest.mock("react-native-webview", () => jest.requireActual("./helpers/kept-web").webViewMock);
 jest.mock("@/platform/database", () => ({
     openDatabase: async () => ({
         run: async () => {},
@@ -46,18 +40,9 @@ jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn(asy
 
 const app = "./src/app";
 const { teamId } = testGrant().account;
-const say = (message: object) =>
-    act(async () =>
-        mockView.props.onMessage({
-            nativeEvent: {
-                data: JSON.stringify(message),
-                url: "https://genosai.dev/workspace/notes/my/9",
-            },
-        })
-    );
 
 beforeEach(async () => {
-    mockView.props = {};
+    web.reset();
     await session.start(testGrant());
 });
 afterEach(() => jest.restoreAllMocks());
@@ -81,7 +66,7 @@ test.each([
 
 test("a link to a note opens it in the editor, for the person's team", async () => {
     await renderRouter(app, { initialUrl: "/note/9?kind=task" });
-    expect(mockView.props.source.uri).toBe(
+    expect(web.page()).toBe(
         `https://genosai.dev${notePage("task", "9", { teamId: teamId!, language: "en" })}`
     );
     expect(clearBars()).toMatchObject({ "": false });
@@ -96,7 +81,7 @@ test("a kind of note that does not exist opens no page", async () => {
     await renderRouter(app, { initialUrl: "/" });
     await act(async () => router.push("/note/9?kind=other"));
     expect(screen.getByText("Not found")).toBeOnTheScreen();
-    expect(mockView.props.source).toBeUndefined();
+    expect(web.view()).toBeUndefined();
 });
 
 test("a link in a note opens a screen of the app, and other sites outside it", async () => {
@@ -119,9 +104,7 @@ test.each([
 ] as const)("%s is a page of the web app, and leads back", async (path, page, title) => {
     await renderRouter(app, { initialUrl: "/" });
     await act(async () => router.push(path));
-    expect(mockView.props.source.uri).toBe(
-        `https://genosai.dev${page({ teamId: teamId!, language: "en" })}`
-    );
+    expect(web.page()).toBe(`https://genosai.dev${page({ teamId: teamId!, language: "en" })}`);
     // The page starts below the bar and not behind it.
     expect(clearBars()).toMatchObject({ [title]: false });
     await say({ type: "close" });
@@ -143,7 +126,7 @@ test("the settings open on the tab a link names, and go away for another screen"
         url: "https://genosai.dev/workspace/settings?tab=developer",
     });
     expect(screen).toHavePathname("/settings");
-    expect(mockView.props.source.uri).toBe(
+    expect(web.page()).toBe(
         `https://genosai.dev${settingsPage({ teamId: teamId!, language: "en" }, "developer")}`
     );
     await act(async () => router.back());
@@ -174,7 +157,7 @@ test("a note that closes itself leads back", async () => {
 test("the description of a task has its own screen below the bar, and leads back", async () => {
     await renderRouter(app, { initialUrl: "/" });
     await act(async () => router.push("/task/57/description?projectId=1"));
-    expect(mockView.props.source.uri).toBe(
+    expect(web.page()).toBe(
         `https://genosai.dev${descriptionPage(1, "57", { teamId: teamId!, language: "en" })}`
     );
     expect(clearBars()).toMatchObject({ Description: false });
@@ -188,6 +171,6 @@ test.each(["", "?projectId=x", "?projectId=0"])(
         await renderRouter(app, { initialUrl: "/" });
         await act(async () => router.push(`/task/57/description${query}`));
         expect(screen.getByText("Not found")).toBeOnTheScreen();
-        expect(mockView.props.source).toBeUndefined();
+        expect(web.view()).toBeUndefined();
     }
 );
