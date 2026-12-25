@@ -21,6 +21,7 @@ const SCREENS = [
     "/notes/team",
     "/project/1",
     "/task/test-task-214",
+    "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
     // With a picture and a file chosen for its next message.
