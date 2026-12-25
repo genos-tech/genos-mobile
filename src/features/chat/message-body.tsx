@@ -6,7 +6,16 @@ import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
-import { colors, radius, spacing, type, type TypeVariant } from "@/theme";
+import {
+    colors,
+    editorColor,
+    highlightColors,
+    radius,
+    spacing,
+    type,
+    type TypeVariant,
+    wordColors,
+} from "@/theme";
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
 
@@ -41,6 +50,12 @@ function styleOf(run: Inline, opens: boolean, onFill: boolean): TextStyle {
         ...(run.bold && { fontWeight: "700" }),
         ...(run.italic && { fontStyle: "italic" }),
         ...(run.code && { fontFamily: MONO, backgroundColor: colors.fill }),
+        ...(editorColor(wordColors, run.textColor) && {
+            color: editorColor(wordColors, run.textColor),
+        }),
+        ...(editorColor(highlightColors, run.backgroundColor) && {
+            backgroundColor: editorColor(highlightColors, run.backgroundColor),
+        }),
         ...(opens && { color: colors.accentText }),
         ...(run.mention && {
             fontWeight: "600",

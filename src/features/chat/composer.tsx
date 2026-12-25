@@ -23,12 +23,15 @@ import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
-import type { NamedPicture } from "@shared/compose";
+import { joinDrafts, type NamedPicture } from "@shared/compose";
 import { format } from "@shared/format";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
 import type { Outgoing } from "@shared/outgoing";
+import { draftPlain, RICH } from "@shared/rich";
 
+import { FormatBar } from "./format-bar";
+import { type Formats, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
 import type { Editing } from "./use-message-actions";
 import { usePeople } from "./use-room";
 
@@ -109,6 +112,7 @@ export function MessageField({
             <Composer
                 key={editing.message.id}
                 {...shared}
+                rich
                 draft={editing.text}
                 named={editing.people}
                 pictures={editing.emoji}
@@ -123,6 +127,7 @@ export function MessageField({
         <Composer
             key="new"
             {...shared}
+            rich
             draft={draft}
             placeholder={placeholder}
             chosen={chosen}
@@ -138,6 +143,7 @@ const NONE: NamedPicture[] = [];
 
 /** Where a message or a comment is written. What is typed is kept, also when the app is closed. */
 export function Composer({
+    rich,
     draft,
     named = NOBODY,
     pictures = NONE,
@@ -152,6 +158,8 @@ export function Composer({
     refused,
     onCancel,
 }: {
+    /** With formatting: the chat's and a thread's field. */
+    rich?: boolean;
     draft: string;
     /** People the text names already. */
     named?: Person[];
@@ -190,6 +198,14 @@ export function Composer({
     /** Set for one moment, to put the cursor after a name in the middle of the text. */
     const [jump, setJump] = useState<number>();
     const [busy, setBusy] = useState(false);
+    const formatted = useRef<RichHandle>(null);
+    /** With formatting: the words alone, what is being named, and what holds at the cursor. */
+    const [words, setWords] = useState(() => draftPlain(draft));
+    const [naming, setNaming] = useState<string | null>(null);
+    const [formats, setFormats] = useState<Formats>(NO_FORMATS);
+    const [choosing, setChoosing] = useState(false);
+    const [typing, setTyping] = useState(false);
+    const reading = useRef(false);
     const kept = useRef({ text: draft, onDraft });
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const here = useRef(true);
@@ -219,15 +235,12 @@ export function Composer({
         if (timer.current !== undefined || draft === kept.current.text) return;
         kept.current.text = draft;
         setText(draft);
+        setWords(draftPlain(draft));
+        formatted.current?.write(draft);
     }, [draft]);
 
-    const change = (next: string) => {
-        // The new place of the cursor is told a moment later.
-        setCursor(Math.max(0, Math.min(next.length, cursor + next.length - text.length)));
-        // Also when the system never told about the last jump: it had nothing to move.
-        setJump(undefined);
+    const keep = (next: string) => {
         setText(next);
-        onSigns(countSigns(next));
         kept.current.text = next;
         if (!onDraft) return;
         clearTimeout(timer.current);
@@ -236,26 +249,43 @@ export function Composer({
             kept.current.onDraft?.(next);
         }, KEEP_MS);
     };
+    const change = (next: string) => {
+        // The new place of the cursor is told a moment later.
+        setCursor(Math.max(0, Math.min(next.length, cursor + next.length - text.length)));
+        // Also when the system never told about the last jump: it had nothing to move.
+        setJump(undefined);
+        onSigns(countSigns(next));
+        keep(next);
+    };
+    /** Puts a text in the field from here. The field with formatting has to be told. */
+    const put = (next: string) => {
+        change(next);
+        if (!rich) return;
+        setWords(draftPlain(next));
+        setNaming(null);
+        formatted.current?.write(next);
+    };
     /** What is left after sending. At once: an app closed now must not come back with the rest. */
     const leave = (rest: string) => {
-        change(rest);
+        put(rest);
         clearTimeout(timer.current);
         timer.current = undefined;
         kept.current.onDraft?.(rest);
     };
-    const canSend = (text.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
-    const send = () => {
-        if (!canSend) return;
-        const written = onSend(text, [...picked.current, ...people], [...pictures, ...team]);
+    const written = rich ? words : text;
+    const canSend =
+        (written.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
+    const deliver = (value: string) => {
+        const sent = onSend(value, [...picked.current, ...people], [...pictures, ...team]);
         if (refused) {
             setBusy(true);
-            written.then(
+            sent.then(
                 () => {
                     // An edited message closes the field itself.
                     if (onCancel || !here.current) return;
                     setBusy(false);
                     const now = kept.current.text;
-                    leave(now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+                    leave(now.startsWith(value) ? now.slice(value.length).trimStart() : now);
                 },
                 (error: unknown) => {
                     setBusy(false);
@@ -265,12 +295,22 @@ export function Composer({
             );
             return;
         }
-        written.catch(() => {
+        sent.catch(() => {
             // Back in the field, with whatever was typed since.
-            change([text, kept.current.text].filter(Boolean).join("\n"));
+            put(joinDrafts(value, kept.current.text, t.chats.row.refs));
             Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
         });
         leave("");
+    };
+    const send = () => {
+        if (!canSend || reading.current) return;
+        if (!rich) return deliver(text);
+        // Asked of the field itself: while a word is being converted it has not told yet.
+        reading.current = true;
+        void formatted.current
+            ?.read()
+            .then(deliver)
+            .finally(() => (reading.current = false));
     };
 
     /** Where the text and the cursor are when the picker comes back. */
@@ -279,40 +319,66 @@ export function Composer({
         now.current = { text, cursor };
     }, [text, cursor]);
     const insert = (value: string) => {
+        if (rich) return formatted.current?.insert(value);
         const { text, cursor } = now.current;
         const next = cursor + value.length;
         change(text.slice(0, cursor) + value + text.slice(cursor));
         setCursor(next);
         setJump(next);
     };
+    const focus = () => (rich ? formatted.current : field.current)?.focus();
     const addEmoji = async () => {
         const typing = focused.current;
         const value = await pickEmoji();
         if (!here.current) return;
         if (value) insert(value);
         // The keyboard comes back where it was.
-        if (typing) field.current?.focus();
+        if (typing) focus();
     };
 
     const addGif = async () => {
         const typing = focused.current;
         await chosen?.addGif();
-        if (typing && here.current) field.current?.focus();
+        if (typing && here.current) focus();
     };
 
     // Not awaited: the press is done when the picker is up, not when it is closed again.
     useTestPress("emoji", chosen ? () => void addEmoji() : null);
     useTestPress("gif", chosen ? () => void addGif() : null);
     useTestPress("write", () => {
-        field.current?.focus();
-        change("@");
+        focus();
+        if (rich) formatted.current?.at();
+        else change("@");
     });
+    // For the pictures of the field with formatting: a text that has some, and the colors.
+    useTestPress(
+        "write-rich",
+        rich
+            ? () => {
+                  focus();
+                  put(SAMPLE);
+              }
+            : null
+    );
+    useTestPress(
+        "colors",
+        rich
+            ? () => {
+                  focus();
+                  setChoosing(true);
+              }
+            : null
+    );
 
-    const query = mentionQuery(text, cursor);
-    const offered = query ? matchPeople(people, query.query) : [];
+    const query = rich ? naming : (mentionQuery(text, cursor)?.query ?? null);
+    const offered = query !== null ? matchPeople(people, query) : [];
     const pick = (person: Person) => {
-        const next = insertMention(text, cursor, person);
         picked.current = [person, ...picked.current];
+        if (rich) {
+            setNaming(null);
+            return formatted.current?.mention(person);
+        }
+        const next = insertMention(text, cursor, person);
         change(next.text);
         setCursor(next.cursor);
         setJump(next.cursor);
@@ -379,43 +445,91 @@ export function Composer({
                             </View>
                         ) : null}
                         <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-                            <TextInput
-                                ref={field}
-                                value={text}
-                                onChangeText={change}
-                                selection={
-                                    jump === undefined ? undefined : { start: jump, end: jump }
-                                }
-                                onSelectionChange={({ nativeEvent: { selection } }) => {
-                                    setCursor(selection.end);
-                                    setJump(undefined);
-                                }}
-                                multiline
-                                onFocus={() => (focused.current = true)}
-                                onBlur={() => (focused.current = false)}
-                                autoFocus={!!onCancel}
-                                placeholder={large ? name : placeholder}
-                                placeholderTextColor={colors.textSecondary}
-                                accessibilityLabel={onCancel ? t.chat.editing : name}
-                                selectionColor={colors.accent}
-                                style={[
-                                    type.body.style,
-                                    {
+                            {rich ? (
+                                <RichField
+                                    ref={formatted}
+                                    draft={draft}
+                                    people={[...named, ...people]}
+                                    pictures={[...pictures, ...team]}
+                                    placeholder={large ? name : placeholder}
+                                    label={onCancel ? t.chat.editing : name}
+                                    autoFocus={!!onCancel}
+                                    style={{
                                         flex: 1,
                                         minHeight: MIN_TOUCH,
                                         maxHeight: height * 0.3,
-                                        paddingTop: onCancel ? 0 : 11,
-                                        paddingBottom: 11,
-                                        paddingStart: 16,
-                                        writingDirection: "auto",
-                                    },
-                                ]}
-                            />
+                                        ...(onCancel && { paddingTop: 0 }),
+                                    }}
+                                    onText={(next) => {
+                                        setWords(next);
+                                        onSigns(countSigns(next));
+                                    }}
+                                    onDraft={(next) => {
+                                        if (next !== kept.current.text) keep(next);
+                                    }}
+                                    onNaming={setNaming}
+                                    onFormats={setFormats}
+                                    onFocus={() => {
+                                        focused.current = true;
+                                        setTyping(true);
+                                    }}
+                                    onBlur={() => {
+                                        focused.current = false;
+                                        setTyping(false);
+                                        setChoosing(false);
+                                    }}
+                                />
+                            ) : (
+                                <TextInput
+                                    ref={field}
+                                    value={text}
+                                    onChangeText={change}
+                                    selection={
+                                        jump === undefined ? undefined : { start: jump, end: jump }
+                                    }
+                                    onSelectionChange={({ nativeEvent: { selection } }) => {
+                                        setCursor(selection.end);
+                                        setJump(undefined);
+                                    }}
+                                    multiline
+                                    onFocus={() => (focused.current = true)}
+                                    onBlur={() => (focused.current = false)}
+                                    autoFocus={!!onCancel}
+                                    placeholder={large ? name : placeholder}
+                                    placeholderTextColor={colors.textSecondary}
+                                    accessibilityLabel={onCancel ? t.chat.editing : name}
+                                    selectionColor={colors.accent}
+                                    style={[
+                                        type.body.style,
+                                        {
+                                            flex: 1,
+                                            minHeight: MIN_TOUCH,
+                                            maxHeight: height * 0.3,
+                                            paddingTop: onCancel ? 0 : 11,
+                                            paddingBottom: 11,
+                                            paddingStart: 16,
+                                            writingDirection: "auto",
+                                        },
+                                    ]}
+                                />
+                            )}
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={emojiName}
+                                // Code takes words only.
+                                accessibilityState={{ disabled: formats.on.has("codeBlock") }}
+                                disabled={formats.on.has("codeBlock")}
                                 onPress={() => void addEmoji()}
-                                style={({ pressed }) => [touch, { opacity: pressed ? 0.5 : 1 }]}
+                                style={({ pressed }) => [
+                                    touch,
+                                    {
+                                        opacity: formats.on.has("codeBlock")
+                                            ? 0.35
+                                            : pressed
+                                              ? 0.5
+                                              : 1,
+                                    },
+                                ]}
                             >
                                 <SymbolView
                                     name="face.smiling"
@@ -424,7 +538,7 @@ export function Composer({
                                 />
                             </Pressable>
                             {/* Gives its room to the text once there is some; "+" has it too. */}
-                            {chosen && !text ? (
+                            {chosen && !written ? (
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={gifName}
@@ -474,9 +588,35 @@ export function Composer({
                     </Surface>
                 </View>
             </View>
+            {rich && typing ? (
+                <Surface>
+                    <FormatBar
+                        formats={formats}
+                        choosing={choosing}
+                        onToggle={(format) => formatted.current?.toggle(format)}
+                        onColor={(of, color) => {
+                            formatted.current?.color(of, color);
+                            setChoosing(false);
+                        }}
+                        onChoosing={setChoosing}
+                        onAt={() => formatted.current?.at()}
+                    />
+                </Surface>
+            ) : null}
         </View>
     );
 }
+
+const SAMPLE = `${RICH}<html>
+<p><b>Release notes</b> for <i>Friday</i>, see <code>v2.3</code></p>
+<ul>
+<li>Faster search</li>
+<li><span style="color: red;">One open bug</span></li>
+</ul>
+<blockquote>
+<p>Ship it after lunch</p>
+</blockquote>
+</html>`;
 
 const touch = {
     width: MIN_TOUCH,

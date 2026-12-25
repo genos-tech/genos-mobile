@@ -331,6 +331,14 @@ check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
 largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
+# The field with formatting: a text that has some, and its colors.
+rich=("${chat[@]}" -genosTestPress write-rich)
+check rich-light light write-rich "${rich[@]}"
+check rich-dark dark write-rich "${rich[@]}"
+check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
+largest rich-large-text light write-rich "${rich[@]}"
+check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
+check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"

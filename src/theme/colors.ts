@@ -86,6 +86,86 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
 };
 
 /**
+ * The colors a person can give words, by the names the web editor keeps. The light ones are the
+ * web's own; the dark ones are lifted so that they can be read on a dark ground.
+ */
+export const editorColors = [
+    "gray",
+    "brown",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "purple",
+    "pink",
+] as const;
+
+export type EditorColor = (typeof editorColors)[number];
+
+export const wordColors: Record<"light" | "dark", Record<EditorColor, string>> = {
+    light: {
+        gray: "#9b9a97",
+        brown: "#64473a",
+        red: "#e03e3e",
+        orange: "#d9730d",
+        yellow: "#dfab01",
+        green: "#4d6461",
+        blue: "#0b6e99",
+        purple: "#6940a5",
+        pink: "#ad1a72",
+    },
+    dark: {
+        gray: "#a8a6a3",
+        brown: "#c09a85",
+        red: "#ff6b6b",
+        orange: "#f0943c",
+        yellow: "#e5b93c",
+        green: "#7fb5ab",
+        blue: "#4db1e0",
+        purple: "#a98be0",
+        pink: "#e86ab5",
+    },
+};
+
+export const highlightColors: Record<"light" | "dark", Record<EditorColor, string>> = {
+    light: {
+        gray: "#ebeced",
+        brown: "#e9e5e3",
+        red: "#fbe4e4",
+        orange: "#f6e9d9",
+        yellow: "#fbf3db",
+        green: "#ddedea",
+        blue: "#ddebf1",
+        purple: "#eae4f2",
+        pink: "#f4dfeb",
+    },
+    dark: {
+        gray: "#3a393c",
+        brown: "#4a3a33",
+        red: "#5a2b2b",
+        orange: "#5a3d22",
+        yellow: "#524519",
+        green: "#27443f",
+        blue: "#1f3f52",
+        purple: "#3b3052",
+        pink: "#52283f",
+    },
+};
+
+/** A color of words or of their ground that follows the system. Nothing for a name of no color. */
+export function editorColor(
+    values: typeof wordColors,
+    name: string | undefined
+): ColorValue | undefined {
+    if (!name || !(editorColors as readonly string[]).includes(name)) return undefined;
+    const color = name as EditorColor;
+    return Platform.OS === "ios"
+        ? DynamicColorIOS({ light: values.light[color], dark: values.dark[color] })
+        : values.light[color];
+}
+
+/**
  * PLACEHOLDER for Android, which is not designed yet: the system's own colors. Every name must be
  * here, because there is no way to fall back to our dark values.
  */

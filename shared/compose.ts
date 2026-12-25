@@ -2,18 +2,20 @@
 import { readBody, type RefWords } from "./body";
 import { shortcode } from "./emoji";
 import { type Person, splitMentions } from "./mentions";
+import {
+    blocksToHtml,
+    draftPlain,
+    htmlToBlocks,
+    type Part,
+    RICH,
+    sameBody,
+    type TextPart,
+} from "./rich";
 
 /** Japanese and Chinese go on without a space, and are not part of an address as it is copied. */
 const ADDRESS = /https?:\/\/[^\s<>"'`\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]+/gi;
 /** What follows an address in a sentence and is not part of it. */
 const AFTER = /[.,;:!?。、，．！？」』）\]}]+$/;
-
-type TextPart = { type: "text"; text: string; styles: Record<string, never> };
-type Part =
-    | TextPart
-    | { type: "link"; href: string; content: TextPart[] }
-    | { type: "mention"; props: { userId: string; userName: string } }
-    | { type: "customEmoji"; props: { name: string; url: string } };
 
 /** A team's emoji that can stand in a text: the web keeps its picture's address in the body. */
 export interface NamedPicture {
@@ -68,12 +70,16 @@ function parts(line: string, people: Person[], emoji: NamedPicture[]): Part[] {
     return found;
 }
 
-/** Null when there is nothing to send. Every line is a paragraph, as in the web editor. */
+/**
+ * Null when there is nothing to send. `typed` is plain text, where every line is a paragraph as
+ * in the web editor, or what the field with formatting kept.
+ */
 export function compose(
     typed: string,
     people: Person[] = [],
     emoji: NamedPicture[] = []
 ): { body: unknown[]; bodyText: string } | null {
+    if (typed.startsWith(RICH)) return formatted(typed, people, emoji);
     const text = typed
         .replace(/\r\n?/g, "\n")
         .replace(/^(\s*\n)+/, "")
@@ -90,6 +96,42 @@ export function compose(
         // Shown where there is room for one line only.
         bodyText: lines[0]!.trim(),
     };
+}
+
+function formatted(typed: string, people: Person[], emoji: NamedPicture[]) {
+    const blocks = htmlToBlocks(typed.slice(RICH.length), (text) => parts(text, people, emoji));
+    const says = (block: (typeof blocks)[number]) =>
+        block.content.some((part) => part.type !== "text" || part.text.trim() !== "");
+    const from = blocks.findIndex(says);
+    if (from < 0) return null;
+    let to = blocks.length;
+    while (!says(blocks[to - 1]!)) to -= 1;
+    const first = draftPlain(typed)
+        .split("\n")
+        .map((line) => line.trim())
+        .find(Boolean);
+    return { body: blocks.slice(from, to) as unknown[], bodyText: first ?? "" };
+}
+
+/** A kept text as the field with formatting takes it. */
+export function draftHtml(
+    draft: string,
+    people: Person[],
+    emoji: NamedPicture[],
+    words: RefWords
+): string {
+    if (draft.startsWith(RICH)) return draft.slice(RICH.length);
+    const made = compose(draft, people, emoji);
+    return made ? (blocksToHtml(made.body, words) ?? "") : "";
+}
+
+/** One kept text after another: what could not be sent, and what was written since. */
+export function joinDrafts(first: string, second: string, words: RefWords): string {
+    if (!first || !second) return first || second;
+    if (!first.startsWith(RICH) && !second.startsWith(RICH)) return `${first}\n${second}`;
+    const inner = (draft: string) =>
+        draftHtml(draft, [], [], words).replace(/^<html>\n?|\n?<\/html>$/g, "");
+    return `${RICH}<html>\n${inner(first)}\n${inner(second)}\n</html>`;
 }
 
 type Raw = Record<string, unknown>;
@@ -127,15 +169,25 @@ const isPlainBlock = (block: unknown): boolean => {
 };
 
 /**
- * The text of a message for the message field, with the people and the team emoji it names. Null
- * when the field could not give the same message back, such as one with a list or bold words:
- * editing it here would lose them.
+ * The text of a message for the message field, with the people and the team emoji it names: plain
+ * words where that is all it is, else with its formatting. Null when the field could not give the
+ * same message back, such as one with a table or a list within a list: editing it here would lose
+ * them.
  */
 export function editable(
     body: unknown,
     words: RefWords
 ): { text: string; people: Person[]; emoji: NamedPicture[] } | null {
-    if (!Array.isArray(body) || !body.every(isPlainBlock)) return null;
+    if (!Array.isArray(body) || !body.length) return null;
+    const plainly = plainOf(body, words);
+    if (plainly) return plainly;
+    const html = blocksToHtml(body, words);
+    if (html === null || !sameBody(htmlToBlocks(html), body)) return null;
+    return { text: RICH + html, people: [], emoji: [] };
+}
+
+function plainOf(body: unknown[], words: RefWords) {
+    if (!body.every(isPlainBlock)) return null;
     const people: Person[] = [];
     const emoji: NamedPicture[] = [];
     const lines: string[] = [];

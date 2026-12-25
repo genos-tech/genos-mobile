@@ -733,7 +733,12 @@ test("editing: the text is in the field, and what was being written comes back",
 });
 
 test("a message the field cannot hold is not edited here", async () => {
-    await setup([message(1, { ...own, body: [{ type: "bulletListItem", content: "Milk" }] })]);
+    const nested = {
+        type: "bulletListItem",
+        content: "Milk",
+        children: [{ type: "bulletListItem", content: "Oat" }],
+    };
+    await setup([message(1, { ...own, body: [nested] })]);
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     await show();
     await openMenu("Milk");
@@ -1370,19 +1375,17 @@ test("a long press on a reaction asks who gave it", async () => {
     });
 });
 
-test("the emoji button puts a choice where the cursor is, and it is sent as the web does", async () => {
+// Where the cursor is, only the native field knows: the stand-in puts it at the end.
+test("the emoji button hands the choice to the field, and it is sent as the web does", async () => {
     const { store, emoji, sent } = await setup([message(1)]);
     await withTeamEmoji(store);
     await emoji.open();
     await show();
     await fireEvent.changeText(field(), "Well done");
-    await fireEvent(field(), "selectionChange", {
-        nativeEvent: { selection: { start: 4, end: 4 } },
-    });
     await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
     await act(async () => answerEmoji(":party:"));
-    expect(field().props.value).toBe("Well:party: done");
+    expect(field().props.value).toBe("Well done:party: ");
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
     await settle();
     expect(sent).toHaveLength(1);
