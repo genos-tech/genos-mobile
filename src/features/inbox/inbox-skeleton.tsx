@@ -1,11 +1,12 @@
-import { type DimensionValue, View } from "react-native";
+import { View } from "react-native";
 
+import { Bone } from "@/components/loading/bone";
+import { BreathingMark } from "@/components/loading/breathing-mark";
 import { useMessages } from "@/i18n";
 import { colors, radius, spacing } from "@/theme";
+import type { Width } from "@shared/loading-shape";
 
-const bar = (width: DimensionValue, height: number) => (
-    <View style={{ width, height, borderRadius: radius.full, backgroundColor: colors.fill }} />
-);
+const bar = (width: Width, height: number) => <Bone width={width} height={height} />;
 
 /** Cards and rows without words, while the very first inbox is on its way. */
 export function InboxSkeleton() {
@@ -19,7 +20,7 @@ export function InboxSkeleton() {
     return (
         <View accessible accessibilityLabel={t.loading} accessibilityState={{ busy: true }}>
             <View style={{ padding: spacing.md, paddingBottom: 6 }}>{bar(104, 17)}</View>
-            {[0, 1].map((card) => (
+            {[0].map((card) => (
                 <View key={card} style={{ ...surface, marginBottom: 10, padding: 14 }}>
                     <View style={{ flexDirection: "row", gap: 12 }}>
                         {bar(40, 40)}
@@ -38,7 +39,7 @@ export function InboxSkeleton() {
             ))}
             <View style={{ padding: spacing.md, paddingBottom: spacing.sm }}>{bar(112, 17)}</View>
             <View style={{ ...surface, paddingVertical: 6 }}>
-                {[84, 70, 84, 70].map((width, index) => (
+                {[84, 70, 84].map((width, index) => (
                     <View
                         key={index}
                         style={{ flexDirection: "row", gap: 12, height: 64, padding: 12 }}
@@ -51,6 +52,7 @@ export function InboxSkeleton() {
                     </View>
                 ))}
             </View>
+            <BreathingMark style={{ marginTop: spacing.lg }} />
         </View>
     );
 }

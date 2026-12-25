@@ -142,7 +142,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                             <Button title={t.error.retry} onPress={retry} />
                         </Message>
                     ) : (
-                        <ListSkeleton />
+                        <ListSkeleton screen />
                     )
                 }
             />

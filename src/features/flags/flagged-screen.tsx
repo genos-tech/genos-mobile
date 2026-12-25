@@ -142,7 +142,7 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
                         />
                     </Notice>
                 ) : (
-                    <ListSkeleton />
+                    <ListSkeleton screen />
                 )
             }
         />

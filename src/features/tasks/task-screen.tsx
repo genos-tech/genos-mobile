@@ -262,7 +262,7 @@ export function TaskScreen({
                             ) : page.status === "failed" ? (
                                 <Failed onRetry={retry} />
                             ) : (
-                                <TaskSkeleton rows={4} />
+                                <TaskSkeleton rows={4} screen />
                             )
                         }
                         ListFooterComponent={
