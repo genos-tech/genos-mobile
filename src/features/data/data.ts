@@ -31,6 +31,7 @@ import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
+import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
@@ -53,6 +54,8 @@ export interface Data {
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
+    /** The server's GIF search; without words, what is popular now. */
+    gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
     capture: Capture;
     /** Requests, mentions and reminders. */
@@ -198,6 +201,8 @@ async function start(account: OpenAccount): Promise<Running> {
         load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
         onError,
     });
+    /** With no server there is nothing to find. */
+    let gifs: Data["gifs"] = async () => readGifs(null);
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -209,7 +214,9 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
+                testGifs,
             } = await import("./test-chats");
+            gifs = testGifs;
             await fillWithTestChats(store, userId);
             await fillWithTestEmoji(store);
             await fillWithTestCapture(capture);
@@ -272,6 +279,7 @@ async function start(account: OpenAccount): Promise<Running> {
             presence,
             starter,
             emoji,
+            gifs,
             capture,
             inbox,
             flags,
@@ -446,6 +454,14 @@ async function start(account: OpenAccount): Promise<Running> {
         presence,
         starter: createStarter({ api: from, teamId, userId }),
         emoji,
+        gifs: async (query, offset) =>
+            readGifs(
+                await from.get(GIF_PATH, {
+                    q: query || undefined,
+                    offset,
+                    limit: String(GIF_PAGE),
+                })
+            ),
         capture,
         inbox,
         flags,

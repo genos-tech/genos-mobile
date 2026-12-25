@@ -298,6 +298,17 @@ export const en = {
         symbols: "Symbols",
         flags: "Flags",
     },
+    gif: {
+        title: "GIF",
+        add: "Add GIF",
+        search: "Search GIFs",
+        clear: "Clear",
+        none: "No GIFs found",
+        notSetUp: "GIF search isn’t set up on this server.",
+        offline: "No connection. The search needs one.",
+        failed: "GIF search isn’t working right now.",
+        attribution: "Powered by GIPHY",
+    },
     reactions: {
         title: "Reactions",
         who: "Who reacted",
