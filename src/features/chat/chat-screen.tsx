@@ -1,10 +1,13 @@
 import { router, Stack } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { SymbolView } from "expo-symbols";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     FlatList,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
+    Pressable,
+    StyleSheet,
     View,
 } from "react-native";
 
@@ -14,14 +17,18 @@ import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
+import { SearchBar } from "@/features/search/search-bar";
+import { SearchResults } from "@/features/search/search-results";
+import { useSearch } from "@/features/search/use-search";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
+import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
-import { ChatKind } from "@shared/chats";
+import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
@@ -31,6 +38,7 @@ import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
+import { usePlace } from "./use-place";
 import { useRead, useRoom } from "./use-room";
 import { writeMessage } from "./write-message";
 
@@ -38,32 +46,79 @@ import { writeMessage } from "./write-message";
 const VIEWABILITY = { viewAreaCoveragePercentThreshold: 10, minimumViewTime: 250 };
 /** Someone reading further up stays there when a message arrives. */
 const KEEP_PLACE = { minIndexForVisible: 0, autoscrollToTopThreshold: 80 };
+const NO_CHATS: Chat[] = [];
+/** The same where the newest messages are not loaded: what arrives there is only the next page. */
+const KEEP_INSIDE = { minIndexForVisible: 0 };
 
-export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }) {
+export function ChatScreen({
+    id,
+    messageId,
+    onReady,
+}: {
+    id: string;
+    /** Opens the chat at this message, and marks it. */
+    messageId?: string;
+    onReady?: () => void;
+}) {
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
     const session = useSessionState();
     const account = session.status === "signed-in" ? session.account : null;
     const userId = account?.userId ?? "";
-    const { room, state, data, broken } = useRoom(id);
+    /** Until the person goes to the newest messages. */
+    const [at, setAt] = useState(messageId);
+    const { room, state, data, broken } = useRoom(id, at);
     const chat = useChat(id);
     const offlineSince = useOfflineSince();
-    const seen = useRead(id);
+    const seen = useRead(id, undefined, at !== undefined);
     const list = useRef<FlatList<Item>>(null);
     const offset = useRef(0);
-    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        offset.current = e.contentOffset.y;
-    };
     // The list moved by as much to keep its place, which would hide the newest message. Its offset
     // may already say so.
     const onFieldGrew = useCallback((by: number) => {
+        if (inside.current) return;
         if (offset.current <= KEEP_PLACE.autoscrollToTopThreshold + Math.max(0, by))
             list.current?.scrollToOffset({ offset: 0, animated: false });
     }, []);
 
-    const { messages, unsent, status, older, newFrom, threads, failedIn } = state;
-    const items = useMemo<Item[]>(() => [...unsent, ...messages], [unsent, messages]);
+    const { messages, unsent, status, older, newer, target, newFrom, threads, failedIn } = state;
+    // What is not sent yet comes after the newest message, wherever that is.
+    const items = useMemo<Item[]>(
+        () => (newer === "end" ? [...unsent, ...messages] : messages),
+        [newer, unsent, messages]
+    );
+    const found = useMemo(
+        () =>
+            target === "here" ? items.findIndex((item) => !isUnsent(item) && item.id === at) : -1,
+        [target, items, at]
+    );
+    const place = usePlace(list, found < 0 ? null : found, true, target !== "here");
+    const { placed, scrolled, drawn } = place;
+    /** On its way to the message, which can also be deleted while it is there. */
+    const moving = found >= 0 && !placed;
+    const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        offset.current = e.contentOffset.y;
+        scrolled(e);
+    };
+    /** Not at the message yet, or not down to the newest ones: nothing else may move the list. */
+    const inside = useRef(at !== undefined);
+    const [follows, setFollows] = useState(at === undefined);
+    const atEnd = newer === "end" && !moving && target !== "looking";
+    useEffect(() => {
+        // One drawing later than the last page: it must not pull the list down with it.
+        const timer = setTimeout(() => {
+            inside.current = !atEnd;
+            setFollows(atEnd);
+        });
+        return () => clearTimeout(timer);
+    }, [atEnd]);
+    const search = useSearch(id);
+    const [searching, setSearching] = useState(false);
+    const missing = target === "missing" ? t.chat.target.missing : null;
+    useEffect(() => {
+        if (missing) announce(missing);
+    }, [missing]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
     const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
@@ -73,7 +128,9 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
             ? 0
             : (chat?.memberCount ?? (listed ? (chat.members as unknown[]).length : 0));
 
-    const ready = status === "ready";
+    /** The message it was opened at is not on the screen yet. */
+    const away = target === "looking" || target === "far" || target === "failed";
+    const ready = status === "ready" && !away && !moving;
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
@@ -91,6 +148,7 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     const send = async (text: string, people: Person[]) => {
         toEnd.current = true;
         await writeMessage(data, { key: id, channelId: id, parentId: null }, text, people);
+        if (newer !== "end") setAt(undefined);
     };
     // Once the new row is there: before that the list would move away from it again.
     useEffect(() => {
@@ -114,6 +172,9 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
                 isNew={!isUnsent(item) && item.id === newFrom}
+                found={index === found}
+                onFound={place.measured}
+                mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
                 thread={thread}
@@ -162,7 +223,18 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     }
 
     const failed = broken || status === "failed";
-    const failure = (
+    const showNewest = <Button title={t.chat.target.newest} onPress={() => setAt(undefined)} />;
+    const lost = target === "far" ? t.chat.target.far : t.chat.target.failed;
+    const failure = away ? (
+        <Notice icon="exclamationmark.circle" title={lost.title} body={lost.body}>
+            <Button
+                variant="primary"
+                title={target === "far" ? t.chat.target.far.more : t.error.retry}
+                onPress={() => void room?.retry()}
+            />
+            {showNewest}
+        </Notice>
+    ) : (
         <Notice
             icon="exclamationmark.circle"
             title={t.chat.failed.title}
@@ -177,8 +249,18 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
     return (
         <>
             {title}
+            <SearchBar
+                placeholder={t.search.inChat}
+                test="search-chat"
+                onType={search.setTyped}
+                onOpen={setSearching}
+            />
             <Conversation
                 onFieldGrew={onFieldGrew}
+                notice={missing}
+                hidden={search.typed !== ""}
+                // The keyboard belongs to the search. What is being written or changed stays.
+                fieldHidden={searching || search.typed !== ""}
                 field={
                     data ? (
                         <MessageField
@@ -196,69 +278,85 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                 }
             >
                 {(bottom) =>
-                    items.length ? (
-                        <FlatList
-                            ref={list}
-                            inverted
-                            data={items}
-                            keyExtractor={keyOf}
-                            renderItem={renderItem}
-                            initialNumToRender={15}
-                            // Four screens each way: pictures further off give their memory back.
-                            windowSize={9}
-                            onEndReached={() => void room?.loadOlder()}
-                            onEndReachedThreshold={1.5}
-                            onViewableItemsChanged={onViewable}
-                            viewabilityConfig={VIEWABILITY}
-                            maintainVisibleContentPosition={KEEP_PLACE}
-                            onScroll={onScroll}
-                            scrollEventThrottle={100}
-                            keyboardDismissMode="interactive"
-                            keyboardShouldPersistTaps="handled"
-                            // Upside down, so its start is at the bottom.
-                            contentContainerStyle={{
-                                paddingTop: bottom,
-                                paddingBottom: spacing.sm,
-                            }}
-                            scrollIndicatorInsets={{ top: bottom }}
-                            ListFooterComponent={
-                                !messages.length && !ready ? (
-                                    // Something was written before the chat could be loaded.
-                                    failed ? (
-                                        failure
-                                    ) : (
+                    items.length && !away ? (
+                        <>
+                            <FlatList
+                                key={at ?? "newest"}
+                                ref={list}
+                                // Not at the wrong place first.
+                                style={{ opacity: moving ? 0 : 1 }}
+                                onScrollToIndexFailed={place.failed}
+                                onContentSizeChange={(_, height) => drawn(height)}
+                                onStartReached={
+                                    !moving && newer === "more"
+                                        ? () => void room?.loadNewer()
+                                        : undefined
+                                }
+                                onStartReachedThreshold={1}
+                                inverted
+                                data={items}
+                                keyExtractor={keyOf}
+                                renderItem={renderItem}
+                                initialNumToRender={15}
+                                // Four screens each way: pictures further off give their memory back.
+                                windowSize={9}
+                                onEndReached={() => void room?.loadOlder()}
+                                onEndReachedThreshold={1.5}
+                                onViewableItemsChanged={onViewable}
+                                viewabilityConfig={VIEWABILITY}
+                                maintainVisibleContentPosition={follows ? KEEP_PLACE : KEEP_INSIDE}
+                                onScroll={onScroll}
+                                scrollEventThrottle={100}
+                                keyboardDismissMode="interactive"
+                                keyboardShouldPersistTaps="handled"
+                                // Upside down, so its start is at the bottom.
+                                contentContainerStyle={{
+                                    paddingTop: bottom,
+                                    paddingBottom: spacing.sm,
+                                }}
+                                scrollIndicatorInsets={{ top: bottom }}
+                                ListFooterComponent={
+                                    !messages.length && !ready ? (
+                                        // Something was written before the chat could be loaded.
+                                        failed ? (
+                                            failure
+                                        ) : (
+                                            <ActivityIndicator
+                                                accessibilityLabel={t.loading}
+                                                style={{ padding: spacing.md }}
+                                            />
+                                        )
+                                    ) : older === "loading" ? (
                                         <ActivityIndicator
                                             accessibilityLabel={t.loading}
                                             style={{ padding: spacing.md }}
                                         />
-                                    )
-                                ) : older === "loading" ? (
-                                    <ActivityIndicator
-                                        accessibilityLabel={t.loading}
-                                        style={{ padding: spacing.md }}
-                                    />
-                                ) : older === "failed" ? (
-                                    <View
-                                        style={{
-                                            alignItems: "center",
-                                            gap: spacing.sm,
-                                            padding: spacing.md,
-                                        }}
-                                    >
-                                        <ThemedText variant="footnote">
-                                            {t.chat.olderFailed}
-                                        </ThemedText>
-                                        <Button
-                                            title={t.error.retry}
-                                            onPress={() => void room?.loadOlder()}
-                                        />
-                                    </View>
-                                ) : undefined
-                            }
-                        />
+                                    ) : older === "failed" ? (
+                                        <View
+                                            style={{
+                                                alignItems: "center",
+                                                gap: spacing.sm,
+                                                padding: spacing.md,
+                                            }}
+                                        >
+                                            <ThemedText variant="footnote">
+                                                {t.chat.olderFailed}
+                                            </ThemedText>
+                                            <Button
+                                                title={t.error.retry}
+                                                onPress={() => void room?.loadOlder()}
+                                            />
+                                        </View>
+                                    ) : undefined
+                                }
+                            />
+                            {newer === "end" ? null : (
+                                <ToNewest bottom={bottom} onPress={() => setAt(undefined)} />
+                            )}
+                        </>
                     ) : (
                         <View style={{ flex: 1, paddingBottom: bottom }}>
-                            {failed ? (
+                            {failed || target === "far" || target === "failed" ? (
                                 failure
                             ) : ready ? (
                                 <Start name={name} direct={chat?.kind === ChatKind.direct} />
@@ -269,8 +367,46 @@ export function ChatScreen({ id, onReady }: { id: string; onReady?: () => void }
                     )
                 }
             </Conversation>
+            {search.typed ? (
+                <SearchResults
+                    search={search}
+                    chats={chat ? [chat] : NO_CHATS}
+                    channelId={id}
+                    userId={userId}
+                    times={times}
+                    now={now}
+                />
+            ) : null}
             {menu}
         </>
+    );
+}
+
+/** Over the messages, while newer ones are not loaded. */
+function ToNewest({ bottom, onPress }: { bottom: number; onPress: () => void }) {
+    const t = useMessages();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.chat.target.newest}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                position: "absolute",
+                end: spacing.md,
+                bottom: bottom + spacing.xs,
+                width: MIN_TOUCH,
+                height: MIN_TOUCH,
+                borderRadius: MIN_TOUCH / 2,
+                borderCurve: "continuous",
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: colors.separator,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: pressed ? colors.fill2 : colors.raised,
+            })}
+        >
+            <SymbolView name="arrow.down" tintColor={colors.accentText} size={20} />
+        </Pressable>
     );
 }
 

@@ -126,6 +126,24 @@ export const en = {
             },
         },
     },
+    search: {
+        everywhere: "Search chats",
+        inChat: "Search this chat",
+        chats: "Chats",
+        messages: "Messages",
+        inThread: "In a thread",
+        showAll: "Show all {count} chats",
+        found: "{count, plural, one {# result} other {# results}}",
+        none: "Nothing found for “{query}”",
+        first: "These are the first {count}. Add a word to find less.",
+        offline: "Offline. Only this iPhone was searched.",
+        failed: "Genos didn’t answer. Only this iPhone was searched.",
+        short: "Genos couldn’t search everything. Some messages may be missing.",
+        broken: "This iPhone couldn’t be searched.",
+        partly: "Genos is still preparing the search. Some messages may be missing.",
+        older: "Search older messages",
+        back: "Searched back to: {day}",
+    },
     newChat: {
         title: "New chat",
         close: "Close",
@@ -291,6 +309,18 @@ export const en = {
             body: "It was deleted, or you are no longer in it.",
         },
         olderFailed: "Couldn’t load older messages",
+        /** The chat was opened at one of its messages. */
+        target: {
+            found: "Found message",
+            newest: "Newest messages",
+            missing: "This message isn’t available any more.",
+            far: {
+                title: "This message is far back",
+                body: "It isn’t among the messages loaded so far.",
+                more: "Keep looking",
+            },
+            failed: { title: "Couldn’t load this message", body: "Genos didn’t answer." },
+        },
         thread: {
             title: "Thread",
             reply: "Reply in thread",

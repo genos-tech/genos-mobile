@@ -19,6 +19,7 @@ import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
+import { announce, readFrom } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
@@ -30,6 +31,7 @@ import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
+import { usePlace } from "./use-place";
 import { useRead, useThread } from "./use-room";
 import { writeMessage } from "./write-message";
 
@@ -41,10 +43,13 @@ const NEAR_END = 80;
 export function ThreadScreen({
     chatId,
     rootId,
+    messageId,
     onReady,
 }: {
     chatId: string;
     rootId: string;
+    /** Opens the thread at this message, and marks it. */
+    messageId?: string;
     onReady?: () => void;
 }) {
     const t = useMessages();
@@ -60,7 +65,7 @@ export function ThreadScreen({
     const { thread, state, data, broken } = useThread(chatId, rootId);
     const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
     const seen = useRead(chatId, rootId);
-    const { root, replies, unsent, status, missing, older } = state;
+    const { root, replies, unsent, status, missing, older, complete } = state;
 
     const items = useMemo<Item[]>(
         () => [...[...replies].reverse(), ...[...unsent].reverse()],
@@ -68,11 +73,26 @@ export function ThreadScreen({
     );
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
     const ready = status === "ready";
-    useEffect(() => {
-        if (ready) onReady?.();
-    }, [ready, onReady]);
-
     const list = useRef<FlatList<Item>>(null);
+    const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
+    // Older replies that are still on their way would move it again.
+    const here = ready && found >= 0 && older !== "loading";
+    const placing = usePlace(list, here ? found : null);
+    const { placed, scrolled, drawn, mark } = placing;
+    const atRoot = ready && messageId === rootId;
+    useEffect(() => (atRoot ? readFrom(() => mark.current) : undefined), [atRoot, mark]);
+    const lost =
+        messageId && complete && ready && found < 0 && messageId !== rootId
+            ? t.chat.target.missing
+            : null;
+    useEffect(() => {
+        if (lost) announce(lost);
+    }, [lost]);
+    const shown = ready && (!here || placed);
+    useEffect(() => {
+        if (shown) onReady?.();
+    }, [shown, onReady]);
+
     const place = useRef({
         sent: false,
         atEnd: false,
@@ -86,6 +106,7 @@ export function ThreadScreen({
     /** A screen or more down: older replies that arrive then do not move what is being read. */
     const [deep, setDeep] = useState(false);
     const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        scrolled(e);
         const left = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
         place.current.atEnd = left < NEAR_END;
         setDeep(e.contentOffset.y > e.layoutMeasurement.height);
@@ -99,6 +120,7 @@ export function ThreadScreen({
         const { sent, atEnd, height, content: before, newest: known } = place.current;
         const grew = content > before;
         place.current.content = content;
+        drawn(content);
         if (!ready || (known !== undefined && !grew)) return;
         place.current.newest = newest;
         if (known === undefined || known === newest) return;
@@ -131,6 +153,9 @@ export function ThreadScreen({
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
                 isNew={false}
+                found={index === found}
+                onFound={placing.measured}
+                mark={placing.mark}
                 offline={offline}
                 on={rows}
             />
@@ -204,6 +229,7 @@ export function ThreadScreen({
         <>
             {title}
             <Conversation
+                notice={lost}
                 field={
                     data ? (
                         <MessageField
@@ -227,6 +253,7 @@ export function ThreadScreen({
                         data={items}
                         keyExtractor={keyOf}
                         renderItem={renderItem}
+                        onScrollToIndexFailed={placing.failed}
                         // Four screens each way: pictures further off give their memory back.
                         windowSize={9}
                         onViewableItemsChanged={onViewable}
@@ -259,6 +286,8 @@ export function ThreadScreen({
                                                 : null
                                         }
                                         isNew={false}
+                                        found={messageId === rootId}
+                                        mark={placing.mark}
                                         offline={offline}
                                         on={rows}
                                     />

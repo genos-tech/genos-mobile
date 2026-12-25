@@ -90,6 +90,12 @@ screen has no Update button.
   what arrives, fetches what was missed, and sends what was written here until the server has it,
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
+- Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
+  the server, by words only, without AI. What the server adds comes after. The server has no
+  search inside one chat, so there the app fetches older messages page by page and reads those.
+- `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
+  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
+  pages until it is there, at most ten before it asks the person.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.

@@ -18,12 +18,18 @@ import { format } from "@shared/format";
 /** A list with the field to write over its end. Both move up with the keyboard. */
 export function ListWithField({
     field,
+    hidden = false,
+    fieldHidden = false,
     onFieldGrew,
     ground,
     top,
     children,
 }: {
     field: ReactNode;
+    /** Something lies over it, so it is not read aloud. */
+    hidden?: boolean;
+    /** The field is not seen for a while, and keeps its place and its text. */
+    fieldHidden?: boolean;
     ground: ColorValue;
     /** Above the list. */
     top?: ReactNode;
@@ -43,6 +49,8 @@ export function ListWithField({
     return (
         <KeyboardAvoidingView
             behavior="padding"
+            accessibilityElementsHidden={hidden}
+            importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
             automaticOffset
             // The room under the field for the home indicator is not needed with a keyboard.
             keyboardVerticalOffset={spacing.sm - insets.bottom}
@@ -54,7 +62,11 @@ export function ListWithField({
                 {field ? (
                     <View
                         {...fieldSize}
+                        pointerEvents={fieldHidden ? "none" : "auto"}
+                        accessibilityElementsHidden={fieldHidden}
+                        importantForAccessibility={fieldHidden ? "no-hide-descendants" : "auto"}
                         style={{
+                            opacity: fieldHidden ? 0 : 1,
                             position: "absolute",
                             bottom: 0,
                             start: 0,
@@ -74,9 +86,13 @@ export function ListWithField({
 
 /** The messages of a chat or a thread. */
 export function Conversation({
+    notice,
     children,
     ...field
-}: Omit<Parameters<typeof ListWithField>[0], "ground" | "top">) {
+}: Omit<Parameters<typeof ListWithField>[0], "ground" | "top"> & {
+    /** One line above the messages. */
+    notice?: string | null;
+}) {
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
@@ -88,23 +104,37 @@ export function Conversation({
             {...field}
             ground={colors.background}
             top={
-                offlineSince === null ? null : (
-                    // Above the list, not over it: it would hide a name.
-                    <View
-                        style={{
-                            alignItems: "center",
-                            paddingVertical: spacing.sm,
-                            paddingHorizontal: spacing.md,
-                        }}
-                    >
-                        <Pill
-                            icon="wifi.slash"
-                            text={format(t.chat.offline, {
-                                time: times.moment(offlineSince, now),
-                            })}
-                        />
-                    </View>
-                )
+                <>
+                    {offlineSince === null ? null : (
+                        // Above the list, not over it: it would hide a name.
+                        <View
+                            style={{
+                                alignItems: "center",
+                                paddingVertical: spacing.sm,
+                                paddingHorizontal: spacing.md,
+                            }}
+                        >
+                            <Pill
+                                icon="wifi.slash"
+                                text={format(t.chat.offline, {
+                                    time: times.moment(offlineSince, now),
+                                })}
+                            />
+                        </View>
+                    )}
+                    {notice ? (
+                        <View
+                            style={{
+                                alignItems: "center",
+                                paddingTop: offlineSince === null ? spacing.sm : 0,
+                                paddingBottom: spacing.sm,
+                                paddingHorizontal: spacing.md,
+                            }}
+                        >
+                            <Pill icon="questionmark.bubble" text={notice} />
+                        </View>
+                    ) : null}
+                </>
             }
         >
             {children}

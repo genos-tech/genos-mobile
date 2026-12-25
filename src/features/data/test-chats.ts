@@ -6,6 +6,7 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
@@ -376,6 +377,18 @@ export function testStarter(): Starter {
     };
 }
 
+/** The chat that is open gets another name and more members, once the job has pressed. */
+export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
+    if (!Settings.get("genosTestChatChange")) return;
+    afterTestPress(() =>
+        chats.onEvent("channel.updated", {
+            id: "test-chat-2",
+            title: "Kiosk launch 2027",
+            memberCount: 12,
+        })
+    );
+}
+
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
@@ -426,7 +439,7 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
 
 export async function fillWithTestChats(
     store: ChatListStore &
-        Pick<ChatStore, "applyDelta" | "addUnsent" | "failUnsent" | "removeUnsent">,
+        Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
     userId: string
 ): Promise<void> {
     const language = getLocales()[0]?.languageCode === "ja" ? "ja" : "en";
@@ -476,6 +489,10 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
+    // For the search. The two chats that the pictures show from the inside have their own.
+    for (const { id, latestMessage } of rows) {
+        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+    }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {

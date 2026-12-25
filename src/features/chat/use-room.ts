@@ -15,6 +15,8 @@ const LOADING: RoomState = {
     unsent: [],
     status: "loading",
     older: "more",
+    newer: "end",
+    target: null,
     newFrom: null,
     threads: {},
     failedIn: [],
@@ -26,13 +28,14 @@ const LOADING_THREAD: ThreadState = {
     status: "loading",
     missing: 0,
     older: "idle",
+    complete: false,
 };
 
-/** One chat, open for as long as its screen is there. */
-export function useRoom(channelId: string) {
+/** One chat, open for as long as its screen is there. `at`: at that message, not at its end. */
+export function useRoom(channelId: string, at?: string) {
     const data = useDataState();
     const ready = data.status === "ready" ? data.data : null;
-    const room = useMemo(() => ready?.room(channelId) ?? null, [ready, channelId]);
+    const room = useMemo(() => ready?.room(channelId, at) ?? null, [ready, channelId, at]);
     useEffect(() => {
         if (!ready || !room) return;
         ready.rooms.add(room);
@@ -103,8 +106,12 @@ export function usePeople(channelId: string, messages: Message[], wanted: number
     }, [members, wanted, messages, data]);
 }
 
-/** Marks the chat, or one thread of it, as read up to the newest message that is really in front of the person. */
-export function useRead(channelId: string, threadRootId?: string) {
+/**
+ * Marks the chat, or one thread of it, as read up to the newest message that is really in front of
+ * the person. `inside`: the chat was opened somewhere in the middle, so what is in front of them
+ * can be what they read long ago.
+ */
+export function useRead(channelId: string, threadRootId?: string, inside = false) {
     const state = useDataState();
     const data = state.status === "ready" ? state.data : null;
     const focused = useIsFocused();
@@ -113,10 +120,14 @@ export function useRead(channelId: string, threadRootId?: string) {
     const mark = useCallback(() => {
         const message = newest.current;
         if (!message || !data || !focused || AppState.currentState !== "active") return;
+        if (inside && !threadRootId) {
+            const chat = data.chats.get().chats.find((one) => one.id === channelId);
+            if (!chat?.unreadCount || Number(message.seq) <= (chat.lastReadSeq ?? 0)) return;
+        }
         if (data.reads && !data.reads.seen(message, threadRootId)) return;
         // The list counts the chat itself only.
         if (!threadRootId) void data.chats.read(channelId, message.id);
-    }, [data, focused, channelId, threadRootId]);
+    }, [data, focused, channelId, threadRootId, inside]);
 
     // Also when the person comes back to it: nothing on the screen changes then.
     useEffect(() => {

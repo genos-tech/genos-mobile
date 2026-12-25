@@ -11,21 +11,40 @@ import { markScreenOpened } from "./simulator-check";
 const MOVES_MS = 1500;
 
 let pressed = false;
+const after: (() => void)[] = [];
 
-/** Does once what the button does, if the job asked for `name`. Null until the button is there. */
-export function useTestPress(name: string, press: (() => void) | null): void {
-    const latest = useRef(press);
+/** What happens to the open screen once the job's press is done. */
+export const afterTestPress = (happens: () => void) => void after.push(happens);
+
+/**
+ * Does once what the button does, if the job asked for `name`. Null until the button is there.
+ * `still`: whether what it opened is there when the picture is due. If not, the job fails.
+ */
+export function useTestPress(
+    name: string,
+    /** May return a promise: the press is done when that is. */
+    press: (() => unknown) | null,
+    still?: () => boolean
+): void {
+    const latest = useRef({ press, still });
     useEffect(() => {
-        latest.current = press;
-    }, [press]);
+        latest.current = { press, still };
+    }, [press, still]);
     const there = press !== null;
     useEffect(() => {
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK !== "1" || !there || pressed) return;
         if (Settings.get("genosTestPress") !== name) return;
         const timer = setTimeout(() => {
             pressed = true;
-            latest.current?.();
-            setTimeout(() => markScreenOpened(name), MOVES_MS);
+            const done = () => {
+                after.forEach((happens) => happens());
+                setTimeout(() => {
+                    if (latest.current.still?.() ?? true) markScreenOpened(name);
+                }, MOVES_MS);
+            };
+            const going = latest.current.press?.();
+            if (going instanceof Promise) void going.then(done);
+            else done();
         }, MOVES_MS);
         return () => clearTimeout(timer);
     }, [name, there]);
