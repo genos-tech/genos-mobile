@@ -138,7 +138,7 @@ jobs:
             fail-fast: false
             matrix:
                 # Each takes its share of the list. If they get slow again, add a number.
-                part: [1, 2]
+                part: [1, 2, 3]
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -161,7 +161,7 @@ jobs:
                       ${{ matrix.part }} ${{ strategy.job-total }}
             # After the screenshots, so that they are there even when it fails.
             - name: Try the file transfer
-              if: always() && matrix.part == 1
+              if: always() && matrix.part == 2
               timeout-minutes: 5
               run: scripts/test-transfer.sh
             - name: Keep the screenshots for a week
