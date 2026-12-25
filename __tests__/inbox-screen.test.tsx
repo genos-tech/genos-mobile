@@ -34,6 +34,8 @@ jest.mock("expo-router", () => {
             navigate: (path: string) => mockRouter.navigate(path),
         },
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+        useRouter: () => mockRouter,
+        Link: jest.requireActual("./helpers/link").Link,
         Color: {},
     };
 });

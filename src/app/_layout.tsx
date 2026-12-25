@@ -110,6 +110,8 @@ function Root() {
                             name="day"
                             options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
                         />
+                        {/* What a row leads to, for who cannot hold it. */}
+                        <Stack.Screen name="peek" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}

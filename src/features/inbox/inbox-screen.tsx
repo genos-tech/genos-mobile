@@ -1,5 +1,5 @@
 /** What waits for the person, and what happened: from the device's copy at once, also offline. */
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, RefreshControl, type ScrollViewProps, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -10,15 +10,17 @@ import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
+import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { Activity, Request } from "@shared/inbox";
-import type { Target } from "@shared/inbox-row";
+import { activityRow, spoken, type Target } from "@shared/inbox-row";
 
 import { ActivityCard } from "./activity-card";
 import { InboxSkeleton } from "./inbox-skeleton";
@@ -102,6 +104,29 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         [inbox, notKept]
     );
 
+    const router = useRouter();
+    const peek = useCallback(
+        (key: string, looked: Peek, target: Target) =>
+            openPeek(router, { peek: looked, open: () => open(key, target) }),
+        [router, open]
+    );
+    // The newest row that leads to something.
+    const first = state?.activities
+        .map(({ entry }) => ({
+            key: entry.key,
+            row: activityRow(entry, t.inbox.words, t.chats.row, names, userId),
+        }))
+        .find(({ row }) => peekOf(row.target, []));
+    useTestPress(
+        "inbox-peek",
+        first
+            ? () => {
+                  const words = [spoken(first.row.sentence), first.row.text ?? ""];
+                  peek(first.key, peekOf(first.row.target, words)!.peek, first.row.target!);
+              }
+            : null
+    );
+
     const pull = async () => {
         setPulled(true);
         inbox?.tidy();
@@ -160,6 +185,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                         now={now}
                         onOpen={open}
                         onDone={done}
+                        onPeek={peek}
                     />
                 )
             }

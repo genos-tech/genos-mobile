@@ -264,6 +264,9 @@ largest chats-large-text light chats "${chats[@]}"
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# What a held chat shows, as a sheet: the system's own preview needs a finger.
+check chat-peek-light light chat-peek "${chats[@]}" -genosTestPress chat-peek
+check chat-peek-dark dark chat-peek "${chats[@]}" -genosTestPress chat-peek
 # Starting a chat, over the list: the people, and what a group asks for.
 new_chat=(-genosTestSession 1 -genosTestPath /new-chat)
 check new-chat-light light new-chat "${new_chat[@]}"
@@ -384,6 +387,9 @@ check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 inbox=(-genosTestSession 1 -genosTestPath /inbox)
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
+check inbox-peek-light light inbox-peek "${inbox[@]}" -genosTestPress inbox-peek
+check inbox-peek-japanese dark inbox-peek "${inbox[@]}" -genosTestPress inbox-peek \
+    "${japanese[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.

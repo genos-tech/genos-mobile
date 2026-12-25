@@ -3,6 +3,8 @@ import { memo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
+import { Peekable } from "@/features/peek/peekable";
+import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
@@ -30,6 +32,7 @@ export const ActivityCard = memo(function ActivityCard({
     now,
     onOpen,
     onDone,
+    onPeek,
 }: {
     activity: Activity;
     first: boolean;
@@ -41,6 +44,7 @@ export const ActivityCard = memo(function ActivityCard({
     now: number;
     onOpen: (key: string, target: Target | null) => void;
     onDone: (key: string) => void;
+    onPeek: (key: string, peek: Peek, target: Target) => void;
 }) {
     const t = useMessages();
     const large = useLargeText();
@@ -48,6 +52,7 @@ export const ActivityCard = memo(function ActivityCard({
     const { entry, read } = activity;
     const row = activityRow(entry, t.inbox.words, t.chats.row, names, userId);
     const time = entry.at ? times.short(entry.at, now) : "";
+    const looked = peekOf(row.target, [spoken(row.sentence), row.text ?? ""]);
     const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.text, time];
     return (
         <View
@@ -75,35 +80,52 @@ export const ActivityCard = memo(function ActivityCard({
                     borderBottomWidth: 0,
                 }}
             >
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={label.filter(Boolean).join(". ")}
-                    disabled={!row.target && read}
-                    onPressIn={() => setPressed(true)}
-                    onPressOut={() => setPressed(false)}
-                    onPress={() => onOpen(entry.key, row.target)}
-                    style={{
-                        flex: large ? undefined : 1,
-                        flexDirection: large ? "column" : "row",
-                        gap: large ? spacing.sm : GAP,
-                        paddingTop: GAP,
-                    }}
+                <Peekable
+                    peek={looked?.peek ?? null}
+                    path={looked ? peekedPath(looked.path, entry.key) : ""}
+                    fill={!large}
                 >
-                    <Picture of={row.picture} />
-                    <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
-                        <SentenceText
-                            variant="secondary"
-                            sentence={row.sentence}
-                            nameWeight={read ? "600" : "700"}
-                            style={{ fontWeight: "500", color: colors.text }}
-                        />
-                        {row.text ? (
-                            <ThemedText variant="secondary" numberOfLines={large ? undefined : 2}>
-                                {row.text}
-                            </ThemedText>
-                        ) : null}
-                    </View>
-                </Pressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={label.filter(Boolean).join(". ")}
+                        accessibilityActions={
+                            looked ? [{ name: "peek", label: t.peek.action }] : undefined
+                        }
+                        onAccessibilityAction={({ nativeEvent }) => {
+                            if (looked && nativeEvent.actionName === "peek") {
+                                onPeek(entry.key, looked.peek, row.target!);
+                            }
+                        }}
+                        disabled={!row.target && read}
+                        onPressIn={() => setPressed(true)}
+                        onPressOut={() => setPressed(false)}
+                        onPress={() => onOpen(entry.key, row.target)}
+                        style={{
+                            flex: large ? undefined : 1,
+                            flexDirection: large ? "column" : "row",
+                            gap: large ? spacing.sm : GAP,
+                            paddingTop: GAP,
+                        }}
+                    >
+                        <Picture of={row.picture} />
+                        <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
+                            <SentenceText
+                                variant="secondary"
+                                sentence={row.sentence}
+                                nameWeight={read ? "600" : "700"}
+                                style={{ fontWeight: "500", color: colors.text }}
+                            />
+                            {row.text ? (
+                                <ThemedText
+                                    variant="secondary"
+                                    numberOfLines={large ? undefined : 2}
+                                >
+                                    {row.text}
+                                </ThemedText>
+                            ) : null}
+                        </View>
+                    </Pressable>
+                </Peekable>
                 <View
                     style={{
                         flexDirection: large ? "row" : "column",

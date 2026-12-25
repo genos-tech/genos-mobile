@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 
+import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { solidBar } from "@/theme/navigation";
 
@@ -18,8 +19,19 @@ export default function TabStack({ segment }: { segment: string }) {
     const t = useMessages();
     const tab = segment.replace(/[()]/g, "") as keyof typeof t.tabs;
     const root = tab === "chats" ? "index" : tab;
+    const data = useDataState();
+    const inbox = data.status === "ready" ? data.data.inbox : null;
     return (
-        <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
+        <Stack
+            screenOptions={{ headerBackButtonDisplayMode: "minimal" }}
+            // A tap on a row's preview does not press the row: opening it is seeing it.
+            screenListeners={({ route }) => ({
+                focus: () => {
+                    const { peeked } = (route.params ?? {}) as { peeked?: string };
+                    if (peeked) inbox?.mark(peeked, true).catch(() => {});
+                },
+            })}
+        >
             <Stack.Screen
                 name={root}
                 options={{ title: t.tabs[tab], headerLargeTitleEnabled: true }}
