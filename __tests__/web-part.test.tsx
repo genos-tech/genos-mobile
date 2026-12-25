@@ -103,6 +103,10 @@ test("other addresses are blocked; a tapped link opens outside the app", async (
     expect(open).not.toHaveBeenCalled();
     expect(start({ url: "https://other.example/", navigationType: "click" })).toBe(false);
     expect(start({ url: "tel:123", navigationType: "click" })).toBe(false);
+    // A frame, such as the page of an HTML note, says "click" for its scripts too.
+    expect(
+        start({ url: "https://frame.example/", isTopFrame: false, navigationType: "click" })
+    ).toBe(false);
     expect(start({ url: "mailto:a@b.example", navigationType: "click" })).toBe(false);
     expect(open.mock.calls).toEqual([["https://other.example/"], ["mailto:a@b.example"]]);
 });

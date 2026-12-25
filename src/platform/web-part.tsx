@@ -117,14 +117,11 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
                 ) {
                     return true;
                 }
-                // A link the person tapped opens outside; anything else is dropped. The page
-                // itself, but no frame in it, may hand a key to an authenticator app.
-                const tapped = navigationType === "click";
-                if (
-                    tapped &&
-                    (/^(https?|mailto):/.test(url) ||
-                        (isTopFrame !== false && url.startsWith("otpauth://")))
-                ) {
+                // A link the person tapped in the page opens outside, or hands a key to an
+                // authenticator app; anything else is dropped. A frame says "click" for its own
+                // scripts too, so nothing opens for one.
+                const tapped = navigationType === "click" && isTopFrame !== false;
+                if (tapped && /^(https?:|mailto:|otpauth:\/\/)/.test(url)) {
                     // Nothing on the phone may be there to open it.
                     Linking.openURL(url).catch(() => log.warn("link.open_failed", {}));
                 } else {
