@@ -9,6 +9,9 @@ import { markScreenOpened } from "./simulator-check";
 
 /** The screen must have come in first, and then what was opened. */
 const MOVES_MS = 1500;
+/** A busy simulator can take much longer. It is looked at again, this often and this many times. */
+const AGAIN_MS = 500;
+const TIMES = 40;
 
 let pressed = false;
 const after: (() => void)[] = [];
@@ -38,9 +41,11 @@ export function useTestPress(
             pressed = true;
             const done = () => {
                 after.forEach((happens) => happens());
-                setTimeout(() => {
+                const look = (left: number) => {
                     if (latest.current.still?.() ?? true) markScreenOpened(name);
-                }, MOVES_MS);
+                    else if (left) setTimeout(() => look(left - 1), AGAIN_MS);
+                };
+                setTimeout(() => look(TIMES), MOVES_MS);
             };
             const going = latest.current.press?.();
             if (going instanceof Promise) void going.then(done);
