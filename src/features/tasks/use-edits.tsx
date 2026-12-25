@@ -5,6 +5,7 @@ import { Alert } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Named } from "@/features/pick/option";
+import { openDay } from "@/features/pick/day";
 import { openPick, type PickOption } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -31,7 +32,6 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const { task, statuses } = page;
     /** The people of the project are asked for. */
     const [asking, setAsking] = useState(false);
-    const [calendar, setCalendar] = useState(false);
     const focused = useIsFocused();
     /** A screen that another one came over is still there, but nobody sees whose choice it is. */
     const inFront = useRef(focused);
@@ -128,6 +128,14 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         });
     };
 
+    const due = () =>
+        openDay(router, {
+            title: t.tasks.due,
+            day: task.due,
+            none: t.tasks.groups.none,
+            onPick: (due) => save({ due }),
+        });
+
     return {
         status: () => isOnline() && status(),
         priority: () => isOnline() && priority(),
@@ -138,8 +146,6 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 ? undefined
                 : () => void (isOnline() && assignee()),
         asking,
-        due: () => (calendar ? setCalendar(false) : isOnline() && setCalendar(true)),
-        calendar,
-        saveDue: (due: string | null) => save({ due }),
+        due: () => isOnline() && due(),
     };
 }

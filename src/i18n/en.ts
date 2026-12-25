@@ -394,6 +394,10 @@ export const en = {
         reopen: "Reopen: {name}",
         notHere: "This message shows when you’re online",
     },
+    pick: {
+        /** Before the day that is taken. */
+        take: "Choose",
+    },
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",

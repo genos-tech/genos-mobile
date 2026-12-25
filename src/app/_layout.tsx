@@ -107,6 +107,10 @@ function Root() {
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
+                            name="day"
+                            options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />

@@ -1,19 +1,21 @@
 import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Menu, type MenuItem } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
 import { Named } from "@/features/pick/option";
-import { openPick, type PickOption } from "@/features/pick/pick";
+import { openDay } from "@/features/pick/day";
+import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { colors, icons, MIN_TOUCH, spacing, useIconScale } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
 
-import { nextDays, reminderTimes } from "./days";
+import { reminderTimes } from "./days";
 import { noonOf } from "./use-capture";
 
 function Chip({
@@ -23,22 +25,21 @@ function Chip({
     busy = false,
     disabled,
     onPress,
+    items,
 }: {
     icon: SymbolViewProps["name"];
     name: string;
     text: string;
     busy?: boolean;
     disabled: boolean;
-    onPress: () => void;
+    /** A sheet for it. */
+    onPress?: () => void;
+    /** Or a menu, for a few. */
+    items?: MenuItem[];
 }) {
-    return (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${name}, ${text}`}
-            accessibilityState={{ busy, disabled }}
-            disabled={disabled || busy}
-            onPress={onPress}
-            style={({ pressed }) => ({
+    const shape = (
+        <View
+            style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 7,
@@ -46,8 +47,7 @@ function Chip({
                 paddingHorizontal: 14,
                 borderRadius: MIN_TOUCH / 2,
                 backgroundColor: colors.sheetFill,
-                opacity: pressed || disabled ? 0.6 : 1,
-            })}
+            }}
         >
             {busy ? (
                 <ActivityIndicator size="small" color={colors.textSecondary} />
@@ -61,6 +61,30 @@ function Chip({
             >
                 {text}
             </ThemedText>
+        </View>
+    );
+    if (items) {
+        return (
+            <Menu label={name} value={text} items={items} disabled={disabled} testPress="reminder">
+                {(pressed) => (
+                    <View style={{ opacity: pressed || disabled ? 0.6 : 1 }}>{shape}</View>
+                )}
+            </Menu>
+        );
+    }
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ${text}`}
+            accessibilityState={{ busy, disabled }}
+            disabled={disabled || busy}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                minHeight: MIN_TOUCH,
+                opacity: pressed || disabled ? 0.6 : 1,
+            })}
+        >
+            {shape}
         </Pressable>
     );
 }
@@ -101,67 +125,53 @@ export function CaptureChips({
     const me = draft.person?.userId === capture.me.userId;
     const moment = (at: number) => times.ahead(at, now);
 
-    /** An option that is a symbol and words: a day, a time, or none of either. */
-    const plain = (
-        key: string,
-        icon: SymbolViewProps["name"],
-        name: string,
-        selected: boolean
-    ): PickOption => ({
-        key,
-        name,
-        selected,
-        shown: (
-            <Named
-                mark={
-                    <SymbolView name={icon} tintColor={colors.textSecondary} size={20 * scale} />
-                }
-                name={name}
-            />
-        ),
-    });
-    const chooseDay = () => {
-        const chosen = draft.day ?? dateOf(now);
-        openPick(router, {
+    const chooseDay = () =>
+        openDay(router, {
             title: t.day.title,
-            options: nextDays(now).map((day) =>
-                plain(day, "calendar", times.coming(noonOf(day), now), day === chosen)
-            ),
-            onPick: (day) => onChange({ day }),
+            day: draft.day ?? dateOf(now),
+            ahead: true,
+            onPick: (day) => day && onChange({ day }),
         });
-    };
     const chooseDue = () =>
-        openPick(router, {
+        openDay(router, {
             title: t.due.title,
-            options: [
-                plain("", "minus.circle", t.due.none, draft.due === null),
-                ...nextDays(now).map((day) =>
-                    plain(day, "calendar", times.coming(noonOf(day), now), day === draft.due)
+            day: draft.due,
+            none: t.due.none,
+            ahead: true,
+            onPick: (due) => onChange({ due }),
+        });
+    const reminders = (): MenuItem[] => {
+        const set = draft.remindAt;
+        const offer = (
+            title: string,
+            at: (times: ReturnType<typeof reminderTimes>) => number
+        ): MenuItem => ({
+            title,
+            icon: "bell",
+            // From this moment, and not from when the menu was made.
+            run: () => onChange({ remindAt: at(reminderTimes()) }),
+        });
+        return [
+            {
+                title: t.reminder.none,
+                icon: "bell.slash",
+                chosen: set === null,
+                run: () => onChange({ remindAt: null }),
+            },
+            // Set a while ago, it is none of the times below.
+            ...(set === null
+                ? []
+                : [{ title: moment(set), icon: "bell" as const, chosen: true, run: () => {} }]),
+            offer(t.reminder.minutes, ({ minutes }) => minutes),
+            offer(t.reminder.hour, ({ hour }) => hour),
+            offer(t.reminder.hours, ({ hours }) => hours),
+            ...reminderTimes()
+                .mornings.map((at, index) => ({ at, index }))
+                .filter(({ at }) => at !== set)
+                .map(({ at, index }) =>
+                    offer(moment(at), ({ mornings }) => mornings[index] ?? at)
                 ),
-            ],
-            onPick: (due) => onChange({ due: due || null }),
-        });
-    const chooseReminder = () => {
-        const offered = reminderTimes();
-        const offers: [string, number | null][] = [
-            [t.reminder.none, null],
-            [t.reminder.minutes, offered.minutes],
-            [t.reminder.hour, offered.hour],
-            [t.reminder.hours, offered.hours],
-            ...offered.mornings.map((time): [string, number] => [moment(time), time]),
         ];
-        openPick(router, {
-            title: t.reminder.title,
-            options: offers.map(([name, at], index) =>
-                plain(
-                    String(index),
-                    at === null ? "bell.slash" : "bell",
-                    name,
-                    at === draft.remindAt
-                )
-            ),
-            onPick: (key) => onChange({ remindAt: offers[Number(key)]![1] }),
-        });
     };
     /** A person of one project is not in every other one. */
     const chooseProject = () => {
@@ -238,7 +248,7 @@ export function CaptureChips({
                         name={t.reminder.name}
                         text={draft.remindAt === null ? t.reminder.none : moment(draft.remindAt)}
                         disabled={disabled}
-                        onPress={chooseReminder}
+                        items={reminders()}
                     />
                 </>
             ) : (

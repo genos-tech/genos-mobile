@@ -405,6 +405,9 @@ export const ja: Messages = {
         reopen: "再開：{name}",
         notHere: "このメッセージはオンラインになると表示されます",
     },
+    pick: {
+        take: "選択",
+    },
     remind: {
         title: "リマインドを設定",
         body: "受信箱でお知らせします。メッセージはフラグ付きのままです。",

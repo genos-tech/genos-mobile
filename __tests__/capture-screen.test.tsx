@@ -5,12 +5,13 @@ import { StyleSheet } from "react-native";
 import { CaptureScreen } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
 import { GenosLine } from "@/features/navigation/genos-line";
+import { dateOf } from "@/i18n/time";
 import { markScreenOpened } from "@/platform/simulator-check";
 import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
-import { chooseFrom } from "./helpers/menu";
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
@@ -121,11 +122,16 @@ test("the list of people does not open for another project, or after the sheet c
     expect(asked).toEqual([]);
 });
 
+const tomorrow = () => {
+    const day = new Date();
+    return dateOf(day.setDate(day.getDate() + 1));
+};
+
 test("the sheet closes and opens: the text and the choices are still there", async () => {
     const { capture, view } = await open();
     await fireEvent.press(button("Task"));
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    const asked = picks(mockRouter.push, "Museum visits", "Ben Okafor", "Tomorrow");
+    const asked = picks(mockRouter.push, "Museum visits", "Ben Okafor", tomorrow());
     await type("Danish version");
     await fireEvent.press(await screen.findByRole("button", { name: /^Project, Kiosk launch/ }));
     await fireEvent.press(button("Assignee, Me"));
@@ -145,6 +151,28 @@ test("the sheet closes and opens: the text and the choices are still there", asy
     expect(button("Assignee, Ben Okafor")).toBeOnTheScreen();
     expect(button("Due date, Tomorrow")).toBeOnTheScreen();
     expect(capture.get().items).toEqual([]);
+});
+
+test("a reminder is chosen at its chip, and the one that is set is ticked", async () => {
+    const { capture } = await open();
+    expect(menuChoices("Reminder").slice(0, 4)).toEqual([
+        "No reminder",
+        "In 20 minutes",
+        "In 1 hour",
+        "In 3 hours",
+    ]);
+    const before = Date.now();
+    await chooseFrom("Reminder", "In 1 hour");
+    const { remindAt } = capture.get().draft;
+    expect(remindAt).toBeGreaterThanOrEqual(before + 3_600_000);
+    const ticked = () =>
+        (screen.getByLabelText("Reminder").props.groups as { chosen?: boolean }[][])[0]!
+            .map(({ chosen }, index) => (chosen ? index : -1))
+            .filter((index) => index >= 0);
+    expect(ticked()).toEqual([1]);
+    await chooseFrom("Reminder", "No reminder");
+    expect(capture.get().draft.remindAt).toBeNull();
+    expect(ticked()).toEqual([0]);
 });
 
 test("the return key saves a to-do and makes a new line in a note", async () => {

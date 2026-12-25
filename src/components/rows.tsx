@@ -23,7 +23,6 @@ export function CardRow({
     last,
     indent = 0,
     label,
-    expanded,
     busy,
     selected,
     onSheet,
@@ -35,8 +34,6 @@ export function CardRow({
     indent?: number;
     /** What a screen reader says for the whole row. */
     label?: string;
-    /** Only for a row that opens something below itself. */
-    expanded?: boolean;
     busy?: boolean;
     /** Only for a row that is one of a choice. */
     selected?: boolean;
@@ -71,7 +68,7 @@ export function CardRow({
                 accessible
                 accessibilityRole={onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                accessibilityState={{ expanded, busy, selected }}
+                accessibilityState={{ busy, selected }}
                 disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}
