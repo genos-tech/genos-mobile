@@ -35,7 +35,7 @@ const SEND = 34;
 const shape = { borderRadius: MIN_TOUCH / 2, borderCurve: "continuous" } as const;
 
 /** The system's glass where it exists, otherwise a raised surface. */
-function Surface({ children }: { children: ReactNode }) {
+export function Surface({ children }: { children: ReactNode }) {
     return isLiquidGlassAvailable() ? (
         <GlassView isInteractive style={shape}>
             {children}

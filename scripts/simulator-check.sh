@@ -430,11 +430,56 @@ folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
 check notes-folder-light light notes-section "${folder[@]}"
 check notes-folder-dark dark notes-section "${folder[@]}"
 largest notes-folder-large-text light notes-section "${folder[@]}"
-check ask-light light ask -genosTestSession 1 -genosTestPath /ask
+# Ask Genos: before the first question, while it is typed, and each way an answer can go. The app
+# plays the server itself here, and no model is asked.
+genos=(-genosTestSession 1 -genosTestPath /ask)
+check ask-light light ask "${genos[@]}"
+check ask-dark dark ask "${genos[@]}"
+check ask-japanese light ask "${genos[@]}" "${japanese[@]}"
+largest ask-large-text light ask "${genos[@]}"
+check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosTestOffline 1
+check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
+check ask-write-japanese dark ask-write "${genos[@]}" -genosTestAsk typed \
+    -genosTestPress ask-write "${japanese[@]}"
+check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
+check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
+check ask-come-light light ask "${genos[@]}" -genosTestAsk come
+check ask-done-light light ask "${genos[@]}" -genosTestAsk done
+check ask-done-dark dark ask "${genos[@]}" -genosTestAsk done
+check ask-done-japanese light ask "${genos[@]}" -genosTestAsk done "${japanese[@]}"
+largest ask-done-large-text light ask "${genos[@]}" -genosTestAsk done
+check ask-stopped-light light ask "${genos[@]}" -genosTestAsk stopped
+check ask-failed-light light ask "${genos[@]}" -genosTestAsk failed
+check ask-lost-dark dark ask "${genos[@]}" -genosTestAsk lost
+check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
+check ask-limit-japanese dark ask "${genos[@]}" -genosTestAsk limit "${japanese[@]}"
+check ask-change-light light ask "${genos[@]}" -genosTestAsk change
+check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
+
+# The same over a real connection, to a small server on this machine: the first half of an answer is
+# on the screen before the second is sent, an answer may be silent for longer than the system's usual
+# minute, and stopping it ends it on the server too.
+heard="$(mktemp)"
+node "$(dirname "$0")/ask-server.mjs" 0 75 >"$heard" &
+stand_in=$!
+trap 'kill "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+for _ in $(seq 50); do [ -s "$heard" ] && break || sleep 0.2; done
+stream=("${genos[@]}" -genosTestAskServer "http://localhost:$(head -1 "$heard")")
+check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
+check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
+stopped_before="$(grep -c "closed by the app" "$heard" || true)"
+check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
+if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
+    echo "PASS ask-live-stop: the server heard of it."
+else
+    echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
+    cat "$heard"
+    failed=$((failed + 1))
+fi
 
 # web_cache: the system must not keep an answer of the server in its web cache. A small server gives
 # one that may be kept for an hour. First with the cache left on, as an older version of the app
@@ -449,7 +494,7 @@ node -e '
     }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
 ' "$words" >"$served" &
 server=$!
-trap 'kill "$server" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+trap 'kill "$server" "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 50); do [ -s "$served" ] && break || sleep 0.2; done
 
 # ask <answers so far> [launch arguments...]: starts the app, which asks the server once.

@@ -243,6 +243,10 @@ export const cite = (
         )
         .join("");
 
+/** The answer as a person copies it: a source is only its words, for its address works only here. */
+export const wordsOf = (...answer: Parameters<typeof cite>): string =>
+    cite(...answer).replace(new RegExp(`\\[([^\\]]*)\\]\\(${SOURCE_SCHEME}[^)]*\\)`, "g"), "$1");
+
 /** The sources an answer names, and those Genos made or changed. The others were only looked at. */
 export function citedSources(answer: string, sources: AskSource[]): AskSource[] {
     const known = byKey(sources);

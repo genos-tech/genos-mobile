@@ -83,7 +83,11 @@ function Root() {
                         />
                         <Stack.Screen
                             name="ask"
-                            options={{ title: t.ask.open, headerBackButtonDisplayMode: "minimal" }}
+                            options={{
+                                ...solidBar,
+                                title: t.ask.open,
+                                headerBackButtonDisplayMode: "minimal",
+                            }}
                         />
                         <Stack.Screen
                             name="new-chat"
