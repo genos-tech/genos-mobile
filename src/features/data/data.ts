@@ -331,6 +331,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         api,
         sendReads: () => reads.flush(),
+        send: (name, payload) => live.request(name, payload),
         userId,
         teamId,
         subscribe: (channelId) =>

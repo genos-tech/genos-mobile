@@ -17,6 +17,7 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { CardRow, placeOf, type Place } from "@/components/rows";
@@ -297,9 +298,6 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const scale = useIconScale();
     const { projectId } = task;
     const edit = useEdits({ task, statuses });
-    useTestPress("task-status", edit.status);
-    useTestPress("task-priority", edit.priority);
-    useTestPress("task-effort", edit.effort);
     useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
     const editDescription = useEditDescription(task);
@@ -349,14 +347,18 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             mark: task.priority ? (
                 <PriorityBars priority={task.priority} scale={1.25 * scale} />
             ) : null,
-            choose: edit.priority,
+            choose: edit.offline ? edit.sayOffline : undefined,
+            menu: edit.offline
+                ? undefined
+                : { items: edit.priorityItems, testPress: "task-priority" },
         },
         {
             name: t.tasks.effort,
             value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
             quiet: !task.effort,
             mark: task.effort ? <EffortDot effort={task.effort} size={11 * scale} /> : null,
-            choose: edit.effort,
+            choose: edit.offline ? edit.sayOffline : undefined,
+            menu: edit.offline ? undefined : { items: edit.effortItems, testPress: "task-effort" },
         },
         ...refs(t.tasks.milestone, "flag", [task.milestone]),
         ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
@@ -373,6 +375,14 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             : []),
     ];
 
+    const pill = {
+        status: task.status,
+        name: statusName(task, statuses),
+        tint: tintOf(statusRow(task, statuses)),
+        size: 22 * scale,
+        said: `${t.tasks.status}, ${statusName(task, statuses)}`,
+    };
+
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
@@ -380,14 +390,18 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {task.title}
                 </ThemedText>
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
-                    <StatusPill
-                        status={task.status}
-                        name={statusName(task, statuses)}
-                        tint={tintOf(statusRow(task, statuses))}
-                        size={22 * scale}
-                        said={`${t.tasks.status}, ${statusName(task, statuses)}`}
-                        onPress={edit.status}
-                    />
+                    {edit.offline ? (
+                        <StatusPill {...pill} onPress={edit.sayOffline} />
+                    ) : (
+                        <Menu
+                            label={t.tasks.status}
+                            value={pill.name}
+                            items={edit.statusItems}
+                            testPress="task-status"
+                        >
+                            {(held) => <StatusPill {...pill} held={held} />}
+                        </Menu>
+                    )}
                 </View>
             </View>
             {fields.map((field, index) => (
@@ -509,6 +523,8 @@ interface Field {
     open?: () => void;
     /** Another value can be chosen. */
     choose?: () => void;
+    /** Another value can be chosen from a menu at the row. */
+    menu?: { items: MenuItem[]; testPress: string };
     /** What is asked for before that is on its way. */
     busy?: boolean;
 }
@@ -517,11 +533,12 @@ interface Field {
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, busy } = field;
-    return (
+    const { name, value, quiet, color, mark, open, choose, menu, busy } = field;
+    const row = (held?: boolean) => (
         <CardRow
             first={first}
             last={last}
+            held={held}
             label={`${name}, ${value}`}
             onPress={open ?? choose}
             busy={busy}
@@ -556,7 +573,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 </ThemedText>
                 {busy ? (
                     <ActivityIndicator size="small" color={colors.textSecondary} />
-                ) : open || choose ? (
+                ) : open || choose || menu ? (
                     <SymbolView
                         name={open ? "chevron.forward" : "chevron.up.chevron.down"}
                         tintColor={colors.textTertiary}
@@ -565,6 +582,12 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 ) : null}
             </View>
         </CardRow>
+    );
+    if (!menu) return row();
+    return (
+        <Menu label={name} value={value} items={menu.items} testPress={menu.testPress}>
+            {row}
+        </Menu>
     );
 }
 

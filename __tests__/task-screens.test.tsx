@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Text } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -11,7 +12,9 @@ import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
 import { title } from "./helpers/task-bars";
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
+import { swipe } from "./helpers/swipes";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -32,6 +35,7 @@ jest.mock("expo-router", () => {
             const front = mockFront.now;
             useEffect(() => (front ? effect() : undefined), [effect, front]);
         },
+        Link: jest.requireActual("./helpers/link").Link,
         Color: {},
     };
 });
@@ -111,6 +115,15 @@ function full() {
     return server;
 }
 
+/** A row with a menu is read as one button, and what is in it is hidden under that one. */
+const hidden = { includeHiddenElements: true };
+interface Choice {
+    title: string;
+    chosen?: boolean;
+}
+
+const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
+
 describe("the tab", () => {
     test("my tasks by day, each with one name that says it all", async () => {
         await show(full(), <TasksScreen />);
@@ -122,6 +135,49 @@ describe("the tab", () => {
         expect(button("Label the keys. Open. KSK-3. Front desk")).toBeOnTheScreen();
         await fireEvent.press(button(/^Print tickets/));
         expect(mockPush).toHaveBeenCalledWith("/task/2");
+    });
+
+    test("a swipe closes a task, which can be taken back, or asks for its day", async () => {
+        const server = full();
+        const Line = () => {
+            const done = useUndo();
+            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+        };
+        await show(
+            server,
+            <>
+                <TasksScreen />
+                <Line />
+            </>
+        );
+        await screen.findByText("Print tickets");
+        await swipe(0, 20, 700);
+        await fireEvent.press(await screen.findByText("KSK-1 closed. Undo"));
+        expect(await screen.findByText("Order printer paper")).toBeOnTheScreen();
+        expect(screen.queryByText("KSK-1 closed. Undo")).toBeNull();
+        expect(bodies(server)).toEqual([
+            { task_id: 1, status: "Closed" },
+            { task_id: 1, status: "WIP" },
+        ]);
+        const asked = picks(mockPush, "2027-01-05");
+        await fireEvent(button(/^Print tickets/), "accessibilityAction", {
+            nativeEvent: { actionName: "due" },
+        });
+        expect(asked).toMatchObject([{ title: "Due date", ticked: [day(0)] }]);
+        await waitFor(() =>
+            expect(bodies(server).at(-1)).toEqual({ task_id: 2, due_date: "2027-01-05" })
+        );
+    });
+
+    test("a milestone is not closed with a swipe", async () => {
+        const server = full();
+        server.tasks[0]!.isMilestone = true;
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        const names = (name: RegExp) =>
+            button(name).props.accessibilityActions.map((one: { name: string }) => one.name);
+        expect(names(/^Order printer paper/)).toEqual(["peek", "due"]);
+        expect(names(/^Print tickets/)).toEqual(["peek", "close", "due"]);
     });
 
     test("the filter shows what it does, and one tap takes it back", async () => {
@@ -300,7 +356,7 @@ describe("one task", () => {
             "Sub-tasks, 0/1",
             "Comments, 2",
         ]) {
-            expect(screen.getByLabelText(name)).toBeOnTheScreen();
+            expect(screen.getByLabelText(name, hidden)).toBeOnTheScreen();
         }
         expect(screen.getByText("What it is about")).toBeOnTheScreen();
         expect(screen.getByText("Comment 32")).toBeOnTheScreen();
@@ -398,31 +454,38 @@ describe("changing a task", () => {
         await screen.findByText("What it is about");
         return { server, ...made };
     };
-    const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
-
-    test("status, priority and person are chosen from a list with the one it has ticked", async () => {
-        const asked = picks(mockPush, "Pending", "Low", "Clara Jensen");
+    test("status and priority are chosen from a menu, the person from a sheet", async () => {
+        const asked = picks(mockPush, "Clara Jensen");
         const { server } = await open();
-        await fireEvent.press(button("Status, WIP"));
-        await fireEvent.press(await screen.findByRole("button", { name: "Priority, High" }));
-        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Mika" }));
-        expect(await screen.findByRole("button", { name: "Status, Pending" })).toBeOnTheScreen();
-        expect(await screen.findByRole("button", { name: "Priority, Low" })).toBeOnTheScreen();
+        const ticked = (label: string) =>
+            (screen.getByLabelText(label, hidden).props.groups as Choice[][])
+                .flat()
+                .flatMap((choice) => (choice.chosen ? choice.title : []));
+        expect(menuChoices("Status")).toEqual([
+            "Open",
+            "WIP",
+            "Blocked",
+            "Pending",
+            "Closed",
+            "Rejected",
+        ]);
+        expect(ticked("Status")).toEqual(["WIP"]);
+        expect(menuChoices("Priority")).toEqual(["Critical", "High", "Normal", "Low", "Minimal"]);
+        expect(ticked("Priority")).toEqual(["High"]);
+        // What is set already is not written again.
+        await chooseFrom("Priority", "High");
+        expect(server.written).toEqual([]);
+
+        await chooseFrom("Status", "Pending");
+        expect(await screen.findByLabelText("Status, Pending", hidden)).toBeOnTheScreen();
+        await chooseFrom("Priority", "Low");
+        expect(await screen.findByLabelText("Priority, Low", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("Assignee, Mika"));
         expect(
             await screen.findByRole("button", { name: "Assignee, Clara Jensen" })
         ).toBeOnTheScreen();
+        // "Me" is the person themself.
         expect(asked).toEqual([
-            {
-                title: "Status",
-                names: ["Open", "WIP", "Blocked", "Pending", "Closed", "Rejected"],
-                ticked: ["WIP"],
-            },
-            {
-                title: "Priority",
-                names: ["Critical", "High", "Normal", "Low", "Minimal"],
-                ticked: ["High"],
-            },
-            // "Me" is the person themself.
             { title: "Assignee", names: ["Me", "Ben", "Clara Jensen"], ticked: ["Me"] },
         ]);
         expect(bodies(server)).toEqual([
@@ -460,29 +523,25 @@ describe("changing a task", () => {
         expect(asked).toEqual([]);
     });
 
-    test("effort is chosen from its own list", async () => {
-        const asked = picks(mockPush, "Extensive");
+    test("effort is chosen from its own menu", async () => {
         const { server } = await open();
-        await fireEvent.press(button("Effort, None"));
-        expect(await screen.findByRole("button", { name: "Effort, Extensive" })).toBeOnTheScreen();
-        expect(asked.map(({ names }) => names)).toEqual([
-            ["Minimal", "Low", "Moderate", "High", "Extensive"],
-        ]);
+        expect(menuChoices("Effort")).toEqual(["Minimal", "Low", "Moderate", "High", "Extensive"]);
+        await chooseFrom("Effort", "Extensive");
+        expect(await screen.findByLabelText("Effort, Extensive", hidden)).toBeOnTheScreen();
         expect(bodies(server)).toEqual([{ task_id: 1, effort_level: "Extensive" }]);
     });
 
     test("a no is said, and the row shows what it was", async () => {
         const alert = said();
-        picks(mockPush, "Low");
         const server = full();
         server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
         await open(server);
-        await fireEvent.press(button("Priority, High"));
+        await chooseFrom("Priority", "Low");
         expect(alert).toHaveBeenCalledWith(
             "Not changed",
             "You can’t change this here. The task is as it was."
         );
-        expect(button("Priority, High")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Priority, High", hidden)).toBeOnTheScreen();
     });
 
     test("without a connection it says so before anything is chosen", async () => {
@@ -502,7 +561,7 @@ describe("changing a task", () => {
         server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
         await open(server, "10");
         expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
-        expect(button(/^Priority/)).toBeOnTheScreen();
+        expect(screen.getByLabelText("Priority", hidden)).toBeOnTheScreen();
     });
 });
 

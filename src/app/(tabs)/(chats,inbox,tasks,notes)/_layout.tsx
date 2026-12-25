@@ -1,7 +1,8 @@
 import { Stack } from "expo-router";
 
+import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { solidBar } from "@/theme/navigation";
+import { edgeBack, solidBar } from "@/theme/navigation";
 
 /**
  * One native stack per tab. The chat, task and note screens belong to all of them, so a task
@@ -18,8 +19,19 @@ export default function TabStack({ segment }: { segment: string }) {
     const t = useMessages();
     const tab = segment.replace(/[()]/g, "") as keyof typeof t.tabs;
     const root = tab === "chats" ? "index" : tab;
+    const data = useDataState();
+    const inbox = data.status === "ready" ? data.data.inbox : null;
     return (
-        <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
+        <Stack
+            screenOptions={{ headerBackButtonDisplayMode: "minimal" }}
+            // A tap on a row's preview does not press the row: opening it is seeing it.
+            screenListeners={({ route }) => ({
+                focus: () => {
+                    const { peeked } = (route.params ?? {}) as { peeked?: string };
+                    if (peeked) inbox?.mark(peeked, true).catch(() => {});
+                },
+            })}
+        >
             <Stack.Screen
                 name={root}
                 options={{ title: t.tabs[tab], headerLargeTitleEnabled: true }}
@@ -27,8 +39,10 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="chat/[id]" options={solidBar} />
             <Stack.Screen name="chat/[id]/thread/[root]" options={solidBar} />
             <Stack.Screen name="note/[id]" options={solidBar} />
+            <Stack.Screen name="task/[id]" options={edgeBack} />
             <Stack.Screen name="task/[id]/description" options={solidBar} />
             <Stack.Screen name="dashboard" options={solidBar} />
+            <Stack.Screen name="project/[id]" options={edgeBack} />
             <Stack.Screen name="project/[id]/board" options={solidBar} />
             <Stack.Screen name="project/[id]/manage" options={solidBar} />
         </Stack>

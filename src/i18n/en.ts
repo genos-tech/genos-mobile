@@ -394,6 +394,22 @@ export const en = {
         reopen: "Reopen: {name}",
         notHere: "This message shows when you’re online",
     },
+    /** Actions of a row that is swiped aside or held. */
+    swipe: {
+        read: "Read",
+        mute: "Mute",
+        unmute: "Unmute",
+        pin: "Pin",
+        unpin: "Unpin",
+        done: "Done",
+        remind: "Remind me",
+        reopen: "Reopen",
+        close: "Close",
+        due: "Due date",
+        /** Said after it happened, next to "Undo". */
+        closed: "{task} closed",
+        reopened: "{task} reopened",
+    },
     pick: {
         /** Before the day that is taken. */
         take: "Choose",
@@ -659,6 +675,11 @@ export const en = {
     placeholder: {
         title: "Not built yet",
         body: "This screen comes in a later step.",
+    },
+    peek: {
+        action: "Preview",
+        open: "Open",
+        note: "Note",
     },
     detail: {
         chat: "Chat",

@@ -1,9 +1,13 @@
+import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { View } from "react-native";
 
 import { CardRow, type Place } from "@/components/rows";
+import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { openPeek } from "@/features/peek/peek";
+import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, useIconScale } from "@/theme";
@@ -11,6 +15,7 @@ import { format } from "@shared/format";
 import type { TaskRow } from "@shared/task-server";
 
 import { dueText, PriorityBars, priorityName, StatusIcon } from "./status";
+import { isFinished, taskSwipe, useTaskAct } from "./use-task-swipe";
 
 const ICON = 24;
 const GAP = 12;
@@ -27,6 +32,7 @@ export const TaskLine = memo(function TaskLine({
     today,
     times,
     onOpen,
+    testPress,
 }: Place & {
     row: TaskRow;
     /** The project's own name of its status, for a screen reader. */
@@ -40,9 +46,14 @@ export const TaskLine = memo(function TaskLine({
     today: number;
     times: Times;
     onOpen: (id: string) => void;
+    testPress?: string;
 }) {
     const t = useMessages();
     const scale = useIconScale();
+    const router = useRouter();
+    const act = useTaskAct();
+    const peek = () =>
+        openPeek(router, { peek: { kind: "task", id: row.id }, open: () => onOpen(row.id) });
     const { said } = t.tasks;
     const due = dueText(row, today, times, t);
     const below = under ? format(said.under, { count: under }) : "";
@@ -56,7 +67,8 @@ export const TaskLine = memo(function TaskLine({
         detail,
         below,
     ];
-    const finished = row.status === "Closed" || row.status === "Rejected";
+    const finished = isFinished(row);
+    const { leading, trailing } = taskSwipe(t, row, (what) => act(row, what));
     return (
         <CardRow
             first={first}
@@ -64,6 +76,22 @@ export const TaskLine = memo(function TaskLine({
             indent={ICON * scale + GAP}
             label={label.filter(Boolean).join(". ")}
             onPress={() => onOpen(row.id)}
+            around={(line) => (
+                <Swipe leading={leading} trailing={trailing} testPress={testPress}>
+                    <Peekable
+                        peek={{ kind: "task", id: row.id }}
+                        path={`/task/${row.id}`}
+                        actions={[...leading, ...trailing]}
+                    >
+                        {line}
+                    </Peekable>
+                </Swipe>
+            )}
+            spoken={spokenActions(
+                { key: "peek", title: t.peek.action, run: peek },
+                ...leading,
+                ...trailing
+            )}
             style={{ flexDirection: "row", gap: GAP, paddingVertical: 11 }}
         >
             <View style={{ width: ICON * scale, alignItems: "center" }}>

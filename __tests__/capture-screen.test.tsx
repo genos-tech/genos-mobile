@@ -18,6 +18,7 @@ const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
 let mockPath = "/";
 let mockOffline = false;
 jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
     Stack: {
         Screen: ({ options }: { options: { headerTitle: () => React.ReactNode } }) =>

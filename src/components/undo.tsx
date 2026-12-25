@@ -1,0 +1,123 @@
+/**
+ * What was just done to a row that may have left its list, and the way back, for a few seconds. It
+ * is in the line above the tab bar, where quick capture says the same of what it saved.
+ */
+import { useEffect, useSyncExternalStore } from "react";
+import { Pressable, View } from "react-native";
+import Animated, { FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ThemedText } from "@/components/themed-text";
+import { useMessages } from "@/i18n";
+import { haptics } from "@/platform/haptics";
+import { announce, noticeMs } from "@/platform/screen-reader";
+import { hasTabBarAccessory } from "@/platform/system";
+import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+
+interface Done {
+    text: string;
+    undo: () => void;
+}
+
+const COMES = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
+const GOES = FadeOut.duration(150).reduceMotion(ReduceMotion.System);
+
+let now: Done | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
+const set = (next: Done | null) => {
+    clearTimeout(timer);
+    now = next;
+    if (next) timer = setTimeout(() => set(null), noticeMs());
+    listeners.forEach((listener) => listener());
+};
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+};
+
+export function offerUndo(text: string, undo: () => void): void {
+    set({ text, undo });
+    announce(text);
+}
+
+export function useUndo(): { text: string; undo: () => void } | null {
+    const done = useSyncExternalStore(subscribe, () => now);
+    return (
+        done && {
+            text: done.text,
+            undo: () => {
+                set(null);
+                done.undo();
+            },
+        }
+    );
+}
+
+/** On a system without a line above the tab bar: at the bottom of the list. */
+export function UndoBar() {
+    const t = useMessages();
+    const insets = useSafeAreaInsets();
+    const done = useUndo();
+    // Not in another screen, or later in this one.
+    useEffect(() => () => set(null), []);
+    if (hasTabBarAccessory) return null;
+    if (!done) return null;
+    return (
+        <View
+            pointerEvents="box-none"
+            style={{
+                position: "absolute",
+                start: spacing.md,
+                end: spacing.md,
+                bottom: insets.bottom + spacing.sm,
+                alignItems: "center",
+            }}
+        >
+            <Animated.View
+                entering={COMES}
+                exiting={GOES}
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    minHeight: MIN_TOUCH,
+                    paddingStart: spacing.md,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.text,
+                }}
+            >
+                <ThemedText
+                    variant="secondary"
+                    style={{
+                        flexShrink: 1,
+                        color: colors.background,
+                        paddingVertical: spacing.sm,
+                    }}
+                >
+                    {done.text}
+                </ThemedText>
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                        haptics.selection();
+                        done.undo();
+                    }}
+                    style={({ pressed }) => ({
+                        minWidth: MIN_TOUCH,
+                        minHeight: MIN_TOUCH,
+                        justifyContent: "center",
+                        paddingHorizontal: spacing.md,
+                        opacity: pressed ? 0.6 : 1,
+                    })}
+                >
+                    <ThemedText
+                        variant="secondary"
+                        style={{ fontWeight: "700", color: colors.background }}
+                    >
+                        {t.capture.undo}
+                    </ThemedText>
+                </Pressable>
+            </Animated.View>
+        </View>
+    );
+}

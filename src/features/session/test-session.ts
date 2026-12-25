@@ -26,7 +26,8 @@ export const testGrant = (): Grant => ({
     ...tokens(),
     account: {
         userId: "test-user",
-        teamId: "test-team-1",
+        // One of `testTeams`, which only the simulator check has.
+        teamId: process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" ? "test-team-1" : "test-team",
         name: "Mika Lund",
         email: "mika@example.com",
     },

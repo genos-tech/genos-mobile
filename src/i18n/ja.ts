@@ -405,6 +405,20 @@ export const ja: Messages = {
         reopen: "再開：{name}",
         notHere: "このメッセージはオンラインになると表示されます",
     },
+    swipe: {
+        read: "既読",
+        mute: "ミュート",
+        unmute: "ミュート解除",
+        pin: "ピン留め",
+        unpin: "ピン解除",
+        done: "完了",
+        remind: "リマインド",
+        reopen: "再開",
+        close: "完了",
+        due: "期限",
+        closed: "{task} を完了しました",
+        reopened: "{task} を再開しました",
+    },
     pick: {
         take: "選択",
     },
@@ -689,6 +703,11 @@ export const ja: Messages = {
     placeholder: {
         title: "準備中",
         body: "この画面は今後追加されます。",
+    },
+    peek: {
+        action: "プレビュー",
+        open: "開く",
+        note: "ノート",
     },
     detail: {
         chat: "チャット",

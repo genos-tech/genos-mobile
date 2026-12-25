@@ -2,10 +2,14 @@ import { SymbolView } from "expo-symbols";
 import { memo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { Peekable } from "@/features/peek/peekable";
+import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { haptics } from "@/platform/haptics";
+import { colors, icons, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import type { Activity } from "@shared/inbox";
 import { activityRow, type ChatNames, spoken, type Target } from "@shared/inbox-row";
 
@@ -30,6 +34,9 @@ export const ActivityCard = memo(function ActivityCard({
     now,
     onOpen,
     onDone,
+    onPeek,
+    onRemind,
+    testPress,
 }: {
     activity: Activity;
     first: boolean;
@@ -41,6 +48,9 @@ export const ActivityCard = memo(function ActivityCard({
     now: number;
     onOpen: (key: string, target: Target | null) => void;
     onDone: (key: string) => void;
+    onPeek: (key: string, peek: Peek, target: Target) => void;
+    onRemind: (messageId: string) => void;
+    testPress?: string;
 }) {
     const t = useMessages();
     const large = useLargeText();
@@ -48,14 +58,37 @@ export const ActivityCard = memo(function ActivityCard({
     const { entry, read } = activity;
     const row = activityRow(entry, t.inbox.words, t.chats.row, names, userId);
     const time = entry.at ? times.short(entry.at, now) : "";
+    const looked = peekOf(row.target, [spoken(row.sentence), row.text ?? ""]);
+    // Of a message in a chat only: the phone has no reminder of a task or a note yet.
+    const messageId =
+        entry.kind === "feed" && entry.surface === null && entry.chatId ? entry.message?.id : null;
+    const leading: RowAction[] = read
+        ? []
+        : [
+              {
+                  key: "done",
+                  title: t.swipe.done,
+                  icon: icons.done,
+                  color: "ok",
+                  run: () => onDone(entry.key),
+              },
+          ];
+    const trailing: RowAction[] = messageId
+        ? [
+              {
+                  key: "remind",
+                  title: t.swipe.remind,
+                  icon: "bell",
+                  color: "warn",
+                  run: () => onRemind(messageId),
+              },
+          ]
+        : [];
     const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.text, time];
     return (
         <View
             style={{
-                flexDirection: "row",
                 marginHorizontal: spacing.md,
-                paddingStart: START,
-                backgroundColor: pressed ? colors.fill : colors.surface,
                 borderCurve: "continuous",
                 overflow: "hidden",
                 ...(first && {
@@ -68,104 +101,134 @@ export const ActivityCard = memo(function ActivityCard({
                 }),
             }}
         >
-            <View
-                style={{
-                    flex: 1,
-                    flexDirection: large ? "column" : "row",
-                    borderBottomWidth: 0,
-                }}
-            >
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={label.filter(Boolean).join(". ")}
-                    disabled={!row.target && read}
-                    onPressIn={() => setPressed(true)}
-                    onPressOut={() => setPressed(false)}
-                    onPress={() => onOpen(entry.key, row.target)}
-                    style={{
-                        flex: large ? undefined : 1,
-                        flexDirection: large ? "column" : "row",
-                        gap: large ? spacing.sm : GAP,
-                        paddingTop: GAP,
-                    }}
-                >
-                    <Picture of={row.picture} />
-                    <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
-                        <SentenceText
-                            variant="secondary"
-                            sentence={row.sentence}
-                            nameWeight={read ? "600" : "700"}
-                            style={{ fontWeight: "500", color: colors.text }}
-                        />
-                        {row.text ? (
-                            <ThemedText variant="secondary" numberOfLines={large ? undefined : 2}>
-                                {row.text}
-                            </ThemedText>
-                        ) : null}
-                    </View>
-                </Pressable>
+            <Swipe leading={leading} trailing={trailing} testPress={testPress}>
                 <View
                     style={{
-                        flexDirection: large ? "row" : "column",
-                        alignItems: large ? "center" : "flex-end",
-                        justifyContent: large ? "space-between" : undefined,
-                        minWidth: END_COLUMN,
-                        paddingTop: large ? 0 : GAP,
-                        paddingStart: large ? 0 : spacing.sm,
-                        paddingEnd: large ? spacing.md : END,
+                        paddingStart: START,
+                        backgroundColor: pressed ? colors.fill : colors.surface,
                     }}
                 >
-                    <ThemedText
-                        variant="footnote"
-                        // Said with the row.
-                        accessible={false}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no"
-                        style={{
-                            color: read ? colors.textTertiary : colors.accentText,
-                            fontWeight: read ? "400" : "500",
-                            fontVariant: ["tabular-nums"],
-                            // The check below has room around it, so that it ends here too.
-                            marginEnd: large ? 0 : (MIN_TOUCH - CHECK) / 2,
-                        }}
-                    >
-                        {time}
-                    </ThemedText>
-                    {read ? null : (
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
-                            onPress={() => onDone(entry.key)}
-                            hitSlop={{ bottom: spacing.sm }}
-                            style={(state) => ({
-                                width: MIN_TOUCH,
-                                height: large ? MIN_TOUCH : 36,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                opacity: state.pressed ? 0.5 : 1,
-                            })}
+                    <View style={{ flexDirection: large ? "column" : "row" }}>
+                        <Peekable
+                            peek={looked?.peek ?? null}
+                            path={looked ? peekedPath(looked.path, entry.key) : ""}
+                            fill={!large}
+                            actions={[...leading, ...trailing]}
                         >
-                            <SymbolView
-                                name="checkmark.circle"
-                                tintColor={colors.textTertiary}
-                                size={CHECK}
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={label.filter(Boolean).join(". ")}
+                                {...spokenActions(
+                                    ...(looked
+                                        ? [
+                                              {
+                                                  key: "peek",
+                                                  title: t.peek.action,
+                                                  run: () =>
+                                                      onPeek(entry.key, looked.peek, row.target!),
+                                              },
+                                          ]
+                                        : []),
+                                    ...leading,
+                                    ...trailing
+                                )}
+                                disabled={!row.target && read}
+                                onPressIn={() => setPressed(true)}
+                                onPressOut={() => setPressed(false)}
+                                onPress={() => onOpen(entry.key, row.target)}
+                                style={{
+                                    flex: large ? undefined : 1,
+                                    flexDirection: large ? "column" : "row",
+                                    gap: large ? spacing.sm : GAP,
+                                    paddingTop: GAP,
+                                }}
+                            >
+                                <Picture of={row.picture} />
+                                <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
+                                    <SentenceText
+                                        variant="secondary"
+                                        sentence={row.sentence}
+                                        nameWeight={read ? "600" : "700"}
+                                        style={{ fontWeight: "500", color: colors.text }}
+                                    />
+                                    {row.text ? (
+                                        <ThemedText
+                                            variant="secondary"
+                                            numberOfLines={large ? undefined : 2}
+                                        >
+                                            {row.text}
+                                        </ThemedText>
+                                    ) : null}
+                                </View>
+                            </Pressable>
+                        </Peekable>
+                        <View
+                            style={{
+                                flexDirection: large ? "row" : "column",
+                                alignItems: large ? "center" : "flex-end",
+                                justifyContent: large ? "space-between" : undefined,
+                                minWidth: END_COLUMN,
+                                paddingTop: large ? 0 : GAP,
+                                paddingStart: large ? 0 : spacing.sm,
+                                paddingEnd: large ? spacing.md : END,
+                            }}
+                        >
+                            <ThemedText
+                                variant="footnote"
+                                // Said with the row.
+                                accessible={false}
+                                accessibilityElementsHidden
+                                importantForAccessibility="no"
+                                style={{
+                                    color: read ? colors.textTertiary : colors.accentText,
+                                    fontWeight: read ? "400" : "500",
+                                    fontVariant: ["tabular-nums"],
+                                    // The check below has room around it, so that it ends here too.
+                                    marginEnd: large ? 0 : (MIN_TOUCH - CHECK) / 2,
+                                }}
+                            >
+                                {time}
+                            </ThemedText>
+                            {read ? null : (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
+                                    onPress={() => {
+                                        haptics.selection();
+                                        onDone(entry.key);
+                                    }}
+                                    hitSlop={{ bottom: spacing.sm }}
+                                    style={(state) => ({
+                                        width: MIN_TOUCH,
+                                        height: large ? MIN_TOUCH : 36,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        opacity: state.pressed ? 0.5 : 1,
+                                    })}
+                                >
+                                    <SymbolView
+                                        name={icons.done}
+                                        tintColor={colors.textTertiary}
+                                        size={CHECK}
+                                    />
+                                </Pressable>
+                            )}
+                        </View>
+                        {last ? null : (
+                            <View
+                                style={{
+                                    position: "absolute",
+                                    bottom: 0,
+                                    end: 0,
+                                    start: large ? 0 : 40 + GAP,
+                                    height: StyleSheet.hairlineWidth,
+                                    backgroundColor: colors.separator,
+                                }}
                             />
-                        </Pressable>
-                    )}
+                        )}
+                    </View>
                 </View>
-                {last ? null : (
-                    <View
-                        style={{
-                            position: "absolute",
-                            bottom: 0,
-                            end: 0,
-                            start: large ? 0 : 40 + GAP,
-                            height: StyleSheet.hairlineWidth,
-                            backgroundColor: colors.separator,
-                        }}
-                    />
-                )}
-            </View>
+            </Swipe>
         </View>
     );
 });

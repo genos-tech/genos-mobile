@@ -5,13 +5,16 @@ import { FlatList, RefreshControl, View } from "react-native";
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { closeSwiped } from "@/components/swipe";
 import { FlaggedLink } from "@/features/flags/flagged-link";
+import { openPeek } from "@/features/peek/peek";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
 import { useSearch } from "@/features/search/use-search";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
+import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { type ChatFilter, FILTERS, partnerId } from "@shared/chat-row";
@@ -21,6 +24,7 @@ import { format } from "@shared/format";
 import { ChatListRow } from "./chat-row";
 import { FilterChips } from "./filter-chips";
 import { ListSkeleton } from "./list-skeleton";
+import { useChatAct } from "./use-chat-swipe";
 import { useChats, useOnline } from "./use-chats";
 
 const NO_CHATS: Chat[] = [];
@@ -38,6 +42,13 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const [pulled, setPulled] = useState(false);
 
     const open = useCallback((id: string) => router.push(`/chat/${id}`), [router]);
+    const peek = useCallback(
+        (id: string) => openPeek(router, { peek: { kind: "chat", id }, open: () => open(id) }),
+        [router, open]
+    );
+    const act = useChatAct();
+    /** The one whose actions the simulator job takes a picture of. */
+    const swiped = TEST_PRESSES ? list?.chats[1]?.id : undefined;
     const drafts = list?.drafts;
     const pinned = list?.pinned;
     const muted = list?.muted;
@@ -56,10 +67,13 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     muted={muted?.has(item.id)}
                     online={partner !== null && online.has(partner)}
                     onOpen={open}
+                    onPeek={peek}
+                    onAct={act}
+                    testPress={item.id === swiped ? "chat-swipe" : undefined}
                 />
             );
         },
-        [drafts, pinned, muted, online, userId, times, now, open]
+        [drafts, pinned, muted, online, userId, times, now, open, peek, act, swiped]
     );
 
     const renderItem = useCallback(({ item }: { item: Chat }) => renderChat(item), [renderChat]);
@@ -71,6 +85,8 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
         if (ready) onReady?.();
     }, [ready, onReady]);
     const chats = list?.chats ?? NO_CHATS;
+    const unreadChat = chats.find(({ unreadCount }) => unreadCount > 0) ?? chats[0];
+    useTestPress("chat-peek", unreadChat ? () => peek(unreadChat.id) : null);
     const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
     const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
 
@@ -90,6 +106,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                 data={shown}
                 keyExtractor={keyOf}
                 renderItem={renderItem}
+                onScrollBeginDrag={closeSwiped}
                 contentInsetAdjustmentBehavior="automatic"
                 style={{ backgroundColor: colors.background }}
                 refreshControl={

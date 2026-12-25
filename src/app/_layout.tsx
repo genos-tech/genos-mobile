@@ -2,6 +2,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PortalProvider } from "react-native-teleport";
 
@@ -110,6 +111,8 @@ function Root() {
                             name="day"
                             options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
                         />
+                        {/* What a row leads to, for who cannot hold it. */}
+                        <Stack.Screen name="peek" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
@@ -143,8 +146,11 @@ function Root() {
 /** Around everything: the screens hold the places that the kept web view is moved to. */
 export default function RootLayout() {
     return (
-        <PortalProvider>
-            <Root />
-        </PortalProvider>
+        // Rows can be swiped only inside this.
+        <GestureHandlerRootView style={{ flex: 1 }}>
+            <PortalProvider>
+                <Root />
+            </PortalProvider>
+        </GestureHandlerRootView>
     );
 }

@@ -10,6 +10,7 @@ import { useEffect, useRef } from "react";
 import { Image, Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
+import { useUndo } from "@/components/undo";
 import { UndoButton } from "@/features/capture/undo-button";
 import { useCapture, useCaptureActions, useNoticeText } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
@@ -27,7 +28,9 @@ export function GenosLine() {
     const capture = useCaptureActions();
     const state = useCapture();
     const noticeText = useNoticeText();
-    const notice = state?.notice;
+    const row = useUndo();
+    // The newest one: a row that is acted on takes the place of what was saved before.
+    const notice = row ? null : state?.notice;
     const toCheck = state?.items.filter((item) => item.stopped).length ?? 0;
     const path = usePathname();
     const shownPath = useRef(path);
@@ -60,16 +63,18 @@ export function GenosLine() {
             >
                 <SymbolView
                     name={
-                        notice
-                            ? notice.kind === "saved"
-                                ? "checkmark.circle.fill"
-                                : "clock"
-                            : toCheck
-                              ? "exclamationmark.circle.fill"
-                              : "pencil.line"
+                        row
+                            ? "checkmark.circle.fill"
+                            : notice
+                              ? notice.kind === "saved"
+                                  ? "checkmark.circle.fill"
+                                  : "clock"
+                              : toCheck
+                                ? "exclamationmark.circle.fill"
+                                : "pencil.line"
                     }
                     tintColor={
-                        notice?.kind === "saved"
+                        row || notice?.kind === "saved"
                             ? colors.ok
                             : !notice && toCheck
                               ? colors.danger
@@ -84,17 +89,21 @@ export function GenosLine() {
                     maxFontSizeMultiplier={1.3}
                     style={{
                         flexShrink: 1,
-                        color: notice || toCheck ? colors.text : colors.textTertiary,
+                        color: row || notice || toCheck ? colors.text : colors.textTertiary,
                     }}
                 >
-                    {notice
-                        ? noticeText(notice)
-                        : toCheck
-                          ? format(t.capture.check, { count: toCheck })
-                          : t.capture.line}
+                    {row
+                        ? row.text
+                        : notice
+                          ? noticeText(notice)
+                          : toCheck
+                            ? format(t.capture.check, { count: toCheck })
+                            : t.capture.line}
                 </ThemedText>
             </Pressable>
-            {notice?.canUndo ? (
+            {row ? (
+                <UndoButton title={t.capture.undo} onPress={row.undo} />
+            ) : notice?.canUndo ? (
                 <UndoButton title={t.capture.undo} onPress={() => void undo()} />
             ) : null}
             <Pressable
