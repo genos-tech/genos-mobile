@@ -54,8 +54,9 @@ export function createPictures(options: {
                 userId?: unknown;
                 avatarImgPath?: unknown;
             } | null)[]) {
-                if (typeof row?.userId === "string" && typeof row.avatarImgPath === "string") {
-                    if (row.avatarImgPath) found.set(row.userId, row.avatarImgPath);
+                // "" for one without a picture: an old message may still name the one they had.
+                if (typeof row?.userId === "string") {
+                    found.set(row.userId, String(row.avatarImgPath || ""));
                 }
             }
             if (answer.has_more !== true || typeof answer.next_cursor !== "string") break;
@@ -65,7 +66,7 @@ export function createPictures(options: {
     }
 
     return {
-        /** Null when the person has none, or it is not known: then their letter stands there. */
+        /** "" when the person has none, null when the list does not have them. */
         of: (userId: string): string | null => people.get(userId) ?? null,
 
         subscribe(listener: () => void) {

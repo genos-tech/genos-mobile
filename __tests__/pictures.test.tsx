@@ -52,7 +52,8 @@ test("whose picture is where comes in pages, and is kept for the next start", as
 
     expect(get.mock.calls).toHaveLength(2);
     expect(pictures.of("a")).toBe("user_profiles/a/1.png");
-    expect(pictures.of("b")).toBeNull();
+    expect(pictures.of("b")).toBe("");
+    expect(pictures.of("nobody")).toBeNull();
 
     const next = createPictures({ store, api: null, teamId: "t1" });
     await next.open();
@@ -161,6 +162,15 @@ test("the team's list wins over the address that an old message has", async () =
     await render(<Avatar name="Ben" size={40} userId="ben" path="user_profiles/ben/old.png" />);
     await settle();
     expect(asked.map((one) => one.url)).toEqual([`${BASE}/media/user_profiles/ben/new.png`]);
+});
+
+test("a picture that was taken away is not brought back by an old message", async () => {
+    const asked = files();
+    await listOf(["ben", ""]);
+    await render(<Avatar name="Ben" size={40} userId="ben" path="user_profiles/ben/old.png" />);
+    await settle();
+    expect(asked).toEqual([]);
+    expect(picture()).toBeNull();
 });
 
 test("an address elsewhere is not fetched, and a picture that is gone leaves the letter", async () => {
