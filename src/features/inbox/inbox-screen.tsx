@@ -1,7 +1,8 @@
 /** What waits for the person, and what happened: from the device's copy at once, also offline. */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, RefreshControl, View } from "react-native";
+import { Alert, FlatList, RefreshControl, type ScrollViewProps, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
@@ -14,7 +15,7 @@ import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
-import { colors, spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { Activity, Request } from "@shared/inbox";
 import type { Target } from "@shared/inbox-row";
@@ -30,6 +31,15 @@ type Row =
     | { key: string; activity: Activity; first: boolean; last: boolean };
 
 const keyOf = (row: Row) => row.key;
+
+/** Below a focused field, for the button that sends what is in it. */
+const BELOW_FIELD = MIN_TOUCH + spacing.lg;
+
+// Not `automaticallyAdjustKeyboardInsets`: with each change of the keyboard it scrolls to where
+// the list would begin without the bar over it.
+const scrollWithKeyboard = (props: ScrollViewProps) => (
+    <KeyboardAwareScrollView {...props} bottomOffset={BELOW_FIELD} />
+);
 
 export function InboxScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
@@ -153,8 +163,8 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                     />
                 )
             }
+            renderScrollComponent={scrollWithKeyboard}
             contentInsetAdjustmentBehavior="automatic"
-            automaticallyAdjustKeyboardInsets
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             style={{ backgroundColor: colors.grouped }}

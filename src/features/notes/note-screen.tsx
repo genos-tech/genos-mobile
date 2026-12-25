@@ -16,15 +16,12 @@ export function NoteScreen() {
         (reader: Reader) => notePage(known ?? "personal", id, reader),
         [known, id]
     );
+    // The note says its own title, in the page.
+    if (known) return <GenosPage page={page} title="" />;
     return (
         <>
-            {/* The note says its own title. */}
             <Stack.Screen options={{ title: "" }} />
-            {known ? (
-                <GenosPage page={page} />
-            ) : (
-                <MessageView title={t.notFound.title} body={t.notFound.body} />
-            )}
+            <MessageView title={t.notFound.title} body={t.notFound.body} />
         </>
     );
 }

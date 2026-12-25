@@ -1,6 +1,8 @@
 /**
  * The pages of the web app that are shown inside this app, by path. Every one starts with `/app`:
  * only there does the web app take its token from the app and leave out its own navigation.
+ * `bar=1` says that this app draws the page's title and actions in its own bar, so that the page
+ * draws no header (`Bar` in `web-part.ts`).
  */
 import type { NoteKind } from "./links";
 
@@ -12,7 +14,7 @@ export interface Reader {
 
 const withReader = (path: string, { teamId, language }: Reader, more = "") =>
     `/app/workspace/${path}?team=${encodeURIComponent(teamId)}` +
-    `&lang=${encodeURIComponent(language)}${more}`;
+    `&lang=${encodeURIComponent(language)}&bar=1${more}`;
 
 /** A note finds its task or chat by itself, so their places in the path stay 0. */
 const NOTE_PATH: Record<NoteKind, string> = {

@@ -86,6 +86,8 @@ export async function fillWithTestInbox(
     if (Settings.get("genosTestInbox") === "empty") return;
     const t = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
     const now = Date.now();
+    // A question that is answered in own words, for the picture with the keyboard open.
+    const words = Settings.get("genosTestInbox") === "words";
     const entries: Entry[] = [
         {
             kind: "question",
@@ -96,8 +98,8 @@ export async function fillWithTestInbox(
             displayId: "KSK-198",
             title: t.task,
             text: t.question,
-            options: ["80 mm", "58 mm"],
-            recommendation: "80 mm",
+            options: words ? [] : ["80 mm", "58 mm"],
+            recommendation: words ? "" : "80 mm",
             due: dateOf(now + 3 * DAY),
             askedBy: { userId, name: "Mika Lund" },
             app: "Claude",

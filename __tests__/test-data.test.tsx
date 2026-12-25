@@ -5,6 +5,7 @@ import { Settings } from "react-native";
 import {
     fillWithTestChats,
     fillWithTestFlags,
+    fillWithTestInbox,
     fillWithTestNotes,
     fillWithTestTasks,
     goTestOffline,
@@ -161,3 +162,32 @@ test("the notes of every picture are on the device", async () => {
     await none.refresh();
     expect(none.get().value).toEqual({ notes: [], folders: [], recent: [] });
 });
+
+test.each([
+    [undefined, 2],
+    ["words", 0],
+])(
+    "the first question of the inbox, with the setting %s, has %s choices",
+    async (value, count) => {
+        asked("genosTestInbox", value);
+        const db = nodeDatabase();
+        await migrate(db);
+        closing.push(() => db.close());
+        const store = createStore(db);
+        await fillWithTestInbox(store, "me");
+        const inbox = createInbox({
+            store,
+            server: null,
+            userId: "me",
+            teamId: "t",
+            onError: () => {},
+        });
+        await inbox.open();
+        closing.push(inbox.stop);
+        const state = inbox.get();
+        expect(state.status === "ready" && state.requests[0]!.entry).toMatchObject({
+            kind: "question",
+            options: { length: count },
+        });
+    }
+);
