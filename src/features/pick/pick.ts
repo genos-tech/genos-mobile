@@ -20,6 +20,8 @@ export interface PickRequest {
     options: PickOption[];
     /** The words in the search field, for a list that can be long. */
     search?: string;
+    /** Said in place of the list when there is nothing to choose from. */
+    none?: string;
     onPick: (key: string) => void;
 }
 

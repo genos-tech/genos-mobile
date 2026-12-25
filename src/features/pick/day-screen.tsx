@@ -26,9 +26,13 @@ export function DayScreen() {
     const [turned, setTurned] = useState<string | null>(null);
     const today = dateOf(now);
     const shown = useRef(request?.day ?? today);
+    /** One tap counts, also while the sheet is still on its way down. */
+    const picked = useRef(false);
     if (!request) return null;
 
     const pick = (day: string | null) => {
+        if (picked.current) return;
+        picked.current = true;
         router.back();
         if (day !== request.day) request.onPick(day);
     };
@@ -81,7 +85,11 @@ export function DayScreen() {
                         accentColor={colors.accentText as string}
                         onValueChange={(_event, date) => {
                             const next = dateOf(date.getTime());
-                            const wheel = onlyTurned(shown.current, next);
+                            const wheel = onlyTurned(
+                                shown.current,
+                                next,
+                                request.ahead ? today : undefined
+                            );
                             shown.current = next;
                             if (wheel) setTurned(next);
                             else pick(next);
