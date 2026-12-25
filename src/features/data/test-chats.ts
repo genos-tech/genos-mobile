@@ -171,6 +171,10 @@ const PICTURE = {
     type: "image",
     props: { name: "kiosk-versions.png", url: "/media/test-chat-kiosks.png#size=708x444" },
 };
+const GENOS_EMOJI = {
+    type: "customEmoji",
+    props: { name: "genos", url: "/media/test-emoji-genos.png" },
+};
 const hours = (name: string) => ({
     type: "file",
     props: { name, url: "/media/test-chat-hours.pdf" },
@@ -243,7 +247,12 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                 hours("opening-hours.pdf"),
             ],
         },
-        { by: "me", ago: 17, blocks: [line(words("Looking at it now, on the train."))] },
+        {
+            by: "me",
+            ago: 17,
+            blocks: [line(words("Looking at it now, on the train. "), GENOS_EMOJI)],
+            reactions: { "👍": ["Clara Lind"], ":party:": ["Ben Okafor", "Clara Lind"] },
+        },
     ],
     ja: [
         {
@@ -316,7 +325,12 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                 hours("開館時間.pdf"),
             ],
         },
-        { by: "me", ago: 17, blocks: [line(words("いま電車の中で見ています。"))] },
+        {
+            by: "me",
+            ago: 17,
+            blocks: [line(words("いま電車の中で見ています。"), GENOS_EMOJI)],
+            reactions: { "👍": ["Clara Lind"], ":party:": ["高橋 健一", "Clara Lind"] },
+        },
     ],
 };
 
@@ -483,6 +497,17 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
             project: { id: 1, name: japanese ? "キオスク公開準備" : "Kiosk launch" },
         }),
     });
+}
+
+/** Emoji of the invented team, and some used of late. */
+export async function fillWithTestEmoji(store: Pick<ChatStore, "setMark">): Promise<void> {
+    const team = ["party", "genos"].map((name) => ({
+        name,
+        url: `/media/test-emoji-${name}.png`,
+        builtIn: false,
+    }));
+    await store.setMark("emoji.team", JSON.stringify(team));
+    await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
 
 export async function fillWithTestChats(

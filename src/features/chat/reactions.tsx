@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiGlyph } from "@/features/emoji/glyph";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -24,7 +25,8 @@ export function Reactions({
 }: {
     groups: ReactionGroup[];
     onPress: (emoji: string) => void;
-    onLongPress: () => void;
+    /** Shows who gave it. */
+    onLongPress: (emoji: string) => void;
 }) {
     /** Those that were there when the message came on the screen do not move. */
     const [before] = useState(() => new Set(groups.map(({ emoji }) => emoji)));
@@ -36,7 +38,7 @@ export function Reactions({
                     <Chip
                         {...group}
                         onPress={() => onPress(group.emoji)}
-                        onLongPress={onLongPress}
+                        onLongPress={() => onLongPress(group.emoji)}
                     />
                 </Comes>
             ))}
@@ -71,9 +73,7 @@ function Chip({
                 backgroundColor: mine ? colors.accentSubtle : colors.fill,
             }}
         >
-            <ThemedText variant="footnote" style={{ color: colors.text }}>
-                {emoji}
-            </ThemedText>
+            <EmojiGlyph value={emoji} size={13} />
             <Comes key={count} how="tick" on={counted}>
                 <ThemedText
                     variant="footnote"

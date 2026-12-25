@@ -83,7 +83,7 @@ test("a message with names comes back to the field as it was typed", () => {
     expect(JSON.stringify(body)).toContain(
         '{"type":"mention","props":{"userId":"1","userName":"Ben Okafor"}}'
     );
-    expect(editable(body, refs)).toEqual({ text: typed, people: [ben, nadia] });
+    expect(editable(body, refs)).toEqual({ text: typed, people: [ben, nadia], emoji: [] });
     expect(compose(typed, editable(body, refs)!.people)!.body).toEqual(body);
 });
 
