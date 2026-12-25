@@ -193,12 +193,14 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
+                testTaskPeople,
             } = await import("./test-chats");
             await fillWithTestChats(store, userId);
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);

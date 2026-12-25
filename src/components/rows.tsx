@@ -23,8 +23,9 @@ export function CardRow({
     last,
     indent = 0,
     label,
-    expanded,
     busy,
+    selected,
+    onSheet,
     onPress,
     style,
     children,
@@ -33,9 +34,11 @@ export function CardRow({
     indent?: number;
     /** What a screen reader says for the whole row. */
     label?: string;
-    /** Only for a row that opens something below itself. */
-    expanded?: boolean;
     busy?: boolean;
+    /** Only for a row that is one of a choice. */
+    selected?: boolean;
+    /** A sheet stands out from the screen under it, so its cards need another ground. */
+    onSheet?: boolean;
     onPress?: () => void;
     style?: ViewStyle;
     children: ReactNode;
@@ -47,7 +50,13 @@ export function CardRow({
         <View
             style={{
                 marginHorizontal: spacing.md,
-                backgroundColor: pressed ? colors.fill : colors.surface,
+                backgroundColor: onSheet
+                    ? pressed
+                        ? colors.fill2
+                        : colors.sheetFill
+                    : pressed
+                      ? colors.fill
+                      : colors.surface,
                 borderCurve: "continuous",
                 borderTopStartRadius: top,
                 borderTopEndRadius: top,
@@ -59,7 +68,7 @@ export function CardRow({
                 accessible
                 accessibilityRole={onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                accessibilityState={{ expanded, busy }}
+                accessibilityState={{ busy, selected }}
                 disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}

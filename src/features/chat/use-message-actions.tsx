@@ -11,6 +11,7 @@ import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
+import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
@@ -203,7 +204,7 @@ export function useMessageActions(
                 : [
                       {
                           title: t.chat.createTask,
-                          icon: "list.bullet.rectangle" as const,
+                          icon: icons.task,
                           run: () => capture("task", message),
                       },
                   ]),

@@ -5,7 +5,7 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
     AccessibilityInfo,
     ActivityIndicator,
@@ -33,13 +33,20 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { taskAddress } from "@shared/links";
-import { statusName } from "@shared/task-list";
+import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
-import { DueCalendar } from "./due-calendar";
 import { openProject } from "./project-line";
-import { dueText, PriorityBars, priorityName, StatusPill } from "./status";
+import {
+    dueText,
+    EffortDot,
+    effortName,
+    PriorityBars,
+    priorityName,
+    StatusPill,
+    tintOf,
+} from "./status";
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
@@ -198,6 +205,7 @@ export function TaskScreen({
                                 <TaskLine
                                     row={item.child}
                                     status={statusName(item.child, value?.statuses)}
+                                    tint={tintOf(statusRow(item.child, value?.statuses))}
                                     detail={item.child.assignee?.name}
                                     first={item.first}
                                     last={item.last}
@@ -290,6 +298,9 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const { projectId } = task;
     const edit = useEdits({ task, statuses });
     useTestPress("task-status", edit.status);
+    useTestPress("task-priority", edit.priority);
+    useTestPress("task-effort", edit.effort);
+    useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
@@ -330,15 +341,6 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             color: due?.color,
             mark: due ? <Mark icon="calendar" color={due.color} /> : null,
             choose: edit.due,
-            below: edit.calendar ? (
-                <DueCalendar
-                    due={task.due}
-                    today={today}
-                    onSave={edit.saveDue}
-                    onClose={edit.due}
-                />
-            ) : undefined,
-            expanded: edit.calendar,
         },
         {
             name: t.tasks.priority,
@@ -348,6 +350,13 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 <PriorityBars priority={task.priority} scale={1.25 * scale} />
             ) : null,
             choose: edit.priority,
+        },
+        {
+            name: t.tasks.effort,
+            value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
+            quiet: !task.effort,
+            mark: task.effort ? <EffortDot effort={task.effort} size={11 * scale} /> : null,
+            choose: edit.effort,
         },
         ...refs(t.tasks.milestone, "flag", [task.milestone]),
         ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
@@ -374,6 +383,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     <StatusPill
                         status={task.status}
                         name={statusName(task, statuses)}
+                        tint={tintOf(statusRow(task, statuses))}
                         size={22 * scale}
                         said={`${t.tasks.status}, ${statusName(task, statuses)}`}
                         onPress={edit.status}
@@ -381,10 +391,11 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 </View>
             </View>
             {fields.map((field, index) => (
-                <Fragment key={`${field.name}:${index}`}>
-                    <FieldRow field={field} {...placeOf(index, fields.length)} />
-                    {field.below}
-                </Fragment>
+                <FieldRow
+                    key={`${field.name}:${index}`}
+                    field={field}
+                    {...placeOf(index, fields.length)}
+                />
             ))}
             <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>
                 <View style={{ flex: 1 }}>
@@ -500,16 +511,13 @@ interface Field {
     choose?: () => void;
     /** What is asked for before that is on its way. */
     busy?: boolean;
-    expanded?: boolean;
-    /** Between this row and the next. */
-    below?: ReactNode;
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, busy, expanded } = field;
+    const { name, value, quiet, color, mark, open, choose, busy } = field;
     return (
         <CardRow
             first={first}
@@ -517,7 +525,6 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
             label={`${name}, ${value}`}
             onPress={open ?? choose}
             busy={busy}
-            expanded={expanded}
             style={{
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",

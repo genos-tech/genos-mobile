@@ -9,7 +9,6 @@ export const en = {
     capture: {
         open: "Quick capture",
         title: "Quick capture",
-        close: "Close",
         placeholder: "What do you want to remember?",
         line: "Write something down…",
         kinds: {
@@ -395,11 +394,14 @@ export const en = {
         reopen: "Reopen: {name}",
         notHere: "This message shows when you’re online",
     },
+    pick: {
+        /** Before the day that is taken. */
+        take: "Choose",
+    },
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",
         current: "Reminder: {time}. Pick another time to change it.",
-        close: "Close",
         minutes: "In 20 minutes",
         hour: "In 1 hour",
         hours: "In 3 hours",
@@ -494,6 +496,14 @@ export const en = {
             medium: "Medium",
             low: "Low",
             minimal: "Minimal",
+        },
+        effort: "Effort",
+        efforts: {
+            minimal: "Minimal",
+            low: "Low",
+            moderate: "Moderate",
+            high: "High",
+            extensive: "Extensive",
         },
         more: "More",
         copyLink: "Copy link",
@@ -640,7 +650,11 @@ export const en = {
         signedInAs: "Signed in as {name}",
         settings: "Settings",
         signOut: "Sign out",
-        close: "Close",
+        team: "Team",
+        leave: {
+            title: "Sign out of Genos?",
+            body: "Messages and notes that were not sent yet are deleted from this phone.",
+        },
     },
     placeholder: {
         title: "Not built yet",

@@ -94,7 +94,6 @@ function Root() {
                             options={{
                                 ...sheet,
                                 title: t.capture.title,
-                                headerShown: false,
                             }}
                         />
                         <Stack.Screen
@@ -103,8 +102,13 @@ function Root() {
                                 ...sheet,
                                 sheetAllowedDetents: [0.7, 1],
                                 title: t.remind.title,
-                                headerShown: false,
                             }}
+                        />
+                        {/* One of a list: a status, a priority, a person. */}
+                        <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
+                        <Stack.Screen
+                            name="day"
+                            options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
                         />
                         <Stack.Screen
                             name="account"

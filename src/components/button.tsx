@@ -12,22 +12,24 @@ import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
+/** The only four buttons of the app. A place to go to is a row, not a button. */
 const VARIANTS = {
     /** The one main action of a screen. */
-    primary: { background: colors.accent, text: colors.onAccent },
-    secondary: { background: colors.fill, text: colors.accentText },
-    /** Next to other companies' names, which are not in our color. */
-    neutral: { background: colors.fill, text: colors.text },
-    link: { background: undefined, text: colors.accentText },
+    primary: { ground: "accent", text: colors.onAccent },
+    /** Any other action. */
+    neutral: { ground: "fill", text: colors.text },
+    /** A small way out, next to one of the others or under a text. */
+    link: { ground: null, text: colors.accentText },
     /** Takes something away. */
-    danger: { background: colors.fill, text: colors.danger },
+    danger: { ground: "fill", text: colors.danger },
 } as const;
 
 export function Button({
     title,
     onPress,
-    variant = "secondary",
+    variant = "neutral",
     small,
+    onSheet,
     icon,
     busy,
     disabled,
@@ -39,13 +41,16 @@ export function Button({
     variant?: keyof typeof VARIANTS;
     /** Smaller words, one of several next to each other. As high as any other. */
     small?: boolean;
+    /** A sheet stands out from the screen under it, and the usual ground would be lost on it. */
+    onSheet?: boolean;
     icon?: ReactNode;
     /** The action runs: the button shows it and takes no second press. */
     busy?: boolean;
     disabled?: boolean;
     style?: StyleProp<ViewStyle>;
 } & Pick<PressableProps, "accessibilityRole" | "accessibilityHint">) {
-    const { background, text } = VARIANTS[variant];
+    const { ground, text } = VARIANTS[variant];
+    const background = ground && colors[ground === "fill" && onSheet ? "sheetFill" : ground];
     return (
         <Pressable
             accessibilityRole="button"
@@ -67,7 +72,7 @@ export function Button({
                     paddingVertical: spacing.sm,
                     borderRadius: radius.full,
                     borderCurve: "continuous",
-                    backgroundColor: background,
+                    backgroundColor: background ?? undefined,
                     opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
                 },
                 style,

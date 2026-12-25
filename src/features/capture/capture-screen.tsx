@@ -1,7 +1,7 @@
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -18,7 +18,7 @@ import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { hasTabBarAccessory } from "@/platform/system";
-import { colors, MIN_TOUCH, spacing, type } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, type } from "@/theme";
 import {
     type Capture,
     CAPTURE_KINDS,
@@ -35,9 +35,13 @@ import { useCapture, useCaptureActions, useNoticeText } from "./use-capture";
 
 const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
     todo: "checklist",
-    task: "list.bullet.rectangle",
+    task: icons.task,
     note: "doc.text",
 };
+
+/** The room of the bar's button, on both sides: the title stands in the middle. */
+const SIDES = 152;
+const WIDEST = 320;
 
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
 export function CaptureScreen() {
@@ -70,6 +74,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
     const t = useMessages().capture;
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
     const noticeText = useNoticeText();
     const field = useRef<ComponentRef<typeof TextInput>>(null);
     const open = useRef(true);
@@ -126,41 +131,30 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
             behavior="padding"
             automaticOffset
             keyboardVerticalOffset={spacing.sm - insets.bottom}
-            style={{ flex: 1, paddingTop: 18 }}
+            style={{ flex: 1 }}
         >
-            <View
-                style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    paddingHorizontal: spacing.md,
+            <Stack.Screen
+                options={{
+                    // In the bar, so that the field starts high above the keyboard.
+                    headerTitle: () => (
+                        <View style={{ width: Math.min(width - SIDES, WIDEST) }}>
+                            <Segments
+                                options={CAPTURE_KINDS.map((kind) => ({
+                                    value: kind,
+                                    label: t.kinds[kind],
+                                    icon: ICONS[kind],
+                                }))}
+                                value={draft.kind}
+                                onChange={(kind) => {
+                                    if (sending) return;
+                                    haptics.selection();
+                                    change({ kind });
+                                }}
+                            />
+                        </View>
+                    ),
                 }}
-            >
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.close}
-                    onPress={() => router.back()}
-                    style={({ pressed }) => [
-                        round,
-                        { backgroundColor: colors.sheetFill, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                >
-                    <SymbolView name="xmark" weight="semibold" tintColor={colors.text} size={16} />
-                </Pressable>
-                <Segments
-                    options={CAPTURE_KINDS.map((kind) => ({
-                        value: kind,
-                        label: t.kinds[kind],
-                        icon: ICONS[kind],
-                    }))}
-                    value={draft.kind}
-                    onChange={(kind) => {
-                        if (sending) return;
-                        haptics.selection();
-                        change({ kind });
-                    }}
-                />
-            </View>
+            />
             <TextInput
                 ref={field}
                 value={draft.text}

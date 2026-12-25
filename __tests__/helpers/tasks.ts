@@ -82,6 +82,7 @@ export class FakeTaskServer {
                 custom_status: "customStatusId",
                 assignee: "assigneeId",
                 due_date: "dueDate",
+                effort_level: "effortLevel",
             };
             this.change(
                 Number(id),

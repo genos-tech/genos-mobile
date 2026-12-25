@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
+import { colors, icons, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import type { Request, Verdict } from "@shared/inbox";
 import {
@@ -100,7 +100,7 @@ function QuestionCard({
                         : []),
                 ],
                 [
-                    ...(task ? [{ icon: "list.bullet.rectangle" as const, text: task }] : []),
+                    ...(task ? [{ icon: icons.task, text: task }] : []),
                     ...(day
                         ? [
                               {
@@ -150,7 +150,7 @@ function QuestionCard({
 }
 
 const ABOUT_ICON: Record<number, SymbolViewProps["name"]> = {
-    [ItemType.project]: "list.bullet.rectangle",
+    [ItemType.project]: icons.task,
     [ItemType.note]: "doc.text",
 };
 

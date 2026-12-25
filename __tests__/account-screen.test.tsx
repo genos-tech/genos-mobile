@@ -1,0 +1,39 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import { AccountScreen } from "@/features/session/account-screen";
+
+const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockGet = jest.fn();
+jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
+jest.mock("@/features/session/session", () => ({
+    api: { get: (path: string) => mockGet(path) },
+    session: { signOut: jest.fn() },
+    useSessionState: () => ({
+        status: "signed-in",
+        account: { userId: "u1", teamId: "t2", name: "Mika Lund", email: "mika@example.com" },
+    }),
+}));
+
+test("who it is, the team of this phone, and the settings", async () => {
+    mockGet.mockResolvedValue([
+        { teamId: "t1", teamName: "Kiosk Works" },
+        { teamId: "t2", teamName: "佐藤デザイン事務所" },
+    ]);
+    await render(<AccountScreen />);
+    expect(screen.getByLabelText("Signed in as Mika Lund, mika@example.com")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Team, 佐藤デザイン事務所")).toBeOnTheScreen();
+    // It says something and leads nowhere.
+    expect(screen.queryByRole("button", { name: /^Team/ })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/settings");
+});
+
+test("without a connection the team is left out", async () => {
+    let fail = (_: Error) => {};
+    mockGet.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    await render(<AccountScreen />);
+    expect(screen.getByLabelText("Team")).toBeOnTheScreen();
+    await act(async () => fail(new Error("offline")));
+    expect(screen.queryByLabelText(/^Team/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeOnTheScreen();
+});

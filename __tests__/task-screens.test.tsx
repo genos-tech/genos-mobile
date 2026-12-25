@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { ActionSheetIOS, Alert, Linking } from "react-native";
+import { Alert, Linking } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -11,6 +11,7 @@ import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
 import { title } from "./helpers/task-bars";
+import { picks } from "./helpers/picks";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -391,15 +392,6 @@ describe("the description", () => {
 });
 
 describe("changing a task", () => {
-    /** The titles that are picked, one after the other. */
-    const answers = (...titles: string[]) =>
-        jest
-            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-            .mockImplementation(({ options }, done) => {
-                const title = titles.shift()!;
-                if (!options.includes(title)) throw new Error(`no ${title} in ${options}`);
-                done(options.indexOf(title));
-            });
     const said = () => jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const open = async (server = full(), id = "1") => {
         const made = await show(server, <TaskScreen id={id} />);
@@ -408,8 +400,8 @@ describe("changing a task", () => {
     };
     const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
 
-    test("status, priority and person are chosen from a list without the one it has", async () => {
-        const sheet = answers("Pending", "Low", "Clara Jensen");
+    test("status, priority and person are chosen from a list with the one it has ticked", async () => {
+        const asked = picks(mockPush, "Pending", "Low", "Clara Jensen");
         const { server } = await open();
         await fireEvent.press(button("Status, WIP"));
         await fireEvent.press(await screen.findByRole("button", { name: "Priority, High" }));
@@ -419,10 +411,19 @@ describe("changing a task", () => {
         expect(
             await screen.findByRole("button", { name: "Assignee, Clara Jensen" })
         ).toBeOnTheScreen();
-        expect(sheet.mock.calls.map(([{ options }]) => options)).toEqual([
-            ["Open", "Blocked", "Pending", "Closed", "Rejected", "Cancel"],
-            ["Critical", "Normal", "Low", "Minimal", "Cancel"],
-            ["Ben", "Clara Jensen", "Cancel"],
+        expect(asked).toEqual([
+            {
+                title: "Status",
+                names: ["Open", "WIP", "Blocked", "Pending", "Closed", "Rejected"],
+                ticked: ["WIP"],
+            },
+            {
+                title: "Priority",
+                names: ["Critical", "High", "Normal", "Low", "Minimal"],
+                ticked: ["High"],
+            },
+            // "Me" is the person themself.
+            { title: "Assignee", names: ["Me", "Ben", "Clara Jensen"], ticked: ["Me"] },
         ]);
         expect(bodies(server)).toEqual([
             { task_id: 1, status: "Pending" },
@@ -431,52 +432,22 @@ describe("changing a task", () => {
         ]);
     });
 
-    test("the calendar opens under its row, and only where it stops is saved", async () => {
+    test("the due date is asked for in its sheet, with the day that is set", async () => {
+        const asked = picks(mockPush, "2027-01-05", "No due date");
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
-        expect(button(/^Due date/)).toBeExpanded();
-        const calendar = screen.getByTestId("due-calendar");
-        jest.useFakeTimers();
-        for (const day of [3, 4, 5]) {
-            await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, day, 12));
-        }
-        expect(server.written).toEqual([]);
-        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
-        expect(bodies(server)).toEqual([{ task_id: 1, due_date: "2027-01-05" }]);
-        // Closed at once after another day: that one counts.
-        await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, 9, 12));
-        await fireEvent.press(button(/^Due date/));
-        await act(async () => void (await jest.advanceTimersByTimeAsync(10)));
-        expect(bodies(server)[1]).toEqual({ task_id: 1, due_date: "2027-01-09" });
-        expect(screen.queryByTestId("due-calendar")).toBeNull();
-    });
-
-    test("a day that is refused is not marked any more", async () => {
-        said();
-        const server = full();
-        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
-        await open(server, "2");
-        await fireEvent.press(button("Due date, Today"));
-        const shown = () => screen.getByTestId("due-calendar").props.value.getDate();
-        const today = shown();
-        jest.useFakeTimers();
-        const other = new Date(2027, 0, today === 5 ? 6 : 5, 12);
-        await fireEvent(screen.getByTestId("due-calendar"), "valueChange", {}, other);
-        expect(shown()).toBe(other.getDate());
-        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
-        expect(shown()).toBe(today);
-    });
-
-    test("without a day, today is one tap", async () => {
-        const { server } = await open(undefined, "5");
-        await fireEvent.press(button("Due date, None"));
-        await fireEvent.press(button("Today"));
-        expect(await screen.findByRole("button", { name: "Due date, Today" })).toBeOnTheScreen();
-        expect(bodies(server)).toEqual([{ task_id: 5, due_date: day(0) }]);
+        // The clock of the tests is in another place than their words for a day.
+        await fireEvent.press(await screen.findByRole("button", { name: /^Due date, Jan [45]$/ }));
+        expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
+        expect(asked[1]).toMatchObject({ title: "Due date", ticked: ["2027-01-05"] });
+        expect(bodies(server)).toEqual([
+            { task_id: 1, due_date: "2027-01-05" },
+            { task_id: 1, due_date: null },
+        ]);
     });
 
     test("the people do not come up over another screen", async () => {
-        const sheet = answers("Ben");
+        const asked = picks(mockPush, "Ben");
         const server = full();
         await open(server);
         let release = () => {};
@@ -486,20 +457,23 @@ describe("changing a task", () => {
         await screen.rerender(<TaskScreen id="1" />);
         await act(async () => release());
         await act(async () => new Promise((done) => setTimeout(done, 10)));
-        expect(sheet).not.toHaveBeenCalled();
+        expect(asked).toEqual([]);
     });
 
-    test("the date can be taken away", async () => {
+    test("effort is chosen from its own list", async () => {
+        const asked = picks(mockPush, "Extensive");
         const { server } = await open();
-        await fireEvent.press(button(/^Due date/));
-        await fireEvent.press(button("No due date"));
-        expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
-        expect(bodies(server)).toEqual([{ task_id: 1, due_date: null }]);
+        await fireEvent.press(button("Effort, None"));
+        expect(await screen.findByRole("button", { name: "Effort, Extensive" })).toBeOnTheScreen();
+        expect(asked.map(({ names }) => names)).toEqual([
+            ["Minimal", "Low", "Moderate", "High", "Extensive"],
+        ]);
+        expect(bodies(server)).toEqual([{ task_id: 1, effort_level: "Extensive" }]);
     });
 
     test("a no is said, and the row shows what it was", async () => {
         const alert = said();
-        answers("Low");
+        picks(mockPush, "Low");
         const server = full();
         server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
         await open(server);
@@ -513,14 +487,14 @@ describe("changing a task", () => {
 
     test("without a connection it says so before anything is chosen", async () => {
         const alert = said();
-        const sheet = answers();
+        const asked = picks(mockPush);
         const { tasks } = await open();
         await act(async () => tasks.onOffline());
-        for (const name of [/^Status/, /^Priority/, /^Assignee/, /^Due date/]) {
+        for (const name of [/^Status/, /^Priority/, /^Effort/, /^Assignee/, /^Due date/]) {
             await fireEvent.press(button(name));
         }
-        expect(alert).toHaveBeenCalledTimes(4);
-        expect(sheet).not.toHaveBeenCalled();
+        expect(alert).toHaveBeenCalledTimes(5);
+        expect(asked).toEqual([]);
     });
 
     test("those who work on a milestone cannot be chosen", async () => {
