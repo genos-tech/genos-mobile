@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Alert, Linking } from "react-native";
 
 import type { Data } from "@/features/data/data";
+import { pickGif } from "@/features/gif/pick";
 import { useMessages } from "@/i18n";
 import { choose } from "@/platform/choose";
 import { log } from "@/platform/log";
@@ -14,6 +15,7 @@ import {
     takePhoto,
 } from "@/platform/pick";
 import { format } from "@shared/format";
+import { type Gif, gifAddress } from "@shared/gif";
 import type { Attachment } from "@shared/messages";
 import { MOST_FILES, type Picked } from "@shared/outgoing";
 
@@ -23,6 +25,10 @@ export interface ChosenFiles {
     arriving: number;
     /** Asks where from, and adds what was picked. */
     add: () => void;
+    /** Opens the GIF search and adds the one chosen there. */
+    addGif: () => Promise<void>;
+    /** Adds a GIF. */
+    link: (gif: Gif) => Promise<void>;
     remove: (id: string) => void;
 }
 
@@ -78,6 +84,16 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
                 Alert.alert(t.file.add.notAdded.title, t.file.add.notAdded.body);
             });
 
+    const link = async ({ title, url, preview, width, height }: Gif) => {
+        const gif = { name: title || "GIF", url: gifAddress({ url, width, height }), preview };
+        if (await outgoing.link(key, { ...gif, width, height })) return;
+        Alert.alert(format(t.file.add.tooMany, { count: MOST_FILES }));
+    };
+    const addGif = async () => {
+        const gif = await pickGif();
+        if (gif) await link(gif);
+    };
+
     const room = MOST_FILES - files.length - arriving;
     return {
         files,
@@ -90,10 +106,13 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
                     { title: t.file.add.photos, run: from(() => pickPhotos(room)) },
                     { title: t.file.add.camera, run: from(takePhoto) },
                     { title: t.file.add.files, run: from(pickFiles) },
+                    { title: t.gif.title, run: () => void addGif() },
                 ],
                 t.chat.cancel
             );
         },
+        addGif,
+        link,
         remove: (id) => void outgoing.remove(key, id),
     };
 }
