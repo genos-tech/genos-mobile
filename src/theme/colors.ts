@@ -16,6 +16,8 @@ const light = {
     sheetFill: "#f0eef4",
     /** The chosen part of a control on `sheetFill`. */
     segment: "#ffffff",
+    /** `raised`, over the system's glass, where the rows behind it made its words hard to read. */
+    onGlass: "rgba(255,255,255,0.82)",
     text: "#1f1c24",
     textSecondary: "#5e5a66",
     textTertiary: "#6b6772",
@@ -62,6 +64,7 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         fill2: "#332f39",
         sheetFill: "#332f39",
         segment: "#5a5563",
+        onGlass: "rgba(37,34,42,0.82)",
         text: "#f6f4f9",
         textSecondary: "#b4b1b9",
         textTertiary: "#a09da6",
@@ -100,6 +103,7 @@ const android = (): Record<ColorName, ColorValue> => {
         fill2: c.surfaceContainerHighest,
         sheetFill: c.surfaceContainerHighest,
         segment: c.surface,
+        onGlass: c.surfaceContainerHigh,
         text: c.onSurface,
         textSecondary: c.onSurfaceVariant,
         textTertiary: c.onSurfaceVariant,
