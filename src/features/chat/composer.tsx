@@ -311,7 +311,10 @@ export function Composer({
         reading.current = true;
         void formatted.current
             ?.read()
-            .then(deliver)
+            .then(deliver, () => {
+                // Nothing left the field: the person can press again.
+                if (here.current) Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
+            })
             .finally(() => (reading.current = false));
     };
 
