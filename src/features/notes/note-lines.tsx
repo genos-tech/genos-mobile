@@ -1,9 +1,9 @@
 /** The rows of the note lists. */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo } from "react";
-import { View } from "react-native";
+import { I18nManager, View } from "react-native";
 
-import { CardRow, type Place } from "@/components/rows";
+import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -52,6 +52,8 @@ export function PlaceLine({
 /** A note under a note is moved in, but never so far that its title has no room. */
 const STEP = 18;
 const DEEPEST = 4;
+/** The turned arrow in front of it. */
+const TURN = 15;
 
 /** One note. Drawn again only when it, the day or the language changes. */
 export const NoteLine = memo(function NoteLine({
@@ -77,7 +79,9 @@ export const NoteLine = memo(function NoteLine({
     const title = note.title || t.notes.untitled;
     const time = note.at ? times.short(note.at, today) : "";
     const under = depth ? t.notes.under : "";
-    const indent = Math.min(depth, DEEPEST) * STEP;
+    const scale = useIconScale();
+    const mark = depth ? (TURN + spacing.sm) * scale : 0;
+    const indent = depth ? (Math.min(depth, DEEPEST) - 1) * STEP + mark : 0;
     const when = time ? (
         <ThemedText
             variant="footnote"
@@ -100,6 +104,16 @@ export const NoteLine = memo(function NoteLine({
                 paddingBottom: 12,
             }}
         >
+            {depth ? (
+                // Says that it belongs to the note above it. How far it is moved in tells how deep.
+                <View style={{ position: "absolute", top: 14, start: ROW_START + indent - mark }}>
+                    <SymbolView
+                        name={I18nManager.isRTL ? "arrow.turn.down.left" : "arrow.turn.down.right"}
+                        tintColor={colors.textTertiary}
+                        size={TURN * scale}
+                    />
+                </View>
+            ) : null}
             <View style={{ flex: large ? undefined : 1, gap: 2, marginStart: indent }}>
                 <ThemedText
                     numberOfLines={large ? undefined : 2}

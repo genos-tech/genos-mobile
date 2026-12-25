@@ -1,11 +1,11 @@
 import { type Href, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { EmptyPlace, Message as Notice } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { closeSwiped } from "@/components/swipe";
+import { MovingList } from "@/components/moving-list";
 import { TEST_PRESSES } from "@/platform/test-press";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
 import { useChats } from "@/features/chats/use-chats";
@@ -85,10 +85,9 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
     };
     const offline = list?.offline ? list.asOf : null;
     return (
-        <FlatList
+        <MovingList
             data={ready ? ids : []}
             keyExtractor={keyOf}
-            onScrollBeginDrag={closeSwiped}
             renderItem={({ item: id }) => {
                 const message = messages?.get(id) ?? null;
                 return (

@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
@@ -185,7 +186,7 @@ export const ChatListRow = memo(function ChatListRow({
                             }}
                         >
                             {row.media || row.draft ? (
-                                <SymbolView
+                                <LineSymbol
                                     name={row.media ? MEDIA_ICON[row.media] : "pencil"}
                                     tintColor={colors.textSecondary}
                                     size={17}

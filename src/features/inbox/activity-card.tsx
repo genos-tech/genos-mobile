@@ -1,7 +1,9 @@
 import { SymbolView } from "expo-symbols";
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { Comes, useChanged } from "@/components/moves";
+import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { Peekable } from "@/features/peek/peekable";
@@ -84,6 +86,7 @@ export const ActivityCard = memo(function ActivityCard({
               },
           ]
         : [];
+    const justDone = useChanged(read);
     const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.text, time];
     return (
         <View
@@ -189,8 +192,10 @@ export const ActivityCard = memo(function ActivityCard({
                             >
                                 {time}
                             </ThemedText>
-                            {read ? null : (
-                                <Pressable
+                            {read ? (
+                                justDone && <DoneMark />
+                            ) : (
+                                <Press
                                     accessibilityRole="button"
                                     accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
                                     onPress={() => {
@@ -198,20 +203,19 @@ export const ActivityCard = memo(function ActivityCard({
                                         onDone(entry.key);
                                     }}
                                     hitSlop={{ bottom: spacing.sm }}
-                                    style={(state) => ({
+                                    style={{
                                         width: MIN_TOUCH,
                                         height: large ? MIN_TOUCH : 36,
                                         alignItems: "center",
                                         justifyContent: "center",
-                                        opacity: state.pressed ? 0.5 : 1,
-                                    })}
+                                    }}
                                 >
                                     <SymbolView
                                         name={icons.done}
                                         tintColor={colors.textTertiary}
                                         size={CHECK}
                                     />
-                                </Pressable>
+                                </Press>
                             )}
                         </View>
                         {last ? null : (
@@ -232,3 +236,27 @@ export const ActivityCard = memo(function ActivityCard({
         </View>
     );
 });
+
+/** Where the check was, for a moment: the tap or the swipe did it. */
+function DoneMark() {
+    const [there, setThere] = useState(true);
+    useEffect(() => {
+        const timer = setTimeout(() => setThere(false), 700);
+        return () => clearTimeout(timer);
+    }, []);
+    if (!there) return null;
+    return (
+        <Comes
+            how="pop"
+            on
+            style={{
+                width: MIN_TOUCH,
+                height: 36,
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            <SymbolView name={icons.doneFilled} tintColor={colors.ok} size={CHECK} />
+        </Comes>
+    );
+}

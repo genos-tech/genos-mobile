@@ -2,9 +2,10 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
@@ -105,11 +106,11 @@ function Quick({
     const scale = useIconScale();
     const color = selected ? colors.accentText : colors.text;
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={onPress}
-            style={({ pressed }) => ({
+            style={{
                 minHeight: MIN_TOUCH,
                 flexDirection: "row",
                 alignItems: "center",
@@ -118,8 +119,7 @@ function Quick({
                 paddingHorizontal: spacing.md,
                 borderRadius: radius.full,
                 backgroundColor: selected ? colors.accentSubtle : colors.sheetFill,
-                opacity: pressed ? 0.6 : 1,
-            })}
+            }}
         >
             {selected ? (
                 <SymbolView
@@ -132,6 +132,6 @@ function Quick({
             <ThemedText variant="secondary" style={{ fontWeight: "500", color, flexShrink: 1 }}>
                 {name}
             </ThemedText>
-        </Pressable>
+        </Press>
     );
 }

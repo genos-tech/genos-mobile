@@ -1,7 +1,8 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { createContext, type ReactNode, use } from "react";
 import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
@@ -121,7 +122,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
             return (
                 <Marked
                     mark={
-                        <SymbolView
+                        <LineSymbol
                             name={block.checked ? "checkmark.square.fill" : "square"}
                             tintColor={block.checked ? colors.accentText : colors.textSecondary}
                             size={20}
@@ -150,7 +151,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
                 <View style={box}>
                     <Marked
                         mark={
-                            <SymbolView
+                            <LineSymbol
                                 name={tone.icon}
                                 tintColor={colors[tone.color]}
                                 size={20}

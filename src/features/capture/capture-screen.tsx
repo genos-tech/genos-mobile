@@ -1,14 +1,16 @@
 import { Stack, useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, useWindowDimensions, View } from "react-native";
+import { TextInput, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
+import { SendButton } from "@/components/send-button";
 import { Segments } from "@/components/segments";
 import { ThemedText } from "@/components/themed-text";
 import { useIsOffline } from "@/features/chats/use-chats";
@@ -199,46 +201,20 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                             onChange={change}
                         />
                     </View>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={sending ? t.saving : problem ? t.sendAgain : t.save}
-                        accessibilityState={{ disabled: !canSave, busy: !!sending }}
-                        disabled={!canSave}
+                    <SendButton
+                        label={sending ? t.saving : problem ? t.sendAgain : t.save}
+                        icon={problem && canSave ? "arrow.clockwise" : "arrow.up"}
+                        ready={canSave}
+                        busy={!!sending}
+                        onSheet
                         onPress={() => void save()}
-                        style={({ pressed }) => [
-                            round,
-                            {
-                                marginEnd: spacing.md,
-                                backgroundColor:
-                                    canSave || sending ? colors.accent : colors.sheetFill,
-                                opacity: pressed ? 0.7 : 1,
-                            },
-                        ]}
-                    >
-                        {sending ? (
-                            <ActivityIndicator color={colors.onAccent} />
-                        ) : (
-                            <SymbolView
-                                name={problem && canSave ? "arrow.clockwise" : "arrow.up"}
-                                weight="semibold"
-                                tintColor={canSave ? colors.onAccent : colors.textTertiary}
-                                size={21}
-                            />
-                        )}
-                    </Pressable>
+                        style={{ marginEnd: spacing.md }}
+                    />
                 </View>
             </View>
         </KeyboardAvoidingView>
     );
 }
-
-const round = {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    borderRadius: MIN_TOUCH / 2,
-    alignItems: "center",
-    justifyContent: "center",
-} as const;
 
 /** One line over the chips, for the one thing that matters most at the moment. */
 function Slot({
@@ -325,7 +301,7 @@ function Line({
                 minHeight: choices || action ? MIN_TOUCH : undefined,
             }}
         >
-            <SymbolView name={icon} tintColor={color} size={16} />
+            <LineSymbol name={icon} tintColor={color} size={16} />
             <ThemedText
                 variant="footnote"
                 numberOfLines={3}
@@ -334,7 +310,7 @@ function Line({
                 {text}
             </ThemedText>
             {choices ? (
-                <SymbolView name="chevron.up.chevron.down" tintColor={color} size={11} />
+                <LineSymbol name="chevron.up.chevron.down" tintColor={color} size={11} />
             ) : null}
         </View>
     );

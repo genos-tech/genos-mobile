@@ -3,10 +3,11 @@
  * is in the line above the tab bar, where quick capture says the same of what it saved.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import Animated, { FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Press } from "./press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -96,19 +97,18 @@ export function UndoBar() {
                 >
                     {done.text}
                 </ThemedText>
-                <Pressable
+                <Press
                     accessibilityRole="button"
                     onPress={() => {
                         haptics.selection();
                         done.undo();
                     }}
-                    style={({ pressed }) => ({
+                    style={{
                         minWidth: MIN_TOUCH,
                         minHeight: MIN_TOUCH,
                         justifyContent: "center",
                         paddingHorizontal: spacing.md,
-                        opacity: pressed ? 0.6 : 1,
-                    })}
+                    }}
                 >
                     <ThemedText
                         variant="secondary"
@@ -116,7 +116,7 @@ export function UndoBar() {
                     >
                         {t.capture.undo}
                     </ThemedText>
-                </Pressable>
+                </Press>
             </Animated.View>
         </View>
     );

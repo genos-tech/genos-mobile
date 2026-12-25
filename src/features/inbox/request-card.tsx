@@ -1,9 +1,11 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
+import { Press } from "@/components/press";
 import type { TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
@@ -123,7 +125,7 @@ function QuestionCard({
                             variant={option === recommended ? "primary" : "neutral"}
                             icon={
                                 option === recommended ? (
-                                    <SymbolView
+                                    <LineSymbol
                                         name="star.fill"
                                         tintColor={colors.onAccent}
                                         size={15}
@@ -233,7 +235,7 @@ function Card({
                 backgroundColor: colors.surface,
             }}
         >
-            <Pressable
+            <Press
                 accessible
                 accessibilityRole={onOpen ? "button" : "text"}
                 accessibilityLabel={[
@@ -245,11 +247,10 @@ function Card({
                 }
                 disabled={!onOpen}
                 onPress={onOpen}
-                style={({ pressed }) => ({
+                style={{
                     flexDirection: large ? "column" : "row",
                     gap: GAP,
-                    opacity: pressed ? 0.6 : 1,
-                })}
+                }}
             >
                 {picture}
                 <View style={{ flex: large ? undefined : 1 }}>
@@ -295,7 +296,7 @@ function Card({
                         </View>
                     ))}
                 </View>
-            </Pressable>
+            </Press>
             <View style={{ gap: spacing.sm, paddingStart: large ? 0 : AVATAR + GAP }}>
                 {children}
             </View>
@@ -450,7 +451,7 @@ function Said({
                 minHeight: MIN_TOUCH,
             }}
         >
-            <SymbolView name={icon} tintColor={TONE[icon]} size={17} />
+            <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
             <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
                 {text}
             </ThemedText>

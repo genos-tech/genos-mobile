@@ -1,14 +1,14 @@
 /** What waits for the person, and what happened: from the device's copy at once, also offline. */
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, RefreshControl, type ScrollViewProps, View } from "react-native";
+import { Alert, RefreshControl, type ScrollViewProps, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { closeSwiped } from "@/components/swipe";
+import { MovingList, rowLeaves } from "@/components/moving-list";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
@@ -90,7 +90,11 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         [inbox, notKept]
     );
     const done = useCallback(
-        (key: string) => void inbox?.mark(key, true).catch(notKept),
+        (key: string) => {
+            // Out of the list where only what is new is shown.
+            rowLeaves();
+            void inbox?.mark(key, true).catch(notKept);
+        },
         [inbox, notKept]
     );
     /** Opening it is seeing it. */
@@ -160,10 +164,9 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
 
     const offline = state?.offline ?? false;
     return (
-        <FlatList
+        <MovingList
             data={rows}
             keyExtractor={keyOf}
-            onScrollBeginDrag={closeSwiped}
             renderItem={({ item }) =>
                 "heading" in item ? (
                     <Heading text={item.heading} count={item.count} />

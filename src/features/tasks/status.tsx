@@ -1,6 +1,8 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
+import { ChangingSymbol } from "@/components/moves";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import type { Messages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -37,7 +39,7 @@ export function StatusIcon({
     tint?: string;
 }) {
     const { icon, color } = STATUS[status];
-    return <SymbolView name={icon} tintColor={tint ?? colors[color]} size={size} />;
+    return <ChangingSymbol name={icon} tintColor={tint ?? colors[color]} size={size} />;
 }
 
 /** A color of the project or of the data, thinned to stand behind words. */
@@ -85,11 +87,12 @@ export function StatusPill({
     const { icon, color, ground } = STATUS[status];
     const mark = tint ?? colors[color];
     return (
-        <Pressable
+        <Press
+            held={held}
             accessibilityRole="button"
             accessibilityLabel={said}
             onPress={onPress}
-            style={({ pressed }) => ({
+            style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
@@ -98,10 +101,9 @@ export function StatusPill({
                 paddingHorizontal: 14,
                 borderRadius: radius.full,
                 backgroundColor: tint ? wash(tint) : colors[ground],
-                opacity: pressed || held ? 0.6 : 1,
-            })}
+            }}
         >
-            <SymbolView name={icon} tintColor={mark} size={size} />
+            <ChangingSymbol name={icon} tintColor={mark} size={size} />
             <ThemedText
                 variant="headline"
                 style={{ color: tint ? colors.text : colors[color], flexShrink: 1 }}
@@ -109,7 +111,7 @@ export function StatusPill({
                 {name}
             </ThemedText>
             <SymbolView name="chevron.down" weight="semibold" tintColor={mark} size={size * 0.6} />
-        </Pressable>
+        </Press>
     );
 }
 

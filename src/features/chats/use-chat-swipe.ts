@@ -1,6 +1,7 @@
 /** What a swipe of a chat does: read it, mute it, pin it. The server cannot make one unread again. */
 import { useCallback } from "react";
 
+import { rowLeaves } from "@/components/moving-list";
 import type { RowAction } from "@/components/swipe";
 import { useDataState } from "@/features/data/data";
 import { useTell } from "@/features/flags/use-flags";
@@ -21,6 +22,7 @@ export function useChatAct(): (chat: Chat, act: ChatAct, name: string) => void {
                 const newest = chat.latestMessage;
                 if (!newest) return;
                 // Also without a connection: it waits on the device until the server has it.
+                rowLeaves();
                 reads?.seen(newest);
                 void chats.read(chat.id, newest.id);
                 return;

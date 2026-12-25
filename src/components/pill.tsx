@@ -1,8 +1,9 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { View } from "react-native";
 
 import { colors } from "@/theme";
 
+import { LineSymbol } from "./line-symbol";
 import { ThemedText } from "./themed-text";
 
 /** One quiet line about the state of a screen, such as being offline. */
@@ -33,7 +34,7 @@ export function Pill({
                 backgroundColor: grouped ? colors.fill2 : colors.fill,
             }}
         >
-            <SymbolView name={icon} tintColor={colors.textSecondary} size={17} />
+            <LineSymbol name={icon} tintColor={colors.textSecondary} size={17} />
             <ThemedText
                 variant="footnote"
                 style={{ flexShrink: 1, fontWeight: "500", color: colors.text }}

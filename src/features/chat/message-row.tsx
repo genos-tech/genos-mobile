@@ -11,7 +11,9 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
+import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
 import {
     canOpen,
@@ -87,6 +89,10 @@ interface RowProps {
     bare?: boolean;
 }
 
+/** Later it was not sent from this screen just now, but read from the device. */
+const JUST_SENT_MS = 1000;
+const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt < JUST_SENT_MS;
+
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
     const { item, day, isNew } = props;
@@ -105,7 +111,13 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 </ThemedText>
             ) : null}
             {isNew ? <NewLine label={t.chat.new} /> : null}
-            {notice ? <Notice {...notice} /> : <Content {...props} />}
+            {notice ? (
+                <Notice {...notice} />
+            ) : (
+                <Comes how="settle" on={isJustSent(item)}>
+                    <Content {...props} />
+                </Comes>
+            )}
         </View>
     );
 });
@@ -372,7 +384,7 @@ function Content(props: RowProps) {
                         )}
                     </Menu>
                 ) : null}
-                {message && groups.length ? (
+                {message && !bare ? (
                     <Reactions
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}
@@ -485,7 +497,7 @@ function State({
                 paddingTop: 2,
             }}
         >
-            <SymbolView name={icon} tintColor={color} size={strong ? 17 : 15} />
+            <LineSymbol name={icon} tintColor={color} size={strong ? 17 : 15} />
             <ThemedText
                 variant="footnote"
                 style={{ flexShrink: 1, color, fontWeight: strong ? "500" : undefined }}
@@ -548,14 +560,14 @@ function TaskCard({
                 backgroundColor: pressed ? colors.fill2 : colors.fill,
             })}
         >
-            <SymbolView name={icon} tintColor={colors[color]} size={22} />
+            <LineSymbol name={icon} tintColor={colors[color]} size={22} />
             <View style={{ flex: 1 }}>
                 <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
                     {title}
                 </ThemedText>
                 <ThemedText variant="footnote">{detail}</ThemedText>
             </View>
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={16} />
+            <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={16} />
         </Pressable>
     );
 }

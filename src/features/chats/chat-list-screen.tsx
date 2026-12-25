@@ -1,11 +1,11 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { closeSwiped } from "@/components/swipe";
+import { MovingList } from "@/components/moving-list";
 import { FlaggedLink } from "@/features/flags/flagged-link";
 import { openPeek } from "@/features/peek/peek";
 import { SearchBar } from "@/features/search/search-bar";
@@ -98,15 +98,19 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
 
     return (
         <>
-            <SearchBar placeholder={t.search.everywhere} test="search" onType={search.setTyped} />
-            <FlatList
+            <SearchBar
+                placeholder={t.search.everywhere}
+                test="search"
+                onType={search.setTyped}
+                largeTitle
+            />
+            <MovingList
                 // Covered by what was found.
                 accessibilityElementsHidden={searching}
                 importantForAccessibility={searching ? "no-hide-descendants" : "auto"}
                 data={shown}
                 keyExtractor={keyOf}
                 renderItem={renderItem}
-                onScrollBeginDrag={closeSwiped}
                 contentInsetAdjustmentBehavior="automatic"
                 style={{ backgroundColor: colors.background }}
                 refreshControl={

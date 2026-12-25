@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { Alert } from "react-native";
 
+import { rowLeaves } from "@/components/moving-list";
 import type { RowAction } from "@/components/swipe";
 import { offerUndo } from "@/components/undo";
 import { openDay } from "@/features/pick/day";
@@ -41,12 +42,13 @@ export function useTaskAct(): (row: TaskRow, act: TaskAct) => void {
             // The project's own first word for it, where it has several.
             const status = act === "close" ? ("Closed" as const) : ("Open" as const);
             const words = act === "close" ? t.swipe.closed : t.swipe.reopened;
+            rowLeaves();
             void save({ status: { status, customStatus: null } }).then((saved) => {
                 if (!saved) return;
-                offerUndo(
-                    format(words, { task: row.displayId }),
-                    () => void save({ status: before })
-                );
+                offerUndo(format(words, { task: row.displayId }), () => {
+                    rowLeaves();
+                    void save({ status: before });
+                });
             });
         },
         [t, tasks, router]

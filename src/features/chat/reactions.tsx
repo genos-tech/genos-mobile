@@ -1,6 +1,9 @@
-import { Pressable, View } from "react-native";
+import { useState } from "react";
+import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Comes, useChanged } from "@/components/moves";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
@@ -23,45 +26,67 @@ export function Reactions({
     onPress: (emoji: string) => void;
     onLongPress: () => void;
 }) {
+    /** Those that were there when the message came on the screen do not move. */
+    const [before] = useState(() => new Set(groups.map(({ emoji }) => emoji)));
+    if (!groups.length) return null;
     return (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-            {groups.map(({ emoji, count, mine }) => (
-                <Pressable
-                    key={emoji}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${emoji} ${count}`}
-                    accessibilityState={{ selected: mine }}
-                    hitSlop={AROUND}
-                    onPress={() => onPress(emoji)}
-                    onLongPress={onLongPress}
-                    style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 5,
-                        minHeight: CHIP,
-                        paddingHorizontal: 10,
-                        borderRadius: CHIP / 2,
-                        borderCurve: "continuous",
-                        backgroundColor: mine ? colors.accentSubtle : colors.fill,
-                        opacity: pressed ? 0.6 : 1,
-                    })}
-                >
-                    <ThemedText variant="footnote" style={{ color: colors.text }}>
-                        {emoji}
-                    </ThemedText>
-                    <ThemedText
-                        variant="footnote"
-                        style={{
-                            fontWeight: "500",
-                            fontVariant: ["tabular-nums"],
-                            color: mine ? colors.accentText : colors.textSecondary,
-                        }}
-                    >
-                        {count}
-                    </ThemedText>
-                </Pressable>
+            {groups.map((group) => (
+                <Comes key={group.emoji} how="pop" on={!before.has(group.emoji)}>
+                    <Chip
+                        {...group}
+                        onPress={() => onPress(group.emoji)}
+                        onLongPress={onLongPress}
+                    />
+                </Comes>
             ))}
         </View>
+    );
+}
+
+function Chip({
+    emoji,
+    count,
+    mine,
+    onPress,
+    onLongPress,
+}: ReactionGroup & { onPress: () => void; onLongPress: () => void }) {
+    const counted = useChanged(count);
+    return (
+        <Press
+            accessibilityRole="button"
+            accessibilityLabel={`${emoji} ${count}`}
+            accessibilityState={{ selected: mine }}
+            hitSlop={AROUND}
+            onPress={onPress}
+            onLongPress={onLongPress}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                minHeight: CHIP,
+                paddingHorizontal: 10,
+                borderRadius: CHIP / 2,
+                borderCurve: "continuous",
+                backgroundColor: mine ? colors.accentSubtle : colors.fill,
+            }}
+        >
+            <ThemedText variant="footnote" style={{ color: colors.text }}>
+                {emoji}
+            </ThemedText>
+            <Comes key={count} how="tick" on={counted}>
+                <ThemedText
+                    variant="footnote"
+                    style={{
+                        fontWeight: "500",
+                        fontVariant: ["tabular-nums"],
+                        color: mine ? colors.accentText : colors.textSecondary,
+                    }}
+                >
+                    {count}
+                </ThemedText>
+            </Comes>
+        </Press>
     );
 }
 
@@ -81,20 +106,19 @@ export function Replies({
 }) {
     const t = useMessages();
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             hitSlop={{ top: 7, bottom: 7 }}
             onPress={onPress}
             onLongPress={onLongPress}
-            style={({ pressed }) => ({
+            style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
                 alignItems: "center",
                 columnGap: spacing.sm,
                 minHeight: CHIP,
                 marginTop: spacing.xs,
-                opacity: pressed ? 0.6 : 1,
-            })}
+            }}
         >
             {thread?.people.length ? (
                 <View style={{ flexDirection: "row" }}>
@@ -116,6 +140,6 @@ export function Replies({
                     {format(t.chat.thread.last, { time: last })}
                 </ThemedText>
             ) : null}
-        </Pressable>
+        </Press>
     );
 }

@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
-import { Image, Pressable, View } from "react-native";
+import { Image, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
 import { Notice } from "@/components/notice";
+import { Press } from "@/components/press";
 import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
@@ -197,24 +198,23 @@ function PasswordField({
             testID="password"
             {...props}
         >
-            <Pressable
+            <Press
                 accessibilityRole="button"
                 accessibilityLabel={shown ? t.signIn.hidePassword : t.signIn.showPassword}
                 onPress={() => setShown(!shown)}
-                style={({ pressed }) => ({
+                style={{
                     minWidth: MIN_TOUCH,
                     minHeight: MIN_TOUCH,
                     alignItems: "center",
                     justifyContent: "center",
-                    opacity: pressed ? 0.6 : 1,
-                })}
+                }}
             >
                 <SymbolView
                     name={shown ? "eye.slash" : "eye"}
                     size={22}
                     tintColor={colors.textSecondary}
                 />
-            </Pressable>
+            </Press>
         </TextField>
     );
 }

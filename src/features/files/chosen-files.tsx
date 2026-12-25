@@ -1,6 +1,7 @@
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Image, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Image, ScrollView, View } from "react-native";
 
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
@@ -80,11 +81,11 @@ function Tile({
                     </ThemedText>
                 </View>
             )}
-            <Pressable
+            <Press
                 accessibilityRole="button"
                 accessibilityLabel={format(t.file.add.remove, { name })}
                 onPress={onRemove}
-                style={({ pressed }) => ({
+                style={{
                     position: "absolute",
                     top: 0,
                     end: 0,
@@ -92,8 +93,7 @@ function Tile({
                     height: MIN_TOUCH,
                     alignItems: "flex-end",
                     padding: 5,
-                    opacity: pressed ? 0.6 : 1,
-                })}
+                }}
             >
                 <View
                     style={{
@@ -115,7 +115,7 @@ function Tile({
                         size={10}
                     />
                 </View>
-            </Pressable>
+            </Press>
         </View>
     );
 }
