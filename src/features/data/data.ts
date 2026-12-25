@@ -294,6 +294,11 @@ async function start(account: OpenAccount): Promise<Running> {
         userId,
         newId: () => Crypto.randomUUID(),
         upload: outgoing.upload,
+        // What is on the screen, the newest screen first, then the chat list from the top.
+        first: () => [
+            ...[...rooms].reverse().map((room) => room.channelId),
+            ...chats.get().chats.map((chat) => chat.id),
+        ],
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onError,
