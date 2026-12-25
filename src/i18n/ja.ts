@@ -464,6 +464,7 @@ export const ja: Messages = {
             tooLarge: "未送信：{limit} MBを超えるファイルがあります",
             tooLargePlain: "未送信：ファイルが大きすぎます",
             missing: "未送信：ファイルがこのiPhoneにありません",
+            cropped: "未送信：トリミングされた写真を処理できません。先にJPEGで保存してください",
         },
     },
     tasks: {

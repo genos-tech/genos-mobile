@@ -388,6 +388,7 @@ function Content(props: RowProps) {
 function problemOf({ problem }: Unsent, t: Messages): string {
     const words = t.file.problem;
     if (problem?.kind === "missing") return words.missing;
+    if (problem?.kind === "cropped") return words.cropped;
     if (problem?.kind !== "too-large") return t.chat.notSent;
     return problem.limitMb === null
         ? words.tooLargePlain

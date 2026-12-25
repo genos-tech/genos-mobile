@@ -287,6 +287,18 @@ test("the server's own limit ends it, and says how much; the text after it still
     expect(await outgoing.limit()).toBe(5);
 });
 
+test("a cropped photo the server cannot process is told apart", async () => {
+    const { outgoing, write, net, store, next } = await setup();
+    await outgoing.add("c1", [picked("one.heic")]);
+    net.answers = [[422, { error: "x", code: "picture_cropped" }]];
+    await write("Picture");
+    await next(0);
+    expect((await store.unsent())[0]).toMatchObject({
+        failed: true,
+        problem: { kind: "cropped" },
+    });
+});
+
 test.each([
     [404, { error: "Not found" }, true],
     [403, { detail: "No" }, true],
