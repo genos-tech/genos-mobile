@@ -36,6 +36,16 @@ test("a task is looked into without its screen", async () => {
     expect(server.written).toEqual([]);
 });
 
+test("a task that cannot be read says which thing failed", async () => {
+    const server = new FakeTaskServer();
+    server.up = false;
+    const { tasks } = await testTasks(server);
+    const state = { status: "ready", data: { tasks } } as unknown as DataState;
+    jest.mocked(useDataState).mockReturnValue(state);
+    await render(<PeekContent peek={{ kind: "task", id: "1" }} />);
+    expect(await screen.findByText("Couldn’t load the tasks")).toBeOnTheScreen();
+});
+
 test("the sheet is asked for with what a tap on the row does", () => {
     const router = { push: jest.fn() };
     openPeek(router as never, { peek: { kind: "task", id: "1" }, open: () => {} });

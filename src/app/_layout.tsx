@@ -107,7 +107,7 @@ function Root() {
                             }}
                         />
                         {/* What a row leads to, for who cannot hold it. */}
-                        <Stack.Screen name="peek" options={{ ...sheet, title: "" }} />
+                        <Stack.Screen name="peek" options={{ ...sheet, ...solidBar, title: "" }} />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
