@@ -151,114 +151,120 @@ export function PickerScreen() {
         tabs.current?.scrollTo({ x: Math.max(0, (index - 3) * MIN_TOUCH), animated: true });
     }, [current, sections]);
 
+    // The native sheet sizes the list itself. It wants one header, which must not be flattened
+    // away, and then the list: with a third sibling it stretches the wrong view over the search.
     return (
-        <View style={{ flex: 1, paddingTop: spacing.lg }}>
-            <View style={{ paddingHorizontal: spacing.md }}>
-                <View
-                    style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: spacing.sm,
-                        paddingStart: 12,
-                        borderRadius: radius.card,
-                        borderCurve: "continuous",
-                        backgroundColor: colors.sheetFill,
-                    }}
-                >
-                    <SymbolView
-                        name="magnifyingglass"
-                        tintColor={colors.textSecondary}
-                        size={17}
-                    />
-                    <TextInput
-                        value={query}
-                        onChangeText={(next) => {
-                            setQuery(next);
-                            list.current?.scrollToOffset({ offset: 0, animated: false });
+        <>
+            <View collapsable={false} style={{ paddingTop: spacing.lg }}>
+                <View style={{ paddingHorizontal: spacing.md }}>
+                    <View
+                        style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: spacing.sm,
+                            paddingStart: 12,
+                            borderRadius: radius.card,
+                            borderCurve: "continuous",
+                            backgroundColor: colors.sheetFill,
                         }}
-                        placeholder={t.search}
-                        placeholderTextColor={colors.textSecondary}
-                        accessibilityLabel={t.search}
-                        selectionColor={colors.accent}
-                        autoCorrect={false}
-                        autoCapitalize="none"
-                        returnKeyType="search"
-                        style={[type.body.style, { flex: 1, minHeight: MIN_TOUCH }]}
-                    />
-                    {query ? (
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t.clear}
-                            onPress={() => setQuery("")}
-                            style={{
-                                width: MIN_TOUCH,
-                                height: MIN_TOUCH,
-                                alignItems: "center",
-                                justifyContent: "center",
+                    >
+                        <SymbolView
+                            name="magnifyingglass"
+                            tintColor={colors.textSecondary}
+                            size={17}
+                        />
+                        <TextInput
+                            value={query}
+                            onChangeText={(next) => {
+                                setQuery(next);
+                                list.current?.scrollToOffset({ offset: 0, animated: false });
                             }}
-                        >
-                            <SymbolView
-                                name="xmark.circle.fill"
-                                tintColor={colors.textTertiary}
-                                size={18}
-                            />
-                        </Pressable>
-                    ) : null}
-                </View>
-            </View>
-            {searching ? null : (
-                <ScrollView
-                    ref={tabs}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="always"
-                    style={{ flexGrow: 0, paddingTop: spacing.xs }}
-                    contentContainerStyle={{ paddingHorizontal: SIDE }}
-                >
-                    {sections.map(({ id }) => (
-                        <Pressable
-                            key={id}
-                            accessibilityRole="tab"
-                            accessibilityLabel={(t as Record<string, string>)[id] ?? id}
-                            accessibilityState={{ selected: id === current }}
-                            onPress={() => {
-                                setAt(id);
-                                const start = starts.find((one) => one.id === id);
-                                list.current?.scrollToOffset({
-                                    offset: start?.offset ?? 0,
-                                    animated: false,
-                                });
-                            }}
-                            style={{
-                                width: MIN_TOUCH,
-                                height: MIN_TOUCH,
-                                alignItems: "center",
-                                justifyContent: "center",
-                            }}
-                        >
-                            <View
+                            placeholder={t.search}
+                            placeholderTextColor={colors.textSecondary}
+                            accessibilityLabel={t.search}
+                            selectionColor={colors.accent}
+                            autoCorrect={false}
+                            autoCapitalize="none"
+                            returnKeyType="search"
+                            style={[type.body.style, { flex: 1, minHeight: MIN_TOUCH }]}
+                        />
+                        {query ? (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={t.clear}
+                                onPress={() => setQuery("")}
                                 style={{
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: radius.full,
+                                    width: MIN_TOUCH,
+                                    height: MIN_TOUCH,
                                     alignItems: "center",
                                     justifyContent: "center",
-                                    backgroundColor:
-                                        id === current ? colors.accentSubtle : undefined,
                                 }}
                             >
                                 <SymbolView
-                                    name={ICONS[id] ?? "face.smiling"}
-                                    tintColor={
-                                        id === current ? colors.accentText : colors.textSecondary
-                                    }
-                                    size={20}
+                                    name="xmark.circle.fill"
+                                    tintColor={colors.textTertiary}
+                                    size={18}
                                 />
-                            </View>
-                        </Pressable>
-                    ))}
-                </ScrollView>
-            )}
+                            </Pressable>
+                        ) : null}
+                    </View>
+                </View>
+                {searching ? null : (
+                    <ScrollView
+                        ref={tabs}
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        keyboardShouldPersistTaps="always"
+                        style={{ flexGrow: 0, paddingTop: spacing.xs }}
+                        contentContainerStyle={{ paddingHorizontal: SIDE }}
+                    >
+                        {sections.map(({ id }) => (
+                            <Pressable
+                                key={id}
+                                accessibilityRole="tab"
+                                accessibilityLabel={(t as Record<string, string>)[id] ?? id}
+                                accessibilityState={{ selected: id === current }}
+                                onPress={() => {
+                                    setAt(id);
+                                    const start = starts.find((one) => one.id === id);
+                                    list.current?.scrollToOffset({
+                                        offset: start?.offset ?? 0,
+                                        animated: false,
+                                    });
+                                }}
+                                style={{
+                                    width: MIN_TOUCH,
+                                    height: MIN_TOUCH,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                }}
+                            >
+                                <View
+                                    style={{
+                                        width: 36,
+                                        height: 36,
+                                        borderRadius: radius.full,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        backgroundColor:
+                                            id === current ? colors.accentSubtle : undefined,
+                                    }}
+                                >
+                                    <SymbolView
+                                        name={ICONS[id] ?? "face.smiling"}
+                                        tintColor={
+                                            id === current
+                                                ? colors.accentText
+                                                : colors.textSecondary
+                                        }
+                                        size={20}
+                                    />
+                                </View>
+                            </Pressable>
+                        ))}
+                    </ScrollView>
+                )}
+            </View>
             <FlatList
                 ref={list}
                 data={rows}
@@ -316,7 +322,7 @@ export function PickerScreen() {
                     )
                 }
             />
-        </View>
+        </>
     );
 }
 
