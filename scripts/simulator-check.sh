@@ -3,6 +3,7 @@
 # A screen that fails does not stop the others, until six have failed: what the app recorded is
 # printed, its log and what its threads did are kept with the screenshots, and the check fails at
 # the end.
+# A screen whose picture stays empty fails too.
 # Usage: simulator-check.sh <App.app> <output folder>
 set -euo pipefail
 
@@ -95,6 +96,34 @@ slow_start() {
         2>/dev/null | grep -E "\[$pid:.* took ([3-9]|[1-9][0-9]+)\.[0-9]+ seconds to launch" || true
 }
 
+# drawn <name>: the screenshot shows something. A screen can be recorded before it is drawn, so an
+# empty picture is taken again for a while.
+drawn() {
+    local name="$1" file="$out/$1.png" try said
+    for try in $(seq 15); do
+        said=0
+        node "$(dirname "$0")/check-picture.mjs" "$file" || said=$?
+        case "$said" in
+            0) return 0 ;;
+            1) ;;
+            *)
+                echo "FAIL $name: the screenshot could not be read." >&2
+                return 1
+                ;;
+        esac
+        if [ "$try" = 1 ]; then
+            echo "NOTE $name: the picture is empty, taking it again."
+        fi
+        sleep 2
+        if ! xcrun simctl io "$device" screenshot "$file" >/dev/null; then
+            echo "FAIL $name: no screenshot." >&2
+            return 1
+        fi
+    done
+    echo "FAIL $name: the picture is empty." >&2
+    return 1
+}
+
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
 shoot() {
     local name="$1" appearance="$2" screen="$3"
@@ -166,6 +195,7 @@ shoot() {
         echo "FAIL $name: the line above the tab bar did not appear." >&2
         return 1
     fi
+    drawn "$name" || return 1
     echo "PASS $name: '$screen' opened and the app is running."
 }
 
@@ -352,6 +382,11 @@ inbox=(-genosTestSession 1 -genosTestPath /inbox)
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
+# The activities alone: a close that no person made, and a row written through an AI app.
+rows=(-genosTestInbox activities)
+check inbox-rows-light light inbox "${inbox[@]}" "${rows[@]}"
+check inbox-rows-dark dark inbox "${inbox[@]}" "${rows[@]}"
+check inbox-rows-japanese light inbox "${inbox[@]}" "${rows[@]}" "${japanese[@]}"
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.
 words=(-genosTestInbox words -genosTestPress inbox-answer)
