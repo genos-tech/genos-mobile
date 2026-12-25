@@ -112,6 +112,7 @@ export function Swipe({
         [x, settled]
     );
     const close = useCallback(() => {
+        closeOther = null;
         setOpen(false);
         far.set(false);
         full.set(0);
@@ -138,14 +139,20 @@ export function Swipe({
         },
         [closeThis]
     );
-    const end = useCallback((at: number) => setOpen(at !== 0), []);
+    const end = useCallback(
+        (at: number) => {
+            setOpen(at !== 0);
+            if (at === 0 && closeOther === closeThis) closeOther = null;
+        },
+        [closeThis]
+    );
     const runFirst = useCallback(
         (from: Side) => {
-            setOpen(false);
+            end(0);
             // The vibration came when the row was far enough.
             (from === 1 ? leading : trailing)[0]?.run();
         },
-        [leading, trailing]
+        [leading, trailing, end]
     );
 
     const pan = usePanGesture(
@@ -225,6 +232,9 @@ export function Swipe({
         <GestureDetector gesture={pan}>
             <View
                 collapsable={false}
+                // As in the system's lists: a tap beside the open row closes it and does nothing else.
+                onStartShouldSetResponderCapture={() => !!closeOther && closeOther !== closeThis}
+                onResponderGrant={closeSwiped}
                 onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
                 style={{ overflow: "hidden" }}
             >
