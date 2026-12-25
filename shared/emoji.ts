@@ -1,0 +1,143 @@
+/**
+ * Emoji: the same list as the web app's picker, the team's own ones, and the quick reactions.
+ * The list itself is passed in, as emoji-mart writes it.
+ */
+
+/** An emoji of the team: a picture, written in text as `:name:`. */
+export interface TeamEmoji {
+    name: string;
+    url: string;
+    /** One of the set every team has, not uploaded by this one. */
+    builtIn: boolean;
+}
+
+/** What emoji-mart knows about one. */
+export interface Listed {
+    id: string;
+    name: string;
+    keywords?: string[];
+    skins: { native: string }[];
+}
+
+export interface EmojiList {
+    categories: { id: string; emojis: string[] }[];
+    emojis: Record<string, Listed>;
+}
+
+/** One cell of a picker. */
+export interface Choice {
+    /** What is written into a reaction or a text: the emoji itself, or `:name:`. */
+    value: string;
+    /** The other skin colours, the plain one first. */
+    tones?: string[];
+    /** What it is found by, in lower case. */
+    words: string[];
+}
+
+export interface Section {
+    id: string;
+    choices: Choice[];
+}
+
+/** As many as the web server takes in a name. */
+const NAME = /^:([a-z0-9_+-]{1,50}):$/;
+export const shortcode = (name: string) => `:${name}:`;
+/** The name in `:name:`, or null for anything else. */
+export const nameOf = (value: string): string | null => NAME.exec(value)?.[1] ?? null;
+
+const wordsOf = (...texts: string[]) => [
+    ...new Set(
+        texts.flatMap((text) => {
+            const lower = text.toLowerCase();
+            return [lower, ...lower.split(/[\s_+-]+/)].filter(Boolean);
+        })
+    ),
+];
+
+export function listed(list: EmojiList): Section[] {
+    return list.categories.map(({ id, emojis }) => ({
+        id,
+        choices: emojis.flatMap((key): Choice[] => {
+            const one = list.emojis[key];
+            const tones = one?.skins.map((skin) => skin.native) ?? [];
+            if (!one || !tones[0]) return [];
+            return [
+                {
+                    value: tones[0],
+                    ...(tones.length > 1 && { tones }),
+                    words: wordsOf(one.id, one.name, ...(one.keywords ?? [])),
+                },
+            ];
+        }),
+    }));
+}
+
+/** The team's own first: they are the fewest, and the reason to look there. */
+export function teamChoices(team: TeamEmoji[]): Choice[] {
+    return [...team]
+        .sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || a.name.localeCompare(b.name))
+        .map(({ name }) => ({ value: shortcode(name), words: wordsOf(name) }));
+}
+
+/** Those with a word that is the query first, then a word that starts with it, then the rest. */
+export function searchEmoji(sections: Section[], query: string, most = 120): Choice[] {
+    const wanted = query.trim().toLowerCase().replace(/^:|:$/g, "");
+    if (!wanted) return [];
+    const found: { choice: Choice; rank: number }[] = [];
+    const seen = new Set<string>();
+    for (const { choices } of sections) {
+        for (const choice of choices) {
+            if (seen.has(choice.value)) continue;
+            const rank =
+                choice.value === query.trim() || choice.words.includes(wanted)
+                    ? 0
+                    : choice.words.some((word) => word.startsWith(wanted))
+                      ? 1
+                      : choice.words.some((word) => word.includes(wanted))
+                        ? 2
+                        : 3;
+            if (rank === 3) continue;
+            seen.add(choice.value);
+            found.push({ choice, rank });
+        }
+    }
+    // A stable sort: within a rank the order of the picker stays.
+    return found
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, most)
+        .map(({ choice }) => choice);
+}
+
+/** The server's catalog. It comes from outside, so anything odd in it is left out. */
+export function readTeamEmoji(answer: unknown): TeamEmoji[] {
+    const rows = (answer as { teamEmoji?: unknown } | null)?.teamEmoji;
+    if (!Array.isArray(rows)) return [];
+    return rows.flatMap((row): TeamEmoji[] => {
+        const { name, url, isDefault } = (row ?? {}) as Record<string, unknown>;
+        if (typeof name !== "string" || typeof url !== "string" || !url) return [];
+        if (!nameOf(shortcode(name))) return [];
+        return [{ name, url, builtIn: isDefault === true }];
+    });
+}
+
+/** Offered above the menu of a message by a phone where nothing was chosen. */
+export const QUICK_REACTIONS = ["👍", "🎉", "❤️", "👀", "🙏"];
+
+/**
+ * The quick reactions: what the person chose on the web (kept in the account), then enough of the
+ * phone's own to fill the row.
+ */
+export function quickReactions(chosen: unknown): string[] {
+    const own = Array.isArray(chosen)
+        ? chosen.filter(
+              (one): one is string => typeof one === "string" && !!one && one.length <= 64
+          )
+        : [];
+    return [...new Set([...own, ...QUICK_REACTIONS])].slice(0, QUICK_REACTIONS.length);
+}
+
+/** How many are remembered as used of late. */
+const RECENT = 24;
+
+export const usedEmoji = (recent: string[], value: string): string[] =>
+    [value, ...recent.filter((one) => one !== value)].slice(0, RECENT);
