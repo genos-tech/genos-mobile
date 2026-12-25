@@ -15,6 +15,8 @@ export type WebPartSource =
 /** Everything a web part may ask of the app. Anything else is ignored. */
 export type FromWeb =
     | { type: "ready" }
+    /** What the person opened the page for is on the screen. Only timed. */
+    | { type: "drawn" }
     | { type: "need-token" }
     | { type: "open-link"; url: string }
     | { type: "close" }
@@ -62,6 +64,7 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     const { type, url } = value as Record<string, unknown>;
     if (
         type === "ready" ||
+        type === "drawn" ||
         type === "need-token" ||
         type === "close" ||
         type === "account-changed"
