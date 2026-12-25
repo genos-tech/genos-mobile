@@ -32,3 +32,19 @@ export const descriptionPage = (projectId: number, taskId: string, reader: Reade
         reader,
         "&view=description"
     );
+
+/** The settings, without what the phone or the app decides itself. */
+export const settingsPage = (reader: Reader, tab?: string): string =>
+    withReader("settings", reader, tab ? `&tab=${encodeURIComponent(tab)}` : "");
+
+/** The dashboard of all tasks, on its first tab. */
+export const dashboardPage = (reader: Reader): string =>
+    withReader("tasks", reader, "&view=today");
+
+/** The tasks of a project as a board. */
+export const boardPage = (projectId: number, reader: Reader): string =>
+    withReader(`tasks/project/${projectId}`, reader, "&view=board");
+
+/** A project with its menu: statuses, tags, fields, import and archive. */
+export const projectPage = (projectId: number, reader: Reader): string =>
+    withReader(`tasks/project/${projectId}`, reader);

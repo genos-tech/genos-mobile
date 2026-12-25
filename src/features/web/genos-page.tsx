@@ -8,6 +8,7 @@ import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { WebPart } from "@/platform/web-part";
 import { colors } from "@/theme";
+import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 
 /** What stands last in the address of a file. Only a name to show: it decides nothing. */
@@ -22,9 +23,12 @@ function fileName(url: string): string {
 
 export function GenosPage({
     page,
+    modal = false,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
+    /** Shown over the tabs: it goes away when a link of it leads to another screen of the app. */
+    modal?: boolean;
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -57,7 +61,11 @@ export function GenosPage({
                     />
                 </View>
             }
-            onOpenLink={(url) => void open(url, fileName(url))}
+            onOpenLink={(url) => {
+                const target = openable(url);
+                if (modal && target && "app" in target && router.canDismiss()) router.dismissAll();
+                void open(url, fileName(url));
+            }}
             onClose={close}
         />
     );

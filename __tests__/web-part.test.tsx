@@ -67,6 +67,7 @@ test.each([
     ['{"type":"ready","extra":1}', { type: "ready" }],
     ['{"type":"open-link","url":"/task/1"}', { type: "open-link", url: "/task/1" }],
     ['{"type":"open-link"}', null],
+    ['{"type":"account-changed"}', { type: "account-changed" }],
     ['{"type":"sign-out"}', null],
     ['"ready"', null],
     ["null", null],
@@ -104,6 +105,20 @@ test("other addresses are blocked; a tapped link opens outside the app", async (
     expect(start({ url: "tel:123", navigationType: "click" })).toBe(false);
     expect(start({ url: "mailto:a@b.example", navigationType: "click" })).toBe(false);
     expect(open.mock.calls).toEqual([["https://other.example/"], ["mailto:a@b.example"]]);
+});
+
+test("the page itself, and no frame in it, may hand a key to an authenticator app", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no such app"));
+    open.mockClear();
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    await render(<WebPart source={page} />);
+    const start = mockView.props.onShouldStartLoadWithRequest;
+    const url = "otpauth://totp/Genos?secret=A";
+    expect(start({ url, isTopFrame: false, navigationType: "click" })).toBe(false);
+    expect(start({ url, isTopFrame: true, navigationType: "other" })).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    expect(start({ url, isTopFrame: true, navigationType: "click" })).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
 });
 
 test("the view keeps nothing and lets the library open nothing by itself", async () => {

@@ -385,6 +385,9 @@ export const en = {
         noneFound: "No tasks found",
         failed: { title: "Couldn’t load the tasks", body: "Genos didn’t answer." },
         searchOffline: "Offline. Only the tasks on this iPhone are searched",
+        dashboard: "Dashboard",
+        board: "Board",
+        manage: "Manage project",
         projectGone: {
             title: "This project isn’t available",
             body: "It was deleted, or you are no longer in it.",
@@ -525,6 +528,7 @@ export const en = {
     account: {
         open: "Account",
         signedInAs: "Signed in as {name}",
+        settings: "Settings",
         signOut: "Sign out",
         close: "Close",
     },

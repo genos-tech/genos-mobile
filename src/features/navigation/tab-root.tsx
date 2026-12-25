@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 
 import { useCapture } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
@@ -12,8 +12,8 @@ export function TabToolbar({
     menu,
 }: {
     compose?: boolean;
-    /** One more button. A `Stack.Toolbar.Menu` itself: the bar does not look inside a component. */
-    menu?: ReactElement | null;
+    /** More buttons and menus, themselves: the bar does not look inside a component. */
+    menu?: ReactNode;
 }) {
     const t = useMessages();
     const router = useRouter();
