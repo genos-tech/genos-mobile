@@ -21,15 +21,17 @@ import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
+import { markCheck } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
-import { joinDrafts, type NamedPicture } from "@shared/compose";
+import { compose, joinDrafts, type NamedPicture } from "@shared/compose";
 import { format } from "@shared/format";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
 import type { Outgoing } from "@shared/outgoing";
-import { draftPlain, RICH } from "@shared/rich";
+import { draftPlain, sameBody } from "@shared/rich";
 
+import { EVERY_KIND, SAMPLE } from "./field-samples";
 import { FormatBar } from "./format-bar";
 import { type Formats, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
 import type { Editing } from "./use-message-actions";
@@ -360,6 +362,23 @@ export function Composer({
               }
             : null
     );
+    // The one thing only the real field can show: what it is handed, it gives back.
+    const roundTrip = useRef(false);
+    useTestPress(
+        "round-trip",
+        rich
+            ? async () => {
+                  focus();
+                  put(EVERY_KIND);
+                  await new Promise((done) => setTimeout(done, 1000));
+                  const back = (await formatted.current?.read()) ?? "";
+                  const [was, is] = [EVERY_KIND, back].map((one) => compose(one)?.body ?? []);
+                  roundTrip.current = sameBody(was!, is!);
+                  markCheck("genosRoundTrip", roundTrip.current ? "same" : back);
+              }
+            : null,
+        () => roundTrip.current
+    );
     useTestPress(
         "colors",
         rich
@@ -606,17 +625,6 @@ export function Composer({
         </View>
     );
 }
-
-const SAMPLE = `${RICH}<html>
-<p><b>Release notes</b> for <i>Friday</i>, see <code>v2.3</code></p>
-<ul>
-<li>Faster search</li>
-<li><span style="color: red;">One open bug</span></li>
-</ul>
-<blockquote>
-<p>Ship it after lunch</p>
-</blockquote>
-</html>`;
 
 const touch = {
     width: MIN_TOUCH,

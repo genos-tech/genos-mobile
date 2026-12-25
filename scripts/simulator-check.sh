@@ -339,6 +339,9 @@ check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
 largest rich-large-text light write-rich "${rich[@]}"
 check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
+# Every kind of formatting goes into the native field and must come back the same.
+check rich-round-trip light round-trip "${chat[@]}" -genosTestPress round-trip
+echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"
