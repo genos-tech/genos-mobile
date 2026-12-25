@@ -1,6 +1,6 @@
 /**
- * The screens that few people need on a phone. Genos shows the pages of the web app for them. A
- * page that says its own title leaves the one of the bar empty.
+ * The screens that few people need on a phone. Genos shows the pages of the web app for them; each
+ * page says its own title and actions, which `GenosPage` puts in the screen's bar.
  */
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback } from "react";
@@ -30,18 +30,13 @@ export function SettingsScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <GenosPage page={page} modal />
+            <GenosPage page={page} title="" modal />
         </>
     );
 }
 
 export function DashboardScreen() {
-    return (
-        <>
-            <Stack.Screen options={{ title: "" }} />
-            <GenosPage page={dashboardPage} />
-        </>
-    );
+    return <GenosPage page={dashboardPage} title="" />;
 }
 
 function useProjectPage(page: (projectId: number, reader: Reader) => string) {
@@ -52,20 +47,10 @@ function useProjectPage(page: (projectId: number, reader: Reader) => string) {
 export function BoardScreen() {
     const t = useMessages();
     const page = useProjectPage(boardPage);
-    return (
-        <>
-            <Stack.Screen options={{ title: t.tasks.board }} />
-            <GenosPage page={page} />
-        </>
-    );
+    return <GenosPage page={page} title={t.tasks.board} />;
 }
 
 export function ManageProjectScreen() {
     const page = useProjectPage(projectPage);
-    return (
-        <>
-            <Stack.Screen options={{ title: "" }} />
-            <GenosPage page={page} />
-        </>
-    );
+    return <GenosPage page={page} title="" />;
 }

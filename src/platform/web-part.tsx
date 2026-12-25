@@ -16,6 +16,7 @@ import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
 import {
+    type Bar,
     type FromWeb,
     isAllowedAddress,
     isInlineFrame,
@@ -41,9 +42,21 @@ type Props = {
     onReady?: () => void;
     onOpenLink?: (url: string) => void;
     onClose?: () => void;
+    /** What the page asks the app's top bar to hold, and the way to say which was tapped. Null
+     *  when there is no page to hold one. */
+    onBar?: (bar: Bar | null, press: (id: string) => void) => void;
+    onCopyLink?: (url: string) => void;
 };
 
-export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) {
+export function WebPart({
+    source,
+    cover,
+    onReady,
+    onOpenLink,
+    onClose,
+    onBar,
+    onCopyLink,
+}: Props) {
     const view = useRef<WebView<object>>(null);
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
@@ -55,6 +68,10 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
         setCovered(true);
         setFailed(new Error("web part did not load"));
     };
+    // The bar's buttons belonged to the page that is gone.
+    useEffect(() => {
+        if (failed) onBar?.(null, () => {});
+    }, [failed, onBar]);
     // A page whose code did not arrive says nothing.
     useEffect(() => {
         if (!waiting) return;
@@ -91,6 +108,10 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
                 return timed("web_screen.drawn");
             case "open-link":
                 return onOpenLink?.(message.url);
+            case "bar":
+                return onBar?.(message.bar, (id) => tell({ type: "bar-action", id }));
+            case "copy-link":
+                return onCopyLink?.(message.url);
             case "close":
                 return onClose?.();
             case "account-changed":
@@ -101,6 +122,7 @@ export function WebPart({ source, cover, onReady, onOpenLink, onClose }: Props) 
 
     if (failed) return <ErrorScreen error={failed} retry={() => setFailed(null)} />;
     const rebuild = () => {
+        onBar?.(null, () => {});
         setCovered(true);
         setLife((n) => n + 1);
     };
