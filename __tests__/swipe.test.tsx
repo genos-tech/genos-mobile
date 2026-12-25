@@ -4,7 +4,7 @@ import { Pressable, Text } from "react-native";
 
 import { closeSwiped, type RowAction, spokenActions, Swipe } from "@/components/swipe";
 
-import { swipe } from "./helpers/swipes";
+import { CANCELED, swipe } from "./helpers/swipes";
 
 jest.mock("expo-haptics", () => ({
     impactAsync: jest.fn(async () => {}),
@@ -75,11 +75,28 @@ test("a finger that comes back does nothing", async () => {
     expect(screen.queryByTestId("close-swiped")).toBeNull();
 });
 
+test("a finger that goes over to the other side does nothing there", async () => {
+    await rows();
+    await swipe(0, -20, -120, 700);
+    expect(did).toEqual([]);
+    expect(behind("read")).toBeNull();
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+});
+
+test("a long swipe that the system takes away does nothing", async () => {
+    await rows();
+    await swipe(0, -20, -600, CANCELED);
+    expect(did).toEqual([]);
+    expect(screen.queryByTestId("close-swiped")).toBeNull();
+});
+
 test("a side without actions does not move", async () => {
     await rows(1, [action("mute")], []);
     await swipe(0, 20, 700);
     expect(did).toEqual([]);
     expect(behind("mute")).toBeNull();
+    await swipe(0, 20, -700);
+    expect(did).toEqual([]);
 });
 
 test("an open row closes with a tap on it, with a scroll, and when another one opens", async () => {

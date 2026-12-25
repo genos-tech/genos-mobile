@@ -66,3 +66,9 @@ test("a long list of people is searched, a short one has no field", async () => 
     await render(<PickScreen />);
     expect(screen.queryByLabelText("Search people")).toBeNull();
 });
+
+test("with nothing to choose from it says why, under its own title", async () => {
+    ask([], { none: "Your projects are not here yet." });
+    await render(<PickScreen />);
+    expect(screen.getByText("Your projects are not here yet.")).toBeOnTheScreen();
+});

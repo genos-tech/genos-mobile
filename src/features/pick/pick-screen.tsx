@@ -99,12 +99,12 @@ export function PickScreen() {
                     </CardRow>
                 )}
                 ListEmptyComponent={
-                    wanted ? (
+                    wanted || request.none ? (
                         <ThemedText
                             variant="secondary"
                             style={{ textAlign: "center", padding: spacing.lg }}
                         >
-                            {t.newChat.noPeople}
+                            {wanted ? t.newChat.noPeople : request.none}
                         </ThemedText>
                     ) : undefined
                 }

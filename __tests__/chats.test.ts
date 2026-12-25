@@ -716,6 +716,40 @@ describe("what the person does with a chat", () => {
         expect(saved).toEqual([{ muted_chats: [other, mine] }, { muted_chats: [other] }]);
     });
 
+    test("a list of mutes from before the mute does not undo it", async () => {
+        const { store } = await setup();
+        const held: (() => void)[] = [];
+        const hold = () => new Promise<void>((resolve) => held.push(resolve));
+        let asked = 0;
+        const chats = createChats({
+            store,
+            api: {
+                get: async (path: string) => {
+                    if (!path.includes("notification")) return { pins: [], channels: [] };
+                    asked += 1;
+                    // The second one is the app's own, on its way while the mute is saved.
+                    if (asked === 2) await hold();
+                    return { muted_chats: [] };
+                },
+                put: hold,
+            } as unknown as Api,
+            userId: "me",
+            teamId: "t",
+        });
+        await chats.open();
+        const done = chats.mute(one, "Kiosk launch", true);
+        await settle();
+        const connected = chats.onConnected();
+        await settle();
+        const [saved, answered] = held;
+        saved!();
+        expect(await done).toBe("done");
+        answered!();
+        await connected;
+        expect(asked).toBe(2);
+        expect(chats.get().muted.has("c1")).toBe(true);
+    });
+
     test("without a connection, or with a list nobody can read, nothing is written", async () => {
         const offline = await act({ down: true });
         expect(await offline.chats.mute(one, "", true)).toBe("offline");

@@ -305,7 +305,7 @@ export function Composer({
                                     accessibilityRole="button"
                                     accessibilityLabel={t.chat.cancel}
                                     onPress={onCancel}
-                                    style={[touch, ,]}
+                                    style={touch}
                                 >
                                     <SymbolView
                                         name="xmark"
