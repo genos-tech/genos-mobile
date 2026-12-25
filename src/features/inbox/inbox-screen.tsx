@@ -112,13 +112,16 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
             openPeek(router, { peek: looked, open: () => open(key, target) }),
         [router, open]
     );
-    // The newest row that leads to something.
+    // The newest row whose words are on the device without a server, for the simulator check.
     const first = state?.activities
         .map(({ entry }) => ({
             key: entry.key,
             row: activityRow(entry, t.inbox.words, t.chats.row, names, userId),
         }))
-        .find(({ row }) => peekOf(row.target, []));
+        .find(({ row }) => {
+            const kind = peekOf(row.target, [])?.peek.kind;
+            return kind === "chat" || kind === "thread";
+        });
     useTestPress(
         "inbox-peek",
         first

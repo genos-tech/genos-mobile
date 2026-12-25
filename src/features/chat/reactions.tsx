@@ -2,12 +2,13 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { useMessages } from "@/i18n";
-import { colors, spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { ThreadSummary } from "@shared/messages";
 import type { ReactionGroup } from "@shared/reactions";
@@ -17,17 +18,24 @@ const CHIP = 30;
 const AROUND = { top: 7, bottom: 7, left: 3, right: 3 };
 const FACE = 22;
 
-/** One capsule for each emoji. A tap adds the person's own reaction or takes it back. */
+/**
+ * One capsule for each emoji. A tap adds the person's own reaction or takes it back. The last one
+ * opens the picker, as on the web: holding the message must not be the only way there.
+ */
 export function Reactions({
     groups,
     onPress,
     onLongPress,
+    onAdd,
 }: {
     groups: ReactionGroup[];
     onPress: (emoji: string) => void;
     /** Shows who gave it. */
     onLongPress: (emoji: string) => void;
+    /** Chooses one from all of them. */
+    onAdd: () => void;
 }) {
+    const t = useMessages();
     /** Those that were there when the message came on the screen do not move. */
     const [before] = useState(() => new Set(groups.map(({ emoji }) => emoji)));
     if (!groups.length) return null;
@@ -42,6 +50,27 @@ export function Reactions({
                     />
                 </Comes>
             ))}
+            <Press
+                accessibilityRole="button"
+                accessibilityLabel={t.reactions.add}
+                hitSlop={AROUND}
+                onPress={onAdd}
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    minHeight: CHIP,
+                    minWidth: MIN_TOUCH,
+                    paddingHorizontal: 10,
+                    borderRadius: CHIP / 2,
+                    borderCurve: "continuous",
+                    backgroundColor: colors.fill,
+                }}
+            >
+                <LineSymbol name="face.smiling" tintColor={colors.textSecondary} size={17} />
+                <LineSymbol name="plus" tintColor={colors.textSecondary} size={10} />
+            </Press>
         </View>
     );
 }

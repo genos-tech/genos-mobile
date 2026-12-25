@@ -129,10 +129,11 @@ export function useMessageActions(
             menu: setOpen,
             reply: onReply,
             react,
+            reactMore: (message) => void reactMore(message),
             who,
             notSent,
         }),
-        [onReply, react, who, notSent]
+        [onReply, react, reactMore, who, notSent]
     );
 
     const edit = (message: Message) => {

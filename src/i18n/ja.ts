@@ -303,6 +303,7 @@ export const ja: Messages = {
     reactions: {
         title: "リアクション",
         who: "リアクションした人",
+        add: "リアクションを追加",
         all: "すべて",
         you: "自分",
         none: "リアクションはもうありません",

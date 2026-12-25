@@ -1,4 +1,4 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
 import { TextInput, View } from "react-native";
 
@@ -282,7 +282,7 @@ function Card({
                                     }}
                                 >
                                     {icon ? (
-                                        <SymbolView
+                                        <LineSymbol
                                             name={icon}
                                             tintColor={colors.textTertiary}
                                             size={icon === "star.fill" ? 12 : 14}
