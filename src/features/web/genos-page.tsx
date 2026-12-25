@@ -12,12 +12,12 @@ import { useOpenFile } from "@/features/files/use-files";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { WebPart } from "@/platform/web-part";
 import { pageShape } from "@shared/loading-shape";
 import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
 
+import { KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
 
 /** How long the title says that the link was copied, as on a task. */
@@ -81,10 +81,10 @@ export function GenosPage({
         <>
             <Stack.Screen options={{ title: shown }} />
             {held ? <PageBar bar={held.bar} press={held.press} /> : null}
-            <WebPart
+            <KeptWebPart
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
-                source={{ kind: "page", path }}
+                path={path}
                 cover={<TakingShape shape={pageShape(path)} />}
                 onOpenLink={(url) => {
                     const target = openable(url);
