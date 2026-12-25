@@ -9,7 +9,6 @@ import { PortalProvider } from "react-native-teleport";
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
-import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
@@ -95,8 +94,6 @@ function Root() {
                             name="capture"
                             options={{
                                 ...sheet,
-                                // Where the keyboard takes it anyway. From the half, a chip tapped
-                                // before the keyboard is up leaves the text under the keyboard.
                                 sheetInitialDetentIndex: "last",
                                 title: t.capture.title,
                             }}
@@ -155,7 +152,6 @@ function Root() {
                 </Stack>
                 {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
                 {open ? <WebPartCheck /> : null}
-                {open && !outdated ? <PushHost account={open} /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );
