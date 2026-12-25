@@ -498,12 +498,15 @@ test("what the parts ask for at once, at the first connection and at the next on
         await openChats();
         const data = (await startData(account))!;
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
-        await waitFor(() => expect(paths().sort()).toEqual(lists));
+        // Also the team's emoji and the account's quick reactions.
+        const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
+        await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji].sort()));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
         await act(async () => mockSockets[0]!.connect());
         await waitFor(() => expect(data.inbox.get().asOf).toBeGreaterThan(asOf));
         // Nothing for each chat, and no more than a phone sends to one server at once.
+        // Those two change seldom: they are not asked for again so soon.
         await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
