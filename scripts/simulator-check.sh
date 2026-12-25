@@ -371,7 +371,9 @@ check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
 largest rich-large-text light write-rich "${rich[@]}"
 check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
-# What can be named after "#".
+# Who and what can be named after "@" and "#".
+check name-at-light light write-at "${chat[@]}" -genosTestPress write-at
+check name-at-japanese light write-at "${chat[@]}" "${japanese[@]}" -genosTestPress write-at
 check name-hash-light light write-hash "${chat[@]}" -genosTestPress write-hash
 check name-hash-dark dark write-hash "${chat[@]}" -genosTestPress write-hash
 # Every kind of formatting goes into the native field and must come back the same.

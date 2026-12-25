@@ -376,6 +376,15 @@ export function Composer({
         else change("@");
     });
     useTestPress(
+        "write-at",
+        rich
+            ? () => {
+                  focus();
+                  formatted.current?.begin("@");
+              }
+            : null
+    );
+    useTestPress(
         "write-hash",
         rich
             ? () => {
