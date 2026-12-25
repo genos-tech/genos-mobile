@@ -55,8 +55,8 @@ function png(paint: Paint, { alpha = true, deep = false, filters = [0] } = {}) {
         const out = Buffer.alloc(1 + line.length);
         out[0] = filter;
         line.forEach((value, at) => {
-            const a = at >= pixel ? line[at - pixel] : 0;
-            const c = at >= pixel ? above[at - pixel] : 0;
+            const a = at >= pixel ? line[at - pixel]! : 0;
+            const c = at >= pixel ? above[at - pixel]! : 0;
             out[1 + at] = (value - predicted(filter, a, above[at]!, c)) & 255;
         });
         lines.push(out);

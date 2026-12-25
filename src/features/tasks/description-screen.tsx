@@ -17,14 +17,11 @@ export function DescriptionScreen({ id, projectId }: { id: string; projectId: nu
         (reader: Reader) => descriptionPage(projectId, id, reader),
         [projectId, id]
     );
+    if (known) return <GenosPage page={page} title={t.tasks.description} />;
     return (
         <>
             <Stack.Screen options={{ title: t.tasks.description }} />
-            {known ? (
-                <GenosPage page={page} />
-            ) : (
-                <MessageView title={t.notFound.title} body={t.notFound.body} />
-            )}
+            <MessageView title={t.notFound.title} body={t.notFound.body} />
         </>
     );
 }

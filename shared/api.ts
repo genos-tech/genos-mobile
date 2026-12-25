@@ -136,3 +136,20 @@ function kindOf(status: number): ApiErrorKind {
     if (status === 404) return "not-found";
     return status >= 500 || status === 429 || status === 408 ? "server" : "rejected";
 }
+
+/**
+ * `api` for one sign-in. Once `ended` says so no request leaves any more, also not the next step of
+ * something that began before: its token would be that of whoever signed in since.
+ */
+export function apiUntil(api: Api, ended: () => boolean): Api {
+    const go = async <T>(ask: () => Promise<T>): Promise<T> => {
+        if (ended()) throw new ApiError("signed-out", undefined, false, true);
+        return ask();
+    };
+    return {
+        get: (path, query) => go(() => api.get(path, query)),
+        post: (path, body) => go(() => api.post(path, body)),
+        put: (path, body) => go(() => api.put(path, body)),
+        delete: (path, query) => go(() => api.delete(path, query)),
+    };
+}

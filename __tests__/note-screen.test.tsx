@@ -75,7 +75,7 @@ test.each([
     [projectPage(3, reader), "/app/workspace/tasks/project/3", null],
 ])("%s", (page, path, view) => {
     const more = view ? `&view=${view}` : "";
-    expect(page).toBe(`${path}?team=t%201%26x%3D2&lang=ja${more}`);
+    expect(page).toBe(`${path}?team=t%201%26x%3D2&lang=ja&bar=1${more}`);
     expect(isAllowedAddress(pageUrl(page), { kind: "page", path: page })).toBe(true);
 });
 

@@ -1,10 +1,30 @@
 import { render } from "@testing-library/react-native";
 import { ScrollView, Text } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { FormScreen } from "@/components/form-screen";
 import { MessageView } from "@/components/message-view";
 
+jest.mock("react-native-keyboard-controller", () => {
+    const { createElement } = jest.requireActual("react");
+    const { ScrollView } = jest.requireActual("react-native");
+    return {
+        KeyboardAwareScrollView: jest.fn((props: object) => createElement(ScrollView, props)),
+    };
+});
+
 afterEach(() => jest.restoreAllMocks());
+
+test("a form gives the keyboard its room without jumping under the bar", async () => {
+    await render(
+        <FormScreen>
+            <Text>Words</Text>
+        </FormScreen>
+    );
+    const [props] = jest.mocked(KeyboardAwareScrollView).mock.lastCall!;
+    expect(props.bottomOffset).toBeGreaterThan(0);
+    expect(props).not.toHaveProperty("automaticallyAdjustKeyboardInsets");
+});
 
 test.each([
     ["a form", FormScreen],
