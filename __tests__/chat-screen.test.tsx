@@ -947,6 +947,23 @@ test("the message shown in its menu cannot be opened there", async () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
+// A list takes every touch over it, so a press area under it is never reached by a finger. A test
+// press calls the handler and cannot tell, so this looks at where the area is.
+test("the press that closes the menu is in its list, behind the cards", async () => {
+    await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    const beside = screen.getByRole("button", { name: "Close" });
+    let around = beside.parent;
+    while (around && around.type !== "RCTScrollView") around = around.parent;
+    expect(around).toBeTruthy();
+    // The first child is drawn under the cards that follow it.
+    expect(beside.parent!.children[0]).toBe(beside);
+    await fireEvent.press(beside);
+    await settle();
+    expect(choice("Copy")).toBeNull();
+});
+
 test("saving one edit leaves the next one alone", async () => {
     const { did } = await setup([message(1, own), message(2, own)]);
     await show();

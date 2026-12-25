@@ -86,10 +86,8 @@ export function MessageMenu({
                 onAccessibilityEscape={() => close()}
                 style={{ flex: 1 }}
             >
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.chat.close}
-                    onPress={() => close()}
+                <View
+                    pointerEvents="none"
                     style={[
                         StyleSheet.absoluteFill,
                         { backgroundColor: colors.background, opacity: 0.86 },
@@ -97,7 +95,8 @@ export function MessageMenu({
                 />
                 <ScrollView
                     alwaysBounceVertical={false}
-                    pointerEvents="box-none"
+                    // Otherwise, with a keyboard up, the first tap only puts it away.
+                    keyboardShouldPersistTaps="always"
                     contentContainerStyle={{
                         flexGrow: 1,
                         justifyContent: "center",
@@ -106,9 +105,16 @@ export function MessageMenu({
                         paddingHorizontal: 12,
                         paddingTop: insets.top + spacing.sm,
                         paddingBottom: insets.bottom + spacing.sm,
-                        pointerEvents: "box-none",
                     }}
                 >
+                    {/* A tap beside the cards closes the menu. It is in the list, behind the
+                        cards: a list takes every touch over it, so nothing under it gets one. */}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t.chat.close}
+                        onPress={() => close()}
+                        style={StyleSheet.absoluteFill}
+                    />
                     {message ? (
                         <>
                             <View
