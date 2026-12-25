@@ -1,0 +1,438 @@
+/**
+ * One conversation with Genos. It lives as long as the person is signed in, so an answer goes on
+ * while another screen is open. Earlier conversations are on the server.
+ *
+ * Nothing is asked before `send`, and a question the server did not take is back in the field.
+ */
+import { type Api, ApiError, type OpenStream, type Stream } from "./api";
+import {
+    type AskCard,
+    type AskEvent,
+    asCard,
+    createLines,
+    isValues,
+    readEvent,
+} from "./ask-events";
+import { type AskSource, asSources, mergeSources } from "./ask-sources";
+
+// Every JavaScript runtime has these. Declared here because this folder has no platform types.
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
+/** Text comes in many small pieces. The screen is drawn again only this often. */
+const DRAW_MS = 80;
+/**
+ * After so long a silence the connection is dead. The server says something at every step, but one
+ * step can think for minutes, and closing the connection ends its work.
+ */
+const SILENCE_MS = 300_000;
+
+/** Why a question was not taken. The server's own words speak of buying, so they are not kept. */
+export type AskProblem = "limit" | "busy" | "away" | "offline" | "failed";
+
+/** Why an answer has no end. */
+export type AskFailure = "failed" | "limit" | "tooLong" | "narrower" | "declined";
+
+export interface AskStep {
+    step: number;
+    tool: string;
+    state: "running" | "done" | "failed";
+}
+
+export interface AskTurn {
+    id: string;
+    question: string;
+    steps: AskStep[];
+    answer: string;
+    sources: AskSource[];
+    /**
+     * "waiting": for a yes or no to `card`. "expired" and "undecided": nobody gave one in time.
+     * "settled": it was given somewhere else. "refused": the server never began.
+     */
+    state:
+        | "running"
+        | "done"
+        | "stopped"
+        | "failed"
+        | "lost"
+        | "waiting"
+        | "expired"
+        | "undecided"
+        | "settled"
+        | "refused";
+    failure?: AskFailure;
+    card?: AskCard;
+    /** What the person said to the last card. Kept, because a lost yes may have been heard. */
+    decision?: "approve" | "reject";
+}
+
+export interface AskState {
+    turns: AskTurn[];
+    sessionId: string | null;
+    draft: string;
+    /** Why the last question, or the last yes or no, was not taken. */
+    problem: AskProblem | null;
+    /** An earlier conversation that is being fetched, or that could not be. */
+    opening: { id: string; status: "loading" | "failed" | "gone" } | null;
+}
+
+export interface AskSession {
+    id: string;
+    question: string;
+    at: number;
+    turns: number;
+}
+
+export interface AskOptions {
+    /** Null in a build with no servers. */
+    server: { api: Api; open: OpenStream } | null;
+    teamId: string;
+    locale: () => string;
+    /** The question as it was typed when the app was last open. */
+    draft?: string;
+    keepDraft: (text: string) => unknown;
+    onError?: (error: unknown) => void;
+}
+
+const EMPTY = { turns: [], sessionId: null, problem: null, opening: null };
+const RUNS = "/api/v2/agent";
+/** The header with the conversation that a question was put into. */
+const SESSION = "X-Genos-Session";
+
+const FAILURES: [RegExp, AskFailure][] = [
+    [/\bAI credits\b/, "limit"],
+    [/conversation has grown too long/, "tooLong"],
+    [/safety check|declined to answer/, "declined"],
+    [
+        /grew too large|too long to write|length limit|final answer in \d+ steps|could not put together/,
+        "narrower",
+    ],
+];
+
+const failureOf = (message: string): AskFailure =>
+    FAILURES.find(([pattern]) => pattern.test(message))?.[1] ?? "failed";
+
+function problemOf(error: unknown): AskProblem {
+    if (!(error instanceof ApiError)) return "failed";
+    if (error.limitReached) return "limit";
+    if (error.status === 429) return "busy";
+    if (error.kind === "offline") return "offline";
+    return error.kind === "server" ? "away" : "failed";
+}
+
+const isOver = ({ state }: AskTurn) => state !== "running" && state !== "waiting";
+
+/** One question of an earlier conversation, as the server tells it. */
+function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | null {
+    if (!isValues(value) || typeof value.query !== "string") return null;
+    const answer = typeof value.answer === "string" ? value.answer : "";
+    const error = typeof value.error === "string" ? value.error : "";
+    const card = value.status === "awaiting_approval" ? asCard(value.pending_approval) : null;
+    let state: AskTurn["state"] = "done";
+    if (value.status === "awaiting_approval") {
+        // Only the last question can still be decided: the others were left behind.
+        if (value.approval_expired === true) state = "expired";
+        else state = card && isLast ? "waiting" : "undecided";
+    } else if (value.status === "cancelled") state = "stopped";
+    else if (error) state = "failed";
+    else if (value.status === "error") state = "refused";
+    return {
+        id: typeof value.run_id === "string" ? value.run_id : `earlier-${index}`,
+        question: value.query,
+        steps: [],
+        answer,
+        sources: asSources(value.sources),
+        state,
+        ...(state === "failed" && { failure: failureOf(error) }),
+        ...(state === "waiting" && { card: card! }),
+    };
+}
+
+function readSessions(value: unknown): AskSession[] {
+    const rows = isValues(value) && Array.isArray(value.sessions) ? value.sessions : [];
+    return rows.flatMap((row: unknown): AskSession[] => {
+        if (!isValues(row) || typeof row.session_id !== "string") return [];
+        return [
+            {
+                id: row.session_id,
+                question: typeof row.first_query === "string" ? row.first_query : "",
+                at: Date.parse(String(row.last_active_at)) || 0,
+                turns: Number(row.turn_count) || 0,
+            },
+        ];
+    });
+}
+
+export function createAsk({
+    server,
+    teamId,
+    locale,
+    draft = "",
+    keepDraft,
+    onError = () => {},
+}: AskOptions) {
+    let state: AskState = { ...EMPTY, draft };
+    let stopped = false;
+    let count = 0;
+    /** The answer that arrives now. */
+    let current: Stream | null = null;
+    /** Text that came and is not drawn yet. */
+    let undrawn = "";
+    let drawing: number | undefined;
+    const listeners = new Set<() => void>();
+
+    const publish = (change: Partial<AskState>) => {
+        if (stopped) return;
+        state = { ...state, ...change };
+        listeners.forEach((listener) => listener());
+    };
+    const last = () => state.turns.at(-1);
+    const setLast = (change: Partial<AskTurn>, more: Partial<AskState> = {}) =>
+        publish({ ...more, turns: [...state.turns.slice(0, -1), { ...last()!, ...change }] });
+
+    function draw() {
+        clearTimeout(drawing);
+        drawing = undefined;
+        if (!undrawn) return;
+        const text = undrawn;
+        undrawn = "";
+        setLast({ answer: last()!.answer + text });
+    }
+
+    function write(text: string) {
+        if (text === state.draft) return;
+        publish({ draft: text });
+        void keepDraft(text);
+    }
+
+    /** Ends the answer that arrives now. What came of it stays. */
+    function cut(how: Partial<AskTurn>) {
+        draw();
+        const stream = current;
+        current = null;
+        stream?.close();
+        const turn = last();
+        if (turn?.state !== "running") return;
+        setLast({
+            ...how,
+            steps: turn.steps.filter((step) => step.state !== "running"),
+        });
+    }
+
+    function hear(event: AskEvent) {
+        if (event.type === "text") {
+            undrawn += event.text;
+            drawing ??= setTimeout(draw, DRAW_MS);
+            return;
+        }
+        draw();
+        const turn = last()!;
+        switch (event.type) {
+            case "step": {
+                const { type: _, ...step } = event;
+                const at = turn.steps.findIndex(
+                    (one) => one.step === step.step && one.tool === step.tool
+                );
+                setLast({
+                    steps:
+                        at < 0
+                            ? [...turn.steps, step]
+                            : turn.steps.map((one, index) => (index === at ? step : one)),
+                });
+                return;
+            }
+            case "sources":
+                setLast({ sources: mergeSources(turn.sources, event.sources) });
+                return;
+            case "card":
+                cut({ state: "waiting", card: event.card, decision: undefined });
+                return;
+            case "done":
+                cut({ state: "done" });
+                if (event.sessionId) publish({ sessionId: event.sessionId });
+                return;
+            case "error":
+                cut({ state: "failed", failure: failureOf(event.message) });
+        }
+    }
+
+    /** Reads one answer to its end. Rejects only when the server did not take the question. */
+    async function follow(stream: Stream, onTaken: () => void) {
+        const mine = () => current === stream;
+        let silence: number | undefined;
+        const listen = () => {
+            clearTimeout(silence);
+            silence = setTimeout(() => mine() && cut({ state: "lost" }), SILENCE_MS);
+        };
+        current = stream;
+        listen();
+        try {
+            const reply = await stream.reply;
+            if (!mine()) return;
+            // Told at the start, so an answer that has no end still belongs to a conversation.
+            const sessionId = reply.header?.(SESSION);
+            if (sessionId) publish({ sessionId });
+            onTaken();
+            const lines = createLines((line) => {
+                const event = mine() && readEvent(line);
+                if (event) hear(event);
+            });
+            try {
+                await stream.read((text) => {
+                    listen();
+                    lines.push(text);
+                });
+                lines.end();
+            } catch {
+                // Said below: an answer without its end is a lost one.
+            }
+            if (mine()) cut({ state: "lost" });
+        } catch (error) {
+            // Stopped here meanwhile, so it is no news.
+            if (mine()) throw error;
+        } finally {
+            clearTimeout(silence);
+        }
+    }
+
+    /** `typed`: from the field, where it goes back to when the server does not take it. */
+    async function ask(question: string, turns: AskTurn[], typed: boolean) {
+        if (!server || stopped) return;
+        const turn: AskTurn = {
+            id: `asked-${(count += 1)}`,
+            question,
+            steps: [],
+            answer: "",
+            sources: [],
+            state: "running",
+        };
+        const before = state.turns;
+        publish({ turns: [...turns, turn], problem: null, opening: null });
+        const { sessionId } = state;
+        const stream = server.open(`${RUNS}/ask/`, {
+            query: question,
+            team_id: teamId,
+            // Its questions are on the screen, so it goes on however long ago it was.
+            ...(sessionId ? { session_id: sessionId, resume: true } : { new_conversation: true }),
+            locale: locale(),
+        });
+        // The field's copy on the device stays until now: the app may be closed before that.
+        const taken = () => {
+            if (!stopped && !state.draft) void keepDraft("");
+        };
+        try {
+            await follow(stream, taken);
+            taken();
+        } catch (error) {
+            onError(error);
+            current = null;
+            publish({ turns: before, problem: problemOf(error) });
+            if (typed) write([question, state.draft].filter((text) => text.trim()).join("\n"));
+        }
+    }
+
+    return {
+        get: () => state,
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+
+        write,
+
+        /** Asks what is in the field. */
+        send() {
+            const question = state.draft.trim();
+            const turn = last();
+            if (!question || turn?.state === "running" || !server) return;
+            if (state.opening?.status === "loading") return;
+            publish({ draft: "" });
+            // A change that waits is left behind. The server does nothing without a yes.
+            const turns = state.turns.map(
+                (one): AskTurn => (one.state === "waiting" ? { ...one, state: "undecided" } : one)
+            );
+            void ask(question, turns, true);
+        },
+
+        /** Asks the last question again. What was already answered of it stays. */
+        again() {
+            const turn = last();
+            if (!turn || !isOver(turn)) return;
+            // A yes may have been heard, also when nothing was answered to it.
+            const keeps = turn.answer || turn.decision || turn.state === "done";
+            void ask(turn.question, keeps ? state.turns : state.turns.slice(0, -1), false);
+        },
+
+        stop: () => cut({ state: "stopped" }),
+
+        /** Yes or no to the change that waits. */
+        async decide(decision: "approve" | "reject") {
+            const turn = last();
+            if (turn?.state !== "waiting" || !turn.card || !server) return;
+            setLast({ state: "running", decision }, { problem: null });
+            const stream = server.open(`${RUNS}/decide/`, {
+                run_id: turn.card.runId,
+                approval_token: turn.card.token,
+                decision,
+            });
+            try {
+                await follow(stream, () => {});
+            } catch (error) {
+                onError(error);
+                current = null;
+                const { status } = error instanceof ApiError ? error : {};
+                if (status === 410) setLast({ state: "expired" });
+                else if (status === 409) setLast({ state: "settled" });
+                // Safe to say again: the server takes one answer for one card.
+                else setLast({ state: "waiting" }, { problem: problemOf(error) });
+            }
+        },
+
+        /** Leaves this conversation. The server keeps it. */
+        startNew() {
+            cut({ state: "stopped" });
+            publish(EMPTY);
+        },
+
+        /** Goes on with an earlier conversation. */
+        async open(id: string) {
+            if (!server) return;
+            cut({ state: "stopped" });
+            publish({ ...EMPTY, opening: { id, status: "loading" } });
+            const isWanted = () => state.opening?.id === id;
+            try {
+                const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
+                const session = await server.api.get<unknown>(path, { team_id: teamId });
+                const rows =
+                    isValues(session) && Array.isArray(session.turns) ? session.turns : [];
+                const turns = rows.flatMap(
+                    (row, index) => readTurn(row, index, index === rows.length - 1) ?? []
+                );
+                if (isWanted()) publish({ turns, sessionId: id, opening: null });
+            } catch (error) {
+                const gone = error instanceof ApiError && error.kind === "not-found";
+                if (!gone) onError(error);
+                if (isWanted()) publish({ opening: { id, status: gone ? "gone" : "failed" } });
+            }
+        },
+
+        /** Earlier conversations, the newest first. With words: those with a question like it. */
+        async sessions(words = ""): Promise<AskSession[]> {
+            if (!server) return [];
+            const found = await server.api.get<unknown>(`${RUNS}/sessions/`, {
+                team_id: teamId,
+                search: words.trim() || undefined,
+            });
+            return readSessions(found).sort((a, b) => b.at - a.at);
+        },
+
+        /** Signed out, or another account: nothing goes on. */
+        end() {
+            cut({ state: "stopped" });
+            stopped = true;
+            clearTimeout(drawing);
+        },
+    };
+}
+
+export type Ask = ReturnType<typeof createAsk>;
