@@ -2,7 +2,7 @@ name: probe
 # A throwaway branch that looks into one question. Never merged.
 on:
     push:
-        branches: [a-nativelook-probe-swipe]
+        branches: [a-nativelook-probe-all]
 permissions:
     contents: read
 env:
@@ -10,7 +10,7 @@ env:
 jobs:
     probe:
         runs-on: macos-26
-        timeout-minutes: 60
+        timeout-minutes: 90
         env:
             EXPO_PUBLIC_SIMULATOR_CHECK: "1"
             EXPO_PUBLIC_TEST_SESSION: "1"

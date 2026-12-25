@@ -24,14 +24,21 @@ shot() { # name, wait for screen, args
     echo "TRAIL $name | opened=$(pref genosOpenedScreen)"
 }
 sed -i '' 's/^check() {$/check() { [[ "$1" =~ $ONLY ]] || return 0;/' "$here/../scripts/simulator-check.sh"
-ONLY='(-swipe-|^chats-(light|dark)$|^inbox-light$|^tasks-light$|^flagged-light$|^task-light$|^project-light$|peek-light)' \
+ONLY='^(chats-(light|dark|large)|chat-(light|dark|large|offline)|thread-(light|dark|large)|found-light|search-(light|dark|large|none|offline|later-light|chat-light)|inbox-(light|dark|large|japanese)|tasks-(light|large)|task-(light|large|end)|project-(light|japanese)|notes-|flagged-(light|large)|capture-(light|large|task)|remind-(light|large)|account-(light|large)|new-chat-light|chosen-light|message-menu-light)' \
     "$here/../scripts/simulator-check.sh" "$app" "$out/pictures" 2>&1 | grep -v "^SKIP"
 # With real taps.
 xcrun simctl uninstall "$device" "$bundle"; xcrun simctl install "$device" "$app"
 brew install xcodegen >/dev/null 2>&1
 cd "$here" && xcodegen generate
+brew install ffmpeg >/dev/null 2>&1
+xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/taps.mp4" >/dev/null 2>&1 &
+film=$!
 TEST_RUNNER_APP_ID="$bundle" xcodebuild test -project Probe.xcodeproj -scheme Tests \
     -destination "id=$device" -resultBundlePath "$out/taps.xcresult" >"$out/taps.log" 2>&1
+kill -INT "$film"; wait "$film"
+mkdir -p "$out/film"
+# Twenty pictures a second, five seconds to a sheet.
+ffmpeg -loglevel error -i "$out/taps.mp4" -vf "fps=20,scale=180:-1,tile=20x5" "$out/film/%03d.jpg"
 grep PROBE "$out/taps.log" || tail -60 "$out/taps.log"
 xcrun xcresulttool export attachments --path "$out/taps.xcresult" --output-path "$out/taps" || true
 rm -rf "$out/taps.xcresult"
