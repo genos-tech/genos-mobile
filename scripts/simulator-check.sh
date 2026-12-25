@@ -111,7 +111,7 @@ shoot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | two-step | welcome | update) ;; # nothing is opened before it is clear for whom
+        sign-in | sign-in-email | two-step | welcome | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -195,6 +195,10 @@ check sign-in-light light sign-in
 check sign-in-dark dark sign-in
 check sign-in-japanese light sign-in "${japanese[@]}"
 largest sign-in-large-text light sign-in
+# With the keyboard open: what is above the field stays below the bar.
+email=(-genosTestPress sign-in-email)
+check sign-in-keyboard-light light sign-in-email "${email[@]}"
+largest sign-in-keyboard-large-text light sign-in-email "${email[@]}"
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
 check two-step-light light two-step -genosTestPath /two-step
@@ -280,6 +284,8 @@ check found-dark dark chat "${found[@]}"
 largest found-large-text light chat "${found[@]}"
 check found-thread-light light thread -genosTestSession 1 \
     -genosTestPath "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1"
+# One member is left while it is open: the bar has the new name and no line of members.
+check chat-alone-light light chat-alone "${chat[@]}" -genosTestPress chat-alone
 # What is behind its buttons: the test build presses them itself.
 check message-menu-light light message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
@@ -343,6 +349,10 @@ check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
 largest inbox-large-text light inbox "${inbox[@]}"
+# A question answered in own words, with the keyboard open.
+words=(-genosTestInbox words -genosTestPress inbox-answer)
+check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
+largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
