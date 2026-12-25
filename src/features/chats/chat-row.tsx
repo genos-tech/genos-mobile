@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { ThemedText } from "@/components/themed-text";
+import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
@@ -81,6 +82,7 @@ export const ChatListRow = memo(function ChatListRow({
                     kind={row.kind}
                     size={large ? LARGE_AVATAR : AVATAR}
                     online={online}
+                    {...chatPicture(chat)}
                 />
             </View>
             <View

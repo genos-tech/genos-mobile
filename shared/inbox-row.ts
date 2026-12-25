@@ -64,7 +64,7 @@ export interface Sentence {
 }
 
 export interface ActivityRow {
-    picture: { person: string } | "bell" | "genos" | "app";
+    picture: { person: string; userId?: string } | "bell" | "genos" | "app";
     sentence: Sentence;
     text: string;
     target: Target | null;
@@ -267,10 +267,18 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
     }
     const { lines } = previewOf(body, rows.refs);
     return {
-        picture: sender ? { person: sender.name || words.someone } : "genos",
+        picture: sender ? pictureOf(sender, words) : "genos",
         sentence: plain(title || lines[0] || words.said.news),
         text: title ? text : (lines[1] ?? ""),
         target: noticeTarget(entry, chats),
+    };
+}
+
+/** Who a row is from, for the picture before it. */
+function pictureOf(who: Item["sender"], words: InboxWords) {
+    return {
+        person: who?.name || words.someone,
+        ...(who?.userId && { userId: who.userId }),
     };
 }
 
@@ -285,7 +293,7 @@ export function activityRow(
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
     return {
-        picture: closedByGenos(entry) ? "genos" : { person: entry.actor?.name || words.someone },
+        picture: closedByGenos(entry) ? "genos" : pictureOf(entry.actor, words),
         sentence: feedSentence(entry, words, chats, userId),
         text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
         target: feedTarget(entry),
@@ -311,6 +319,8 @@ function asker({ sender, body }: Item): string {
 export interface RequestRow {
     sentence: Sentence;
     person: string;
+    /** Whose picture stands before it. */
+    userId?: string;
     /** What it is about, such as the name of a note. */
     about: string;
     target: Target | null;
@@ -347,12 +357,14 @@ export function requestRow(
         ? {
               sentence: person ? named(ask[0], person) : plain(written),
               person: person || words.someone,
+              userId: entry.sender?.userId,
               about: string(ask[1]) || boldOf(body, rows),
               target: ask[2],
           }
         : {
               sentence: plain(written),
               person: person || words.someone,
+              userId: entry.sender?.userId,
               about: title ? text : "",
               target: null,
           };

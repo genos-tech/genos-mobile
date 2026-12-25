@@ -28,6 +28,7 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
+import { createPictures, type Pictures } from "@shared/pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
 import { createSearch, type Search } from "@shared/search";
@@ -48,6 +49,8 @@ export interface Data {
     chats: Chats;
     /** Who is online. */
     presence: Presence;
+    /** Whose picture is where. */
+    pictures: Pictures;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
     /** Quick capture: what is written there, and what waits to be saved. */
@@ -164,6 +167,8 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await capture.open();
+    const pictures = createPictures({ store, api: liveBase ? api : null, teamId, onError });
+    await pictures.open();
     const presence = createPresence();
     const inbox = createInbox({
         store,
@@ -192,6 +197,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestFlags,
                 fillWithTestInbox,
                 fillWithTestNotes,
+                fillWithTestPictures,
                 fillWithTestTasks,
             } = await import("./test-chats");
             await fillWithTestChats(store, userId);
@@ -200,6 +206,8 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestNotes(store);
+            await fillWithTestPictures(store);
+            await pictures.open();
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
@@ -252,6 +260,7 @@ async function start(account: OpenAccount): Promise<Running> {
             store,
             chats,
             presence,
+            pictures,
             starter,
             capture,
             inbox,
@@ -273,6 +282,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 stopAll([
                     end,
                     () => presence.stop(),
+                    () => pictures.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
                     () => flags.stop(),
@@ -292,7 +302,11 @@ async function start(account: OpenAccount): Promise<Running> {
             void sync.onConnected().catch(onError);
             void capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
-            void inbox.onConnected().finally(() => flags.onConnected());
+            // Pictures last: everything works without them.
+            void inbox
+                .onConnected()
+                .finally(() => flags.onConnected())
+                .finally(() => pictures.refresh());
             void tasks.onConnected();
             void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
@@ -381,6 +395,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => sync.stop(),
             () => chats.stop(),
             () => presence.stop(),
+            () => pictures.stop(),
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
@@ -418,6 +433,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         chats,
         presence,
+        pictures,
         starter: createStarter({ api: from, teamId, userId }),
         capture,
         inbox,

@@ -40,7 +40,7 @@ test("a mention names the chat, and opens it", () => {
     expect([text, target, picture]).toEqual([
         "Words of a",
         { app: { screen: "chat", id: "c1" } },
-        { person: "Ben Okafor" },
+        { person: "Ben Okafor", userId: "ben" },
     ]);
     expect(says(activity("a", { channelId: "direct" }))).toBe("Ben Okafor mentioned you");
     expect(says(activity("a"), ja)).toBe("Ben Okafor がKiosk launchであなたをメンション");

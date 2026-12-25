@@ -155,8 +155,17 @@ function Notice({ text, taskId }: { text: string; taskId: string | null }) {
 const senderOf = (item: Item, me: Me) => {
     const sender = isUnsent(item)
         ? { userId: me.userId, userName: me.name }
-        : (item.sender as { userId?: string; userName?: string } | null);
-    return { name: sender?.userName ?? "", mine: sender?.userId === me.userId };
+        : (item.sender as {
+              userId?: string;
+              userName?: string;
+              avatarImgPath?: string;
+          } | null);
+    return {
+        name: sender?.userName ?? "",
+        mine: sender?.userId === me.userId,
+        userId: sender?.userId,
+        picture: sender && "avatarImgPath" in sender ? sender.avatarImgPath : undefined,
+    };
 };
 
 function Content(props: RowProps) {

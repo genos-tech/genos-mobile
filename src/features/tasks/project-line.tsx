@@ -23,7 +23,7 @@ export function ProjectLine({ project, first, last }: Place & { project: Project
             onPress={() => openProject(project.id)}
             style={{ flexDirection: "row", alignItems: "center", gap: GAP, paddingVertical: 11 }}
         >
-            <Avatar name={project.name} kind="project" size={SIZE} />
+            <Avatar name={project.name} kind="project" size={SIZE} projectId={project.id} />
             <View style={{ flex: 1 }}>
                 <ThemedText style={{ fontWeight: "500" }}>{project.name}</ThemedText>
             </View>

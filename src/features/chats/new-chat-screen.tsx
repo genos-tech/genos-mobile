@@ -281,7 +281,14 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             spoken={[item.name, item.detail, there && t.chats.row.online]
                                 .filter(Boolean)
                                 .join(". ")}
-                            picture={<Avatar name={item.name} size={AVATAR} online={there} />}
+                            picture={
+                                <Avatar
+                                    name={item.name}
+                                    size={AVATAR}
+                                    online={there}
+                                    userId={item.userId}
+                                />
+                            }
                             title={item.name}
                             detail={item.detail}
                             checked={group ? checked : undefined}

@@ -21,6 +21,27 @@ export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks } from "./test-tasks";
 
 const MINUTE = 60_000;
+
+/** Some people have a picture and some have none, so that both are seen. */
+const testPicture = (name: string): string | null => {
+    const sum = [...name].reduce((total, letter) => total + letter.codePointAt(0)!, 0);
+    const file = ["test-person-a", "test-person-b"][sum % 3];
+    return file ? `user_profiles/${file}.png` : null;
+};
+
+/** The team's list of pictures, as it is kept on the device. */
+export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
+    const language = testLanguage();
+    const names = [
+        ...CHATS[language].flatMap(({ name, by }) => [name, by]),
+        ...TALK[language].map(({ by }) => by),
+    ];
+    const people = [...new Set(names)].flatMap((name) => {
+        const path = testPicture(name);
+        return path ? [[name, path]] : [];
+    });
+    await store.setMark("pictures:people", JSON.stringify(people));
+}
 const DAY = 24 * 60 * MINUTE;
 
 interface TestChat {
@@ -401,7 +422,9 @@ const toMessage =
     ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
-            name === "me" ? { userId, userName: "Mika Lund" } : { userId: name, userName: name };
+            name === "me"
+                ? { userId, userName: "Mika Lund" }
+                : { userId: name, userName: name, avatarImgPath: testPicture(name) };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -528,7 +551,16 @@ export async function fillWithTestChats(
             id,
             kind: chat.kind,
             title: chat.kind === direct ? "" : chat.name,
-            dmPartner: chat.kind === direct ? { userId: chat.name, userName: chat.name } : null,
+            dmPartner:
+                chat.kind === direct
+                    ? {
+                          userId: chat.name,
+                          userName: chat.name,
+                          avatarImgPath: testPicture(chat.name),
+                      }
+                    : null,
+            // The first group has a picture of its own.
+            ...(index === 2 && { profileImageUrl: "channel_profiles/test-group.png" }),
             unreadCount: chat.unread ?? 0,
             mentionedAt: chat.mention ? 1 : null,
             memberCount: chat.kind === direct ? null : 8,

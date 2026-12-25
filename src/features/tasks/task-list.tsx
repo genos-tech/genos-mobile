@@ -26,7 +26,16 @@ import { type Search, useOffline, useTasks } from "./use-tasks";
 export type ListRow =
     | { key: string; heading: string; count: number }
     | ({ key: string; project: Project } & Place)
-    | ({ key: string; row: TaskRow; status: string; detail?: string; under?: number } & Place);
+    | ({ key: string; row: TaskRow } & More & Place);
+
+/** What a list says about a task besides the task itself. */
+interface More {
+    status: string;
+    detail?: string;
+    /** Set when `detail` is a person. */
+    personId?: string;
+    under?: number;
+}
 
 const keyOf = (item: ListRow) => item.key;
 
@@ -35,7 +44,7 @@ export function group(
     key: string,
     heading: string | null,
     rows: TaskRow[],
-    more: (row: TaskRow) => { status: string; detail?: string; under?: number }
+    more: (row: TaskRow) => More
 ): ListRow[] {
     return [
         ...(heading && rows.length
@@ -91,6 +100,7 @@ export function TaskList({
                         row={item.row}
                         status={item.status}
                         detail={item.detail}
+                        personId={item.personId}
                         under={item.under}
                         first={item.first}
                         last={item.last}

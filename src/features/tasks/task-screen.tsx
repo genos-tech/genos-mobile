@@ -199,6 +199,7 @@ export function TaskScreen({
                                     row={item.child}
                                     status={statusName(item.child, value?.statuses)}
                                     detail={item.child.assignee?.name}
+                                    personId={item.child.assignee?.userId}
                                     first={item.first}
                                     last={item.last}
                                     today={today}
@@ -319,7 +320,16 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 people.join(", ") + (task.moreAssignees ? ` +${task.moreAssignees}` : "") ||
                 t.tasks.nobody,
             quiet: !people.length,
-            mark: people.length === 1 ? <Avatar name={people[0]!} size={26 * scale} /> : null,
+            mark:
+                people.length === 1 ? (
+                    <Avatar
+                        name={people[0]!}
+                        size={26 * scale}
+                        userId={
+                            task.assignee?.name === people[0] ? task.assignee?.userId : undefined
+                        }
+                    />
+                ) : null,
             choose: edit.assignee,
             busy: edit.asking,
         },
@@ -588,7 +598,7 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Avatar name={comment.by.name} size={PICTURE} />
+            <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
                 <View
                     style={{

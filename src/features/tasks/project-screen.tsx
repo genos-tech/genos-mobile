@@ -77,6 +77,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const more = (row: TaskRow) => ({
             status: statusName(row, names),
             detail: row.assignee?.name,
+            personId: row.assignee?.userId,
             under: asking ? 0 : under.get(row.id),
         });
         if (asking) return group("found", null, found ?? [], more);

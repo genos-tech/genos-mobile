@@ -9,6 +9,31 @@ import type { Downloader } from "@shared/files";
 import type { Outgoing } from "@shared/outgoing";
 
 const CONTENT: Record<string, string> = {
+    // Two invented people and a group, for the places that show pictures.
+    "test-person-a.png":
+        "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABQ0lEQVR42u3awQ3CMBBE0amEOzVQ" +
+        "DhKVUggtUAAS9xBQ4njH7PpLv4J3s3d0vT3pR4IAIIAAAggggAACiAACCCCAAAIIIIAIoHRAr8d9" +
+        "EUArKN+aDmg7zXAmpaAZyKRcOn4jpdMxGymjjtNISXVsRsqr4zECaChQtI7BCKBxQB6daCOABgE5" +
+        "dUKNAAIIIIAAAggggAACCCDeYgCVAuI/CCD+pAHiLsZlldv8FLd51h0mJhZm0y/MGqRYua5gMQNm" +
+        "Jw0QQARQIqDT+bJoaqBPji0VB2pDGY6ldDRmJiWlsTEpNY2BSQVoQplUSSfCSJVoIphUUqejkarq" +
+        "9DJSYZ0uRqqtc9xI5XUOGgEUA5RL54iRJtFpNtI8Om1GAHUFyq7TYARQP6AaOnuNAALIA1RJZ5cR" +
+        "QAAZgOrpbDcCCCCAAALoj4HeVXV5hG1v8jQAAAAASUVORK5CYII=",
+    "test-person-b.png":
+        "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABJklEQVR42u3auxFCMQxEUdVIRB2E" +
+        "1EVp5EvOb5g3WNLK944qOJktxf1yYr5MQAAQQAABBBBAAAHEAAQQQAABBBBAADEA2QHdruenAegN" +
+        "yqfZDuh3mnKmsKApZAovnXyjsNNJNgpHnUyjMNVJMwpfnRwjgEqBVuskGAFUB5Sjs9oIoCKgTJ2l" +
+        "RgABBBBAAAEEEEAAAQQQbzGARgHxHwQQf9IAsRdjs8pufovdPNcdSUxcmG1/YXZAiivXN1icAXMn" +
+        "DRBADEBGQHppayAdajiQ/tooIC3LHkgpWQIpPRsgldYdSA1qCqRm9QJSy7oAqXH1QGpfJZBMqgGS" +
+        "VQA1A5JheUCyLQNI5gFUCqQRAVQEpEEBBFA3II0LIID6AGloAAEEEEAAmQM9AOkNJM1NbF20AAAA" +
+        "AElFTkSuQmCC",
+    "test-group.png":
+        "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABUUlEQVR42u3ZwQ3CMAxG4X8JGIAZ" +
+        "mIcbEzFTb0yEhMStQqQ0bZImTvykN8F3sGRbj+lNKwkCgAACCCCAAAIIIAIIIIAAAgigRr2epzmA" +
+        "ll3CXAOt05Ri0vA6mUbyoJNj5AgozUh+dFwA5eikGQEEEECHGgEEEEAAMaQBsmMEkPtdjGWVcwcH" +
+        "M1NMfDXeHO35iwEEEEAAkRegy3SbA+gvTSkmDa+TaaThaTKZ5IQmmUnedPYayRvNXib5pNnOJOc6" +
+        "UaPDgc7365xBmiiTKrj8ZJBmhUnVXBKk6uuERqrvskWqFU3IpIYui1IWaL6TBZewLoEquBiUklka" +
+        "I1Iy7tKcSV24NJRSXy71pdSpSzWpcYAOkhoQqKzUyEBFpFwA5TA5AkqT8gi0S8o10BYpgCJSAEWk" +
+        "AIoEEEAAAQQQQAABBBABBBBAAAEEEEAAEUAAAQSQkT639wL6+C4C5gAAAABJRU5ErkJggg==",
     // Two small screens on a table.
     "test-chat-kiosks.png":
         "iVBORw0KGgoAAAANSUhEUgAAAsQAAAG8BAMAAAAr4q6BAAAAFVBMVEX7+PDm3M3JtJi5r6IuXn3FVmsr" +
