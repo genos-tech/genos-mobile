@@ -18,7 +18,7 @@ import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { markCheck } from "@/platform/simulator-check";
 import { useSize } from "@/platform/size";
-import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { format } from "@shared/format";
 
 import genosMark from "../../../assets/genos-mark.png";
@@ -47,7 +47,16 @@ export function GenosLine() {
     };
     const size = useSize(() => markCheck("genosLine", placement));
     return (
-        <View {...size} style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+        <View
+            {...size}
+            style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                borderRadius: radius.full,
+                backgroundColor: colors.onGlass,
+            }}
+        >
             <Press
                 // Named by what it shows, so Voice Control can press it by saying that.
                 accessibilityRole="button"
