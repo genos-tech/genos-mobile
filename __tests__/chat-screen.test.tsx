@@ -19,6 +19,7 @@ import { ThreadScreen } from "@/features/chat/thread-screen";
 import { useRead } from "@/features/chat/use-room";
 import { type DataState, useDataState } from "@/features/data/data";
 import { answerEmoji } from "@/features/emoji/pick";
+import { answerGif } from "@/features/gif/pick";
 import { createStore, migrate } from "@/features/offline/store";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
@@ -1016,7 +1017,7 @@ describe("photos and files", () => {
             .mockImplementation(() => {});
         await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
         const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Photos", "Camera", "Files", "Cancel"]);
+        expect(options.options).toEqual(["Photos", "Camera", "Files", "GIF", "Cancel"]);
         chosen(index);
         await settle();
     };
@@ -1398,4 +1399,48 @@ test("closing the picker without a choice leaves the text as it was", async () =
     await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
     await act(async () => answerEmoji(null));
     expect(field().props.value).toBe("Well");
+});
+
+const YES = {
+    id: "g",
+    title: "Yes GIF",
+    url: "https://media.giphy.com/media/g/giphy.gif",
+    preview: "https://media.giphy.com/media/g/200w.gif",
+    width: 480,
+    height: 270,
+};
+const gifBlock = {
+    type: "image",
+    props: { name: "Yes GIF", url: `${YES.url}#size=480x270` },
+    children: [],
+};
+
+test("a GIF waits in the field until it is sent, as on the web", async () => {
+    const { sent } = await setup([message(1)]);
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Add GIF" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/gif");
+    await act(async () => answerGif(YES));
+    await settle();
+    expect(screen.getByLabelText("GIF Yes GIF")).toBeOnTheScreen();
+    expect(sent).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect((sent[0] as { body: unknown[] }).body).toEqual([gifBlock]);
+    expect(screen.queryByLabelText("GIF Yes GIF")).toBeNull();
+});
+
+test("with text in the field the GIF button gives way, and + still has it", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "Well");
+    expect(screen.queryByRole("button", { name: "Add GIF" })).toBeNull();
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation();
+    await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
+    const [{ options }, pick] = sheet.mock.calls[0]!;
+    await act(async () => pick(options.indexOf("GIF")));
+    expect(mockRouter.push).toHaveBeenCalledWith("/gif");
+    await act(async () => answerGif(null));
+    expect(field().props.value).toBe("Well");
+    sheet.mockRestore();
 });

@@ -301,6 +301,17 @@ export const ja: Messages = {
         symbols: "記号",
         flags: "旗",
     },
+    gif: {
+        title: "GIF",
+        add: "GIFを追加",
+        search: "GIFを検索",
+        clear: "消去",
+        none: "GIFは見つかりませんでした",
+        notSetUp: "このサーバーではGIF検索が設定されていません。",
+        offline: "接続がありません。検索には接続が必要です。",
+        failed: "現在、GIF検索を利用できません。",
+        attribution: "GIPHYの提供",
+    },
     reactions: {
         title: "リアクション",
         who: "リアクションした人",

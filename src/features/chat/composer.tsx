@@ -6,6 +6,7 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    Text,
     TextInput,
     useWindowDimensions,
     View,
@@ -98,6 +99,11 @@ export function MessageField({
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
     useTestPress("choose-files", chosen.add);
+    // For the picture of a GIF that waits in the field.
+    useTestPress(
+        "gif-chosen",
+        () => void data.gifs("").then(({ gifs }) => gifs[0] && chosen.link(gifs[0]))
+    );
     if (editing) {
         return (
             <Composer
@@ -177,6 +183,7 @@ export function Composer({
     const { height } = useWindowDimensions();
     const { team } = useEmoji();
     const emojiName = useMessages().emoji.add;
+    const gifName = useMessages().gif.add;
     const focused = useRef(false);
     const [text, setText] = useState(draft);
     const [cursor, setCursor] = useState(draft.length);
@@ -287,8 +294,15 @@ export function Composer({
         if (typing) field.current?.focus();
     };
 
+    const addGif = async () => {
+        const typing = focused.current;
+        await chosen?.addGif();
+        if (typing && here.current) field.current?.focus();
+    };
+
     // Not awaited: the press is done when the picker is up, not when it is closed again.
     useTestPress("emoji", chosen ? () => void addEmoji() : null);
+    useTestPress("gif", chosen ? () => void addGif() : null);
     useTestPress("write", () => {
         field.current?.focus();
         change("@");
@@ -409,6 +423,20 @@ export function Composer({
                                     size={22}
                                 />
                             </Pressable>
+                            {/* Gives its room to the text once there is some; "+" has it too. */}
+                            {chosen && !text ? (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={gifName}
+                                    onPress={() => void addGif()}
+                                    style={({ pressed }) => [
+                                        touch,
+                                        { opacity: pressed ? 0.5 : 1 },
+                                    ]}
+                                >
+                                    <GifMark />
+                                </Pressable>
+                            ) : null}
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={onCancel ? t.chat.save : t.chat.send}
@@ -456,6 +484,30 @@ const touch = {
     alignItems: "center",
     justifyContent: "center",
 } as const;
+
+/** The word in a frame: the system has no symbol for it. */
+function GifMark() {
+    return (
+        <View
+            style={{
+                paddingHorizontal: 3,
+                height: 19,
+                justifyContent: "center",
+                borderRadius: 5,
+                borderWidth: 1.5,
+                borderColor: colors.textSecondary,
+            }}
+        >
+            {/* A mark like the symbols beside it, so it keeps its size. */}
+            <Text
+                allowFontScaling={false}
+                style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary }}
+            >
+                GIF
+            </Text>
+        </View>
+    );
+}
 
 /** Who can be named, over the field while a name is typed. */
 function People({ people, onPick }: { people: Person[]; onPick: (person: Person) => void }) {
