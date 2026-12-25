@@ -200,10 +200,12 @@ test("older replies that could not be loaded are said, and asked for again", asy
     server.olderDown = true;
     await thread.open();
     expect(thread.get()).toMatchObject({ status: "ready", older: "failed", missing: 4 });
+    // A reply that is not here may still be there.
+    expect(thread.get().complete).toBe(false);
     expect(texts()).toEqual(["text 6"]);
     server.olderDown = false;
     await thread.onConnected();
-    expect(thread.get()).toMatchObject({ older: "idle", missing: 0 });
+    expect(thread.get()).toMatchObject({ older: "idle", missing: 0, complete: true });
     expect(texts()).toEqual(OLDEST_FIRST);
 });
 
@@ -252,6 +254,71 @@ test("a chat that is fetched anew has its older replies asked for again", async 
     await settle();
     await settle();
     expect(texts()).toEqual(["text 3", "text 2"]);
+});
+
+/** A thread whose message counts more replies than the server gives, as under a plan's limit. */
+async function fewerThanCounted() {
+    const parts = await setup([message(1, { replyCount: 30 })], [reply(8)]);
+    parts.server.single.m1 = message(1, { replyCount: 30 });
+    parts.server.older = () => ({ messages: [reply(7), reply(8)], hasMore: false });
+    const again = () => {
+        const thread = createThread({
+            channelId: "c1",
+            rootId: "m1",
+            store: parts.store,
+            api: parts.api,
+            catchUp: parts.sync.catchUp,
+        });
+        open.push(thread);
+        return thread;
+    };
+    await parts.thread.open();
+    parts.thread.close();
+    return { ...parts, again };
+}
+
+test("a thread the server gave in full is not paged again when it is opened again", async () => {
+    const { again, pages } = await fewerThanCounted();
+    const thread = again();
+    const seen: number[] = [];
+    thread.subscribe(() => seen.push(thread.get().missing));
+    await thread.open();
+    expect(pages).toHaveLength(1);
+    expect(thread.get()).toMatchObject({ status: "ready", missing: 0, older: "idle" });
+    // No line for missing replies comes and goes on the way.
+    expect(seen.every((missing) => missing === 0)).toBe(true);
+});
+
+test.each(["main", "threads"] as const)(
+    "and it is paged again once the %s part of its chat is fetched anew",
+    async (timeline) => {
+        const { again, pages, store } = await fewerThanCounted();
+        await store.applyDelta("c1", timeline, {
+            server_time: message(20).tsSent,
+            force_full_reload: true,
+            data: {
+                messages: timeline === "main" ? [message(1, { replyCount: 30 })] : [reply(8)],
+            },
+        });
+        await again().open();
+        expect(pages).toHaveLength(2);
+    }
+);
+
+test("and also after its chat left the device and came back", async () => {
+    const { again, pages, store } = await fewerThanCounted();
+    await store.forget("c1");
+    await again().open();
+    expect(pages).toHaveLength(2);
+});
+
+test("a thread whose pages did not reach the end is paged again", async () => {
+    const { thread, server, pages } = await setup([message(1, { replyCount: 9 })], [reply(8)]);
+    server.older = () => ({ messages: [reply(7)], hasMore: true });
+    await thread.open();
+    thread.close();
+    await thread.open();
+    expect(pages).toHaveLength(4);
 });
 
 /** A thread whose page of older replies is held back, with what happens in the meantime. */

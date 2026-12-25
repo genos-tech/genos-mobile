@@ -181,3 +181,28 @@ test("a page that never says it is ready ends in the error screen, and can be tr
         jest.useRealTimers();
     }
 });
+
+test("writes how long a page took, with the kind of screen and nothing else", async () => {
+    const written = jest.spyOn(console, "log").mockImplementation(() => {});
+    const source: WebPartSource = {
+        kind: "page",
+        path: "/app/workspace/tasks/project/7?team=t1&lang=en&view=board",
+    };
+    await render(<WebPart source={source} cover={<Text>wait</Text>} />);
+    for (const type of ["need-token", "ready", "drawn"])
+        await act(async () =>
+            mockView.props.onMessage({
+                nativeEvent: { url: pageUrl(source.path), data: JSON.stringify({ type }) },
+            })
+        );
+    expect(written.mock.calls.map(([event]) => event)).toEqual([
+        "[genos] web_screen.opened",
+        "[genos] web_screen.token_sent",
+        "[genos] web_screen.ready",
+        "[genos] web_screen.drawn",
+    ]);
+    for (const [, fields] of written.mock.calls) {
+        expect(fields.view).toBe("BOARD");
+        expect(Object.keys(fields).filter((key) => key !== "view" && key !== "ms")).toEqual([]);
+    }
+});

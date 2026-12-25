@@ -107,7 +107,9 @@ test("an update keeps every row of the installed version, in every table", async
     expect(tables.map(({ name }) => name)).toEqual(Object.keys(ROWS).sort());
     await migrate(db);
     for (const [table, rows] of Object.entries(ROWS)) {
-        expect(await db.all(`SELECT * FROM ${table} ORDER BY rowid`)).toEqual(rows);
+        // By name: a later step may add a column to a table.
+        const columns = Object.keys(rows[0]!);
+        expect(await db.all(`SELECT ${columns} FROM ${table} ORDER BY rowid`)).toEqual(rows);
     }
     const store = createStore(db);
     expect((await store.messages("c1")).map((message) => message.bodyText)).toEqual([
@@ -139,4 +141,7 @@ test("what the update adds can be used at once", async () => {
     expect(await store.taskPage("mine")).toBeNull();
     await store.putTaskPage("mine", 1, { tasks: [] });
     expect(await store.taskPage("mine")).toEqual({ at: 1, value: { tasks: [] } });
+    // The messages that were on the phone already can be searched.
+    const found = await store.find(["reply"], { before: null, limit: 10 });
+    expect(found.map((message) => message.id)).toEqual(["m3"]);
 });
