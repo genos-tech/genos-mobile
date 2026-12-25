@@ -6,6 +6,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { TakingShape } from "@/components/loading/taking-shape";
 import { Message } from "@/components/message-view";
 import { Segments } from "@/components/segments";
 import { ThemedText } from "@/components/themed-text";
@@ -57,7 +58,7 @@ export function CaptureScreen() {
                     <Button title={t.error.retry} onPress={retryData} />
                 </Message>
             ) : (
-                <ActivityIndicator accessibilityLabel={t.loading} style={{ flex: 1 }} />
+                <TakingShape shape="sheet" />
             )}
         </View>
     );

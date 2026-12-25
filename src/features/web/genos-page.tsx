@@ -1,13 +1,13 @@
 /** A page of the Genos web app as part of a screen: signed in, in the app's language, no menus. */
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { ActivityIndicator, View } from "react-native";
 
+import { TakingShape } from "@/components/loading/taking-shape";
 import { useOpenFile } from "@/features/files/use-files";
 import { useSessionState } from "@/features/session/session";
-import { useLanguage, useMessages } from "@/i18n";
+import { useLanguage } from "@/i18n";
 import { WebPart } from "@/platform/web-part";
-import { colors } from "@/theme";
+import { pageShape } from "@shared/loading-shape";
 import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 
@@ -30,7 +30,6 @@ export function GenosPage({
     /** Shown over the tabs: it goes away when a link of it leads to another screen of the app. */
     modal?: boolean;
 }) {
-    const t = useMessages();
     const router = useRouter();
     const language = useLanguage();
     // A file of the note in the viewer; everything else in its own screen or in the browser.
@@ -43,24 +42,11 @@ export function GenosPage({
     );
 
     if (!teamId) return null;
+    const path = page({ teamId, language });
     return (
         <WebPart
-            source={{ kind: "page", path: page({ teamId, language }) }}
-            cover={
-                <View
-                    style={{
-                        flex: 1,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: colors.background,
-                    }}
-                >
-                    <ActivityIndicator
-                        accessibilityLabel={t.loading}
-                        color={colors.textTertiary}
-                    />
-                </View>
-            }
+            source={{ kind: "page", path }}
+            cover={<TakingShape shape={pageShape(path)} />}
             onOpenLink={(url) => {
                 const target = openable(url);
                 if (modal && target && "app" in target && router.canDismiss()) router.dismissAll();
