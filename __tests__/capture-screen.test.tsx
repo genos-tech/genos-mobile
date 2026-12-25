@@ -10,6 +10,7 @@ import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
+import { chooseFrom } from "./helpers/menu";
 
 const mockRouter = { navigate: jest.fn(), back: jest.fn() };
 let mockPath = "/";
@@ -247,8 +248,7 @@ test("one that was refused with the sheet closed is offered again", async () => 
     expect(screen.getByText("1 text needs a look")).toBeOnTheScreen();
     await line.unmount();
     await render(<CaptureScreen />);
-    answers("Save again");
-    await fireEvent.press(button("Not saved: Odd one"));
+    await chooseFrom("Not saved: Odd one", "Save again");
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(capture.get().items).toEqual([]);
 });

@@ -1,0 +1,151 @@
+/**
+ * The one menu of the app: the system's own, and it opens where it was tapped. For a short list.
+ * A long one, or one with pictures of people, is a sheet.
+ */
+import { requireNativeView } from "expo";
+import type { SymbolViewProps } from "expo-symbols";
+import {
+    type ComponentType,
+    type ReactNode,
+    type Ref,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from "react";
+import {
+    type ColorValue,
+    Platform,
+    Pressable,
+    type StyleProp,
+    StyleSheet,
+    View,
+    type ViewStyle,
+} from "react-native";
+
+import { useMessages } from "@/i18n";
+import { choose } from "@/platform/choose";
+import { useTestPress } from "@/platform/test-press";
+
+export interface MenuItem {
+    title: string;
+    run: () => void;
+    /** A second, smaller line. */
+    detail?: string;
+    icon?: SymbolViewProps["name"] & string;
+    /** Only where the color means something. Otherwise the symbol is as the words. */
+    color?: ColorValue;
+    /** How much of a symbol with several parts is filled, from 0 to 1. */
+    level?: number;
+    /** Only in a menu that shows one of several values: the one that is set now. */
+    chosen?: boolean;
+    /** Takes something away. It stands last and apart, whatever its place in the list. */
+    destructive?: boolean;
+}
+
+interface NativeItem extends Omit<MenuItem, "run"> {
+    key: string;
+}
+
+interface NativeProps {
+    ref: Ref<{ open: () => Promise<boolean> }>;
+    name: string;
+    value?: string;
+    heading?: string;
+    disabled?: boolean;
+    groups: NativeItem[][];
+    onChoose: (event: { nativeEvent: { key: string } }) => void;
+    onPressed: (event: { nativeEvent: { pressed: boolean } }) => void;
+    accessibilityLabel: string;
+    style: StyleProp<ViewStyle>;
+}
+
+const NativeMenu: ComponentType<NativeProps> | null =
+    Platform.OS === "ios" ? requireNativeView<NativeProps>("GenosMenu") : null;
+
+export interface MenuHandle {
+    /** Opens it without a tap on it, such as from the row it stands in. */
+    open: () => void;
+}
+
+export function Menu({
+    ref,
+    label,
+    value,
+    title,
+    items,
+    disabled,
+    testPress,
+    style,
+    children,
+}: {
+    ref?: Ref<MenuHandle>;
+    /** What a screen reader calls the button. */
+    label: string;
+    /** And what is set now. */
+    value?: string;
+    /** Small, over the choices. Only for what the button itself does not say. */
+    title?: string;
+    items: MenuItem[];
+    disabled?: boolean;
+    /** The simulator job opens it by this name, and fails if it is not open for the picture. */
+    testPress?: string;
+    style?: StyleProp<ViewStyle>;
+    /** What the button looks like, and how while it is held down or its menu is open. */
+    children: ReactNode | ((pressed: boolean) => ReactNode);
+}) {
+    const cancel = useMessages().chat.cancel;
+    const [pressed, setPressed] = useState(false);
+    const native = useRef<{ open: () => Promise<boolean> }>(null);
+    const list = () => choose(title ?? label, items, cancel);
+    const open = () => {
+        // A system that cannot open a menu by itself shows its list from the bottom instead.
+        if (!native.current) list();
+        else void native.current.open().then((opened) => opened || list(), list);
+    };
+    useImperativeHandle(ref, () => ({ open }));
+    useTestPress(testPress ?? "", testPress ? open : null, () => pressed);
+    const shown = typeof children === "function" ? children(pressed) : children;
+
+    // PLACEHOLDER on Android, which gets its own menu with the Android app.
+    if (!NativeMenu) {
+        return (
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityValue={{ text: value }}
+                disabled={disabled}
+                onPress={list}
+                onPressIn={() => setPressed(true)}
+                onPressOut={() => setPressed(false)}
+                style={style}
+            >
+                {shown}
+            </Pressable>
+        );
+    }
+    const keyed = items.map(({ run: _, ...item }, index) => ({ ...item, key: String(index) }));
+    const groups = [
+        keyed.filter((item) => !item.destructive),
+        keyed.filter((item) => item.destructive),
+    ].filter((group) => group.length);
+    return (
+        <View style={style} onStartShouldSetResponder={() => true}>
+            {/* It takes the tap: a row it stands in must not act on the same one. */}
+            {/* The button over it says all of it. */}
+            <View accessibilityElementsHidden>{shown}</View>
+            <NativeMenu
+                ref={native}
+                name={label}
+                value={value}
+                heading={title}
+                disabled={disabled}
+                groups={groups}
+                onChoose={({ nativeEvent }) => items[Number(nativeEvent.key)]?.run()}
+                onPressed={({ nativeEvent }) => setPressed(nativeEvent.pressed)}
+                // For the tests only: the system reads `name` of the button inside.
+                accessibilityLabel={label}
+                style={StyleSheet.absoluteFill}
+            />
+        </View>
+    );
+}

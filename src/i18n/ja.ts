@@ -297,7 +297,6 @@ export const ja: Messages = {
             title: "メッセージを保存できませんでした",
             body: "iPhoneの空き容量が不足している可能性があります。入力した内容は残っています。",
         },
-        notSentTitle: "このメッセージは送信されていません",
         copy: "コピー",
         delete: "削除",
         cancel: "キャンセル",
