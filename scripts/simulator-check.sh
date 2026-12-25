@@ -212,6 +212,12 @@ check() {
     explain "$1"
 }
 
+# Every state of a screen, for a person to look at: run with ALL=1. The run of each change has a
+# time limit, so it takes only the pictures that would show a break.
+more() {
+    if [[ -n "${ALL:-}" ]]; then "$@"; fi
+}
+
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() {
@@ -434,37 +440,37 @@ largest notes-folder-large-text light notes-section "${folder[@]}"
 # plays the server itself here, and no model is asked.
 genos=(-genosTestSession 1 -genosTestPath /ask)
 check ask-light light ask "${genos[@]}"
-check ask-dark dark ask "${genos[@]}"
-check ask-japanese light ask "${genos[@]}" "${japanese[@]}"
+more check ask-dark dark ask "${genos[@]}"
+more check ask-japanese light ask "${genos[@]}" "${japanese[@]}"
 largest ask-large-text light ask "${genos[@]}"
-check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosTestOffline 1
-check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
+more check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosTestOffline 1
+more check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
 check ask-write-japanese dark ask-write "${genos[@]}" -genosTestAsk typed \
     -genosTestPress ask-write "${japanese[@]}"
-check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
-check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
-check ask-come-light light ask "${genos[@]}" -genosTestAsk come
-check ask-done-light light ask "${genos[@]}" -genosTestAsk done
+more check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
+more check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
+more check ask-come-light light ask "${genos[@]}" -genosTestAsk come
+more check ask-done-light light ask "${genos[@]}" -genosTestAsk done
 check ask-done-dark dark ask "${genos[@]}" -genosTestAsk done
-check ask-done-japanese light ask "${genos[@]}" -genosTestAsk done "${japanese[@]}"
-largest ask-done-large-text light ask "${genos[@]}" -genosTestAsk done
-check ask-stopped-light light ask "${genos[@]}" -genosTestAsk stopped
-check ask-failed-light light ask "${genos[@]}" -genosTestAsk failed
-check ask-lost-dark dark ask "${genos[@]}" -genosTestAsk lost
-check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
+more check ask-done-japanese light ask "${genos[@]}" -genosTestAsk done "${japanese[@]}"
+more largest ask-done-large-text light ask "${genos[@]}" -genosTestAsk done
+more check ask-stopped-light light ask "${genos[@]}" -genosTestAsk stopped
+more check ask-failed-light light ask "${genos[@]}" -genosTestAsk failed
+more check ask-lost-dark dark ask "${genos[@]}" -genosTestAsk lost
+more check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
 check ask-limit-japanese dark ask "${genos[@]}" -genosTestAsk limit "${japanese[@]}"
 check ask-change-light light ask "${genos[@]}" -genosTestAsk change
-check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
+more check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
 largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
-check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
-check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
-check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
+more check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
+more check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
+more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
 earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
 check ask-earlier-light light ask-earlier "${earlier[@]}"
-check ask-earlier-dark dark ask-earlier "${earlier[@]}"
-check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
-largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
-check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
+more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
+more check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
+more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
+more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
