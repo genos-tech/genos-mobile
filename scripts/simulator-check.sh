@@ -306,7 +306,8 @@ check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
 check sign-in-invited-light light sign-in -genosTestPath /sign-in-invited
 more check sign-in-invited-japanese dark sign-in -genosTestPath /sign-in-invited "${japanese[@]}"
 more largest sign-in-invited-large-text light sign-in -genosTestPath /sign-in-invited
-# Apple's button, which is there only where the server has it on, and the step before a new account.
+# The passkey's and Apple's button, which are there only where the server has them on, and the step
+# before a new account.
 check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-japanese light sign-in -genosTestPath /sign-in-apple "${japanese[@]}"
@@ -318,6 +319,7 @@ more check apple-account-japanese light apple-account "${new_account[@]}" "${jap
 more largest apple-account-large-text light apple-account "${new_account[@]}"
 check two-step-light light two-step -genosTestPath /two-step
 check two-step-japanese dark two-step -genosTestPath /two-step "${japanese[@]}"
+more largest two-step-large-text light two-step -genosTestPath /two-step
 # Which account it is, after a sign-in in the browser, and which team, for a person in several.
 check welcome-light light welcome -genosTestSession 1 -genosTestPath /welcome
 team=(-genosTestSession 1 -genosTestPath /choose-team)

@@ -1328,6 +1328,7 @@ export const ja: Messages = {
         google: "Google でサインイン",
         github: "GitHub でサインイン",
         apple: "Apple でサインイン",
+        passkey: "パスキーでサインイン",
         newHere: "Genos は初めてですか？",
         create: "アカウントを作成",
         opensBrowser: "ブラウザで genosai.dev を開きます",
@@ -1378,6 +1379,8 @@ export const ja: Messages = {
         device: "このスマートフォンにサインイン情報を保存できませんでした。再起動して、もう一度お試しください。",
         appleFailed: "Appleでのサインインが完了しませんでした。もう一度お試しください。",
         appleUnavailable: "Appleから応答がありません。少し待ってからお試しください。",
+        passkeyRefused:
+            "このパスキーは使えませんでした。もう一度試すか、別の方法でサインインしてください。",
         emailInUse:
             "このメールアドレスのGenosアカウントがすでにあります。以前と同じ方法でサインインしてください。",
         emailInUsePassword:
@@ -1396,6 +1399,9 @@ export const ja: Messages = {
         submit: "確認",
         useRecovery: "リカバリーコードを使う",
         useApp: "認証アプリを使う",
+        usePasskey: "代わりにパスキーを使う",
+        passkeyRefused:
+            "このパスキーは使えませんでした。もう一度試すか、コードを入力してください。",
         noCode: "6桁のコードを入力してください。",
         noRecoveryCode: "リカバリーコード12文字をすべて入力してください。",
     },
