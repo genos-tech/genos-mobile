@@ -36,6 +36,7 @@ test("a copy of a note that the server takes away leaves the screen", async () =
     const { result } = await renderHook(() => useNoteCopy("personal", "1"));
     await settle();
     expect(result.current.copy).toBeNull();
+    expect(result.current.gone).toBe(true);
 });
 
 test("without an answer the copy stays", async () => {
@@ -46,11 +47,19 @@ test("without an answer the copy stays", async () => {
     expect(result.current.copy).toEqual(copy("Old"));
 });
 
-test("a screen that opened without one does not get one over its editor", async () => {
+test("a note opened for the first time gets the copy that was fetched meanwhile", async () => {
     mockCopies.read.mockResolvedValueOnce(null).mockResolvedValue(copy("Fetched"));
     mockCopies.refresh.mockResolvedValue("kept");
     const { result } = await renderHook(() => useNoteCopy("personal", "1"));
     await settle();
-    expect(result.current.copy).toBeNull();
-    expect(mockCopies.refresh).toHaveBeenCalledWith("personal", "1");
+    expect(result.current.copy).toEqual(copy("Fetched"));
+    expect(result.current.gone).toBe(false);
+});
+
+test("a request with no connection says offline before the live connection does", async () => {
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValue("offline");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.offline).toBe(true);
 });
