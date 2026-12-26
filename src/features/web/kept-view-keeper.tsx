@@ -7,7 +7,7 @@
  * sign-in: a new person, team or language gets a new view. Between screens it waits, unseen, on a
  * page with nothing of anybody on it.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Portal } from "react-native-teleport";
 
@@ -15,9 +15,11 @@ import { useSessionState } from "@/features/session/session";
 import { useLanguage } from "@/i18n";
 import { log } from "@/platform/log";
 import { kindOf } from "@/platform/screen-times";
+import { keepCode, storedCode } from "@/platform/web-code";
 import { WebPart, type WebPartHandle } from "@/platform/web-part";
 import { idlePath, keptPath, readKeptWords } from "@shared/kept-web";
 import type { Reader } from "@shared/web-address";
+import { bootPath, inMessages } from "@shared/web-code";
 import type { Bar, FromWeb } from "@shared/web-part";
 
 import { keptView, useKeptView } from "./kept-view";
@@ -37,6 +39,8 @@ export function KeptViewKeeper() {
     const view = useKeptView();
     const teamId = session.status === "signed-in" ? session.account.teamId : null;
     const opened = useRef({ visit: -1, at: 0 });
+    /** The page that takes the code did not load (an older web app has none): views go without. */
+    const [plain, setPlain] = useState(false);
 
     useLayoutEffect(() => {
         if (owner) keptView.own(owner);
@@ -77,22 +81,52 @@ export function KeptViewKeeper() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
         >
-            <Page key={`${owner}:${view.life}`} reader={{ teamId, language }} timed={timed} />
+            <Page
+                key={`${owner}:${view.life}`}
+                reader={{ teamId, language }}
+                timed={timed}
+                plain={plain}
+                onNoBootPage={() => setPlain(true)}
+            />
         </View>
     );
 }
 
+/** Gives the page before the web app what the phone has of the web app's code. */
+async function handCode(
+    handle: RefObject<WebPartHandle | null>,
+    timed: (event: string) => void
+): Promise<void> {
+    for (const files of inMessages(await storedCode())) {
+        handle.current?.tell({ type: "code", files });
+    }
+    handle.current?.tell({ type: "code-done" });
+    timed("web_screen.code_handed");
+}
+
 /** One web view, from its start to its end. */
-function Page({ reader, timed }: { reader: Reader; timed: (event: string) => void }) {
+function Page({
+    reader,
+    timed,
+    plain,
+    onNoBootPage,
+}: {
+    reader: Reader;
+    timed: (event: string) => void;
+    plain: boolean;
+    onNoBootPage: () => void;
+}) {
     const view = useKeptView();
     const handle = useRef<WebPartHandle>(null);
     // Its first address stays: a new one would start the web app again.
-    const [first] = useState(() => ({
-        life: view.life,
-        visit: view.visit,
-        path: keptPath(view.shown?.path ?? idlePath(reader), view.visit),
-    }));
+    const [first] = useState(() => {
+        const to = keptPath(view.shown?.path ?? idlePath(reader), view.visit);
+        // By way of the page that takes the stored code, and then on to this one.
+        return { life: view.life, visit: view.visit, path: plain ? to : bootPath(to) };
+    });
     const sent = useRef(first.visit);
+    /** Whether a page of this view has said anything. */
+    const spoke = useRef(false);
 
     useEffect(() => {
         if (!view.listening || view.visit === sent.current) return;
@@ -103,8 +137,17 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
 
     /** Whether `web-part.tsx` is to act on a message. */
     const accept = (message: FromWeb, data: string) => {
+        spoke.current = true;
         // Said by the view, whichever page it is on.
         if (message.type === "need-token" || message.type === "account-changed") return true;
+        if (message.type === "code-wanted") {
+            void handCode(handle, timed);
+            return false;
+        }
+        if (message.type === "code-list") {
+            void keepCode(message.paths);
+            return false;
+        }
         const words = readKeptWords(data);
         if (message.type === "ready") {
             if (words.visit === null) keptView.tooOld(first.life);
@@ -154,7 +197,10 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
                 ref={handle}
                 source={{ kind: "page", path: first.path }}
                 accept={accept}
-                onLost={(how) => keptView.lost(how, first.life)}
+                onLost={(how) => {
+                    if (how === "failed" && !spoke.current) onNoBootPage();
+                    keptView.lost(how, first.life);
+                }}
                 onOpenLink={(url) => inFront()?.openLink(url)}
                 onClose={() => inFront()?.close()}
                 onBar={toBar}
