@@ -196,6 +196,8 @@ function Messages({
                             joined={
                                 !startsDay &&
                                 !isNew &&
+                                // Replies may be left out between the first message and these.
+                                !(thread && index === 1) &&
                                 joins(before, message, { me: me.userId, thread, kind })
                             }
                             day={startsDay ? times.day(at, now) : null}

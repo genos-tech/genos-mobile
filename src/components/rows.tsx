@@ -32,6 +32,7 @@ export function CardRow({
     style,
     around,
     spoken,
+    apart,
     children,
 }: Place & {
     /** The line starts below the text, after a symbol of this width. */
@@ -53,6 +54,8 @@ export function CardRow({
     around?: (row: ReactNode) => ReactNode;
     /** What a screen reader can do with it besides opening it. */
     spoken?: Pick<ViewProps, "accessibilityActions" | "onAccessibilityAction">;
+    /** For a text with links: a screen reader stops at each part of it, not at the row. */
+    apart?: boolean;
     children: ReactNode;
 }) {
     const [touched, setPressed] = useState(false);
@@ -69,7 +72,7 @@ export function CardRow({
     const row = (
         <View style={{ backgroundColor: ground }}>
             <Pressable
-                accessible
+                accessible={!apart}
                 accessibilityRole={on !== undefined ? "switch" : onPress ? "button" : undefined}
                 accessibilityLabel={label}
                 accessibilityState={{ busy, selected, checked: on }}

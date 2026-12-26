@@ -207,7 +207,9 @@ export function ChatScreen({
                 day={startsDay ? times.day(at, now) : null}
                 isNew={isNew}
                 joined={
-                    !startsDay && !isNew && joins(before, item, { me: userId, kind: chat?.kind })
+                    !startsDay &&
+                    !isNew &&
+                    joins(before, item, { me: userId, kind: (chat ?? unlisted)?.kind })
                 }
                 found={index === found}
                 onFound={place.measured}

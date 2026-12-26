@@ -42,6 +42,13 @@ test("it is known whether the row says who wrote the message", async () => {
     expect(joined()).toBe(false);
 });
 
+test("a row in the chat that begins to say who wrote it stays under the thread", async () => {
+    const chat = await render(<Row node={at(300)} joined />);
+    await render(<Row node={at(120)} />);
+    await chat.rerender(<Row node={at(300)} />);
+    expect(top()).toBe(120);
+});
+
 test("a row that has no place on the screen is not somewhere to go", async () => {
     await render(<Row node={at(0, 0)} />);
     expect(top()).toBeNull();

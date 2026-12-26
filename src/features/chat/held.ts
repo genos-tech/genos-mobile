@@ -1,5 +1,5 @@
 /** The one message that was lifted out of the chat for its menu. Its row leaves the place empty. */
-import { type RefObject, useEffect, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import type { HostInstance } from "react-native";
 
 let held: string | null = null;
@@ -36,8 +36,19 @@ const keepRow = (id: string, row: Row) => {
 };
 
 /** For the row of a message, so that its menu can come out of it. */
-export const useRow = (id: string | null, ref: Row["ref"], joined: boolean) =>
-    useEffect(() => (id === null ? undefined : keepRow(id, { ref, joined })), [id, ref, joined]);
+export function useRow(id: string | null, ref: Row["ref"], joined: boolean) {
+    const kept = useRef<Row>(null);
+    useEffect(() => {
+        if (id === null) return;
+        const row = { ref, joined: false };
+        kept.current = row;
+        return keepRow(id, row);
+    }, [id, ref]);
+    // Its place among the rows of the message stays, also when the one above it goes.
+    useEffect(() => {
+        if (kept.current) kept.current.joined = joined;
+    }, [id, ref, joined]);
+}
 
 /** The top of that row on the screen, now: a chat can move while the menu is open. */
 export function whereIs(id: string, then: (top: number | null, joined: boolean) => void) {

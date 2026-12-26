@@ -221,7 +221,7 @@ export function PersonScreen({
             ) : (
                 <>
                     {about.length ? (
-                        <CardRow {...ONLY} style={{ paddingVertical: 11 }}>
+                        <CardRow {...ONLY} apart style={{ paddingVertical: 11 }}>
                             <MessageBody blocks={about} gap={spacing.sm} selectable />
                         </CardRow>
                     ) : null}
