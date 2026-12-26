@@ -40,6 +40,8 @@ export interface CaptureDraft {
     person: Person | null;
     due: string | null;
     source?: CaptureSource | null;
+    /** Its words came from somewhere else: they are never joined with what someone typed. */
+    apart?: boolean;
     /** What was half written before a message was taken. It comes back after that. */
     aside?: CaptureDraft | null;
     /** A message was taken, and the person did nothing with it yet. */
@@ -110,6 +112,10 @@ export interface CaptureOptions {
     today: () => string;
     /** How long a notice stays, in milliseconds. */
     noticeMs?: () => number;
+    /** The server has it, by this id. */
+    onSaved?: (item: Captured, serverId: string) => void;
+    /** It is in the sheet again or thrown away, and not on the server any more. */
+    onTaken?: (item: Captured) => void;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -172,7 +178,7 @@ type Step =
 
 export function createCapture(options: CaptureOptions) {
     const { store, server, me, newId, today, now = Date.now, onError = () => {} } = options;
-    const { noticeMs = () => 4_000 } = options;
+    const { noticeMs = () => 4_000, onSaved = () => {}, onTaken = () => {} } = options;
     const empty = (): CaptureDraft => ({
         kind: "todo",
         text: "",
@@ -262,6 +268,7 @@ export function createCapture(options: CaptureOptions) {
         // Were this to fail, it is sent again, and the answer is the same item.
         await (reminds ? put(next) : remove(item.id));
         made.set(item.id, serverId);
+        if (serverId) onSaved(item, serverId);
         if (reminds) await setReminder(from, next);
         return "saved";
     }
@@ -407,12 +414,12 @@ export function createCapture(options: CaptureOptions) {
 
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
-        const { kind, day, remindAt, project, person, due, source } = item;
+        const { kind, day, remindAt, project, person, due, source, apart } = item;
         const own = { kind, day, remindAt, project, person, due };
         const { draft } = state;
         // A link belongs to one text only, so these do not become one.
-        if (source || draft.source) {
-            return { ...own, text: item.text, source, aside: worthKeeping(draft) };
+        if (source || draft.source || apart || draft.apart) {
+            return { ...own, text: item.text, source, apart, aside: worthKeeping(draft) };
         }
         const text = [item.text, draft.text].filter((part) => part.trim()).join("\n");
         return { ...own, text, aside: draft.aside };
@@ -437,6 +444,7 @@ export function createCapture(options: CaptureOptions) {
         written = draft;
         all = all.filter((one) => one.id !== item.id);
         publish();
+        onTaken(item);
         // Typed meanwhile.
         void writeDraft().catch(onError);
     }
@@ -454,7 +462,9 @@ export function createCapture(options: CaptureOptions) {
 
     /** Without a message that the person did nothing with: that is still in its chat. */
     function left(draft: CaptureDraft): CaptureDraft {
-        const over = draft.untouched || (!draft.text.trim() && (draft.source || draft.aside));
+        const over =
+            draft.untouched ||
+            (!draft.text.trim() && (draft.source || draft.apart || draft.aside));
         return over ? upToDate(draft.aside ?? empty()) : draft;
     }
 
@@ -506,10 +516,12 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & { source: CaptureSource }
+            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & {
+                source: CaptureSource | null;
+            }
         ): Promise<void> {
             const aside = worthKeeping(left(state.draft));
-            publish({ draft: { ...empty(), ...fields, aside, untouched: true } });
+            publish({ draft: { ...empty(), ...fields, apart: true, aside, untouched: true } });
             return writeDraft();
         },
 
@@ -624,6 +636,7 @@ export function createCapture(options: CaptureOptions) {
                     onError(error);
                     // It is nowhere else any more, so at least the sheet has it.
                     publish({ draft: asDraft(item) });
+                    onTaken(item);
                 });
                 over();
                 return true;
@@ -648,7 +661,21 @@ export function createCapture(options: CaptureOptions) {
             if (item?.stopped) await takeBack(item);
         },
 
-        discard: (id: string) => remove(id),
+        /** It was sent from the list of to-dos: it need not go from here any more. */
+        async forget(id: string, serverId: string) {
+            const item = itemOf(id);
+            // One that is being sent gets the same answer.
+            if (!item || active.has(id)) return;
+            await remove(id);
+            made.set(id, serverId);
+            if (state.notice?.item.id === id) told(item, "saved");
+        },
+
+        async discard(id: string) {
+            const item = itemOf(id);
+            await remove(id);
+            if (item) onTaken(item);
+        },
 
         async refreshProjects() {
             if (!server) return;

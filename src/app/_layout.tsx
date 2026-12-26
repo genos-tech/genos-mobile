@@ -11,6 +11,7 @@ import { pauseData, startData } from "@/features/data/data";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
 import { PushHost } from "@/features/push/push-host";
+import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
@@ -137,6 +138,14 @@ function Root() {
                             name="edit-profile"
                             options={{ presentation: "modal", title: t.editProfile.title }}
                         />
+                        <Stack.Screen
+                            name="todo"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todos.title,
+                            }}
+                        />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
@@ -167,6 +176,33 @@ function Root() {
                                 headerShown: false,
                             }}
                         />
+                        {/* Report and block. Nothing opens them while the server has them off. */}
+                        <Stack.Screen
+                            name="report"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [1],
+                                title: t.safety.report.message,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="block"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.65, 1],
+                                title: t.safety.block.action,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="blocked"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.safety.people.title,
+                            }}
+                        />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
@@ -193,6 +229,8 @@ function Root() {
                 {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
                 {open ? <WebPartCheck /> : null}
                 {open && !outdated ? <PushHost account={open} /> : null}
+                {/* What report and block say afterwards, over whatever screen is up. */}
+                {open && !outdated ? <SafetyToast /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );

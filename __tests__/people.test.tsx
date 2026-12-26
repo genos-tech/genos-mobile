@@ -10,6 +10,8 @@ import { createMentionGroups } from "@shared/mention-group";
 import { createProfilePictures } from "@shared/profile-pictures";
 import { createTeamProfiles } from "@shared/team-profile";
 
+import { safetyOf } from "./helpers/safety";
+
 const mockData: Record<string, unknown> = {};
 const mockPush = jest.fn();
 let mockFocused = true;
@@ -318,4 +320,22 @@ test("a face opens its person, and one of nobody known does nothing", async () =
     expect(face).toHaveProp("hitSlop", 6);
     await fireEvent.press(face!);
     expect(router.push).toHaveBeenCalledWith("/person/ben?name=Ben");
+});
+
+test("the one page of a person also reports and blocks them", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const { safety } = await safetyOf();
+    mockData.safety = safety;
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByRole("button", { name: "Report person" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Block" })).toBeOnTheScreen();
+    // Not one's own.
+    await screen.unmount();
+    await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    safety.stop();
+    delete mockData.safety;
 });

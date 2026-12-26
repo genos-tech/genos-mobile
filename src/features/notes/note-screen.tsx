@@ -1,6 +1,7 @@
 /**
- * One note, in the editor of the web app, with everybody who writes in it at the same time. Until
- * that is there, and when it cannot be, the device's copy of the note is read (`note-copy.tsx`).
+ * One note, in the editor of the web app, with everybody who writes in it at the same time. It
+ * shows when the note is drawn in it. When the editor cannot show, or is very slow, the device's
+ * copy of the note is read instead (`note-copy.tsx`).
  */
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
@@ -29,16 +30,21 @@ export function NoteScreen() {
 
 function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const page = useCallback((reader: Reader) => notePage(kind, id, reader), [kind, id]);
-    const { copy, offline } = useNoteCopy(kind, id);
+    const { copy, offline, gone } = useNoteCopy(kind, id);
     return (
         <GenosPage
             page={page}
             title=""
-            reading={copy === undefined}
             kept={
-                copy
-                    ? { offline, render: (cover) => <NoteCopyView copy={copy} {...cover} /> }
-                    : undefined
+                // A note the server does not give is not waited for: the page says why.
+                gone
+                    ? undefined
+                    : {
+                          offline,
+                          render: copy
+                              ? (cover) => <NoteCopyView copy={copy} {...cover} />
+                              : undefined,
+                      }
             }
         />
     );

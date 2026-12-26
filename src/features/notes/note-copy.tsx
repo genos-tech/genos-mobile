@@ -46,16 +46,8 @@ const LARGE_READING = readingSizes(1.25);
 const SIDE = 22;
 const TITLE_TOP = 8;
 const TITLE_HEIGHT = 44;
-/** A scroll of this much says that the person reads on, not that a finger rested. */
-const MOVED = 8;
 
-export function NoteCopyView({
-    copy,
-    editor,
-    onMoved,
-    onShow,
-    onRetry,
-}: { copy: NoteCopy } & CopyCover) {
+export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy } & CopyCover) {
     const t = useMessages();
     const { fontScale } = useWindowDimensions();
     // Drawn once: what the web view says meanwhile does not parse a long note again.
@@ -72,11 +64,6 @@ export function NoteCopyView({
                     paddingTop: TITLE_TOP,
                     // Room for what floats over the end.
                     paddingBottom: 96,
-                }}
-                scrollEventThrottle={100}
-                onScroll={({ nativeEvent }) => {
-                    // Pulled down at the top is not reading on.
-                    if (nativeEvent.contentOffset.y > MOVED) onMoved();
                 }}
             >
                 <View

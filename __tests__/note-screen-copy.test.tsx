@@ -1,7 +1,7 @@
 /** Which copy the note screen holds up, as the server's answers come in. */
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useNoteCopy } from "@/features/notes/use-note-copy";
+import { RETRY_MS, useNoteCopy } from "@/features/notes/use-note-copy";
 import type { NoteCopy } from "@shared/kept-notes";
 
 jest.mock("expo-router", () => {
@@ -36,6 +36,7 @@ test("a copy of a note that the server takes away leaves the screen", async () =
     const { result } = await renderHook(() => useNoteCopy("personal", "1"));
     await settle();
     expect(result.current.copy).toBeNull();
+    expect(result.current.gone).toBe(true);
 });
 
 test("without an answer the copy stays", async () => {
@@ -46,11 +47,31 @@ test("without an answer the copy stays", async () => {
     expect(result.current.copy).toEqual(copy("Old"));
 });
 
-test("a screen that opened without one does not get one over its editor", async () => {
+test("a note opened for the first time gets the copy that was fetched meanwhile", async () => {
     mockCopies.read.mockResolvedValueOnce(null).mockResolvedValue(copy("Fetched"));
     mockCopies.refresh.mockResolvedValue("kept");
     const { result } = await renderHook(() => useNoteCopy("personal", "1"));
     await settle();
-    expect(result.current.copy).toBeNull();
-    expect(mockCopies.refresh).toHaveBeenCalledWith("personal", "1");
+    expect(result.current.copy).toEqual(copy("Fetched"));
+    expect(result.current.gone).toBe(false);
+});
+
+test("a request with no connection says offline before the live connection does", async () => {
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValue("offline");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.offline).toBe(true);
+});
+
+test("a request that did not arrive is tried again, so offline does not stick", async () => {
+    jest.useFakeTimers();
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValueOnce("offline").mockResolvedValue("kept");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.offline).toBe(true);
+    await act(async () => jest.advanceTimersByTime(RETRY_MS));
+    expect(result.current.offline).toBe(false);
+    jest.useRealTimers();
 });

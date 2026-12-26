@@ -15,6 +15,7 @@ import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/cha
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
+import type { Todos } from "@shared/todos";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
@@ -27,6 +28,7 @@ import { NAMES, namesWanted, testId } from "./test-names";
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;
 
@@ -701,7 +703,9 @@ export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onOffline">[]): void {
+export function goTestOffline(
+    ...parts: Pick<Chats | Inbox | Notes | Tasks | Todos, "onOffline">[]
+): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 
@@ -936,6 +940,7 @@ export async function fillWithTestChats(
             : null;
     const talk = [
         ...TALK[language],
+        ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
         ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
     ];
     await store.applyDelta(channelId, "main", {
@@ -969,8 +974,9 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
-    // They would stand between that message and the field.
-    if (compared) return;
+    // They would stand between that message and the field. A picture for the App Store shows a
+    // chat in which all is well.
+    if (compared || Settings.get("genosTestStore")) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");

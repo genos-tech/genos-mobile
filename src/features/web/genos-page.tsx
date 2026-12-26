@@ -38,7 +38,6 @@ export function GenosPage({
     modal = false,
     title,
     kept,
-    reading = false,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
@@ -46,10 +45,8 @@ export function GenosPage({
     modal?: boolean;
     /** The bar's title while the page says none. Required: what is set here is what the bar says. */
     title: string;
-    /** What the page is opened for, as the device has it (`kept-web-part.tsx`). */
-    kept?: { offline: boolean; render: (cover: CopyCover) => ReactNode };
-    /** The device is still being asked for that copy: nothing is drawn in its place yet. */
-    reading?: boolean;
+    /** For a page that shows only once its content is drawn (`kept-web-part.tsx`). */
+    kept?: { offline: boolean; render?: (cover: CopyCover) => ReactNode };
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -91,7 +88,7 @@ export function GenosPage({
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
                 path={path}
-                cover={reading ? null : <TakingShape shape={pageShape(path)} />}
+                cover={<TakingShape shape={pageShape(path)} />}
                 kept={kept}
                 onOpenLink={(url) => {
                     const target = openable(url);

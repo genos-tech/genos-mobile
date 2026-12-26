@@ -20,6 +20,8 @@ import { useChatProfile, useHiddenAfter } from "@/features/chat-page/use-chat-pr
 import { useChat, useChats, useOfflineSince } from "@/features/chats/use-chats";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -135,6 +137,16 @@ export function ChatScreen({
     }, [missing]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
+    const partner = usePartner(chat, unlisted);
+    /** Oldest first, with where a new day begins: a run of folded messages ends there. */
+    const dated = useMemo(() => {
+        const oldest = [...messages].reverse();
+        return oldest.map((message, i) => ({
+            message,
+            newDay: i === 0 || daysBetween(sentAt(oldest[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [messages]);
+    const foldOf = useFolds(dated, (chat ?? unlisted)?.kind, at);
     const name = chat
         ? chatName(chat, userId, t.chats.row)
         : unlisted
@@ -158,13 +170,17 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(
+    const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
         me,
         times,
         openThread
     );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    // Report and block, for the pictures: the newest message that can be reported.
+    const theirs = messages.find((message) => reportItems(message).length > 0);
+    useTestPress("safety-menu", theirs ? () => rows.menu(theirs) : null);
+    useTestPress("safety-report", theirs ? () => reportItems(theirs)[0]!.run() : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
     // Everybody else leaves and the chat gets a new name, for the picture of the bar.
     useTestPress(
@@ -213,6 +229,8 @@ export function ChatScreen({
                 joined={
                     !startsDay &&
                     !isNew &&
+                    // Who wrote it is said again under a message that is folded away.
+                    !(before && !isUnsent(before) && foldOf(before.id)?.hidden) &&
                     joins(before, item, { me: userId, kind: (chat ?? unlisted)?.kind })
                 }
                 found={index === found}
@@ -220,6 +238,7 @@ export function ChatScreen({
                 mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
                 thread={thread}
                 failedReply={!isUnsent(item) && failedIn.includes(item.id)}
                 lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
@@ -332,6 +351,9 @@ export function ChatScreen({
                 field={
                     unlisted?.archived ? (
                         <ReadOnly />
+                    ) : // A message that is being changed can still be saved.
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
                     ) : data ? (
                         <MessageField
                             data={data}

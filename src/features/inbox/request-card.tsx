@@ -12,6 +12,8 @@ import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
+import { ReportRequest } from "@/features/safety/report-request";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
@@ -58,11 +60,13 @@ interface Props {
 
 /** Something that waits for this person's answer. The answer takes the place of the buttons. */
 export const RequestCard = memo(function RequestCard(props: Props) {
-    return props.request.entry.kind === "question" ? (
-        <QuestionCard {...props} question={props.request.entry} />
-    ) : (
-        <ItemCard {...props} item={props.request.entry} />
-    );
+    const safetyOn = useSafetyOn();
+    const { entry } = props.request;
+    if (entry.kind === "question") return <QuestionCard {...props} question={entry} />;
+    if (safetyOn && entry.type === ItemType.contentReport) {
+        return <ReportRequest item={entry} names={props.names} />;
+    }
+    return <ItemCard {...props} item={entry} />;
 });
 
 function QuestionCard({

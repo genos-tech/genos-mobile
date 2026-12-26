@@ -40,12 +40,14 @@ import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
 import { createOutgoing } from "@shared/outgoing";
 import { createRoom } from "@shared/room";
+import { createSafety } from "@shared/safety";
 import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
+import { safetyOf } from "./helpers/safety";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -161,6 +163,7 @@ async function setup(
         replies = [] as Message[],
         older = [] as Message[],
         lost = false,
+        kind = chat.kind,
     } = {}
 ) {
     const db = nodeDatabase();
@@ -199,7 +202,7 @@ async function setup(
             return { server_time: new Date(START).toISOString(), data: { messages } };
         },
     } as unknown as Api;
-    await store.putChats([{ ...chat, unreadCount: unread }], []);
+    await store.putChats([{ ...chat, kind, unreadCount: unread }], []);
     let ids = 0;
     const sent: unknown[] = [];
     const uploads: { name: string; end: (status: number, body: object) => void }[] = [];
@@ -480,6 +483,14 @@ test("typed text is there again when the chat is opened again, and gone once sen
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
     await settle();
     expect(chats.get().drafts).toEqual({});
+});
+
+test("the first words of an empty field are kept without the pause", async () => {
+    const { chats } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "w");
+    // A message the content filter gives back must find the field taken.
+    expect(chats.get().drafts).toEqual({ c1: "w" });
 });
 
 test("only a safe address in a message can be tapped", async () => {
@@ -1759,6 +1770,67 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     expect(field().props.value).toBe("Well");
 });
 
+/** Report and block, which the server can have on or off. */
+async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
+    const made = await safetyOf(options);
+    running.push(made.safety);
+    Object.assign(data, { safety: made.safety });
+    return made;
+}
+const benBlocked: [string, string][] = [["ben", "Ben Okafor"]];
+const theirAndMine = () => [
+    message(2, { sender: { userId: "me", userName: "Mika Lund" } }),
+    message(1),
+];
+test("with report and block off a chat is drawn as without it, and asks only whether", async () => {
+    await setup(theirAndMine());
+    const today = await show();
+    await openMenu("Text 1");
+    const before = JSON.stringify(today.toJSON());
+    await today.unmount();
+
+    const { data } = await setup(theirAndMine());
+    const { asked } = await withSafety(data, { on: false, blocked: benBlocked });
+    const off = await show();
+    await openMenu("Text 1");
+    // The menu is open in both, and no other in one of them.
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(JSON.stringify(off.toJSON())).toBe(before);
+    expect(screen.queryByText(/Report message/)).toBeNull();
+    expect(asked).toEqual(["/api/v2/runtime-config/"]);
+});
+
+test("a message of somebody else can be reported, one's own cannot", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 1");
+    expect(choice("Report message")).toBeOnTheScreen();
+});
+
+test("one's own message has no line to report it", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 2");
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(choice("Report message")).toBeNull();
+});
+
+test("a direct chat with a blocked person has a line for the field, until unblocked", async () => {
+    const { data } = await setup([message(1)]);
+    await withSafety(data, { blocked: benBlocked });
+    await show();
+    expect(screen.getByText("You blocked Ben Okafor.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    // The messages stay.
+    expect(screen.getByText("Text 1")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Unblock" }));
+    await settle();
+    expect(screen.queryByText("You blocked Ben Okafor.")).toBeNull();
+    expect(field()).toBeOnTheScreen();
+});
+
 test("opening a chat takes the person's unread mark off it", async () => {
     const { chats } = await setup([]);
     const leave = jest.fn();
@@ -1808,4 +1880,114 @@ test("messages of one person in a row show their name and face once", async () =
     await settle();
     expect(screen.queryByText("Text 1")).toBeNull();
     expect(ben()).toBe(before);
+});
+
+// Report and block next to grouped messages, links and chats that are not in the list.
+const viktor = { userId: "vik", userName: "Viktor Hale" };
+const clara = { userId: "clara", userName: "Clara Lind" };
+const viktorBlocked: [string, string][] = [["vik", "Viktor Hale"]];
+/** The names that are written above messages. */
+const heads = () =>
+    screen
+        .queryAllByText(/^(Viktor Hale|Clara Lind)$/, { includeHiddenElements: true })
+        .map((one) => one.props.children as string)
+        .sort();
+const showButton = () => screen.getByRole("button", { name: "2 messages from Viktor Hale. Show" });
+
+test("in a group of messages a blocked person's are one line, and then have one name", async () => {
+    const { data } = await setup(
+        [
+            message(1, { sender: clara }),
+            message(2, { sender: clara }),
+            message(3, { sender: viktor }),
+            message(4, { sender: viktor }),
+            message(5, { sender: clara }),
+        ],
+        { kind: 2 }
+    );
+    await withSafety(data, { blocked: viktorBlocked });
+    await show();
+    expect(screen.queryByText("Text 3")).toBeNull();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind"]);
+    await fireEvent.press(showButton());
+    expect(screen.getByText("Text 4")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind", "Viktor Hale"]);
+});
+
+test("a message under one that is folded away says who wrote it", async () => {
+    // The list of blocked people could not be read: only the server's mark on a message says it.
+    const { data } = await setup(
+        [message(1, { sender: viktor, fromBlocked: true }), message(2, { sender: viktor })],
+        { kind: 2 }
+    );
+    const api = {
+        get: async (path: string) => {
+            if (path === "/api/v2/runtime-config/") return { report_and_block: true };
+            throw new Error("down");
+        },
+    } as unknown as Api;
+    const store = { mark: async () => null, setMark: async () => {} };
+    const safety = createSafety({ store, api, userId: "me", teamId: "t" });
+    running.push(safety);
+    await safety.refresh();
+    Object.assign(data, { safety });
+    await show();
+    expect(screen.queryByText("Text 1")).toBeNull();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Viktor Hale"]);
+});
+
+test("in a thread too, a blocked person's replies fold and group", async () => {
+    const { data } = await setup([message(1, { sender: clara, replyCount: 3 })], {
+        kind: 2,
+        replies: [
+            reply(2, { sender: viktor }),
+            reply(3, { sender: viktor }),
+            reply(4, { sender: clara }),
+        ],
+    });
+    await withSafety(data, { blocked: viktorBlocked });
+    await showThread();
+    expect(screen.queryByText("Text 2")).toBeNull();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind"]);
+    await fireEvent.press(showButton());
+    expect(screen.getByText("Text 3")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind", "Viktor Hale"]);
+});
+
+test("a link to a blocked person's message opens it, with its name", async () => {
+    const { data } = await setup([message(1, { sender: clara }), message(2, { sender: viktor })], {
+        kind: 2,
+    });
+    await withSafety(data, { blocked: viktorBlocked });
+    await render(<ChatScreen id="c1" messageId="m00002" />);
+    await settle();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /Viktor Hale\. Hide$/ })).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Viktor Hale"]);
+});
+
+test("a chat with a blocked person that is not in the list yet has no message field", async () => {
+    const { store, data } = await setup([]);
+    await store.putChats([], ["c1"]);
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
+    await chats.open();
+    running.push(chats);
+    const channel = { id: "c1", kind: 1, dmPartner: { userId: "ben", userName: "Ben Okafor" } };
+    const api = { get: async () => ({ channel, members: [] }) } as unknown as Api;
+    const profiles = createChatProfiles({ store, api });
+    Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => null } });
+    await withSafety(data, { blocked: benBlocked });
+    await show();
+    await settle();
+    expect(screen.getByText("You blocked Ben Okafor.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+});
+
+test("an @ name in a message leads to the person's page", async () => {
+    const mention = { type: "mention", props: { userId: "vik", userName: "Viktor Hale" } };
+    await setup([message(1, { body: [paragraph(mention)] })]);
+    await show();
+    await fireEvent.press(screen.getByText("@Viktor Hale"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/person/vik?name=Viktor%20Hale");
 });

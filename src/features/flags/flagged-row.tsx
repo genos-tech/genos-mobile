@@ -12,12 +12,14 @@ import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { messagePeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
+import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { colors, icons, MIN_TOUCH, spacing, useLargeText } from "@/theme";
 import { messageLine } from "@shared/chat-row";
 import { messageRoute } from "@shared/flags";
+import { foldedSender } from "@shared/folding";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 
@@ -65,9 +67,13 @@ export const FlaggedRow = memo(function FlaggedRow({
         | undefined;
     const writer = sender?.userName;
     const name = message ? writer || t.chat.someone : "";
-    const { text, media } = message
-        ? messageLine(message, t.chats.row)
-        : { text: t.flagged.notHere, media: null };
+    const safety = useSafetyState();
+    const blocked = message && safety ? foldedSender(message, safety) : null;
+    const { text, media } = blocked
+        ? { text: format(t.safety.fold.preview, { name: blocked.name }), media: null }
+        : message
+          ? messageLine(message, t.chats.row)
+          : { text: t.flagged.notHere, media: null };
     const time = message ? times.short(Date.parse(message.tsSent) || 0, now) : "";
     const remind = remindAt === null ? null : times.ahead(remindAt, now);
     // In a direct chat both names are the same.
