@@ -15,6 +15,7 @@ import { AppState, Settings } from "react-native";
 import { openData, whenStarted } from "@/features/data/data";
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
+import { arrived } from "@/features/links/arrival";
 import { openScreen } from "@/features/links/open-address";
 import { api, session } from "@/features/session/session";
 import { whenSettled } from "@/features/teams/change-team";
@@ -140,7 +141,9 @@ function Push({ account }: { account: OpenAccount }) {
             const link = linkOf(data);
             // Taken once: not again at the next sign-in.
             Notifications.clearLastNotificationResponse();
-            if (link) void follow(link, teamOf(data)).catch(failed("push.tap_failed"));
+            if (!link) return;
+            arrived();
+            void follow(link, teamOf(data)).catch(failed("push.tap_failed"));
         });
         return () => clearTimeout(timer);
 

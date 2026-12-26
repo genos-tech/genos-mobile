@@ -17,6 +17,12 @@ jest.mock("expo-router", () => {
         Stack: make(),
         router: { push: (path: string) => mockPush(path), navigate: mockPush },
         useRouter: () => ({ push: mockPush }),
+        useNavigation: () => ({
+            isFocused: () => true,
+            getState: () => undefined,
+            dispatch: jest.fn(),
+            goBack: jest.fn(),
+        }),
         useLocalSearchParams: () => mockParams,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Link: jest.requireActual("./helpers/link").Link,
