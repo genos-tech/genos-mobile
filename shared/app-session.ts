@@ -168,13 +168,14 @@ export function createAppSession({ base, send }: { base: string; send: Transport
          * A nonce for one press of Sign in with Apple. Null when the server does not offer it,
          * or cannot be asked: the app then has no Apple button.
          */
-        async appleNonce(): Promise<{ challengeId: string; nonce: string } | null> {
+        async appleNonce(): Promise<{ challengeId: string; nonce: string } | Refused> {
             const answer = await post(`${SESSION}/apple/nonce/`, {});
-            if (answer?.reply.status !== 200) return null;
+            if (!answer) return refused("offline");
+            if (answer.reply.status !== 200) return refusal(answer.reply, answer.body);
             const { challenge_id, nonce } = answer.body;
             return typeof challenge_id === "string" && typeof nonce === "string"
                 ? { challengeId: challenge_id, nonce }
-                : null;
+                : refused("server");
         },
         apple: ({ challengeId, identityToken, authorizationCode, name }: AppleProof) =>
             appleAsk("", {

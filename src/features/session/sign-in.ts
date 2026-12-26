@@ -70,14 +70,17 @@ export async function signInWithBrowser(provider: Provider): Promise<Refused | n
 export async function findApple(): Promise<void> {
     if (!appSession || !(await canSignInWithApple())) return;
     // Only ever turned on: a try that did not get through must not take the button away.
-    if (await appSession.appleNonce()) flow.set({ apple: true });
+    if ("nonce" in (await appSession.appleNonce())) flow.set({ apple: true });
 }
+
+/** Apple tells a name the first time only, and a person may go back from the terms. */
+const toldNames = new Map<string, string>();
 
 /** Null also when the person closed Apple's sheet, or goes on to the terms. */
 export async function signInWithApple(): Promise<Refused | null> {
     if (!appSession) return refused("not-ready");
     const nonce = await appSession.appleNonce();
-    if (!nonce) return refused("offline");
+    if (!("nonce" in nonce)) return nonce;
     let proof;
     try {
         proof = await appleSheet(nonce.nonce);
@@ -88,7 +91,10 @@ export async function signInWithApple(): Promise<Refused | null> {
     if (!proof) return null;
     const answer = await appSession.apple({ challengeId: nonce.challengeId, ...proof });
     if (answer.kind === "terms-needed") {
-        flow.set({ signup: { ...answer.signup, name: proof.name }, refused: null });
+        const { email } = answer.signup;
+        if (proof.name) toldNames.set(email, proof.name);
+        const name = proof.name || (toldNames.get(email) ?? "");
+        flow.set({ signup: { ...answer.signup, name }, refused: null });
         return null;
     }
     return finish(answer);
