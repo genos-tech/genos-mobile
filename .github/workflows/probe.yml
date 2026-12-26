@@ -5,7 +5,7 @@ on:
 permissions:
     contents: read
 concurrency:
-    group: probe
+    group: probe-a-offline-notecopy
     cancel-in-progress: true
 jobs:
     pictures:
