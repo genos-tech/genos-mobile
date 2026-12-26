@@ -194,6 +194,17 @@ test("a new person agrees to the terms before an account is made", async () => {
     ]);
 });
 
+test.each([
+    ["x1y2@private.icloud.com", true],
+    ["sam@icloud.com", false],
+    ["sam@example.com", false],
+])("the forwarding line for %s is shown: %s", async (email, hidden) => {
+    serves({ "app/session/apple/": { status: 200, body: { ...termsNeeded.body, email } } });
+    await pressApple();
+    expect(await screen.findByText(email)).toBeOnTheScreen();
+    expect(screen.queryByText("Apple forwards mail from Genos to you.") !== null).toBe(hidden);
+});
+
 test("a person who has an account goes back to the other ways", async () => {
     serves({ "app/session/apple/": termsNeeded });
     await pressApple();
