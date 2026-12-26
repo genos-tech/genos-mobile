@@ -567,6 +567,11 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             await api.put("/api/v2/task/", { task_id: Number(id), custom_field_values: values });
         },
 
+        /** It can be brought back on the website. */
+        async remove(id: string) {
+            await api.put("/api/v2/task/", { task_id: Number(id), status: "Deleted" });
+        },
+
         /** All the links of a task at once. */
         async setLinks(id: string, links: { url: string; title: string }[]) {
             await api.put("/api/v2/task/", { task_id: Number(id), links });

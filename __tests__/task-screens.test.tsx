@@ -31,6 +31,7 @@ import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
+const mockBack = jest.fn();
 /** Whether the screen is the one that people see. */
 const mockFront = { now: true };
 jest.mock("expo-crypto", () => {
@@ -46,7 +47,7 @@ jest.mock("expo-router", () => {
             push: (path: string) => mockPush(path),
             navigate: (path: string) => mockPush(path),
         },
-        useRouter: () => ({ push: mockPush }),
+        useRouter: () => ({ push: mockPush, back: mockBack }),
         useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
@@ -1461,5 +1462,34 @@ describe("the links and files of a task", () => {
                 expect.objectContaining({ name: "a.pdf" })
             )
         );
+    });
+});
+
+describe("what is done with a task as a whole", () => {
+    const item = (name: string) => screen.queryByRole("menuitem", { name });
+    const sure = () =>
+        jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+
+    test("deleted after asking, and the screen is left", async () => {
+        const asked = sure();
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Delete task")).toBeOnTheScreen());
+        await fireEvent.press(item("Delete task")!);
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, status: "Deleted" })
+        );
+        expect(mockBack).toHaveBeenCalled();
+        asked.mockRestore();
+    });
+
+    test("a finished task stays", async () => {
+        const server = full();
+        server.change(1, { status: "Closed" });
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Copy link")).toBeOnTheScreen());
+        expect(item("Delete task")).toBeNull();
     });
 });

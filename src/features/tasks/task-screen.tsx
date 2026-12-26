@@ -67,6 +67,7 @@ import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { AddSubTask } from "./add-sub-task";
+import { useTaskActions } from "./use-task-actions";
 import { useAttach } from "./use-attach";
 import { useCustomFields } from "./use-custom-fields";
 import { type Relation, useRelations } from "./use-relations";
@@ -236,6 +237,7 @@ export function TaskScreen({
         setCopied(true);
     };
 
+    const actions = useTaskActions(task);
     const comments = useCommentActions(task, address, (link) => void copy(link));
 
     return (
@@ -255,6 +257,16 @@ export function TaskScreen({
                         >
                             {t.tasks.openWeb}
                         </Stack.Toolbar.MenuAction>
+                        {actions.map((one) => (
+                            <Stack.Toolbar.MenuAction
+                                key={one.title}
+                                icon={one.icon as "trash"}
+                                destructive={one.destructive}
+                                onPress={one.run}
+                            >
+                                {one.title}
+                            </Stack.Toolbar.MenuAction>
+                        ))}
                     </Stack.Toolbar.Menu>
                 </Stack.Toolbar>
             ) : null}

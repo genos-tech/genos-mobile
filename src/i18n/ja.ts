@@ -684,6 +684,8 @@ export const ja: Messages = {
         addFile: "ファイルを追加",
         notALink: "ウェブアドレスではありません",
         optionsFor: "{name}のメニュー",
+        deleteTask: "タスクを削除",
+        deleteTitle: "このタスクを削除しますか？",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

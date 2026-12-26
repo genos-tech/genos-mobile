@@ -661,6 +661,8 @@ export const en = {
         addFile: "Add a file",
         notALink: "That is not a web address",
         optionsFor: "Options for {name}",
+        deleteTask: "Delete task",
+        deleteTitle: "Delete this task?",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

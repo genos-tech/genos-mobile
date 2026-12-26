@@ -656,6 +656,12 @@ export function createTasks(options: TasksOptions) {
             return read(online());
         },
 
+        /** Puts a task in the bin, and takes it off the lists. */
+        async remove(id: string): Promise<void> {
+            await online().remove(id);
+            void refreshShown();
+        },
+
         /** Changes something about a task, and reads the page of `id` again. */
         async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
             await work(online());
