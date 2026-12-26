@@ -285,6 +285,27 @@ test("a stop before the first byte leaves no folder behind", async () => {
     expect(messageFiles.find(await keyOf(`${BASE}${picture}`))).toBeNull();
 });
 
+test("the folder is trimmed again after many new bytes, not only at the start", async () => {
+    const trim = jest.fn();
+    let size = 1024;
+    const { files, asked } = setup({ ...messageFiles, trim, size: () => size });
+    const fetch = async (name: string) => {
+        const done = files.load(`/media/${name}.png`, "");
+        await settle();
+        await asked.at(-1)!.reply(200, PNG);
+        await done;
+    };
+    await fetch("a");
+    await fetch("b");
+    expect(trim.mock.calls).toEqual([[230 * 1024 * 1024]]);
+    size = 30 * 1024 * 1024;
+    await fetch("c");
+    size = 1024;
+    await fetch("d");
+    await fetch("e");
+    expect(trim).toHaveBeenCalledTimes(2);
+});
+
 test("the folder takes only keys of ours, and drops the oldest first", async () => {
     expect(() => messageFiles.begin("../../genos.db")).toThrow("not a key");
     const keys = await Promise.all(["a", "b", "c"].map(keyOf));

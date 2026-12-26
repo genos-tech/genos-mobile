@@ -50,6 +50,8 @@ export interface FileFolder {
     clear(): void;
     /** Removes the oldest until it holds no more than this. */
     trim(most: number): void;
+    /** Bytes of a finished file. */
+    size(uri: string): number;
     /** Whether a finished file is still there: the system may have deleted it. */
     has(uri: string): boolean;
     /** The first bytes of a file. */
@@ -61,7 +63,9 @@ const MB = 1024 * 1024;
 const MOST_BY_ITSELF = 25 * MB;
 /** Above what the server takes from anybody. */
 const MOST = 100 * MB;
-const MOST_KEPT = 200 * MB;
+const MOST_KEPT = 230 * MB;
+/** After this many new bytes the folder is trimmed again. */
+const TRIM_EACH = 20 * MB;
 const AT_ONCE = 3;
 /**
  * A picture in a chat is drawn small, so our server is asked for a copy this wide, the only width
@@ -137,7 +141,8 @@ export function createFiles(options: FilesOptions) {
     let running = 0;
     const transfers = new Set<Download>();
     const listeners = new Set<() => void>();
-    let trimmed = false;
+    /** Fetched since the folder was last trimmed. The first fetch of a run trims it. */
+    let added = TRIM_EACH;
     let stopped = false;
 
     /** Where an address is fetched, also as the smaller copy where there is one. */
@@ -209,8 +214,8 @@ export function createFiles(options: FilesOptions) {
     }
 
     async function run(job: Job): Promise<FileState> {
-        if (!trimmed) {
-            trimmed = true;
+        if (added >= TRIM_EACH) {
+            added = 0;
             folder.trim(MOST_KEPT);
         }
         let [key, wholeKey] = await Promise.all([keyOf(job.url), job.whole && keyOf(job.whole)]);
@@ -240,6 +245,7 @@ export function createFiles(options: FilesOptions) {
             [key, part] = [wholeKey, to];
         }
         const uri = folder.finish(key, fileKind(head, job.name, job.url.split("?")[0]!).fileName);
+        added += folder.size(uri);
         const state = await ready(uri);
         if (sentWhole && !stopped && !job.again) set(job.whole!, state);
         return state;

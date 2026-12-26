@@ -407,13 +407,24 @@ async function start(account: OpenAccount): Promise<Running> {
         };
     }
 
+    /** Once a run, after the first round: the database is brought back under its limit. */
+    let trimmed = false;
+    const tidy = async () => {
+        if (trimmed || ended) return;
+        trimmed = true;
+        await store.trim(
+            undefined,
+            [...rooms].map((room) => room.channelId)
+        );
+    };
+
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
         onConnected: () => {
             void chats.onConnected();
             files.onConnected();
-            void sync.onConnected().catch(onError);
+            void sync.onConnected().then(tidy).catch(onError);
             void capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
             void inbox
