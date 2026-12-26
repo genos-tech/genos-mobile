@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { MovingList, rowLeaves } from "@/components/moving-list";
 import { offerUndo, UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
@@ -215,8 +216,8 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 contentInsetAdjustmentBehavior="automatic"
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
-                style={{ backgroundColor: colors.grouped }}
-                contentContainerStyle={{ paddingBottom: spacing.lg }}
+                style={[{ backgroundColor: colors.grouped }, unmirrored]}
+                contentContainerStyle={[{ paddingBottom: spacing.lg }, rightToLeftContent]}
                 refreshControl={
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                 }
