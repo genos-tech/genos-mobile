@@ -8,7 +8,7 @@
  * origin differently and keeps DOM storage.
  */
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { ErrorScreen } from "@/components/error-screen";
@@ -29,6 +29,7 @@ import {
     WORKSPACE_PATH,
 } from "@shared/web-part";
 import type { ToKeptWeb } from "@shared/kept-web";
+import { textSizeFor } from "@shared/web-address";
 import { BOOT_PATH, type ToBootWeb } from "@shared/web-code";
 
 import { log } from "./log";
@@ -55,6 +56,8 @@ type Props = {
     accept?: (message: FromWeb, data: string) => boolean;
     /** The page did not load, or its process ended: the owner builds the view anew. */
     onLost?: (how: "failed" | "ended") => void;
+    /** The page a kept view shows now, which is not the address it was opened with. */
+    shownPath?: string;
 };
 
 export type WebPartHandle = { tell: (message: ToWeb | ToKeptWeb | ToBootWeb) => void };
@@ -70,8 +73,10 @@ export function WebPart({
     onLost,
     onBar,
     onCopyLink,
+    shownPath,
 }: Props) {
     const view = useRef<WebView<object>>(null);
+    const { fontScale } = useWindowDimensions();
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
     const [life, setLife] = useState(0);
@@ -113,6 +118,21 @@ export function WebPart({
 
     useImperativeHandle(ref, () => ({ tell }));
 
+    // The page draws its text as large as the iPhone's text size asks (iOS only: WebKit's own
+    // setting, which grows text and nothing else).
+    const textSize = textSizeFor(
+        shownPath ?? (source.kind === "page" ? source.path : ""),
+        fontScale
+    );
+    const sizeText = `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";true;`;
+    // The size changed, or the kept view went on to another kind of page.
+    const sized = useRef(textSize);
+    useEffect(() => {
+        if (sized.current === textSize) return;
+        sized.current = textSize;
+        view.current?.injectJavaScript(sizeText);
+    }, [textSize, sizeText]);
+
     const receive = async (message: FromWeb) => {
         switch (message.type) {
             case "ready":
@@ -153,6 +173,7 @@ export function WebPart({
         <WebView<object>
             ref={view}
             source={source.kind === "page" ? { uri: pageUrl(source.path) } : { html: source.html }}
+            injectedJavaScriptBeforeContentLoaded={sizeText}
             // Every address is decided below. A narrower list would make the library hand the
             // others to the system by itself.
             originWhitelist={["*"]}

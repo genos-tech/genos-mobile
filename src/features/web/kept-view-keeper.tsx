@@ -197,6 +197,7 @@ function Page({
             <WebPart
                 ref={handle}
                 source={{ kind: "page", path: first.path }}
+                shownPath={view.shown?.path}
                 accept={accept}
                 onLost={(how) => {
                     if (how === "failed" && !spoke.current) onNoBootPage();
