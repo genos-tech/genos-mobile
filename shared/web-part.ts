@@ -5,7 +5,7 @@
  * A web part gets the short-lived access token at most. The renewal token never leaves the app.
  */
 import { GENOS_WEB_HOST } from "./links";
-import { CODE_PATH } from "./web-code";
+import { BOOT_PATH, CODE_PATH } from "./web-code";
 
 export type WebPartSource =
     /** A page of the Genos web app, by path; see `web-address.ts`. */
@@ -120,6 +120,10 @@ export function isAllowedAddress(url: string, source: WebPartSource): boolean {
     const origin = `https://${GENOS_WEB_HOST}`;
     return url.startsWith(`${origin}/`) && WORKSPACE_PATH.test(url.slice(origin.length));
 }
+
+/** Whether this is the page that is given the code, and no other page of the site. */
+export const isBootPage = (url: string): boolean =>
+    url === pageUrl(BOOT_PATH) || url.startsWith(`${pageUrl(BOOT_PATH)}?`);
 
 /** Frames without an address of their own, such as a page shown in a sandboxed `srcdoc`. */
 export const isInlineFrame = (url: string) => url === "about:blank" || url === "about:srcdoc";

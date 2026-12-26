@@ -18,8 +18,10 @@ export type ToBootWeb = { type: "code"; files: CodeFile[] } | { type: "code-done
 /** About as much as one message carries; a larger file goes alone. */
 const MOST_AT_ONCE = 1_000_000;
 
-export const bootPath = (next: string): string =>
-    `/app/code-boot.html?next=${encodeURIComponent(next)}`;
+/** The one page of the web app that asks for the code and is given it. */
+export const BOOT_PATH = "/app/code-boot.html";
+
+export const bootPath = (next: string): string => `${BOOT_PATH}?next=${encodeURIComponent(next)}`;
 
 /** The build's list of its files and their hashes (`build-hashes.json`); null: not one. */
 export function readHashes(data: unknown): Map<string, string> | null {
