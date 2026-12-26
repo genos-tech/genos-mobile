@@ -385,6 +385,18 @@ check new-chat-dark dark new-chat "${new_chat[@]}"
 check new-chat-japanese light new-chat "${new_chat[@]}" "${japanese[@]}"
 largest new-chat-large-text light new-chat "${new_chat[@]}"
 check new-group-light light new-group "${new_chat[@]}" -genosTestPress new-group
+# The groups one is not in: open ones, a private one to ask for, and one that was asked for.
+find_groups=(-genosTestSession 1 -genosTestPath /find-groups)
+check find-groups-light light find-groups "${find_groups[@]}"
+check find-groups-dark dark find-groups "${find_groups[@]}"
+check find-groups-japanese light find-groups "${find_groups[@]}" "${japanese[@]}"
+largest find-groups-large-text light find-groups "${find_groups[@]}"
+# What a link to a private group one is not in leads to.
+not_in=(-genosTestSession 1 -genosTestPath /chat/test-chat-2 -genosTestPress chat-left)
+check not-in-chat-light light chat-left "${not_in[@]}"
+check not-in-chat-dark dark chat-left "${not_in[@]}"
+check not-in-chat-japanese light chat-left "${not_in[@]}" "${japanese[@]}"
+largest not-in-chat-large-text light chat-left "${not_in[@]}"
 # One chat, opened over the list. Its last message was refused.
 chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
 check chat-light light chat "${chat[@]}"

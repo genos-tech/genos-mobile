@@ -224,19 +224,24 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             </View>
                         </View>
                     ) : (
-                        <ChoiceRow
-                            spoken={words.group}
-                            picture={<GroupPicture />}
-                            title={words.group}
-                            onPress={() => setGroup(true)}
-                            end={
-                                <LineSymbol
-                                    name="chevron.forward"
-                                    tintColor={colors.textTertiary}
-                                    size={14}
+                        <>
+                            <ChoiceRow
+                                spoken={words.group}
+                                picture={<GroupPicture />}
+                                title={words.group}
+                                onPress={() => setGroup(true)}
+                                end={<Onward />}
+                            />
+                            {data?.groupFinder ? (
+                                <ChoiceRow
+                                    spoken={t.findGroups.open}
+                                    picture={<SearchPicture />}
+                                    title={t.findGroups.open}
+                                    onPress={() => router.push("/find-groups")}
+                                    end={<Onward />}
                                 />
-                            }
-                        />
+                            ) : null}
+                        </>
                     )
                 }
                 renderItem={({ item }) => {
@@ -289,4 +294,25 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
 
 function GroupPicture() {
     return <Avatar name="" kind="group" size={AVATAR} />;
+}
+
+function SearchPicture() {
+    return (
+        <View
+            style={{
+                width: AVATAR,
+                height: AVATAR,
+                borderRadius: AVATAR / 2,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.fill,
+            }}
+        >
+            <LineSymbol name="magnifyingglass" tintColor={colors.textSecondary} size={18} />
+        </View>
+    );
+}
+
+function Onward() {
+    return <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={14} />;
 }

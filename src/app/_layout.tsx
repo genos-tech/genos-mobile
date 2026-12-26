@@ -126,6 +126,10 @@ function Root() {
                             options={{ presentation: "modal", title: t.newChat.title }}
                         />
                         <Stack.Screen
+                            name="find-groups"
+                            options={{ presentation: "modal", title: t.findGroups.title }}
+                        />
+                        <Stack.Screen
                             name="add-people"
                             options={{ presentation: "modal", title: t.chatPage.add.title }}
                         />

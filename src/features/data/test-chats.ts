@@ -19,6 +19,7 @@ import type { Todos } from "@shared/todos";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
+import type { GroupFinder } from "@shared/find-groups";
 import type { Starter } from "@shared/start-chat";
 import type { Team } from "@shared/teams";
 import type { ViaApp } from "@shared/via-app";
@@ -709,6 +710,46 @@ export function testStarter(): Starter {
         ],
         direct: async () => "test-chat-1",
         group: async () => "test-chat-2",
+    };
+}
+
+/** Two open groups, a private one, and a private one that was asked for. */
+export function testGroupFinder(): GroupFinder {
+    const ja = testLanguage() === "ja";
+    const open = { isPrivate: false, picture: "" };
+    const closed = { description: "", members: null, isPrivate: true, picture: "" };
+    return {
+        asked: new Set(["test-group-4"]),
+        groups: async () => [
+            {
+                ...open,
+                id: "test-group-1",
+                name: ja ? "カフェとショップ" : "Café and shop",
+                description: ja ? "" : "Opening hours, stock and the till",
+                members: 8,
+            },
+            // The chat that the job leaves is one to ask for.
+            {
+                ...closed,
+                id:
+                    Settings.get("genosTestPress") === "chat-left"
+                        ? "test-chat-2"
+                        : "test-group-2",
+                name: ja ? "予算 2027" : "Budget 2027",
+            },
+            {
+                ...open,
+                id: "test-group-3",
+                name: ja ? "写真" : "Photography",
+                description: ja
+                    ? "展示と図録の写真について。撮影の予定もここで決めます。"
+                    : "Pictures for the exhibitions and the catalogue, and when we take them",
+                members: 23,
+            },
+            { ...closed, id: "test-group-4", name: ja ? "採用" : "Hiring" },
+        ],
+        join: async () => {},
+        ask: async () => {},
     };
 }
 

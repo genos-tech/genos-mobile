@@ -14,10 +14,11 @@ import {
 import { Avatar } from "@/components/avatar";
 import { BarLink } from "@/components/bar-link";
 import { Button } from "@/components/button";
-import { Message as Notice, MessageView } from "@/components/message-view";
+import { Message as Notice } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useHiddenAfter, useUnlisted } from "@/features/chat-page/use-chat-profile";
 import { usePins } from "@/features/chat-page/use-pins";
+import { NotInChat } from "@/features/chats/not-in-chat";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
@@ -197,6 +198,13 @@ export function ChatScreen({
                   })
             : null
     );
+    // Out of the chat, for the picture of what a link to a group one is not in shows.
+    useTestPress(
+        "chat-left",
+        data && chat
+            ? () => data.chats.onEvent("channel.member_removed", { channelId: id, userId })
+            : null
+    );
     const answered = messages.find(({ replyCount }) => Number(replyCount) > 0);
     useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
 
@@ -302,11 +310,7 @@ export function ChatScreen({
         return (
             <>
                 {title}
-                <MessageView
-                    icon="bubble.left.and.bubble.right"
-                    title={t.chat.gone.title}
-                    body={t.chat.gone.body}
-                />
+                <NotInChat id={id} />
             </>
         );
     }
