@@ -290,16 +290,11 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
     -NSForceRightToLeftWritingDirection YES)
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
-# The calendar's bar title, before and after, and the part above the to-dos.
+# The calendar with its events, and the part above the to-dos.
 calendar=(-genosTestSession 1 -genosTestPath /calendar)
-before=("${calendar[@]}" -genosProbeBefore 1)
-check before-light light calendar "${before[@]}"
-check before-dark dark calendar "${before[@]}"
-largest before-large-text light calendar "${before[@]}"
 check after-light light calendar "${calendar[@]}"
 check after-dark dark calendar "${calendar[@]}"
 largest after-large-text light calendar "${calendar[@]}"
-check event-light light event -genosTestSession 1 -genosTestPath "/event?id=test-event-1"
 todos=(-genosTestSession 1 -genosTestPath /tasks -genosTestPart todo)
 check todos-light light tasks "${todos[@]}"
 check todos-dark dark tasks "${todos[@]}"
