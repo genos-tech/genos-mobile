@@ -1148,6 +1148,7 @@ export const en = {
         guest: "You are a guest in this team",
         failed: { title: "Couldn’t load the team", body: "Genos didn’t answer." },
         edit: "Edit",
+        editTitle: "Edit team",
         name: "Team name",
         nameTaken: "Another team already uses that name.",
         role: "Role",

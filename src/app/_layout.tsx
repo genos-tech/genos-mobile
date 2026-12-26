@@ -139,7 +139,7 @@ function Root() {
                         />
                         <Stack.Screen
                             name="edit-team"
-                            options={{ presentation: "modal", title: t.team.title }}
+                            options={{ presentation: "modal", title: t.team.editTitle }}
                         />
                         <Stack.Screen
                             name="invite"

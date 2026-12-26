@@ -371,6 +371,13 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             text: "リンドホルムの訪問は木曜日になりました",
         },
         {
+            name: "نادية حداد",
+            kind: direct,
+            ago: 3 * day - 30,
+            by: "نادية حداد",
+            text: "شكراً، الملف كامل الآن. أراك يوم 14.",
+        },
+        {
             name: "受付チーム",
             kind: group,
             ago: 3 * day,

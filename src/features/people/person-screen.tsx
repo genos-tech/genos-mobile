@@ -23,7 +23,7 @@ import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
-import { statusNow } from "@shared/my-profile";
+import { lastMoment, statusNow } from "@shared/my-profile";
 import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
@@ -138,7 +138,7 @@ export function PersonScreen({
                   !mine && {
                       name: words.status,
                       value: until
-                          ? `${status}\n${format(t.status.until, { time: times.ahead(until, now) })}`
+                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now) })}`
                           : status,
                   },
               time && {
@@ -246,7 +246,9 @@ export function PersonScreen({
                             text={status || t.status.empty}
                             detail={
                                 until
-                                    ? format(t.status.until, { time: times.ahead(until, now) })
+                                    ? format(t.status.until, {
+                                          time: times.ahead(lastMoment(until), now),
+                                      })
                                     : undefined
                             }
                             opens

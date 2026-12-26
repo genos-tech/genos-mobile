@@ -52,9 +52,18 @@ export function MenuRow({
                     }}
                 >
                     <ThemedText>{name}</ThemedText>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <View
+                        style={{
+                            flexShrink: 1,
+                            maxWidth: "100%",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 6,
+                        }}
+                    >
                         <ThemedText
                             style={{
+                                flexShrink: 1,
                                 color: colors.textSecondary,
                                 fontVariant: ["tabular-nums"],
                             }}

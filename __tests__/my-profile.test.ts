@@ -3,6 +3,7 @@ import { formBody } from "@shared/form-body";
 import {
     createMyProfile,
     joinStatus,
+    lastMoment,
     lengthOf,
     splitStatus,
     statusEnd,
@@ -200,6 +201,12 @@ test("a list that was asked for before the change does not undo it", async () =>
     answer({ data: { members: [row] } });
     await asking;
     expect(people.person("me")?.status).toBe("🏡 WFH");
+});
+
+test("the end of a day is shown as its last minute", () => {
+    const midnight = new Date(2026, 11, 27).getTime();
+    expect(lastMoment(midnight)).toBe(midnight - 60_000);
+    expect(lastMoment(midnight + 60_000)).toBe(midnight + 60_000);
 });
 
 test("the sign-in keeps the new name, also after the next start", async () => {

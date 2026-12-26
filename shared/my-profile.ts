@@ -61,6 +61,10 @@ export function statusEnd(end: StatusEnd, now: number): number | null {
     }
 }
 
+/** When it ends, for showing: the end of a day is its last minute, not the next day's first. */
+export const lastMoment = (until: number) =>
+    new Date(until).setHours(0, 0, 0, 0) === until ? until - MINUTE : until;
+
 /** What a person has now: a status is over when its time is. */
 export const statusNow = (
     person: Pick<TeamPerson, "status" | "statusUntil"> | null | undefined,
