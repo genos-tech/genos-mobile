@@ -15,6 +15,7 @@ import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
+import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -380,6 +381,34 @@ describe("one task", () => {
         };
         return server;
     };
+
+    test.each([false, true])(
+        "with report and block %s, a comment of a blocked person is folded",
+        async (on) => {
+            const server = detailed();
+            server.comments["5"] = [comment(31), comment(32, { senderId: "ben" })];
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ on, blocked: [["clara", "Clara Jensen"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" />);
+            expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+            expect(screen.queryByText("Comment 31") === null).toBe(on);
+            expect(screen.queryByText("Comment from Clara Jensen", hidden) === null).toBe(!on);
+            // The other comment is by somebody who is not blocked: it can be reported.
+            const report = screen.queryByLabelText(/^Options for the comment by/, hidden);
+            expect(report === null).toBe(!on);
+            if (on) {
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Clara Jensen. Show" })
+                );
+                expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+            }
+            safety.stop();
+        }
+    );
 
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);

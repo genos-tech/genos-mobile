@@ -45,6 +45,7 @@ import { createSync } from "@shared/sync";
 
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
+import { safetyOf } from "./helpers/safety";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -1640,4 +1641,65 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(null));
     expect(field().props.value).toBe("Well");
+});
+
+/** Report and block, which the server can have on or off. */
+async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
+    const made = await safetyOf(options);
+    running.push(made.safety);
+    Object.assign(data, { safety: made.safety });
+    return made;
+}
+const benBlocked: [string, string][] = [["ben", "Ben Okafor"]];
+const theirAndMine = () => [
+    message(2, { sender: { userId: "me", userName: "Mika Lund" } }),
+    message(1),
+];
+test("with report and block off a chat is drawn as without it, and asks only whether", async () => {
+    await setup(theirAndMine());
+    const today = await show();
+    await openMenu("Text 1");
+    const before = JSON.stringify(today.toJSON());
+    await today.unmount();
+
+    const { data } = await setup(theirAndMine());
+    const { asked } = await withSafety(data, { on: false, blocked: benBlocked });
+    const off = await show();
+    await openMenu("Text 1");
+    // The menu is open in both, and no other in one of them.
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(JSON.stringify(off.toJSON())).toBe(before);
+    expect(screen.queryByText(/Report message/)).toBeNull();
+    expect(asked).toEqual(["/api/v2/runtime-config/"]);
+});
+
+test("a message of somebody else can be reported, one's own cannot", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 1");
+    expect(choice("Report message")).toBeOnTheScreen();
+});
+
+test("one's own message has no line to report it", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 2");
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(choice("Report message")).toBeNull();
+});
+
+test("a direct chat with a blocked person has a line for the field, until unblocked", async () => {
+    const { data } = await setup([message(1)]);
+    await withSafety(data, { blocked: benBlocked });
+    await show();
+    expect(screen.getByText("You blocked Ben Okafor.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    // The messages stay.
+    expect(screen.getByText("Text 1")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Unblock" }));
+    await settle();
+    expect(screen.queryByText("You blocked Ben Okafor.")).toBeNull();
+    expect(field()).toBeOnTheScreen();
 });
