@@ -96,8 +96,8 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
         // Not twice, when it is what was open under this.
         router.navigate(path as "/capture");
     }
-    function toTask() {
-        if (data) void go("task", (it) => putIntoTask(data, it, words.link), "/capture");
+    async function toTask() {
+        if (data) await go("task", (it) => putIntoTask(data, it, words.link), "/capture");
     }
     useTestPress("share-task", data && ready && one ? toTask : null);
 
@@ -158,7 +158,7 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
                                 title={words.newTask}
                                 busy={going?.to === "task"}
                                 disabled={!data || going !== null}
-                                onPress={toTask}
+                                onPress={() => void toTask()}
                                 end={null}
                             />
                         </View>
