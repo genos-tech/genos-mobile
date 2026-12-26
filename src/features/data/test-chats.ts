@@ -76,7 +76,7 @@ export async function fillWithTestChatPages(
     const ja = testLanguage() === "ja";
     const now = Date.now();
     const me = { userId, name: "Mika Lund" };
-    const person = (name: string) => ({ userId: name, name });
+    const person = (name: string) => ({ userId: testId(name), name });
     const people = [
         "Clara Lind",
         "Ben Okafor",
