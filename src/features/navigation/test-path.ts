@@ -48,6 +48,8 @@ const SCREENS = [
     "/search?scope=chats",
     "/project/1",
     "/project/1/profile",
+    "/edit-project?project=1",
+    "/add-people?project=1",
     // Without a reminder, and with one that is set.
     "/remind?messageId=test-chat-2-0",
     "/remind?messageId=test-chat-2-2",

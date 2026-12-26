@@ -164,6 +164,10 @@ function Root() {
                             options={{ presentation: "modal", title: t.chatPage.manage.title }}
                         />
                         <Stack.Screen
+                            name="edit-project"
+                            options={{ presentation: "modal", title: t.project.manage.title }}
+                        />
+                        <Stack.Screen
                             name="delete-group"
                             options={{
                                 ...sheet,

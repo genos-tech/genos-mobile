@@ -697,6 +697,14 @@ check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
 check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 largest project-profile-large-text light project-profile "${profile[@]}"
+check project-member-light light project-member "${profile[@]}" -genosTestPress project-member
+reworks=(-genosTestSession 1 -genosTestPath "/edit-project?project=1")
+check edit-project-light light edit-project "${reworks[@]}"
+check edit-project-dark dark edit-project "${reworks[@]}"
+check edit-project-japanese light edit-project "${reworks[@]}" "${japanese[@]}"
+largest edit-project-large-text light edit-project "${reworks[@]}"
+check add-to-project-light light add-people-pick -genosTestSession 1 \
+    -genosTestPath "/add-people?project=1" -genosTestPress add-people-pick
 # The page of a group, and what differs in the others.
 page=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/profile)
 check chat-profile-light light chat-profile "${page[@]}"

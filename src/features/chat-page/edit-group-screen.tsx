@@ -7,8 +7,8 @@ import { HEAD_PICTURE } from "@/components/profile";
 import { TextField } from "@/components/text-field";
 import { useDataState } from "@/features/data/data";
 import { EditForm, PictureField } from "@/features/people/edit-form";
+import { PrivacyCard } from "@/features/people/privacy-card";
 import { useSaving } from "@/features/people/use-my-profile";
-import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -123,26 +123,13 @@ export function EditGroupScreen({ id }: { id: string }) {
                 style={{ minHeight: 88, textAlignVertical: "top" }}
             />
             {group ? (
-                <Card>
-                    {canOpenGroup(group, me) ? (
-                        <SwitchRow
-                            first
-                            title={words.private}
-                            hint={words.privateHint}
-                            value={shown.isPrivate}
-                            disabled={busy}
-                            onChange={(isPrivate) => set({ isPrivate })}
-                        />
-                    ) : null}
-                    <SwitchRow
-                        first={!canOpenGroup(group, me)}
-                        title={words.hidden}
-                        hint={shown.isPrivate ? words.hiddenHint : words.hiddenNeedsPrivate}
-                        value={isHidden}
-                        disabled={busy || !shown.isPrivate}
-                        onChange={(hidden) => set({ isHidden: hidden })}
-                    />
-                </Card>
+                <PrivacyCard
+                    isPrivate={shown.isPrivate}
+                    isHidden={isHidden}
+                    fixed={!canOpenGroup(group, me)}
+                    busy={busy}
+                    onChange={set}
+                />
             ) : null}
         </EditForm>
     );
