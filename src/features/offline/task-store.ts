@@ -44,11 +44,11 @@ export function taskStore(db: Database): TaskStore & Pick<NoteCopyStore, "keepPa
 
         removeTaskPage: (key) => db.run("DELETE FROM task_page WHERE key = ?", [key]),
 
-        keepPagesNamed: (prefix, keys) =>
+        keepPagesNamed: (prefix, keys, before) =>
             db.run(
-                `DELETE FROM task_page WHERE key LIKE ?
+                `DELETE FROM task_page WHERE key LIKE ? AND at < ?
                     AND key NOT IN (SELECT value FROM json_each(?))`,
-                [`${prefix}%`, JSON.stringify(keys)]
+                [`${prefix}%`, before, JSON.stringify(keys)]
             ),
     };
 }

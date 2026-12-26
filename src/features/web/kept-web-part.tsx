@@ -95,16 +95,18 @@ export function KeptWebPart({
     const holds = kept !== undefined;
     /** The visit whose page was waited for long enough. */
     const [overdue, setOverdue] = useState(-1);
+    // Without a connection a page that says nothing has nothing to show, so it is not counted.
+    const counted = holds && arrived && !view.drawn && !kept?.offline;
     useEffect(() => {
-        if (!holds || !arrived || view.drawn) return;
+        if (!counted) return;
         const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
         return () => clearTimeout(timer);
-    }, [holds, arrived, view.drawn, view.visit]);
+    }, [counted, view.visit]);
     /** The visit in which the person moved the copy, and the one in which they asked to go on. */
     const [moved, setMoved] = useState(-1);
     const [asked, setAsked] = useState(-1);
-    // Without a connection a page that says nothing has nothing to show.
-    const drawn = arrived && (view.drawn || (overdue === view.visit && !kept?.offline));
+    // Once it was waited for, it stays drawn: a copy never comes back over an editor in use.
+    const drawn = arrived && (view.drawn || overdue === view.visit);
     const failed = mine && view.failed;
     const lifted = kept ? drawn && (moved !== view.visit || asked === view.visit) : arrived;
 
@@ -120,7 +122,8 @@ export function KeptWebPart({
                               onShow: () => {},
                               onRetry: () => {},
                           })
-                        : cover
+                        : // Never nothing: the view would be built anew when a cover appears.
+                          (cover ?? <View />)
                 }
                 onOpenLink={onOpenLink}
                 onClose={onClose}
@@ -135,7 +138,14 @@ export function KeptWebPart({
     }
     return (
         <View style={styles.fill}>
-            <PortalHost name={key} style={StyleSheet.absoluteFill} />
+            {/* A screen reader must not reach a page that is not seen. */}
+            <View
+                style={StyleSheet.absoluteFill}
+                accessibilityElementsHidden={!lifted}
+                importantForAccessibility={lifted ? "auto" : "no-hide-descendants"}
+            >
+                <PortalHost name={key} style={StyleSheet.absoluteFill} />
+            </View>
             {lifted ? null : (
                 <View style={styles.cover}>
                     {kept

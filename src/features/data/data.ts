@@ -547,7 +547,7 @@ async function start(account: OpenAccount): Promise<Running> {
         tasks: taskServer ?? undefined,
         notes: async () => {
             const lists = await notes.fresh(FRESH_NOTES_MS);
-            if (lists && !ended) await noteCopies.ahead(lists);
+            if (lists && !ended) await noteCopies.ahead(lists, notes.get().asOf ?? 0);
         },
         pictures: files.ahead,
         onError,

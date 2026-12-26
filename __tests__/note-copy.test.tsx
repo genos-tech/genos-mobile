@@ -1,5 +1,5 @@
 /** The device's copy of a note, on the screen until the editor of the web app can take over. */
-import { Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { NoteCopyView } from "@/features/notes/note-copy";
@@ -46,6 +46,8 @@ function Layout() {
 }
 
 function Note() {
+    // A change of the address draws the screen anew.
+    useLocalSearchParams();
     if (useSessionState().status !== "signed-in") return null;
     return (
         <KeptWebPart
@@ -137,5 +139,16 @@ test("an editor that cannot be loaded leaves the copy, with another try", async 
     expect(screen.queryByText("Couldn’t open the editor")).toBeNull();
     await ready();
     await drawn();
+    expect(reading()).toBe(false);
+});
+
+test("a copy that was taken away does not come back when the connection goes", async () => {
+    await open();
+    await ready();
+    await later(LONGEST_DRAW_MS);
+    expect(reading()).toBe(false);
+
+    net.offline = true;
+    await act(async () => router.setParams({ again: "1" }));
     expect(reading()).toBe(false);
 });

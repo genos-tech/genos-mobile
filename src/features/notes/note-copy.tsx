@@ -3,6 +3,7 @@
  * It stands where the editor will put the same text, in the editor's sizes, and nothing of it can
  * be changed.
  */
+import { useMemo } from "react";
 import {
     ActivityIndicator,
     ScrollView,
@@ -48,7 +49,11 @@ export function NoteCopyView({
 }: { copy: NoteCopy } & CopyCover) {
     const t = useMessages();
     const { fontScale } = useWindowDimensions();
-    const blocks = readBody(copy.body, t.chats.row.refs);
+    // Drawn once: what the web view says meanwhile does not parse a long note again.
+    const body = useMemo(
+        () => <MessageBody blocks={readBody(copy.body, t.chats.row.refs)} reading={READING} />,
+        [copy, t]
+    );
     return (
         <View style={{ flex: 1 }}>
             <ScrollView
@@ -76,7 +81,7 @@ export function NoteCopyView({
                         {copy.title || t.notes.untitled}
                     </ThemedText>
                 </View>
-                <MessageBody blocks={blocks} reading={READING} />
+                {body}
             </ScrollView>
             {editor === "opening" ? (
                 <View

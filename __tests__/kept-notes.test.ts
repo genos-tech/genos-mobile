@@ -59,7 +59,7 @@ const lists = (notes: NoteRow[], recent: NoteRow[] = []): NoteLists => ({
 test("the notes opened last, then changed last, are on the device before they are opened", async () => {
     const { copies, asked } = await setup();
     const notes = Array.from({ length: MOST_NOTES + 5 }, (_, i) => row(i + 1, i));
-    await copies.ahead(lists(notes, [{ ...notes[0]!, at: at(59) }]));
+    await copies.ahead(lists(notes, [{ ...notes[0]!, at: at(59) }]), 1000);
 
     expect(asked).toHaveLength(MOST_NOTES);
     // The one opened last, then the ones changed last.
@@ -78,14 +78,14 @@ test("the notes opened last, then changed last, are on the device before they ar
 
 test("a copy is asked for again only when the note was changed after it", async () => {
     const { copies, asked, written } = await setup();
-    await copies.ahead(lists([row(1), row(2, 0, { kind: "task" })]));
+    await copies.ahead(lists([row(1), row(2, 0, { kind: "task" })]), 1000);
     asked.length = 0;
 
-    await copies.ahead(lists([row(1), row(2, 0, { kind: "task" })]));
+    await copies.ahead(lists([row(1), row(2, 0, { kind: "task" })]), 1000);
     expect(asked).toEqual([]);
 
     written.set("2", at(5));
-    await copies.ahead(lists([row(1), row(2, 5, { kind: "task" })]));
+    await copies.ahead(lists([row(1), row(2, 5, { kind: "task" })]), 1000);
     expect(asked).toEqual(["task:2"]);
     expect((await copies.read("task", "2"))!.at).toBe(at(5));
 });
@@ -118,9 +118,9 @@ test.each([
 test("a note that is in no list any more leaves the device, other kept pages stay", async () => {
     const { store, copies } = await setup();
     await store.putTaskPage("task:5", 1, { task: {} });
-    await copies.ahead(lists([row(1), row(2)]));
+    await copies.ahead(lists([row(1), row(2)]), 1000);
 
-    await copies.ahead(lists([row(2)]));
+    await copies.ahead(lists([row(2)]), 1000);
     expect(await copies.read("personal", "1")).toBeNull();
     expect(await copies.read("personal", "2")).not.toBeNull();
     expect(await store.taskPage("task:5")).not.toBeNull();
@@ -130,7 +130,7 @@ test("after three in a row that did not come, the rest wait", async () => {
     const { copies, asked, says } = await setup();
     const notes = [1, 2, 3, 4, 5].map((id) => row(id, 10 - id));
     notes.forEach(({ id }) => says.set(id, new ApiError("offline")));
-    await copies.ahead(lists(notes));
+    await copies.ahead(lists(notes), 1000);
     expect(asked).toHaveLength(3);
 });
 
@@ -164,4 +164,55 @@ test("an answer that comes after the sign-out is not kept", async () => {
     answer();
     await running;
     expect(await copies.read("personal", "1")).toBeNull();
+});
+
+test("a copy made after the lists were asked for stays, though they do not have it", async () => {
+    const { copies } = await setup();
+    await copies.refresh("personal", "1");
+    await copies.refresh("personal", "2");
+    // The test's clock: the first copy was kept at 1, the second at 2.
+    await copies.ahead(lists([]), 2);
+    expect(await copies.read("personal", "1")).toBeNull();
+    expect(await copies.read("personal", "2")).not.toBeNull();
+});
+
+test("a very long note is asked for again only when it was changed", async () => {
+    const { store } = await setup();
+    const load = jest.fn(async () => ({
+        title: "",
+        body: ["x".repeat(400_000)],
+        html: false,
+        at: at(0),
+    }));
+    const copies = createNoteCopies({ store, load, now: () => 1 });
+    await copies.ahead(lists([row(1)]), 1000);
+    await copies.ahead(lists([row(1)]), 1000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await copies.ahead(lists([row(1, 5)]), 1000);
+    expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("asked while one is under way, the note is asked for once more after it", async () => {
+    const { store } = await setup();
+    const answers: ((title: string) => void)[] = [];
+    const copies = createNoteCopies({
+        store,
+        load: () =>
+            new Promise((done) => {
+                answers.push((title) => done({ title, body: [], html: false, at: 0 }));
+            }),
+    });
+    const settle = () => new Promise((done) => setTimeout(done, 1));
+    const first = copies.refresh("personal", "1");
+    const after = copies.refresh("personal", "1");
+    const also = copies.refresh("personal", "1");
+    await settle();
+    expect(answers).toHaveLength(1);
+    answers[0]!("Before the edit");
+    await first;
+    await settle();
+    expect(answers).toHaveLength(2);
+    answers[1]!("After the edit");
+    await Promise.all([after, also]);
+    expect((await copies.read("personal", "1"))!.title).toBe("After the edit");
 });
