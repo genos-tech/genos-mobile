@@ -1,5 +1,6 @@
+# Not the name of the extension's target: the app would then find the extension in its place.
 Pod::Spec.new do |s|
-  s.name           = 'GenosShare'
+  s.name           = 'GenosSharedIn'
   s.version        = '1.0.0'
   s.summary        = 'What was shared into Genos from another app'
   s.description    = 'Hands the app what its share extension put into the folder they share'

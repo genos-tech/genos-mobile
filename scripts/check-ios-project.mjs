@@ -77,8 +77,14 @@ if (!linked.some((one) => one.appDelegateSubscribers.includes("PushReplyHost")))
 if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.share"?;/.test(project)) {
     problems.push("the share extension must be in the project");
 }
-if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosShare"))) {
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosSharedIn"))) {
     problems.push("what is shared must be linked");
+}
+// The app would import the extension in place of its own part, and not compile.
+for (const extension of ["GenosNotifications", "GenosShare"]) {
+    if (linked.some(({ pods }) => pods.some(({ podName }) => podName === extension))) {
+        problems.push(`no part of the app may be called ${extension} as well`);
+    }
 }
 const shareInfo = readFileSync("ios/GenosShare/Info.plist", "utf8");
 for (const [name, text] of [

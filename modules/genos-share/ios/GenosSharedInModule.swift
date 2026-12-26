@@ -1,6 +1,6 @@
 import ExpoModulesCore
 
-public class GenosShareModule: Module {
+public class GenosSharedInModule: Module {
     /// The group the app shares with its share extension. Nil in a build without one.
     private static var inbox: ShareInbox? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "GenosShareGroup") as? String
@@ -11,7 +11,7 @@ public class GenosShareModule: Module {
     }
 
     public func definition() -> ModuleDefinition {
-        Name("GenosShare")
+        Name("GenosSharedIn")
 
         /// Moves what was shared last into `folder`, a folder that is not there yet. Nil when
         /// nothing waits that is newer than `last`.

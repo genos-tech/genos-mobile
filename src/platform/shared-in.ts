@@ -20,7 +20,7 @@ interface Native {
     clear(): Promise<boolean>;
 }
 
-const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("GenosShare") : null;
+const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("GenosSharedIn") : null;
 
 /**
  * The newest that waits, once, if it is newer than `last`. Its files are ours from then on, among
