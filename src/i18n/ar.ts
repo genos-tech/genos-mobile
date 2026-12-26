@@ -941,6 +941,9 @@ export const ar: Messages = {
         noTag: "بلا علامة",
         allTags: "كل العلامات",
         noneWithTag: "لا توجد مهام هنا",
+        add: "إضافة مهمة",
+        newWords: "مهمة جديدة",
+        closeAdd: "تم",
         clearTag: "عرض كل المهام مجددًا",
         done: "تم: {title}",
         notSaved: "لم يتم الحفظ",
@@ -1851,6 +1854,13 @@ export const ar: Messages = {
     },
     calendar: {
         title: "التقويم",
+        allDays: "كل الأيام",
+        noMoreToday: "لا أحداث أخرى اليوم",
+        moreToday:
+            "{count, plural, one {حدث آخر اليوم} two {حدثان آخران اليوم} few {# أحداث أخرى اليوم} many {# حدثًا آخر اليوم} other {# حدث آخر اليوم}}",
+        asOf: "حتى {time}",
+        connectRow: "اربط تقويم Google على الويب",
+        hideRow: "عدم العرض مرة أخرى",
         allDay: "طوال اليوم",
         now: "الآن",
         inMinutes: "بعد {count} د",
