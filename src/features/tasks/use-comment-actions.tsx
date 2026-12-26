@@ -70,13 +70,13 @@ export function useCommentActions(
         );
         if (!given) toggle(comment, emoji);
     };
-    const who = (comment: TaskComment, emoji: string) =>
-        Alert.alert(
-            t.reactions.who,
-            (comment.reactions ?? [])
-                .flatMap((one) => (one.emoji === emoji ? (one.user?.userName ?? []) : []))
-                .join(", ")
-        );
+    const who = (comment: TaskComment, emoji: string) => {
+        if (!task) return;
+        router.push({
+            pathname: "/reactions",
+            params: { taskId: task.id, commentId: String(comment.id), emoji },
+        });
+    };
 
     const wordsOf = (comment: TaskComment) =>
         plainText(readBody(comment.body, t.chats.row.refs), t.chats.row.media);

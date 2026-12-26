@@ -932,4 +932,13 @@ describe("what a person does with a comment", () => {
         expect(screen.getByRole("button", { name: "👍 1" })).toBeOnTheScreen();
         expect(server.written).toEqual([]);
     });
+
+    test("holding a reaction asks who gave it, in the sheet the chat has", async () => {
+        await setup();
+        await fireEvent(button("👍 1"), "longPress");
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: "/reactions",
+            params: { taskId: "1", commentId: "32", emoji: "👍" },
+        });
+    });
 });

@@ -13,9 +13,10 @@ import {
     Linking,
     RefreshControl,
     View,
+    Pressable,
 } from "react-native";
 
-import { Menu, type MenuItem } from "@/components/menu";
+import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { FoldRow } from "@/components/fold-row";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -731,10 +732,15 @@ function Comment({
     const times = useTimes();
     const scale = useIconScale();
     const flag = useFlagMark(comment.messageId ?? null, times);
+    /** Holding the comment opens the same menu as its button. */
+    const menu = useRef<MenuHandle>(null);
     const groups = groupReactions({ reactions: comment.reactions } as unknown as ChatMessage, me);
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
     return (
-        <View
+        <Pressable
+            accessible={false}
+            testID={`comment-${comment.id}`}
+            onLongPress={() => menu.current?.open()}
             style={{
                 flexDirection: "row",
                 gap: 10,
@@ -779,6 +785,7 @@ function Comment({
                         </View>
                     ) : null}
                     <Menu
+                        ref={menu}
                         label={format(t.tasks.commentMenu.open, { name: comment.by.name })}
                         items={actions.itemsOf(comment)}
                         testPress={marked ? "task-comment-menu" : undefined}
@@ -807,6 +814,6 @@ function Comment({
                     onAdd={() => actions.reactMore(comment)}
                 />
             </View>
-        </View>
+        </Pressable>
     );
 }
