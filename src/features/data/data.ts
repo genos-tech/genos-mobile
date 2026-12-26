@@ -869,6 +869,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             ...[...rooms].reverse().map((room) => room.channelId),
             ...chats.get().chats.map((chat) => chat.id),
         ],
+        here: (channelId) =>
+            [...rooms].some((room) => room.channelId === channelId) ||
+            chats.get().chats.some((chat) => chat.id === channelId),
         onOwn: (message) => void reads.wrote(message),
         // Unseen, nobody would read why: it stays in its chat as not sent, and is counted.
         onRefused: unseen
@@ -888,6 +891,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         },
         onError,
     });
+    // A chat that was started, or that someone wrote in again, is in the list a moment later.
+    chats.subscribe(() => sync.listed());
 
     const chatPins = createChatPins({
         store,

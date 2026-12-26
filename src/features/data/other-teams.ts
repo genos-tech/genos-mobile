@@ -6,6 +6,7 @@
 import { migrate, type NotSent, notSent } from "@/features/offline/store";
 import { type databases, openDatabase, removeDatabase } from "@/platform/database";
 import { deleteOutgoingOf } from "@/platform/outgoing-folder";
+import { removeFaces } from "@/platform/push-faces";
 import { teamAt, type TeamPlace } from "@/platform/team-place";
 import type { OpenAccount } from "@shared/session";
 
@@ -151,6 +152,9 @@ export function createOtherTeams(options: {
                 .databases()
                 .map(({ place }) => place)
                 .filter((place) => place !== open && !teams.includes(teamAt(account, place)));
+            // The faces kept for notifications first: once a copy is gone, nothing says that its
+            // team was left.
+            if (gone.length) await removeFaces();
             for (const place of gone) {
                 await serial(async () => {
                     await end(place);

@@ -32,6 +32,8 @@ const OLDER_AROUND = 100;
 const MOST_PAGES = 10;
 /** The server counts unread messages to 100, so from there the place is not known. */
 const TOO_MANY_UNREAD = 100;
+/** A chat read anew during a look is looked through again, at most this often. */
+const MOST_LOOKS = 3;
 
 export interface RoomState {
     /** Newest first, without a gap. */
@@ -106,6 +108,10 @@ export function createRoom(options: RoomOptions) {
         unread !== null && (unread.readSeq !== undefined || unread.count < TOO_MANY_UNREAD);
     /** Everything new was fetched, so there is no gap to count over. */
     let settled = false;
+    /** Up to when the copy took in what was apart. */
+    let joinedTo = "";
+    /** How often the chat's copy was read anew. */
+    let reloads = 0;
     let closed = false;
     let detach = () => {};
 
@@ -218,6 +224,16 @@ export function createRoom(options: RoomOptions) {
             .sort((a, b) => (isOlder(a, b) ? 1 : -1));
     }
 
+    /**
+     * The newest time up to which the copy has everything. What is newer than that and was kept on
+     * the device can have a gap before it, until what is new is fetched.
+     */
+    async function knownTo(): Promise<string> {
+        if (settled || !api) return "\uffff";
+        const cursor = (await store.cursor(channelId, "main")) ?? "";
+        return cursor > joinedTo ? cursor : joinedTo;
+    }
+
     /** Once they reach the chat's copy, they are part of it: what is before them is added to it. */
     async function join(): Promise<Message[]> {
         if (!apart || apart.alone) return [];
@@ -225,10 +241,16 @@ export function createRoom(options: RoomOptions) {
         const [first] = id ? await store.byIds([id]) : [];
         const rows = await apartRows();
         if (!first || !rows[0] || isOlder(rows[0], first)) return [];
+        // From above too: they reach back to what the copy has, and what is after them is in it.
+        const known = await knownTo();
+        const reaches = !apart.older || rows.at(-1)!.tsSent <= known;
+        const covered = !apart.newer || rows[0].tsSent <= known;
+        if (!reaches || !covered) return [];
         const before = rows.filter((row) => isOlder(row, first));
         const end = !apart.older;
         if (before.length && !(await store.addOlder(channelId, first.id, before, end))) return [];
         apart = null;
+        if (rows[0].tsSent > joinedTo) joinedTo = rows[0].tsSent;
         return rows;
     }
 
@@ -243,15 +265,18 @@ export function createRoom(options: RoomOptions) {
         const newer = Math.max(AFTER_FOUND, ...sides.map((side) => side[0]!));
         const older = Math.max(PAGE, ...sides.map((side) => side[1]!));
         const messages = await store.around(channelId, at!, newer, older);
-        if (!messages) return apart ? readApart() : false;
+        // What is newer than the copy is complete can have a gap before it: it ends there.
+        const known = await knownTo();
+        const sure = messages?.filter((message) => message.tsSent <= known) ?? [];
+        const after = sure.findIndex((message) => message.id === at);
+        if (after < 0) return apart ? readApart() : false;
         apart = null;
-        const after = messages.findIndex((message) => message.id === at);
         publish({
-            messages: kept(messages),
-            threads: await threadsWith(messages),
+            messages: kept(sure),
+            threads: await threadsWith(sure),
             status: "ready",
             older: "more",
-            newer: after < newer ? "end" : "more",
+            newer: after < newer && sure.length === messages!.length ? "end" : "more",
             target: "here",
         });
         return true;
@@ -351,37 +376,48 @@ export function createRoom(options: RoomOptions) {
         publish({ target: "far" });
     }
 
+    /** One look for the message. "again": the copy was read anew meanwhile, so it says nothing. */
+    async function look(): Promise<"again" | void> {
+        const before = reloads;
+        try {
+            if (!apart?.alone && (await next(readAround))) return;
+            if (!api) return await giveUp();
+            // The chat itself could not be loaded, so there is nothing to go back from.
+            if (state.status !== "ready") return publish({ target: "failed" });
+            let around;
+            try {
+                around = await fetchAround(api, at!, PAGE, PAGE);
+            } catch (error) {
+                // A server without this answers a 404 that is not the API's own.
+                const old =
+                    error instanceof ApiError && error.kind === "not-found" && !error.fromApi;
+                if (old) return await pageBackTo(api);
+                throw error;
+            }
+            const found = await next(async () => {
+                apart = around;
+                return readAround();
+            });
+            if (found || closed) return;
+            // What was brought can have left the device with the old copy.
+            if (reloads !== before) return "again";
+            return await giveUp();
+        } catch (error) {
+            if (error instanceof ApiError && error.fromApi) return await giveUp();
+            onError(error);
+            // The message stays on the screen when it is there already.
+            if (apart?.alone) return publish({ older: "failed" });
+            if (await next(readAlone)) return;
+            publish({ target: "failed" });
+        }
+    }
+
     let finding: Promise<void> | null = null;
     /** Brings the message the chat was opened at to the screen, with those around it. */
     function find(): Promise<void> {
         finding ??= (async () => {
-            try {
-                if (!apart?.alone && (await next(readAround))) return;
-                if (!api) return await giveUp();
-                // The chat itself could not be loaded, so there is nothing to go back from.
-                if (state.status !== "ready") return publish({ target: "failed" });
-                let around;
-                try {
-                    around = await fetchAround(api, at!, PAGE, PAGE);
-                } catch (error) {
-                    // A server without this answers a 404 that is not the API's own.
-                    const old =
-                        error instanceof ApiError && error.kind === "not-found" && !error.fromApi;
-                    if (old) return await pageBackTo(api);
-                    throw error;
-                }
-                const found = await next(async () => {
-                    apart = around;
-                    return readAround();
-                });
-                if (!found && !closed) return await giveUp();
-            } catch (error) {
-                if (error instanceof ApiError && error.fromApi) return await giveUp();
-                onError(error);
-                // The message stays on the screen when it is there already.
-                if (apart?.alone) return publish({ older: "failed" });
-                if (await next(readAlone)) return;
-                publish({ target: "failed" });
+            for (let looks = 1; (await look()) === "again" && !closed; looks += 1) {
+                if (looks === MOST_LOOKS) return publish({ target: "failed" });
             }
         })().finally(() => (finding = null));
         return finding;
@@ -461,6 +497,9 @@ export function createRoom(options: RoomOptions) {
             } else {
                 publish({});
             }
+            // What was apart for want of the news can be part of the copy now.
+            // One shown alone waits for a connection, as said under it.
+            if (done && apart && !apart.alone) await readAll();
         });
     }
 
@@ -487,7 +526,11 @@ export function createRoom(options: RoomOptions) {
 
         async open() {
             closed = false;
-            detach = store.onChange((change) => void next(() => apply(change)));
+            detach = store.onChange((change) => {
+                // Counted at once: a look under way has to know.
+                if (change.kind === "chat" && change.channelId === channelId) reloads += 1;
+                void next(() => apply(change));
+            });
             await next(async () => {
                 publish(await readUnsent());
                 await readAll();
@@ -558,11 +601,14 @@ export function createRoom(options: RoomOptions) {
                 const newest = state.messages[0];
                 if (state.newer !== "loading" || state.target !== "here" || !newest) return;
                 try {
-                    const page = await store.newer(channelId, newest, PAGE);
+                    const known = await knownTo();
+                    const more = await store.newer(channelId, newest, PAGE);
+                    const page = more.filter((message) => message.tsSent <= known);
                     const threads = await threadsWith(page);
                     publish({
                         messages: [...page, ...state.messages],
-                        newer: page.length < PAGE ? "end" : "more",
+                        // Those held back are still to come.
+                        newer: page.length === more.length && page.length < PAGE ? "end" : "more",
                         threads,
                     });
                 } catch (error) {

@@ -861,3 +861,47 @@ test("when the call for all of them fails, an answer still goes, and they wait",
     await inbox.onConnected();
     await settled(() => server.items[0]!.isRead === true);
 });
+
+test("mark all leaves a notice the app does not show unread on the server", async () => {
+    const server = many();
+    // The notice about the trial is not shown here: newer than one row, older than the others.
+    server.items.push(item(4, 0, { itemOptionals: { kind: "core_trial_notice" } }));
+    server.items[1]!.itemId = 2;
+    server.items.push(item(1, 9), item(7, 9), item(8, 10));
+    const { inbox, open } = await testInbox(server);
+    await inbox.onConnected();
+    const notice = server.items.find((row) => Number(row.itemId) === 4)!;
+    // Also after a start of the app, when the lists only say what changed.
+    inbox.stop();
+    const again = await open();
+    await again.onConnected();
+    await again.markAll(0);
+    await settled(() =>
+        server.items.every((row) => row === notice || row.itemType === 4 || row.isRead)
+    );
+    expect(notice.isRead).not.toBe(true);
+    // Those before it still go in one call.
+    expect(marking(server).filter((call) => call.includes("mark-read"))).toHaveLength(1);
+});
+
+test("mark all from before the app knew of hidden notices does not sweep them up", async () => {
+    const server = many();
+    server.items.push(item(2, 0, { itemOptionals: { kind: "core_trial_notice" } }));
+    const { inbox, open, store } = await testInbox(server);
+    await inbox.onConnected();
+    // As an app from before left it: nothing is known of hidden rows, and "Mark all" waits.
+    await store.putEntries([], [], { "inbox.hidden": "", "inbox.items_since.3": "" });
+    server.up = false;
+    inbox.onOffline();
+    await inbox.markAll(0);
+    await quiet();
+    inbox.stop();
+    server.up = true;
+    const notice = server.items.find((row) => row.itemId === 2)!;
+    const again = await open();
+    await again.onConnected();
+    await settled(() =>
+        server.items.every((row) => row === notice || row.itemType === 4 || row.isRead)
+    );
+    expect(notice.isRead).not.toBe(true);
+});
