@@ -1,4 +1,4 @@
-/** The small Genos mark that breathes under an outline while a screen is on its way. */
+/** The small Genos mark that breathes while a screen, or an answer, is on its way. */
 import { useState } from "react";
 import { Image, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
@@ -15,7 +15,14 @@ const BREATH = {
     "100%": { transform: [{ scale: 0.94 }] },
 };
 
-export function BreathingMark({ style }: { style?: StyleProp<ViewStyle> }) {
+export function BreathingMark({
+    size = 44,
+    style,
+}: {
+    /** Its width. */
+    size?: number;
+    style?: StyleProp<ViewStyle>;
+}) {
     const still = useReducedMotion();
     const [delay] = useState(() => startedAgo(BREATH_MS));
     return (
@@ -36,7 +43,7 @@ export function BreathingMark({ style }: { style?: StyleProp<ViewStyle> }) {
                       },
             ]}
         >
-            <Image source={genosMark} style={{ width: 44, height: 42 }} />
+            <Image source={genosMark} style={{ width: size, height: (size * 42) / 44 }} />
         </Animated.View>
     );
 }
