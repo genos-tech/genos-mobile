@@ -10,10 +10,15 @@ enum PushPictures {
     private static let side: CGFloat = 192
 
     private static var folder: URL? {
-        guard let group = PushKey.group else { return nil }
-        return FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: group)?
-            .appendingPathComponent("faces", isDirectory: true)
+        guard let group = PushKey.group else {
+            NSLog("GENOSPROBE group none")
+            return nil
+        }
+        let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        NSLog("GENOSPROBE group %@ shared-folder %d", group, shared == nil ? 0 : 1)
+        // Probe only: a folder of the app's own, so that pictures can be taken either way.
+        let own = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return (shared ?? own).appendingPathComponent("faces", isDirectory: true)
     }
 
     /// Named by a digest: what the server says of a person never becomes a path.
@@ -48,8 +53,13 @@ enum PushPictures {
         values.isExcludedFromBackup = true
         try? kept.setResourceValues(values)
         // Readable while the phone is locked, once it was unlocked after a start.
-        try? small.write(
-            to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        do {
+            try small.write(
+                to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            NSLog("GENOSPROBE kept %@", userId)
+        } catch {
+            NSLog("GENOSPROBE keep failed %@", String(describing: error))
+        }
     }
 
     static func forget() {

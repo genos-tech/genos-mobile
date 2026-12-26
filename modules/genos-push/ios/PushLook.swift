@@ -48,7 +48,12 @@ enum PushLook {
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .incoming
         interaction.donate(completion: nil)
-        return try? content.updating(from: intent)
+        do {
+            return try content.updating(from: intent)
+        } catch {
+            NSLog("GENOSPROBE updating failed %@", String(describing: error))
+            return nil
+        }
     }
 
     private static func attached(

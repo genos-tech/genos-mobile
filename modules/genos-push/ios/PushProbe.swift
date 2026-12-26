@@ -21,17 +21,31 @@ private enum Probe {
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             NSLog("GENOSPROBE authorized %d", granted ? 1 : 0)
             guard granted else { return }
+            if set == "dump" { return dump() }
             center.removeAllDeliveredNotifications()
+            center.removeAllPendingNotificationRequests()
             face("aoi", "AO", .systemIndigo)
             face("ben", "BE", .systemBrown)
             face("ken", "KE", .systemPurple)
-            // Posted once the test has left the app, the last first so that the first is on top.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                for (index, words) in samples(set).reversed().enumerated() {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(index)) {
-                        post(words, "\(set)-\(index)")
-                    }
-                }
+            // Scheduled now, delivered by iOS after the test has left the app. The first alone and
+            // early, for its banner; then the others, the second last so that it is on top.
+            let all = samples(set)
+            post(all[0], "\(set)-0", after: 14)
+            for index in 1..<all.count {
+                post(all[index], "\(set)-\(index)", after: 22 + Double(all.count - index))
+            }
+        }
+    }
+
+    /// What iOS says it delivered, and what became of each.
+    static func dump() {
+        UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
+            NSLog("GENOSPROBE delivered %d", delivered.count)
+            for one in delivered {
+                let content = one.request.content
+                NSLog(
+                    "GENOSPROBE was %@ attachments %d", one.request.identifier,
+                    content.attachments.count)
             }
         }
     }
@@ -55,7 +69,7 @@ private enum Probe {
         PushPictures.keep(id, from: file)
     }
 
-    static func post(_ words: PushWords, _ id: String) {
+    static func post(_ words: PushWords, _ id: String, after: Double) {
         let content = UNMutableNotificationContent()
         content.title = words.title
         content.subtitle = words.subtitle
@@ -66,8 +80,12 @@ private enum Probe {
             "GENOSPROBE %@ picture %d message %d attachments %d", id,
             PushPictures.picture(for: words) == nil ? 0 : 1, shown === content ? 0 : 1,
             shown.attachments.count)
+        let later = UNTimeIntervalNotificationTrigger(timeInterval: after, repeats: false)
         UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: id, content: shown, trigger: nil))
+            UNNotificationRequest(identifier: id, content: shown, trigger: later)
+        ) { error in
+            if let error { NSLog("GENOSPROBE add failed %@ %@", id, String(describing: error)) }
+        }
     }
 
     static func words(
