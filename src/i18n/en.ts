@@ -1464,6 +1464,12 @@ export const en = {
         settings: "Settings",
         signOut: "Sign out",
         team: "Team",
+        support: {
+            row: "Contact support",
+            noMail: "This iPhone has no mail app set up. Write to this address.",
+            copy: "Copy address",
+            close: "Close",
+        },
         leave: {
             title: "Sign out of Genos?",
             body: "Messages and notes that were not sent yet are deleted from this phone.",

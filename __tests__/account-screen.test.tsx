@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Alert, Linking } from "react-native";
 
 import { AccountScreen } from "@/features/session/account-screen";
 
@@ -87,4 +88,27 @@ test("without a connection the team is left out", async () => {
     await act(async () => fail(new Error("offline")));
     expect(screen.queryByLabelText(/^Team/)).toBeNull();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeOnTheScreen();
+});
+
+test("support is reached by mail, and without a mail app the address is shown to copy", async () => {
+    mockGet.mockResolvedValue([]);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValueOnce(undefined);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await render(<AccountScreen />);
+    const row = screen.getByRole("button", { name: "Contact support" });
+
+    await fireEvent.press(row);
+    expect(open).toHaveBeenCalledWith("mailto:genos.support@genosai.dev");
+    expect(alert).not.toHaveBeenCalled();
+
+    open.mockRejectedValueOnce(new Error("no mail app"));
+    await fireEvent.press(row);
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledWith(
+        "genos.support@genosai.dev",
+        expect.any(String),
+        expect.arrayContaining([expect.objectContaining({ text: "Copy address" })])
+    );
+    open.mockRestore();
+    alert.mockRestore();
 });
