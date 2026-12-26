@@ -291,19 +291,19 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
-# Probe only: a page and the hidden web check side by side, while the page changes a choice.
-chats=(-genosTestSession 1)
-web=("${chats[@]}" -genosTestPress probe-web)
-for one in 1 2 3; do
-    check "p-web-light-$one" light chats "${web[@]}"
-    check "p-web-dark-$one" dark chats "${web[@]}"
-done
-largest p-web-large light chats "${web[@]}"
-largest p-web-board-large light chats "${chats[@]}" -genosTestPress probe-web-board
-largest p-dot-before light chats "${chats[@]}" -genosTestPress probe-dot-before
-largest p-dot-after light chats "${chats[@]}" -genosTestPress probe-dot
-largest p-dot-after-dark dark chats "${chats[@]}" -genosTestPress probe-dot
-largest p-dot-after-turned light chats "${chats[@]}" -genosTestPress probe-dot "${turned[@]}"
+# Probe only: the message box at the largest text. The size stays until the picture is taken.
+box=("${chat[@]}" -genosTestPress probe-emoji)
+after() {
+    [ "$taken" ] || return 0
+    sleep 4
+    xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null
+}
+xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+check p-box-large light chat "${box[@]}"
+after p-box-large
+check p-box-large-ja-dark dark chat "${box[@]}" "${japanese[@]}"
+after p-box-large-ja-dark
+xcrun simctl ui "$device" content_size large
 
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the checks failed." >&2
