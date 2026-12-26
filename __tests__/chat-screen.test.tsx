@@ -1267,9 +1267,9 @@ test.each([
     const { chats } = await setup([message(1)]);
     chats.onEvent("channel.updated", { id: "c1", ...row });
     await show();
-    // A chat of two has its name only, which is the plain title.
-    if (!words) return expect(mockHeader.headerTitle).toBeUndefined();
     const bar = await render(mockHeader.headerTitle!());
+    // A chat of two has its name and picture only.
+    if (!words) return expect(bar.queryByText(/member/)).toBeNull();
     expect(bar.getByText(words)).toBeOnTheScreen();
 });
 
@@ -1424,8 +1424,10 @@ test("the bar follows a chat that drops to one member, and one that grows again"
         chats.onEvent("channel.updated", { ...group, title: "Kiosk review", memberCount: 1 })
     );
     expect(mockHeader.title).toBe("Kiosk review");
-    // Without its two lines the bar shows the plain title.
-    expect(mockHeader.headerTitle).toBeUndefined();
+    // Then the bar has the name alone.
+    const one = await render(mockHeader.headerTitle!());
+    expect(one.getByText("Kiosk review")).toBeOnTheScreen();
+    expect(one.queryByText(/member/)).toBeNull();
 
     await act(() => chats.onEvent("channel.updated", { ...group, memberCount: 2 }));
     const bar = await render(mockHeader.headerTitle!());

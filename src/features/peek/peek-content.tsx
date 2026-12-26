@@ -17,6 +17,7 @@ import { useSessionState } from "@/features/session/session";
 import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
 import { TaskSkeleton } from "@/features/tasks/task-skeleton";
 import { usePage } from "@/features/tasks/use-tasks";
+import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
@@ -166,7 +167,20 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
         <Frame
             head={
                 <Head
-                    mark={<Avatar name={name} kind={direct ? "person" : "group"} size={32} />}
+                    mark={
+                        <Avatar
+                            name={name}
+                            kind={
+                                direct
+                                    ? "person"
+                                    : chat?.kind === ChatKind.project
+                                      ? "project"
+                                      : "group"
+                            }
+                            size={32}
+                            {...chatPicture(chat)}
+                        />
+                    }
                     title={name}
                     detail={
                         chat?.unreadCount
@@ -281,7 +295,11 @@ function TaskPeek({ id }: { id: string }) {
                         ) : null}
                         {task.assignee ? (
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <Avatar name={task.assignee.name} size={22 * scale} />
+                                <Avatar
+                                    name={task.assignee.name}
+                                    size={22 * scale}
+                                    userId={task.assignee.userId}
+                                />
                                 <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
                             </View>
                         ) : null}

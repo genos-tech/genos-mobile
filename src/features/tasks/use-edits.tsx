@@ -107,7 +107,12 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 name,
                 selected: person.userId === task.assignee?.userId,
                 shown: (
-                    <Named mark={<Avatar name={person.name} size={28 * scale} />} name={name} />
+                    <Named
+                        mark={
+                            <Avatar name={person.name} size={28 * scale} userId={person.userId} />
+                        }
+                        name={name}
+                    />
                 ),
             };
         });

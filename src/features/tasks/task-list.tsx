@@ -37,6 +37,8 @@ export interface RowSays {
     /** The project's own color of that status. */
     tint?: string;
     detail?: string;
+    /** Set when `detail` is a person. */
+    personId?: string;
     under?: number;
 }
 
@@ -107,6 +109,7 @@ export function TaskList({
                             row={item.row}
                             status={item.status}
                             detail={item.detail}
+                            personId={item.personId}
                             tint={item.tint}
                             under={item.under}
                             first={item.first}

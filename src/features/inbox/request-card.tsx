@@ -162,7 +162,7 @@ function ItemCard({ item, request, names, offline, actions }: Props & { item: It
     const { target } = row;
     return (
         <Card
-            picture={<Avatar name={row.person} size={AVATAR} />}
+            picture={<Avatar name={row.person} size={AVATAR} userId={row.userId} />}
             sentence={row.sentence}
             meta={
                 row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []

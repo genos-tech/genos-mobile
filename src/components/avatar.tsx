@@ -1,18 +1,25 @@
 import { SymbolView } from "expo-symbols";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 
+import { type PictureOf, usePicture } from "@/features/pictures/use-picture";
 import { colors, icons, radius } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
-/** Stands for a person (first letter), a group or a project. The name next to it is what is read. */
+/**
+ * Stands for a person, a group or a project: their picture, else the first letter or a symbol. The
+ * name next to it is what is read.
+ */
 export function Avatar({
     name,
     kind = "person",
     size,
     online,
     onSheet,
-}: {
+    userId,
+    projectId,
+    path,
+}: PictureOf & {
     name: string;
     kind?: "person" | "group" | "project";
     size: number;
@@ -22,6 +29,7 @@ export function Avatar({
     onSheet?: boolean;
 }) {
     const dot = Math.round(size * 0.29);
+    const picture = usePicture({ userId, projectId, path });
     const circle = (
         <View
             accessible={false}
@@ -36,6 +44,7 @@ export function Avatar({
                 backgroundColor: onSheet ? colors.fill2 : colors.fill,
                 alignItems: "center",
                 justifyContent: "center",
+                overflow: "hidden",
             }}
         >
             {kind === "person" ? (
@@ -58,6 +67,16 @@ export function Avatar({
                     size={Math.round(size * 0.46)}
                 />
             )}
+            {/* Over the letter, which stays there while the picture is read. */}
+            {picture.uri ? (
+                <Image
+                    testID="picture"
+                    source={{ uri: picture.uri }}
+                    onError={picture.onLost}
+                    accessible={false}
+                    style={StyleSheet.absoluteFill}
+                />
+            ) : null}
         </View>
     );
     if (!online) return circle;

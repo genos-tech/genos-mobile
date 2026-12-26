@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useLargeText } from "@/theme";
@@ -91,6 +92,7 @@ export const HitRow = memo(function HitRow({
                           : "group"
                 }
                 size={inChat ? PERSON : AVATAR}
+                {...(inChat && sender ? { userId: sender.userId } : chatPicture(chat))}
             />
             <View
                 style={{

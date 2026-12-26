@@ -185,7 +185,9 @@ export function CaptureChips({
                 selected: id === project?.id,
                 shown: (
                     <Named
-                        mark={<Avatar kind="project" name={name} size={28 * scale} />}
+                        mark={
+                            <Avatar kind="project" name={name} size={28 * scale} projectId={id} />
+                        }
                         name={name}
                     />
                 ),
@@ -214,7 +216,13 @@ export function CaptureChips({
                     selected: person.userId === (draft.person ?? capture.me).userId,
                     shown: (
                         <Named
-                            mark={<Avatar name={person.name} size={28 * scale} />}
+                            mark={
+                                <Avatar
+                                    name={person.name}
+                                    size={28 * scale}
+                                    userId={person.userId}
+                                />
+                            }
                             name={name}
                         />
                     ),

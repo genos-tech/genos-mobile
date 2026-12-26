@@ -163,21 +163,35 @@ export function Conversation({
 }
 
 /** A small title with a second line, for the bar at the top. */
-export function BarTitle({ name, detail }: { name: string; detail: string }) {
+export function BarTitle({
+    name,
+    detail,
+    picture,
+}: {
+    name: string;
+    detail?: string;
+    /** Before the words: whose chat it is. */
+    picture?: ReactNode;
+}) {
     return (
         <View
             accessible
             accessibilityRole="header"
-            accessibilityLabel={`${name}, ${detail}`}
-            style={{ alignItems: "center" }}
+            accessibilityLabel={detail ? `${name}, ${detail}` : name}
+            style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
         >
-            {/* The bar has a fixed height, as the system's own title has. */}
-            <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {name}
-            </ThemedText>
-            <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {detail}
-            </ThemedText>
+            {picture}
+            <View style={{ flexShrink: 1, alignItems: picture ? "flex-start" : "center" }}>
+                {/* The bar has a fixed height, as the system's own title has. */}
+                <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                    {name}
+                </ThemedText>
+                {detail ? (
+                    <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                        {detail}
+                    </ThemedText>
+                ) : null}
+            </View>
         </View>
     );
 }

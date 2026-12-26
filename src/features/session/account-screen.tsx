@@ -66,7 +66,12 @@ export function AccountScreen() {
                         paddingVertical: GAP,
                     }}
                 >
-                    <Avatar name={account?.name ?? ""} size={PICTURE} onSheet />
+                    <Avatar
+                        name={account?.name ?? ""}
+                        size={PICTURE}
+                        userId={account?.userId}
+                        onSheet
+                    />
                     <View style={{ flexShrink: 1, gap: 2 }}>
                         <ThemedText variant="title3">{account?.name}</ThemedText>
                         <ThemedText variant="secondary">{account?.email}</ThemedText>

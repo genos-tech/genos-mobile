@@ -347,6 +347,7 @@ largest chat-swipe-large-text light chat-swipe "${swiped[@]}"
 # What a held chat shows, as a sheet: the system's own preview needs a finger.
 check chat-peek-light light chat-peek "${chats[@]}" -genosTestPress chat-peek
 check chat-peek-dark dark chat-peek "${chats[@]}" -genosTestPress chat-peek
+largest chat-peek-large-text light chat-peek "${chats[@]}" -genosTestPress chat-peek
 # Starting a chat, over the list: the people, and what a group asks for.
 new_chat=(-genosTestSession 1 -genosTestPath /new-chat)
 check new-chat-light light new-chat "${new_chat[@]}"
@@ -461,6 +462,14 @@ check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
 largest rich-large-text light write-rich "${rich[@]}"
 # The same text sent and in the field: the two must look alike.
 check rich-as-sent dark formats "${chat[@]}" -genosTestPress formats -genosTestQuery mix
+# Every format in the field, a few at a time.
+for one in marks lists blocks; do
+    formats=("${chat[@]}" -genosTestPress formats -genosTestQuery "$one")
+    check "rich-$one-light" light formats "${formats[@]}"
+    check "rich-$one-dark" dark formats "${formats[@]}"
+    check "rich-$one-japanese" light formats "${formats[@]}" "${japanese[@]}"
+    largest "rich-$one-large-text" light formats "${formats[@]}"
+done
 check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
 # Who and what can be named after "@" and "#".
@@ -559,6 +568,11 @@ check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
 check project-japanese light project "${project[@]}" "${japanese[@]}"
 check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+profile=(-genosTestSession 1 -genosTestPath /project/1/profile)
+check project-profile-light light project-profile "${profile[@]}"
+check project-profile-dark dark project-profile "${profile[@]}"
+check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
+largest project-profile-large-text light project-profile "${profile[@]}"
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"

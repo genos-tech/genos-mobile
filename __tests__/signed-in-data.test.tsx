@@ -130,6 +130,7 @@ const answers: Record<string, unknown> = {
     "/api/v2/task/questions/open/": { questions: [], answered: [] },
     "/api/v2/inbox/": { server_time: TIME, data: { items: [] } },
     "/api/v3/activities/": { server_time: TIME, activities: [] },
+    "/api/v2/team/getTeamMembers/": { data: { members: [] }, has_more: false },
 };
 const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
     status: 200,
@@ -534,7 +535,9 @@ test("what the parts ask for at once, at the first connection and at the next on
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
         // Also the team's emoji and the account's quick reactions.
         const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
-        await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji].sort()));
+        // And whose picture is where: after that not for half an hour.
+        const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/"].sort();
+        await waitFor(() => expect(paths().sort()).toEqual(first));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
         await act(async () => mockSockets[0]!.connect());

@@ -57,7 +57,11 @@ export const FlaggedRow = memo(function FlaggedRow({
     const t = useMessages();
     const large = useLargeText();
     const scale = Math.max(1, useWindowDimensions().fontScale);
-    const writer = (message?.sender as { userName?: string } | null | undefined)?.userName;
+    const sender = message?.sender as
+        | { userId?: string; userName?: string; avatarImgPath?: string }
+        | null
+        | undefined;
+    const writer = sender?.userName;
     const name = message ? writer || t.chat.someone : "";
     const { text, media } = message
         ? messageLine(message, t.chats.row)
@@ -132,7 +136,12 @@ export const FlaggedRow = memo(function FlaggedRow({
                             opacity: done ? 0.5 : 1,
                         })}
                     >
-                        <Avatar name={name} size={large ? LARGE_AVATAR : AVATAR} />
+                        <Avatar
+                            name={name}
+                            size={large ? LARGE_AVATAR : AVATAR}
+                            userId={sender?.userId}
+                            path={sender?.avatarImgPath}
+                        />
                         <View style={{ flex: large ? undefined : 1, gap: 2 }}>
                             <View
                                 style={{

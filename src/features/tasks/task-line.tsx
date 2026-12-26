@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
@@ -26,6 +27,7 @@ export const TaskLine = memo(function TaskLine({
     status,
     detail,
     tint,
+    personId,
     under = 0,
     first,
     last,
@@ -41,6 +43,8 @@ export const TaskLine = memo(function TaskLine({
     detail?: string;
     /** The project's own color of its status. */
     tint?: string;
+    /** Set when `detail` is a person: their picture stands before the name. */
+    personId?: string;
     /** How many open tasks hang under it. */
     under?: number;
     today: number;
@@ -131,7 +135,21 @@ export const TaskLine = memo(function TaskLine({
                         />
                     ) : null}
                     {below ? <Meta text={below} /> : null}
-                    {detail ? <Meta text={detail} /> : null}
+                    {detail && personId ? (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 4,
+                                flexShrink: 1,
+                            }}
+                        >
+                            <Avatar name={detail} size={16 * scale} userId={personId} />
+                            <Meta text={detail} />
+                        </View>
+                    ) : detail ? (
+                        <Meta text={detail} />
+                    ) : null}
                 </View>
             </View>
         </CardRow>

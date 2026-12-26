@@ -986,6 +986,24 @@ export const en = {
         noAnswer: "Genos didn’t answer. Check your connection and try again.",
         noStore: "The store could not be opened. Open it yourself and update Genos there.",
     },
+    project: {
+        title: "Project",
+        about: "About this project",
+        loading: "Loading the project",
+        old: "Offline. This is what was last read.",
+        private: "Private",
+        members: "Members",
+        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
+        /** For a member of another team that shares the project. */
+        from: "From {team}",
+        details: "Details",
+        code: "Code",
+        workingDays: "Working days",
+        created: "Created",
+        tags: "Tags",
+        /** Between the days, and between the tags. */
+        between: ", ",
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

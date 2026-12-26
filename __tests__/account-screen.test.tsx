@@ -5,6 +5,7 @@ import { AccountScreen } from "@/features/session/account-screen";
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const mockGet = jest.fn();
 jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
 jest.mock("@/features/session/session", () => ({
     api: { get: (path: string) => mockGet(path) },
     session: { signOut: jest.fn() },

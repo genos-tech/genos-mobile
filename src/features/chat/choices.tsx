@@ -189,7 +189,11 @@ export function Choices({
                             })}
                         >
                             {choice.kind === "person" ? (
-                                <Avatar name={choice.person.name} size={28} />
+                                <Avatar
+                                    name={choice.person.name}
+                                    size={28}
+                                    userId={choice.person.userId}
+                                />
                             ) : (
                                 <View style={{ width: 28, alignItems: "center" }}>
                                     <SymbolView

@@ -172,8 +172,17 @@ function Notice({ text, taskId }: { text: string; taskId: string | null }) {
 const senderOf = (item: Item, me: Me) => {
     const sender = isUnsent(item)
         ? { userId: me.userId, userName: me.name }
-        : (item.sender as { userId?: string; userName?: string } | null);
-    return { name: sender?.userName ?? "", mine: sender?.userId === me.userId };
+        : (item.sender as {
+              userId?: string;
+              userName?: string;
+              avatarImgPath?: string;
+          } | null);
+    return {
+        name: sender?.userName ?? "",
+        mine: sender?.userId === me.userId,
+        userId: sender?.userId,
+        picture: sender && "avatarImgPath" in sender ? sender.avatarImgPath : undefined,
+    };
 };
 
 function Content(props: RowProps) {
@@ -182,7 +191,7 @@ function Content(props: RowProps) {
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine } = senderOf(item, me);
+    const { name, mine, userId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -326,7 +335,7 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            <Avatar name={sender} size={AVATAR} />
+            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{
