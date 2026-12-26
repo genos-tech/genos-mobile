@@ -281,6 +281,14 @@ test("someone who is blocked is not found on the device either", async () => {
     expect((await ask("printer")).hits).toEqual([]);
 });
 
+test("someone blocked on this device is not found, also without the server's mark", async () => {
+    const { ask } = await setup([message(1, "printer")], {
+        api: null,
+        blocked: () => new Set([(message(1, "").sender as { userId: string }).userId]),
+    });
+    expect((await ask("printer")).hits).toEqual([]);
+});
+
 test("a server that could not look everywhere says so", async () => {
     const { ask, server } = await setup([]);
     server.answer = () => ({ results: [], degraded: true });

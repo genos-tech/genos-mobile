@@ -424,6 +424,15 @@ test.each([
     });
 });
 
+test.each([409, 429])("the code of a %i refusal is read too", async (status) => {
+    const api = createApi({
+        base: "https://api.example.com",
+        send: async () => ({ status, json: async () => ({ error: "No.", code: "block_limit" }) }),
+        token: async () => "a",
+    });
+    await expect(api.post("/api/v3/blocks/", {})).rejects.toMatchObject({ code: "block_limit" });
+});
+
 test("a 410 of something in between keeps the text", async () => {
     const { server } = await setup();
     await capture.change({ text: "Mine" });

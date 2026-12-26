@@ -40,9 +40,15 @@ export function applyReaction(reactions: Reaction[], change: ReactionChange): Re
     return reactions.map((r, index) => (index === at ? change.reaction : r));
 }
 
-export function groupReactions(message: Message, userId: string): ReactionGroup[] {
+/** `hidden`: the people this person blocked. Their reactions are not shown, nor counted. */
+export function groupReactions(
+    message: Message,
+    userId: string,
+    hidden?: ReadonlySet<string>
+): ReactionGroup[] {
     const groups = new Map<string, ReactionGroup>();
     for (const { emoji, user } of reactionsOf(message)) {
+        if (user?.userId && hidden?.has(user.userId)) continue;
         const group = groups.get(emoji) ?? { emoji, count: 0, mine: false, names: [] };
         group.count += 1;
         group.mine ||= user?.userId === userId;

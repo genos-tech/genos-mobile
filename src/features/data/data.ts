@@ -43,6 +43,7 @@ import { createTasks, type Tasks } from "@shared/tasks";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
+import { createSafety, type Safety } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
@@ -71,6 +72,8 @@ export interface Data {
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** Report and block: whether the server offers it, and whom this person blocked. */
+    safety: Safety;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -204,6 +207,9 @@ async function start(account: OpenAccount): Promise<Running> {
         server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
         onError,
     });
+    const safety = createSafety({ store, api: api && liveBase ? api : null, onError });
+    await safety.open();
+    const blocked = () => safety.get().ids;
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -295,7 +301,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 onError,
             });
         const search = (refs: RefWords, channelId?: string) =>
-            createSearch({ store, api: null, teamId, channelId, refs, onError });
+            createSearch({ store, api: null, teamId, channelId, refs, blocked, onError });
         const nothing = async () => null;
         return {
             store,
@@ -309,6 +315,7 @@ async function start(account: OpenAccount): Promise<Running> {
             flags,
             tasks,
             notes,
+            safety,
             sync: null,
             reads: null,
             room,
@@ -332,6 +339,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
+                    () => safety.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -349,6 +357,8 @@ async function start(account: OpenAccount): Promise<Running> {
             void inbox
                 .onConnected()
                 .finally(() => flags.onConnected())
+                // The device keeps whom the person blocked, so this can wait its turn.
+                .finally(() => safety.refresh())
                 // Last: nothing waits for it, and the catalog is large.
                 .finally(() => emoji.refresh());
             void tasks.onConnected();
@@ -375,6 +385,7 @@ async function start(account: OpenAccount): Promise<Running> {
             flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
             presence.onEvent(name, payload);
+            safety.onEvent(name);
         },
     });
     const reads = createReads({
@@ -459,6 +470,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
+            () => safety.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -477,7 +489,7 @@ async function start(account: OpenAccount): Promise<Running> {
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
-        createSearch({ store, api, teamId, channelId, refs, onError });
+        createSearch({ store, api, teamId, channelId, refs, blocked, onError });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -505,6 +517,7 @@ async function start(account: OpenAccount): Promise<Running> {
         flags,
         tasks,
         notes,
+        safety,
         sync,
         reads,
         room,
