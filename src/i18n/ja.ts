@@ -1,6 +1,8 @@
+import { safetyJa } from "./safety-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    safety: safetyJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",
@@ -714,6 +716,73 @@ export const ja: Messages = {
         gone: {
             title: "このタスクは表示できません",
             body: "削除されたか、開く権限がありません。",
+        },
+    },
+    todos: {
+        title: "To-Do",
+        today: "今日",
+        earlier: "前の日の残り",
+        coming: "今後",
+        doneToday: "今日完了",
+        noneToday: "今日の To-Do はありません",
+        showAll: "{count}件すべて表示",
+        untitled: "無題の To-Do",
+        empty: {
+            title: "すべて完了しました！",
+            body: "書きとめたことがここに表示されます。",
+        },
+        failed: {
+            title: "To-Do を読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+        offline: "オフライン。{time}時点の To-Do",
+        tag: "タグ",
+        noTag: "タグなし",
+        allTags: "すべてのタグ",
+        noneWithTag: "該当する To-Do はありません",
+        clearTag: "すべての To-Do を表示",
+        done: "完了: {title}",
+        notSaved: "保存されていません",
+        refused:
+            "Genosがこの内容を受け付けませんでした。内容は残っています。変更するか、もう一度お試しください。",
+        words: "To-Do",
+        notes: "ノート",
+        addNotes: "ノートを追加",
+        notesOnWeb: "書式付きのノートです。変更はウェブで行えます。",
+        addPart: "サブ項目を追加",
+        day: "日付",
+        tomorrow: "明日",
+        openMessage: "メッセージを開く",
+        openTask: "タスクを開く",
+        anotherDay: "別の日",
+        toToday: "今日に移動",
+        toTomorrow: "明日に移動",
+        toDay: "日付を選んで移動…",
+        moved: "移動しました: {day}",
+        remind: "リマインドする…",
+        reminder: "リマインド",
+        noReminder: "なし",
+        reminds: "インボックスに届きます。",
+        task: "タスクを作成",
+        deleted: "To-Do を削除しました",
+        repeats: "繰り返し。次回: {day}",
+        gone: { title: "この To-Do はありません", body: "別の場所で削除されました。" },
+        notHere: {
+            title: "この To-Do は表示できません",
+            body: "削除されたか、このチームのあなたのリストにありません。",
+        },
+        notChanged: {
+            title: "変更できませんでした",
+            body: "「{title}」の変更をGenosが受け付けませんでした。元のままです。",
+            notKept: "このiPhoneに保存できませんでした。To-Do は元のままです。",
+        },
+        said: {
+            done: "完了",
+            part: "サブ項目",
+            reminder: "リマインド {time}",
+            tag: "タグ {name}",
+            notes: "ノートあり",
+            waits: "未送信",
         },
     },
     notes: {

@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { MessageBody } from "@/features/chat/message-body";
+import { ReportAnswer } from "@/features/safety/report-answer";
 import { type Messages, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
@@ -80,7 +81,12 @@ export const Turn = memo(function Turn({
             </View>
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
             {running ? <Working turn={turn} /> : null}
-            {!running && answer ? <Copy answer={answer} sources={sources} /> : null}
+            {!running && answer ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+                    <Copy answer={answer} sources={sources} />
+                    <ReportAnswer runId={turn.runId} answer={answer} />
+                </View>
+            ) : null}
             <Sources sources={cited} />
             {state === "waiting" && last ? (
                 <Waiting

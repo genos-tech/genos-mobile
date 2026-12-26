@@ -8,6 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { openPersonUnder } from "@/features/people/open-person";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { useTasks } from "@/features/tasks/use-tasks";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
@@ -72,11 +73,14 @@ export function WhoScreen({ of, emoji }: { of: Reacted; emoji?: string }) {
     const me = state.status === "ready" ? state.data.userId : null;
     const onMessage = useMessageReactions("messageId" in of ? of.messageId : null);
     const onComment = useCommentReactions(of);
-    const reactions = onComment ?? onMessage;
+    const blocked = useBlockedIds();
+    const reactions =
+        (onComment ?? onMessage)?.filter(({ user }) => !blocked.has(user?.userId ?? "")) ?? null;
     const [wanted, setWanted] = useState<string | null>(emoji ?? null);
+    const read = reactions !== null;
     useEffect(() => {
-        if (reactions) markScreenOpened("reactions");
-    }, [reactions]);
+        if (read) markScreenOpened("reactions");
+    }, [read]);
 
     const counts = new Map<string, number>();
     for (const one of reactions ?? []) counts.set(one.emoji, (counts.get(one.emoji) ?? 0) + 1);

@@ -1,5 +1,8 @@
+import { safetyEn } from "./safety-en";
+
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    safety: safetyEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",
@@ -690,6 +693,72 @@ export const en = {
         gone: {
             title: "This task isn’t available",
             body: "It was deleted, or you can’t open it.",
+        },
+    },
+    /** The person's to-dos. The same words as on the web where it has them. */
+    todos: {
+        title: "To-Do",
+        today: "Today",
+        earlier: "From earlier days",
+        coming: "Upcoming",
+        doneToday: "Completed today",
+        noneToday: "Nothing for today",
+        showAll: "Show all {count}",
+        untitled: "Untitled to-do",
+        empty: {
+            title: "All caught up!",
+            body: "Write something down, and it shows up here.",
+        },
+        failed: { title: "Couldn’t load your to-dos", body: "Genos didn’t answer." },
+        offline: "Offline. To-dos as of {time}",
+        tag: "Tag",
+        noTag: "No tag",
+        allTags: "All tags",
+        noneWithTag: "No to-dos here",
+        clearTag: "Show all to-dos again",
+        /** Said after it happened, next to "Undo". */
+        done: "Done: {title}",
+        notSaved: "Not saved",
+        refused: "Genos didn’t accept this text. It is still here: change it, or try again.",
+        words: "To-do",
+        notes: "Notes",
+        addNotes: "Add notes",
+        notesOnWeb: "These notes have formatting. Change them on the web.",
+        addPart: "Add sub-item",
+        day: "Day",
+        tomorrow: "Tomorrow",
+        openMessage: "Open message",
+        openTask: "Open task",
+        anotherDay: "Another day",
+        toToday: "Move to today",
+        toTomorrow: "Move to tomorrow",
+        toDay: "Move to a day…",
+        moved: "Moved: {day}",
+        remind: "Remind me…",
+        reminder: "Reminder",
+        noReminder: "None",
+        reminds: "It comes to your inbox.",
+        task: "Create task",
+        deleted: "To-do deleted",
+        repeats: "Repeats. Next: {day}",
+        gone: { title: "This to-do is gone", body: "It was deleted somewhere else." },
+        notHere: {
+            title: "This to-do isn’t available",
+            body: "It was deleted, or it isn’t in your list for this team.",
+        },
+        notChanged: {
+            title: "Not changed",
+            body: "Genos didn’t accept a change of “{title}”. It is as it was.",
+            notKept: "This iPhone could not keep it. The to-do is as it was.",
+        },
+        /** What a screen reader says of what is only drawn. */
+        said: {
+            done: "Done",
+            part: "Sub-item",
+            reminder: "Reminder {time}",
+            tag: "Tag {name}",
+            notes: "Has notes",
+            waits: "Not sent yet",
         },
     },
     notes: {

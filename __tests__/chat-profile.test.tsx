@@ -208,3 +208,11 @@ test("a chat that is gone says so", async () => {
 test("a row of the chat list says nothing about who is in it", () => {
     expect(readChatProfile(group).members).toBeNull();
 });
+
+test("from a direct chat's page one reaches the person, where they are blocked", async () => {
+    const direct = { id: "c1", kind: 1, dmPartner: { userId: "b", userName: "Ben" } };
+    await use([{ channel: direct, members: [] }], direct as unknown as Chat);
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Profile" }));
+    expect(router.push).toHaveBeenCalledWith("/person/b?name=Ben");
+});

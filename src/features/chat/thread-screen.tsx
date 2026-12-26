@@ -16,6 +16,8 @@ import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
@@ -75,6 +77,17 @@ export function ThreadScreen({
         [replies, unsent]
     );
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
+    const partner = usePartner(chat);
+    /** Oldest first, as folding reads them; the replies come newest first. */
+    const dated = useMemo(() => {
+        const oldest = [...replies].reverse();
+        return (root ? [root, ...oldest] : oldest).map((message, i, all) => ({
+            message,
+            // A run ends at the line under the first message, and where a new day begins.
+            newDay: i < 2 || daysBetween(sentAt(all[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [root, replies]);
+    const foldOf = useFolds(dated, chat?.kind, messageId);
     const ready = status === "ready";
     const list = useRef<FlatList<Item>>(null);
     const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
@@ -160,7 +173,12 @@ export function ThreadScreen({
         const at = sentAt(item);
         const startsDay = before && daysBetween(sentAt(before), at) !== 0;
         // A line stands between the message and its first reply.
-        const joined = !startsDay && joins(items[index - 1], item, { me: userId, thread: true });
+        const above = items[index - 1];
+        const joined =
+            !startsDay &&
+            // Who wrote it is said again under a message that is folded away.
+            !(above && !isUnsent(above) && foldOf(above.id)?.hidden) &&
+            joins(above, item, { me: userId, thread: true });
         return (
             <MessageRow
                 item={item}
@@ -174,6 +192,7 @@ export function ThreadScreen({
                 mark={placing.mark}
                 offline={offline}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
             />
         );
     };
@@ -247,7 +266,9 @@ export function ThreadScreen({
                 notice={copied ?? lost}
                 noticeIcon={copied ? "link" : undefined}
                 field={
-                    data ? (
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={chatId}
@@ -308,6 +329,7 @@ export function ThreadScreen({
                                         mark={placing.mark}
                                         offline={offline}
                                         on={rows}
+                                        fold={foldOf(root.id)}
                                     />
                                     {count ? (
                                         <Divider

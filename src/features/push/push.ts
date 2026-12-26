@@ -88,6 +88,8 @@ export function isOnScreen(data: unknown, path: string): boolean {
     const category = (data as { category?: unknown } | null | undefined)?.category;
     if (typeof category === "string" && category.endsWith("_reminder")) return false;
     const link = linkOf(data);
+    // The path does not say which to-do is open.
+    if (link?.screen === "todo") return false;
     return link !== null && "id" in link && pathOf(link) === path;
 }
 

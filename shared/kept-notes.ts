@@ -88,7 +88,7 @@ export function createNoteCopies({
     const running = new Map<string, Promise<Refreshed>>();
     const following = new Map<string, Promise<Refreshed>>();
 
-    type Refreshed = "kept" | "gone" | "failed";
+    type Refreshed = "kept" | "gone" | "offline" | "failed";
 
     async function fetch(kind: NoteKind, id: string): Promise<Refreshed> {
         const key = noteCopyKey(kind, id);
@@ -101,7 +101,7 @@ export function createNoteCopies({
             // Of a very long one only when it was changed, so that it is not fetched every time.
             const kept = long ? { at: copy.at } : copy;
             await store.putTaskPage(key, now(), kept, { like: PREFIX, count: KEEP_NOTES });
-            return long ? "gone" : "kept";
+            return "kept";
         } catch (error) {
             if (stopped) return "failed";
             // Deleted, or this person may no longer read it.
@@ -110,7 +110,7 @@ export function createNoteCopies({
                 return "gone";
             }
             onError(error);
-            return "failed";
+            return error instanceof ApiError && error.kind === "offline" ? "offline" : "failed";
         }
     }
 
@@ -180,7 +180,8 @@ export function createNoteCopies({
                 const kept = await entry(kind, id);
                 // The list says when it was changed; a copy that is not older is left.
                 if (kept && (kept.at ?? 0) >= (listed.get(key)?.at ?? 0)) continue;
-                misses = (await refresh(kind, id)) === "failed" ? misses + 1 : 0;
+                const answer = await refresh(kind, id);
+                misses = answer === "failed" || answer === "offline" ? misses + 1 : 0;
             }
         },
 

@@ -104,14 +104,14 @@ test.each([
 });
 
 test.each([
-    ["no network", new ApiError("offline")],
-    ["a refusal that is not genos-api's", new ApiError("forbidden", 403, false)],
-])("with %s the copy stays", async (_, error) => {
+    ["no network", new ApiError("offline"), "offline"],
+    ["a refusal that is not genos-api's", new ApiError("forbidden", 403, false), "failed"],
+])("with %s the copy stays", async (_, error, answer) => {
     const { copies, says } = await setup();
     await copies.refresh("personal", "7");
 
     says.set("7", error);
-    expect(await copies.refresh("personal", "7")).toBe("failed");
+    expect(await copies.refresh("personal", "7")).toBe(answer);
     expect(await copies.read("personal", "7")).not.toBeNull();
 });
 
@@ -141,7 +141,7 @@ test("a very long note is not kept, and no more than so many copies are", async 
         load: async () => ({ title: "", body: ["x".repeat(400_000)], html: false, at: 0 }),
     });
     await copies.refresh("personal", "1");
-    expect(await long.refresh("personal", "1")).toBe("gone");
+    expect(await long.refresh("personal", "1")).toBe("kept");
     expect(await copies.read("personal", "1")).toBeNull();
 
     for (let id = 1; id <= KEEP_NOTES + 2; id++) await copies.refresh("personal", String(id));

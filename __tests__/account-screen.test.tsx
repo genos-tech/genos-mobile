@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { AccountScreen } from "@/features/session/account-screen";
 
+import { safetyOf } from "./helpers/safety";
+
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const mockGet = jest.fn();
 jest.mock("expo-router", () => ({
@@ -11,7 +13,8 @@ jest.mock("expo-router", () => ({
         return mockRouter;
     },
 }));
-jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
+let mockData: object = { status: "loading" };
+jest.mock("@/features/data/data", () => ({ useDataState: () => mockData }));
 jest.mock("@/features/session/session", () => ({
     api: { get: (path: string) => mockGet(path) },
     session: { signOut: jest.fn() },
@@ -39,6 +42,24 @@ test("who it is, the team of this phone, and the settings", async () => {
     await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
 });
+
+test.each([false, true])(
+    "with report and block %s, the blocked people are one row",
+    async (on) => {
+        mockGet.mockResolvedValue([]);
+        const { safety } = await safetyOf({ on });
+        mockData = { status: "ready", data: { safety } };
+        await render(<AccountScreen />);
+        const row = screen.queryByRole("button", { name: "Blocked people" });
+        expect(row === null).toBe(!on);
+        if (row) {
+            await fireEvent.press(row);
+            expect(mockRouter.push).toHaveBeenCalledWith("/blocked");
+        }
+        safety.stop();
+        mockData = { status: "loading" };
+    }
+);
 
 test("without a connection the team is left out", async () => {
     let fail = (_: Error) => {};

@@ -599,6 +599,34 @@ check task-swipe-dark dark task-swipe "${swiped[@]}"
 check task-swipe-japanese light task-swipe "${swiped[@]}" "${japanese[@]}"
 largest task-swipe-large-text light task-swipe "${swiped[@]}"
 check projects-light light projects "${tasks[@]}" -genosTestPress projects
+# The to-dos, the first part of the same tab. The pictures above ask for the second one.
+todos=("${tasks[@]}" -genosTestPart todo)
+check todos-light light tasks "${todos[@]}"
+check todos-dark dark tasks "${todos[@]}"
+check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
+largest todos-large-text light tasks "${todos[@]}"
+check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
+check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
+folds=("${todos[@]}" -genosTestTodos few -genosTestPress todo-folds)
+check todo-folds-light light todo-folds "${folds[@]}"
+check todo-folds-dark dark todo-folds "${folds[@]}"
+# What a swipe shows, one to-do with its parts and one with notes, and its reminder.
+swiped=("${todos[@]}" -genosTestPress todo-swipe)
+check todo-swipe-light light todo-swipe "${swiped[@]}"
+check todo-swipe-dark dark todo-swipe "${swiped[@]}"
+check todo-swipe-japanese light todo-swipe "${swiped[@]}" "${japanese[@]}"
+todo=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo?id=2")
+check todo-light light todo "${todo[@]}"
+check todo-dark dark todo "${todo[@]}"
+check todo-japanese light todo "${todo[@]}" "${japanese[@]}"
+largest todo-large-text light todo "${todo[@]}"
+check todo-notes-light light todo -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/todo?id=6"
+check todo-remind-light light remind -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/remind?todoId=1"
+# Ticked just now, with the way back above the tab bar.
+check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
+check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
@@ -687,15 +715,18 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
 notes=(-genosTestSession 1 -genosTestPath /notes)
-# One note as the device has it: the editor itself does not load in the simulator.
+# A note on its way (the editor itself does not load in the simulator), and the device's copy of
+# it, which is what is read without a connection.
 note=(-genosTestSession 1 -genosTestPath "/note/test-note-1?kind=personal")
+check note-opening-light light note "${note[@]}"
+check note-opening-dark dark note "${note[@]}"
+note+=(-genosTestOffline 1)
 check note-copy-light light note "${note[@]}"
 check note-copy-dark dark note "${note[@]}"
 check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
 largest note-copy-large-text light note "${note[@]}"
-check note-copy-offline-light light note "${note[@]}" -genosTestOffline 1
 more check note-copy-page-light light note -genosTestSession 1 \
-    -genosTestPath "/note/test-note-2?kind=personal"
+    -genosTestPath "/note/test-note-2?kind=personal" -genosTestOffline 1
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
@@ -752,6 +783,58 @@ check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
+
+# Report and block, which the server has switched off: the test build switches it on. The value
+# names who is blocked.
+safety=(-genosTestSession 1 -genosTestSafety on)
+# The invented people have other names in Japanese.
+folded=(-genosTestSession 1 -genosTestSafety "Clara Lind,Ben Okafor,森 愛子,高橋 健一")
+in_chat=("${safety[@]}" -genosTestPath /chat/test-chat-2)
+# safety_check <name> <screen> [launch arguments...]: light here; the others only when asked for.
+safety_check() {
+    local name="$1" screen="$2"
+    shift 2
+    check "$name-light" light "$screen" "$@"
+    more check "$name-dark" dark "$screen" "$@"
+    more check "$name-japanese" light "$screen" "$@" "${japanese[@]}"
+    more largest "$name-large-text" light "$screen" "$@"
+}
+safety_check safety-menu safety-menu "${in_chat[@]}" -genosTestPress safety-menu
+safety_check safety-report safety-report "${in_chat[@]}" -genosTestPress safety-report
+safety_check safety-folded chat "${folded[@]}" -genosTestPath /chat/test-chat-2
+safety_check safety-chats chats "${folded[@]}"
+safety_check safety-direct chat -genosTestSession 1 -genosTestSafety "Ben Okafor,佐藤 美咲" \
+    -genosTestPath /chat/test-chat-1
+safety_check safety-filter chat "${in_chat[@]}" -genosTestRefused 1
+ben=(-genosTestPath "/person/Ben%20Okafor")
+kenichi=(-genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}")
+check safety-person-light light safety-person "${safety[@]}" "${ben[@]}" -genosTestPress safety-person
+more check safety-person-dark dark safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+more check safety-person-japanese light safety-person "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-person
+more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+check safety-block-light light safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
+more check safety-block-dark dark safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
+more check safety-block-japanese light safety-block "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-block
+more largest safety-block-large-text light safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
+safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
+    -genosTestPress safety-blocked
+safety_check safety-account account "${safety[@]}" -genosTestPath /account
+safety_check safety-inbox inbox "${safety[@]}" -genosTestPath /inbox
+safety_check safety-task task-end "${safety[@]}" -genosTestPath /task/test-task-214 \
+    -genosTestPress task-end
+safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "Daniel Reyes" \
+    -genosTestPath /task/test-task-214 -genosTestPress task-end
+safety_check safety-answer ask "${safety[@]}" -genosTestPath /ask -genosTestAsk done
+safety_check safety-report-answer safety-report-answer "${safety[@]}" -genosTestPath /ask \
+    -genosTestAsk done -genosTestPress safety-report-answer
 
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual
@@ -891,7 +974,9 @@ switcher_back() {
     sleep 3
     # The system's own picture of the app, kept with the screenshots where it can be read.
     while IFS= read -r file; do
-        sips -s format png "$file" --out "$out/switcher-system-$(basename "$file" .ktx).png" \
+        # Named with their folder, which says whose picture it is: a scene's or the launch screen's.
+        sips -s format png "$file" \
+            --out "$out/switcher-system-$(basename "$(dirname "$file")" | tr -c 'A-Za-z0-9\n' '-')-$(basename "$file" .ktx).png" \
             >/dev/null 2>&1 || true
     done < <(find "$data/Library/SplashBoard/Snapshots" -name '*.ktx' 2>/dev/null)
     xcrun simctl launch "$device" "$bundle" >/dev/null || return 1
@@ -929,7 +1014,7 @@ if [ "$share" = 1 ]; then
     tell switcher-back-light switcher_back
     tell switcher-cover-light switcher_held switcher-cover-light light 8
     tell switcher-cover-dark switcher_held switcher-cover-dark dark 8
-    # With the keyboard up: the cover is over it too.
+    # With the keyboard up: the field and the chat are covered, the system's keyboard stays.
     tell switcher-cover-keyboard-light \
         switcher_held switcher-cover-keyboard-light light 25 -genosTestPress write
 fi

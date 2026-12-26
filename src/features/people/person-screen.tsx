@@ -15,6 +15,7 @@ import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
+import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -167,6 +168,8 @@ export function PersonScreen({
                     .join(" · ")}
             />
 
+            {shown && !mine ? <YouBlocked userId={userId} name={name} /> : null}
+
             {shown && !mine && starter ? (
                 <View style={{ alignItems: "center", gap: spacing.sm }}>
                     <Button
@@ -246,8 +249,14 @@ export function PersonScreen({
                             ))}
                         </View>
                     ) : null}
-                    {/* The place for what can be done about a person, such as Report and Block
-                        (MIP-3632): `ActionRow`s in one card, not on one's own page (`mine`). */}
+                    {mine ? null : (
+                        <PersonSafety
+                            userId={userId}
+                            name={name}
+                            detail={[person.title, person.team].filter(Boolean).join(", ")}
+                            picture={listed?.picture ?? ""}
+                        />
+                    )}
                 </>
             )}
         </ScrollView>

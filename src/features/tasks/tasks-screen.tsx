@@ -1,4 +1,4 @@
-/** The tab: the person's own tasks and the projects, and a search in all of them. */
+/** The tab: the to-dos, the person's own tasks and the projects, and a search in all of them. */
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -7,6 +7,7 @@ import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { Segments } from "@/components/segments";
 import { TabToolbar } from "@/features/navigation/tab-root";
+import { useTodoPart } from "@/features/todos/use-todo-part";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
@@ -27,9 +28,8 @@ import {
     useRetry,
 } from "./task-list";
 import { TaskSkeleton } from "./task-skeleton";
+import { type Part, usePart } from "./use-part";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
-
-type Part = "mine" | "projects";
 
 const projectRows = (projects: Project[]): ListRow[] =>
     projects.map((project, index) => ({
@@ -43,18 +43,20 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const router = useRouter();
     const today = useToday();
     const tasks = useTasks();
-    const [part, setPart] = useState<Part>("mine");
+    const [part, setPart] = usePart();
     const [filter, setFilter] = useState<TaskFilter>("all");
     const [typed, setTyped] = useState("");
     const query = typed.trim();
     const searching = query !== "";
 
-    const mine = usePage("mine");
+    const isTodo = part === "todo";
+    const todo = useTodoPart(isTodo, query);
+    const mine = usePage(isTodo && !searching ? null : "mine");
     const projects = usePage(part === "projects" || searching ? "projects" : null);
-    const page = part === "mine" ? mine : projects;
+    const page = part === "projects" ? projects : mine;
     const search = useTaskSearch(searching ? query : null, {});
-    const retry = useRetry(part);
-    const ready = page.status === "ready";
+    const retry = useRetry(isTodo ? "mine" : part);
+    const ready = isTodo ? todo.ready : page.status === "ready";
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -76,12 +78,18 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             const wanted = query.toLocaleLowerCase();
             const named = sorted.filter(({ name }) => name.toLocaleLowerCase().includes(wanted));
             return [
+                ...(todo.rows.length
+                    ? [
+                          { key: "todos", heading: t.todos.title, count: todo.rows.length },
+                          ...todo.rows,
+                      ]
+                    : []),
                 ...(named.length
                     ? [{ key: "projects", heading: t.tasks.projects, count: named.length }]
                     : []),
                 ...projectRows(named),
                 // How many tasks there are is not known: more come at the end.
-                ...(named.length && found?.length
+                ...((named.length || todo.rows.length) && found?.length
                     ? [{ key: "tasks", heading: t.tabs.tasks, count: 0 }]
                     : []),
                 ...group("found", null, found ?? [], (row) => ({
@@ -90,6 +98,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 })),
             ];
         }
+        if (isTodo) return todo.rows;
         if (part === "projects") return projectRows(sorted);
         const shown = (mine.value ?? []).filter((row) => matches(row, filter, ""));
         return byDay(shown, today).flatMap(({ key, rows: some }) =>
@@ -98,7 +107,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 detail: row.projectName,
             }))
         );
-    }, [searching, query, part, sorted, found, mine.value, filter, today, t]);
+    }, [searching, query, isTodo, part, todo.rows, sorted, found, mine.value, filter, today, t]);
 
     const empty = searching ? (
         found ? (
@@ -108,6 +117,8 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         ) : (
             <TaskSkeleton rows={3} />
         )
+    ) : isTodo ? (
+        todo.empty
     ) : page.status === "loading" ? (
         <TaskSkeleton rows={5} screen />
     ) : !ready ? (
@@ -137,9 +148,11 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                                   accessibilityLabel={t.tasks.dashboard}
                                   onPress={() => router.push("/dashboard")}
                               />,
-                              part === "mine"
-                                  ? filterMenu(MY_FILTERS, filter, setFilter, t)
-                                  : null,
+                              isTodo
+                                  ? todo.menu
+                                  : part === "mine"
+                                    ? filterMenu(MY_FILTERS, filter, setFilter, t)
+                                    : null,
                           ]
                 }
             />
@@ -154,7 +167,13 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 rows={rows}
                 // The projects can be there before the tasks, or without them.
                 footer={searching && !found ? empty : undefined}
-                onRefresh={searching ? search.again : () => tasks?.refresh(part)}
+                onRefresh={
+                    searching
+                        ? search.again
+                        : part === "todo"
+                          ? todo.refresh
+                          : () => tasks?.refresh(part)
+                }
                 onEnd={searching ? search.more : null}
                 header={
                     searching ? (
@@ -178,12 +197,13 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                                         setPart(next);
                                     }}
                                     options={[
+                                        { value: "todo", label: t.todos.title },
                                         { value: "mine", label: t.tasks.mine },
                                         { value: "projects", label: t.tasks.projects },
                                     ]}
                                 />
                             </View>
-                            <OfflineLine page={page} />
+                            {isTodo ? todo.header : <OfflineLine page={page} />}
                             {part === "mine" ? (
                                 <FilterChip value={filter} onClear={() => setFilter("all")} />
                             ) : null}

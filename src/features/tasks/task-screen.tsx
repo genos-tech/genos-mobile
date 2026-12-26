@@ -32,8 +32,11 @@ import { Media } from "@/features/files/media";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
+import { useCommentFold, useReportItems } from "@/features/safety/comment-safety";
+import { FoldLine } from "@/features/safety/fold-line";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -316,6 +319,7 @@ export function TaskScreen({
                                     </>
                                 ) : (
                                     <Comment
+                                        taskId={id}
                                         comment={item.comment}
                                         time={times.moment(item.comment.at, today)}
                                         marked={String(item.comment.id) === commentId}
@@ -794,12 +798,14 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
 const PICTURE = 32;
 
 function Comment({
+    taskId,
     comment,
     time,
     marked,
     me,
     actions,
 }: {
+    taskId: string;
     comment: TaskComment;
     time: string;
     /** The one that a link led to. */
@@ -813,8 +819,18 @@ function Comment({
     const flag = useFlagMark(comment.messageId ?? null, times);
     /** Holding the comment opens the same menu as its button. */
     const menu = useRef<MenuHandle>(null);
-    const groups = groupReactions({ reactions: comment.reactions } as unknown as ChatMessage, me);
+    const blocked = useBlockedIds();
+    const groups = groupReactions(
+        { reactions: comment.reactions } as unknown as ChatMessage,
+        me,
+        blocked
+    );
+    const report = useReportItems(taskId);
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    const { line, hidden } = useCommentFold(comment, marked);
+    if (line && hidden) {
+        return <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />;
+    }
     return (
         <Pressable
             accessible={false}
@@ -833,6 +849,9 @@ function Comment({
         >
             <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
+                {line ? (
+                    <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />
+                ) : null}
                 <View
                     style={{
                         flexDirection: "row",
@@ -871,7 +890,7 @@ function Comment({
                     <Menu
                         ref={menu}
                         label={format(t.tasks.commentMenu.open, { name: comment.by.name })}
-                        items={actions.itemsOf(comment)}
+                        items={[...actions.itemsOf(comment), ...report(comment, time)]}
                         testPress={marked ? "task-comment-menu" : undefined}
                         style={{
                             width: MIN_TOUCH,

@@ -16,6 +16,7 @@ import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentPick } from "@/features/pick/pick";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { WhoScreen } from "@/features/emoji/who-screen";
 import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
@@ -24,6 +25,8 @@ import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
+import { testCapture as captureOf } from "./helpers/capture";
+import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -43,6 +46,7 @@ jest.mock("expo-router", () => {
             navigate: (path: string) => mockPush(path),
         },
         useRouter: () => ({ push: mockPush }),
+        useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
             const front = mockFront.now;
@@ -65,7 +69,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
-jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
+jest.mock("@/features/capture/use-capture", () => ({
+    useCapture: () => null,
+    useCaptureActions: () => null,
+}));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
@@ -91,11 +98,20 @@ function typed(drafts: Record<string, string> = {}) {
     };
 }
 
-async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
+async function show(server: FakeTaskServer, what: ReactNode, chats = typed(), more: object = {}) {
     const made = await testTasks(server);
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null, chats },
+        data: {
+            tasks: made.tasks,
+            todos: null,
+            // The tab opens on the part that was used last.
+            store: { mark: async () => "mine", setMark: async () => {} },
+            files: null,
+            outgoing: null,
+            chats,
+            ...more,
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return { ...made, chats };
@@ -154,7 +170,7 @@ describe("the tab", () => {
         const server = full();
         const Line = () => {
             const done = useUndo();
-            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+            return done && <Text onPress={done.undo ?? undefined}>{`${done.text}. Undo`}</Text>;
         };
         await show(
             server,
@@ -393,6 +409,95 @@ describe("one task", () => {
         };
         return server;
     };
+
+    test.each([false, true])(
+        "with report and block %s, a comment of a blocked person is folded",
+        async (on) => {
+            const server = detailed();
+            server.comments["5"] = [
+                comment(31),
+                comment(32, { senderId: "ben", senderName: "Ben Okafor" }),
+            ];
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ on, blocked: [["clara", "Clara Jensen"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" />);
+            expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+            expect(screen.queryByText("Comment 31") === null).toBe(on);
+            expect(screen.queryByText("Comment from Clara Jensen", hidden) === null).toBe(!on);
+            // The other comment is by somebody who is not blocked: it can be reported, from the
+            // one menu that it has.
+            const others = () => menuChoices("Options for Ben Okafor’s comment");
+            expect(others().at(-1) === "Report comment").toBe(on);
+            if (on) {
+                // Folded: nothing can be done with it until it is shown.
+                const theirs = "Options for Clara Jensen’s comment";
+                expect(screen.queryByLabelText(theirs, hidden)).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Clara Jensen. Show" })
+                );
+                expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+                expect(menuChoices(theirs).at(-1)).toBe("Report comment");
+            }
+            safety.stop();
+        }
+    );
+
+    test("a blocked person's comment that arrives while the task is open is folded", async () => {
+        const server = detailed();
+        const made = await testTasks(server);
+        const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+        } as unknown as DataState);
+        await render(<TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        server.comments["5"]!.push(comment(33, { senderId: "ben", senderName: "Ben Okafor" }));
+        await act(async () => {
+            made.tasks.onEvent("task.comment_changed", { taskId: 5 });
+        });
+        expect(await screen.findByText("Comment from Ben Okafor", hidden)).toBeOnTheScreen();
+        expect(screen.queryByText("Comment 33")).toBeNull();
+        safety.stop();
+    });
+
+    test.each([
+        ["shown by hand", undefined],
+        ["reached by a link", "1"],
+    ])(
+        "an older comment of a blocked person, %s, is folded or opened",
+        async (_how, commentId) => {
+            const server = detailed();
+            server.comments["5"] = Array.from({ length: 8 }, (_, i) =>
+                i ? comment(i + 1) : comment(1, { senderId: "ben", senderName: "Ben Okafor" })
+            );
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" commentId={commentId} />);
+            // The page opens at the newest one, or at the one of the link.
+            const first = commentId ? "Comment 1" : "Comment 8";
+            expect(await screen.findByText(first)).toBeOnTheScreen();
+            if (!commentId) {
+                // Behind the row of the older ones, and nothing of it is drawn.
+                expect(screen.queryByText("Comment from Ben Okafor", hidden)).toBeNull();
+                await fireEvent.press(screen.getByRole("button", { name: /earlier.*Show$/ }));
+                expect(screen.queryByText("Comment 1")).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Ben Okafor. Show" })
+                );
+            }
+            expect(screen.getByText("Comment 1")).toBeOnTheScreen();
+            safety.stop();
+        }
+    );
 
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);
@@ -951,6 +1056,65 @@ describe("what a person does with a comment", () => {
     });
 });
 
+describe("a comment, with report and block and the to-dos", () => {
+    const ben = "Options for Ben’s comment";
+    const talk = () => {
+        const server = full();
+        server.comments["1"] = [
+            comment(31, {
+                senderId: "ben",
+                senderName: "Ben",
+                reactions: [
+                    { id: 1, emoji: "👍", sender: { userId: "clara", userName: "Clara" } },
+                    { id: 2, emoji: "🎉", sender: { userId: "ben", userName: "Ben" } },
+                ],
+            }),
+            comment(32, { senderId: "me", senderName: "Mika" }),
+        ];
+        return server;
+    };
+
+    test("one's own comment cannot be reported, and another's can", async () => {
+        const { safety } = await safetyOf({});
+        await show(talk(), <TaskScreen id="1" />, typed(), { safety });
+        await screen.findByText("Comment 31");
+        expect(menuChoices("Options for Mika’s comment")).not.toContain("Report comment");
+        await chooseFrom(ben, "Report comment");
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        safety.stop();
+    });
+
+    test("a blocked person's reaction is neither shown nor counted", async () => {
+        const { safety } = await safetyOf({ blocked: [["clara", "Clara Jensen"]] });
+        const server = talk();
+        await show(server, <TaskScreen id="1" />, typed(), { safety });
+        await screen.findByText("Comment 31");
+        expect(screen.queryByText("👍", hidden)).toBeNull();
+        expect(screen.getByText("🎉", hidden)).toBeOnTheScreen();
+        await screen.rerender(<WhoScreen of={{ taskId: "1", commentId: 31 }} />);
+        await screen.findByText("Ben");
+        expect(screen.queryByText("Clara")).toBeNull();
+        safety.stop();
+    });
+
+    test("it goes to quick capture as a to-do, with the way back to it", async () => {
+        const { capture } = await captureOf();
+        await show(talk(), <TaskScreen id="1" />, typed(), { capture });
+        await screen.findByText("Comment 31");
+        await chooseFrom(ben, "Add to To-Do");
+        await waitFor(() =>
+            expect(capture.get().draft).toMatchObject({
+                kind: "todo",
+                text: "Comment 31",
+                source: {
+                    href: "https://genosai.dev/workspace/tasks/project/1/task/1/comment/31",
+                },
+            })
+        );
+        expect(mockPush).toHaveBeenCalledWith("/capture");
+    });
+});
+
 describe("changing the title", () => {
     const setup = async (server = full()) => {
         const made = await show(server, <TaskScreen id="1" />);
@@ -1085,6 +1249,74 @@ describe("where a task hangs and what it waits for", () => {
             expect(server.written.at(-1)).toMatchObject({
                 body: { task_id: 1, parent_task_id: Number(chosen.key) },
             })
+        );
+    });
+});
+
+describe("removing and adding what blocks, and the milestone", () => {
+    const tied = () => {
+        const server = full();
+        server.details["1"] = {
+            blockers: [
+                { otherTaskId: 4, dependencyId: 9, title: "First", effectiveStatus: "Open" },
+            ],
+        };
+        return server;
+    };
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByLabelText(/^Blocked by, /, hidden);
+    };
+
+    test("a blocker is removed", async () => {
+        const server = tied();
+        await open(server);
+        await chooseFrom("Blocked by", "Remove “First”");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.path).toBe("delete /api/v2/task/dependency/9/")
+        );
+    });
+
+    test("one more is added, and not one that is there already", async () => {
+        const server = tied();
+        await open(server);
+        expect(menuChoices("Blocked by")).toEqual(["Open “First”", "Add…", "Remove “First”"]);
+        await chooseFrom("Blocked by", "Add…");
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const keys = currentPick()!.options.map(({ key }) => key);
+        expect(keys).not.toContain("1");
+        expect(keys).not.toContain("4");
+        await act(async () => currentPick()!.onPick(keys[0]!));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({
+                path: "/api/v2/task/dependency/",
+                body: { blocker_task_id: Number(keys[0]), blocked_task_id: 1 },
+            })
+        );
+    });
+
+    test("a milestone is chosen from the project's, and taken away", async () => {
+        const server = full();
+        server.tasks.push(task(90, { title: "Opening day", isMilestone: true, milestoneId: 7 }));
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Milestone, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(currentPick()!.options.map(({ key }) => key)).toEqual(["90"]);
+        await act(async () => currentPick()!.onPick("90"));
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, milestone: 7 })
+        );
+    });
+
+    test("a set milestone can be taken away", async () => {
+        const server = full();
+        server.details["1"] = { card: { milestone: { taskId: 90, title: "Opening day" } } };
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByLabelText("Milestone, Opening day", hidden);
+        await chooseFrom("Milestone", "Remove");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, milestone: null })
         );
     });
 });

@@ -1,4 +1,6 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
+import { withRefusal } from "./refusal";
+
 export type ApiErrorKind =
     | "signed-out"
     | "offline"
@@ -62,11 +64,16 @@ export interface Api {
     delete(path: string, query?: Record<string, string>, body?: unknown): Promise<void>;
 }
 
+/** Also the routes that change only the fields they are sent. */
+export interface PatchApi extends Api {
+    patch<T>(path: string, body: unknown): Promise<T>;
+}
+
 export function createApi(options: {
     base: string;
     send: Transport;
     token: (options?: { refused?: string }) => Promise<string | null>;
-}): Api {
+}): PatchApi {
     const { base, send, token } = options;
 
     async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -115,6 +122,7 @@ export function createApi(options: {
         delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), body),
         post: (path, body) => request("POST", path, body),
         put: (path, body) => request("PUT", path, body),
+        patch: (path, body) => request("PATCH", path, body),
     };
 }
 
@@ -171,19 +179,24 @@ export function createStreams(options: {
     };
 }
 
+/** The refusals whose code the app acts on: a limit of blocks or reports, a task in the bin, a no. */
+const CODED = new Set([403, 409, 410, 429]);
+
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
     // A body can be read once only, and more than one question is asked of it.
     let read: Promise<unknown> | undefined;
     const once: Reply = { status, json: () => (read ??= reply.json()) };
-    return new ApiError(
+    const error = new ApiError(
         kindOf(status),
         status,
         (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(once)),
-        status === 403 || status === 410 ? await codeOf(once) : undefined
+        CODED.has(status) ? await codeOf(once) : undefined
     );
+    // What the content filter found, for the line under what was written.
+    return status === 422 ? withRefusal(error, await once.json().catch(() => null)) : error;
 }
 
 /**
@@ -218,7 +231,7 @@ function kindOf(status: number): ApiErrorKind {
  * `api` for one sign-in. Once `ended` says so no request leaves any more, also not the next step of
  * something that began before: its token would be that of whoever signed in since.
  */
-export function apiUntil(api: Api, ended: () => boolean): Api {
+export function apiUntil(api: PatchApi, ended: () => boolean): PatchApi {
     const go = async <T>(ask: () => Promise<T>): Promise<T> => {
         if (ended()) throw new ApiError("signed-out", undefined, false, true);
         return ask();
@@ -227,6 +240,7 @@ export function apiUntil(api: Api, ended: () => boolean): Api {
         get: (path, query) => go(() => api.get(path, query)),
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
+        patch: (path, body) => go(() => api.patch(path, body)),
         delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
 }
