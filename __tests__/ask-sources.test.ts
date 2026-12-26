@@ -131,11 +131,11 @@ test("a later list adds to what is known and takes nothing away", () => {
 test.each<[AskSource, unknown]>([
     [
         source("task", "task:5", { task_id: "5", project_id: "1" }),
-        { app: { screen: "task", id: "5" } },
+        { app: { screen: "task", id: "5", projectId: "1" } },
     ],
     [
         source("note", "note:task:3", { note_type: "task", note_id: "3", project_id: "1" }),
-        { app: { screen: "note", id: "3", kind: "task" } },
+        { app: { screen: "note", id: "3", kind: "task", projectId: "1" } },
     ],
     [
         source("note", "note:personal:3", { note_type: "personal", note_id: "3" }),

@@ -3,6 +3,8 @@ import type { Message } from "@shared/messages";
 
 import { redirectSystemPath } from "@/app/+native-intent";
 
+jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
+
 const uuid = "0f8b7c52-1a44-4f0e-9c5a-3f2d1b6e7a10";
 
 test.each([
@@ -48,6 +50,9 @@ test.each([
     ["genos://note/12?kind=task", "/note/12?kind=task"],
     ["genos-dev://inbox", "/inbox"],
     ["genos://", "/"],
+    // The token is in no route: the screen finds it where it is kept.
+    ["https://genosai.dev/accept-invite?token=Ab_9-x", "/join-team"],
+    ["https://genosai.dev/accept-invite/?from=mail&token=Ab_9-x", "/join-team"],
 ])("%s opens %s", (url, route) => {
     expect(redirectSystemPath({ path: url, initial: true })).toBe(route);
 });
@@ -67,12 +72,24 @@ test.each([
     "genos://note/12?kind=secret",
     "https://genosai.dev/pricing",
     "https://genosai.dev/task/57",
+    "https://genosai.dev/accept-invite",
+    "https://genosai.dev/accept-invite?token=",
+    "https://genosai.dev/accept-invite?token=a%2Fb",
+    "https://genosai.dev/accept-invite/more?token=abc",
+    "https://evil.example/accept-invite?token=abc",
 ])("%s is not followed", (url) => {
     expect(redirectSystemPath({ path: url, initial: true })).toBe("/");
 });
 
 test("a bad id in the query is left out", () => {
     expect(parseLink("genos://task/5?commentId=a/b")).toEqual({ screen: "task", id: "5" });
+});
+
+test("the project of a task or a note is kept: it tells the team", () => {
+    const at = "https://genosai.dev/workspace";
+    expect(parseLink(`${at}/tasks/project/3/task/57`)).toMatchObject({ projectId: "3" });
+    expect(parseLink(`${at}/notes/task/project/3/note/9`)).toMatchObject({ projectId: "3" });
+    expect(parseLink(`${at}/tasks/task/57`)).toEqual({ screen: "task", id: "57" });
 });
 
 test("an id with other characters is refused", () => {

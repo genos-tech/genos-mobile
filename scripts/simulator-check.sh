@@ -302,6 +302,10 @@ check sign-in-keyboard-light light sign-in-email "${email[@]}"
 largest sign-in-keyboard-large-text light sign-in-email "${email[@]}"
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
+# The link of an invitation was tapped by a person who is signed out.
+check sign-in-invited-light light sign-in -genosTestPath /sign-in-invited
+more check sign-in-invited-japanese dark sign-in -genosTestPath /sign-in-invited "${japanese[@]}"
+more largest sign-in-invited-large-text light sign-in -genosTestPath /sign-in-invited
 # Apple's button, which is there only where the server has it on, and the step before a new account.
 check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple

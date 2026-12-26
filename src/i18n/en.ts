@@ -1224,6 +1224,9 @@ export const en = {
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
         ended: "Your session has ended. Sign in again.",
+        /** The link of an invitation was tapped. */
+        invited:
+            "To join the team, sign in with the address the invitation was sent to, or create an account with it.",
         unconfirmed:
             "You are signed out, and your data is gone from this phone. The session on our server is still open, because Genos could not be reached. The app keeps trying to close it.",
         tryNow: "Try now",
@@ -1302,7 +1305,7 @@ export const en = {
         settingUp: "Setting up your workspace",
         notSetUp: "Your workspace could not be set up. Create a team here instead.",
         invited:
-            "You were invited to a team. Copy the link from the invitation email and put it in here.",
+            "You were invited to a team. Tap the link in the invitation email, or put it in here.",
         /** For a server that cannot say which team it was. */
         asked: "You asked to join a team. It opens here once its owner agrees.",
         checkAgain: "Check again",

@@ -1,5 +1,5 @@
 /** Join a team or create one: in the welcome for who has none, and on a screen of its own. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -22,12 +22,14 @@ import type { Account } from "@shared/session";
 import {
     type FoundTeam,
     type Invitation,
+    invitationAddress,
     type JoinRequest,
     readEntry,
     type TeamDoor,
 } from "@shared/team-door";
 import type { Team } from "@shared/teams";
 
+import { invitationShown, useInvitation } from "./invitation";
 import type { Requests } from "./use-team-door";
 
 const MARK = 44;
@@ -154,12 +156,28 @@ export function TeamEntry({
             await onTeam(id);
         });
 
-    const testEntry = (text: string) => {
+    const putIn = (text: string) => {
         change(text);
         return find(text);
     };
-    useTestPress("team-find", () => testEntry("5f0c8a52-93b7-4f0e-9a53-0d6c2b1e7f48"));
-    useTestPress("team-invited", () => testEntry("https://genosai.dev/accept-invite?token=test"));
+    // The link of an invitation was tapped: looked up as if it had been put in here. It is taken
+    // only when the person says so.
+    const invited = useInvitation();
+    const open = useRef(putIn);
+    useEffect(() => {
+        open.current = putIn;
+    });
+    useEffect(() => {
+        if (!invited || busy) return;
+        const timer = setTimeout(() => {
+            invitationShown();
+            setWay("join");
+            void open.current(invitationAddress(invited));
+        });
+        return () => clearTimeout(timer);
+    }, [invited, busy]);
+    useTestPress("team-find", () => putIn("5f0c8a52-93b7-4f0e-9a53-0d6c2b1e7f48"));
+    useTestPress("team-invited", () => putIn("https://genosai.dev/accept-invite?token=test"));
     useTestPress("team-create", () => setWay("create"));
 
     const notice = problem ? <Notice kind="error" text={problem} /> : null;

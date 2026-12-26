@@ -1,5 +1,6 @@
 import { Settings } from "react-native";
 
+import { holdInvitation } from "@/features/teams/invitation";
 import { refused } from "@shared/app-session";
 import type { Grant, RenewAnswer, SessionServer, Tokens } from "@shared/session";
 import type { JoinRequest, NoWorkspace, TeamDoor } from "@shared/team-door";
@@ -90,6 +91,8 @@ export const testTeams = (): Promise<Team[]> | null =>
 export function testFlow(path: unknown): Partial<SignInFlow> {
     if (path === "/two-step") return { pending: "test" };
     if (path === "/sign-in-error") return { refused: refused("credentials") };
+    // The link of an invitation was tapped.
+    if (path === "/sign-in-invited") holdInvitation("test");
     // Apple's button, and the step before a new account: a test session has no server to ask.
     if (path === "/sign-in-apple") return { apple: true };
     if (path === "/apple-account") {

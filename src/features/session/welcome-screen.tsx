@@ -7,6 +7,7 @@ import { FormScreen } from "@/components/form-screen";
 import { Notice } from "@/components/notice";
 import { ThemedText } from "@/components/themed-text";
 import { TeamEntry } from "@/features/teams/team-entry";
+import { waitingInvitation } from "@/features/teams/invitation";
 import { useJoinRequests, useLookAgain, useTeamDoor } from "@/features/teams/use-team-door";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
@@ -39,8 +40,8 @@ export function WelcomeScreen() {
     const known = !toConfirm || agreed;
     const [teams, setTeams] = useState<Team[] | null>(null);
     const [starting, setStarting] = useState(false);
-    /** Why the person has to choose. */
-    const [reason, setReason] = useState<NoWorkspace | "failed" | null>(null);
+    /** Why the person has to choose. "link": of an invitation that they tapped. */
+    const [reason, setReason] = useState<NoWorkspace | "failed" | "link" | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     /** Goes up to ask again. */
     const [attempt, setAttempt] = useState(0);
@@ -81,6 +82,8 @@ export function WelcomeScreen() {
                 // Nothing to choose, and nothing to look at first.
                 if (found.length === 1 && known) return open(found[0]!.id);
                 if (found.length || !known || !door) return;
+                // They came for that team, not for a workspace of their own.
+                if (waitingInvitation()) return setReason("link");
                 setStarting(true);
                 try {
                     const started = await door.start(name);
