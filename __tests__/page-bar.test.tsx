@@ -28,6 +28,7 @@ jest.mock("expo-router", () => {
     const { bars: make } = jest.requireActual("./helpers/task-bars");
     return { Stack: make(), useRouter: () => ({}), useFocusEffect: () => {} };
 });
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "failed" }) }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@/features/files/use-files", () => ({ useOpenFile: () => jest.fn() }));
 jest.mock("@/features/session/session", () => ({

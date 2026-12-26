@@ -71,6 +71,25 @@ const unsent = (correlationId: string, channelId: string) => ({
     failed: false,
 });
 
+test("sign-out leaves no picture of a web page, also not one taken as the person signs out", async () => {
+    await session.start(testGrant());
+    const data = await startData(account);
+    const image = { png: "AAAA", width: 1, height: 1, look: "light:1", title: "" };
+    const board = "/app/workspace/tasks/project/1?team=t&lang=en&view=board";
+    expect(await data!.pagePictures.keep(board, image)).toBe(true);
+    expect(await data!.pagePictures.read(board)).toEqual(image);
+
+    await session.signOut();
+    expect(files.size).toBe(0);
+    expect(await data!.pagePictures.keep(board, image)).toBe(false);
+    expect(files.size).toBe(0);
+
+    await session.start(testGrant());
+    const next = await startData(account);
+    expect(await next!.pagePictures.read(board)).toBeNull();
+    await session.signOut();
+});
+
 test("sign-out leaves nothing on the device, unsent text of removed chats too", async () => {
     const { keyStore } = jest.requireMock("@/platform/key-store");
     await session.start(testGrant());

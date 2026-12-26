@@ -240,6 +240,13 @@ language. A screen shows it only once the page of that screen says it is there. 
 web app and hears from it is in [`shared/kept-web.ts`](shared/kept-web.ts); a web app that does not
 answer that way gets a view per screen.
 
+A board, a project's page, the dashboard and the settings show at the tap as they last opened, until
+the page itself is drawn: the app takes a picture of the page
+([`modules/genos-picture`](modules/genos-picture)) and keeps it in the encrypted store
+([`shared/page-pictures.ts`](shared/page-pictures.ts)), which sign-out deletes. It is only a picture,
+so nothing of it can be saved back. The settings are pictured only as they open, because a key may be
+shown there once.
+
 A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the addresses in
 [`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
 web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
