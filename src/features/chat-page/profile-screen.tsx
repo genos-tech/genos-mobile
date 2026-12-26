@@ -317,7 +317,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 </View>
             ) : null}
             {listed ? (
-                <View>
+                // The heading brings its own room, as on the pages of a project and a team.
+                <View style={{ marginTop: -spacing.md }}>
                     <Heading text={t.project.members} count={profile.members?.length ?? 0} />
                     {adds ? (
                         <ActionRow
