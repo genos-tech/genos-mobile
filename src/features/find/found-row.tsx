@@ -47,6 +47,10 @@ const SYMBOLS: Partial<Record<Found["kind"], SymbolViewProps["name"]>> = {
     chat: "bubble.left",
 };
 
+/** An empty circle says "not done": not for one whose state is not known. */
+const todoSymbol = (done: boolean | null) =>
+    done === null ? "checklist" : done ? "checkmark.circle.fill" : "circle";
+
 /** `chat`: the name of the chat that a thread is in. */
 export const FoundRow = memo(function FoundRow({
     found,
@@ -92,7 +96,7 @@ export const FoundRow = memo(function FoundRow({
             title = found.title || t.todos.untitled;
             below = [
                 at > today ? times.coming(at, today) : times.short(at, today),
-                found.done && t.find.done,
+                !!found.done && t.find.done,
             ];
             line = found.line;
             kind = t.find.kinds.todo;
@@ -113,7 +117,7 @@ export const FoundRow = memo(function FoundRow({
     const second = below.filter(Boolean).join(" · ");
     const words = line?.map((part) => part.text).join("");
     const done =
-        (found.kind === "todo" && found.done) ||
+        (found.kind === "todo" && !!found.done) ||
         (found.kind === "task" && (found.status === "Closed" || found.status === "Rejected"));
     const size = ICON * scale;
     return (
@@ -148,9 +152,7 @@ export const FoundRow = memo(function FoundRow({
                     <SymbolView
                         name={
                             found.kind === "todo"
-                                ? found.done
-                                    ? "checkmark.circle.fill"
-                                    : "circle"
+                                ? todoSymbol(found.done)
                                 : (SYMBOLS[found.kind] ?? icons.task)
                         }
                         tintColor={colors.textSecondary}

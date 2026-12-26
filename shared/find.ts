@@ -48,7 +48,8 @@ export type Found =
           line?: Part[];
       }
     | { kind: "folder"; id: string; section: "mine" | "team"; title: string }
-    | { kind: "todo"; id: string; title: string; day: string; done: boolean; line?: Part[] }
+    /** `done`: null where it is not known, as with one that only the server found. */
+    | { kind: "todo"; id: string; title: string; day: string; done: boolean | null; line?: Part[] }
     | { kind: "project"; id: string; title: string };
 
 export function foundKey(found: Found): string {
@@ -263,7 +264,7 @@ function serverFound(row: Row, words: string[]): Found | null {
         case "todo": {
             const [, day, id] =
                 /^todo:(\d{4}-\d{2}-\d{2}):item:(\d+)$/.exec(text(row.entity_id)) ?? [];
-            return day && id ? { kind: "todo", id, title, day, done: false, line } : null;
+            return day && id ? { kind: "todo", id, title, day, done: null, line } : null;
         }
         default:
             return null;
