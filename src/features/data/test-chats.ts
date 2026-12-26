@@ -55,6 +55,7 @@ export async function fillWithTestProject(
     await store.setMark(
         "project-profile:1",
         JSON.stringify({
+            archived: false,
             name: ja ? "キオスク公開準備" : "Kiosk launch",
             code: "KSK",
             isPrivate: true,

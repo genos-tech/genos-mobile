@@ -2,6 +2,7 @@
  * Changing a group from its page: who may do what, as in the web app, and the requests for it. The
  * server decides.
  */
+import { andReread } from "./and-reread";
 import { ApiError, type FileApi, type PatchApi } from "./api";
 import type { ChatMember, ChatProfile } from "./chat-profile";
 import { ChatKind } from "./chats";
@@ -89,19 +90,8 @@ export function createChatAdmin(options: {
     const at = (channelId: string, rest = "") =>
         `/api/v3/channels/${encodeURIComponent(channelId)}/${rest}`;
 
-    async function after(
-        channelId: string,
-        work: () => Promise<unknown>,
-        inList?: boolean
-    ): Promise<void> {
-        try {
-            await work();
-        } catch (error) {
-            void changed(channelId, inList);
-            throw error;
-        }
-        await changed(channelId, inList);
-    }
+    const after = (channelId: string, work: () => Promise<unknown>, inList?: boolean) =>
+        andReread(work, () => changed(channelId, inList));
 
     /** Fails as a request does. */
     async function live(name: string, payload: unknown): Promise<void> {

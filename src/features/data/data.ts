@@ -66,6 +66,7 @@ import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
+import { createProjectAdmin, type ProjectAdmin } from "@shared/project-admin";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
@@ -110,6 +111,7 @@ export interface Data {
     myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
+    projectAdmin: ProjectAdmin;
     /** What a chat is and who is in it, as it was last read. */
     chatProfiles: ChatProfiles;
     /** The messages pinned in a chat for everyone. */
@@ -593,6 +595,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
         const chatAdmin = createChatAdmin({ api: null, send: nothing, changed: async () => {} });
+        const projectAdmin = createProjectAdmin({
+            api: null,
+            userId,
+            changed: async () => {},
+            renamed: () => {},
+            read: async () => [],
+            tell: () => {},
+        });
         return {
             store,
             teams,
@@ -605,6 +615,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             teamAdmin,
             myProfile,
             projectProfiles,
+            projectAdmin,
             chatProfiles,
             chatPins,
             chatMembers,
@@ -932,6 +943,37 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await chatProfiles.reread(channelId).catch(onError);
         },
     });
+    const projectAdmin = createProjectAdmin({
+        api,
+        userId,
+        changed: async (projectId, inLists) => {
+            if (inLists) {
+                void tasks.refresh("projects");
+                void tasks.refresh(`project:${projectId}`);
+                // Its chat has its name and its picture, and goes from the list with it.
+                void chats.refresh().catch(onError);
+            }
+            // The page of its chat has the same people.
+            chatProfiles.onConnected();
+            await projectProfiles.reread(projectId).catch(onError);
+        },
+        renamed: (projectId, title) => {
+            const chat = chats.get().chats.find((one) => one.projectId === projectId);
+            if (!chat) return;
+            // As the web app renames one. It has the name already: this tells who is there now.
+            const payload = { channel_id: chat.id, channel_kind: chat.kind, title };
+            void live.request("channel.update", payload).catch(() => null);
+        },
+        read: async (projectId) => {
+            const answer = await projectProfiles.load(projectId);
+            return answer && answer !== "gone" ? answer.members.map((one) => one.userId) : [];
+        },
+        tell: ({ id, name }, users) =>
+            tell(
+                { scope: "project", scopeId: String(id), scopeName: name, users, canAdd: true },
+                users.map((user) => user.userId)
+            ),
+    });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
         userId,
@@ -994,6 +1036,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamAdmin,
         myProfile,
         projectProfiles,
+        projectAdmin,
         chatProfiles,
         chatPins,
         chatMembers,

@@ -1338,7 +1338,7 @@ export const en = {
         old: "Offline. This is what was last read.",
         private: "Private",
         members: "Members",
-        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
+        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer", guest: "Guest" },
         /** For a member of another team that shares the project. */
         from: "From {team}",
         details: "Details",
@@ -1348,6 +1348,40 @@ export const en = {
         tags: "Tags",
         /** Between the days, and between the tags. */
         between: ", ",
+        manage: {
+            title: "Edit project",
+            name: "Project name",
+            /** Under the code, with the code that is written. */
+            codeHint: "Task numbers start with it: {code}-1.",
+            codeWrong: "Use 2–6 letters or digits, starting with a letter.",
+            daysHint: "Schedule views count only these days. A due date can be on any day.",
+            oneDay: "At least one day",
+            taken: "Another project in this team already uses that name or code.",
+            forbidden: "You can’t do this in this project any more.",
+            roles: {
+                editor: "Can edit the project, change roles, and remove viewers",
+                viewer: "Works in the project and can add people",
+            },
+            seen: "People you add can see the project’s tasks, notes and chat.",
+            takeOut:
+                "{name} loses access to {scope} and its chat. They stay in the team and keep their other projects. You can add them back later.",
+            transfer: {
+                hint: "To leave the project, transfer it first.",
+                body: "You’ll become a regular member of this project.",
+            },
+            archive: { open: "Archive project", title: "Archive this project?" },
+            unarchive: { open: "Unarchive project" },
+            archived:
+                "It is read-only: no new tasks, edits or comments until it is unarchived. Nothing has been removed.",
+            leave: {
+                open: "Leave project",
+                title: "Leave project?",
+                private:
+                    "You’ll no longer see this project and its chat. Someone still in it can add you back.",
+                public: "You’ll no longer see this project and its chat. You can join again later.",
+                failed: "Couldn’t leave. Please try again.",
+            },
+        },
     },
     /** The page of one person of the team. */
     person: {
@@ -1583,6 +1617,8 @@ export const en = {
                 title: "Nobody was added",
                 offline: "You’re offline. Try again when you’re connected.",
                 refused: "Genos didn’t accept it.",
+                someTitle: "Not everyone was added",
+                some: "The others are still chosen. Try again for them.",
                 unsureTitle: "Not sure they were added",
                 unsure: "Genos didn’t answer. Look at the members before you try again.",
             },

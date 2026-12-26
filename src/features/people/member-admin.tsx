@@ -1,6 +1,6 @@
 /** What an owner or an editor of the team can change about somebody in it. */
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 
 import { MenuRow } from "@/components/menu-row";
 import { ActionRow } from "@/components/profile";
@@ -13,6 +13,7 @@ import { format } from "@shared/format";
 import type { TeamPerson } from "@shared/profile-pictures";
 import { mayManage, mayRemove, MEMBER_ROLES, type MemberRole, roleIn } from "@shared/team-roles";
 
+import { askRemoval } from "./ask-removal";
 import { Problem } from "./problem";
 import { useSaving } from "./use-my-profile";
 import { useMyRole, useTeam } from "./use-people";
@@ -69,32 +70,12 @@ export function MemberAdmin({
             },
             () => {
                 const who = { name: person.name, scope: team.name };
-                const some = work.tasks + work.milestones > 0;
-                Alert.alert(
+                askRemoval(
+                    t,
                     format(words.remove.title, who),
-                    [
-                        format(words.remove.body, who),
-                        some && format(words.remove.work, { ...work }),
-                    ]
-                        .filter(Boolean)
-                        .join("\n\n"),
-                    [
-                        ...(some
-                            ? [
-                                  {
-                                      text: words.remove.unassign,
-                                      style: "destructive" as const,
-                                      onPress: () => remove(true),
-                                  },
-                              ]
-                            : []),
-                        {
-                            text: some ? words.remove.keepWork : words.remove.remove,
-                            style: "destructive",
-                            onPress: () => remove(false),
-                        },
-                        { text: t.chat.cancel, style: "cancel" },
-                    ]
+                    format(words.remove.body, who),
+                    work,
+                    remove
                 );
             }
         );
