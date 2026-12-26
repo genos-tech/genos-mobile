@@ -17,6 +17,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useChat } from "@/features/chats/use-chats";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { isUnread } from "@shared/chats";
 import { format } from "@shared/format";
@@ -44,6 +45,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const chat = useChat(call?.channelId ?? "");
     const [reacting, setReacting] = useState(false);
     const focused = useIsFocused();
+    useTestPress("call-tray", call?.canReact ? () => setReacting(true) : null);
     const [area, setArea] = useState({ width: 0, height: 0 });
     useKeepAwake("huddle");
 

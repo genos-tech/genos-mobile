@@ -584,6 +584,18 @@ for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
     more check "huddle-$scene-japanese" dark call "${huddle[@]}" -genosTestPath /call "${japanese[@]}"
     more largest "huddle-$scene-large-text" light call "${huddle[@]}" -genosTestPath /call
 done
+# What can be done in a call: a reaction or a hand, ringing others, and what is put on it.
+huddle_in call-5
+tray=(-genosTestPath /call -genosTestPress call-tray)
+check huddle-tray-light light call-tray "${huddle[@]}" "${tray[@]}"
+more check huddle-tray-japanese dark call-tray "${huddle[@]}" "${tray[@]}" "${japanese[@]}"
+more largest huddle-tray-large-text light call-tray "${huddle[@]}" "${tray[@]}"
+for sheet in people things; do
+    over=(-genosTestPath "/call-$sheet")
+    check "huddle-$sheet-light" light "call-$sheet" "${huddle[@]}" "${over[@]}"
+    more check "huddle-$sheet-japanese" dark "call-$sheet" "${huddle[@]}" "${over[@]}" "${japanese[@]}"
+    more largest "huddle-$sheet-large-text" light "call-$sheet" "${huddle[@]}" "${over[@]}"
+done
 # The call goes on behind the other screens.
 huddle_in call-2
 check huddle-mark-light light chat "${huddle[@]}" "${group[@]}"
