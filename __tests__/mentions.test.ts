@@ -73,7 +73,10 @@ test("a message written on the web without any styling can be edited", () => {
         { id: "1", type: "paragraph", props: own, content, children: [] },
     ];
     expect(editable(paragraph([text("Hi")]), refs)?.text).toBe("Hi");
-    expect(editable(paragraph([text("Hi", { textColor: "red" })]), refs)).toBeNull();
+    // With a color it comes back with its formatting.
+    expect(editable(paragraph([text("Hi", { textColor: "red" })]), refs)?.text).toContain(
+        "color: red;"
+    );
     expect(editable(paragraph([text("Hi")], { ...props, textColor: "red" }), refs)).toBeNull();
 });
 
@@ -88,34 +91,20 @@ test("a message with names comes back to the field as it was typed", () => {
 });
 
 test.each([
-    ["a list", [{ type: "bulletListItem", content: "one" }]],
-    [
-        "bold",
-        [{ type: "paragraph", content: [{ type: "text", text: "a", styles: { bold: true } }] }],
-    ],
-    [
-        "a named link",
-        [{ type: "paragraph", content: [{ type: "link", href: "https://a.b", content: "x" }] }],
-    ],
     ["a picture", [{ type: "image", props: { url: "a" } }]],
-    [
-        "a group",
-        [{ type: "paragraph", content: [{ type: "mentionGroup", props: { groupName: "All" } }] }],
-    ],
     ["nothing", []],
-    [
-        "an emoji of the team",
-        [{ type: "paragraph", content: [{ type: "customEmoji", props: { name: "party" } }] }],
-    ],
-    [
-        "a project",
-        [{ type: "paragraph", content: [{ type: "hashProject", props: { title: "Kiosk" } }] }],
-    ],
     ["a block that is not known", [{ type: "poll", content: "Yes or no" }]],
+    ["a table", [{ type: "table", content: { type: "tableContent", rows: [] } }]],
     [
         "one block in another",
-        [{ type: "paragraph", content: "a", children: [{ type: "paragraph" }] }],
+        [{ type: "bulletListItem", content: "a", children: [{ type: "bulletListItem" }] }],
     ],
+    ["code in a named language", [{ type: "codeBlock", props: { language: "ts" }, content: "a" }]],
+    [
+        "a numbered list that starts at 3",
+        [{ type: "numberedListItem", props: { start: 3 }, content: "a" }],
+    ],
+    ["a formula", [{ type: "paragraph", content: [{ type: "math", content: "x" }] }]],
 ])("what the field could not give back is not edited here: %s", (_, body) => {
     expect(editable(body, refs)).toBeNull();
 });

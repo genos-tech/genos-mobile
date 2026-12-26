@@ -4,6 +4,7 @@ import { type Chat, ChatKind } from "./chats";
 import { format } from "./format";
 import type { Message } from "./messages";
 import { noticeOf, type NoticeWords } from "./notice";
+import { draftPlain } from "./rich";
 
 export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
 
@@ -97,7 +98,7 @@ export function chatRow(chat: Chat, userId: string, words: RowWords, draft = "")
                 : direct
                   ? null
                   : (sender.userName?.split(/\s/)[0] ?? null),
-        ...(draft ? { text: draft, media: null } : messageLine(last, words)),
+        ...(draft ? { text: draftPlain(draft), media: null } : messageLine(last, words)),
         draft: !!draft,
         at: last ? Date.parse(last.tsSent) || null : null,
         unread: !chat.unreadCount

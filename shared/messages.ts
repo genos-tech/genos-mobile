@@ -76,6 +76,8 @@ export interface Unsent {
     correlationId: string;
     channelId: string;
     parentId: string | null;
+    /** A reply that is to stand in the chat as well. */
+    alsoInChannel?: boolean;
     body: unknown[];
     bodyText: string;
     createdAt: number;

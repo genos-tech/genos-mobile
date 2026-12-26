@@ -152,6 +152,9 @@ export interface TextStyle {
     underline?: boolean;
     strike?: boolean;
     code?: boolean;
+    /** The web editor's name of a color, such as "red". */
+    textColor?: string;
+    backgroundColor?: string;
 }
 
 /** One run of text in a line. */
@@ -240,6 +243,7 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
 }
 
 const STYLES = ["bold", "italic", "underline", "strike", "code"] as const;
+const COLORS = ["textColor", "backgroundColor"] as const;
 
 function inlines(content: unknown, words: RefWords, href?: string, depth = 0): Inline[] {
     if (typeof content === "string") {
@@ -261,6 +265,10 @@ function inlines(content: unknown, words: RefWords, href?: string, depth = 0): I
             ? ((part as { styles: unknown }).styles as Record<string, unknown>)
             : {};
         for (const style of STYLES) if (styles[style] === true) run[style] = true;
+        for (const color of COLORS) {
+            const name = styles[color];
+            if (typeof name === "string" && name && name !== "default") run[color] = name;
+        }
         if (part.type === "math") run.code = true;
         const values = (isNode(part.props) ? part.props : {}) as Record<string, unknown>;
         if (part.type === "mention" || part.type === "mentionGroup") {

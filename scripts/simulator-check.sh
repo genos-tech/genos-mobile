@@ -397,6 +397,9 @@ check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-m
 largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
 
 emoji=("${chat[@]}" -genosTestPress emoji)
+# Before the pictures of the built-in emoji are there, and without a connection once they are.
+check emoji-first-light light emoji "${emoji[@]}" -genosTestPictures none
+check emoji-offline-light light emoji "${emoji[@]}" -genosTestOffline 1
 check emoji-light light emoji "${emoji[@]}"
 check emoji-dark dark emoji "${emoji[@]}"
 check emoji-japanese light emoji "${emoji[@]}" "${japanese[@]}"
@@ -433,6 +436,26 @@ check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
 largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
+# The field with formatting: a text that has some, and its colors.
+rich=("${chat[@]}" -genosTestPress write-rich)
+check rich-light light write-rich "${rich[@]}"
+check rich-dark dark write-rich "${rich[@]}"
+check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
+largest rich-large-text light write-rich "${rich[@]}"
+# The same text sent and in the field: the two must look alike.
+check rich-as-sent dark formats "${chat[@]}" -genosTestPress formats -genosTestQuery mix
+check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
+check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
+# Who and what can be named after "@" and "#".
+check name-at-light light write-at "${chat[@]}" -genosTestPress write-at
+check name-at-japanese light write-at "${chat[@]}" "${japanese[@]}" -genosTestPress write-at
+check name-hash-light light write-hash "${chat[@]}" -genosTestPress write-hash
+check name-hash-dark dark write-hash "${chat[@]}" -genosTestPress write-hash
+# Every kind of formatting goes into the native field and must come back the same.
+check rich-round-trip light round-trip "${chat[@]}" -genosTestPress round-trip
+if [ "$taken" ]; then
+    echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
+fi
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"
@@ -450,6 +473,10 @@ check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 check thread-light light thread "${thread[@]}"
+# Writing a reply outside a project: the box that sends it to the chat as well.
+reply=(-genosTestSession 1 -genosTestPath /chat/test-chat-1/thread/test-chat-1-last)
+check thread-write-light light write "${reply[@]}" -genosTestPress write
+check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTestPress write
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
