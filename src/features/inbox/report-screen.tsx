@@ -1,9 +1,9 @@
 /** A report of a schedule, or an old digest, read here from the inbox's copy, also offline. */
 import { Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Heading } from "@/components/heading";
 import { CardRow, type Place, placeOf } from "@/components/rows";
@@ -163,7 +163,7 @@ function LineRow({
                     {task?.detail ? <EmojiText variant="footnote" text={task.detail} /> : null}
                 </View>
                 {link ? (
-                    <SymbolView name="chevron.forward" size={13} tintColor={colors.textTertiary} />
+                    <LineSymbol name="chevron.forward" size={13} tintColor={colors.textTertiary} />
                 ) : null}
             </View>
         </CardRow>

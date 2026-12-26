@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -264,7 +265,7 @@ function Answers({
     if (report.outcome) {
         return (
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                <SymbolView name="checkmark" tintColor={colors.textSecondary} size={14} />
+                <LineSymbol name="checkmark" tintColor={colors.textSecondary} size={14} />
                 <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
                     {[t.outcomes[report.outcome] ?? report.outcome, report.answeredBy]
                         .filter(Boolean)

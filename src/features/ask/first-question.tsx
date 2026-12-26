@@ -1,6 +1,7 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { type SymbolViewProps } from "expo-symbols";
 import { Image, Pressable, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, radius, spacing } from "@/theme";
@@ -62,7 +63,7 @@ export function FirstQuestion({
                             backgroundColor: pressed ? colors.fill2 : colors.fill,
                         })}
                     >
-                        <SymbolView name={icon} tintColor={colors.accentText} size={22} />
+                        <LineSymbol name={icon} tintColor={colors.accentText} size={22} />
                         <ThemedText style={{ flex: 1 }}>{t.ideas[name]}</ThemedText>
                     </Pressable>
                 ))}
