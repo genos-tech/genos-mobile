@@ -1,0 +1,366 @@
+/** What a huddle shows, and what its buttons do. The media library itself needs an iPhone. */
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { router } from "expo-router";
+import { Vibration } from "react-native";
+
+import { CallMark } from "@/features/huddle/call-mark";
+import { CallScreen } from "@/features/huddle/call-screen";
+import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
+import { HuddleButton } from "@/features/huddle/huddle-button";
+import { LiveBar } from "@/features/huddle/live-bar";
+import { RingCard } from "@/features/huddle/ring-card";
+import { StartScreen } from "@/features/huddle/start-screen";
+import { timeOf } from "@/features/huddle/time";
+import { hideToast, useToast } from "@/features/safety/toast";
+import { CATALOGS } from "@/i18n";
+import { DeviceFailed, type RoomEvents, type RoomPerson } from "@shared/huddle-call";
+import { HuddleRefused } from "@shared/huddles";
+
+const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
+let mockPath = "/";
+jest.mock("expo-router", () => ({
+    router: { navigate: jest.fn() },
+    useRouter: () => mockRouter,
+    useIsFocused: () => true,
+    usePathname: () => mockPath,
+}));
+jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("react-native-screens", () => ({
+    FullWindowOverlay: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock("@/features/session/session", () => ({
+    api: null,
+    useSessionState: () => ({
+        status: "signed-in",
+        account: { userId: "me", name: "Mika Lund" },
+    }),
+}));
+jest.mock("@/features/chats/use-chats", () => ({
+    useChat: (id: string) => ({ id, kind: 2, title: "Design" }),
+}));
+jest.mock("@/features/pictures/use-picture", () => ({
+    usePicture: () => ({ uri: null, onLost: jest.fn() }),
+}));
+
+const NAMES = new Map([
+    ["me", "Mika Lund"],
+    ["ben", "Ben Okafor"],
+    ["clara", "Clara Lind"],
+]);
+const place = (userId: string) => ({ id: `place-${userId}`, userId });
+
+let events: RoomEvents;
+let there: string[];
+let speaking: string | null;
+let device: Error | null;
+const join = jest.fn();
+const dismiss = jest.fn(async () => {});
+const stay = jest.fn(async () => {});
+const chooseSpeaker = jest.fn(async () => {});
+
+/** Huddles as the server's list has them, with `others` in the group's one. */
+async function setUp({
+    others = [] as string[],
+    kind = 2,
+    age = 1,
+    max = 25,
+    missed = [] as unknown[],
+} = {}) {
+    there = others;
+    const huddle = {
+        huddleId: "h1",
+        channelId: "c1",
+        channelKind: kind,
+        participants: others.map(place),
+        maxParticipants: max,
+        ageSeconds: age,
+    };
+    join.mockResolvedValue({ huddle, participantId: "p-me", url: "wss://x", token: "t" });
+    let mic = false;
+    const person = (id: string, isMe: boolean): RoomPerson<never> => ({
+        id,
+        isMe,
+        speaking: id === speaking,
+        micOn: isMe ? mic : id !== "place-clara",
+        camera: null,
+        screen: null,
+    });
+    startHuddles(
+        "me",
+        { blocked: () => new Set(), name: () => undefined },
+        {
+            names: NAMES,
+            server: {
+                live: async () => ({ huddles: others.length ? [huddle] : [], missed }),
+                join,
+                stay,
+                dismiss,
+            },
+            media: {
+                createHuddleRoom: (given) => {
+                    events = given;
+                    return {
+                        connect: async () => {},
+                        people: () => [
+                            ...there.map((user) => person(`place-${user}`, false)),
+                            person("p-me", true),
+                        ],
+                        setMicrophone: async (on) => {
+                            if (device) throw device;
+                            mic = on;
+                        },
+                        setCamera: async () => {},
+                        turnCamera: async () => {},
+                        leave: () => {},
+                    };
+                },
+                openCamera: async () => {
+                    throw new DeviceFailed("blocked");
+                },
+                chooseSpeaker,
+                HuddleVideo: () => <></>,
+            },
+        }
+    );
+    await act(async () => openHuddles()!.refresh());
+}
+
+const enter = () =>
+    act(async () => {
+        await openCall()!.enter("c1", "Design", { microphone: true, camera: false });
+    });
+/** The screen measures its room first. */
+async function drawCall() {
+    const drawn = await render(<CallScreen />);
+    const area = screen.root!.queryAll((node) => typeof node.props.onLayout === "function")[0]!;
+    await fireEvent(area, "layout", { nativeEvent: { layout: { width: 360, height: 600 } } });
+    return drawn;
+}
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    speaking = null;
+    device = null;
+    mockPath = "/";
+});
+afterEach(async () => {
+    await act(async () => {
+        stopHuddles();
+        hideToast();
+    });
+});
+
+test("the headset opens the window before a huddle, and one's own call at once", async () => {
+    await setUp();
+    await render(<HuddleButton channelId="c1" />);
+    await fireEvent.press(screen.getByLabelText("Start huddle"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1");
+    await enter();
+    await fireEvent.press(screen.getByLabelText("Open the call"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/call");
+});
+
+test("a chat says that a huddle runs, and leads into it", async () => {
+    await setUp({ others: ["ben", "clara"] });
+    await render(<LiveBar channelId="c1" userId="me" />);
+    expect(screen.getByText("Huddle, 2 people in it")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText("Join"));
+    expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1&join=1");
+    await enter();
+    // One is in it: nothing more to join.
+    expect(screen.queryByLabelText("Join")).toBeNull();
+});
+
+test("a full huddle offers no way in", async () => {
+    await setUp({ others: ["ben", "clara"], max: 2 });
+    await render(<LiveBar channelId="c1" userId="me" />);
+    expect(screen.getByText("This huddle is full (2 people)")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Join")).toBeNull();
+});
+
+describe("the window before a huddle", () => {
+    test("nobody is called before Start, which opens the call", async () => {
+        await setUp();
+        await render(<StartScreen channelId="c1" join={false} />);
+        expect(screen.getByText("Start a huddle")).toBeOnTheScreen();
+        expect(join).not.toHaveBeenCalled();
+        await fireEvent.press(screen.getByLabelText("Mute"));
+        expect(screen.getByText("Your microphone is off")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByLabelText("Start"));
+        expect(join).toHaveBeenCalledWith("c1");
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
+        await act(async () => {});
+        expect(
+            openCall()!
+                .get()!
+                .people.find((person) => person.isMe)!.micOn
+        ).toBe(false);
+    });
+
+    test("a no is said there, and it can be tried again", async () => {
+        await setUp({ others: ["ben"] });
+        join.mockRejectedValueOnce(new HuddleRefused("full"));
+        await render(<StartScreen channelId="c1" join />);
+        await fireEvent.press(screen.getByLabelText("Join"));
+        expect(screen.getByText("This huddle is full.")).toBeOnTheScreen();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+        await fireEvent.press(screen.getByLabelText("Join"));
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
+    });
+
+    test("closed while it was starting: no call goes on unseen", async () => {
+        await setUp();
+        let answer = (_: unknown) => {};
+        const joined = await join("c1");
+        join.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        await render(<StartScreen channelId="c1" join={false} />);
+        await fireEvent.press(screen.getByLabelText("Start"));
+        await screen.unmount();
+        await act(async () => answer(joined));
+        expect(openCall()!.get()).toBeNull();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+
+    test("a camera that iOS does not give leads to the Settings", async () => {
+        await setUp();
+        await render(<StartScreen channelId="c1" join={false} />);
+        await fireEvent.press(screen.getByLabelText("Turn camera on"));
+        expect(await screen.findByText("Genos can’t use your camera")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Open Settings")).toBeOnTheScreen();
+    });
+});
+
+describe("the call", () => {
+    test("who is there, who speaks, and who is muted", async () => {
+        speaking = "place-ben";
+        await setUp({ others: ["ben", "clara"] });
+        await enter();
+        await drawCall();
+        expect(screen.getByLabelText("Ben Okafor is speaking")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Clara Lind, microphone off")).toBeOnTheScreen();
+        expect(screen.getByLabelText("You")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByLabelText("Mute"));
+        expect(screen.getByLabelText("You, microphone off")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Unmute")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByLabelText("Choose speaker"));
+        expect(chooseSpeaker).toHaveBeenCalled();
+    });
+
+    test("putting it away goes on with the call, leaving ends it", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("Minimize"));
+        expect(mockRouter.back).toHaveBeenCalledTimes(1);
+        expect(openCall()!.get()).not.toBeNull();
+        await fireEvent.press(screen.getByLabelText("Leave"));
+        expect(openCall()!.get()).toBeNull();
+        expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    });
+
+    test("alone, with a way to stay", async () => {
+        await setUp();
+        await enter();
+        await drawCall();
+        expect(screen.getByText("Only you are here. Ends in 10 min")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByLabelText("Stay"));
+        expect(stay).toHaveBeenCalledWith("h1");
+    });
+
+    test("a refused microphone leads to the Settings", async () => {
+        device = new DeviceFailed("blocked");
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        expect(screen.getByText("Genos can’t use your microphone")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Open Settings")).toBeOnTheScreen();
+    });
+
+    test("on another device: it can be moved here", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await act(async () => events.onClosed("moved"));
+        expect(screen.getByText("This huddle is on your other device")).toBeOnTheScreen();
+        expect(screen.queryByLabelText("Mute")).toBeNull();
+        await fireEvent.press(screen.getByLabelText("Move it here"));
+        await act(async () => {});
+        expect(screen.getByLabelText("Mute")).toBeOnTheScreen();
+    });
+
+    test("an end that the person did not choose is said", async () => {
+        const said = jest.fn();
+        const Said = () => {
+            said(useToast()?.text);
+            return null;
+        };
+        await setUp({ others: ["ben"] });
+        await enter();
+        await render(<Said />);
+        await act(async () => events.onClosed("ended"));
+        expect(said).toHaveBeenLastCalledWith("The huddle ended.");
+    });
+
+    test("over the other screens a mark leads back to it", async () => {
+        await setUp({ others: ["ben"] });
+        const drawn = await render(<CallMark />);
+        expect(screen.toJSON()).toBeNull();
+        await enter();
+        await fireEvent.press(screen.getByLabelText("Open the call, Design"));
+        expect(router.navigate).toHaveBeenLastCalledWith("/call");
+        mockPath = "/call";
+        await drawn.rerender(<CallMark key="again" />);
+        expect(screen.toJSON()).toBeNull();
+    });
+});
+
+describe("somebody calls", () => {
+    const vibrate = jest.spyOn(Vibration, "vibrate").mockImplementation(() => {});
+    const cancel = jest.spyOn(Vibration, "cancel").mockImplementation(() => {});
+
+    test("it rings, and Join leads to the window", async () => {
+        await setUp({ others: ["ben"], kind: 1 });
+        await render(<RingCard />);
+        expect(screen.getByText("Ben Okafor")).toBeOnTheScreen();
+        expect(screen.getByText("is calling you")).toBeOnTheScreen();
+        expect(vibrate).toHaveBeenCalledTimes(1);
+        await fireEvent.press(screen.getByLabelText("Join"));
+        expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1&join=1");
+        await enter();
+        expect(screen.toJSON()).toBeNull();
+        expect(cancel).toHaveBeenCalled();
+    });
+
+    test("Not now ends it, on the other devices too", async () => {
+        await setUp({ others: ["ben"], kind: 1 });
+        await render(<RingCard />);
+        await fireEvent.press(screen.getByLabelText("Not now"));
+        expect(screen.toJSON()).toBeNull();
+        expect(dismiss).toHaveBeenCalledWith("h1");
+    });
+
+    test("a missed one offers to call back, and does not buzz", async () => {
+        await setUp({ missed: [{ huddleId: "h0", channelId: "c0", callerId: "clara" }] });
+        await render(<RingCard />);
+        expect(screen.getByText("Missed huddle")).toBeOnTheScreen();
+        expect(vibrate).not.toHaveBeenCalled();
+        await fireEvent.press(screen.getByLabelText("Call back"));
+        expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c0");
+        expect(screen.toJSON()).toBeNull();
+    });
+});
+
+test("the time of a call", () => {
+    expect([0, 61_000, 3_845_000].map(timeOf)).toEqual(["0:00", "1:01", "1:04:05"]);
+});
+
+test("no word about a plan or a price", () => {
+    for (const { huddle } of Object.values(CATALOGS)) {
+        expect(JSON.stringify(huddle)).not.toMatch(
+            /upgrade|price|paid|\bplan\b|プラン|料金|有料/i
+        );
+    }
+});

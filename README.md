@@ -6,7 +6,7 @@ In development. There is no release yet.
 
 ## Run it
 
-Node 22.13 or newer (`.nvmrc`), then `npm ci`.
+Node 22.22 or newer (`.nvmrc`), then `npm ci`.
 
 | Command                                             | What it does                                                         |
 | --------------------------------------------------- | -------------------------------------------------------------------- |
@@ -325,6 +325,9 @@ app.
 | `expo-localization`                                                                                                                    | The device's language and right-to-left                     |
 | `@react-native-community/datetimepicker`                                                                                               | Apple's own date and time picker, for a reminder            |
 | `expo-splash-screen`                                                                                                                   | No blank frame at start                                     |
+| `@livekit/react-native`, `@livekit/react-native-webrtc`, `livekit-client`                                                              | Sound and pictures of a huddle; the web's client too        |
+| `@livekit/react-native-expo-plugin`, `@config-plugins/react-native-webrtc`                                                             | Put LiveKit and its permission texts into the iOS project   |
+| `expo-keep-awake`                                                                                                                      | The screen stays on while the call is looked at             |
 
 No crash reporting service and no analytics: adding one is a decision still to be made.
 

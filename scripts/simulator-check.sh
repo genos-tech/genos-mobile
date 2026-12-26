@@ -559,6 +559,43 @@ check gif-query-light light gif "${gif[@]}" -genosTestQuery demo
 check gif-chosen-light light chat "${chat[@]}" -genosTestPress gif-chosen
 check gif-chosen-dark dark chat "${chat[@]}" -genosTestPress gif-chosen
 
+# Huddles, with invented people and no media server: a chat where one runs, the window before it,
+# the call itself, and somebody who calls. `huddle_in` <scene> names what happens in it.
+huddle_in() { huddle=(-genosTestSession 1 -genosTestHuddle "$1"); }
+huddle_in live
+check huddle-list-light light chats "${huddle[@]}"
+more check huddle-list-japanese dark chats "${huddle[@]}" "${japanese[@]}"
+more largest huddle-list-large-text light chats "${huddle[@]}"
+group=(-genosTestPath /chat/test-chat-4)
+check huddle-chat-light light chat "${huddle[@]}" "${group[@]}"
+more check huddle-chat-japanese dark chat "${huddle[@]}" "${group[@]}" "${japanese[@]}"
+more largest huddle-chat-large-text light chat "${huddle[@]}" "${group[@]}"
+window=(-genosTestPath "/huddle?chat=test-chat-4&join=1")
+check huddle-join-light light huddle "${huddle[@]}" "${window[@]}"
+more check huddle-join-dark dark huddle "${huddle[@]}" "${window[@]}"
+more check huddle-join-japanese light huddle "${huddle[@]}" "${window[@]}" "${japanese[@]}"
+largest huddle-join-large-text light huddle "${huddle[@]}" "${window[@]}"
+more check huddle-start-light light huddle "${huddle[@]}" -genosTestPath "/huddle?chat=test-chat-1"
+for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
+    huddle_in "$scene"
+    lead=more
+    if [ "$scene" = call-5 ]; then lead=; fi
+    $lead check "huddle-$scene-light" light call "${huddle[@]}" -genosTestPath /call
+    more check "huddle-$scene-japanese" dark call "${huddle[@]}" -genosTestPath /call "${japanese[@]}"
+    more largest "huddle-$scene-large-text" light call "${huddle[@]}" -genosTestPath /call
+done
+# The call goes on behind the other screens.
+huddle_in call-2
+check huddle-mark-light light chat "${huddle[@]}" "${group[@]}"
+more check huddle-mark-dark dark chats "${huddle[@]}"
+more largest huddle-mark-large-text light chat "${huddle[@]}" "${group[@]}"
+for scene in ring missed; do
+    huddle_in "$scene"
+    check "huddle-$scene-light" light chats "${huddle[@]}"
+    more check "huddle-$scene-dark" dark chats "${huddle[@]}" "${japanese[@]}"
+    more largest "huddle-$scene-large-text" light chats "${huddle[@]}"
+done
+
 reactions=("${chat[@]}" -genosTestPress reactions)
 check reactions-light light reactions "${reactions[@]}"
 check reactions-dark dark reactions "${reactions[@]}"

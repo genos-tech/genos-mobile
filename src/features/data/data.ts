@@ -30,6 +30,13 @@ import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { placeOf } from "@/platform/team-place";
 import { download } from "@/platform/transfer";
+import {
+    afterCall,
+    onHuddleEvent,
+    refreshHuddles,
+    startHuddles,
+    stopHuddles,
+} from "@/features/huddle/huddle";
 import { filtered } from "@/features/safety/filtered";
 import { attachToTask } from "@/features/tasks/attach";
 import { tellFilesMissed } from "@/features/capture/files-missed";
@@ -578,6 +585,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     const pagePictures = createPagePictures({ store, onError });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
+    const inTeam = {
+        blocked,
+        name: (id: string) => profilePictures.person(id)?.name,
+    };
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -603,6 +614,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             // As after a sign-in. "none": they have not come yet.
             if (Settings.get("genosTestPictures") !== "none") {
                 await pictures.catalog([], TEST_PICTURES_VERSION);
+            }
+            if (Settings.get("genosTestHuddle") && !unseen) {
+                const { testHuddles } = await import("./test-huddles");
+                startHuddles(userId, inTeam, await testHuddles(userId));
+                refreshHuddles();
             }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
@@ -833,6 +849,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         await tidy();
     };
 
+    if (!unseen) startHuddles(userId, inTeam);
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
@@ -861,6 +878,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             void tasks.onConnected();
             void notes.onConnected();
             if (api) void reportZone(userId, api).catch(onError);
+            // After the chats: a phone sends only a few requests to one server at once.
+            void listed.catch(() => {}).then(refreshHuddles);
             rooms.forEach((room) => void room.onConnected());
             chatPins.onConnected();
             chatProfiles.onConnected();
@@ -891,6 +910,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             todos.onEvent(name, payload);
             presence.onEvent(name, payload);
             safety.onEvent(name);
+            if (!unseen) onHuddleEvent(name, payload);
         },
     });
     const reads = createReads({
@@ -1007,7 +1027,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         } else if (state === "background") {
             // Kept on the device at least: the app may not wake up again.
             void reads.flush();
-            live.stop();
+            // During a call the app stays awake, and hears who comes and goes.
+            afterCall(() => {
+                if (AppState.currentState === "background") live.stop();
+            });
         }
     });
     const stop = () =>
@@ -1328,6 +1351,7 @@ export function whenStarted(): Promise<void> {
 }
 
 async function removeData(): Promise<void> {
+    stopHuddles();
     await paused;
     const current = running;
     running = null;

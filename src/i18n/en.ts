@@ -1,8 +1,10 @@
+import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
 import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    huddle: huddleEn,
     safety: safetyEn,
     todoSetup: todoSetupEn,
     tabs: {

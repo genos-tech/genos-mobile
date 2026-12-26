@@ -60,6 +60,8 @@ export async function register({
         key,
         device_id: deviceId,
         language,
+        // This version shows huddles, so it is told of them. One without them never is.
+        calls: true,
         // Team ids of a test session are not ids.
         ...(/^[0-9a-f-]{36}$/i.test(teamId) ? { team_id: teamId } : {}),
     });
@@ -71,6 +73,10 @@ export function linkOf(data: unknown): AppLink | null {
     const url = (data as { url?: unknown } | null | undefined)?.url;
     return typeof url === "string" && url ? parseLink(url) : null;
 }
+
+/** Somebody calls this person, or did: the open app has a card for that. */
+export const isCall = (data: unknown): boolean =>
+    (data as { category?: unknown } | null | undefined)?.category === "huddle_ring";
 
 /** The team a notification says it is about. Not there from a server that does not say it yet. */
 export const teamOf = (data: unknown): unknown =>

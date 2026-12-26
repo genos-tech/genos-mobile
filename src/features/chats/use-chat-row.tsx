@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { useAppDrafts } from "@/features/chat/use-app-draft";
 import { useDataState } from "@/features/data/data";
+import { useHuddleSizes } from "@/features/huddle/huddle";
 import { openPeek } from "@/features/peek/peek";
 import { useSessionState } from "@/features/session/session";
 import { useTimes } from "@/i18n/time";
@@ -35,6 +36,7 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
     const pinned = list?.pinned;
     const muted = list?.muted;
     const online = useOnline();
+    const huddles = useHuddleSizes();
     const renderChat = useCallback(
         (item: Chat) => {
             const partner = partnerId(item);
@@ -50,6 +52,7 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
                     pinned={pinned?.has(item.id)}
                     muted={muted?.has(item.id)}
                     online={partner !== null && online.has(partner)}
+                    huddle={huddles.get(item.id)}
                     onOpen={open}
                     onPeek={peek}
                     onAct={act}
@@ -57,7 +60,21 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
                 />
             );
         },
-        [drafts, appDrafts, pinned, muted, online, userId, times, now, open, peek, act, swiped]
+        [
+            drafts,
+            appDrafts,
+            pinned,
+            muted,
+            online,
+            huddles,
+            userId,
+            times,
+            now,
+            open,
+            peek,
+            act,
+            swiped,
+        ]
     );
     return { renderChat, peek };
 }

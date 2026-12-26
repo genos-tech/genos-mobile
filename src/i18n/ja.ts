@@ -1,8 +1,10 @@
+import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
 import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    huddle: huddleJa,
     safety: safetyJa,
     todoSetup: todoSetupJa,
     tabs: {

@@ -2,6 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 
+import { huddleProblems } from "./check-ios-huddle.mjs";
+
 const app = readdirSync("ios").find((name) => existsSync(`ios/${name}/Info.plist`));
 if (!app) throw new Error("No ios/<app>/Info.plist. Run `npm run prebuild:ios` first.");
 const plist = readFileSync(`ios/${app}/Info.plist`, "utf8");
@@ -98,6 +100,7 @@ for (const [name, text] of [
 if (!shareInfo.includes("<string>genos://share</string>")) {
     problems.push("the share extension must open the release");
 }
+problems.push(...huddleProblems());
 if (problems.length) {
     console.error(`Release project check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);
