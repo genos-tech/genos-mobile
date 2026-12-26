@@ -26,5 +26,12 @@ export function toRoute(link: AppLink): string {
             return withQuery(`/task/${link.id}`, { commentId: link.commentId });
         case "note":
             return withQuery(`/note/${link.id}`, { kind: link.kind });
+        case "project":
+            return `/project/${link.id}`;
+        case "person":
+        case "group": {
+            const name = link.name && encodeURIComponent(link.name);
+            return withQuery(`/${link.screen}/${encodeURIComponent(link.id)}`, { name });
+        }
     }
 }

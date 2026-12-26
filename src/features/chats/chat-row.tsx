@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -5,10 +6,11 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
-import { spokenActions, Swipe } from "@/components/swipe";
+import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
+import { openPerson } from "@/features/people/open-person";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -71,6 +73,24 @@ export const ChatListRow = memo(function ChatListRow({
         onAct(chat, act, row.name)
     );
 
+    const picture = chatPicture(chat);
+    // The row opens the chat, wherever it is tapped. Held, it also leads to who or what it is.
+    const about: RowAction = picture.userId
+        ? {
+              key: "about",
+              title: t.person.title,
+              icon: "person.crop.circle",
+              color: "textSecondary",
+              run: () => openPerson(picture.userId!, row.name),
+          }
+        : {
+              key: "about",
+              title: t.chatPage.about,
+              icon: "info.circle",
+              color: "textSecondary",
+              run: () => router.push(`/chat/${chat.id}/profile`),
+          };
+
     const spoken = [
         row.name,
         pinned && t.chats.row.pinned,
@@ -86,7 +106,7 @@ export const ChatListRow = memo(function ChatListRow({
             <Peekable
                 peek={{ kind: "chat", id: chat.id }}
                 path={`/chat/${chat.id}`}
-                actions={[...leading, ...trailing]}
+                actions={[...leading, ...trailing, about]}
             >
                 <Pressable
                     accessibilityRole="button"
@@ -94,7 +114,8 @@ export const ChatListRow = memo(function ChatListRow({
                     {...spokenActions(
                         { key: "peek", title: t.peek.action, run: () => onPeek(chat.id) },
                         ...leading,
-                        ...trailing
+                        ...trailing,
+                        about
                     )}
                     onPress={() => onOpen(chat.id)}
                     style={({ pressed }) => ({
@@ -111,7 +132,7 @@ export const ChatListRow = memo(function ChatListRow({
                             kind={row.kind}
                             size={large ? LARGE_AVATAR : AVATAR}
                             online={online}
-                            {...chatPicture(chat)}
+                            {...picture}
                         />
                     </View>
                     <View

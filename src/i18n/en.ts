@@ -1044,6 +1044,54 @@ export const en = {
         /** Between the days, and between the tags. */
         between: ", ",
     },
+    /** The page of one person of the team. */
+    person: {
+        title: "Profile",
+        message: "Message",
+        noChat: "The chat could not be opened. Try again.",
+        status: "Status",
+        time: "Local time",
+        joined: "Joined",
+        gone: {
+            title: "Not in your team",
+            body: "They left the team, or you can’t see their profile.",
+        },
+        failed: { title: "Couldn’t load the profile", body: "Genos didn’t answer." },
+    },
+    /** The page of the team that is open. */
+    team: {
+        title: "Team",
+        guest: "You are a guest in this team",
+        failed: { title: "Couldn’t load the team", body: "Genos didn’t answer." },
+    },
+    /** The people that a name such as "@design" stands for. */
+    mentionGroup: {
+        title: "Mention group",
+        gone: {
+            title: "This group isn’t available",
+            body: "It was deleted, or you can’t see it.",
+        },
+        failed: { title: "Couldn’t load the group", body: "Genos didn’t answer." },
+    },
+    chatPage: {
+        title: "Chat",
+        about: "About this chat",
+        loadingMembers: "Loading the members",
+        membersFailed: "Couldn’t load the members",
+        archived: {
+            title: "This group is archived",
+            body: "It is read-only: no new messages until it is unarchived. Nothing has been removed.",
+        },
+        /** In the place of the message box. */
+        readOnly: "This group is archived. You can read it.",
+        hidden: "Messages older than {days} days are hidden on your plan.",
+        shared: "{team} shared this chat with your team",
+        external: "People from another team are in this chat",
+        mute: "Mute",
+        pin: "Pin in the chat list",
+        creator: "Creator",
+        showAll: "Show all {count}",
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

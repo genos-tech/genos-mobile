@@ -3,8 +3,8 @@
  * screens of a chat and of the inbox do that.
  */
 import { SymbolView } from "expo-symbols";
-import { useMemo, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { createContext, type ReactNode, use, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -36,7 +36,24 @@ import { firstUnread, type Peek } from "./peek";
 const SHOWN = 15;
 const COMMENTS = 3;
 
-export function PeekContent({ peek }: { peek: Peek }) {
+/** Is told how high the whole of what is looked into is. */
+const OnHeight = createContext<((height: number) => void) | undefined>(undefined);
+
+export function PeekContent({
+    peek,
+    onHeight,
+}: {
+    peek: Peek;
+    onHeight?: (height: number) => void;
+}) {
+    return (
+        <OnHeight value={onHeight}>
+            <Looked peek={peek} />
+        </OnHeight>
+    );
+}
+
+function Looked({ peek }: { peek: Peek }) {
     switch (peek.kind) {
         case "chat":
             return <ChatPeek id={peek.id} messageId={peek.messageId} />;
@@ -49,10 +66,32 @@ export function PeekContent({ peek }: { peek: Peek }) {
     }
 }
 
-function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
+/**
+ * What fits stands at the top. Of what is longer, `end` shows the end. `loading` fills the room
+ * there is, so it says nothing about the height.
+ */
+function Frame({
+    head,
+    end = false,
+    loading = false,
+    children,
+}: {
+    head: ReactNode;
+    end?: boolean;
+    loading?: boolean;
+    children: ReactNode;
+}) {
+    const onHeight = use(OnHeight);
+    const [top, setTop] = useState(0);
+    const [body, setBody] = useState(0);
+    useEffect(() => {
+        if (top && body) onHeight?.(top + body);
+    }, [top, body, onHeight]);
     return (
         <View style={{ flex: 1, backgroundColor: colors.background }}>
             <View
+                testID="looked-into-head"
+                onLayout={({ nativeEvent }) => setTop(nativeEvent.layout.height)}
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -65,7 +104,26 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
             >
                 {head}
             </View>
-            <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
+            {loading ? (
+                <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
+            ) : (
+                <View
+                    style={{
+                        flex: 1,
+                        overflow: "hidden",
+                        justifyContent: end ? "flex-end" : "flex-start",
+                    }}
+                >
+                    <View style={{ flexShrink: 0, minHeight: "100%" }}>
+                        <View
+                            testID="looked-into"
+                            onLayout={({ nativeEvent }) => setBody(nativeEvent.layout.height)}
+                        >
+                            {children}
+                        </View>
+                    </View>
+                </View>
+            )}
         </View>
     );
 }
@@ -103,26 +161,18 @@ function useMe(): Me {
     return useMemo(() => ({ userId, name }), [userId, name]);
 }
 
-/** Messages, oldest first. From the top where they start at a place, else down at their end. */
-function Messages({
-    messages,
-    newFrom,
-    fromTop,
-}: {
-    messages: Message[];
-    newFrom: string | null;
-    fromTop: boolean;
-}) {
+/** Messages, oldest first. */
+function Messages({ messages, newFrom }: { messages: Message[]; newFrom: string | null }) {
     const times = useTimes();
     const now = useToday();
     const me = useMe();
     return (
-        <View style={{ flex: 1, justifyContent: fromTop ? "flex-start" : "flex-end" }}>
+        <View>
             {messages.map((message, index) => {
                 const before = messages[index - 1];
                 const at = sentAt(message);
                 return (
-                    <View key={message.id} style={{ flexShrink: 0 }}>
+                    <View key={message.id}>
                         <MessageRow
                             bare
                             item={message}
@@ -167,8 +217,19 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
         [messages, place]
     );
     const failed = broken || status === "failed";
+    const said =
+        status === "gone"
+            ? t.chat.gone.title
+            : failed
+              ? t.chat.failed.title
+              : status === "ready" && target !== "looking"
+                ? format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })
+                : null;
     return (
         <Frame
+            // From the place it starts at, else its end.
+            end={place < 0}
+            loading={!shown.length && !said}
             head={
                 <Head
                     mark={
@@ -195,13 +256,9 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={unread} fromTop={place >= 0} />
-            ) : status === "gone" ? (
-                <Said text={t.chat.gone.title} />
-            ) : failed ? (
-                <Said text={t.chat.failed.title} />
-            ) : status === "ready" && target !== "looking" ? (
-                <Said text={format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })} />
+                <Messages messages={shown} newFrom={unread} />
+            ) : said ? (
+                <Said text={said} />
             ) : (
                 <ChatSkeleton />
             )}
@@ -220,8 +277,11 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
         const latest = replies.slice(0, SHOWN).reverse();
         return root ? [root, ...latest] : latest;
     }, [root, replies]);
+    const failed = missing || status === "failed" || broken;
     return (
         <Frame
+            end
+            loading={!shown.length && !failed && status !== "ready"}
             head={
                 <Head
                     mark={
@@ -237,9 +297,8 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
             }
         >
             {shown.length ? (
-                // A short thread stands at the top, a long one shows its end.
-                <Messages messages={shown} newFrom={null} fromTop={shown.length <= 3} />
-            ) : missing || status === "failed" || broken ? (
+                <Messages messages={shown} newFrom={null} />
+            ) : failed ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (
                 <ChatSkeleton />
@@ -261,7 +320,10 @@ function TaskPeek({ id }: { id: string }) {
     );
     if (!page.value || !task) {
         return (
-            <Frame head={<Head mark={null} title={t.detail.task} />}>
+            <Frame
+                loading={page.status === "loading"}
+                head={<Head mark={null} title={t.detail.task} />}
+            >
                 {page.status === "loading" ? (
                     <TaskSkeleton screen />
                 ) : (
@@ -283,57 +345,55 @@ function TaskPeek({ id }: { id: string }) {
                 />
             }
         >
-            <ScrollView scrollEnabled={false} contentContainerStyle={{ padding: spacing.md }}>
-                <View style={{ gap: spacing.sm }}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
-                        <ThemedText variant="secondary">
-                            {statusName(task, page.value.statuses)}
-                        </ThemedText>
-                        {task.priority ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <PriorityBars priority={task.priority} scale={scale} />
-                                <ThemedText variant="secondary">
-                                    {priorityName(task.priority, t)}
-                                </ThemedText>
-                            </View>
-                        ) : null}
-                        {task.assignee ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <Avatar
-                                    name={task.assignee.name}
-                                    size={22 * scale}
-                                    userId={task.assignee.userId}
-                                />
-                                <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
-                            </View>
-                        ) : null}
-                    </View>
-                    {body ? <EmojiText numberOfLines={8} text={body} /> : null}
-                    {talk.map((comment) => (
-                        <View
-                            key={comment.id}
-                            style={{
-                                borderTopWidth: 1,
-                                borderTopColor: colors.separator,
-                                paddingTop: spacing.sm,
-                                gap: 2,
-                            }}
-                        >
-                            <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
-                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+            <View style={{ gap: spacing.sm, padding: spacing.md }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+                    <ThemedText variant="secondary">
+                        {statusName(task, page.value.statuses)}
+                    </ThemedText>
+                    {task.priority ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <PriorityBars priority={task.priority} scale={scale} />
+                            <ThemedText variant="secondary">
+                                {priorityName(task.priority, t)}
                             </ThemedText>
-                            <EmojiText
-                                variant="secondary"
-                                numberOfLines={3}
-                                text={plainText(
-                                    readBody(comment.body, t.chats.row.refs),
-                                    t.chats.row.media
-                                )}
-                            />
                         </View>
-                    ))}
+                    ) : null}
+                    {task.assignee ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Avatar
+                                name={task.assignee.name}
+                                size={22 * scale}
+                                userId={task.assignee.userId}
+                            />
+                            <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
+                        </View>
+                    ) : null}
                 </View>
-            </ScrollView>
+                {body ? <EmojiText numberOfLines={8} text={body} /> : null}
+                {talk.map((comment) => (
+                    <View
+                        key={comment.id}
+                        style={{
+                            borderTopWidth: 1,
+                            borderTopColor: colors.separator,
+                            paddingTop: spacing.sm,
+                            gap: 2,
+                        }}
+                    >
+                        <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
+                            {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                        </ThemedText>
+                        <EmojiText
+                            variant="secondary"
+                            numberOfLines={3}
+                            text={plainText(
+                                readBody(comment.body, t.chats.row.refs),
+                                t.chats.row.media
+                            )}
+                        />
+                    </View>
+                ))}
+            </View>
         </Frame>
     );
 }

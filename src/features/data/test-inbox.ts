@@ -16,6 +16,8 @@ import {
     Surface,
 } from "@shared/inbox-server";
 
+import { testId } from "./test-names";
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -68,7 +70,7 @@ const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed
     type: FeedType.mention,
     surface: null,
     chatId: "test-chat-2",
-    actor: { userId: name, name },
+    actor: { userId: testId(name), name },
     message: {
         id: `test-inbox-message-${id}`,
         rootId: null,

@@ -17,7 +17,11 @@ import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
+import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
+import type { Team } from "@shared/teams";
+
+import { NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
@@ -67,20 +71,161 @@ export async function fillWithTestProject(
     );
 }
 
+/** What the pages of chats show: a group, one with 200 people, several people, an archived one. */
+export async function fillWithTestChatPages(
+    store: Pick<ChatStore, "setMark" | "applyDelta">,
+    userId: string
+): Promise<void> {
+    const ja = testLanguage() === "ja";
+    const now = Date.now();
+    const me = { userId, name: "Mika Lund" };
+    const person = (name: string) => ({ userId: testId(name), name });
+    const people = [
+        "Clara Lind",
+        "Ben Okafor",
+        "Daniel Reyes",
+        "佐藤 美咲",
+        "نادية حداد",
+        "Aleksandra Wiśniewska-Kowalczyk",
+        "Aiko Mori",
+    ].map(person);
+    const page = (id: string, kind: number, title: string, members: object[], more = {}) =>
+        store.setMark(
+            `chat-profile:${id}`,
+            JSON.stringify({
+                kind,
+                title,
+                picture: "",
+                projectId: null,
+                ownerId: "Clara Lind",
+                isPrivate: false,
+                description: "",
+                hostTeam: "",
+                external: false,
+                archived: false,
+                created: now - 90 * DAY,
+                partner: null,
+                members: (members as { name: string }[]).map((one) => ({
+                    picture: testPicture(one.name) ?? "",
+                    readOnly: false,
+                    ...one,
+                })),
+                ...more,
+            })
+        );
+    await page(
+        "test-chat-4",
+        ChatKind.group,
+        ja ? "デザインレビュー" : "Design review",
+        [people[0]!, me, ...people.slice(1)],
+        {
+            picture: "channel_profiles/test-group.png",
+            isPrivate: true,
+            description: ja
+                ? "毎週木曜日に、画面と印刷物を一緒に見ます。前日までに貼ってください。"
+                : "Screens and print, looked at together every Thursday. Post yours the day before.",
+        }
+    );
+    const crowd = Array.from({ length: 193 }, (_, index) => ({
+        userId: `guest-${index}`,
+        name: ja ? `ボランティア${index + 1}` : `Volunteer ${index + 1}`,
+    }));
+    await page(
+        "test-chat-6",
+        ChatKind.group,
+        ja
+            ? "2027年 美術館訪問の計画（協力館とボランティア）"
+            : "Museum visits 2027: partners and volunteers",
+        [...people, ...crowd],
+        { hostTeam: "Lindholm" }
+    );
+    await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
+    await page(
+        "test-chat-old",
+        ChatKind.group,
+        ja ? "公開準備 2025" : "Launch 2025",
+        [people[0]!, me, people[2]!],
+        { archived: true }
+    );
+    const sent = new Date(now - 80 * DAY).toISOString();
+    await store.applyDelta("test-chat-old", "main", {
+        server_time: new Date(now).toISOString(),
+        retention: { cutoff: null, days: 90, truncated: true },
+        data: {
+            messages: [
+                {
+                    id: "test-chat-old-0",
+                    channelId: "test-chat-old",
+                    seq: 1,
+                    isThreadReply: false,
+                    sender: { userId: "Clara Lind", userName: "Clara Lind" },
+                    body: [
+                        line(words(ja ? "皆さん、お疲れさまでした。" : "Thank you, everyone.")),
+                    ],
+                    tsSent: sent,
+                    tsUpdated: sent,
+                    deletedAt: null,
+                },
+            ],
+        },
+    });
+}
+
 /** The team's list of pictures, as it is kept on the device. */
 export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
     const language = testLanguage();
     const names = [
-        ...CHATS[language].flatMap(({ name, by }) => [name, by]),
+        ...CHATS[language].flatMap(({ kind, name, by }) =>
+            kind === ChatKind.direct ? [name, by] : [by]
+        ),
         ...TALK[language].map(({ by }) => by),
-    ];
-    const people = [...new Set(names)].flatMap((name) => {
-        const path = testPicture(name);
-        return path ? [[name, path]] : [];
+        "Clara Lind",
+    ].filter((name) => name !== "me");
+    const ja = language === "ja";
+    const person = (userId: string, name: string, picture: string): TeamPerson => ({
+        userId,
+        name,
+        picture,
+        title: "",
+        team: "",
+        about: "",
+        status: "",
+        statusUntil: null,
+        email: "",
+        place: "",
+        timeZone: "",
+        joined: null,
     });
-    // Who does the test tasks.
-    people.push(["daniel", "user_profiles/test-person-a.png"]);
-    await store.setMark("pictures:people", JSON.stringify(people));
+    const people = [...new Set(names)]
+        .sort((one, two) => one.localeCompare(two))
+        .map((name) => person(testId(name), name, testPicture(name) ?? ""));
+    // The one whose page the pictures show.
+    Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
+        title: ja ? "デザイナー" : "Designer",
+        about: ja
+            ? "受付とキオスクの画面を担当しています。急ぎの相談はチャットでどうぞ。"
+            : "Screens and signs for the front desk. For anything urgent, write in the chat.",
+        status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
+        email: "ben@example.com",
+        place: "Africa/Nairobi",
+        joined: Date.UTC(2025, 2, 4),
+    } satisfies Partial<TeamPerson>);
+    await store.setMark("team:people", JSON.stringify(people));
+    await store.setMark(
+        "team-profile:test-team-1",
+        JSON.stringify({
+            id: "test-team-1",
+            name: "Kiosk Works",
+            guest: false,
+            picture: "channel_profiles/test-group.png",
+            ownerId: "Clara Lind",
+            created: Date.UTC(2024, 8, 2),
+        } satisfies Team)
+    );
+    await store.setMark(
+        "mention-group:7",
+        JSON.stringify(people.slice(0, 5).map((p) => p.userId))
+    );
 }
 const DAY = 24 * 60 * MINUTE;
 
@@ -454,7 +599,7 @@ export function testStarter(): Starter {
     return {
         people: async () => [
             ...PEOPLE[language].map(([name, detail]) => ({
-                userId: name,
+                userId: testId(name),
                 name,
                 detail,
                 external: false,
@@ -492,7 +637,7 @@ const toMessage =
         const person = (name: string) =>
             name === "me"
                 ? { userId, userName: "Mika Lund" }
-                : { userId: name, userName: name, avatarImgPath: testPicture(name) };
+                : { userId: testId(name), userName: name, avatarImgPath: testPicture(name) };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -638,7 +783,7 @@ export async function fillWithTestChats(
             sender:
                 chat.by === "me"
                     ? { userId, userName: "Mika Lund" }
-                    : { userId: chat.by, userName: chat.by },
+                    : { userId: testId(chat.by), userName: chat.by },
             body: [
                 ...Array.from({ length: chat.photos ?? 0 }, () => ({ type: "image", props: {} })),
                 {
@@ -699,7 +844,12 @@ export async function fillWithTestChats(
     ];
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
-        data: { messages: talk.map(toMessage(channelId, now, userId)) },
+        data: {
+            messages: [
+                ...talk,
+                ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
+            ].map(toMessage(channelId, now, userId)),
+        },
     });
     await store.applyDelta(channelId, "threads", {
         server_time: new Date(now).toISOString(),

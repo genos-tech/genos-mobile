@@ -378,6 +378,20 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Who somebody is, and who a group such as "@design" stands for.
+person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
+check person-light light person "${person[@]}"
+check person-dark dark person "${person[@]}"
+check person-japanese light person -genosTestSession 1 \
+    -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
+largest person-large-text light person "${person[@]}"
+check mention-group-light light mention-group -genosTestSession 1 \
+    -genosTestPath "/group/7?name=design"
+team_page=(-genosTestSession 1 -genosTestPath /team)
+check team-light light team "${team_page[@]}"
+check team-dark dark team "${team_page[@]}"
+check team-japanese light team "${team_page[@]}" "${japanese[@]}"
+largest team-large-text light team "${team_page[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
 check search-light light search "${search[@]}"
@@ -595,6 +609,17 @@ check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
 check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 largest project-profile-large-text light project-profile "${profile[@]}"
+# The page of a group, and what differs in the others.
+page=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/profile)
+check chat-profile-light light chat-profile "${page[@]}"
+check chat-profile-dark dark chat-profile "${page[@]}"
+check chat-profile-japanese light chat-profile "${page[@]}" "${japanese[@]}"
+largest chat-profile-large-text light chat-profile "${page[@]}"
+check chat-profile-project-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-2/profile
+check chat-profile-archived-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-old/profile
+check chat-archived-light light chat -genosTestSession 1 -genosTestPath /chat/test-chat-old
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"
@@ -766,6 +791,21 @@ web_cache() {
 if [ "$share" = "$shares" ] && ! web_cache; then
     failed=$((failed + 1))
     explain web-cache
+fi
+
+# With real touches: the presses above call a part of the app and do not go through the screen.
+touches() {
+    remove touch
+    xcrun simctl ui "$device" appearance light || true
+    if ! xcrun simctl install "$device" "$app" ||
+        ! "$(dirname "$0")/test-touch.sh" "$device" "$bundle" "$out"; then
+        echo "FAIL touch: a tap did not do what it should." >&2
+        return 1
+    fi
+    echo "PASS touch: names open under a finger."
+}
+if [ "$share" = 1 ] && ! touches; then
+    failed=$((failed + 1))
 fi
 
 if [ "$failed" -gt 0 ]; then

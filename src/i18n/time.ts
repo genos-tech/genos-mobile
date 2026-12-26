@@ -38,6 +38,8 @@ export function dateOf(at: number): string {
 export interface Times {
     /** 9:38 */
     clock(at: number): string;
+    /** The same where somebody else is. Null for a time zone this phone does not know. */
+    clockIn(at: number, zone: string): string | null;
     /** 9:38 today, then "Yesterday", the day of the week, and the date. */
     short(at: number, now: number): string;
     /** The time, with the day when that is not today. */
@@ -64,6 +66,18 @@ export function createTimes(
     const clock = (at: number) => written(at, { hour: "numeric", minute: "2-digit", hour12 });
     return {
         clock,
+        clockIn(at, zone) {
+            try {
+                return new Intl.DateTimeFormat(locale, {
+                    hour: "numeric",
+                    minute: "2-digit",
+                    hour12,
+                    timeZone: zone,
+                }).format(at);
+            } catch {
+                return null;
+            }
+        },
         moment(at, now) {
             const day = daysBetween(at, now) > 0 ? `${this.short(at, now)} ` : "";
             return day + clock(at);
