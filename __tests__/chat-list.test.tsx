@@ -411,10 +411,17 @@ describe("search", () => {
 
     test("nothing found says what was looked for, also in Japanese letters", async () => {
         await open();
-        await fireEvent.changeText(field(), "印刷会社");
-        expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
-        await type("印刷会社");
-        expect(screen.getByText("Nothing found for “印刷会社”")).toBeOnTheScreen();
+        // The mark is there only until the device is read, a moment after typing: on a clock of
+        // its own, so that a busy machine cannot miss it.
+        jest.useFakeTimers();
+        try {
+            await fireEvent.changeText(field(), "印刷会社");
+            expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
+            await act(async () => void (await jest.advanceTimersByTimeAsync(550)));
+            expect(screen.getByText("Nothing found for “印刷会社”")).toBeOnTheScreen();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test("no answer from the server: it says where it looked, and can try again", async () => {
