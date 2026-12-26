@@ -1,7 +1,7 @@
 /** Where a folder goes: the folders it can stand in, with the one it is in now ticked. */
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 
 import { MessageView } from "@/components/message-view";
@@ -27,6 +27,13 @@ export function MoveFolderScreen({ onReady }: { onReady?: () => void }) {
     const { does } = useFolderActions();
     const [moving, setMoving] = useState<number | null | undefined>(undefined);
     const scale = useIconScale();
+    const open = useRef(true);
+    useEffect(() => {
+        open.current = true;
+        return () => {
+            open.current = false;
+        };
+    }, []);
     const folder = value?.folders.find((one) => String(one.id) === id);
     const places = value && folder ? destinationsOf(value, folder) : [];
     useEffect(() => {
@@ -41,7 +48,8 @@ export function MoveFolderScreen({ onReady }: { onReady?: () => void }) {
         try {
             await does.move(folder, place.id);
             haptics.success();
-            router.back();
+            // Not the screen under it, when the sheet was closed while the move was on its way.
+            if (open.current) router.back();
         } catch (error) {
             haptics.error();
             setMoving(undefined);

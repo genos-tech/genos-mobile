@@ -148,3 +148,9 @@ test("with no server it says offline; a folder with others' things says so", asy
     expect(problemOf(new ApiError("server", 500))).toBe("failed");
     expect(problemOf(new Error("x"))).toBe("failed");
 });
+
+test("what goes with a folder counts the notes that belong to its notes, too", () => {
+    const own = { ...note("e", null), parent: "a" };
+    const all = { ...lists, notes: [...lists.notes, own] };
+    expect(contentsOf(all, all.folders[0]!)).toEqual({ folders: 2, notes: 4 });
+});

@@ -4,7 +4,7 @@
  */
 import { type Api, ApiError } from "./api";
 import type { NoteKind } from "./links";
-import type { Folder, NoteLists } from "./notes";
+import { type Folder, type NoteLists, shelfOf } from "./notes";
 
 export type FolderSection = Folder["section"];
 /** What can be starred here. */
@@ -55,15 +55,15 @@ function withInside(folders: Folder[], id: number): Set<number> {
     return found;
 }
 
-/** What goes with the folder when it is deleted: what stands in it and in its own folders. */
-export function contentsOf({ notes, folders }: NoteLists, folder: Folder) {
-    const inside = withInside(folders, folder.id);
+/**
+ * What goes with the folder when it is deleted: what stands in it and in its own folders, with the
+ * notes that belong to those notes.
+ */
+export function contentsOf(lists: NoteLists, folder: Folder) {
+    const shelf = shelfOf(lists, folder.section, folder.id);
     return {
-        folders: inside.size - 1,
-        notes: notes.filter(
-            (note) =>
-                note.section === folder.section && note.folder !== null && inside.has(note.folder)
-        ).length,
+        folders: withInside(lists.folders, folder.id).size - 1,
+        notes: shelf.folders.reduce((sum, one) => sum + one.count, shelf.notes.length),
     };
 }
 

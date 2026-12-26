@@ -40,7 +40,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
         if (ready) onReady?.();
     }, [ready, onReady]);
 
-    const rows = useMemo((): ListRow[] => {
+    const listed = useMemo((): ListRow[] => {
         if (!value) return [];
         const where = (note: NoteRow) => note.place || t.notes.sections[note.section];
         const counted = SECTIONS.map((section) => ({
@@ -68,7 +68,6 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 count: contentsOf(value, one).notes,
                 section: one.section,
                 folder: one.id,
-                actions: actionsFor(one, value),
             })),
             ...noteRows(notes, where).map((row) => ({ ...row, key: `favorite:${row.key}` })),
         ].map((row, index, all) => ({ ...row, ...placeOf(index, all.length) }));
@@ -87,9 +86,13 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             ...(recent.length ? [{ key: "recent", heading: t.notes.recent }] : []),
             ...noteRows(recent, where),
         ];
-        // `actionsFor` is new with every render, and does the same for the same lists and stars.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [value, t, starred, can]);
+    }, [value, t, starred]);
+    // Made at every draw, so that a menu says what is starred now.
+    const rows = listed.map((row): ListRow => {
+        if (!("folder" in row) || !value) return row;
+        const one = value.folders.find((known) => known.id === row.folder);
+        return one ? { ...row, actions: actionsFor(one, value) } : row;
+    });
 
     return (
         <>

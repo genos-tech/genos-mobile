@@ -25,10 +25,8 @@ export function useFolderActions() {
     const favorites = useNoteFavorites();
     const busy = useRef(false);
 
-    /** One at a time. A failure says why, and the same can be tried again. */
+    /** A failure says why, and the same can be tried again. */
     async function run(work: () => Promise<unknown>) {
-        if (busy.current) return;
-        busy.current = true;
         try {
             await work();
         } catch (error) {
@@ -37,8 +35,6 @@ export function useFolderActions() {
                 { text: words.cancel, style: "cancel" },
                 { text: t.error.retry, onPress: () => void run(work) },
             ]);
-        } finally {
-            busy.current = false;
         }
     }
 
@@ -46,11 +42,15 @@ export function useFolderActions() {
         if (!does) return;
         haptics.selection();
         void run(async () => {
+            // A second tap must not make a second note.
+            if (busy.current) return;
+            busy.current = true;
             setMaking(true);
             try {
                 const id = await does.newNote(t.notes.untitled, folder);
                 openScreen({ screen: "note", id, kind: "personal" });
             } finally {
+                busy.current = false;
                 setMaking(false);
             }
         });
@@ -157,5 +157,5 @@ export function useFolderActions() {
         ];
     }
 
-    return { can: !!does, making, newNote, newFolder, actionsFor, run, does };
+    return { can: !!does, making, newNote, newFolder, actionsFor, does };
 }

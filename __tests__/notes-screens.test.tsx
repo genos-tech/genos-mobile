@@ -335,3 +335,22 @@ test("the move sheet ticks where the folder is, and moves it to what is tapped",
     expect(does.move).toHaveBeenCalledWith(folders[1], null);
     expect(mockBack).toHaveBeenCalled();
 });
+
+test("a star taken by the server stays, also when the list cannot be read after it", async () => {
+    mockParams = { section: "mine" };
+    await show(<SectionScreen />, lists);
+    await does_(/^Visits, /, "Add to Favorites");
+    expect(spoken(/^Visits, /)[0]).toBe("Remove from Favorites");
+    expect(does.star).toHaveBeenCalledTimes(1);
+});
+
+test("no star in a folder that another team shared", async () => {
+    mockParams = { section: "team", folder: "8" };
+    const shared = { id: 8, section: "team" as const, name: "Theirs", parent: null, role: 2 };
+    await show(<SectionScreen />, {
+        notes: [note("9", "Their note", { section: "team", folder: 8 })],
+        folders: [{ ...shared, external: true }],
+        recent: [],
+    });
+    expect(button(/^Their note/).props.accessibilityActions).toBeUndefined();
+});

@@ -25,7 +25,7 @@ import { keyOf, type NoteRow, type Section, type ShelfNote } from "@shared/notes
 import type { Starred } from "@shared/note-folders";
 
 import { NoteLine, PlaceLine } from "./note-lines";
-import { useNoteFavorites } from "./use-note-favorites";
+import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import type { ShownNotes } from "./use-notes";
 
 export type ListRow =
@@ -81,6 +81,7 @@ export function NoteList({
     const today = useToday();
     const [pulled, setPulled] = useState(false);
     const favorites = useNoteFavorites();
+    useFreshFavorites();
     const star = useRef(favorites.set);
     useEffect(() => {
         star.current = favorites.set;
@@ -114,7 +115,9 @@ export function NoteList({
                         }}
                         path={toRoute({ screen: "note", id: item.note.id, kind: item.note.kind })}
                         actions={
-                            favorites.can ? [favorites.action(starredNote(item.note))] : undefined
+                            favorites.offers(starredNote(item.note))
+                                ? [favorites.action(starredNote(item.note))]
+                                : undefined
                         }
                     >
                         <NoteLine
@@ -126,7 +129,7 @@ export function NoteList({
                             today={today}
                             times={times}
                             starred={favorites.has(starredNote(item.note))}
-                            onStar={favorites.can ? onStar : undefined}
+                            onStar={favorites.offers(starredNote(item.note)) ? onStar : undefined}
                             onOpen={openNote}
                         />
                     </Peekable>

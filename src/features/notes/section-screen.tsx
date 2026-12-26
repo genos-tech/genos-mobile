@@ -58,7 +58,7 @@ function Shelf({
         if (ready) onReady?.();
     }, [ready, onReady]);
 
-    const rows = useMemo((): ListRow[] => {
+    const listed = useMemo((): ListRow[] => {
         if (!value || gone) return [];
         const shelf = shelfOf(value, section, folder);
         const named = section !== "mine" && section !== "team";
@@ -70,7 +70,6 @@ function Shelf({
                 count: one.count,
                 section,
                 folder: one.id,
-                actions: actionsFor(one, value),
                 ...placeOf(index, shelf.folders.length),
             })),
             ...(shelf.folders.length && shelf.notes.length
@@ -79,9 +78,13 @@ function Shelf({
             // In a folder, every note would say the name of that folder.
             ...noteRows(shelf.notes, (note) => (named ? note.place : "")),
         ];
-        // `actionsFor` is new with every render, and does the same for the same lists.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [value, gone, section, folder, t, can]);
+    }, [value, gone, section, folder, t]);
+    // Made at every draw, so that a menu says what is starred now.
+    const rows = listed.map((row): ListRow => {
+        if (!("folder" in row) || !value) return row;
+        const one = value.folders.find((known) => known.id === row.folder);
+        return one ? { ...row, actions: actionsFor(one, value) } : row;
+    });
 
     return (
         <>

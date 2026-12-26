@@ -13,7 +13,7 @@ import { isNoteKind, type NoteKind } from "@shared/links";
 import { notePage, type Reader } from "@shared/web-address";
 
 import { NoteCopyView } from "./note-copy";
-import { useNoteFavorites } from "./use-note-favorites";
+import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import { useNoteCopy } from "./use-note-copy";
 
 export function NoteScreen() {
@@ -34,11 +34,12 @@ function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const { copy, offline, gone } = useNoteCopy(kind, id);
     const t = useMessages().notes.folder;
     const favorites = useNoteFavorites();
+    useFreshFavorites();
     const one = { kind: "note", id, noteKind: kind } as const;
     const on = favorites.has(one);
     return (
         <>
-            {favorites.can && !gone ? (
+            {favorites.offers(one) && !gone ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         icon={on ? "star.fill" : "star"}
