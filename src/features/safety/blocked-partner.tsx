@@ -1,9 +1,8 @@
-/** A direct chat with a person this person blocked, and the way to that person's page. */
-import { type ReactNode, useState } from "react";
+/** A direct chat with a person this person blocked. */
+import { useState } from "react";
 import { View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -12,7 +11,6 @@ import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
-import { openPerson } from "@/features/people/open-person";
 import { showToast } from "./toast";
 import { useSafety, useSafetyState } from "./use-safety";
 
@@ -31,27 +29,6 @@ export function usePartner(
     const { userId, userName } = (chat.dmPartner ?? {}) as { userId?: string; userName?: string };
     if (!userId || userId === safety?.userId) return null;
     return { id: userId, name: userName ?? "", blocked: state.ids.has(userId) };
-}
-
-/** The name in the bar leads to the person's page. Elsewhere it is only the name. */
-export function OpensPerson({
-    person,
-    children,
-}: {
-    person: Partner | null;
-    children: ReactNode;
-}) {
-    const t = useMessages().safety.person;
-    if (!person) return children;
-    return (
-        <Press
-            accessibilityRole="button"
-            accessibilityLabel={format(t.open, { name: person.name })}
-            onPress={() => openPerson(person.id, person.name)}
-        >
-            {children}
-        </Press>
-    );
 }
 
 /** In place of the message field. */

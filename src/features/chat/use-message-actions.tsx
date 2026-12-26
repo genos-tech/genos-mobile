@@ -7,7 +7,6 @@ import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
 import { useFlags, useTell } from "@/features/flags/use-flags";
-import { openPerson } from "@/features/people/open-person";
 import { openReport, writerOf } from "@/features/safety/actions";
 import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
@@ -144,14 +143,8 @@ export function useMessageActions(
             reactMore: (message) => void reactMore(message),
             who,
             notSent,
-            ...(safetyOn && {
-                person: (message: Message) => {
-                    const writer = writerOf(message.sender);
-                    if (writer && writer.id !== me.userId) openPerson(writer.id, writer.name);
-                },
-            }),
         }),
-        [onReply, react, reactMore, who, notSent, safetyOn, me.userId]
+        [onReply, react, reactMore, who, notSent]
     );
 
     const edit = (message: Message) => {

@@ -72,9 +72,6 @@ export const safetyEn = {
         retry: "Try again",
         deleted: "Deleted account",
     },
-    person: {
-        open: "{name}'s profile",
-    },
     fold: {
         one: "1 message from {name}",
         many: "{count} messages from {name}",

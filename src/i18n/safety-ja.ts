@@ -75,9 +75,6 @@ export const safetyJa: Strings<typeof safetyEn> = {
         retry: "もう一度試す",
         deleted: "削除されたアカウント",
     },
-    person: {
-        open: "{name}さんのプロフィール",
-    },
     fold: {
         one: "{name} さんのメッセージ 1 件",
         many: "{name} さんのメッセージ {count} 件",

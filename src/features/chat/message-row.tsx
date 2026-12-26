@@ -67,8 +67,6 @@ export interface RowActions {
     reactMore: (message: Message) => void;
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
-    /** The page of who wrote it. Left out while report and block is off. */
-    person?: (message: Message) => void;
 }
 
 interface RowProps {
@@ -246,8 +244,6 @@ function Content(props: RowProps) {
     const message = unsent ? null : (item as Message);
     const blocked = useBlockedIds();
     const groups = message && !bare ? groupReactions(message, me.userId, blocked) : [];
-    /** Their picture leads to their page. */
-    const person = message && !mine && userId && !bare ? on?.person : undefined;
     // The answers to a task are its comments, which belong to the task.
     const reply = message && !task ? on?.reply : undefined;
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
@@ -302,14 +298,6 @@ function Content(props: RowProps) {
                   { name: t.reactions.add, open: () => on.reactMore(message) },
               ]
             : []),
-        ...(message && person
-            ? [
-                  {
-                      name: format(t.safety.person.open, { name: sender }),
-                      open: () => person(message),
-                  },
-              ]
-            : []),
         ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
     ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
@@ -360,20 +348,7 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            {message && person ? (
-                // VoiceOver has it as an action of the message, which is one stop.
-                <Pressable
-                    testID="open-person"
-                    accessible={false}
-                    hitSlop={spacing.xs}
-                    onPress={() => person(message)}
-                    style={{ alignSelf: "flex-start" }}
-                >
-                    <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
-                </Pressable>
-            ) : (
-                <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
-            )}
+            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{

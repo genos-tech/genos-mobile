@@ -18,7 +18,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { OpensProject } from "@/features/projects/project-title";
-import { BlockedBar, OpensPerson, usePartner } from "@/features/safety/blocked-partner";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
 import { useFolds } from "@/features/safety/use-folds";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
@@ -240,26 +240,24 @@ export function ChatScreen({
                 // Always named: options are laid over the earlier ones, so a key left out stays.
                 headerTitle: chat
                     ? () => (
-                          <OpensPerson person={partner}>
-                              <OpensProject id={projectOf(chat)} name={name}>
-                                  <BarTitle
-                                      name={name}
-                                      detail={
-                                          members > 1
-                                              ? format(t.chat.members, { count: members })
-                                              : undefined
-                                      }
-                                      picture={
-                                          <Avatar
-                                              name={name}
-                                              kind={kindOf(chat)}
-                                              size={BAR_PICTURE}
-                                              {...chatPicture(chat)}
-                                          />
-                                      }
-                                  />
-                              </OpensProject>
-                          </OpensPerson>
+                          <OpensProject id={projectOf(chat)} name={name}>
+                              <BarTitle
+                                  name={name}
+                                  detail={
+                                      members > 1
+                                          ? format(t.chat.members, { count: members })
+                                          : undefined
+                                  }
+                                  picture={
+                                      <Avatar
+                                          name={name}
+                                          kind={kindOf(chat)}
+                                          size={BAR_PICTURE}
+                                          {...chatPicture(chat)}
+                                      />
+                                  }
+                              />
+                          </OpensProject>
                       )
                     : undefined,
             }}
