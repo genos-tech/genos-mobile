@@ -39,8 +39,14 @@ export interface Bar {
 /** Everything a web part may ask of the app. Anything else is ignored. */
 export type FromWeb =
     | { type: "ready" }
-    /** What the person opened the page for is on the screen. Only timed. */
+    /** What the person opened the page for is on the screen. */
     | { type: "drawn" }
+    /** A note page asks for the phone's copy of the note (`kept-web.ts`). */
+    | { type: "copy-wanted" }
+    /** That copy is drawn over the page that loads. */
+    | { type: "copy-shown" }
+    /** What the page was opened for could not be fetched. */
+    | { type: "load-failed" }
     | { type: "need-token" }
     | { type: "open-link"; url: string }
     | { type: "close" }
@@ -147,6 +153,9 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     if (
         type === "ready" ||
         type === "drawn" ||
+        type === "copy-wanted" ||
+        type === "copy-shown" ||
+        type === "load-failed" ||
         type === "need-token" ||
         type === "close" ||
         type === "account-changed" ||

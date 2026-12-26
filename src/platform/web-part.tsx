@@ -135,6 +135,11 @@ export function WebPart({
                 return onCopyLink?.(message.url);
             case "close":
                 return onClose?.();
+            // Said by a view that the app keeps: its keeper answers.
+            case "copy-wanted":
+            case "copy-shown":
+            case "load-failed":
+                return;
             case "account-changed":
                 onClose?.();
                 return checkAccount();
