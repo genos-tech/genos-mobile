@@ -19,6 +19,7 @@ import {
     type EditorColor,
     editorColors,
     highlightColors,
+    iconScaleOf,
     palette,
     radius,
     spacing,
@@ -124,6 +125,8 @@ const GROUNDS = { light: solid(highlightColors.light), dark: solid(highlightColo
  */
 export function fieldStyles(values: (typeof palette)["light"], scale: number): HtmlStyle {
     const named = { color: values.accentText, backgroundColor: values.accentSubtle };
+    // A "#" name is a link in a sent message, which has no ground behind it.
+    const linked = { color: values.accentText, backgroundColor: "transparent" };
     const code = { color: values.text, backgroundColor: values.fieldFill };
     const heading = { fontSize: type.headline.style.fontSize, bold: true };
     // Where the library draws each mark: a bullet from `marginLeft - bulletSize` to `marginLeft`,
@@ -134,14 +137,15 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
         marginLeft,
         gapWidth: words - marginLeft,
     });
-    // One size up from the dot, so that it does not touch the edge either.
-    const bullet = 6 * scale;
+    // As large as the "•" of a sent message, measured: 3.3 points at the usual size and 9 at the
+    // largest. The dot of that letter grows less than its text does.
+    const bullet = 1 + 2.25 * scale;
     // Half the widest number that one column has to hold, "10.".
     const number = 13 * scale;
     return {
         mention: {
             "@": { ...named, textDecorationLine: "none" },
-            "#": { ...named, textDecorationLine: "none" },
+            "#": { ...linked, textDecorationLine: "none" },
             ":": {
                 color: values.text,
                 backgroundColor: "transparent",
@@ -166,13 +170,14 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
         ul: {
             bulletColor: values.text,
             bulletSize: bullet,
-            ...list(bullet + scale, 8 * scale + spacing.sm),
+            // Clear of the edge, where a sent message has its dot.
+            ...list(bullet + 2 * scale, 8 * scale + spacing.sm),
         },
         ol: { markerColor: values.text, ...list(number, 2 * number + spacing.sm) },
-        // The box starts at the edge and is as large as in a message, which does not grow it.
+        // The box starts at the edge and is as large as in a message, at every text size.
         ulCheckbox: {
             boxColor: values.accentText,
-            boxSize: 20,
+            boxSize: 20 * iconScaleOf(scale),
             // eslint-disable-next-line no-restricted-syntax -- the library's own name
             marginLeft: 0,
             gapWidth: spacing.sm,
