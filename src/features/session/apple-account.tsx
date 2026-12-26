@@ -8,6 +8,7 @@ import { Notice } from "@/components/notice";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { openWebsite } from "@/platform/browser";
+import { markScreenOpened } from "@/platform/simulator-check";
 import { spacing } from "@/theme";
 import { format } from "@shared/format";
 
@@ -37,7 +38,7 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
     };
 
     return (
-        <FormScreen>
+        <FormScreen onLayout={() => markScreenOpened("apple-account")}>
             <ThemedText variant="largeTitle" accessibilityRole="header">
                 {t.title}
             </ThemedText>

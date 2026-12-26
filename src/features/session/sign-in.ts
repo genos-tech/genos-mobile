@@ -69,7 +69,8 @@ export async function signInWithBrowser(provider: Provider): Promise<Refused | n
 /** Asked when the sign-in screen opens: the button is there only if this phone and server can. */
 export async function findApple(): Promise<void> {
     if (!appSession || !(await canSignInWithApple())) return;
-    flow.set({ apple: (await appSession.appleNonce()) !== null });
+    // Only ever turned on: a try that did not get through must not take the button away.
+    if (await appSession.appleNonce()) flow.set({ apple: true });
 }
 
 /** Null also when the person closed Apple's sheet, or goes on to the terms. */
