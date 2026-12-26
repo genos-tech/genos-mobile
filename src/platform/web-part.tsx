@@ -7,11 +7,20 @@
  * before this code has decided, does not say whether a link was tapped, names a bundled page's
  * origin differently and keeps DOM storage.
  */
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import {
+    type ReactNode,
+    type Ref,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
+import { Linking, StyleSheet, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { useDataState } from "@/features/data/data";
 import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
@@ -29,11 +38,16 @@ import {
     WORKSPACE_PATH,
 } from "@shared/web-part";
 import type { ToKeptWeb } from "@shared/kept-web";
+import type { Choices } from "@shared/view-choices";
+import { textSizeFor } from "@shared/web-address";
 import { BOOT_PATH, type ToBootWeb } from "@shared/web-code";
 
 import { log } from "./log";
 import { servers } from "./servers";
 import { useScreenTimes } from "./screen-times";
+
+const never = () => () => {};
+const NOTHING_CHOSEN: Choices = {};
 
 /** The page itself waits 20 seconds for a token before it says that it could not open. */
 const LONGEST_WAIT_MS = 30_000;
@@ -55,6 +69,8 @@ type Props = {
     accept?: (message: FromWeb, data: string) => boolean;
     /** The page did not load, or its process ended: the owner builds the view anew. */
     onLost?: (how: "failed" | "ended") => void;
+    /** The page a kept view shows now, which is not the address it was opened with. */
+    shownPath?: string;
 };
 
 export type WebPartHandle = { tell: (message: ToWeb | ToKeptWeb | ToBootWeb) => void };
@@ -70,8 +86,16 @@ export function WebPart({
     onLost,
     onBar,
     onCopyLink,
+    shownPath,
 }: Props) {
     const view = useRef<WebView<object>>(null);
+    const { fontScale } = useWindowDimensions();
+    const state = useDataState();
+    const choices = state.status === "ready" ? state.data.viewChoices : undefined;
+    const chosen = useSyncExternalStore(
+        choices?.subscribe ?? never,
+        () => choices?.get() ?? NOTHING_CHOSEN
+    );
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
     const [life, setLife] = useState(0);
@@ -113,6 +137,30 @@ export function WebPart({
 
     useImperativeHandle(ref, () => ({ tell }));
 
+    // What a page is told before it draws, and again when it changes. It draws its text as large
+    // as the iPhone's text size asks (iOS only: WebKit's own setting, which grows text and nothing
+    // else), and finds what was chosen on it before.
+    const textSize = textSizeFor(
+        shownPath ?? (source.kind === "page" ? source.path : ""),
+        fontScale
+    );
+    const setUp =
+        `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";` +
+        `window.genosViewChoices=${JSON.stringify(chosen)};true;`;
+    // The script a view starts with stays as it is while the view lives: to change it, the library
+    // takes the page's message channel down and puts it up again, and what the page says in that
+    // moment is lost. What changes later is run in the page.
+    const build = failed ? -1 : life;
+    const [start, setStart] = useState({ build, script: setUp });
+    if (start.build !== build) setStart({ build, script: setUp });
+    // The size or a choice changed, or the kept view went on to another kind of page.
+    const told = useRef(setUp);
+    useEffect(() => {
+        if (told.current === setUp) return;
+        told.current = setUp;
+        view.current?.injectJavaScript(setUp);
+    }, [setUp]);
+
     const receive = async (message: FromWeb) => {
         switch (message.type) {
             case "ready":
@@ -133,6 +181,8 @@ export function WebPart({
                 return onBar?.(message.bar, (id) => tell({ type: "bar-action", id }));
             case "copy-link":
                 return onCopyLink?.(message.url);
+            case "view-choice":
+                return choices?.keep(message.key, message.value);
             case "close":
                 return onClose?.();
             // Said by a view that the app keeps: its keeper answers.
@@ -158,6 +208,9 @@ export function WebPart({
         <WebView<object>
             ref={view}
             source={source.kind === "page" ? { uri: pageUrl(source.path) } : { html: source.html }}
+            injectedJavaScriptBeforeContentLoaded={start.script}
+            // A change made while the page was loading did not reach it.
+            onLoadEnd={() => view.current?.injectJavaScript(setUp)}
             // Every address is decided below. A narrower list would make the library hand the
             // others to the system by itself.
             originWhitelist={["*"]}

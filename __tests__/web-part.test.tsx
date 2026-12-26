@@ -5,6 +5,13 @@ import { Linking, Text } from "react-native";
 import { session } from "@/features/session/session";
 import { servers } from "@/platform/servers";
 import { WebPart, type WebPartHandle } from "@/platform/web-part";
+import {
+    boardPage,
+    descriptionPage,
+    notePage,
+    settingsPage,
+    textSizeFor,
+} from "@shared/web-address";
 import { isAllowedAddress, pageUrl, parseFromWeb, type WebPartSource } from "@shared/web-part";
 
 const mockView = { injected: [] as string[], props: {} as Record<string, any> };
@@ -27,6 +34,19 @@ jest.mock("@/platform/servers", () => ({
     servers: { api: "https://api.example.com", live: null },
 }));
 jest.mock("@/platform/key-store", () => ({ keyStore: {}, installMark: {} }));
+/** What a page was set to show, as the app keeps it for the team. */
+const mockChoices = { kept: [] as [string, string | null][], now: {} as Record<string, string> };
+const mockState = {
+    status: "ready",
+    data: {
+        viewChoices: {
+            subscribe: () => () => {},
+            get: () => mockChoices.now,
+            keep: (key: string, value: string | null) => void mockChoices.kept.push([key, value]),
+        },
+    },
+};
+jest.mock("@/features/data/data", () => ({ useDataState: () => mockState }));
 
 const page: WebPartSource = { kind: "page", path: "/app/workspace/notes/my/1" };
 const bundled: WebPartSource = { kind: "bundled", html: "<p></p>" };
@@ -230,4 +250,74 @@ test("writes how long a page took, with the kind of screen and nothing else", as
         expect(fields.view).toBe("BOARD");
         expect(Object.keys(fields).filter((key) => key !== "view" && key !== "ms")).toEqual([]);
     }
+});
+
+const reader = { teamId: "t1", language: "ja" };
+
+test("a note and a description follow every text size, the other pages the ordinary ones", () => {
+    expect(textSizeFor(notePage("task", "9", reader), 3.571)).toBe(357);
+    expect(textSizeFor(descriptionPage(1, "9", reader), 2)).toBe(200);
+    expect(textSizeFor(boardPage(1, reader), 3.571)).toBe(135);
+    expect(textSizeFor(settingsPage(reader), 1.118)).toBe(112);
+    expect(textSizeFor(boardPage(1, reader), 0.823)).toBe(82);
+});
+
+const sized = (percent: number) => `webkitTextSizeAdjust="${percent}%"`;
+
+test("a page is drawn at the iPhone's text size, and again when the kept view goes on", async () => {
+    let fontScale = 1.353;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    jest.spyOn(require("react-native"), "useWindowDimensions").mockImplementation(() => ({
+        width: 390,
+        height: 844,
+        scale: 3,
+        fontScale,
+    }));
+    const part = (shownPath?: string) => (
+        <WebPart source={{ kind: "page", path: "/app/idle" }} shownPath={shownPath} />
+    );
+    const view = await render(part());
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(135));
+    expect(mockView.injected).toEqual([]);
+    // The size is changed on the iPhone while the app is open.
+    fontScale = 2.143;
+    await view.rerender(part(boardPage(1, reader)));
+    expect(mockView.injected).toEqual([]);
+    await view.rerender(part(notePage("personal", "1", reader)));
+    expect(mockView.injected.at(-1)).toContain(sized(214));
+    // The start-up script is not touched: changing it would drop what the page says just then.
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(135));
+    // Said again once a load ends, for a change that came while it was loading.
+    const before = mockView.injected.length;
+    await act(async () => mockView.props.onLoadEnd());
+    expect(mockView.injected).toHaveLength(before + 1);
+    expect(mockView.injected.at(-1)).toContain(sized(214));
+    // A view built anew, after the system ended the page's process, starts with what holds now.
+    await act(async () => mockView.props.onContentProcessDidTerminate());
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(214));
+});
+
+test("a page gets what was chosen on it before, and each change of a choice is kept", async () => {
+    mockChoices.now = { "taskFilters:board:7": '{"tags":["</script>"]}' };
+    await render(<WebPart source={page} />);
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(
+        `window.genosViewChoices=${JSON.stringify(mockChoices.now)};`
+    );
+    const say = async (message: object) => {
+        await act(async () =>
+            mockView.props.onMessage({
+                nativeEvent: { url: pageUrl(page.path), data: JSON.stringify(message) },
+            })
+        );
+    };
+    await say({ type: "view-choice", key: "genos.taskStats.teamLoad.u1", value: "1" });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: null });
+    // Not a choice: who is signed in, a long text, a number.
+    await say({ type: "view-choice", key: "userId", value: "u2" });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: "x".repeat(4001) });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: 1 });
+    expect(mockChoices.kept).toEqual([
+        ["genos.taskStats.teamLoad.u1", "1"],
+        ["taskFilters:board:7", null],
+    ]);
 });

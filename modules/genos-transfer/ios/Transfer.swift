@@ -4,9 +4,13 @@ import FoundationNetworking
 #endif
 
 /// Moves one file between the device and a server, in small pieces, so its size does not matter
-/// for memory. The session goes to the address it was given for and to no other: a redirect is an
+/// for memory. A transfer goes to the address it was given for and to no other: a redirect is an
 /// answer here, not something to follow. Nothing is written to a cache or to the system's folder for
 /// unfinished downloads, where a sign-out would not find it, and there are no cookies.
+///
+/// Downloads share one session, and so a connection to the server. An upload has a session of its
+/// own: sent over a kept connection that the server has since closed, it would fail, and the
+/// system does not send an upload again by itself.
 ///
 /// Only Foundation is used, so `scripts/test-transfer.sh` can try it on Linux.
 final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
@@ -59,11 +63,15 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         return configuration
     }
 
+    private static let downloads = Downloads()
+    private static let shared = URLSession(
+        configuration: configuration(), delegate: downloads, delegateQueue: nil)
+
     /// Saves what the address answers at `destination`, unless it is more than `most` bytes.
     func download(_ request: URLRequest, to destination: URL, most: Int64) {
         self.destination = destination
         self.most = most
-        start { $0.dataTask(with: request) }
+        start(alone: false) { $0.dataTask(with: request) }
     }
 
     /// Sends the file as the field `field` of a form, after `fields`. The form is put together next
@@ -88,7 +96,7 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         request.httpMethod = "POST"
         request.setValue(
             "multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        start { $0.uploadTask(with: request, fromFile: form) }
+        start(alone: true) { $0.uploadTask(with: request, fromFile: form) }
     }
 
     private static func write(
@@ -146,24 +154,29 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         onEnd(Answer(problem: problem))
     }
 
-    private func start(_ make: (URLSession) -> URLSessionTask) {
+    private func start(alone: Bool, _ make: (URLSession) -> URLSessionTask) {
         lock.lock()
         defer { lock.unlock() }
         if cancelled { return end(with: .cancelled) }
-        let session = URLSession(
-            configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
+        let session =
+            alone
+            ? URLSession(
+                configuration: Transfer.configuration(), delegate: self, delegateQueue: nil)
+            : Transfer.shared
         let task = make(session)
         self.task = task
+        if !alone { Transfer.downloads.add(self, for: task) }
         task.resume()
         // Lets go of this object once the task has ended.
-        session.finishTasksAndInvalidate()
+        if alone { session.finishTasksAndInvalidate() }
     }
 
     func cancel() {
         lock.lock()
         defer { lock.unlock() }
         cancelled = true
-        // The task and not its session: Apple's no longer listens once it was told to finish.
+        // The task and not its session: others may be using it, and Apple's no longer listens once
+        // it was told to finish.
         task?.cancel()
     }
 
@@ -261,5 +274,56 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         totalBytesExpectedToSend: Int64
     ) {
         if form != nil { report(totalBytesSent, of: totalBytesExpectedToSend) }
+    }
+}
+
+/// The delegate of the session the downloads share: it hands what it hears of a task to the
+/// `Transfer` the task is for.
+private final class Downloads: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var transfers: [Int: Transfer] = [:]
+
+    func add(_ transfer: Transfer, for task: URLSessionTask) {
+        lock.lock()
+        defer { lock.unlock() }
+        transfers[task.taskIdentifier] = transfer
+    }
+
+    private func transfer(_ task: URLSessionTask, last: Bool = false) -> Transfer? {
+        lock.lock()
+        defer { lock.unlock() }
+        let number = task.taskIdentifier
+        return last ? transfers.removeValue(forKey: number) : transfers[number]
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        guard let transfer = transfer(dataTask) else { return completionHandler(.cancel) }
+        transfer.urlSession(
+            session, dataTask: dataTask, didReceive: response, completionHandler: completionHandler)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        transfer(dataTask)?.urlSession(session, dataTask: dataTask, didReceive: data)
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?
+    ) {
+        transfer(task, last: true)?.urlSession(session, task: task, didCompleteWithError: error)
     }
 }

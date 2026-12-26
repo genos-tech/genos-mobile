@@ -12,6 +12,7 @@ import {
     type OnChangeStateEvent,
 } from "react-native-enriched-html";
 
+import { usePictureOnDevice } from "@/features/emoji/use-emoji";
 import { useMessages } from "@/i18n";
 import {
     colors,
@@ -27,7 +28,16 @@ import {
 import { draftHtml, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import { inlineText } from "@shared/body";
-import { draftOf, type NodePart, withColorNames, withColorValues } from "@shared/rich";
+import { nameOf } from "@shared/emoji";
+import {
+    draftOf,
+    draftPlain,
+    type NodePart,
+    withColorNames,
+    withColorValues,
+    withEmojiNames,
+    withEmojiPictures,
+} from "@shared/rich";
 
 export const FORMATS = [
     "bold",
@@ -179,6 +189,12 @@ function formatsOf(state: OnChangeStateEvent): Formats {
     };
 }
 
+/**
+ * What each picture in a field stands for, so that the words keep the emoji's name. One for all
+ * fields: a picture copied from one chat's field can be pasted into another's.
+ */
+const stands = new Map<string, string>();
+
 const isSign = (sign: string): sign is Sign => sign === "@" || sign === "#";
 
 /** ":" is here so that a team's emoji keeps its look. */
@@ -224,23 +240,33 @@ export function RichField({
     const values = palette[scheme];
     const { fontScale } = useWindowDimensions();
     const field = useRef<EnrichedTextInputInstance>(null);
+    const pictureOf = usePictureOnDevice();
+    // As large as in the sent message (`emoji-text.tsx`).
+    const side = Math.round(Number(type.body.style.fontSize) * 1.15 * fontScale);
 
     const toField = (kept: string) =>
-        withColorValues(
-            draftHtml(kept, people, pictures, t.chats.row.refs),
-            wordColors[scheme],
-            GROUNDS[scheme]
+        withEmojiPictures(
+            withColorValues(
+                draftHtml(kept, people, pictures, t.chats.row.refs),
+                wordColors[scheme],
+                GROUNDS[scheme]
+            ),
+            pictureOf,
+            side,
+            stands
         );
     const kept = (html: string) =>
         draftOf(
             withColorNames(
-                html,
+                withEmojiNames(html, stands),
                 [wordColors.light, wordColors.dark],
                 [GROUNDS.light, GROUNDS.dark]
             )
         );
     // The field takes this once: afterwards it is written to.
     const [first] = useState(() => toField(draft));
+    /** The words as they are now, for VoiceOver. */
+    const [words, setWords] = useState(() => draftPlain(draft));
 
     useImperativeHandle(ref, () => {
         const toggles: Record<Format, (on: EnrichedTextInputInstance) => void> = {
@@ -261,7 +287,15 @@ export function RichField({
             write: (next) => field.current?.setValue(toField(next)),
             // The library has no command for plain words; a name that is not one of a person's
             // is read back as the words it shows.
-            insert: (text) => field.current?.setMention(":", text),
+            insert: (text) => {
+                const emoji = pictures.find((one) => one.name === nameOf(text));
+                const picture = emoji ? pictureOf(emoji.url) : null;
+                if (!picture) return field.current?.setMention(":", text);
+                // As the draft names it, so that it is a picture again when the draft is opened.
+                const named = draftHtml(text, [], pictures, t.chats.row.refs);
+                stands.set(picture, /<mention\b[^>]*>[^<]*<\/mention>/.exec(named)?.[0] ?? text);
+                field.current?.setImage(picture, side, side);
+            },
             toggle: (format) => field.current && toggles[format](field.current),
             color: (of, name) => {
                 const set = of === "words" ? wordColors : GROUNDS;
@@ -288,6 +322,10 @@ export function RichField({
             placeholder={placeholder}
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label}
+            // The library's own view takes VoiceOver's focus and has no value, so what is typed
+            // would not be read back (react-native-enriched-html issue 935). Without the marks
+            // it keeps for pictures and empty lines.
+            accessibilityValue={{ text: words.replace(/[\u200B\uFFFC]/g, "") }}
             autoFocus={autoFocus}
             selectionColor={colors.accent}
             cursorColor={colors.accent}
@@ -301,7 +339,12 @@ export function RichField({
                 ...style,
             }}
             onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
-            onChangeHtml={({ nativeEvent }) => onDraft(kept(nativeEvent.value))}
+            onChangeHtml={({ nativeEvent }) => {
+                const next = kept(nativeEvent.value);
+                // From the draft, where a team emoji has its name and not only its picture.
+                setWords(draftPlain(next));
+                onDraft(next);
+            }}
             onChangeState={({ nativeEvent }) => onFormats(formatsOf(nativeEvent))}
             onStartMention={(sign) => {
                 if (isSign(sign)) onNaming({ sign, query: "" });

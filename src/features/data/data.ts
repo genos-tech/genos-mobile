@@ -76,6 +76,7 @@ import { createProjectProfiles, type ProjectProfiles } from "@shared/project-pro
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
+import { createViewChoices, type ViewChoices } from "@shared/view-choices";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
 import { findLinked, type Linked } from "@shared/linked";
@@ -131,6 +132,8 @@ export interface Data {
     groupFinder: GroupFinder | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
+    /** What was chosen on the web app's pages, kept for their next opening. */
+    viewChoices: ViewChoices;
     /** Who else is in the team, for naming. Asked once. */
     team: () => Promise<Person[]>;
     /** The team's mention groups. */
@@ -431,6 +434,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     });
     // "none", of the simulator check: the built-in pictures have not come yet.
     if (!testFiles || Settings.get("genosTestPictures") !== "none") await pictures.open();
+    const viewChoices = createViewChoices({ store, teamId, onError });
+    // Before any page can be opened: a page takes them as it starts.
+    await viewChoices.open();
     const emoji = createEmoji({
         store,
         server:
@@ -697,6 +703,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             addMembers: async ({ users }) => users.map((user) => user.userId),
             whenNotNotified,
             emoji,
+            viewChoices,
             pictures,
             gifs,
             capture,
@@ -1145,6 +1152,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         addMembers,
         whenNotNotified,
         emoji,
+        viewChoices,
         pictures,
         gifs: async (query, offset) =>
             readGifs(

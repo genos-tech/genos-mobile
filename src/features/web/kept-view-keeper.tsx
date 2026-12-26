@@ -260,6 +260,8 @@ function Page({
             }
             return false;
         }
+        // A choice is the team's, whichever of its pages made it.
+        if (message.type === "view-choice") return true;
         const { visit, front, shown, ready } = keptView.state();
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;
@@ -313,6 +315,7 @@ function Page({
                 <WebPart
                     ref={handle}
                     source={{ kind: "page", path: first.path }}
+                    shownPath={view.shown?.path}
                     accept={accept}
                     onLost={(how) => {
                         if (how === "failed" && !spoke.current) onNoBootPage();
