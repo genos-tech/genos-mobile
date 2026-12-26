@@ -67,6 +67,14 @@ export function contentsOf(lists: NoteLists, folder: Folder) {
     };
 }
 
+/** Each folder and note that goes with the folder, to see whether more has come. */
+export function heldBy(lists: NoteLists, folder: Folder): string[] {
+    return [...withInside(lists.folders, folder.id)].flatMap((id) => [
+        `folder:${id}`,
+        ...shelfOf(lists, folder.section, id).notes.map((note) => `${note.kind}:${note.id}`),
+    ]);
+}
+
 export interface Destination {
     /** Null: the top of the section. */
     id: number | null;

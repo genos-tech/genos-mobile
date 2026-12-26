@@ -94,7 +94,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const rows = listed.map((row): ListRow => {
         if (!("folder" in row) || !value) return row;
         const one = value.folders.find((known) => known.id === row.folder);
-        return one ? { ...row, actions: actionsFor(one, value) } : row;
+        return one ? { ...row, actions: actionsFor(one) } : row;
     });
 
     return (

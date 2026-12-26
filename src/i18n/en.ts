@@ -974,6 +974,7 @@ export const en = {
                 "What’s in it is deleted too: {notes, plural, one {# note} other {# notes}}, {folders, plural, one {# folder} other {# folders}}. This can’t be undone.",
             deleteEmpty: "It’s empty. This can’t be undone.",
             making: "Making a note",
+            reading: "Checking the folder…",
             star: "Add to Favorites",
             unstar: "Remove from Favorites",
             problem: {
