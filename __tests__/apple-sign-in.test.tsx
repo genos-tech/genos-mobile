@@ -225,3 +225,29 @@ test("a sign-in that waited too long starts over", async () => {
     expect(await screen.findByText("Sign in with Apple did not finish. Try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in with Apple" })).toBeOnTheScreen();
 });
+
+test("the name Apple told the first time is still used after going back", async () => {
+    serves({ "app/session/apple/": termsNeeded, "app/session/apple/create/": signedIn() });
+    await pressApple();
+    await fireEvent.press(
+        await screen.findByRole("button", { name: "I already have an account" })
+    );
+    // Apple says it only the first time.
+    mockSheet.mockResolvedValue({ ...credential, fullName: null });
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with Apple" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Agree and create account" }));
+    await waitFor(() => expect(requests("app/session/apple/create/")).toHaveLength(1));
+    expect(requests("app/session/apple/create/")[0]![1]).toMatchObject({
+        team_name: "Sam Sample’s workspace",
+    });
+});
+
+test("a server that cannot reach Apple is not called a phone without a connection", async () => {
+    serves({});
+    await open();
+    const apple = await screen.findByRole("button", { name: "Sign in with Apple" });
+    mockServer.mockResolvedValue(refusal(503, { error: "apple_unavailable" }));
+    await fireEvent.press(apple);
+    expect(await screen.findByText("Apple didn’t answer. Try again in a moment.")).toBeTruthy();
+    expect(mockSheet).not.toHaveBeenCalled();
+});
