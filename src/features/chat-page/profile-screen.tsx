@@ -126,14 +126,15 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
             : there
               ? t.chats.row.online
               : null;
+    // A chat of several people has no roles, only somebody who started it.
     const roleOf = (member: ChatMember) =>
         member.userId === profile.ownerId
             ? kind === ChatKind.people
                 ? words.creator
                 : t.project.roles.owner
-            : member.readOnly
-              ? t.project.roles.viewer
-              : null;
+            : kind === ChatKind.people
+              ? null
+              : t.project.roles[member.role ?? "viewer"];
 
     /** Where the page leads. */
     const places: Omit<ComponentProps<typeof ActionRow>, "place">[] = [

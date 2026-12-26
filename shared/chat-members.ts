@@ -23,8 +23,8 @@ export interface ChatMembersOptions {
 }
 
 /**
- * Whether this person can bring others in. The people of a project come from the project, and what
- * another team shares is staffed by that team's managers.
+ * Whether this person can bring others in, as everyone in it can. The people of a project come from
+ * the project, and what another team shares is staffed by that team's managers.
  */
 export function canAddPeople(
     { kind, archived, hostTeam, members }: ChatProfile,
@@ -32,7 +32,7 @@ export function canAddPeople(
 ): boolean {
     if (kind !== ChatKind.group && kind !== ChatKind.people) return false;
     if (archived || hostTeam || !members) return false;
-    return members.some((one) => one.userId === userId && !one.readOnly);
+    return members.some((one) => one.userId === userId);
 }
 
 /** Leaving: "owner" is someone who has to hand the group on first. Null where nobody leaves. */

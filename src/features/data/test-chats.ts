@@ -110,7 +110,7 @@ export async function fillWithTestChatPages(
                 partner: null,
                 members: (members as { name: string }[]).map((one) => ({
                     picture: testPicture(one.name) ?? "",
-                    readOnly: false,
+                    role: one.name === "Ben Okafor" ? "editor" : "viewer",
                     ...one,
                 })),
                 ...more,

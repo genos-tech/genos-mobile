@@ -11,8 +11,11 @@ export interface ChatMember {
     userId: string;
     name: string;
     picture: string;
-    /** Of a chat shared with another team: they can read and not write. */
-    readOnly: boolean;
+    /**
+     * An editor may change the group. Everyone else is a viewer, who writes and adds people all the
+     * same; so is the owner, whom only `ownerId` tells apart.
+     */
+    role: "editor" | "viewer";
 }
 
 export interface ChatProfile {
@@ -71,7 +74,7 @@ function readMember(value: unknown): ChatMember | [] {
         userId,
         name: text(user?.userName),
         picture: text(user?.avatarImgPath),
-        readOnly: row?.memberRole === "viewer",
+        role: row?.memberRole === "editor" ? "editor" : "viewer",
     };
 }
 

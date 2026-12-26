@@ -29,8 +29,10 @@ jest.mock("expo-router", () => ({
     Stack: { Screen: () => null },
 }));
 
+/** As the server sends it: everyone who is no editor is a viewer, the owner too. */
 const member = (id: string, name: string, more = {}) => ({
     id: `row-${id}`,
+    memberRole: "viewer",
     userId: id,
     user: { userId: id, userName: name, userEmail: `${id}@example.test`, avatarImgPath: "" },
     ...more,
@@ -150,7 +152,7 @@ test("a group: what it is, who owns it, who I am", async () => {
     expect(screen.getByText("Every Thursday")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Members, 3" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Clara, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika (you), Viewer")).toBeOnTheScreen();
     expect(screen.getByLabelText("Created, Mar 4, 2026")).toBeOnTheScreen();
 });
 
@@ -269,6 +271,15 @@ test("from a direct chat's page one reaches the person, where they are blocked",
     expect(screen.getByRole("button", { name: /^Pinned messages/ })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Profile" })).toBeOnTheScreen();
     delete mockData.chatPins;
+});
+
+test("a chat of several people has nobody's role, only who started it", async () => {
+    await use([answer({ kind: 4 })], null);
+    await show();
+    expect(screen.getByLabelText("Clara, Creator")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ben")).toBeOnTheScreen();
+    expect(screen.queryByText("Viewer")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add people" })).toBeOnTheScreen();
 });
 
 test("others are brought in from the page, until the chat has as many as it can", async () => {
