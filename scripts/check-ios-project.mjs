@@ -100,6 +100,13 @@ for (const [name, text] of [
 if (!shareInfo.includes("<string>genos://share</string>")) {
     problems.push("the share extension must open the release");
 }
+// Xcode refuses a project that lists one file in two groups, and not every Xcode version says so.
+const grouped = [...project.matchAll(/isa = PBXGroup;\s*children = \(([^)]*)\)/g)].flatMap(
+    (group) => group[1].match(/\b[0-9A-F]{24}\b/g) ?? []
+);
+if (new Set(grouped).size !== grouped.length) {
+    problems.push("no file may be in two groups of the project");
+}
 problems.push(...huddleProblems());
 if (problems.length) {
     console.error(`Release project check failed:\n- ${problems.join("\n- ")}`);
