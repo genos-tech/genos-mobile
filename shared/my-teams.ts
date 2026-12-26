@@ -57,6 +57,9 @@ export function createMyTeams({
         async open() {
             const kept = await store.mark(KEY);
             if (!teams && kept) set(JSON.parse(kept) as Team[]);
+            // Or a start without a connection would not know the way to the others.
+            const given = known && JSON.stringify(known);
+            if (given && given !== kept) await store.setMark(KEY, given).catch(onError);
         },
 
         /** Asks the server. Rejects without an answer; what is known stays. */

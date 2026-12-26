@@ -537,8 +537,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         );
     };
     /** When the list and what the device had are up to date: what it does not have yet. */
+    let rounds = 0;
     const catchUpAndOn = async (listed: Promise<void>) => {
-        await Promise.all([listed, sync.onConnected()]);
+        rounds += 1;
+        await Promise.all([listed, sync.onConnected()]).finally(() => (rounds -= 1));
         if (unseen) return;
         await ahead.run();
         await tidy();
@@ -759,7 +761,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     return {
         store,
         teams,
-        notSent: () => notSent(database),
+        async notSent() {
+            const found = await notSent(database);
+            if (found.waiting) return found;
+            // One's own message is told as read once the chat is caught up: that waits too.
+            if (rounds) return { ...found, waiting: 1 };
+            await reads.keep();
+            return notSent(database);
+        },
         chats,
         presence,
         profilePictures,
@@ -865,6 +874,8 @@ function endOpen(): Promise<void> {
         paused = current
             .then(async (data) => {
                 knownTeams = data?.teams.get() ?? null;
+                // What was read in the last half second is only in memory.
+                await data?.reads?.keep();
                 await data?.stop();
             })
             .catch((error: unknown) =>
