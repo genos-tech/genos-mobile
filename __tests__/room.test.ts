@@ -901,6 +901,80 @@ describe("opened at a message the device does not have", () => {
         expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
     });
 
+    /**
+     * The copy has everything up to 100, the chat could not catch up since the connection came
+     * back, and one message arrives live.
+     */
+    async function behindAndLive() {
+        const chat = await setup(range(1, 100));
+        chat.server.time = message(100).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 105);
+        chat.server.time = message(105).tsSent;
+        chat.server.down = true;
+        await chat.sync.onConnected();
+        return chat;
+    }
+
+    test("a live message is not put after a gap while the chat cannot catch up", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        await sync.onEvent("message.created", message(105));
+        await sync.onEvent("message.created", message(106));
+        await settle();
+        const room = make();
+        await room.open();
+        expect(numbers(room)).toEqual(down(100, 61));
+        // Once it can, everything is there.
+        server.history = range(1, 106);
+        server.time = message(106).tsSent;
+        server.down = false;
+        await room.onConnected();
+        await settle();
+        expect(numbers(room)).toEqual(down(106, Number(numbers(room).at(-1))));
+    });
+
+    test("nor in a chat that is open, and two that arrive together are both held", async () => {
+        const { make, sync, numbers } = await behindAndLive();
+        const room = make();
+        await room.open();
+        await Promise.all([
+            sync.onEvent("message.created", message(104)),
+            sync.onEvent("message.created", message(105)),
+        ]);
+        await settle();
+        expect(numbers(room)).toEqual(down(100, 61));
+    });
+
+    test("a chat that was not caught up yet is asked for when a message arrives", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        server.down = false;
+        await sync.onEvent("message.created", message(105));
+        await settle();
+        const room = make();
+        await room.open();
+        expect(numbers(room)).toEqual(down(105, 66));
+    });
+
+    test("caught up, a live message stands right after the others, also later offline", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        server.down = false;
+        await sync.catchUp("c1");
+        await sync.onEvent("message.created", message(106));
+        server.down = true;
+        const room = make();
+        await room.open();
+        expect(numbers(room).slice(0, 2)).toEqual([106, 105]);
+    });
+
+    test("one's own, sent meanwhile, is not held back", async () => {
+        const { make, sync, numbers } = await behindAndLive();
+        await sync.onEvent("message.created", message(105, { sender: { userId: "me" } }));
+        const room = make();
+        await room.open();
+        expect(numbers(room)[0]).toBe(105);
+    });
+
     /** The copy has everything up to 100, and one that arrived live after a gap. */
     async function liveAfterGap() {
         const chat = await setup(range(1, 100));

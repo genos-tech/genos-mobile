@@ -260,7 +260,7 @@ test("also when only the live event tells of it, and not for others' messages", 
     await sync.onEvent("message.created", { ...event("m1", "me"), correlation_id: "id-1" });
     await sync.onEvent("message.created", event("m2", "ben"));
     await sync.onEvent("message.updated", event("m1", "me"));
-    expect(log).toEqual(["own m1"]);
+    expect(log.filter((line) => line.startsWith("own "))).toEqual(["own m1"]);
 });
 
 test("a chat is reported as complete after its main timeline and its threads", async () => {
