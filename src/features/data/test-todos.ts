@@ -2,8 +2,10 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { choices } from "@/features/choices/choices";
 import { dateOf } from "@/i18n/time";
 import { TEST_TAGS } from "@/theme";
+import type { Part } from "@shared/choices";
 import { GENOS_WEB_HOST } from "@shared/links";
 import type { Todo, TodoList } from "@shared/todo-server";
 import type { TodoStore } from "@shared/todos";
@@ -113,6 +115,7 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
         reminders: { 1: new Date(now).setHours(23, 0, 0, 0) },
     };
     // The part of the tab that is open: the tasks have the most pictures.
-    await store.setMark("tasks.part", String(Settings.get("genosTestPart") ?? "mine"));
+    const part = String(Settings.get("genosTestPart") ?? "mine") as Part;
+    choices.set({ part });
     await store.setMark("todos.list", JSON.stringify({ at: now - 12 * 60_000, list }));
 }

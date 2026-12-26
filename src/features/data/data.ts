@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
 import { findParts, type FindParts } from "@/features/find/find-parts";
+import { choices } from "@/features/choices/choices";
 import { api as anyones, session } from "@/features/session/session";
 import { testTeams } from "@/features/session/test-session";
 import {
@@ -243,6 +244,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const stored = createStore(database);
+    // First: the screens wait for these, so that they are drawn as they were left.
+    if (!unseen) await choices.open(stored);
+    const forgetChoices = unseen ? [] : [() => choices.close()];
     const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const files = await openMessageFiles(onError);
@@ -313,6 +317,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        lastProject: unseen
+            ? undefined
+            : {
+                  get: () => choices.get().project,
+                  set: (project) => choices.set({ project }),
+              },
         onSaved: (item, id) => todos.captureSaved(item, id),
         onTaken: (item) => todos.captureTaken(item),
         onError,
@@ -647,6 +657,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => notes.stop(),
                     () => safety.stop(),
                     () => noteCopies.stop(),
+                    ...forgetChoices,
                     ...stopFiles,
                 ]),
         };
@@ -878,6 +889,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
+            ...forgetChoices,
             ...stopFiles,
         ]);
     const room = (channelId: string, at?: string) =>
@@ -1034,7 +1046,11 @@ export function startData(account: OpenAccount): Promise<Data | null> {
     show({ status: "starting" });
     const mine = start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
-        if (running === mine) running = null;
+        if (running === mine) {
+            running = null;
+            // The app still opens, and says that the data could not be read.
+            choices.skip();
+        }
         return null;
     });
     running = mine;
@@ -1129,6 +1145,8 @@ async function removeData(): Promise<void> {
         await stopAll([async () => (await current)?.stop(), () => others.stop()]);
     } finally {
         others.forget();
+        // Last, so that a start that was still under way has not opened them again.
+        choices.close();
         try {
             deleteMessageFiles();
         } finally {

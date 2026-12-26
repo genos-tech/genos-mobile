@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
 import { ActionSheetIOS, Alert, Linking, Text } from "react-native";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentPick } from "@/features/pick/pick";
@@ -90,6 +91,7 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
     mockFront.now = true;
     stopTasks();
+    choices.close();
     jest.useRealTimers();
 });
 
@@ -112,13 +114,14 @@ function typed(drafts: Record<string, string> = {}) {
 
 async function show(server: FakeTaskServer, what: ReactNode, chats = typed(), more: object = {}) {
     const made = await testTasks(server);
+    // The tab opens on the part that was used last.
+    choices.set({ part: "mine" });
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
         data: {
             tasks: made.tasks,
             todos: null,
-            // The tab opens on the part that was used last.
-            store: { mark: async () => "mine", setMark: async () => {} },
+            store: { mark: async () => null, setMark: async () => {} },
             files: null,
             outgoing: null,
             chats,
@@ -286,6 +289,16 @@ describe("a project", () => {
             button("Paper for guests. Open. KSK-5. Priority Normal. Ben. 1 sub-task")
         ).toBeOnTheScreen();
         expect(screen.queryByText("Cut the paper")).toBeNull();
+    });
+
+    test("each project keeps its filter, and the one looked at is the next task's", async () => {
+        choices.set({ projectFilters: { p1: "mine", p2: "Closed" } });
+        await show(full(), <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        expect(headers()).toEqual(["Open, 1", "WIP, 1", "Blocked, 1"]);
+        expect(choices.get().project).toBe(1);
+        await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
+        expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
     });
 
     test("a filter looks at every level", async () => {

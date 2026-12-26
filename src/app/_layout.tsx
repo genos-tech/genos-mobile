@@ -1,14 +1,16 @@
 import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { type ComponentProps, useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { useChoicesReady } from "@/features/choices/choices";
 import { pauseData, startData } from "@/features/data/data";
 import { useWaitingLink } from "@/features/links/waiting-link";
+import { KeptPlace } from "@/features/navigation/kept-place";
 import { useTestPath } from "@/features/navigation/test-path";
 import { useChangingTeam } from "@/features/teams/change-team";
 import { TeamGone } from "@/features/teams/team-gone";
@@ -46,9 +48,15 @@ function Root() {
     /** While another team opens, no screen of either is there. */
     const changing = useChangingTeam() !== null;
     const inTeam = !outdated && open !== null && !changing;
+    /** At the start only: the first screen is drawn as the person left it. */
+    const choicesReady = useChoicesReady();
+    const [launched, setLaunched] = useState(false);
+    const waiting = !launched && (restoring || (inTeam && !choicesReady));
+    if (!launched && !waiting) setLaunched(true);
+    const placedRef = useRef(false);
 
-    useTestPath(open !== null);
-    useWaitingLink(restoring, open !== null);
+    useTestPath(open !== null && !waiting);
+    useWaitingLink(waiting, open !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);
@@ -58,8 +66,8 @@ function Root() {
         else if (open) void startData(open);
     }, [open, outdated]);
     useEffect(() => {
-        if (!restoring || failure) void SplashScreen.hideAsync().catch(() => {});
-    }, [restoring, failure]);
+        if (!waiting || failure) void SplashScreen.hideAsync().catch(() => {});
+    }, [waiting, failure]);
 
     if (failure && !outdated) {
         const retry = () => {
@@ -68,8 +76,8 @@ function Root() {
         };
         return <ErrorScreen error={failure} retry={retry} />;
     }
-    // The launch screen stays up until it is known who is signed in.
-    if (restoring) return null;
+    // The launch screen stays up until it is known who is signed in, and what they had chosen.
+    if (waiting) return null;
 
     const sheet = {
         presentation: "formSheet",
@@ -281,6 +289,7 @@ function Root() {
                 {open && !outdated ? <PushHost account={open} /> : null}
                 {/* What report and block say afterwards, over whatever screen is up. */}
                 {open && !outdated ? <SafetyToast /> : null}
+                {inTeam ? <KeptPlace placedRef={placedRef} /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );

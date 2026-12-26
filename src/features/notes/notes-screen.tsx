@@ -12,6 +12,7 @@ import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useNotes } from "./use-notes";
+import { useNotesStart } from "./use-notes-place";
 
 const ICONS: Record<Section, SymbolViewProps["name"]> = {
     mine: "person",
@@ -30,6 +31,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const shown = useNotes();
     const { value, status } = shown.page;
     const ready = status === "ready";
+    useNotesStart();
 
     useEffect(() => {
         if (ready) onReady?.();

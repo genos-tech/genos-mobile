@@ -9,13 +9,18 @@ import { isSection, type Section, shelfOf } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useNotes } from "./use-notes";
+import { useNotesPlace } from "./use-notes-place";
 
 export function SectionScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
-    const { section, folder } = useLocalSearchParams<{ section: string; folder?: string }>();
+    const { section, folder, kept } = useLocalSearchParams<{
+        section: string;
+        folder?: string;
+        kept?: string;
+    }>();
     if (isSection(section)) {
         const id = folder && /^\d+$/.test(folder) ? Number(folder) : null;
-        return <Shelf section={section} folder={id} onReady={onReady} />;
+        return <Shelf section={section} folder={id} kept={kept === "1"} onReady={onReady} />;
     }
     return (
         <>
@@ -28,10 +33,13 @@ export function SectionScreen({ onReady }: { onReady?: () => void }) {
 function Shelf({
     section,
     folder,
+    kept,
     onReady,
 }: {
     section: Section;
     folder: number | null;
+    /** Opened because it was open when the app was left. */
+    kept: boolean;
     onReady?: () => void;
 }) {
     const t = useMessages();
@@ -41,6 +49,7 @@ function Shelf({
     const here = value?.folders.find((one) => one.id === folder && one.section === section);
     // A folder that was deleted meanwhile, not one that is only not loaded yet.
     const gone = ready && folder !== null && !here;
+    useNotesPlace(section, folder, gone, kept);
 
     useEffect(() => {
         if (ready) onReady?.();

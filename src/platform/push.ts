@@ -21,6 +21,10 @@ const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("Geno
 /** Whether this build was made with notifications (`app.config.ts`). */
 export const pushBuilt = native?.isBuilt() === true;
 
+/** A tapped notification started the app or brought it back, and is not followed yet. */
+export const tapWaits = (): boolean =>
+    pushBuilt && Notifications.getLastNotificationResponse() !== null;
+
 export type Permission = "granted" | "denied" | "undetermined";
 
 export interface Address {

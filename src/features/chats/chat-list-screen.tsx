@@ -6,6 +6,7 @@ import { RefreshControl, View } from "react-native";
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { useChoice } from "@/features/choices/choices";
 import { MovingList } from "@/components/moving-list";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { FlaggedLink } from "@/features/flags/flagged-link";
@@ -14,7 +15,7 @@ import { useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
-import { type ChatFilter, FILTERS } from "@shared/chat-row";
+import { FILTERS } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
 
@@ -32,7 +33,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const now = useToday();
     const router = useRouter();
     const { list, failed, refresh, retry } = useChats();
-    const [filter, setFilter] = useState<ChatFilter>("all");
+    const [filter, setFilter] = useChoice("chatFilter");
     const [pulled, setPulled] = useState(false);
 
     /** The one whose actions the simulator job takes a picture of. */

@@ -1,12 +1,13 @@
 /** The to-dos as a part of the Tasks tab: its rows, what stands there without any, its filter. */
 import { Stack } from "expo-router";
-import { type ReactElement, useMemo, useState } from "react";
+import { type ReactElement, useMemo } from "react";
 
 import { Button } from "@/components/button";
 import { rowLeaves } from "@/components/moving-list";
 import { Message } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { useChoice } from "@/features/choices/choices";
 import { retryData } from "@/features/data/data";
 import { Chip } from "@/features/tasks/filter";
 import { Line, type ListRow } from "@/features/tasks/task-list";
@@ -50,8 +51,8 @@ export function useTodoPart(front: boolean): TodoPart {
     const { status, todos: all, tags, repeats, asOf, offline, putBack } = useTodos(front);
     const { tick, stays } = useTick();
     const acts = useTodoActs();
-    const [chosen, setTag] = useState<TagFilter>("all");
-    const [open, setOpen] = useState({ coming: false, done: false, earlier: false });
+    const [chosen, setTag] = useChoice("todoTag");
+    const [open, setOpen] = useChoice("todoOpen");
     usePutBack(putBack);
     const ready = status === "ready" || all.length > 0;
     useTestPress(
@@ -200,7 +201,7 @@ export function useTodoPart(front: boolean): TodoPart {
             ...fold("coming", t.todos.coming),
             ...fold("done", t.todos.doneToday),
         ];
-    }, [all, tags, repeats, tag, stays, open, today, times, tick, acts, t]);
+    }, [all, tags, repeats, tag, stays, open, setOpen, today, times, tick, acts, t]);
 
     const retry = () => (todos ? void todos.again() : retryData());
     const empty = ready ? (

@@ -12,6 +12,7 @@ import { Pill } from "@/components/pill";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { MovingList, rowLeaves } from "@/components/moving-list";
 import { offerUndo, UndoBar } from "@/components/undo";
+import { useChoice } from "@/features/choices/choices";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
@@ -60,7 +61,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
     const names = useChatNames(userId);
     const { inbox, state, failed } = useInbox();
     const [pulled, setPulled] = useState(false);
-    const [filter, setFilter] = useState<"all" | "unread">("all");
+    const [filter, setFilter] = useChoice("inboxFilter");
     /** Opened while only the unread are shown: they stay until the filter is touched again. */
     const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
     const show = (next: "all" | "unread") => {

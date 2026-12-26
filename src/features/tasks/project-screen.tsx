@@ -1,8 +1,9 @@
 /** The tasks of one project, with a filter and a search. */
-import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Message } from "@/components/message-view";
+import { choices, useProjectFilter } from "@/features/choices/choices";
 import { ProjectTitle } from "@/features/projects/project-title";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
@@ -16,7 +17,6 @@ import {
     statusName,
     statusRow,
     stillOpen,
-    type TaskFilter,
     topLevel,
 } from "@shared/task-list";
 import type { TaskRow } from "@shared/task-server";
@@ -47,7 +47,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const key = `project:${id}` as const;
     const page = usePage(key);
     const retry = useRetry(key);
-    const [filter, setFilter] = useState<TaskFilter>("all");
+    const [filter, setFilter] = useProjectFilter(id);
     const [typed, setTyped] = useState("");
     const query = typed.trim();
     // Finished tasks are not on the device: they are found, as in a search.
@@ -58,6 +58,12 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         assigneeId: filter === "mine" ? userId : undefined,
     });
     const ready = page.status === "ready";
+    // The next new task is most likely for the project that was looked at.
+    useFocusEffect(
+        useCallback(() => {
+            if (ready) choices.set({ project: id });
+        }, [ready, id])
+    );
 
     useEffect(() => {
         if (ready) onReady?.();
