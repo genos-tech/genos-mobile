@@ -15,18 +15,22 @@ import {
     View,
 } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
+import { FoldRow } from "@/components/fold-row";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
+import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -34,6 +38,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
+import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
 import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
@@ -54,12 +59,15 @@ import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
+import { useFolds } from "./use-folds";
 import { usePage, useTasks } from "./use-tasks";
 
 type Row =
     | { key: string; heading: string; count: number | string }
     | ({ key: string; child: TaskRow } & Place)
     | { key: string; attached: TaskPage["task"] }
+    | { key: string; note: string }
+    | { key: string; fold: "closed" | "earlier"; count: number; open: boolean }
     | { key: string; comment: TaskComment };
 
 const keyOf = (row: Row) => row.key;
@@ -92,6 +100,8 @@ export function TaskScreen({
     const list = useRef<FlatList<Row>>(null);
     const ready = page.status === "ready";
     const { value } = page;
+    const folds = useFolds(value?.children, value?.comments, commentId);
+    const { children: listed, finished, closed, older, earlier } = folds;
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -117,23 +127,34 @@ export function TaskScreen({
                       },
                   ]
                 : []),
-            ...children.map((child, index) => ({
+            ...(children.length && !listed.length
+                ? [{ key: "none-open", note: t.tasks.fold.noneOpen }]
+                : []),
+            ...listed.map((child, index) => ({
                 key: `task:${child.id}`,
                 child,
-                ...placeOf(index, children.length),
+                ...placeOf(index, listed.length),
             })),
+            ...(finished
+                ? [{ key: "fold:closed", fold: "closed" as const, count: finished, open: closed }]
+                : []),
             { key: "attached", attached: task },
             { key: "comments", heading: t.tasks.comments, count: comments.length },
-            ...comments.map((comment) => ({ key: `comment:${comment.id}`, comment })),
+            ...(older
+                ? [{ key: "fold:earlier", fold: "earlier" as const, count: older, open: earlier }]
+                : []),
+            ...comments
+                .slice(earlier ? 0 : older)
+                .map((comment) => ({ key: `comment:${comment.id}`, comment })),
         ];
-    }, [value, t]);
+    }, [value, t, listed, finished, closed, older, earlier]);
 
     // Only once: the person may have moved on when newer comments come.
     const went = useRef(false);
     const tries = useRef(0);
-    const length = useRef(0);
+    const latest = useRef(rows);
     useEffect(() => {
-        length.current = rows.length;
+        latest.current = rows;
     }, [rows]);
     const target = commentId ? rows.findIndex(({ key }) => key === `comment:${commentId}`) : -1;
     useEffect(() => {
@@ -141,6 +162,31 @@ export function TaskScreen({
         went.current = true;
         list.current?.scrollToIndex({ index: target, viewPosition: 0.3, animated: false });
     }, [target]);
+
+    // For the pictures: the tasks under it and the comments, as they are and with all shown.
+    const goTo = (key: string, viewPosition: number) => {
+        const index = latest.current.findIndex((row) => row.key === key);
+        if (index >= 0) list.current?.scrollToIndex({ index, viewPosition, animated: false });
+    };
+    const showThenGoTo = (show: () => void, key: string, viewPosition: number) => {
+        show();
+        return new Promise<void>((done) =>
+            setTimeout(() => {
+                goTo(key, viewPosition);
+                done();
+            }, TRY_AGAIN_MS)
+        );
+    };
+    useTestPress("task-children", ready ? () => goTo("attached", 0.8) : null);
+    useTestPress(
+        "task-children-shown",
+        ready ? () => showThenGoTo(folds.toggleClosed, "attached", 0.8) : null
+    );
+    useTestPress("task-comments", ready ? () => goTo("comments", 0) : null);
+    useTestPress(
+        "task-comments-shown",
+        ready ? () => showThenGoTo(folds.toggleEarlier, "comments", 0) : null
+    );
 
     const pull = async () => {
         setPulled(true);
@@ -217,6 +263,25 @@ export function TaskScreen({
                                         times={times}
                                         onOpen={openTask}
                                     />
+                                ) : "note" in item ? (
+                                    <ThemedText
+                                        variant="secondary"
+                                        style={{ paddingHorizontal: spacing.md }}
+                                    >
+                                        {item.note}
+                                    </ThemedText>
+                                ) : "fold" in item ? (
+                                    <FoldRow
+                                        text={format(t.tasks.fold[item.fold], {
+                                            count: item.count,
+                                        })}
+                                        open={item.open}
+                                        onToggle={
+                                            item.fold === "closed"
+                                                ? folds.toggleClosed
+                                                : folds.toggleEarlier
+                                        }
+                                    />
                                 ) : "attached" in item ? (
                                     <Attached task={item.attached} />
                                 ) : (
@@ -237,7 +302,10 @@ export function TaskScreen({
                                     list.current?.scrollToIndex({ index: known, animated: false });
                                 setTimeout(() => {
                                     // The rows can be fewer now, and the person may have taken over.
-                                    if (index >= length.current || tries.current > MOST_TRIES)
+                                    if (
+                                        index >= latest.current.length ||
+                                        tries.current > MOST_TRIES
+                                    )
                                         return;
                                     list.current?.scrollToIndex({
                                         index,
@@ -342,7 +410,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             quiet: !people.length,
             mark:
                 people.length === 1 ? (
-                    <Avatar
+                    <Face
                         name={people[0]!}
                         size={26 * scale}
                         userId={
@@ -351,6 +419,8 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     />
                 ) : null,
             choose: edit.assignee,
+            person:
+                people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
             busy: edit.asking,
         },
         {
@@ -407,9 +477,12 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
-                <ThemedText variant="title" accessibilityRole="header" selectable>
-                    {task.title}
-                </ThemedText>
+                <EmojiText
+                    variant="title"
+                    accessibilityRole="header"
+                    selectable
+                    text={task.title}
+                />
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
                     {edit.offline ? (
                         <StatusPill {...pill} onPress={edit.sayOffline} />
@@ -547,13 +620,16 @@ interface Field {
     menu?: { items: MenuItem[]; testPress: string };
     /** What is asked for before that is on its way. */
     busy?: boolean;
+    /** Whose picture is the mark. */
+    person?: { userId: string; name: string } | null;
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, menu, busy } = field;
+    const { name, value, quiet, color, mark, open, choose, menu, busy, person } = field;
+    const t = useMessages();
     const row = (held?: boolean) => (
         <CardRow
             first={first}
@@ -562,6 +638,15 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
             label={`${name}, ${value}`}
             onPress={open ?? choose}
             busy={busy}
+            spoken={
+                person
+                    ? spokenActions({
+                          key: "person",
+                          title: t.person.title,
+                          run: () => openPerson(person.userId, person.name),
+                      })
+                    : undefined
+            }
             style={{
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",
@@ -638,7 +723,7 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
+            <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
                 <View
                     style={{

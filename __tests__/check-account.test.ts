@@ -18,7 +18,14 @@ jest.mock("@/platform/http", () => ({ send: jest.fn(async () => Promise.reject(n
 jest.mock("@shared/teams", () => ({ myTeams: jest.fn() }));
 
 const teamId = testGrant().account.teamId!;
-const team = (id: string) => ({ id, name: "A", guest: false });
+const team = (id: string) => ({
+    id,
+    name: "A",
+    guest: false,
+    picture: "",
+    ownerId: "",
+    created: null,
+});
 
 // A page of the web app only gives the hint. What it means is the server's word.
 test.each([

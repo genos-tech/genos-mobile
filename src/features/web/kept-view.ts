@@ -46,6 +46,8 @@ export interface KeptState {
     warm: boolean;
     /** The page of `visit` shows. */
     ready: boolean;
+    /** And what it was opened for is on it: the rows, the text. */
+    drawn: boolean;
     failed: boolean;
     /** The page can be sent on. */
     listening: boolean;
@@ -65,6 +67,7 @@ const nothing = (life: number, visit: number): KeptState => ({
     shown: null,
     warm: false,
     ready: false,
+    drawn: false,
     failed: false,
     listening: false,
     unsupported: false,
@@ -83,6 +86,7 @@ function settle(state: KeptState): KeptState {
             warm,
             visit: next.visit + 1,
             ready: false,
+            drawn: false,
             failed: false,
         };
         if (next.stale)
@@ -163,6 +167,9 @@ export function createKeptView() {
             set({ ready: true });
             return true;
         },
+        drawn(visit: number) {
+            if (visit === state.visit && state.shown && !state.drawn) set({ drawn: true });
+        },
         tooOld(life: number) {
             if (life === state.life) set({ unsupported: true, alive: false });
         },
@@ -172,13 +179,13 @@ export function createKeptView() {
         /** The page did not load, or the system ended its process. */
         lost(how: "failed" | "ended", life: number) {
             if (life !== state.life || !state.alive) return;
-            const gone = { alive: false, listening: false, ready: false };
+            const gone = { alive: false, listening: false, ready: false, drawn: false };
             if (how === "failed") set({ ...gone, failed: state.shown !== null });
             // Built anew at once when a screen has it, else when one asks.
             else set({ ...gone, visit: state.visit + 1 });
         },
         retry() {
-            set({ failed: false, ready: false, visit: state.visit + 1 });
+            set({ failed: false, ready: false, drawn: false, visit: state.visit + 1 });
         },
         /** The page asked to be closed while another screen is in front: ask it again later. */
         closedAway(key: string) {

@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -5,9 +6,11 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
-import { spokenActions, Swipe } from "@/components/swipe";
+import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
+import { openPerson } from "@/features/people/open-person";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -56,18 +59,39 @@ export const ChatListRow = memo(function ChatListRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     // The marks grow with the words beside them.
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     const row = chatRow(chat, userId, t.chats.row, draft);
-    const unread = row.unread !== null;
+    const unread = row.unread !== null || row.marked;
     const time = row.at === null ? "" : times.short(row.at, now);
     const line = row.from
         ? format(t.chats.row.said, { name: row.from, text: row.text })
         : row.text;
 
-    const { leading, trailing } = chatSwipe(t, { unread, muted, pinned }, (act) =>
+    // Offered by a server that keeps the mark, for a chat with something in it.
+    const canUnread = chat.markedUnread !== undefined && chat.latestMessage !== null;
+    const { leading, trailing } = chatSwipe(t, { unread, canUnread, muted, pinned }, (act) =>
         onAct(chat, act, row.name)
     );
+
+    const picture = chatPicture(chat);
+    // The row opens the chat, wherever it is tapped. Held, it also leads to who or what it is.
+    const about: RowAction = picture.userId
+        ? {
+              key: "about",
+              title: t.person.title,
+              icon: "person.crop.circle",
+              color: "textSecondary",
+              run: () => openPerson(picture.userId!, row.name),
+          }
+        : {
+              key: "about",
+              title: t.chatPage.about,
+              icon: "info.circle",
+              color: "textSecondary",
+              run: () => router.push(`/chat/${chat.id}/profile`),
+          };
 
     const spoken = [
         row.name,
@@ -75,8 +99,9 @@ export const ChatListRow = memo(function ChatListRow({
         muted && t.chats.row.muted,
         online && t.chats.row.online,
         row.unread && format(t.chats.row.unread, { count: row.unread }),
+        row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
-        row.text && line,
+        row.text && said(line),
         time,
     ];
     return (
@@ -84,7 +109,7 @@ export const ChatListRow = memo(function ChatListRow({
             <Peekable
                 peek={{ kind: "chat", id: chat.id }}
                 path={`/chat/${chat.id}`}
-                actions={[...leading, ...trailing]}
+                actions={[...leading, ...trailing, about]}
             >
                 <Pressable
                     accessibilityRole="button"
@@ -92,7 +117,8 @@ export const ChatListRow = memo(function ChatListRow({
                     {...spokenActions(
                         { key: "peek", title: t.peek.action, run: () => onPeek(chat.id) },
                         ...leading,
-                        ...trailing
+                        ...trailing,
+                        about
                     )}
                     onPress={() => onOpen(chat.id)}
                     style={({ pressed }) => ({
@@ -109,7 +135,7 @@ export const ChatListRow = memo(function ChatListRow({
                             kind={row.kind}
                             size={large ? LARGE_AVATAR : AVATAR}
                             online={online}
-                            {...chatPicture(chat)}
+                            {...picture}
                         />
                     </View>
                     <View
@@ -198,17 +224,18 @@ export const ChatListRow = memo(function ChatListRow({
                                     }}
                                 />
                             ) : null}
-                            <ThemedText
+                            <EmojiText
                                 variant="secondary"
                                 numberOfLines={2}
                                 style={{
                                     flex: large ? undefined : 1,
                                     color: unread ? colors.text : colors.textSecondary,
                                 }}
-                            >
-                                {line}
-                            </ThemedText>
-                            {unread ? (
+                                text={line}
+                            />
+                            {row.marked ? (
+                                <Dot />
+                            ) : unread ? (
                                 <Badge label={row.unread ?? ""} mentioned={row.mentioned} />
                             ) : null}
                         </View>
@@ -218,6 +245,23 @@ export const ChatListRow = memo(function ChatListRow({
         </Swipe>
     );
 });
+
+/** The badge of a chat marked unread by hand: the same circle, with nothing to count. */
+function Dot() {
+    const size = 12 * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <View
+            testID="mark-unread"
+            style={{
+                width: size,
+                height: size,
+                marginTop: 4,
+                borderRadius: radius.full,
+                backgroundColor: colors.accent,
+            }}
+        />
+    );
+}
 
 function Badge({ label, mentioned }: { label: string; mentioned: boolean }) {
     // It grows with its number, and one digit stays in a circle.
