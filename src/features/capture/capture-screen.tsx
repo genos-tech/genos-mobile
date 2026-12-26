@@ -1,10 +1,11 @@
 import { Stack, useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { TextInput, useWindowDimensions, View } from "react-native";
+import { TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useBarRoom } from "@/components/bar-room";
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
 import { LineSymbol } from "@/components/line-symbol";
@@ -41,8 +42,6 @@ const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
     note: "doc.text",
 };
 
-/** The room of the bar's button, on both sides: the title stands in the middle. */
-const SIDES = 152;
 const WIDEST = 320;
 
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
@@ -76,7 +75,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
     const t = useMessages().capture;
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const { width } = useWindowDimensions();
+    const room = useBarRoom();
     const noticeText = useNoticeText();
     const field = useRef<ComponentRef<typeof TextInput>>(null);
     const open = useRef(true);
@@ -139,7 +138,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                 options={{
                     // In the bar, so that the field starts high above the keyboard.
                     headerTitle: () => (
-                        <View style={{ width: Math.min(width - SIDES, WIDEST) }}>
+                        <View style={{ width: Math.min(room, WIDEST) }}>
                             <Segments
                                 options={CAPTURE_KINDS.map((kind) => ({
                                     value: kind,

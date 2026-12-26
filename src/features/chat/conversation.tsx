@@ -4,6 +4,7 @@ import { StyleSheet, useColorScheme, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useBarRoom } from "@/components/bar-room";
 import { Pill } from "@/components/pill";
 import { ThemedText } from "@/components/themed-text";
 import { useOfflineSince } from "@/features/chats/use-chats";
@@ -173,12 +174,13 @@ export function BarTitle({
     /** Before the words: whose chat it is. */
     picture?: ReactNode;
 }) {
+    const maxWidth = useBarRoom();
     return (
         <View
             accessible
             accessibilityRole="header"
             accessibilityLabel={detail ? `${name}, ${detail}` : name}
-            style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+            style={{ maxWidth, flexDirection: "row", alignItems: "center", gap: spacing.sm }}
         >
             {picture}
             <View style={{ flexShrink: 1, alignItems: picture ? "flex-start" : "center" }}>
