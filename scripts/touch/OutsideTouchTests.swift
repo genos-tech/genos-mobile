@@ -25,6 +25,9 @@ final class OutsideTouchTests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// The field of a chat. It is a web part, so it is no text view here.
+    var message: XCUIElement { app.otherElements["Message"].firstMatch }
+
     func testAPageOfSafariGoesIntoAChat() {
         app.launchArguments = ["-genosTestSession", "1"]
         app.launch()
@@ -49,6 +52,7 @@ final class OutsideTouchTests: XCTestCase {
         let genos = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Genos'")).firstMatch
         XCTAssertTrue(genos.waitForExistence(timeout: 30), "Genos is in the share sheet")
+        sleep(1)
         picture("share-sheet")
         genos.tap()
 
@@ -57,7 +61,7 @@ final class OutsideTouchTests: XCTestCase {
         sleep(1)
         picture("share-to")
         app.buttons["Kiosk launch"].firstMatch.tap()
-        let field = app.textViews.firstMatch
+        let field = message
         XCTAssertTrue(field.waitForExistence(timeout: 15), "the chat")
         sleep(2)
         picture("share-in-chat")
@@ -89,7 +93,7 @@ final class OutsideTouchTests: XCTestCase {
         picture("reply-not-sent")
         unsent.tap()
         // A build of the check has no server, so nothing takes it into the app's queue here.
-        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), "its chat opens")
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "its chat opens")
         sleep(1)
         picture("reply-chat")
     }
