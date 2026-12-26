@@ -23,6 +23,8 @@ const SCREENS = [
     "/chat/test-chat-people/profile",
     "/chat/test-chat-old/profile",
     "/chat/test-chat-old",
+    "/chat/test-chat-2/pinned",
+    "/chat/test-chat-4/pinned",
     "/flagged",
     "/inbox",
     "/new-chat",

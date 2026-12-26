@@ -50,6 +50,8 @@ export const chatMarks = {
     profile: (channelId: string) => `chat-profile:${channelId}`,
     /** After how many days the person's plan hides messages of it; empty when it hides none. */
     history: (channelId: string) => `chat-history:${channelId}`,
+    /** The messages pinned in it for everyone. */
+    pins: (channelId: string) => `chat-pins:${channelId}`,
 };
 export const marksOf = (channelId: string) =>
     Object.values(chatMarks).map((keyOf) => keyOf(channelId));

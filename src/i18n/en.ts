@@ -1023,6 +1023,25 @@ export const en = {
         creator: "Creator",
         showAll: "Show all {count}",
     },
+    /** Messages pinned in a chat for everyone in it. */
+    pinned: {
+        title: "Pinned messages",
+        pin: "Pin for everyone",
+        unpin: "Unpin for everyone",
+        mark: "Pinned",
+        by: "Pinned by {name}",
+        byDeleted: "Pinned by a deleted account",
+        hidden: "{count, plural, one {# older pinned message is} other {# older pinned messages are}} outside your plan’s history.",
+        empty: {
+            title: "No pinned messages",
+            body: "Hold a message and choose “Pin for everyone” to keep it here.",
+        },
+        failed: "Couldn’t load the pinned messages",
+        full: {
+            title: "No room for another pin",
+            body: "This chat already has {count} pinned messages. Unpin one first.",
+        },
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

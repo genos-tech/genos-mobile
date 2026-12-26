@@ -22,6 +22,7 @@ import {
     useOutgoing,
     useSending,
 } from "@/features/files/use-files";
+import { useIsPinned } from "@/features/chat-page/use-pins";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
 import { type Messages, useMessages } from "@/i18n";
@@ -251,6 +252,7 @@ function Content(props: RowProps) {
     };
 
     const flag = useFlagMark(id, times);
+    const pinned = useIsPinned(bare ? null : message);
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
@@ -268,6 +270,7 @@ function Content(props: RowProps) {
             .join(", "),
         replies ? format(t.chat.thread.replies, { count: replies }) : null,
         failedReply ? t.chat.thread.notSent : null,
+        pinned ? t.pinned.mark : null,
         flag ? t.chat.flagged : null,
         flag?.remind ? format(t.chat.reminderSet, { time: flag.remind }) : null,
     ];
@@ -366,6 +369,7 @@ function Content(props: RowProps) {
                     >
                         {edited ? `${time}, ${t.chat.edited}` : time}
                     </ThemedText>
+                    {pinned ? <PinMark /> : null}
                     {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
                 </View>
                 {task ? (
@@ -462,6 +466,20 @@ function Sending({ files }: { files: Attachment[] }) {
 }
 
 /** Beside the name: the person flagged this message, and when they are reminded of it. */
+/** As beside a pinned chat in the list. */
+function PinMark() {
+    const size = MARK * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <SymbolView
+            testID="mark-pinned"
+            name="pin.fill"
+            tintColor={colors.textTertiary}
+            size={size}
+            style={{ alignSelf: "center" }}
+        />
+    );
+}
+
 function FlagMark({ remind, large }: { remind: string | null; large: boolean }) {
     const size = MARK * Math.max(1, useWindowDimensions().fontScale);
     return (

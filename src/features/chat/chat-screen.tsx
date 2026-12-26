@@ -17,6 +17,7 @@ import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useChatProfile, useHiddenAfter } from "@/features/chat-page/use-chat-profile";
+import { usePins } from "@/features/chat-page/use-pins";
 import { useChat, useChats, useOfflineSince } from "@/features/chats/use-chats";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { retryData } from "@/features/data/data";
@@ -79,6 +80,8 @@ export function ChatScreen({
     /** An archived chat is not in the list, and one that was removed from it is not either. */
     const { answer } = useChatProfile(id, chat === null && chatList?.status === "ready");
     const unlisted = !chat && answer !== "gone" ? answer : null;
+    // Not in an archived chat: nothing can be pinned there.
+    usePins(id, chat !== null || (!!unlisted && !unlisted.archived));
     const offlineSince = useOfflineSince();
     const seen = useRead(id, undefined, at !== undefined);
     const list = useRef<FlatList<Item>>(null);

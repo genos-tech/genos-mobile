@@ -6,6 +6,7 @@ import { Alert } from "react-native";
 import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
+import { useIsPinned, usePin, usePins } from "@/features/chat-page/use-pins";
 import { useFlags, useTell } from "@/features/flags/use-flags";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -15,6 +16,7 @@ import { useToday } from "@/platform/use-today";
 import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { canPin } from "@shared/chat-pins";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose, editable, type NamedPicture } from "@shared/compose";
@@ -73,6 +75,9 @@ export function useMessageActions(
     const [editing, setEditing] = useState<Editing | null>(null);
 
     const tell = useTell();
+    const pins = usePins(open?.channelId ?? "", false);
+    const pinned = useIsPinned(open);
+    const pin = usePin();
     const flags = useFlags();
     const now = useToday();
     const react = useCallback(
@@ -267,6 +272,17 @@ export function useMessageActions(
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
             ...later(message),
+            ...(pins && canPin(message)
+                ? [
+                      {
+                          title: pinned ? t.pinned.unpin : t.pinned.pin,
+                          icon: pinned ? ("pin.slash" as const) : ("pin" as const),
+                          apart: true,
+                          stays: true,
+                          run: () => pin(message, !pinned),
+                      },
+                  ]
+                : []),
             ...(canDelete(message, me.userId) && !task
                 ? [
                       {

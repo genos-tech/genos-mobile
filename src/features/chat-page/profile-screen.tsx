@@ -21,6 +21,7 @@ import { type ChatMember, profileName, readChatProfile } from "@shared/chat-prof
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
+import { usePins } from "./use-pins";
 import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
 
 /** Up to so many are all shown; of more, the first ones and a row that shows the rest. */
@@ -42,6 +43,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const act = useChatAct();
     const hiddenAfter = useHiddenAfter(id);
     const { answer, failed, retry } = useChatProfile(id);
+    const pins = usePins(id);
     const [all, setAll] = useState(false);
 
     // The row of the chat list says most of it at once.
@@ -172,15 +174,28 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 </View>
             )}
-            {projectId === null ? null : (
-                <ActionRow
-                    place={ONLY}
-                    icon={icons.task}
-                    text={t.project.about}
-                    opens
-                    onPress={() => router.push(`/project/${projectId}/profile`)}
-                />
-            )}
+            <View>
+                {/* A server that does not know pins has none to show. */}
+                {pins ? (
+                    <ActionRow
+                        place={{ first: true, last: projectId === null }}
+                        icon="pin.square"
+                        text={t.pinned.title}
+                        value={pins.list.length ? String(pins.list.length) : undefined}
+                        opens
+                        onPress={() => router.push(`/chat/${id}/pinned`)}
+                    />
+                ) : null}
+                {projectId === null ? null : (
+                    <ActionRow
+                        place={{ first: !pins, last: true }}
+                        icon={icons.task}
+                        text={t.project.about}
+                        opens
+                        onPress={() => router.push(`/project/${projectId}/profile`)}
+                    />
+                )}
+            </View>
             {listed ? (
                 <Heading text={t.project.members} count={profile.members?.length ?? 0} />
             ) : null}
