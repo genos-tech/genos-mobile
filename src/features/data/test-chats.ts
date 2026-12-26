@@ -594,6 +594,14 @@ export async function fillWithTestEmoji(
     await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
 
+/** Which chats of the list above end with pictures, or say nothing else. */
+const CODED: Record<number, { names: string[]; alone?: boolean }> = {
+    0: { names: ["party"] },
+    1: { names: ["shape_05", "genos"] },
+    2: { names: ["shape_12", "party", "shape_03"], alone: true },
+    4: { names: ["shape_07"] },
+};
+
 export async function fillWithTestChats(
     store: ChatListStore &
         Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
@@ -605,10 +613,23 @@ export async function fillWithTestChats(
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
     await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
     await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
+    // With picture emoji in the last messages, for the lines that draw them.
+    const coded = Settings.get("genosTestCodes") === "1" ? CODED : {};
     const rows = CHATS[language].map((chat, index): Chat => {
         const id = `test-chat-${index + 1}`;
         const sent = new Date(now - chat.ago * MINUTE).toISOString();
         const mention = { type: "mention", props: { userId, userName: "Mika Lund" } };
+        const { names = [], alone = false } = coded[index] ?? {};
+        const text = alone ? "" : chat.text;
+        const pictures = names.map((name) => ({
+            type: "customEmoji",
+            props: {
+                name,
+                url: name.startsWith("shape_")
+                    ? `/media/team_emoji/global/${name}.png`
+                    : `/media/test-emoji-${name}.png`,
+            },
+        }));
         const last: Message = {
             id: `${id}-last`,
             channelId: id,
@@ -624,11 +645,12 @@ export async function fillWithTestChats(
                     type: "paragraph",
                     content: [
                         ...(chat.mention ? [mention] : []),
-                        { type: "text", text: (chat.mention ? " " : "") + chat.text, styles: {} },
+                        { type: "text", text: (chat.mention ? " " : "") + text, styles: {} },
+                        ...(pictures.length ? [words(" "), ...pictures] : []),
                     ],
                 },
             ],
-            bodyText: chat.text,
+            bodyText: [text, ...names.map((name) => `:${name}:`)].join(" ").trim(),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,

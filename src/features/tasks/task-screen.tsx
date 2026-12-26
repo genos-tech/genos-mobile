@@ -24,6 +24,7 @@ import { CardRow, placeOf, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
@@ -407,9 +408,12 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
-                <ThemedText variant="title" accessibilityRole="header" selectable>
-                    {task.title}
-                </ThemedText>
+                <EmojiText
+                    variant="title"
+                    accessibilityRole="header"
+                    selectable
+                    text={task.title}
+                />
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
                     {edit.offline ? (
                         <StatusPill {...pill} onPress={edit.sayOffline} />

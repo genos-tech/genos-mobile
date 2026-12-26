@@ -10,10 +10,10 @@ import { useEffect, useRef } from "react";
 import { Image, View } from "react-native";
 
 import { Press } from "@/components/press";
-import { ThemedText } from "@/components/themed-text";
 import { useUndo } from "@/components/undo";
 import { UndoButton } from "@/features/capture/undo-button";
 import { useCapture, useCaptureActions, useNoticeText } from "@/features/capture/use-capture";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { markCheck } from "@/platform/simulator-check";
@@ -91,7 +91,7 @@ export function GenosLine() {
                     }
                     size={18}
                 />
-                <ThemedText
+                <EmojiText
                     variant="callout"
                     numberOfLines={1}
                     // The system fixes the line's height, so the text cannot grow without end.
@@ -100,15 +100,16 @@ export function GenosLine() {
                         flexShrink: 1,
                         color: row || notice || toCheck ? colors.text : colors.textSecondary,
                     }}
-                >
-                    {row
-                        ? row.text
-                        : notice
-                          ? noticeText(notice)
-                          : toCheck
-                            ? format(t.capture.check, { count: toCheck })
-                            : t.capture.line}
-                </ThemedText>
+                    text={
+                        row
+                            ? row.text
+                            : notice
+                              ? noticeText(notice)
+                              : toCheck
+                                ? format(t.capture.check, { count: toCheck })
+                                : t.capture.line
+                    }
+                />
             </Press>
             {row ? (
                 <UndoButton title={t.capture.undo} onPress={row.undo} />

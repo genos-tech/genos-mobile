@@ -344,6 +344,12 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# Picture emoji in the short lines: the list, the peek, the inbox and the search.
+lines=(-genosTestCodes 1)
+check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
+check lines-chats-dark dark chats "${chats[@]}" "${lines[@]}"
+largest lines-chats-large-text light chats "${chats[@]}" "${lines[@]}"
+check lines-peek-light light chat-peek "${chats[@]}" "${lines[@]}" -genosTestPress chat-peek
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
@@ -394,6 +400,9 @@ largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
     -genosTestOffline 1
 search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check lines-search-light light search "${search[@]}" -genosTestCodes 1
+check lines-search-dark dark search "${search[@]}" -genosTestCodes 1
+largest lines-search-large-text light search "${search[@]}" -genosTestCodes 1
 check search-chat-light light search-chat "${search_chat[@]}"
 check search-chat-dark dark search-chat "${search_chat[@]}"
 check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
@@ -550,6 +559,9 @@ check inbox-rows-japanese light inbox "${inbox[@]}" "${rows[@]}" "${japanese[@]}
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.
 words=(-genosTestInbox words -genosTestPress inbox-answer)
+check lines-inbox-light light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+check lines-inbox-dark dark inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+largest lines-inbox-large-text light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
 largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
