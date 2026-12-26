@@ -83,7 +83,26 @@ function placeIn(row: Raw, section: Section, folders: Map<number, Folder>): stri
     return folders.get(numberOf(row.folderId) ?? -1)?.name ?? "";
 }
 
-export async function loadNotes(api: Api, teamId: string, userId: string): Promise<NoteLists> {
+/** Each, in order, with no more of them on their way than `atOnce`. */
+async function inTurns<T, R>(all: T[], atOnce: number, run: (one: T) => Promise<R>): Promise<R[]> {
+    const results: R[] = [];
+    let next = 0;
+    const work = async () => {
+        while (next < all.length) {
+            const index = next++;
+            results[index] = await run(all[index]!);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(atOnce, all.length) }, work));
+    return results;
+}
+
+export async function loadNotes(
+    api: Api,
+    teamId: string,
+    userId: string,
+    atOnce = 8
+): Promise<NoteLists> {
     const ask = (list: string) =>
         api
             .get<unknown>(`/api/v2/note/${list}/`, { team_id: teamId, user_id: userId })
@@ -92,7 +111,7 @@ export async function loadNotes(api: Api, teamId: string, userId: string): Promi
                 if (error instanceof ApiError && error.kind === "forbidden") return [];
                 throw error;
             });
-    const [mine, team, task, shared, chat, myFolders, teamFolders, recent] = await Promise.all(
+    const [mine, team, task, shared, chat, myFolders, teamFolders, recent] = await inTurns(
         [
             "personal/meta",
             "team/meta",
@@ -102,7 +121,9 @@ export async function loadNotes(api: Api, teamId: string, userId: string): Promi
             "personal/folder",
             "team/folder",
             "recent/meta",
-        ].map(ask)
+        ],
+        atOnce,
+        ask
     );
 
     const foldersOf = (value: unknown, section: Folder["section"]) =>
@@ -246,7 +267,8 @@ export function createNotes({
 }: {
     store: NoteStore;
     /** Null in a build with no servers. */
-    load: (() => Promise<NoteLists>) | null;
+    /** `atOnce`: how many requests may be on their way together. */
+    load: ((atOnce?: number) => Promise<NoteLists>) | null;
     now?: () => number;
     onError?: (error: unknown) => void;
 }) {
@@ -278,12 +300,12 @@ export function createNotes({
             })
             .catch(onError));
 
-    async function ask() {
+    async function ask(atOnce?: number) {
         await open();
         if (!load) return fail();
         const at = now();
         try {
-            const value = await load();
+            const value = await load(atOnce);
             if (stopped) return;
             // The same lists keep their identity, so nothing is drawn again.
             const same = JSON.stringify(value) === JSON.stringify(page.value);
@@ -296,9 +318,9 @@ export function createNotes({
         }
     }
 
-    const refresh = (): Promise<void> => {
+    const refresh = (atOnce?: number): Promise<void> => {
         if (stopped) return Promise.resolve();
-        return (running ??= ask().finally(() => {
+        return (running ??= ask(atOnce).finally(() => {
             running = null;
         }));
     };
@@ -312,7 +334,19 @@ export function createNotes({
             return () => void listeners.delete(listener);
         },
 
-        refresh,
+        refresh: () => refresh(),
+
+        /**
+         * The lists, when the server told them no longer ago than this: asked for only if the
+         * copy is older, and with few requests at once, as nobody waits for them. Null when it
+         * did not answer.
+         */
+        async fresh(maxAge: number): Promise<NoteLists | null> {
+            const recent = () => page.asOf !== null && now() - page.asOf < maxAge;
+            await open();
+            if (!recent()) await refresh(2);
+            return recent() ? page.value : null;
+        },
 
         /** While the lists are on a screen: asked for now, and with every new connection. */
         watch() {

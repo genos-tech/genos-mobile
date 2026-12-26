@@ -234,3 +234,62 @@ describe("on the device", () => {
         expect(notes.get().value).toBe(lists);
     });
 });
+
+describe("before the tab is opened", () => {
+    const TEN_MINUTES = 10 * 60_000;
+
+    async function setup() {
+        const db = nodeDatabase();
+        await migrate(db);
+        const store = createStore(db);
+        const clock = { now: 1 };
+        const fail = { on: false };
+        const load = jest.fn(async (atOnce?: number) => {
+            if (fail.on) throw new ApiError("offline");
+            return loadNotes(serve(answers()).api, "team", "me", atOnce);
+        });
+        const notes = createNotes({ store, load, now: () => clock.now });
+        return { notes, load, clock, fail };
+    }
+
+    test("the lists are asked for only when the copy is old, a few requests at once", async () => {
+        const { notes, load, clock } = await setup();
+        expect((await notes.fresh(TEN_MINUTES))!.notes).not.toHaveLength(0);
+        expect(load.mock.calls).toEqual([[2]]);
+
+        clock.now += TEN_MINUTES - 1;
+        expect(await notes.fresh(TEN_MINUTES)).not.toBeNull();
+        expect(load).toHaveBeenCalledTimes(1);
+
+        clock.now += 1;
+        await notes.fresh(TEN_MINUTES);
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    test("an old copy does not count as what the server says now", async () => {
+        const { notes, clock, fail } = await setup();
+        await notes.fresh(TEN_MINUTES);
+        clock.now += TEN_MINUTES;
+        fail.on = true;
+        expect(await notes.fresh(TEN_MINUTES)).toBeNull();
+        // It stays on the screen all the same.
+        expect(notes.get().value).not.toBeNull();
+    });
+
+    test("no more requests are on their way than asked for", async () => {
+        const { api } = serve(answers());
+        let now = 0;
+        let most = 0;
+        const slow = {
+            get: async (path: string, query: Record<string, string>) => {
+                most = Math.max(most, ++now);
+                await new Promise((done) => setTimeout(done, 1));
+                now -= 1;
+                return api.get(path, query);
+            },
+        } as unknown as Api;
+        const lists = await loadNotes(slow, "team", "me", 2);
+        expect(most).toBe(2);
+        expect(lists).toEqual(await load(answers()));
+    });
+});

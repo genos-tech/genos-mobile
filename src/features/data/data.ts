@@ -138,6 +138,9 @@ let running: Promise<Running | null> | null = null;
 /** Resolves when what was paused last has ended. Never rejects. */
 let paused: Promise<void> = Promise.resolve();
 
+/** The lists of notes are not asked for ahead again sooner than this. */
+const FRESH_NOTES_MS = 10 * 60_000;
+
 /** What the screens see of it. */
 export type DataState =
     | { status: "starting" }
@@ -287,7 +290,7 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const notes = createNotes({
         store,
-        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
     /** With no server there is nothing to find. */
@@ -531,6 +534,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
+        notes: () => notes.fresh(FRESH_NOTES_MS),
         pictures: files.ahead,
         onError,
     });
