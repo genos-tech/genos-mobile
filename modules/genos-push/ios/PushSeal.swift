@@ -13,6 +13,8 @@ struct PushWords: Decodable, Equatable {
     let body: String
     let url: String
     let category: String
+    /// The id of the team it is about. An older server does not say it.
+    let team: String?
 }
 
 /// Opens the sealed part of a notification. Apple carries it and cannot read it.

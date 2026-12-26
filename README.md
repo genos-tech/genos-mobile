@@ -185,6 +185,7 @@ Account button, which then shows the team that is open. With one team nothing of
 - The limit for the database is the phone's, not each team's: the open team gets what the others
   leave, and at least an equal part. The folder of fetched files has one limit for all.
 - When the server no longer names a team as the person's, its copy is deleted.
+- A tapped notification of another team's chat opens it there.
 
 ## Web parts
 

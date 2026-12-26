@@ -100,6 +100,32 @@ jest.mock("@/platform/key-store", () => {
         installMark: { isFreshInstall: () => false, set: () => {} },
     };
 });
+jest.mock("@/platform/push", () => ({
+    pushBuilt: true,
+    phone: {
+        permission: async () => "undetermined",
+        forget: async () => {},
+        setBadge: async () => {},
+    },
+}));
+let mockTapped: unknown = null;
+const mockTold = new Set<() => void>();
+jest.mock("expo-notifications", () => ({
+    setNotificationHandler: () => {},
+    useLastNotificationResponse: () =>
+        jest.requireActual("react").useSyncExternalStore(
+            (tell: () => void) => {
+                mockTold.add(tell);
+                return () => mockTold.delete(tell);
+            },
+            () => mockTapped
+        ),
+    clearLastNotificationResponse: () => {
+        mockTapped = null;
+        mockTold.forEach((tell) => tell());
+    },
+}));
+
 const TIME = "2026-12-01T10:00:00.000Z";
 const line = (team: string, chat: string) => ({
     id: `m-${chat}`,
@@ -127,6 +153,8 @@ const WORDS: Record<string, string> = { t1: "Crimson", t2: "Turquoise", t3: "Och
 const NAMES: Record<string, string> = { t1: "One", t2: "Two", t3: "Three" };
 let mine = ["t1", "t2", "t3"];
 let online = true;
+/** What a chat that is in no list says, as an app from before asks for it. */
+let channel: unknown = null;
 const posted: { path: string; body: Record<string, unknown> }[] = [];
 
 function answer(url: URL): unknown {
@@ -140,6 +168,7 @@ function answer(url: URL): unknown {
         const messages = inside[3] === "messages" ? [line(WORDS[inside[2]!]!, inside[1]!)] : [];
         return { server_time: TIME, data: { messages } };
     }
+    if (/^\/api\/v3\/channels\/[^/]+\/$/.test(path)) return channel;
     if (path === "/api/v2/app/session/end/") return { ended: true };
     if (path === "/api/v2/task/questions/open/") return { questions: [], answered: [] };
     if (path === "/api/v2/inbox/") return { server_time: TIME, data: { items: [] } };
@@ -222,6 +251,11 @@ async function change(to: string) {
 }
 const chatOn = async (word: string) =>
     expect(await screen.findByText(`${word} chat`)).toBeOnTheScreen();
+async function tap(url: string, team?: string) {
+    mockTapped = { notification: { request: { content: { data: { url, team } } } } };
+    await act(async () => mockTold.forEach((tell) => tell()));
+}
+
 const systemFetch = globalThis.fetch;
 const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 const pace = { ...PACE };
@@ -233,6 +267,8 @@ beforeEach(() => {
     mine = ["t1", "t2", "t3"];
     online = true;
     mockSends = true;
+    channel = null;
+    mockTapped = null;
     alert.mockClear();
     Object.assign(PACE, { lookAfterMs: 20, sentYetMs: 20 });
 });
@@ -398,7 +434,8 @@ test("a sign-out leaves nothing of any of three teams", async () => {
     expect(alert.mock.calls[0]![1]).toMatch(/^Everything of your teams on this phone/);
     await act(async () => session.signOut());
     expect(files.size).toBe(0);
-    expect([...store().values.keys()]).toEqual([]);
+    // The number of this installation says nothing about a person.
+    expect([...store().values.keys()]).toEqual(["genosDeviceId"]);
     for (const folder of ["outgoing", "outgoing-teams"]) {
         expect(new Directory(Paths.document, folder).exists).toBe(false);
     }
@@ -459,4 +496,69 @@ test("with one team there is nothing to change, and Account says what it always 
     expect(alert.mock.calls[0]![1]).toMatch(/^Messages and notes that were not sent yet/);
     expect([...files.keys()]).toEqual([HOME]);
     expect(kept().homeTeamId).toBeUndefined();
+});
+
+describe("a tapped notification", () => {
+    test("of another team's chat opens it there", async () => {
+        await openApp();
+        await tap("/workspace/chat/gm/c-t2", "t2");
+        await connect("t2");
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t2"));
+        expect(await screen.findByText("Turquoise line")).toBeOnTheScreen();
+        expect(seen(/Crimson/)).toEqual([]);
+        expect(kept().teamId).toBe("t2");
+        // And back is that team's list, not the one before.
+        await act(async () => router.back());
+        await chatOn("Turquoise");
+    });
+
+    test("of another team's task or inbox changes the team too", async () => {
+        await openApp();
+        await tap("/workspace/tasks/project/3/task/57", "t2");
+        await waitFor(() => expect(screen).toHavePathname("/task/57"));
+        expect(kept().teamId).toBe("t2");
+    });
+
+    test("of a chat that is in the open team's list too opens it here", async () => {
+        await openApp();
+        await tap("/workspace/chat/dm/c-t1", "t2");
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t1"));
+        expect(kept().teamId).toBe("t1");
+    });
+
+    test("from a server that does not say the team is looked up", async () => {
+        channel = { id: "c-t2", teamId: "t2" };
+        await openApp();
+        await tap("/workspace/chat/gm/c-t2");
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t2"));
+        expect(kept().teamId).toBe("t2");
+        // Nobody can say: it opens here, as before.
+        channel = null;
+        await tap("/workspace/chat/gm/c-t9");
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t9"));
+        expect(kept().teamId).toBe("t2");
+    });
+
+    test("of a team the person is not in says so, and nothing changes", async () => {
+        await openApp();
+        await tap("/workspace/chat/gm/c-t7", "t7");
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+        expect(alert.mock.calls[0]!.slice(0, 2)).toEqual([
+            "The other team did not open",
+            "You are not in this team any more.",
+        ]);
+        expect(screen).toHavePathname("/");
+        expect(kept().teamId).toBe("t1");
+    });
+
+    test("that starts the app opens in its team", async () => {
+        await openApp();
+        await change("Two");
+        await connect("t2");
+        await chatOn("Turquoise");
+        await tap("/workspace/chat/gm/c-t1", "t1");
+        // It comes before anything else is ready, as at a start.
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t1"));
+        expect(await screen.findByText("Crimson line")).toBeOnTheScreen();
+    });
 });
