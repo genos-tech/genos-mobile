@@ -789,6 +789,16 @@ export const ja: Messages = {
         writeMore: "続けて質問…",
         writeShort: "質問",
         send: "質問を送信",
+        consent: {
+            title: "Genos で AI を使いますか？",
+            body: "回答するために、質問と、必要な範囲のワークスペースの内容（メッセージ、タスク、ノート、カレンダーの予定）を Google（Gemini）に送信します。ウェブ検索では検索語を Tavily に送信します。",
+            yes: "許可する",
+            no: "今はしない",
+            privacy: "プライバシーポリシー",
+            later: "「アカウント」の「設定」でいつでも変更できます。",
+            failed: "保存できませんでした。もう一度お試しください。",
+            outdated: "AI を許可するには、Genos をアップデートしてください。",
+        },
         stop: "回答を止める",
         startNew: "新しい会話",
         offline: "オフライン。質問はここに残ります",
@@ -987,6 +997,7 @@ export const ja: Messages = {
         or: "または",
         google: "Google でサインイン",
         github: "GitHub でサインイン",
+        apple: "Apple でサインイン",
         newHere: "Genos は初めてですか？",
         create: "アカウントを作成",
         opensBrowser: "ブラウザで genosai.dev を開きます",
@@ -995,6 +1006,18 @@ export const ja: Messages = {
             "サインアウトし、このスマートフォンからデータを削除しました。Genos に接続できなかったため、サーバー側のセッションはまだ終了していません。アプリが自動で再試行します。",
         tryNow: "今すぐ試す",
         test: "テストセッションを使う",
+    },
+    appleAccount: {
+        title: "アカウントを作成",
+        email: "メールアドレス",
+        hidden: "Genosからのメールは、Appleがあなたに転送します。",
+        terms: "利用規約",
+        privacy: "プライバシーポリシー",
+        agree: "作成すると、両方に同意したことになります。",
+        create: "同意してアカウントを作成",
+        back: "アカウントを持っています",
+        useOther: "以前と同じ方法でサインインしてください。",
+        workspace: "{name}のワークスペース",
     },
     signInProblem: {
         noEmail: "メールアドレスを入力してください。",
@@ -1021,6 +1044,16 @@ export const ja: Messages = {
             "アプリからのサインインはまだご利用いただけません。それまではブラウザで Genos をお使いください。",
         server: "現在 Genos に問題が発生しています。しばらくしてからお試しください。",
         device: "このスマートフォンにサインイン情報を保存できませんでした。再起動して、もう一度お試しください。",
+        appleFailed: "Appleでのサインインが完了しませんでした。もう一度お試しください。",
+        appleUnavailable: "Appleから応答がありません。少し待ってからお試しください。",
+        emailInUse:
+            "このメールアドレスのGenosアカウントがすでにあります。以前と同じ方法でサインインしてください。",
+        emailInUsePassword:
+            "このメールアドレスのGenosアカウントがすでにあります。パスワードでサインインしてください。",
+        emailInUseGoogle:
+            "このメールアドレスのGenosアカウントがすでにあります。下の「Google でサインイン」をお使いください。",
+        emailInUseGitHub:
+            "このメールアドレスのGenosアカウントがすでにあります。下の「GitHub でサインイン」をお使いください。",
     },
     twoStep: {
         title: "2段階認証",

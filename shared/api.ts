@@ -179,13 +179,16 @@ export function createStreams(options: {
 
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
+    // A body can be read once only, and more than one question is asked of it.
+    let read: Promise<unknown> | undefined;
+    const once: Reply = { status, json: () => (read ??= reply.json()) };
     return new ApiError(
         kindOf(status),
         status,
-        (status === 403 || status === 404) && (await isApiRefusal(reply)),
+        (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
-        (status === 413 || status === 429) && (await isPlanLimit(reply)),
-        status === 410 ? await codeOf(reply) : undefined
+        (status === 413 || status === 429) && (await isPlanLimit(once)),
+        status === 403 || status === 410 ? await codeOf(once) : undefined
     );
 }
 
