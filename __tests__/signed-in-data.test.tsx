@@ -269,6 +269,15 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(mockSent).toEqual([]);
 });
 
+test("a chat is on the device before it is first opened, and goes with the sign-out", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    // Nobody opened it: it is fetched once the list is there.
+    await waitFor(async () => expect(await data.store.messages("c1")).toHaveLength(2));
+    await act(async () => session.signOut());
+    expect(files.size).toBe(0);
+});
+
 test("after a break the chats on the screen are brought up to date first", async () => {
     const list = answers["/api/v3/channels/"];
     const others = ["c2", "c3", "c4"];
@@ -523,13 +532,18 @@ test("what the parts ask for at once, at the first connection and at the next on
         "/api/v3/reminders/",
     ];
     const paths = () => asked().map((path) => path.split("?")[0]);
+    // As the server answers when nothing is new: without this, every chat here is asked for.
+    const changed = "/api/v3/channels/changed/";
+    answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
     try {
         await openChats();
         const data = (await startData(account))!;
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
         // Also the team's emoji and the account's quick reactions.
         const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
-        await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji].sort()));
+        // And then, one at a time, the chat that is not on the device yet.
+        const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/"];
+        await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji, ...ahead].sort()));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
         await act(async () => mockSockets[0]!.connect());
@@ -539,6 +553,7 @@ test("what the parts ask for at once, at the first connection and at the next on
         await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
+        delete answers[changed];
         mockFetch.mockImplementation(answer);
     }
 });
