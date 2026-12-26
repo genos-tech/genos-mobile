@@ -152,3 +152,11 @@ test("a copy that was taken away does not come back when the connection goes", a
     await act(async () => router.setParams({ again: "1" }));
     expect(reading()).toBe(false);
 });
+
+test("a heading stops growing before it fills a phone set to large text", async () => {
+    await open();
+    // Level 2: 32 points, up to 64.
+    expect(screen.getByText("Goal")).toHaveProp("maxFontSizeMultiplier", 2);
+    // Body text follows the phone all the way.
+    expect(screen.getByText("Print two tickets").props.maxFontSizeMultiplier).toBeUndefined();
+});
