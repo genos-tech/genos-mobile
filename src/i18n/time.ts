@@ -2,7 +2,7 @@
 import { useCalendars, useLocales } from "expo-localization";
 import { useMemo } from "react";
 
-import { useMessages } from "./index";
+import { appLocale, useMessages } from "./index";
 
 /** Making a formatter is slow, using one is fast, and a list needs one for every row. */
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -130,7 +130,7 @@ export function createTimes(
 }
 
 export function useTimes(): Times {
-    const locale = useLocales()[0]?.languageTag ?? "en";
+    const locale = appLocale(useLocales())?.languageTag ?? "en";
     const calendar = useCalendars()[0];
     const hours24 = calendar?.uses24hourClock;
     const zone = calendar?.timeZone ?? undefined;

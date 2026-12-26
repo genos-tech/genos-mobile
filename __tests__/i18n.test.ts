@@ -1,4 +1,4 @@
-import { CATALOGS, pickMessages } from "@/i18n";
+import { appLocale, CATALOGS, pickMessages } from "@/i18n";
 
 const flat = (value: object, prefix = ""): [string, string][] =>
     Object.entries(value).flatMap(([key, v]) =>
@@ -98,4 +98,14 @@ test("an unsupported language falls back to English", () => {
     expect(pickMessages("de")).toBe(CATALOGS.en);
     expect(pickMessages(undefined)).toBe(CATALOGS.en);
     expect(pickMessages("ja")).toBe(CATALOGS.ja);
+});
+
+test("the app's language is the first of the device's that it has", () => {
+    const of = (...codes: string[]) =>
+        appLocale(codes.map((languageCode) => ({ languageCode })))?.languageCode;
+    expect(of("de", "ar", "fr")).toBe("ar");
+    expect(of("ja", "en")).toBe("ja");
+    // None that the app has: the first, which reads as English.
+    expect(of("de", "it")).toBe("de");
+    expect(of()).toBeUndefined();
 });

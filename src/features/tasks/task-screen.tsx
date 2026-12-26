@@ -10,6 +10,7 @@ import {
     AccessibilityInfo,
     ActivityIndicator,
     FlatList,
+    I18nManager,
     Linking,
     RefreshControl,
     View,
@@ -95,7 +96,7 @@ const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
 const RELATION_ICON: Record<Relation, SymbolViewProps["name"]> = {
     milestone: "flag",
-    parent: "arrow.turn.left.up",
+    parent: I18nManager.isRTL ? "arrow.turn.right.up" : "arrow.turn.left.up",
     blockedBy: "nosign",
     blocking: "hand.raised",
 };

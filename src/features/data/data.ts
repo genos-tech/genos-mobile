@@ -19,6 +19,7 @@ import {
     type NotSent,
     notSent,
 } from "@/features/offline/store";
+import { appLocale } from "@/i18n";
 import { dateOf } from "@/i18n/time";
 import { databases, openDatabase, removeDatabases } from "@/platform/database";
 import { emojiFolder } from "@/platform/emoji-folder";
@@ -507,7 +508,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             server,
             teamId,
             // Only the language: the server does not know "ja-JP".
-            locale: () => getLocales()[0]?.languageCode ?? "en",
+            locale: () => appLocale(getLocales())?.languageCode ?? "en",
             draft: chats.get().drafts[ASK_DRAFT],
             keepDraft: (text) => chats.saveDraft(ASK_DRAFT, text),
             onError,
