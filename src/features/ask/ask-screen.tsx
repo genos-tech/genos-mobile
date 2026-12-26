@@ -21,6 +21,7 @@ import type { Ask, AskOpening } from "@shared/ask";
 import { format } from "@shared/format";
 
 import { AskField } from "./ask-field";
+import { Consent } from "./consent";
 import { FirstQuestion } from "./first-question";
 import { Card } from "./card";
 import { leave } from "./leave";
@@ -56,7 +57,8 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
             if (said) announce(said);
         }
     }, [last, t]);
-    const refused = problem && t.problem[problem];
+    const asking = problem === "consent";
+    const refused = problem && problem !== "consent" ? t.problem[problem] : null;
     useEffect(() => {
         if (refused) announce(`${refused.title}. ${refused.body}`);
     }, [refused]);
@@ -145,12 +147,22 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                                     />
                                 ))}
                             </View>
-                        ) : refused ? null : (
+                        ) : refused || asking ? null : (
                             <FirstQuestion
                                 typed={draft}
                                 onIdea={(question) => ask?.write(question)}
                             />
                         )}
+                        {asking && ask ? (
+                            <View
+                                style={{
+                                    paddingHorizontal: spacing.md,
+                                    paddingTop: last ? 0 : spacing.md,
+                                }}
+                            >
+                                <Consent ask={ask} />
+                            </View>
+                        ) : null}
                         {refused ? (
                             <View
                                 style={{

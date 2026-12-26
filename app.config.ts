@@ -66,12 +66,17 @@ const config: ExpoConfig = {
     userInterfaceStyle: "automatic",
     ios: {
         bundleIdentifier: id,
+        usesAppleSignIn: push,
         // The Genos mark alone, edge to edge: on white, and on the system's own dark background.
         icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon-dark.png" },
         // iPad can be added later; Apple does not allow taking it away again.
         supportsTablet: false,
         // HTTPS only. A test build may also reach a development server on the local network.
         infoPlist: {
+            // Lets the web app's worker run in a web view, which serves the kept code (MIP-3847).
+            // With it, every web view of the app must set `limitsNavigationsToAppBoundDomains`
+            // (`__tests__/web-views.test.ts`): it stays on genosai.dev or pages of the app's own.
+            WKAppBoundDomains: ["genosai.dev"],
             NSAppTransportSecurity: {
                 NSAllowsArbitraryLoads: false,
                 NSAllowsLocalNetworking: !production,
@@ -115,6 +120,10 @@ const config: ExpoConfig = {
         // entitlement in every build.
         ["expo-notifications", { enableRemoteNotifications: push }],
         ...(push ? ["./plugins/with-push"] : []),
+        // Sign in with Apple needs a paid team too, so it is in the builds that have push. The
+        // package's own plugin would otherwise put its entitlement into every build.
+        ...(push ? [] : ["./plugins/without-apple-sign-in"]),
+        "expo-apple-authentication",
     ],
 };
 
