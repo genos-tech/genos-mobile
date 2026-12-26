@@ -184,6 +184,21 @@ describe("the code the phone keeps", () => {
         ]);
     });
 
+    test("where that page does not load, the next view goes to its page without it", async () => {
+        await start();
+        web.silent = true;
+        await act(async () => jest.advanceTimersByTime(WARM_AFTER_MS));
+        const first = web.view()!;
+        expect(first.props.source.uri).toContain("/app/code-boot.html");
+        // An older web app answers 404 there, before any page has said a thing.
+        await act(async () => first.props.onHttpError({ nativeEvent: {} }));
+        web.silent = false;
+        await go("/a");
+        expect(web.view()).not.toBe(first);
+        expect(web.view()!.props.source.uri).not.toContain("code-boot");
+        expect(web.page()).toBe(page("1"));
+    });
+
     test("the files a view names are kept, and only from a page of Genos", async () => {
         await start();
         await act(async () => jest.advanceTimersByTime(WARM_AFTER_MS));

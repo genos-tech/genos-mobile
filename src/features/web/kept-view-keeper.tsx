@@ -39,6 +39,8 @@ export function KeptViewKeeper() {
     const view = useKeptView();
     const teamId = session.status === "signed-in" ? session.account.teamId : null;
     const opened = useRef({ visit: -1, at: 0 });
+    /** The page that takes the code did not load (an older web app has none): views go without. */
+    const [plain, setPlain] = useState(false);
 
     useLayoutEffect(() => {
         if (owner) keptView.own(owner);
@@ -79,7 +81,13 @@ export function KeptViewKeeper() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
         >
-            <Page key={`${owner}:${view.life}`} reader={{ teamId, language }} timed={timed} />
+            <Page
+                key={`${owner}:${view.life}`}
+                reader={{ teamId, language }}
+                timed={timed}
+                plain={plain}
+                onNoBootPage={() => setPlain(true)}
+            />
         </View>
     );
 }
@@ -97,17 +105,28 @@ async function handCode(
 }
 
 /** One web view, from its start to its end. */
-function Page({ reader, timed }: { reader: Reader; timed: (event: string) => void }) {
+function Page({
+    reader,
+    timed,
+    plain,
+    onNoBootPage,
+}: {
+    reader: Reader;
+    timed: (event: string) => void;
+    plain: boolean;
+    onNoBootPage: () => void;
+}) {
     const view = useKeptView();
     const handle = useRef<WebPartHandle>(null);
     // Its first address stays: a new one would start the web app again.
-    const [first] = useState(() => ({
-        life: view.life,
-        visit: view.visit,
+    const [first] = useState(() => {
+        const to = keptPath(view.shown?.path ?? idlePath(reader), view.visit);
         // By way of the page that takes the stored code, and then on to this one.
-        path: bootPath(keptPath(view.shown?.path ?? idlePath(reader), view.visit)),
-    }));
+        return { life: view.life, visit: view.visit, path: plain ? to : bootPath(to) };
+    });
     const sent = useRef(first.visit);
+    /** Whether a page of this view has said anything. */
+    const spoke = useRef(false);
 
     useEffect(() => {
         if (!view.listening || view.visit === sent.current) return;
@@ -118,6 +137,7 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
 
     /** Whether `web-part.tsx` is to act on a message. */
     const accept = (message: FromWeb, data: string) => {
+        spoke.current = true;
         // Said by the view, whichever page it is on.
         if (message.type === "need-token" || message.type === "account-changed") return true;
         if (message.type === "code-wanted") {
@@ -177,7 +197,10 @@ function Page({ reader, timed }: { reader: Reader; timed: (event: string) => voi
                 ref={handle}
                 source={{ kind: "page", path: first.path }}
                 accept={accept}
-                onLost={(how) => keptView.lost(how, first.life)}
+                onLost={(how) => {
+                    if (how === "failed" && !spoke.current) onNoBootPage();
+                    keptView.lost(how, first.life);
+                }}
                 onOpenLink={(url) => inFront()?.openLink(url)}
                 onClose={() => inFront()?.close()}
                 onBar={toBar}

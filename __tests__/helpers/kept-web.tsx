@@ -19,9 +19,12 @@ export const web = {
     views: [] as FakeView[],
     /** A web app from before it could be sent from page to page. */
     old: false,
+    /** A page that does not load, so it says nothing. */
+    silent: false,
     reset() {
         web.views = [];
         web.old = false;
+        web.silent = false;
     },
     /** The view that is there now. */
     view: () => web.views.filter((view) => !view.gone).at(-1),
@@ -86,7 +89,9 @@ function WebView({ ref, ...props }: Record<string, any>) {
         const view = web.views[id]!;
         view.gone = false;
         const visit = visitOf(view);
-        if (visit !== undefined) message(view, { type: "ready", listening: true, visit });
+        if (visit !== undefined && !web.silent) {
+            message(view, { type: "ready", listening: true, visit });
+        }
         return () => {
             view.gone = true;
         };
