@@ -54,6 +54,9 @@ export function tellDone(text: string): void {
     announce(text);
 }
 
+/** It names something of the team that is left. */
+export const forgetUndo = () => set(null);
+
 export function useUndo(): Done | null {
     const done = useSyncExternalStore(subscribe, () => now);
     return (

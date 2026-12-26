@@ -16,7 +16,10 @@ jest.mock("expo-router", () => ({
 let mockPerson: object | null = null;
 jest.mock("@/features/people/use-people", () => ({ usePerson: () => ({ person: mockPerson }) }));
 let mockData: object = { status: "loading" };
-jest.mock("@/features/data/data", () => ({ useDataState: () => mockData }));
+jest.mock("@/features/data/data", () => ({
+    useDataState: () => mockData,
+    useNotSent: () => new Map(),
+}));
 jest.mock("@/features/session/session", () => ({
     api: { get: (path: string) => mockGet(path) },
     session: { signOut: jest.fn() },
@@ -44,6 +47,8 @@ test("who it is, the team of this phone, and the settings", async () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith("/person/u1?name=Mika%20Lund");
     await fireEvent.press(screen.getByRole("button", { name: "Status, 🏡 WFH" }));
     expect(mockRouter.push).toHaveBeenLastCalledWith("/status");
+    await fireEvent.press(screen.getByRole("button", { name: "Join or create a team" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/join-team");
     await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
 });

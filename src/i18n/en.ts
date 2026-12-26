@@ -1221,9 +1221,41 @@ export const en = {
         guest: "Guest",
         other: "Use another account",
         loading: "Loading your teams",
-        noTeam: "You are not in a team yet. Create or join one on genosai.dev, then check again.",
-        openWebsite: "Open genosai.dev",
+        /** A new person's first workspace is made without a form. */
+        settingUp: "Setting up your workspace",
+        notSetUp: "Your workspace could not be set up. Create a team here instead.",
+        invited:
+            "You were invited to a team. Copy the link from the invitation email and put it in here.",
+        /** For a server that cannot say which team it was. */
+        asked: "You asked to join a team. It opens here once its owner agrees.",
         checkAgain: "Check again",
+    },
+    /** Join a team or create one: the ways the web has too. */
+    joinTeam: {
+        title: "Join or create a team",
+        join: "Join",
+        create: "Create",
+        entry: "Team ID or invitation link",
+        entryHint: "Someone in the team can send you either.",
+        find: "Find team",
+        enter: { team: "Ask to join", mine: "Open", invitation: "Join team" },
+        ownerAgrees: "The team’s owner has to agree first.",
+        invited: "You are invited",
+        waiting: "Waiting for the owner to agree",
+        declined: "The owner declined",
+        name: "Team name",
+        sample: "Sample data",
+        sampleHint: "Example projects, chats and notes. You can remove them later.",
+        createTeam: "Create team",
+        noEntry: "Enter a team ID or an invitation link.",
+        notAnId: "That is not a team ID or an invitation link.",
+        noSuchTeam: "No team has this ID. Check it and try again.",
+        already: "This is the team you are in now.",
+        invitationOver: "This invitation is not valid any more. Ask for a new one.",
+        otherAddress: "This invitation is for {email}. Sign in with that address to use it.",
+        noName: "Enter a name for the team.",
+        nameTaken: "This name is taken or cannot be used. Try another one.",
+        failed: "That did not work. Try again in a moment.",
     },
     account: {
         open: "Account",
@@ -1234,6 +1266,23 @@ export const en = {
         leave: {
             title: "Sign out of Genos?",
             body: "Messages and notes that were not sent yet are deleted from this phone.",
+            bodyTeams:
+                "Everything of your teams on this phone is deleted, with the messages and notes that were not sent yet.",
+        },
+    },
+    /** For a person in more than one team. */
+    teams: {
+        change: "Switch team",
+        about: "About this team",
+        search: "Search teams",
+        opening: "Opening {team}",
+        notSent: "{count} not sent",
+        notOpened: "{team} did not open",
+        otherNotOpened: "The other team did not open",
+        why: {
+            offline: "It was not opened on this phone before, so it needs a connection.",
+            gone: "You are not in this team any more.",
+            failed: "The phone could not save the change. Try again.",
         },
     },
     peek: {

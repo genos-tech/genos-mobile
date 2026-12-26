@@ -233,8 +233,10 @@ async function isPlanLimit(reply: Reply): Promise<boolean> {
 }
 
 async function codeOf(reply: Reply): Promise<string | undefined> {
-    const body = (await reply.json().catch(() => null)) as { code?: unknown } | null;
-    return typeof body?.code === "string" ? body.code : undefined;
+    const body = (await reply.json().catch(() => null)) as Record<string, unknown> | null;
+    // The first workspace says it under the second name.
+    const said = body?.code ?? body?.reason;
+    return typeof said === "string" ? said : undefined;
 }
 
 function kindOf(status: number): ApiErrorKind {

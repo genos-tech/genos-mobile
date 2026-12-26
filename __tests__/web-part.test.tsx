@@ -9,6 +9,7 @@ import { isAllowedAddress, pageUrl, parseFromWeb, type WebPartSource } from "@sh
 
 const mockView = { injected: [] as string[], props: {} as Record<string, any> };
 
+jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn() }));
 jest.mock("react-native-webview", () => {
     const { useImperativeHandle } = jest.requireActual("react");
     return {

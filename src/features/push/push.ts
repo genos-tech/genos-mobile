@@ -72,6 +72,10 @@ export function linkOf(data: unknown): AppLink | null {
     return typeof url === "string" && url ? parseLink(url) : null;
 }
 
+/** The team a notification says it is about. Not there from a server that does not say it yet. */
+export const teamOf = (data: unknown): unknown =>
+    (data as { team?: unknown } | null | undefined)?.team;
+
 /** The app's path of what a link shows, as `usePathname` says it. */
 function pathOf(link: AppLink): string {
     if (link.screen === "chat" && link.threadId && !link.commentId) {
