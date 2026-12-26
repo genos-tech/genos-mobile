@@ -24,7 +24,7 @@ import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
 import { servers } from "@/platform/servers";
-import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
+import { useTestPress } from "@/platform/test-press";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -128,7 +128,8 @@ function Push({ account }: { account: OpenAccount }) {
     }, [words]);
     useTestPress(
         "notification",
-        TEST_PRESSES
+        // Written out, so that a release does not hold it.
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
             ? async () => {
                   const { sendTestNotification } = await import("./test-notification");
                   await sendTestNotification(words);
