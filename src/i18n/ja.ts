@@ -194,7 +194,6 @@ export const ja: Messages = {
         search: "メンバーを検索",
         group: "新しいグループ",
         groupName: "グループ名",
-        private: "プライベートグループ",
         members: "メンバー",
         create: "作成",
         creating: "作成中…",
@@ -917,7 +916,7 @@ export const ja: Messages = {
         showAll: "{count}件すべて表示",
         untitled: "無題の To-Do",
         empty: {
-            title: "すべて完了しました！",
+            title: "すべて完了しました",
             body: "書きとめたことがここに表示されます。",
         },
         failed: {

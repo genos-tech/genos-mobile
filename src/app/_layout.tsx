@@ -23,7 +23,7 @@ import { NotNotified } from "@/features/chat/not-notified";
 import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
-import { navigationTheme, solidBar } from "@/theme/navigation";
+import { navigationTheme, sheetBar, solidBar } from "@/theme/navigation";
 import { isOpen } from "@shared/session";
 
 export { ErrorScreen as ErrorBoundary };
@@ -147,8 +147,7 @@ function Root() {
                             options={{
                                 ...sheet,
                                 // The keyboard comes up with it.
-                                ...solidBar,
-                                headerStyle: { backgroundColor: colors.raised },
+                                ...sheetBar,
                                 headerShadowVisible: false,
                                 // Where the keyboard takes it anyway. From the half, a chip tapped
                                 // before the keyboard is up leaves the text under the keyboard.
@@ -232,11 +231,11 @@ function Root() {
                         />
                         <Stack.Screen
                             name="reactions"
-                            options={{ ...sheet, title: t.reactions.title, headerShown: false }}
+                            options={{ ...sheet, ...sheetBar, title: t.reactions.title }}
                         />
                         <Stack.Screen
                             name="history"
-                            options={{ ...sheet, ...solidBar, title: t.tasks.history }}
+                            options={{ ...sheet, ...sheetBar, title: t.tasks.history }}
                         />
                         <Stack.Screen
                             name="gif"
@@ -252,9 +251,9 @@ function Root() {
                             name="report"
                             options={{
                                 ...sheet,
+                                ...sheetBar,
                                 sheetAllowedDetents: [1],
                                 title: t.safety.report.message,
-                                headerShown: false,
                             }}
                         />
                         <Stack.Screen

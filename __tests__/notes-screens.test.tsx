@@ -135,13 +135,13 @@ describe("the tab", () => {
         expect(rows().filter((name) => !/Account|capture|Genos|^Search$/.test(name))).toEqual([
             "My Notes, 4 notes",
             "Team Notes, 0 notes",
-            "Task notes, 1 note",
+            "Task Notes, 1 note",
             expect.stringMatching(/^Decision\. KSK-214 Hours\. \d+:10/),
             expect.stringMatching(/^Lindholm visit\. Visits\. /),
             // It is in no folder, so its section says where it is.
             expect.stringMatching(/^Demo script\. My Notes\. /),
         ]);
-        await fireEvent.press(button("Task notes, 1 note"));
+        await fireEvent.press(button("Task Notes, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
         await fireEvent.press(button(/^Decision/));
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");

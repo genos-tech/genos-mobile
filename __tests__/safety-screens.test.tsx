@@ -16,14 +16,35 @@ import type { Message } from "@shared/messages";
 import { createSafety } from "@shared/safety";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({
-    Color: {},
-    Stack: { Screen: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
-    useRouter: () => mockRouter,
-    get router() {
-        return mockRouter;
-    },
-}));
+jest.mock("expo-router", () => {
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    /** The system's button, as a screen reader finds it. */
+    const Button = ({
+        accessibilityLabel,
+        disabled,
+        onPress,
+    }: {
+        accessibilityLabel?: string;
+        disabled?: boolean;
+        onPress: () => void;
+    }) => (
+        <Text
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={{ disabled: !!disabled }}
+            onPress={disabled ? undefined : onPress}
+        />
+    );
+    const Toolbar = Object.assign(({ children }: { children: unknown }) => children, { Button });
+    return {
+        Color: {},
+        Stack: { Screen: () => null, Toolbar },
+        useRouter: () => mockRouter,
+        get router() {
+            return mockRouter;
+        },
+    };
+});
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -112,7 +133,7 @@ test("nothing is sent before a reason is chosen", async () => {
     await reporting();
     expect(mockRouter.push).toHaveBeenCalledWith("/report");
     expect(screen.getByText("Stop posting here.")).toBeOnTheScreen();
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(server.sent).toEqual([]);
 });
@@ -126,7 +147,7 @@ test("a report that also blocks says both, and the block can be taken back", asy
         "valueChange",
         true
     );
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(server.sent.map(({ path }) => path)).toEqual(["/api/v3/reports/", "/api/v3/blocks/"]);
     expect(mockRouter.back).toHaveBeenCalled();
@@ -154,7 +175,7 @@ test("at the limit of blocks the report is said to be sent, with nothing to try 
         true
     );
     server.blockRefuses = new ApiError("rejected", 409, false, false, false, "block_limit");
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(
         screen.getByText(/^Report sent to your team's managers\. You have blocked/)
@@ -173,7 +194,7 @@ test("some reasons go to Genos support, whatever was picked", async () => {
     // The person's own pick comes back with another reason.
     await fireEvent.press(radio("Something else"));
     expect(radio("Team managers")).toBeSelected();
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(server.sent[0]!.body).toMatchObject({ reason: "other", toSupport: false });
     expect(screen.getByText("Report sent to Genos support.")).toBeOnTheScreen();
@@ -184,7 +205,7 @@ test("a report that does not go through stays, and says why", async () => {
     server.refuses = new ApiError("server", 429, false, false, false, "report_limit");
     await reporting();
     await fireEvent.press(radio("Spam or scam"));
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(screen.getByText(/today's limit for reports/)).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
@@ -199,7 +220,7 @@ test("a failure that comes after the sheet was closed is still told", async () =
     openReport(message);
     const view = await render(<ReportScreen />);
     await fireEvent.press(radio("Spam or scam"));
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await view.unmount();
     release();
     await settle();
@@ -226,7 +247,7 @@ test("an answer of Genos goes to support, with the question only when chosen", a
         true
     );
     await fireEvent.press(radio("Something else"));
-    await fireEvent.press(button("Send"));
+    await fireEvent.press(button("Send report"));
     await settle();
     expect(server.sent[0]!.body).toMatchObject({
         item: { kind: "assistant_answer", runId: "r1", includeQuestion: true },

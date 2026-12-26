@@ -41,20 +41,28 @@ import { firstUnread, type Peek } from "./peek";
 const SHOWN = 15;
 const COMMENTS = 3;
 
-/** Is told how high the whole of what is looked into is. */
-const OnHeight = createContext<((height: number) => void) | undefined>(undefined);
+/** The sheet it stands in. */
+const Sheet = createContext<{
+    /** Is told how high the whole of what is looked into is. */
+    onHeight?: (height: number) => void;
+    /** The sheet is as high as all of it. */
+    low?: boolean;
+}>({});
 
 export function PeekContent({
     peek,
     onHeight,
+    low,
 }: {
     peek: Peek;
     onHeight?: (height: number) => void;
+    low?: boolean;
 }) {
+    const sheet = useMemo(() => ({ onHeight, low }), [onHeight, low]);
     return (
-        <OnHeight value={onHeight}>
+        <Sheet value={sheet}>
             <Looked peek={peek} />
-        </OnHeight>
+        </Sheet>
     );
 }
 
@@ -86,7 +94,7 @@ function Frame({
     loading?: boolean;
     children: ReactNode;
 }) {
-    const onHeight = use(OnHeight);
+    const { onHeight, low } = use(Sheet);
     const [top, setTop] = useState(0);
     const [body, setBody] = useState(0);
     useEffect(() => {
@@ -113,10 +121,13 @@ function Frame({
                 <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
             ) : (
                 <View
+                    testID="looked-into-room"
+                    // A low sheet has room for all of it, but its view can be told a smaller
+                    // height: then the first words stood under the head, above empty room.
                     style={{
                         flex: 1,
-                        overflow: "hidden",
-                        justifyContent: end ? "flex-end" : "flex-start",
+                        overflow: low ? "visible" : "hidden",
+                        justifyContent: end && !low ? "flex-end" : "flex-start",
                     }}
                 >
                     <View style={{ flexShrink: 0, minHeight: "100%" }}>

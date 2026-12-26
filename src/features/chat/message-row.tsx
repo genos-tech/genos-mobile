@@ -350,7 +350,8 @@ function Content(props: RowProps) {
 
     const line: ViewStyle = {
         flexDirection: "row",
-        flexWrap: large ? "wrap" : "nowrap",
+        // A reminder goes to a line of its own before it cuts the name.
+        flexWrap: large || flag?.remind ? "wrap" : "nowrap",
         alignItems: "baseline",
         columnGap: spacing.sm,
     };

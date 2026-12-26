@@ -235,7 +235,7 @@ const rows = () =>
         .getAllByRole("button")
         .map((row) => String(row.props.accessibilityLabel ?? ""))
         .filter(Boolean);
-const headings = () => screen.queryAllByRole("header").map((one) => one.props.children);
+const headings = () => screen.queryAllByRole("header").map((one) => one.props.accessibilityLabel);
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
 const tasksOnDevice = () => {

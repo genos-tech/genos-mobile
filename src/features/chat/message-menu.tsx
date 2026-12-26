@@ -24,6 +24,7 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
@@ -474,7 +475,7 @@ function Row({ title, icon, run, destructive, apart }: MenuItem) {
                     backgroundColor: pressed ? colors.fill : undefined,
                 })}
             >
-                <SymbolView name={icon} tintColor={color} size={21} />
+                <LineSymbol name={icon} tintColor={color} size={21} />
                 <ThemedText style={{ flexShrink: 1, color }}>{title}</ThemedText>
             </Pressable>
         </>
