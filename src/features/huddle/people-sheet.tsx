@@ -274,11 +274,14 @@ function Away({
                 <ThemedText style={large ? { flexBasis: "60%", flexGrow: 1 } : { flex: 1 }}>
                     {name}
                 </ThemedText>
-                {until === undefined ? (
-                    <RingButton name={name} onPress={onRing} />
-                ) : (
-                    <Rings until={until} name={name} onRing={onRing} label={words.ringing} />
-                )}
+                {/* On a line of its own it starts where the name does. */}
+                <View style={large && { flexBasis: "100%", paddingStart: FACE + LINE.gap }}>
+                    {until === undefined ? (
+                        <RingButton name={name} onPress={onRing} />
+                    ) : (
+                        <Rings until={until} name={name} onRing={onRing} label={words.ringing} />
+                    )}
+                </View>
             </View>
         </CardRow>
     );
