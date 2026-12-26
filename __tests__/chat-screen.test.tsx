@@ -471,6 +471,14 @@ test("typed text is there again when the chat is opened again, and gone once sen
     expect(chats.get().drafts).toEqual({});
 });
 
+test("the first words of an empty field are kept without the pause", async () => {
+    const { chats } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "w");
+    // A message the content filter gives back must find the field taken.
+    expect(chats.get().drafts).toEqual({ c1: "w" });
+});
+
 test("only a safe address in a message can be tapped", async () => {
     const link = (text: string, href: string) => ({
         type: "link",

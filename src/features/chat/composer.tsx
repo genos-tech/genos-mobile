@@ -274,10 +274,17 @@ export function Composer({
     }, [draft]);
 
     const keep = (next: string) => {
+        const first = !kept.current.text;
         setText(next);
         kept.current.text = next;
         if (!onDraft) return;
         clearTimeout(timer.current);
+        // The first words of an empty field are kept at once, so that a message the content
+        // filter gives back does not take their place.
+        if (first && next) {
+            timer.current = undefined;
+            return kept.current.onDraft?.(next);
+        }
         timer.current = setTimeout(() => {
             timer.current = undefined;
             kept.current.onDraft?.(next);

@@ -216,4 +216,12 @@ describe("a message that the content filter did not take", () => {
         expect(saveDraft).not.toHaveBeenCalled();
         expect(remove).not.toHaveBeenCalled();
     });
+
+    test("stays where it failed when it was also meant for the chat", async () => {
+        const { saveDraft, remove, onRefused } = handle();
+        onRefused(unsent({ parentId: "m9", alsoInChannel: true }), { kind: "link" });
+        await act(async () => {});
+        expect(saveDraft).not.toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+    });
 });

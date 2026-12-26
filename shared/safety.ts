@@ -177,7 +177,8 @@ export function createSafety(options: {
             if (config?.report_and_block !== true) {
                 publish(OFF);
                 keep();
-                return;
+                // Asked again meanwhile: it may be on by now.
+                continue;
             }
             const reasons = config.report_reasons_to_support;
             publish({

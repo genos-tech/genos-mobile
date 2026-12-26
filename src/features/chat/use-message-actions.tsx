@@ -112,7 +112,10 @@ export function useMessageActions(
                       {
                           title: t.error.retry,
                           icon: "arrow.clockwise" as const,
-                          run: () => void data?.sync?.retry(item.correlationId),
+                          run: () => {
+                              data?.refusals?.clear(item.parentId ?? item.channelId);
+                              void data?.sync?.retry(item.correlationId);
+                          },
                       },
                   ]
                 : []),
@@ -125,7 +128,10 @@ export function useMessageActions(
                 title: t.chat.delete,
                 icon: "trash",
                 destructive: true,
-                run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
+                run: () => {
+                    data?.refusals?.clear(item.parentId ?? item.channelId);
+                    void data?.store.removeUnsent(item.correlationId, item.failed);
+                },
             },
         ],
         [t, data]

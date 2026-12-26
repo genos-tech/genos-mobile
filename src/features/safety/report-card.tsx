@@ -55,6 +55,7 @@ export function ReportCard({
     onAnswered?: () => void;
 }) {
     const t = useMessages().safety.answer;
+    const goneText = useMessages().safety.report.gone;
     const safety = useSafety();
     const on = useSafetyState()?.on ?? false;
     const [state, setState] = useState<State>(() => {
@@ -68,8 +69,12 @@ export function ReportCard({
         setWasClosed(closed);
         if (closed && typeof state !== "string" && !state.outcome) setState("loading");
     }
-    /** Answered, and the Inbox does not know yet: by the reader, or by somebody who was first. */
-    const answered = !closed && typeof state !== "string" && !!state.outcome;
+    /**
+     * Answered or gone, and the Inbox does not know yet: by the reader, or by somebody who was
+     * first.
+     */
+    const answered =
+        !closed && (state === "gone" || (typeof state !== "string" && !!state.outcome));
     const tell = useRef(onAnswered);
     useEffect(() => {
         tell.current = onAnswered;
@@ -142,6 +147,7 @@ export function ReportCard({
             </View>
             {state === "loading" ? <ActivityIndicator /> : null}
             {state === "failed" ? <Button title={t.retry} onPress={reload} /> : null}
+            {state === "gone" ? <ThemedText variant="secondary">{goneText}</ThemedText> : null}
             {report ? (
                 <>
                     <Copy report={report} />

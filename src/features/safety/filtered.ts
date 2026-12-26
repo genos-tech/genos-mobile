@@ -20,8 +20,9 @@ export function filtered(options: FilteredOptions) {
     return (message: Unsent, refusal: Refusal) => {
         const field = message.parentId ?? message.channelId;
         refusals.set(field, refusal);
-        // Something newer is in the field, or there are files: the message stays where it failed.
-        if (draftOf(field) || message.attachments?.length) return;
+        // Something newer is in the field, there are files, or it was also meant for the chat,
+        // which a draft does not say: the message stays where it failed.
+        if (draftOf(field) || message.attachments?.length || message.alsoInChannel) return;
         const content = editable(message.body as Message["body"], getMessages().chats.row.refs);
         if (!content) return;
         void saveDraft(field, content.text)
