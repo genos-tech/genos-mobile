@@ -4,7 +4,7 @@ import { Alert, View } from "react-native";
 
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
-import { Composer, countSigns } from "@/features/chat/composer";
+import { Composer, countSigns, Surface } from "@/features/chat/composer";
 import { useDraft } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import {
@@ -153,30 +153,34 @@ export function CommentField({
 
 /** One that was typed in a notification and waits for a connection: as a chat shows one. */
 function Waiting({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+    // On the field's own surface: what is under it scrolls behind.
     return (
-        <Press
-            accessibilityRole="button"
-            onPress={onPress}
-            style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-                minHeight: MIN_TOUCH,
-                paddingHorizontal: spacing.md,
-            }}
-        >
-            <View style={{ flex: 1, gap: spacing.xs }}>
-                <ThemedText numberOfLines={2} style={{ color: colors.textSecondary }}>
-                    {text}
-                </ThemedText>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <SymbolView name="clock" size={14} tintColor={colors.textSecondary} />
-                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
-                        {label}
+        <Surface>
+            <Press
+                accessibilityRole="button"
+                onPress={onPress}
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.sm,
+                    minHeight: MIN_TOUCH,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                }}
+            >
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                    <ThemedText numberOfLines={2} style={{ color: colors.textSecondary }}>
+                        {text}
                     </ThemedText>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <SymbolView name="clock" size={14} tintColor={colors.textSecondary} />
+                        <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                            {label}
+                        </ThemedText>
+                    </View>
                 </View>
-            </View>
-            <SymbolView name="ellipsis" size={18} tintColor={colors.textSecondary} />
-        </Press>
+                <SymbolView name="ellipsis" size={18} tintColor={colors.textSecondary} />
+            </Press>
+        </Surface>
     );
 }
