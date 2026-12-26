@@ -101,6 +101,20 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
 
+## Links that open the app
+
+A link of genosai.dev to a chat, a thread, a task or a note opens the installed app; without the
+app it opens in the browser. Which pages do is said by the website, in
+`/.well-known/apple-app-site-association` (genos-frontend), and by the app's entitlement
+`applinks:genosai.dev`, which needs a paid Apple developer team and so is in the builds with
+notifications. [`shared/links.ts`](shared/links.ts) reads the address;
+[`to-route.ts`](src/features/links/to-route.ts) says which screen it is. Signed out, the link waits
+for the sign-in ([`waiting-link.ts`](src/features/links/waiting-link.ts)).
+
+A link typed into Safari's address bar, or followed inside genosai.dev in the browser, stays in the
+browser: that is how iOS works. iOS learns which pages open the app when the app is installed, from
+a copy Apple keeps of the website's file.
+
 ## A version that is too old
 
 At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server
