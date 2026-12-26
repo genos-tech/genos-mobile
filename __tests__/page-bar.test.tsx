@@ -10,6 +10,8 @@ import { parseFromWeb } from "@shared/web-part";
 
 import { title } from "./helpers/task-bars";
 
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
+
 const mockView = { injected: [] as string[], props: {} as Record<string, any> };
 
 jest.mock("react-native-webview", () => {
