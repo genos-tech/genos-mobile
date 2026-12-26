@@ -254,6 +254,8 @@ export async function testInbox(server = new FakeServer(), db = nodeDatabase()) 
 
 /** Until everything that was started is through. */
 export const settled = async (test: () => boolean | undefined) => {
-    for (let i = 0; i < 200 && !test(); i += 1) await new Promise((done) => setImmediate(done));
+    // By the clock: a busy machine needs more turns for the same work.
+    const end = performance.now() + 5_000;
+    while (!test() && performance.now() < end) await new Promise((done) => setImmediate(done));
     if (!test()) throw new Error("it did not happen");
 };
