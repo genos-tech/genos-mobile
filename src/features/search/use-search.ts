@@ -12,6 +12,7 @@ const NOTHING: SearchState = {
     read: false,
     broken: false,
     server: "none",
+    more: false,
     older: "end",
     back: null,
 };

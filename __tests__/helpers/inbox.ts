@@ -149,6 +149,12 @@ export class FakeServer {
                     }
                     return {};
                 }
+                const single = /^\/api\/v3\/activities\/(.+)\/read\/$/.exec(path);
+                if (single) {
+                    const row = this.activities.find((one) => one.id === single[1]);
+                    if (row) Object.assign(row, { isRead: sent.is_read, changed: this.clock });
+                    return { updated: row ? 1 : 0 };
+                }
                 if (sent.request_status) {
                     return { senderId: "clara", ...this.settle(sent.item_id, "rejected") };
                 }

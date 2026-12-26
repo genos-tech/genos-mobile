@@ -41,6 +41,7 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
@@ -54,6 +55,7 @@ import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures"
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
+import { findLinked, type Linked } from "@shared/linked";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
@@ -109,6 +111,8 @@ export interface Data {
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** What is read of a note while that editor loads. */
+    noteCopies: NoteCopies;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -118,6 +122,11 @@ export interface Data {
     thread: (channelId: string, rootId: string) => Thread;
     /** Search in every chat, or in one. */
     search: (refs: RefWords, channelId?: string) => Search;
+    /** The ids of what a link of the website counts in its own way. */
+    linked: (
+        channelId: string,
+        link: { threadId?: string; messageId?: string }
+    ) => Promise<Linked | null>;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -147,6 +156,9 @@ async function stopAll(parts: (() => unknown)[]): Promise<void> {
 let running: Promise<Running | null> | null = null;
 /** Resolves when what was paused last has ended. Never rejects. */
 let paused: Promise<void> = Promise.resolve();
+
+/** The lists of notes are not asked for ahead again sooner than this. */
+const FRESH_NOTES_MS = 10 * 60_000;
 
 /** What the screens see of it. */
 export type DataState =
@@ -205,6 +217,8 @@ async function start(account: OpenAccount): Promise<Running> {
         if (!chat) return null;
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
+    const kindIn = (chats: Chats, channelId: string) =>
+        chats.get().chats.find((one) => one.id === channelId)?.kind;
     const me = { userId, userName: account.name };
     const unheard = new Set<(report: NonMembers) => void>();
     const whenNotNotified = (listener: (report: NonMembers) => void) => {
@@ -309,7 +323,13 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const notes = createNotes({
         store,
-        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
+        onError,
+    });
+    const noteCopies = createNoteCopies({
+        store,
+        load:
+            asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
         onError,
     });
     /** With no server there is nothing to find. */
@@ -403,6 +423,8 @@ async function start(account: OpenAccount): Promise<Running> {
             });
         const search = (refs: RefWords, channelId?: string) =>
             createSearch({ store, api: null, teamId, channelId, refs, onError });
+        const linked: Data["linked"] = (channelId, link) =>
+            findLinked({ store, api: null, channelId, kind: kindIn(chats, channelId), ...link });
         const nothing = async () => null;
         return {
             store,
@@ -427,11 +449,13 @@ async function start(account: OpenAccount): Promise<Running> {
             flags,
             tasks,
             notes,
+            noteCopies,
             sync: null,
             reads: null,
             room,
             thread,
             search,
+            linked,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             ask,
@@ -452,6 +476,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
+                    () => noteCopies.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -498,6 +523,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
+            tasks.onDropped();
         },
         onOffline: () => {
             chats.onOffline();
@@ -560,6 +586,10 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
+        notes: async () => {
+            const lists = await notes.fresh(FRESH_NOTES_MS);
+            if (lists && !ended) await noteCopies.ahead(lists, notes.get().asOf ?? 0);
+        },
         pictures: files.ahead,
         onError,
     });
@@ -617,6 +647,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
+            () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -636,6 +667,8 @@ async function start(account: OpenAccount): Promise<Running> {
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
         createSearch({ store, api, teamId, channelId, refs, onError });
+    const linked: Data["linked"] = (channelId, link) =>
+        findLinked({ store, api, channelId, kind: kindIn(chats, channelId), ...link });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -709,11 +742,13 @@ async function start(account: OpenAccount): Promise<Running> {
         flags,
         tasks,
         notes,
+        noteCopies,
         sync,
         reads,
         room,
         thread,
         search,
+        linked,
         rooms,
         actions,
         ask,

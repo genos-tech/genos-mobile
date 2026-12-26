@@ -21,11 +21,21 @@ import {
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
 
+/** The sizes of the web app's editor, for a note that the editor takes over from this. */
+export interface Reading {
+    text: TextStyle;
+    /** Level 1 first. */
+    headings: TextStyle[];
+}
+const ReadingSize = createContext<Reading | undefined>(undefined);
+
 /** A link takes the touch from its message, so it passes on a long one. */
 const LongPress = createContext<(() => void) | undefined>(undefined);
 const Selectable = createContext(false);
 
 const MONO = "Menlo";
+/** A note's heading grows with the text size of the phone to about here: body text ends near 50. */
+const LARGEST_HEADING = 64;
 /** Deeper lists do not move further in: the text would get too narrow. */
 const MOST_INDENT = 4;
 
@@ -77,20 +87,26 @@ function Runs({
     variant = "body",
     style,
     onFill = false,
+    most,
 }: {
     content: Inline[];
     variant?: TypeVariant;
     style?: TextStyle;
     onFill?: boolean;
+    /** The most the text grows with the phone's text size. */
+    most?: number;
 }) {
     const onLongPress = use(LongPress);
+    const reading = use(ReadingSize);
+    const sized = variant === "body" ? [reading?.text, style] : style;
     const selectable = use(Selectable);
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
         <ThemedText
             variant={variant}
             selectable={selectable}
-            style={[{ writingDirection: "auto", flexShrink: 1 }, style]}
+            maxFontSizeMultiplier={most}
+            style={[{ writingDirection: "auto", flexShrink: 1 }, sized]}
         >
             {content.map((run, index) => {
                 const open = targetOf(run);
@@ -108,11 +124,12 @@ function Runs({
                     <ThemedText
                         key={index}
                         variant={variant}
+                        maxFontSizeMultiplier={most}
                         // Where the text is no part of a row, VoiceOver stops at each of them.
                         accessibilityRole={open ? "link" : undefined}
                         onPress={open ?? undefined}
                         onLongPress={open ? onLongPress : undefined}
-                        style={[style, styleOf(run, !!open, onFill)]}
+                        style={[sized, styleOf(run, !!open, onFill)]}
                     >
                         {run.text}
                     </ThemedText>
@@ -131,14 +148,30 @@ function Marked({ mark, children }: { mark: ReactNode; children: ReactNode }) {
     );
 }
 
+/** A list's dot or number, as high as the text next to it. */
+function Mark({ children, style }: { children: string; style?: TextStyle }) {
+    const reading = use(ReadingSize);
+    return <ThemedText style={[reading?.text, style]}>{children}</ThemedText>;
+}
+
 function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
     const { role, content } = block;
+    const reading = use(ReadingSize);
     switch (role) {
-        case "heading":
-            return <Runs content={content} variant={block.level === 1 ? "title3" : "headline"} />;
+        case "heading": {
+            const sized = reading?.headings[(block.level ?? 1) - 1];
+            return (
+                <Runs
+                    content={content}
+                    variant={block.level === 1 ? "title3" : "headline"}
+                    style={sized}
+                    most={sized?.fontSize ? LARGEST_HEADING / sized.fontSize : undefined}
+                />
+            );
+        }
         case "bullet":
             return (
-                <Marked mark={<ThemedText>•</ThemedText>}>
+                <Marked mark={<Mark>•</Mark>}>
                     <Runs content={content} />
                 </Marked>
             );
@@ -146,9 +179,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
             return (
                 <Marked
                     mark={
-                        <ThemedText style={{ fontVariant: ["tabular-nums"] }}>
-                            {`${block.number}.`}
-                        </ThemedText>
+                        <Mark style={{ fontVariant: ["tabular-nums"] }}>{`${block.number}.`}</Mark>
                     }
                 >
                     <Runs content={content} />
@@ -311,12 +342,17 @@ function Content({ block }: { block: Block }) {
 const isListed = (block: Block) =>
     block.kind === "text" && ["bullet", "number", "check"].includes(block.role);
 
+/** The editor's room above and below every block. */
+const EDITOR_BLOCK = { paddingVertical: 3 } as const;
+const indent = ({ depth }: Block, step: number) => Math.min(depth, MOST_INDENT) * step;
+
 /** Everything a message can hold, from top to bottom. */
 export function MessageBody({
     blocks,
     gap = 0,
     selectable = false,
     onLongPress,
+    reading,
 }: {
     blocks: Block[];
     /** Between paragraphs. A person puts empty lines there; Markdown does not. */
@@ -324,29 +360,37 @@ export function MessageBody({
     /** Its words can be chosen and copied. */
     selectable?: boolean;
     onLongPress?: () => void;
+    /** Left out: the sizes of a message. */
+    reading?: Reading;
 }) {
     return (
-        <LongPress value={onLongPress}>
-            <Selectable value={selectable}>
-                {blocks.map((block, index) => (
-                    <View
-                        key={block.key}
-                        style={{
-                            paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
-                            marginTop:
-                                index && gap
-                                    ? isListed(block) && isListed(blocks[index - 1]!)
-                                        ? gap / 2
-                                        : gap
-                                    : block.kind === "text" && block.role !== "alert"
-                                      ? 0
-                                      : spacing.xs,
-                        }}
-                    >
-                        <Content block={block} />
-                    </View>
-                ))}
-            </Selectable>
-        </LongPress>
+        <ReadingSize value={reading}>
+            <LongPress value={onLongPress}>
+                <Selectable value={selectable}>
+                    {blocks.map((block, index) => (
+                        <View
+                            key={block.key}
+                            style={
+                                reading
+                                    ? { ...EDITOR_BLOCK, paddingStart: indent(block, 24) }
+                                    : {
+                                          paddingStart: indent(block, 20),
+                                          marginTop:
+                                              index && gap
+                                                  ? isListed(block) && isListed(blocks[index - 1]!)
+                                                      ? gap / 2
+                                                      : gap
+                                                  : block.kind === "text" && block.role !== "alert"
+                                                    ? 0
+                                                    : spacing.xs,
+                                      }
+                            }
+                        >
+                            <Content block={block} />
+                        </View>
+                    ))}
+                </Selectable>
+            </LongPress>
+        </ReadingSize>
     );
 }

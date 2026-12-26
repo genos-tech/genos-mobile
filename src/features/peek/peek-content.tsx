@@ -26,7 +26,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
-import { ChatKind } from "@shared/chats";
+import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { statusName } from "@shared/task-list";
@@ -266,7 +266,9 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
                     detail={
                         chat?.unreadCount
                             ? format(t.chats.row.unread, { count: chat.unreadCount })
-                            : undefined
+                            : chat && isUnread(chat)
+                              ? t.chats.row.marked
+                              : undefined
                     }
                 />
             }

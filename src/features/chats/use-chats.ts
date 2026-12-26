@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
-import type { ChatList, Chats } from "@shared/chats";
+import { type ChatList, type Chats, isUnread } from "@shared/chats";
 
 const never = () => () => {};
 const NOBODY: ReadonlySet<string> = new Set();
@@ -60,4 +60,4 @@ export const useChatsAsOf = (): number | null => useChatList((list) => list.asOf
 
 /** How many chats have something new, for the tab. */
 export const useUnreadChats = (): number =>
-    useChatList((list) => list.chats.filter((chat) => chat.unreadCount > 0).length) ?? 0;
+    useChatList((list) => list.chats.filter(isUnread).length) ?? 0;
