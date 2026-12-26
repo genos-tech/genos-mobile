@@ -7,10 +7,13 @@ import { join } from "node:path";
 
 const root = join(__dirname, "..");
 
+/** The app's own door to them, which needs Expo, and an answer that is typed in a notification. */
+const ONLY_THE_APP = ["GenosPushModule.swift", "PushReplyHost.swift", "PushReplies.swift"];
+
 test("the extension is built with every part the app's notification code has", () => {
     const plugin = readFileSync(join(root, "plugins/with-push.js"), "utf8");
-    const parts = readdirSync(join(root, "modules/genos-push/ios"))
-        // The app's own door to them, which needs Expo.
-        .filter((name) => name.endsWith(".swift") && name !== "GenosPushModule.swift");
+    const parts = readdirSync(join(root, "modules/genos-push/ios")).filter(
+        (name) => name.endsWith(".swift") && !ONLY_THE_APP.includes(name)
+    );
     expect(parts.filter((name) => !plugin.includes(`"ios/${name}"`))).toEqual([]);
 });

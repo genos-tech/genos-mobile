@@ -365,6 +365,26 @@ test("a lost answer does not make a second message", async () => {
     expect(await store.unsent()).toEqual([]);
 });
 
+test("an answer from a notification is taken in once, under its own id", async () => {
+    const { sync, store, server, link } = await setup();
+    const answer = {
+        channelId: "c1",
+        parentId: "root",
+        body: [],
+        bodyText: "Yes",
+        correlationId: "from-notification",
+        createdAt: 5,
+    };
+    link.up = false;
+    await sync.adopt(answer);
+    await sync.adopt(answer);
+    expect(await store.unsent()).toEqual([{ ...answer, failed: false }]);
+    link.up = true;
+    await sync.flush();
+    expect([...server.keys()]).toEqual(["from-notification"]);
+    expect(await store.unsent()).toEqual([]);
+});
+
 test("the live copy of a sent message removes the waiting one", async () => {
     const { sync, store, link, write } = await setup();
     link.loseAnswer = true;

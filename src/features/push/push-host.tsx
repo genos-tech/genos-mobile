@@ -17,10 +17,14 @@ import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { arrived } from "@/features/links/arrival";
 import { api, session } from "@/features/session/session";
 import { openInItsTeam } from "@/features/teams/open-in-team";
-import { useLanguage } from "@/i18n";
+import { useDataState } from "@/features/data/data";
+import { useLanguage, useMessages } from "@/i18n";
 import { keyStore } from "@/platform/key-store";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
+import { pushReplies } from "@/platform/push-replies";
+import { servers } from "@/platform/servers";
+import { useTestPress } from "@/platform/test-press";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -32,6 +36,7 @@ import {
     surfaceOf,
     teamOf,
 } from "./push";
+import { takeReplies, tookUnsent } from "./replies";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
@@ -94,6 +99,9 @@ function Push({ account }: { account: OpenAccount }) {
     const language = useLanguage();
     const { userId, teamId } = account;
 
+    /** Takes the answers that wait into the open team, and says which. */
+    const taking = useRef(async (): Promise<string[]> => []);
+
     // A notification that arrives while the app is open.
     const onScreen = useRef(path);
     useEffect(() => {
@@ -101,8 +109,10 @@ function Push({ account }: { account: OpenAccount }) {
     }, [path]);
     useEffect(() => {
         Notifications.setNotificationHandler({
-            handleNotification: async (notification) => {
-                const show = !isOnScreen(notification.request.content.data, onScreen.current);
+            handleNotification: async ({ request }) => {
+                const show =
+                    !(await tookUnsent(request.identifier, taking.current)) &&
+                    !isOnScreen(request.content.data, onScreen.current);
                 return {
                     shouldShowBanner: show,
                     shouldShowList: show,
@@ -116,10 +126,42 @@ function Push({ account }: { account: OpenAccount }) {
         return () => Notifications.setNotificationHandler(null);
     }, []);
 
+    // An answer typed in a notification. The native part sends it, also with the app closed.
+    const { push: words } = useMessages();
+    useEffect(() => {
+        if (servers.api) pushReplies.offer(servers.api, words);
+    }, [words]);
+    useTestPress(
+        "notification",
+        // Written out, so that a release does not hold it.
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
+            ? async () => {
+                  const { sendTestNotification } = await import("./test-notification");
+                  await sendTestNotification(words);
+              }
+            : null
+    );
+    const data = useDataState();
+    const sync = data.status === "ready" ? data.data.sync : null;
+    useEffect(() => {
+        if (!sync) return;
+        const take = () => takeReplies({ from: pushReplies, sync, teamId });
+        taking.current = take;
+        if (front) take().catch(failed("push.replies_failed"));
+        return () => {
+            taking.current = async () => [];
+        };
+    }, [front, sync, teamId]);
+
     // A tap, also the one that started the app.
     const response = Notifications.useLastNotificationResponse();
     useEffect(() => {
         if (!response) return;
+        // Of the notification's own buttons only a tap on it leads anywhere.
+        if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+            Notifications.clearLastNotificationResponse();
+            return;
+        }
         // After this render: the router takes nothing before its first one is done.
         const timer = setTimeout(() => {
             const { data } = response.notification.request.content;

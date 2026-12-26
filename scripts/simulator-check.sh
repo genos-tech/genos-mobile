@@ -396,6 +396,20 @@ check find-groups-light light find-groups "${find_groups[@]}"
 check find-groups-dark dark find-groups "${find_groups[@]}"
 check find-groups-japanese light find-groups "${find_groups[@]}" "${japanese[@]}"
 largest find-groups-large-text light find-groups "${find_groups[@]}"
+# What another app shared, and where to: a page, pictures, a document. And as a new task.
+share_page=(-genosTestSession 1 -genosTestShare page)
+share_pictures=(-genosTestSession 1 -genosTestShare pictures)
+share_document=(-genosTestSession 1 -genosTestShare document)
+check share-page-light light share "${share_page[@]}"
+check share-page-dark dark share "${share_page[@]}"
+check share-page-japanese light share "${share_page[@]}" "${japanese[@]}"
+largest share-page-large-text light share "${share_page[@]}"
+check share-pictures-light light share "${share_pictures[@]}"
+more check share-pictures-dark dark share "${share_pictures[@]}"
+check share-document-light light share "${share_document[@]}"
+check share-task-light light share-task "${share_pictures[@]}" -genosTestPress share-task
+check share-task-dark dark share-task "${share_page[@]}" -genosTestPress share-task
+more largest share-task-large-text light share-task "${share_document[@]}" -genosTestPress share-task
 # What a link to a private group one is not in leads to.
 not_in=(-genosTestSession 1 -genosTestPath /chat/test-chat-2 -genosTestPress chat-left)
 check not-in-chat-light light chat-left "${not_in[@]}"

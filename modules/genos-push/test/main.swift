@@ -23,6 +23,15 @@ let pictureSample =
     "8KRE95rLcn/o1zm74Kwab7DUi2zq5tQfzxMEZIqXQKW462Mp/4phGfbMikF2QTdllCrReA40y+ebT6xNOahroVBP" +
     "WZeOMCey6Le7dQ=="
 
+// The same for one that can be answered in the notification (`REPLY_SAMPLE` there).
+let replySample =
+    "AAECAwQFBgcICQoLPCCicrGJpzm3Y9bk2MtUT/Cj5UCZDzMZGl3HpzFLYt1laYzGjfAnfu0mnGwDZKqxDdjHbttS"
+    + "QFu7dKu++2JsDXG3KcZM8wpDaSbGTNWtIZ9X+KIRBgIwDdKe9q0M393g5Mg708Fwqyn/MQzUeBEMS9tSVYbaoRb/"
+    + "YMkx/OHUDDfaamT3hPXncWuAPMRatT67FM7BVl1w5zmuc8oFn6KFl7Gt5TeAm+5EhQDsnOzhs96q4/pAuc9eiAbp"
+    + "pepJpI7DPn3oyWnosP5Wb7DW32P1ppEfiwUfOpiUCNvxjisn5rcQae2V11ZbXAh3gmnXciMV7dWURK8Dq4k1CA8S"
+    + "/754oySzx/WsuXtfWu0UN9MADmvvg+f05LjkgkdJXDI4loMqOWfveJjp7GP6Tl87brea8a6vYz959/1ytQV7IKYQ"
+    + "cYvxplIT7wFNxMDXHhk74n9R9y+2s75p+DQmdt/1PXslt0KZoX2y0tY="
+
 var failed = 0
 func check(_ name: String, _ holds: Bool) {
     print("\(holds ? "ok  " : "FAIL") \(name)")
@@ -52,6 +61,12 @@ check(
     pictured?.title == "Aoi mentioned you"
         && pictured?.who == "7d1f0c52-8a3b-4f6e-9c21-3b5a7e9d0f14" && pictured?.app == "claude"
         && pictured?.direct == 1)
+check("a server from before says nothing of an answer", untold != nil && untold?.reply == nil)
+let answerable = PushSeal.open(part(replySample), key: key)
+let place = PushReply(
+    id: "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e", pass: "eyJkIjoiMSJ9:1vXyZ0:abc_DEF-123",
+    chat: "0b5e1c3a-2f0d-4a57-9d3e-6f1c2b9a8d10", thread: "6e8a0c2e-4f61-4b83-9da5-c7e9f1b3d5a7")
+check("opens what an answer needs", answerable?.reply == place)
 check("not with another key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 32)) == nil)
 check("not with a short key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 16)) == nil)
 var changed = Data(base64Encoded: sample)!
@@ -63,8 +78,8 @@ check("not without the part", PushSeal.open(nil, key: key) == nil)
 
 // The faces that will not be deleted are remembered, also over a start of the app.
 let files = FileManager.default
-let place = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-let faces = place.appendingPathComponent("faces")
+let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let faces = folder.appendingPathComponent("faces")
 func fill() {
     try! files.createDirectory(at: faces, withIntermediateDirectories: true)
     try! Data("x".utf8).write(to: faces.appendingPathComponent("a.png"))
@@ -83,7 +98,44 @@ check("then owes nothing more", PushRemoval(folder: faces).finish() && there())
 // A note that cannot be written: its name points to where nothing can be.
 try! files.createSymbolicLink(
     at: faces.appendingPathExtension("remove"),
-    withDestinationURL: place.appendingPathComponent("nowhere/at-all"))
+    withDestinationURL: folder.appendingPathComponent("nowhere/at-all"))
 check("deletes also when nothing can be noted", PushRemoval(folder: faces).remove() && !there())
-try! files.removeItem(at: place)
+try! files.removeItem(at: folder)
+
+// An answer stays on the phone until the server has it.
+let waiting = PushReplies(
+    folder: files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        .appendingPathComponent("replies"))
+let answer = PushAnswer(
+    reply: place, team: "5d0c7f1e-8a42-4b7e-9f63-2c1d4e5f6a7b",
+    url: "/workspace/chat/dm/0b5e1c3a-2f0d-4a57-9d3e-6f1c2b9a8d10", text: "はい、15時で。",
+    at: 1_798_300_000_000)
+check("with no answer there is none", waiting.all().isEmpty)
+check("keeps an answer", waiting.keep(answer) && waiting.all() == [answer])
+let earlier = PushAnswer(
+    reply: PushReply(
+        id: "d1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e", pass: "x", chat: place.chat, thread: nil),
+    team: nil, url: "", text: "Before", at: 1_798_200_000_000)
+check("the earliest first", waiting.keep(earlier) && waiting.all() == [earlier, answer])
+check("not under a name that leads elsewhere", !waiting.keep(
+    PushAnswer(
+        reply: PushReply(id: "../../out", pass: "x", chat: place.chat, thread: nil), team: nil,
+        url: "", text: "x", at: 1)))
+try! Data("no answer".utf8).write(
+    to: waiting.folder.appendingPathComponent("\(UUID().uuidString.lowercased()).json"))
+check("passes over what it cannot read", waiting.all() == [earlier, answer])
+check("lets go of one", waiting.remove(earlier.reply.id) && waiting.all() == [answer])
+check("that is gone, too, when it was never there", waiting.remove(earlier.reply.id))
+check("knows whether one waits", waiting.has(place.id) && !waiting.has(earlier.reply.id))
+check("forgets them all", waiting.clear() && waiting.all().isEmpty)
+
+let request = PushAnswer.request(to: "https://api.example.com", for: answer)
+let sent = request?.httpBody.flatMap {
+    try? JSONSerialization.jsonObject(with: $0) as? [String: String]
+}
+check(
+    "sends the pass and the text, and nothing else",
+    request?.url?.absoluteString == "https://api.example.com/api/v2/app/push/reply/"
+        && request?.httpMethod == "POST" && sent == ["pass": place.pass, "text": answer.text])
+check("sends nowhere without a server", PushAnswer.request(to: "", for: answer) == nil)
 exit(failed == 0 ? 0 : 1)

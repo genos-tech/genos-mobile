@@ -16,6 +16,7 @@ import { Segments } from "@/components/segments";
 import { useIsOffline } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
 import { EmojiText } from "@/features/emoji/emoji-text";
+import { ChosenTray } from "@/features/files/chosen-files";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
@@ -31,6 +32,7 @@ import {
 } from "@shared/capture";
 import { titleOf } from "@shared/capture-server";
 import { format } from "@shared/format";
+import { GENOS_WEB_HOST } from "@shared/links";
 
 import { CaptureChips } from "./capture-chips";
 import { UndoButton } from "./undo-button";
@@ -43,13 +45,17 @@ const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
 };
 
 const WIDEST = 320;
+/** What was shared from another app goes on a task only. */
+const TASK_ONLY = ["task"] as const;
 
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
 export function CaptureScreen() {
     const t = useMessages();
     const capture = useCaptureActions();
     const state = useCapture();
-    const failed = useDataState().status === "failed";
+    const data = useDataState();
+    const failed = data.status === "failed";
+    const uriOf = (id: string) => (data.status === "ready" ? data.data.outgoing.uri(id) : null);
     const ready = Boolean(capture && state);
     useEffect(() => {
         if (ready) markScreenOpened("capture");
@@ -57,7 +63,7 @@ export function CaptureScreen() {
     return (
         <View style={{ flex: 1 }}>
             {capture && state ? (
-                <CaptureSheet capture={capture} state={state} />
+                <CaptureSheet capture={capture} state={state} uriOf={uriOf} />
             ) : failed ? (
                 <Message icon="exclamationmark.circle" title={t.error.title}>
                     <Button title={t.error.retry} onPress={retryData} />
@@ -69,9 +75,21 @@ export function CaptureScreen() {
     );
 }
 
+/** A message in Genos, and not a page that was shared from another app. */
+const isOurs = (address: string) => address.startsWith(`https://${GENOS_WEB_HOST}/`);
+
 type Problem = "failed" | "refused" | "limit" | "notKept" | "noProject";
 
-function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureState }) {
+function CaptureSheet({
+    capture,
+    state,
+    uriOf,
+}: {
+    capture: Capture;
+    state: CaptureState;
+    /** Where a file that goes with it is, for its picture. */
+    uriOf: (id: string) => string | null;
+}) {
     const t = useMessages().capture;
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -84,6 +102,8 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
     const [sending, setSending] = useState<CaptureDraft | null>(null);
     const [problem, setProblem] = useState<Problem | null>(null);
     const draft = sending ?? state.draft;
+    const files = draft.files ?? [];
+    const { source } = draft;
     const canSave = !sending && draft.text.trim() !== "";
 
     useEffect(() => {
@@ -140,11 +160,13 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                     headerTitle: () => (
                         <View style={{ width: Math.min(room, WIDEST) }}>
                             <Segments
-                                options={CAPTURE_KINDS.map((kind) => ({
-                                    value: kind,
-                                    label: t.kinds[kind],
-                                    icon: ICONS[kind],
-                                }))}
+                                options={(files.length ? TASK_ONLY : CAPTURE_KINDS).map(
+                                    (kind) => ({
+                                        value: kind,
+                                        label: t.kinds[kind],
+                                        icon: ICONS[kind],
+                                    })
+                                )}
                                 value={draft.kind}
                                 onChange={(kind) => {
                                     if (sending) return;
@@ -188,7 +210,20 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                 ]}
             />
             <View style={{ gap: 10, paddingTop: 10, paddingBottom: insets.bottom + spacing.xs }}>
-                {draft.source ? <Line icon="link" text={t.source} /> : null}
+                {files.length ? (
+                    <ChosenTray
+                        chosen={{
+                            files,
+                            arriving: 0,
+                            remove: (id) =>
+                                sending || change({ files: files.filter((one) => one.id !== id) }),
+                        }}
+                        uriOf={uriOf}
+                    />
+                ) : null}
+                {source ? (
+                    <Line icon="link" text={isOurs(source.href) ? t.source : source.href} />
+                ) : null}
                 <Slot capture={capture} state={state} problem={problem} />
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>

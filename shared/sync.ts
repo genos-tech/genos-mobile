@@ -495,6 +495,17 @@ export function createSync(options: SyncOptions) {
             await flush();
         },
 
+        /**
+         * One that was written outside of the app's screens, under an id it was maybe sent with
+         * already. Taken in once, however often it is handed over.
+         */
+        async adopt(message: Omit<Unsent, "failed">) {
+            const there = await store.unsent();
+            if (!there.some((one) => one.correlationId === message.correlationId)) {
+                await store.addUnsent({ ...message, failed: false });
+            }
+        },
+
         /** The person wants a failed message sent after all. */
         async retry(correlationId: string) {
             await store.retryUnsent(correlationId);
