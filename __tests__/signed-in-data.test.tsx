@@ -44,6 +44,11 @@ const mockSent: string[] = [];
 /** What was sent with no answer asked for. */
 const mockTold: string[] = [];
 
+// The link with a preview draws nothing without the device's own views.
+jest.mock("expo-router", () => ({
+    ...jest.requireActual("expo-router"),
+    Link: jest.requireActual("./helpers/link").Link,
+}));
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
     getRandomBytes: (length: number) => new Uint8Array(length),

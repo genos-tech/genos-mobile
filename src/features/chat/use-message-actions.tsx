@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Alert } from "react-native";
 
+import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
 import { useFlags, useTell } from "@/features/flags/use-flags";
@@ -11,6 +12,7 @@ import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
+import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
@@ -99,27 +101,28 @@ export function useMessageActions(
         []
     );
     const notSent = useCallback(
-        (item: Unsent, text: string) =>
-            choose(
-                item.failed ? t.chat.notSentTitle : t.file.waiting,
-                [
-                    ...(item.failed
-                        ? [
-                              {
-                                  title: t.error.retry,
-                                  run: () => void data?.sync?.retry(item.correlationId),
-                              },
-                          ]
-                        : []),
-                    { title: t.chat.copy, run: () => void Clipboard.setStringAsync(text) },
-                    {
-                        title: t.chat.delete,
-                        destructive: true,
-                        run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
-                    },
-                ],
-                t.chat.cancel
-            ),
+        (item: Unsent, text: string): Choice[] => [
+            ...(item.failed
+                ? [
+                      {
+                          title: t.error.retry,
+                          icon: "arrow.clockwise" as const,
+                          run: () => void data?.sync?.retry(item.correlationId),
+                      },
+                  ]
+                : []),
+            {
+                title: t.chat.copy,
+                icon: "doc.on.doc",
+                run: () => void Clipboard.setStringAsync(text),
+            },
+            {
+                title: t.chat.delete,
+                icon: "trash",
+                destructive: true,
+                run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
+            },
+        ],
         [t, data]
     );
     const rows = useMemo<RowActions>(
@@ -196,11 +199,13 @@ export function useMessageActions(
                           title: t.chat.flagDone,
                           icon: "checkmark.circle" as const,
                           apart: true,
+                          stays: true,
                           run: () => change(data?.flags.complete(id)),
                       },
                       {
                           title: t.chat.unflag,
                           icon: "flag.slash" as const,
+                          stays: true,
                           run: () => change(data?.flags.unflag(id)),
                       },
                   ]
@@ -209,6 +214,7 @@ export function useMessageActions(
                           title: t.chat.flag,
                           icon: "flag" as const,
                           apart: true,
+                          stays: true,
                           run: () => change(data?.flags.flag(id)),
                       },
                   ]),
@@ -232,7 +238,7 @@ export function useMessageActions(
                 : [
                       {
                           title: t.chat.createTask,
-                          icon: "list.bullet.rectangle" as const,
+                          icon: icons.task,
                           run: () => capture("task", message),
                       },
                   ]),
@@ -254,6 +260,7 @@ export function useMessageActions(
             {
                 title: t.chat.copy,
                 icon: "doc.on.doc",
+                stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
             },
             ...(isMine(message, me.userId) && !task

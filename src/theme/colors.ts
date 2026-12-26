@@ -21,6 +21,10 @@ const light = {
     sheetFill: "#f0eef4",
     /** The chosen part of a control on `sheetFill`. */
     segment: "#ffffff",
+    /** `raised`, over the system's glass, where the rows behind it made its words hard to read. */
+    onGlass: "rgba(255,255,255,0.82)",
+    /** Over the chat while one message is held. The chat stays to be seen behind it. */
+    scrim: "rgba(32,28,38,0.34)",
     text: "#1f1c24",
     textSecondary: "#5e5a66",
     textTertiary: "#6b6772",
@@ -68,6 +72,8 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         fieldFill: "rgba(213,203,225,0.12)",
         sheetFill: "#332f39",
         segment: "#5a5563",
+        onGlass: "rgba(37,34,42,0.82)",
+        scrim: "rgba(0,0,0,0.62)",
         text: "#f6f4f9",
         textSecondary: "#b4b1b9",
         textTertiary: "#a09da6",
@@ -187,6 +193,8 @@ const android = (): Record<ColorName, ColorValue> => {
         fieldFill: c.surfaceContainerHigh,
         sheetFill: c.surfaceContainerHighest,
         segment: c.surface,
+        onGlass: c.surfaceContainerHigh,
+        scrim: "rgba(0,0,0,0.34)",
         text: c.onSurface,
         textSecondary: c.onSurfaceVariant,
         textTertiary: c.onSurfaceVariant,
@@ -234,3 +242,15 @@ export const colors: Record<ColorName, ColorValue> =
         : (Object.fromEntries(
               names.map((name) => [name, Platform.OS === "ios" ? ios(name) : light[name]])
           ) as Record<ColorName, ColorValue>);
+
+/** Colors that are data, the web app's, the same in light and dark: a dot for each effort. */
+export const EFFORT_DOTS = {
+    Minimal: "#9ca3af",
+    Low: "#34d399",
+    Moderate: "#3b82f6",
+    High: "#f59e0b",
+    Extensive: "#ef4444",
+} as const;
+
+/** The web app's "Ready" status, which a project gets without a color of its own. */
+export const READY_STATUS = "#8b5cf6";

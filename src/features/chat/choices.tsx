@@ -10,7 +10,7 @@ import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { type Data, useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { colors, icons, MIN_TOUCH, radius, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
@@ -106,11 +106,11 @@ export function useChoices(naming: Naming | null, here: Person[]): Choice[] {
 
 const SYMBOLS: Record<Exclude<Choice["kind"], "person">, SymbolViewProps["name"]> = {
     group: "person.2",
-    task: "checkmark.circle",
+    task: icons.task,
     milestone: "flag",
     note: "doc.text",
     chat: "bubble.left.and.bubble.right",
-    project: "folder",
+    project: icons.task,
 };
 
 export function Choices({

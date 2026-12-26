@@ -1,5 +1,6 @@
-import { Pressable, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
@@ -24,7 +25,7 @@ export function FilterChips({
             {(Object.keys(FILTERS) as ChatFilter[]).map((filter) => {
                 const selected = filter === value;
                 return (
-                    <Pressable
+                    <Press
                         key={filter}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
@@ -32,25 +33,22 @@ export function FilterChips({
                         // The chip is lower than a comfortable target; what is tapped is not.
                         style={{ minHeight: MIN_TOUCH, justifyContent: "center" }}
                     >
-                        {({ pressed }) => (
-                            <ThemedText
-                                variant="secondary"
-                                style={{
-                                    minHeight: HEIGHT,
-                                    paddingVertical: 7,
-                                    paddingHorizontal: 14,
-                                    borderRadius: radius.full,
-                                    overflow: "hidden",
-                                    fontWeight: "500",
-                                    backgroundColor: selected ? colors.accentSubtle : colors.fill,
-                                    color: selected ? colors.accentText : colors.text,
-                                    opacity: pressed ? 0.6 : 1,
-                                }}
-                            >
-                                {t.chats.filters[filter]}
-                            </ThemedText>
-                        )}
-                    </Pressable>
+                        <ThemedText
+                            variant="secondary"
+                            style={{
+                                minHeight: HEIGHT,
+                                paddingVertical: 7,
+                                paddingHorizontal: 14,
+                                borderRadius: radius.full,
+                                overflow: "hidden",
+                                fontWeight: "500",
+                                backgroundColor: selected ? colors.accentSubtle : colors.fill,
+                                color: selected ? colors.accentText : colors.text,
+                            }}
+                        >
+                            {t.chats.filters[filter]}
+                        </ThemedText>
+                    </Press>
                 );
             })}
         </ScrollView>

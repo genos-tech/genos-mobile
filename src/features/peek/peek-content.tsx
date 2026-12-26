@@ -1,0 +1,350 @@
+/**
+ * What is looked into, drawn from the device's copy. It never marks anything as read: only the
+ * screens of a chat and of the inbox do that.
+ */
+import { SymbolView } from "expo-symbols";
+import { useMemo, type ReactNode } from "react";
+import { ScrollView, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { ThemedText } from "@/components/themed-text";
+import { ChatSkeleton } from "@/features/chat/chat-skeleton";
+import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
+import { useRoom, useThread } from "@/features/chat/use-room";
+import { useChat } from "@/features/chats/use-chats";
+import { useNotes } from "@/features/notes/use-notes";
+import { useSessionState } from "@/features/session/session";
+import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
+import { TaskSkeleton } from "@/features/tasks/task-skeleton";
+import { usePage } from "@/features/tasks/use-tasks";
+import { useMessages } from "@/i18n";
+import { daysBetween, useTimes } from "@/i18n/time";
+import { useToday } from "@/platform/use-today";
+import { colors, spacing, useIconScale } from "@/theme";
+import { plainText, readBody } from "@shared/body";
+import { chatName } from "@shared/chat-row";
+import { ChatKind } from "@shared/chats";
+import { format } from "@shared/format";
+import type { Message } from "@shared/messages";
+import { statusName } from "@shared/task-list";
+
+import { firstUnread, type Peek } from "./peek";
+
+/** More than fit, from either end. */
+const SHOWN = 15;
+const COMMENTS = 3;
+
+export function PeekContent({ peek }: { peek: Peek }) {
+    switch (peek.kind) {
+        case "chat":
+            return <ChatPeek id={peek.id} messageId={peek.messageId} />;
+        case "thread":
+            return <ThreadPeek chatId={peek.chatId} rootId={peek.rootId} />;
+        case "task":
+            return <TaskPeek id={peek.id} />;
+        case "note":
+            return <NotePeek peek={peek} />;
+    }
+}
+
+function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
+    return (
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+            <View
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.sm,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.separator,
+                }}
+            >
+                {head}
+            </View>
+            <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
+        </View>
+    );
+}
+
+function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?: string }) {
+    return (
+        <>
+            {mark}
+            <View style={{ flex: 1 }}>
+                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
+                    {title}
+                </ThemedText>
+                {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
+            </View>
+        </>
+    );
+}
+
+function Said({ text }: { text: string }) {
+    return (
+        <ThemedText variant="secondary" style={{ textAlign: "center", padding: spacing.lg }}>
+            {text}
+        </ThemedText>
+    );
+}
+
+function useMe(): Me {
+    const session = useSessionState();
+    const account = session.status === "signed-in" ? session.account : null;
+    const userId = account?.userId ?? "";
+    const name = account?.name ?? "";
+    return useMemo(() => ({ userId, name }), [userId, name]);
+}
+
+/** Messages, oldest first. From the top where they start at a place, else down at their end. */
+function Messages({
+    messages,
+    newFrom,
+    fromTop,
+}: {
+    messages: Message[];
+    newFrom: string | null;
+    fromTop: boolean;
+}) {
+    const times = useTimes();
+    const now = useToday();
+    const me = useMe();
+    return (
+        <View style={{ flex: 1, justifyContent: fromTop ? "flex-start" : "flex-end" }}>
+            {messages.map((message, index) => {
+                const before = messages[index - 1];
+                const at = sentAt(message);
+                return (
+                    <View key={message.id} style={{ flexShrink: 0 }}>
+                        <MessageRow
+                            bare
+                            item={message}
+                            me={me}
+                            times={times}
+                            offline={false}
+                            isNew={message.id === newFrom}
+                            day={
+                                !before || daysBetween(sentAt(before), at) !== 0
+                                    ? times.day(at, now)
+                                    : null
+                            }
+                        />
+                    </View>
+                );
+            })}
+        </View>
+    );
+}
+
+function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
+    const t = useMessages();
+    const me = useMe();
+    const chat = useChat(id);
+    const { state, broken } = useRoom(id, messageId);
+    const { messages, status, target, newFrom } = state;
+    const name = chat ? chatName(chat, me.userId, t.chats.row) : t.detail.chat;
+    const direct = chat?.kind === ChatKind.direct;
+
+    const unread = newFrom ?? firstUnread(messages, chat, me.userId);
+    // The message a row points at, else the first one not read.
+    const from = target === "here" ? messageId! : unread;
+    const place = from ? messages.findIndex((message) => message.id === from) : -1;
+    const shown = useMemo(
+        () =>
+            (place < 0
+                ? messages.slice(0, SHOWN)
+                : messages.slice(Math.max(0, place + 1 - SHOWN), place + 1)
+            )
+                .slice()
+                .reverse(),
+        [messages, place]
+    );
+    const failed = broken || status === "failed";
+    return (
+        <Frame
+            head={
+                <Head
+                    mark={<Avatar name={name} kind={direct ? "person" : "group"} size={32} />}
+                    title={name}
+                    detail={
+                        chat?.unreadCount
+                            ? format(t.chats.row.unread, { count: chat.unreadCount })
+                            : undefined
+                    }
+                />
+            }
+        >
+            {shown.length ? (
+                <Messages messages={shown} newFrom={unread} fromTop={place >= 0} />
+            ) : status === "gone" ? (
+                <Said text={t.chat.gone.title} />
+            ) : failed ? (
+                <Said text={t.chat.failed.title} />
+            ) : status === "ready" && target !== "looking" ? (
+                <Said text={format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })} />
+            ) : (
+                <ChatSkeleton />
+            )}
+        </Frame>
+    );
+}
+
+function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
+    const t = useMessages();
+    const me = useMe();
+    const chat = useChat(chatId);
+    const { state, broken } = useThread(chatId, rootId);
+    const { root, replies, status, missing } = state;
+    const name = chat ? chatName(chat, me.userId, t.chats.row) : t.detail.chat;
+    const shown = useMemo(() => {
+        const latest = replies.slice(0, SHOWN).reverse();
+        return root ? [root, ...latest] : latest;
+    }, [root, replies]);
+    return (
+        <Frame
+            head={
+                <Head
+                    mark={
+                        <SymbolView
+                            name="bubble.left.and.bubble.right"
+                            tintColor={colors.textSecondary}
+                            size={26}
+                        />
+                    }
+                    title={t.chat.thread.title}
+                    detail={name}
+                />
+            }
+        >
+            {shown.length ? (
+                // A short thread stands at the top, a long one shows its end.
+                <Messages messages={shown} newFrom={null} fromTop={shown.length <= 3} />
+            ) : missing || status === "failed" || broken ? (
+                <Said text={t.chat.failed.title} />
+            ) : status === "ready" ? null : (
+                <ChatSkeleton />
+            )}
+        </Frame>
+    );
+}
+
+function TaskPeek({ id }: { id: string }) {
+    const t = useMessages();
+    const times = useTimes();
+    const now = useToday();
+    const scale = useIconScale();
+    const page = usePage(`task:${id}`);
+    const task = page.value?.task;
+    const body = useMemo(
+        () => (task ? plainText(readBody(task.body, t.chats.row.refs), t.chats.row.media) : ""),
+        [task, t]
+    );
+    if (!page.value || !task) {
+        return (
+            <Frame head={<Head mark={null} title={t.detail.task} />}>
+                {page.status === "loading" ? (
+                    <TaskSkeleton screen />
+                ) : (
+                    <Said
+                        text={page.status === "gone" ? t.tasks.gone.title : t.tasks.failed.title}
+                    />
+                )}
+            </Frame>
+        );
+    }
+    const talk = page.value.comments.slice(-COMMENTS);
+    return (
+        <Frame
+            head={
+                <Head
+                    mark={<StatusIcon status={task.status} size={24 * scale} />}
+                    title={task.title}
+                    detail={task.displayId}
+                />
+            }
+        >
+            <ScrollView scrollEnabled={false} contentContainerStyle={{ padding: spacing.md }}>
+                <View style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+                        <ThemedText variant="secondary">
+                            {statusName(task, page.value.statuses)}
+                        </ThemedText>
+                        {task.priority ? (
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                <PriorityBars priority={task.priority} scale={scale} />
+                                <ThemedText variant="secondary">
+                                    {priorityName(task.priority, t)}
+                                </ThemedText>
+                            </View>
+                        ) : null}
+                        {task.assignee ? (
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                <Avatar name={task.assignee.name} size={22 * scale} />
+                                <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
+                            </View>
+                        ) : null}
+                    </View>
+                    {body ? <ThemedText numberOfLines={8}>{body}</ThemedText> : null}
+                    {talk.map((comment) => (
+                        <View
+                            key={comment.id}
+                            style={{
+                                borderTopWidth: 1,
+                                borderTopColor: colors.separator,
+                                paddingTop: spacing.sm,
+                                gap: 2,
+                            }}
+                        >
+                            <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
+                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                            </ThemedText>
+                            <ThemedText variant="secondary" numberOfLines={3}>
+                                {plainText(
+                                    readBody(comment.body, t.chats.row.refs),
+                                    t.chats.row.media
+                                )}
+                            </ThemedText>
+                        </View>
+                    ))}
+                </View>
+            </ScrollView>
+        </Frame>
+    );
+}
+
+function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
+    const t = useMessages();
+    const scale = useIconScale();
+    const { page } = useNotes();
+    const lists = page.value;
+    const note = [...(lists?.notes ?? []), ...(lists?.recent ?? [])].find(
+        ({ id, kind }) => id === peek.id && kind === peek.noteKind
+    );
+    return (
+        <Frame
+            head={
+                <Head
+                    mark={
+                        <SymbolView
+                            name="doc.text"
+                            tintColor={colors.textSecondary}
+                            size={26 * scale}
+                        />
+                    }
+                    title={note?.title || t.peek.note}
+                    detail={note?.place || undefined}
+                />
+            }
+        >
+            <View style={{ padding: spacing.md, gap: spacing.sm }}>
+                {peek.words.filter(Boolean).map((words, index) => (
+                    <ThemedText key={index} variant={index ? "body" : "secondary"}>
+                        {words}
+                    </ThemedText>
+                ))}
+            </View>
+        </Frame>
+    );
+}

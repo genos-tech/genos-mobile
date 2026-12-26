@@ -1,6 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { LineSymbol } from "@/components/line-symbol";
 import { Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { reminderTimes } from "@/features/capture/days";
@@ -24,7 +24,7 @@ import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { colors, radius, spacing, useLargeText } from "@/theme";
 import type { Flags, RemindOutcome } from "@shared/flags";
 import { format } from "@shared/format";
 
@@ -126,41 +126,19 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
     const shown = presets(now);
     return (
         <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{
                 gap: spacing.md,
-                paddingTop: 18,
+                paddingTop: spacing.sm,
                 paddingHorizontal: spacing.md,
                 paddingBottom: insets.bottom + spacing.md,
             }}
         >
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.close}
-                    onPress={() => router.back()}
-                    style={({ pressed }) => ({
-                        width: MIN_TOUCH,
-                        height: MIN_TOUCH,
-                        borderRadius: radius.full,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: colors.sheetFill,
-                        opacity: pressed ? 0.6 : 1,
-                    })}
-                >
-                    <SymbolView name="xmark" weight="semibold" tintColor={colors.text} size={16} />
-                </Pressable>
-                <View style={{ flex: 1, minHeight: MIN_TOUCH, justifyContent: "center", gap: 2 }}>
-                    <ThemedText variant="headline" accessibilityRole="header">
-                        {t.title}
-                    </ThemedText>
-                    <ThemedText variant="footnote">
-                        {current === null
-                            ? t.body
-                            : format(t.current, { time: times.ahead(current, now) })}
-                    </ThemedText>
-                </View>
-            </View>
+            <ThemedText variant="footnote" style={{ textAlign: "center" }}>
+                {current === null
+                    ? t.body
+                    : format(t.current, { time: times.ahead(current, now) })}
+            </ThemedText>
             <View style={group}>
                 {shown.map(([place, at], index) => (
                     <View key={place}>
@@ -253,7 +231,7 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
                         title={t.remove}
                         busy={busy === "remove"}
                         disabled={busy !== null && busy !== "remove"}
-                        style={{ backgroundColor: colors.sheetFill }}
+                        onSheet
                         onPress={() =>
                             void run("remove", () => flags.cancelReminder(messageId), t.removed)
                         }
@@ -296,7 +274,7 @@ const Problem = ({ text }: { text: string }) => (
             paddingVertical: spacing.sm,
         }}
     >
-        <SymbolView name="exclamationmark.circle.fill" tintColor={colors.danger} size={16} />
+        <LineSymbol name="exclamationmark.circle.fill" tintColor={colors.danger} size={16} />
         <ThemedText
             variant="footnote"
             style={{ flexShrink: 1, fontWeight: "500", color: colors.danger }}

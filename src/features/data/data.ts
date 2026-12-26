@@ -291,6 +291,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestInbox,
                 fillWithTestNotes,
                 fillWithTestTasks,
+                testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
             gifs = testGifs;
@@ -305,6 +306,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
@@ -457,6 +459,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         api,
         sendReads: () => reads.flush(),
+        send: (name, payload) => live.request(name, payload),
         userId,
         teamId,
         subscribe: (channelId) =>

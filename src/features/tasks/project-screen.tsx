@@ -6,12 +6,14 @@ import { Message } from "@/components/message-view";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
+import { icons } from "@/theme";
 import {
     byStatus,
     finds,
     matches,
     statusesOf,
     statusName,
+    statusRow,
     stillOpen,
     type TaskFilter,
     topLevel,
@@ -29,6 +31,7 @@ import {
     TaskList,
     useRetry,
 } from "./task-list";
+import { tintOf } from "./status";
 import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
@@ -76,6 +79,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const { rows: top, under } = topLevel(open);
         const more = (row: TaskRow) => ({
             status: statusName(row, names),
+            tint: tintOf(statusRow(row, names)),
             detail: row.assignee?.name,
             under: asking ? 0 : under.get(row.id),
         });
@@ -120,7 +124,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     rows={[]}
                     empty={
                         <Message
-                            icon="list.bullet.rectangle"
+                            icon={icons.task}
                             title={t.tasks.projectGone.title}
                             body={t.tasks.projectGone.body}
                         />

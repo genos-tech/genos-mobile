@@ -9,7 +9,6 @@ export const en = {
     capture: {
         open: "Quick capture",
         title: "Quick capture",
-        close: "Close",
         placeholder: "What do you want to remember?",
         line: "Write something down…",
         kinds: {
@@ -362,7 +361,6 @@ export const en = {
             title: "This message could not be kept",
             body: "The iPhone may be out of space. Your text is still in the field.",
         },
-        notSentTitle: "This message was not sent",
         copy: "Copy",
         delete: "Delete",
         cancel: "Cancel",
@@ -487,11 +485,30 @@ export const en = {
         reopen: "Reopen: {name}",
         notHere: "This message shows when you’re online",
     },
+    /** Actions of a row that is swiped aside or held. */
+    swipe: {
+        read: "Read",
+        mute: "Mute",
+        unmute: "Unmute",
+        pin: "Pin",
+        unpin: "Unpin",
+        done: "Done",
+        remind: "Remind me",
+        reopen: "Reopen",
+        close: "Close",
+        due: "Due date",
+        /** Said after it happened, next to "Undo". */
+        closed: "{task} closed",
+        reopened: "{task} reopened",
+    },
+    pick: {
+        /** Before the day that is taken. */
+        take: "Choose",
+    },
     remind: {
         title: "Remind me about this",
         body: "It comes to your inbox. The message stays flagged.",
-        current: "Reminder: {time}. Pick another time to change it.",
-        close: "Close",
+        current: "Reminder: {time}. Pick another time.",
         minutes: "In 20 minutes",
         hour: "In 1 hour",
         hours: "In 3 hours",
@@ -586,6 +603,14 @@ export const en = {
             medium: "Medium",
             low: "Low",
             minimal: "Minimal",
+        },
+        effort: "Effort",
+        efforts: {
+            minimal: "Minimal",
+            low: "Low",
+            moderate: "Moderate",
+            high: "High",
+            extensive: "Extensive",
         },
         more: "More",
         copyLink: "Copy link",
@@ -928,7 +953,16 @@ export const en = {
         signedInAs: "Signed in as {name}",
         settings: "Settings",
         signOut: "Sign out",
-        close: "Close",
+        team: "Team",
+        leave: {
+            title: "Sign out of Genos?",
+            body: "Messages and notes that were not sent yet are deleted from this phone.",
+        },
+    },
+    peek: {
+        action: "Preview",
+        open: "Open",
+        note: "Note",
     },
     detail: {
         chat: "Chat",

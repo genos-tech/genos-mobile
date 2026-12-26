@@ -1,13 +1,15 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
+import { ChangingSymbol } from "@/components/moves";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import type { Messages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { type ColorName, colors, MIN_TOUCH, radius } from "@/theme";
+import { type ColorName, colors, EFFORT_DOTS, MIN_TOUCH, radius, READY_STATUS } from "@/theme";
 import { format } from "@shared/format";
 import { dayOf, daysUntil, dueTone, urgency } from "@shared/task-list";
-import type { Status, TaskRow } from "@shared/task-server";
+import type { CustomStatus, Status, TaskRow } from "@shared/task-server";
 
 /** The same meaning as on the web, always a symbol of its own next to the color. */
 export const STATUS: Record<
@@ -23,33 +25,74 @@ export const STATUS: Record<
     Deleted: { icon: "trash.circle", color: "textSecondary", ground: "fill2" },
 };
 
-export function StatusIcon({ status, size }: { status: Status; size: number }) {
+/** The color a project gave its own status, if it gave one. */
+export const tintOf = (own: CustomStatus | undefined): string | undefined =>
+    own?.color || (own?.builtinKey === "In Review" ? READY_STATUS : undefined);
+
+export function StatusIcon({
+    status,
+    size,
+    tint,
+}: {
+    status: Status;
+    size: number;
+    tint?: string;
+}) {
     const { icon, color } = STATUS[status];
-    return <SymbolView name={icon} tintColor={colors[color]} size={size} />;
+    return <ChangingSymbol name={icon} tintColor={tint ?? colors[color]} size={size} />;
 }
+
+/** A color of the project or of the data, thinned to stand behind words. */
+const wash = (color: string) => `${color}29`;
+
+/** The dot of an effort, in the web app's color for it. */
+export function EffortDot({ effort, size }: { effort: string; size: number }) {
+    const color = effortColor(effort);
+    return (
+        <View
+            style={{
+                width: size,
+                height: size,
+                borderRadius: radius.full,
+                backgroundColor: color,
+            }}
+        />
+    );
+}
+
+export const effortColor = (effort: string) =>
+    EFFORT_DOTS[effort as keyof typeof EFFORT_DOTS] ?? colors.textSecondary;
 
 /** The status in words, on its own color. */
 export function StatusPill({
     status,
     name,
     size,
+    tint,
     said,
+    held,
     onPress,
 }: {
     status: Status;
     name: string;
     size: number;
+    /** The project's own color for it. */
+    tint?: string;
     /** What a screen reader says. */
     said: string;
-    onPress: () => void;
+    /** Its menu is open over it, and takes the taps. */
+    held?: boolean;
+    onPress?: () => void;
 }) {
     const { icon, color, ground } = STATUS[status];
+    const mark = tint ?? colors[color];
     return (
-        <Pressable
+        <Press
+            held={held}
             accessibilityRole="button"
             accessibilityLabel={said}
             onPress={onPress}
-            style={({ pressed }) => ({
+            style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
@@ -57,22 +100,37 @@ export function StatusPill({
                 paddingVertical: 8,
                 paddingHorizontal: 14,
                 borderRadius: radius.full,
-                backgroundColor: colors[ground],
-                opacity: pressed ? 0.6 : 1,
-            })}
+                backgroundColor: tint ? wash(tint) : colors[ground],
+            }}
         >
-            <SymbolView name={icon} tintColor={colors[color]} size={size} />
-            <ThemedText variant="headline" style={{ color: colors[color], flexShrink: 1 }}>
+            <ChangingSymbol name={icon} tintColor={mark} size={size} />
+            <ThemedText
+                variant="headline"
+                style={{ color: tint ? colors.text : colors[color], flexShrink: 1 }}
+            >
                 {name}
             </ThemedText>
-            <SymbolView
-                name="chevron.down"
-                weight="semibold"
-                tintColor={colors[color]}
-                size={size * 0.6}
-            />
-        </Pressable>
+            <SymbolView name="chevron.down" weight="semibold" tintColor={mark} size={size * 0.6} />
+        </Press>
     );
+}
+
+const priorityColor = (level: number) =>
+    level === 5
+        ? colors.danger
+        : level === 4
+          ? colors.warn
+          : level === 3
+            ? colors.info
+            : colors.textSecondary;
+
+/** The same as a symbol of the system, for its menu. */
+export function prioritySymbol(priority: string) {
+    const level = urgency(priority);
+    const color = priorityColor(level);
+    return level === 5
+        ? { icon: "exclamationmark.triangle.fill" as const, color }
+        : { icon: "cellularbars" as const, color, level: level / 4 };
 }
 
 const BAR = { width: 3, gap: 1, step: 3 };
@@ -84,12 +142,12 @@ export function PriorityBars({ priority, scale = 1 }: { priority: string; scale?
         return (
             <SymbolView
                 name="exclamationmark.triangle.fill"
-                tintColor={colors.danger}
+                tintColor={priorityColor(level)}
                 size={14 * scale}
             />
         );
     }
-    const color = level === 4 ? colors.warn : level === 3 ? colors.info : colors.textSecondary;
+    const color = priorityColor(level);
     return (
         <View
             style={{
@@ -118,6 +176,11 @@ export function PriorityBars({ priority, scale = 1 }: { priority: string; scale?
 export function priorityName(priority: string, t: Messages): string {
     const names: Record<string, string> = t.tasks.priorities;
     return names[priority.toLowerCase()] ?? priority;
+}
+
+export function effortName(effort: string, t: Messages): string {
+    const names: Record<string, string> = t.tasks.efforts;
+    return names[effort.toLowerCase()] ?? effort;
 }
 
 const DUE_COLOR = { late: "danger", today: "warn", plain: "textSecondary" } as const;

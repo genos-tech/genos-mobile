@@ -1,7 +1,8 @@
 import { Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { type Messages, useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
@@ -66,7 +67,7 @@ export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () 
     if (value === "all") return null;
     const name = filterName(value, t);
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             accessibilityLabel={`${name}. ${t.tasks.filter.remove}`}
             onPress={onClear}
@@ -77,30 +78,24 @@ export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () 
                 paddingHorizontal: spacing.md,
             }}
         >
-            {({ pressed }) => (
-                <View
-                    style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 6,
-                        minHeight: 34,
-                        paddingVertical: 6,
-                        paddingStart: 14,
-                        paddingEnd: 11,
-                        borderRadius: radius.full,
-                        backgroundColor: colors.fill2,
-                        opacity: pressed ? 0.6 : 1,
-                    }}
-                >
-                    <ThemedText
-                        variant="secondary"
-                        style={{ fontWeight: "500", color: colors.text }}
-                    >
-                        {name}
-                    </ThemedText>
-                    <SymbolView name="xmark" tintColor={colors.textSecondary} size={12} />
-                </View>
-            )}
-        </Pressable>
+            <View
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 34,
+                    paddingVertical: 6,
+                    paddingStart: 14,
+                    paddingEnd: 11,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.fill2,
+                }}
+            >
+                <ThemedText variant="secondary" style={{ fontWeight: "500", color: colors.text }}>
+                    {name}
+                </ThemedText>
+                <LineSymbol name="xmark" tintColor={colors.textSecondary} size={12} />
+            </View>
+        </Press>
     );
 }

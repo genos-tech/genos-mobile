@@ -1,24 +1,27 @@
 /** What waits for the person, and what happened: from the device's copy at once, also offline. */
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, RefreshControl, type ScrollViewProps, View } from "react-native";
+import { Alert, RefreshControl, type ScrollViewProps, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { MovingList, rowLeaves } from "@/components/moving-list";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
+import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { Activity, Request } from "@shared/inbox";
-import type { Target } from "@shared/inbox-row";
+import { activityRow, spoken, type Target } from "@shared/inbox-row";
 
 import { ActivityCard } from "./activity-card";
 import { InboxSkeleton } from "./inbox-skeleton";
@@ -88,8 +91,9 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
     );
     const done = useCallback(
         (key: string) => {
-            haptics.selection();
-            inbox?.mark(key, true).catch(notKept);
+            // Out of the list where only what is new is shown.
+            rowLeaves();
+            void inbox?.mark(key, true).catch(notKept);
         },
         [inbox, notKept]
     );
@@ -100,6 +104,37 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
             if (target) openTarget(target);
         },
         [inbox, notKept]
+    );
+
+    const router = useRouter();
+    const peek = useCallback(
+        (key: string, looked: Peek, target: Target) =>
+            openPeek(router, { peek: looked, open: () => open(key, target) }),
+        [router, open]
+    );
+    // The newest row whose words are on the device without a server, for the simulator check.
+    const first = state?.activities
+        .map(({ entry }) => ({
+            key: entry.key,
+            row: activityRow(entry, t.inbox.words, t.chats.row, names, userId),
+        }))
+        .find(({ row }) => {
+            const kind = peekOf(row.target, [])?.peek.kind;
+            return kind === "chat" || kind === "thread";
+        });
+    useTestPress(
+        "inbox-peek",
+        first
+            ? () => {
+                  const words = [spoken(first.row.sentence), first.row.text ?? ""];
+                  peek(first.key, peekOf(first.row.target, words)!.peek, first.row.target!);
+              }
+            : null
+    );
+
+    const remind = useCallback(
+        (messageId: string) => router.push(`/remind?messageId=${messageId}`),
+        [router]
     );
 
     const pull = async () => {
@@ -132,7 +167,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
 
     const offline = state?.offline ?? false;
     return (
-        <FlatList
+        <MovingList
             data={rows}
             keyExtractor={keyOf}
             renderItem={({ item }) =>
@@ -160,6 +195,9 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                         now={now}
                         onOpen={open}
                         onDone={done}
+                        onPeek={peek}
+                        onRemind={remind}
+                        testPress={item.first ? "inbox-swipe" : undefined}
                     />
                 )
             }

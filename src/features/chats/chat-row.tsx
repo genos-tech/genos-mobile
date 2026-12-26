@@ -3,14 +3,19 @@ import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
+import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
+
+import { type ChatAct, chatSwipe } from "./use-chat-swipe";
 
 const AVATAR = 48;
 const LARGE_AVATAR = 64;
@@ -28,6 +33,9 @@ export const ChatListRow = memo(function ChatListRow({
     muted = false,
     online = false,
     onOpen,
+    onPeek,
+    onAct,
+    testPress,
 }: {
     chat: Chat;
     draft: string | undefined;
@@ -40,6 +48,10 @@ export const ChatListRow = memo(function ChatListRow({
     /** The person of a direct chat is online. */
     online?: boolean;
     onOpen: (chatId: string) => void;
+    onPeek: (chatId: string) => void;
+    /** What the swipe and the menu of the held row do. */
+    onAct: (chat: Chat, act: ChatAct, name: string) => void;
+    testPress?: string;
 }) {
     const t = useMessages();
     const large = useLargeText();
@@ -52,6 +64,10 @@ export const ChatListRow = memo(function ChatListRow({
         ? format(t.chats.row.said, { name: row.from, text: row.text })
         : row.text;
 
+    const { leading, trailing } = chatSwipe(t, { unread, muted, pinned }, (act) =>
+        onAct(chat, act, row.name)
+    );
+
     const spoken = [
         row.name,
         pinned && t.chats.row.pinned,
@@ -63,117 +79,141 @@ export const ChatListRow = memo(function ChatListRow({
         time,
     ];
     return (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={spoken.filter(Boolean).join(". ")}
-            onPress={() => onOpen(chat.id)}
-            style={({ pressed }) => ({
-                flexDirection: large ? "column" : "row",
-                gap: large ? spacing.xs : GAP,
-                paddingStart: spacing.md,
-                paddingTop: large ? GAP : 0,
-                backgroundColor: pressed ? colors.fill : colors.background,
-            })}
-        >
-            <View style={{ paddingTop: large ? 0 : GAP }}>
-                <Avatar
-                    name={row.name}
-                    kind={row.kind}
-                    size={large ? LARGE_AVATAR : AVATAR}
-                    online={online}
-                />
-            </View>
-            <View
-                style={{
-                    flex: large ? undefined : 1,
-                    gap: 2,
-                    paddingTop: large ? 0 : GAP,
-                    paddingBottom: GAP,
-                    paddingEnd: spacing.md,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: colors.separator,
-                }}
+        <Swipe leading={leading} trailing={trailing} testPress={testPress}>
+            <Peekable
+                peek={{ kind: "chat", id: chat.id }}
+                path={`/chat/${chat.id}`}
+                actions={[...leading, ...trailing]}
             >
-                <View
-                    style={{
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={spoken.filter(Boolean).join(". ")}
+                    {...spokenActions(
+                        { key: "peek", title: t.peek.action, run: () => onPeek(chat.id) },
+                        ...leading,
+                        ...trailing
+                    )}
+                    onPress={() => onOpen(chat.id)}
+                    style={({ pressed }) => ({
                         flexDirection: large ? "column" : "row",
-                        alignItems: large ? "flex-start" : "center",
-                        gap: large ? 0 : spacing.sm,
-                    }}
+                        gap: large ? spacing.xs : GAP,
+                        paddingStart: spacing.md,
+                        paddingTop: large ? GAP : 0,
+                        backgroundColor: pressed ? colors.fill : colors.background,
+                    })}
                 >
-                    {/* The muted mark stays right after the name, also a long one. */}
+                    <View style={{ paddingTop: large ? 0 : GAP }}>
+                        <Avatar
+                            name={row.name}
+                            kind={row.kind}
+                            size={large ? LARGE_AVATAR : AVATAR}
+                            online={online}
+                        />
+                    </View>
                     <View
                         style={{
                             flex: large ? undefined : 1,
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: spacing.xs,
+                            gap: 2,
+                            paddingTop: large ? 0 : GAP,
+                            paddingBottom: GAP,
+                            paddingEnd: spacing.md,
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: colors.separator,
                         }}
                     >
-                        <ThemedText
-                            numberOfLines={large ? undefined : 1}
-                            style={{ flexShrink: 1, fontWeight: unread ? "700" : "500" }}
-                        >
-                            {row.name}
-                        </ThemedText>
-                        {muted ? (
-                            <SymbolView
-                                testID="mark-muted"
-                                name="speaker.slash.fill"
-                                tintColor={colors.textTertiary}
-                                size={mark}
-                            />
-                        ) : null}
-                    </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                        {pinned ? (
-                            <SymbolView
-                                testID="mark-pinned"
-                                name="pin.fill"
-                                tintColor={colors.textTertiary}
-                                size={mark}
-                            />
-                        ) : null}
-                        <ThemedText
-                            variant="footnote"
+                        <View
                             style={{
-                                color: unread ? colors.accentText : colors.textTertiary,
-                                fontVariant: ["tabular-nums"],
+                                flexDirection: large ? "column" : "row",
+                                alignItems: large ? "flex-start" : "center",
+                                gap: large ? 0 : spacing.sm,
                             }}
                         >
-                            {time}
-                        </ThemedText>
+                            {/* The muted mark stays right after the name, also a long one. */}
+                            <View
+                                style={{
+                                    flex: large ? undefined : 1,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: spacing.xs,
+                                }}
+                            >
+                                <ThemedText
+                                    numberOfLines={large ? undefined : 1}
+                                    style={{ flexShrink: 1, fontWeight: unread ? "700" : "500" }}
+                                >
+                                    {row.name}
+                                </ThemedText>
+                                {muted ? (
+                                    <SymbolView
+                                        testID="mark-muted"
+                                        name="speaker.slash.fill"
+                                        tintColor={colors.textTertiary}
+                                        size={mark}
+                                    />
+                                ) : null}
+                            </View>
+                            <View
+                                style={{
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: spacing.xs,
+                                }}
+                            >
+                                {pinned ? (
+                                    <SymbolView
+                                        testID="mark-pinned"
+                                        name="pin.fill"
+                                        tintColor={colors.textTertiary}
+                                        size={mark}
+                                    />
+                                ) : null}
+                                <ThemedText
+                                    variant="footnote"
+                                    style={{
+                                        color: unread ? colors.accentText : colors.textTertiary,
+                                        fontVariant: ["tabular-nums"],
+                                    }}
+                                >
+                                    {time}
+                                </ThemedText>
+                            </View>
+                        </View>
+                        <View
+                            style={{
+                                flexDirection: large ? "column" : "row",
+                                alignItems: "flex-start",
+                                gap: large ? spacing.xs : GAP,
+                            }}
+                        >
+                            {row.media || row.draft ? (
+                                <LineSymbol
+                                    name={row.media ? MEDIA_ICON[row.media] : "pencil"}
+                                    tintColor={colors.textSecondary}
+                                    size={17}
+                                    style={{
+                                        marginTop: 2,
+                                        marginEnd: large ? 0 : spacing.xs - GAP,
+                                    }}
+                                />
+                            ) : null}
+                            <ThemedText
+                                variant="secondary"
+                                numberOfLines={2}
+                                style={{
+                                    flex: large ? undefined : 1,
+                                    color: unread ? colors.text : colors.textSecondary,
+                                }}
+                            >
+                                {line}
+                            </ThemedText>
+                            {unread ? (
+                                <Badge label={row.unread ?? ""} mentioned={row.mentioned} />
+                            ) : null}
+                        </View>
                     </View>
-                </View>
-                <View
-                    style={{
-                        flexDirection: large ? "column" : "row",
-                        alignItems: "flex-start",
-                        gap: large ? spacing.xs : GAP,
-                    }}
-                >
-                    {row.media || row.draft ? (
-                        <SymbolView
-                            name={row.media ? MEDIA_ICON[row.media] : "pencil"}
-                            tintColor={colors.textSecondary}
-                            size={17}
-                            style={{ marginTop: 2, marginEnd: large ? 0 : spacing.xs - GAP }}
-                        />
-                    ) : null}
-                    <ThemedText
-                        variant="secondary"
-                        numberOfLines={2}
-                        style={{
-                            flex: large ? undefined : 1,
-                            color: unread ? colors.text : colors.textSecondary,
-                        }}
-                    >
-                        {line}
-                    </ThemedText>
-                    {unread ? <Badge label={row.unread ?? ""} mentioned={row.mentioned} /> : null}
-                </View>
-            </View>
-        </Pressable>
+                </Pressable>
+            </Peekable>
+        </Swipe>
     );
 });
 

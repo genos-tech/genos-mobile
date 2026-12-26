@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { ActionSheetIOS, Alert, Linking } from "react-native";
+import { Alert, Linking, Text } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -11,6 +12,9 @@ import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
 import { title } from "./helpers/task-bars";
+import { chooseFrom, menuChoices } from "./helpers/menu";
+import { picks } from "./helpers/picks";
+import { swipe } from "./helpers/swipes";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -31,6 +35,7 @@ jest.mock("expo-router", () => {
             const front = mockFront.now;
             useEffect(() => (front ? effect() : undefined), [effect, front]);
         },
+        Link: jest.requireActual("./helpers/link").Link,
         Color: {},
     };
 });
@@ -110,6 +115,15 @@ function full() {
     return server;
 }
 
+/** A row with a menu is read as one button, and what is in it is hidden under that one. */
+const hidden = { includeHiddenElements: true };
+interface Choice {
+    title: string;
+    chosen?: boolean;
+}
+
+const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
+
 describe("the tab", () => {
     test("my tasks by day, each with one name that says it all", async () => {
         await show(full(), <TasksScreen />);
@@ -121,6 +135,63 @@ describe("the tab", () => {
         expect(button("Label the keys. Open. KSK-3. Front desk")).toBeOnTheScreen();
         await fireEvent.press(button(/^Print tickets/));
         expect(mockPush).toHaveBeenCalledWith("/task/2");
+    });
+
+    test("a swipe closes a task, which can be taken back, or asks for its day", async () => {
+        const server = full();
+        const Line = () => {
+            const done = useUndo();
+            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+        };
+        await show(
+            server,
+            <>
+                <TasksScreen />
+                <Line />
+            </>
+        );
+        await screen.findByText("Print tickets");
+        await swipe(0, 20, 700);
+        await fireEvent.press(await screen.findByText("KSK-1 closed. Undo"));
+        expect(await screen.findByText("Order printer paper")).toBeOnTheScreen();
+        expect(screen.queryByText("KSK-1 closed. Undo")).toBeNull();
+        expect(bodies(server)).toEqual([
+            { task_id: 1, status: "Closed" },
+            { task_id: 1, status: "WIP" },
+        ]);
+        const asked = picks(mockPush, "2027-01-05");
+        await fireEvent(button(/^Print tickets/), "accessibilityAction", {
+            nativeEvent: { actionName: "due" },
+        });
+        expect(asked).toMatchObject([{ title: "Due date", ticked: [day(0)] }]);
+        await waitFor(() =>
+            expect(bodies(server).at(-1)).toEqual({ task_id: 2, due_date: "2027-01-05" })
+        );
+    });
+
+    test("taken back to a status the project does not have any more, it gets the plain one", async () => {
+        const server = full();
+        Object.assign(server.tasks[0]!, { customStatusId: 9 });
+        server.off = 9;
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        await swipe(0, 20, 700);
+        await fireEvent.press(await screen.findByText("Undo"));
+        await waitFor(() => expect(server.find(1)!.status).toBe("WIP"));
+        expect(await screen.findByText("Order printer paper")).toBeOnTheScreen();
+        expect(alert).not.toHaveBeenCalled();
+    });
+
+    test("a milestone is not closed with a swipe", async () => {
+        const server = full();
+        server.tasks[0]!.isMilestone = true;
+        await show(server, <TasksScreen />);
+        await screen.findByText("Print tickets");
+        const names = (name: RegExp) =>
+            button(name).props.accessibilityActions.map((one: { name: string }) => one.name);
+        expect(names(/^Order printer paper/)).toEqual(["peek", "due"]);
+        expect(names(/^Print tickets/)).toEqual(["peek", "close", "due"]);
     });
 
     test("the filter shows what it does, and one tap takes it back", async () => {
@@ -259,6 +330,28 @@ describe("a project", () => {
         expect(screen.queryByText("Print tickets")).toBeNull();
     });
 
+    test("one that is opened again leaves the finished ones, and comes back if it was not saved", async () => {
+        const server = full();
+        server.tasks.push(task(7, { title: "Not done after all", status: "Rejected" }));
+        await show(server, <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Closed" }));
+        await screen.findByText("Old paper");
+        const reopen = () =>
+            fireEvent(button(/^Old paper/), "accessibilityAction", {
+                nativeEvent: { actionName: "reopen" },
+            });
+        jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
+        await reopen();
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+        expect(await screen.findByText("Old paper")).toBeOnTheScreen();
+        server.refuse.clear();
+        await reopen();
+        await waitFor(() => expect(screen.queryByText("Old paper")).toBeNull());
+        expect(screen.getByText("Not done after all")).toBeOnTheScreen();
+    });
+
     test("a search with a filter keeps both", async () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
@@ -299,7 +392,7 @@ describe("one task", () => {
             "Sub-tasks, 0/1",
             "Comments, 2",
         ]) {
-            expect(screen.getByLabelText(name)).toBeOnTheScreen();
+            expect(screen.getByLabelText(name, hidden)).toBeOnTheScreen();
         }
         expect(screen.getByText("What it is about")).toBeOnTheScreen();
         expect(screen.getByText("Comment 32")).toBeOnTheScreen();
@@ -315,6 +408,18 @@ describe("one task", () => {
         expect(mockPush.mock.calls.flat()).toEqual(["/task/90", "/project/1", "/task/6"]);
         await fireEvent.press(button("Pictures"));
         expect(openURL).toHaveBeenLastCalledWith("https://example.com/a");
+    });
+
+    test("a sub-task closed with a swipe can be taken back right there", async () => {
+        const server = detailed();
+        await show(server, <TaskScreen id="5" />);
+        await screen.findByText("Paper for guests");
+        await fireEvent(button(/^Cut the paper/), "accessibilityAction", {
+            nativeEvent: { actionName: "close" },
+        });
+        expect(await screen.findByText("KSK-6 closed")).toBeOnTheScreen();
+        await fireEvent.press(button("Undo"));
+        await waitFor(() => expect(server.find(6)!.status).toBe("Blocked"));
     });
 
     test("its link is copied, and the title says so for a moment", async () => {
@@ -391,38 +496,45 @@ describe("the description", () => {
 });
 
 describe("changing a task", () => {
-    /** The titles that are picked, one after the other. */
-    const answers = (...titles: string[]) =>
-        jest
-            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-            .mockImplementation(({ options }, done) => {
-                const title = titles.shift()!;
-                if (!options.includes(title)) throw new Error(`no ${title} in ${options}`);
-                done(options.indexOf(title));
-            });
     const said = () => jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const open = async (server = full(), id = "1") => {
         const made = await show(server, <TaskScreen id={id} />);
         await screen.findByText("What it is about");
         return { server, ...made };
     };
-    const bodies = (server: FakeTaskServer) => server.written.map(({ body }) => body);
-
-    test("status, priority and person are chosen from a list without the one it has", async () => {
-        const sheet = answers("Pending", "Low", "Clara Jensen");
+    test("status and priority are chosen from a menu, the person from a sheet", async () => {
+        const asked = picks(mockPush, "Clara Jensen");
         const { server } = await open();
-        await fireEvent.press(button("Status, WIP"));
-        await fireEvent.press(await screen.findByRole("button", { name: "Priority, High" }));
-        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Mika" }));
-        expect(await screen.findByRole("button", { name: "Status, Pending" })).toBeOnTheScreen();
-        expect(await screen.findByRole("button", { name: "Priority, Low" })).toBeOnTheScreen();
+        const ticked = (label: string) =>
+            (screen.getByLabelText(label, hidden).props.groups as Choice[][])
+                .flat()
+                .flatMap((choice) => (choice.chosen ? choice.title : []));
+        expect(menuChoices("Status")).toEqual([
+            "Open",
+            "WIP",
+            "Blocked",
+            "Pending",
+            "Closed",
+            "Rejected",
+        ]);
+        expect(ticked("Status")).toEqual(["WIP"]);
+        expect(menuChoices("Priority")).toEqual(["Critical", "High", "Normal", "Low", "Minimal"]);
+        expect(ticked("Priority")).toEqual(["High"]);
+        // What is set already is not written again.
+        await chooseFrom("Priority", "High");
+        expect(server.written).toEqual([]);
+
+        await chooseFrom("Status", "Pending");
+        expect(await screen.findByLabelText("Status, Pending", hidden)).toBeOnTheScreen();
+        await chooseFrom("Priority", "Low");
+        expect(await screen.findByLabelText("Priority, Low", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("Assignee, Mika"));
         expect(
             await screen.findByRole("button", { name: "Assignee, Clara Jensen" })
         ).toBeOnTheScreen();
-        expect(sheet.mock.calls.map(([{ options }]) => options)).toEqual([
-            ["Open", "Blocked", "Pending", "Closed", "Rejected", "Cancel"],
-            ["Critical", "Normal", "Low", "Minimal", "Cancel"],
-            ["Ben", "Clara Jensen", "Cancel"],
+        // "Me" is the person themself.
+        expect(asked).toEqual([
+            { title: "Assignee", names: ["Me", "Ben", "Clara Jensen"], ticked: ["Me"] },
         ]);
         expect(bodies(server)).toEqual([
             { task_id: 1, status: "Pending" },
@@ -431,52 +543,22 @@ describe("changing a task", () => {
         ]);
     });
 
-    test("the calendar opens under its row, and only where it stops is saved", async () => {
+    test("the due date is asked for in its sheet, with the day that is set", async () => {
+        const asked = picks(mockPush, "2027-01-05", "No due date");
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
-        expect(button(/^Due date/)).toBeExpanded();
-        const calendar = screen.getByTestId("due-calendar");
-        jest.useFakeTimers();
-        for (const day of [3, 4, 5]) {
-            await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, day, 12));
-        }
-        expect(server.written).toEqual([]);
-        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
-        expect(bodies(server)).toEqual([{ task_id: 1, due_date: "2027-01-05" }]);
-        // Closed at once after another day: that one counts.
-        await fireEvent(calendar, "valueChange", {}, new Date(2027, 0, 9, 12));
-        await fireEvent.press(button(/^Due date/));
-        await act(async () => void (await jest.advanceTimersByTimeAsync(10)));
-        expect(bodies(server)[1]).toEqual({ task_id: 1, due_date: "2027-01-09" });
-        expect(screen.queryByTestId("due-calendar")).toBeNull();
-    });
-
-    test("a day that is refused is not marked any more", async () => {
-        said();
-        const server = full();
-        server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
-        await open(server, "2");
-        await fireEvent.press(button("Due date, Today"));
-        const shown = () => screen.getByTestId("due-calendar").props.value.getDate();
-        const today = shown();
-        jest.useFakeTimers();
-        const other = new Date(2027, 0, today === 5 ? 6 : 5, 12);
-        await fireEvent(screen.getByTestId("due-calendar"), "valueChange", {}, other);
-        expect(shown()).toBe(other.getDate());
-        await act(async () => void (await jest.advanceTimersByTimeAsync(700)));
-        expect(shown()).toBe(today);
-    });
-
-    test("without a day, today is one tap", async () => {
-        const { server } = await open(undefined, "5");
-        await fireEvent.press(button("Due date, None"));
-        await fireEvent.press(button("Today"));
-        expect(await screen.findByRole("button", { name: "Due date, Today" })).toBeOnTheScreen();
-        expect(bodies(server)).toEqual([{ task_id: 5, due_date: day(0) }]);
+        // The clock of the tests is in another place than their words for a day.
+        await fireEvent.press(await screen.findByRole("button", { name: /^Due date, Jan [45]$/ }));
+        expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
+        expect(asked[1]).toMatchObject({ title: "Due date", ticked: ["2027-01-05"] });
+        expect(bodies(server)).toEqual([
+            { task_id: 1, due_date: "2027-01-05" },
+            { task_id: 1, due_date: null },
+        ]);
     });
 
     test("the people do not come up over another screen", async () => {
-        const sheet = answers("Ben");
+        const asked = picks(mockPush, "Ben");
         const server = full();
         await open(server);
         let release = () => {};
@@ -486,41 +568,40 @@ describe("changing a task", () => {
         await screen.rerender(<TaskScreen id="1" />);
         await act(async () => release());
         await act(async () => new Promise((done) => setTimeout(done, 10)));
-        expect(sheet).not.toHaveBeenCalled();
+        expect(asked).toEqual([]);
     });
 
-    test("the date can be taken away", async () => {
+    test("effort is chosen from its own menu", async () => {
         const { server } = await open();
-        await fireEvent.press(button(/^Due date/));
-        await fireEvent.press(button("No due date"));
-        expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
-        expect(bodies(server)).toEqual([{ task_id: 1, due_date: null }]);
+        expect(menuChoices("Effort")).toEqual(["Minimal", "Low", "Moderate", "High", "Extensive"]);
+        await chooseFrom("Effort", "Extensive");
+        expect(await screen.findByLabelText("Effort, Extensive", hidden)).toBeOnTheScreen();
+        expect(bodies(server)).toEqual([{ task_id: 1, effort_level: "Extensive" }]);
     });
 
     test("a no is said, and the row shows what it was", async () => {
         const alert = said();
-        answers("Low");
         const server = full();
         server.refuse.set("write /api/v2/task/", new ApiError("forbidden", 403, true));
         await open(server);
-        await fireEvent.press(button("Priority, High"));
+        await chooseFrom("Priority", "Low");
         expect(alert).toHaveBeenCalledWith(
             "Not changed",
             "You can’t change this here. The task is as it was."
         );
-        expect(button("Priority, High")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Priority, High", hidden)).toBeOnTheScreen();
     });
 
     test("without a connection it says so before anything is chosen", async () => {
         const alert = said();
-        const sheet = answers();
+        const asked = picks(mockPush);
         const { tasks } = await open();
         await act(async () => tasks.onOffline());
-        for (const name of [/^Status/, /^Priority/, /^Assignee/, /^Due date/]) {
+        for (const name of [/^Status/, /^Priority/, /^Effort/, /^Assignee/, /^Due date/]) {
             await fireEvent.press(button(name));
         }
-        expect(alert).toHaveBeenCalledTimes(4);
-        expect(sheet).not.toHaveBeenCalled();
+        expect(alert).toHaveBeenCalledTimes(5);
+        expect(asked).toEqual([]);
     });
 
     test("those who work on a milestone cannot be chosen", async () => {
@@ -528,7 +609,7 @@ describe("changing a task", () => {
         server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
         await open(server, "10");
         expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
-        expect(button(/^Priority/)).toBeOnTheScreen();
+        expect(screen.getByLabelText("Priority", hidden)).toBeOnTheScreen();
     });
 });
 

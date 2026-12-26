@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, type RefObject, useMemo } from "react";
+import { memo, type ReactNode, type RefObject, useMemo, useRef } from "react";
 import {
     type AccessibilityActionEvent,
     type HostInstance,
@@ -11,6 +11,9 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
+import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
+import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
 import {
     canOpen,
@@ -32,6 +35,7 @@ import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
 
+import { useIsHeld, useRow } from "./held";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
@@ -58,8 +62,8 @@ export interface RowActions {
     /** Shows who reacted, starting with one emoji. */
     who: (message: Message, emoji?: string) => void;
     reactMore: (message: Message) => void;
-    /** For one that was not sent, or not yet. */
-    notSent: (item: Unsent, text: string) => void;
+    /** What can be done with one that was not sent, or not yet. */
+    notSent: (item: Unsent, text: string) => MenuItem[];
 }
 
 interface RowProps {
@@ -88,6 +92,10 @@ interface RowProps {
     bare?: boolean;
 }
 
+/** Later it was not sent from this screen just now, but read from the device. */
+const JUST_SENT_MS = 1000;
+const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt < JUST_SENT_MS;
+
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
     const { item, day, isNew } = props;
@@ -106,7 +114,13 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 </ThemedText>
             ) : null}
             {isNew ? <NewLine label={t.chat.new} /> : null}
-            {notice ? <Notice {...notice} /> : <Content {...props} />}
+            {notice ? (
+                <Notice {...notice} />
+            ) : (
+                <Comes how="settle" on={isJustSent(item)}>
+                    <Content {...props} />
+                </Comes>
+            )}
         </View>
     );
 });
@@ -211,17 +225,23 @@ function Content(props: RowProps) {
     // The answers to a task are its comments, which belong to the task.
     const reply = message && !task ? on?.reply : undefined;
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
+    const unsentMenu = useRef<MenuHandle>(null);
     const openMenu = message && on ? () => on.menu(message) : undefined;
+    const id = bare ? null : (message?.id ?? null);
+    const own = useRef<HostInstance>(null);
+    const row = (found && props.mark) || own;
+    useRow(id, row);
+    const held = useIsHeld(id);
     const press = () => {
         if (bare) return;
         // The first tap beside the field only puts the keyboard away.
         if (Keyboard.isVisible()) return Keyboard.dismiss();
         if (task) return task.open();
         if (message) return reply ? reply(message) : openMenu?.();
-        if (unsent && (failed || sending)) on?.notSent(unsent, text);
+        unsentMenu.current?.open();
     };
 
-    const flag = useFlagMark(bare ? null : (message?.id ?? null), times);
+    const flag = useFlagMark(id, times);
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
@@ -268,7 +288,7 @@ function Content(props: RowProps) {
 
     return (
         <Pressable
-            ref={found ? props.mark : undefined}
+            ref={row}
             accessible
             onPress={press}
             onLongPress={openMenu}
@@ -287,6 +307,7 @@ function Content(props: RowProps) {
                 gap: large ? spacing.xs : 10,
                 paddingVertical: 7,
                 paddingHorizontal: spacing.md,
+                opacity: held ? 0 : 1,
                 backgroundColor:
                     pressed && message ? colors.fill : found ? colors.accentSubtle : undefined,
             })}
@@ -345,26 +366,40 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
-                {waiting ? (
+                {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
-                ) : sending ? (
-                    <Sending files={unsent.attachments!} />
                 ) : null}
-                {unsent && notSent ? (
-                    <Pressable
-                        onPress={() => on?.notSent(unsent, text)}
-                        hitSlop={10}
-                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                {unsent && on && (sending || notSent) ? (
+                    <Menu
+                        ref={unsentMenu}
+                        label={notSent ?? waiting ?? t.file.waiting}
+                        items={on.notSent(unsent, text)}
+                        testPress={notSent ? "unsent-menu" : undefined}
+                        style={{ alignSelf: "flex-start" }}
                     >
-                        <State
-                            icon="exclamationmark.circle.fill"
-                            color={colors.danger}
-                            text={notSent}
-                            strong
-                        />
-                    </Pressable>
+                        {(pressed) => (
+                            <View style={{ opacity: pressed ? 0.6 : 1 }}>
+                                {notSent ? (
+                                    <State
+                                        icon="exclamationmark.circle.fill"
+                                        color={colors.danger}
+                                        text={notSent}
+                                        strong
+                                    />
+                                ) : waiting ? (
+                                    <State
+                                        icon="clock"
+                                        color={colors.textSecondary}
+                                        text={waiting}
+                                    />
+                                ) : (
+                                    <Sending files={unsent.attachments!} />
+                                )}
+                            </View>
+                        )}
+                    </Menu>
                 ) : null}
-                {message && groups.length ? (
+                {message && !bare ? (
                     <Reactions
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}
@@ -478,7 +513,7 @@ function State({
                 paddingTop: 2,
             }}
         >
-            <SymbolView name={icon} tintColor={color} size={strong ? 17 : 15} />
+            <LineSymbol name={icon} tintColor={color} size={strong ? 17 : 15} />
             <ThemedText
                 variant="footnote"
                 style={{ flexShrink: 1, color, fontWeight: strong ? "500" : undefined }}
@@ -541,14 +576,14 @@ function TaskCard({
                 backgroundColor: pressed ? colors.fill2 : colors.fill,
             })}
         >
-            <SymbolView name={icon} tintColor={colors[color]} size={22} />
+            <LineSymbol name={icon} tintColor={colors[color]} size={22} />
             <View style={{ flex: 1 }}>
                 <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
                     {title}
                 </ThemedText>
                 <ThemedText variant="footnote">{detail}</ThemedText>
             </View>
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={16} />
+            <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={16} />
         </Pressable>
     );
 }

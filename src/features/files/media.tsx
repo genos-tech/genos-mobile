@@ -1,8 +1,10 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useReducedMotion } from "@/platform/reduced-motion";
@@ -65,10 +67,11 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
         const file = state.status === "ready" ? state.file : null;
         const size = sizeIn(url) ?? file?.size;
         return (
-            <Pressable
+            <Press
+                dim={0.8}
                 onPress={onPress}
                 onLongPress={onLongPress}
-                style={({ pressed }) => ({
+                style={{
                     ...(size ? frameOf(size) : USUAL),
                     maxWidth: "100%",
                     alignItems: "center",
@@ -77,8 +80,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                     borderRadius: radius.card,
                     borderCurve: "continuous",
                     backgroundColor: colors.fill,
-                    opacity: pressed ? 0.8 : 1,
-                })}
+                }}
             >
                 {file ? (
                     <Image
@@ -96,7 +98,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
                 {file && !waiting ? (
                     <Opening state={whole} narrow={!!size && frameOf(size).width < NARROW} />
                 ) : null}
-            </Pressable>
+            </Press>
         );
     }
     return <FileCard {...{ block, state, onPress, onLongPress }} />;
@@ -123,7 +125,7 @@ function Opening({ state, narrow }: { state: FileState; narrow: boolean }) {
                 accessibilityLabel={problem}
                 style={[OVER, { alignSelf: "center", bottom: 0, paddingHorizontal: 0 }]}
             >
-                <SymbolView name="exclamationmark.circle" tintColor={colors.text} size={22} />
+                <LineSymbol name="exclamationmark.circle" tintColor={colors.text} size={22} />
             </View>
         );
     }
@@ -200,7 +202,7 @@ function FileCard({
                 {loading ? (
                     <ActivityIndicator color={colors.textSecondary} />
                 ) : (
-                    <SymbolView name={icon} tintColor={colors.textSecondary} size={22} />
+                    <LineSymbol name={icon} tintColor={colors.textSecondary} size={22} />
                 )}
             </View>
             <View style={{ flex: 1 }}>

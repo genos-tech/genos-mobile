@@ -1,16 +1,22 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { useIsFocused, useRouter } from "expo-router";
+import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
+import { Menu, type MenuItem } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
+import { Named } from "@/features/pick/option";
+import { openDay } from "@/features/pick/day";
+import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
-import { choose } from "@/platform/choose";
 import { useToday } from "@/platform/use-today";
-import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, useIconScale } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
 
-import { nextDays, reminderTimes } from "./days";
+import { reminderTimes } from "./days";
 import { noonOf } from "./use-capture";
 
 function Chip({
@@ -20,22 +26,21 @@ function Chip({
     busy = false,
     disabled,
     onPress,
+    items,
 }: {
     icon: SymbolViewProps["name"];
     name: string;
     text: string;
     busy?: boolean;
     disabled: boolean;
-    onPress: () => void;
+    /** A sheet for it. */
+    onPress?: () => void;
+    /** Or a menu, for a few. */
+    items?: MenuItem[];
 }) {
-    return (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${name}, ${text}`}
-            accessibilityState={{ busy, disabled }}
-            disabled={disabled || busy}
-            onPress={onPress}
-            style={({ pressed }) => ({
+    const shape = (
+        <View
+            style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 7,
@@ -43,13 +48,12 @@ function Chip({
                 paddingHorizontal: 14,
                 borderRadius: MIN_TOUCH / 2,
                 backgroundColor: colors.sheetFill,
-                opacity: pressed || disabled ? 0.6 : 1,
-            })}
+            }}
         >
             {busy ? (
                 <ActivityIndicator size="small" color={colors.textSecondary} />
             ) : (
-                <SymbolView name={icon} tintColor={colors.textSecondary} size={18} />
+                <LineSymbol name={icon} tintColor={colors.textSecondary} size={18} />
             )}
             <ThemedText
                 variant="secondary"
@@ -58,6 +62,30 @@ function Chip({
             >
                 {text}
             </ThemedText>
+        </View>
+    );
+    if (items) {
+        return (
+            <Menu label={name} value={text} items={items} disabled={disabled} testPress="reminder">
+                {(pressed) => (
+                    <View style={{ opacity: pressed || disabled ? 0.6 : 1 }}>{shape}</View>
+                )}
+            </Menu>
+        );
+    }
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ${text}`}
+            accessibilityState={{ busy, disabled }}
+            disabled={disabled || busy}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                minHeight: MIN_TOUCH,
+                opacity: pressed || disabled ? 0.6 : 1,
+            })}
+        >
+            {shape}
         </Pressable>
     );
 }
@@ -76,63 +104,127 @@ export function CaptureChips({
     disabled: boolean;
     onChange: (fields: Partial<CaptureDraft>) => void;
 }) {
-    const t = useMessages().capture;
+    const messages = useMessages();
+    const t = messages.capture;
+    const searchPeople = messages.newChat.search;
     const times = useTimes();
+    const router = useRouter();
+    const scale = useIconScale();
     const [busy, setBusy] = useState(false);
-    const shown = useRef(true);
+    const focused = useIsFocused();
+    /** Also not under another sheet: a list that comes late must not come up over it. */
+    const inFront = useRef(focused);
     const sending = useRef(disabled);
     useEffect(() => {
-        shown.current = true;
+        inFront.current = focused;
         return () => {
-            shown.current = false;
+            inFront.current = false;
         };
-    }, []);
+    }, [focused]);
     useEffect(() => {
         sending.current = disabled;
     }, [disabled]);
     const now = useToday();
     const me = draft.person?.userId === capture.me.userId;
-
-    const dayChoices = (key: "day" | "due") =>
-        nextDays(now).map((day) => ({
-            title: times.coming(noonOf(day), now),
-            run: () => onChange({ [key]: day }),
-        }));
     const moment = (at: number) => times.ahead(at, now);
 
-    const chooseReminder = () => {
-        const offered = reminderTimes();
-        const at = (title: string, remindAt: number | null) => ({
-            title,
-            run: () => onChange({ remindAt }),
+    const chooseDay = () =>
+        openDay(router, {
+            title: t.day.title,
+            day: draft.day ?? dateOf(now),
+            ahead: true,
+            onPick: (day) => day && onChange({ day }),
         });
-        choose(
-            t.reminder.title,
-            [
-                at(t.reminder.none, null),
-                at(t.reminder.minutes, offered.minutes),
-                at(t.reminder.hour, offered.hour),
-                at(t.reminder.hours, offered.hours),
-                ...offered.mornings.map((time) => at(moment(time), time)),
-            ],
-            t.cancel
-        );
+    const chooseDue = () =>
+        openDay(router, {
+            title: t.due.title,
+            day: draft.due,
+            none: t.due.none,
+            ahead: true,
+            onPick: (due) => onChange({ due }),
+        });
+    // No symbols: it would be the same bell on each, and take the room of the times.
+    const reminders = (): MenuItem[] => {
+        const set = draft.remindAt;
+        const offer = (
+            title: string,
+            at: (times: ReturnType<typeof reminderTimes>) => number
+        ): MenuItem => ({
+            title,
+            // From this moment, and not from when the menu was made.
+            run: () => onChange({ remindAt: at(reminderTimes()) }),
+        });
+        return [
+            {
+                title: t.reminder.none,
+                chosen: set === null,
+                run: () => onChange({ remindAt: null }),
+            },
+            // Set a while ago, it is none of the times below.
+            ...(set === null ? [] : [{ title: moment(set), chosen: true, run: () => {} }]),
+            offer(t.reminder.minutes, ({ minutes }) => minutes),
+            offer(t.reminder.hour, ({ hour }) => hour),
+            offer(t.reminder.hours, ({ hours }) => hours),
+            ...reminderTimes()
+                .mornings.map((at, index) => ({ at, index }))
+                .filter(({ at }) => at !== set)
+                .map(({ at, index }) =>
+                    offer(moment(at), ({ mornings }) => mornings[index] ?? at)
+                ),
+        ];
+    };
+    /** A person of one project is not in every other one. */
+    const chooseProject = () => {
+        const { projects } = capture.get();
+        openPick(router, {
+            title: t.project.title,
+            none: t.noProject,
+            options: projects.map(({ id, name }) => ({
+                key: String(id),
+                name,
+                selected: id === project?.id,
+                shown: (
+                    <Named
+                        mark={<Avatar kind="project" name={name} size={28 * scale} />}
+                        name={name}
+                    />
+                ),
+            })),
+            onPick: (key) => {
+                const next = projects.find(({ id }) => String(id) === key);
+                if (next) onChange({ project: next, person: capture.me });
+            },
+        });
     };
     const choosePerson = async () => {
         setBusy(true);
         const people = await capture.people();
-        if (!shown.current) return;
         setBusy(false);
+        if (!inFront.current) return;
         // Meanwhile it may be on its way, or for another project with other people.
         if (sending.current || capture.get().project?.id !== project?.id) return;
-        choose(
-            t.person.title,
-            people.map((person) => ({
-                title: person.userId === capture.me.userId ? t.person.me : person.name,
-                run: () => onChange({ person }),
-            })),
-            t.cancel
-        );
+        openPick(router, {
+            title: t.person.title,
+            search: searchPeople,
+            options: people.map((person) => {
+                const name = person.userId === capture.me.userId ? t.person.me : person.name;
+                return {
+                    key: person.userId,
+                    name,
+                    selected: person.userId === (draft.person ?? capture.me).userId,
+                    shown: (
+                        <Named
+                            mark={<Avatar name={person.name} size={28 * scale} />}
+                            name={name}
+                        />
+                    ),
+                };
+            }),
+            onPick: (key) => {
+                const person = people.find((one) => one.userId === key);
+                if (person) onChange({ person });
+            },
+        });
     };
 
     if (draft.kind === "note") return null;
@@ -150,24 +242,24 @@ export function CaptureChips({
                         name={t.day.name}
                         text={times.coming(noonOf(draft.day ?? dateOf(now)), now)}
                         disabled={disabled}
-                        onPress={() => choose(t.day.title, dayChoices("day"), t.cancel)}
+                        onPress={chooseDay}
                     />
                     <Chip
                         icon="bell"
                         name={t.reminder.name}
                         text={draft.remindAt === null ? t.reminder.none : moment(draft.remindAt)}
                         disabled={disabled}
-                        onPress={chooseReminder}
+                        items={reminders()}
                     />
                 </>
             ) : (
                 <>
                     <Chip
-                        icon="list.bullet.rectangle"
+                        icon={icons.task}
                         name={t.project.name}
                         text={project?.name ?? t.project.none}
                         disabled={disabled}
-                        onPress={() => chooseProject(capture, onChange, t)}
+                        onPress={chooseProject}
                     />
                     <Chip
                         icon="person"
@@ -184,36 +276,10 @@ export function CaptureChips({
                             draft.due === null ? t.due.none : times.coming(noonOf(draft.due), now)
                         }
                         disabled={disabled}
-                        onPress={() =>
-                            choose(
-                                t.due.title,
-                                [
-                                    { title: t.due.none, run: () => onChange({ due: null }) },
-                                    ...dayChoices("due"),
-                                ],
-                                t.cancel
-                            )
-                        }
+                        onPress={chooseDue}
                     />
                 </>
             )}
         </ScrollView>
-    );
-}
-
-/** A person of one project is not in every other one. */
-function chooseProject(
-    capture: Capture,
-    onChange: (fields: Partial<CaptureDraft>) => void,
-    t: ReturnType<typeof useMessages>["capture"]
-) {
-    const { projects } = capture.get();
-    choose(
-        projects.length ? t.project.title : t.noProject,
-        projects.map((project) => ({
-            title: project.name,
-            run: () => onChange({ project, person: capture.me }),
-        })),
-        t.cancel
     );
 }

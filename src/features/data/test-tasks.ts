@@ -6,6 +6,7 @@ import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
 import { dateOf } from "@/i18n/time";
+import type { Person } from "@shared/mentions";
 import type { Status, TaskPage, TaskRow } from "@shared/task-server";
 import type { TaskStore } from "@shared/tasks";
 
@@ -65,13 +66,28 @@ const TEXTS = {
     },
 };
 
+const language = () => (getLocales()[0]?.languageCode === "ja" ? "ja" : "en");
+
+/** Who a task of the invented projects can be given to. */
+export async function testTaskPeople(userId: string): Promise<Person[]> {
+    const others =
+        language() === "ja"
+            ? ["森 愛子", "高橋 健一", "佐藤 美咲", "Clara Lind", "Daniel Reyes"]
+            : ["Aiko Mori", "Ben Okafor", "Clara Lind", "Daniel Reyes", "佐藤 美咲"];
+    return [
+        { userId, name: "Mika Lund" },
+        // A person's id here is their name, as in the invented chats.
+        ...others.map((name) => ({ userId: name, name })),
+    ];
+}
+
 const text = (value: string) => [{ type: "paragraph", content: [{ type: "text", text: value }] }];
 
 export async function fillWithTestTasks(
     store: Pick<TaskStore, "putTaskPage">,
     userId: string
 ): Promise<void> {
-    const t = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
+    const t = TEXTS[language()];
     const now = Date.now();
     const at = now - 12 * MINUTE;
     const me = { userId, name: "Mika Lund" };
@@ -141,6 +157,7 @@ export async function fillWithTestTasks(
     const page: TaskPage = {
         task: {
             ...mine[2]!,
+            effort: "Moderate",
             assignees: [],
             moreAssignees: 0,
             body: text(t.body),

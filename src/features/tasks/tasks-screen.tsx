@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { spacing } from "@/theme";
+import { icons, spacing } from "@/theme";
 import type { Project } from "@shared/projects";
 import { byDay, finds, matches, type TaskFilter } from "@shared/task-list";
 
@@ -114,7 +114,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         <Failed onRetry={retry} />
     ) : part === "projects" ? (
         <Message
-            icon="list.bullet.rectangle"
+            icon={icons.task}
             title={t.tasks.noProjects.title}
             body={t.tasks.noProjects.body}
         />
@@ -133,7 +133,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                         : [
                               <Stack.Toolbar.Button
                                   key="dashboard"
-                                  icon="chart.bar"
+                                  icon={icons.dashboard}
                                   accessibilityLabel={t.tasks.dashboard}
                                   onPress={() => router.push("/dashboard")}
                               />,

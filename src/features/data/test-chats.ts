@@ -18,7 +18,7 @@ import type { Starter } from "@shared/start-chat";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
-export { fillWithTestTasks } from "./test-tasks";
+export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

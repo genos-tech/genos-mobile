@@ -23,6 +23,10 @@ const linked = JSON.parse(
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosTransfer"))) {
     problems.push("the file transfer must be linked");
 }
+// Without it the app builds, and a part of a screen that opens a menu is not there.
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosMenu"))) {
+    problems.push("the menu must be linked");
+}
 // Without it everything works, and the system keeps answers of the server in a file of its own.
 if (!linked.some((one) => one.appDelegateSubscribers.includes("WebCacheOff"))) {
     problems.push("the web cache must be turned off at the start");

@@ -11,6 +11,7 @@ jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "start
 jest.mock("expo-router", () => ({
     router: { push: jest.fn() },
     usePathname: () => "/",
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
 }));
 
