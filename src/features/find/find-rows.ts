@@ -34,9 +34,7 @@ export type Row =
     | { key: string; looking: string; state: "asking" | "none" | "failed" };
 
 /** How many of each kind, when all kinds are listed. */
-const FEW = { chats: 3, tasks: 5, notes: 5, todos: 3, messages: 5 };
-/** Of one kind alone. Past that, another word finds it sooner than scrolling. */
-const MANY = 50;
+const FEW = { chats: 3, projects: 3, tasks: 5, notes: 5, todos: 3, messages: 5 };
 /** Chats by name, when only chats are searched. */
 const NAMES = 4;
 const LATELY = 15;
@@ -154,7 +152,8 @@ export function whileTyping({
         if (all && total > FEW[kind])
             rows.push({ key: `all:${kind}`, showAll: kind, count: total });
     };
-    const most = (kind: "tasks" | "notes" | "todos") => (all ? FEW[kind] : MANY);
+    /** All of them, when it is the only kind. */
+    const most = (kind: "tasks" | "notes" | "todos") => (all ? FEW[kind] : undefined);
 
     if (scope === "all" || scope === "chats") {
         const named = findChats(chats, query, userId, chatWords).map(
@@ -173,7 +172,7 @@ export function whileTyping({
     const here = deviceFinds(query, device);
     if (scope === "all" || scope === "tasks") {
         // Only what is shown counts as listed: the server may rank a hidden one high.
-        const projects = found(here.projects.slice(0, all ? 2 : MANY));
+        const projects = found(here.projects.slice(0, all ? FEW.projects : undefined));
         if (all && projects.length) rows.push({ key: "heading:projects", heading: "projects" });
         rows.push(...projects);
         const tasks = here.tasks.filter((task) => !listed.has(foundKey(task)));

@@ -81,7 +81,8 @@ export function FindScreen({ start }: { start: Scope }) {
               scope,
               query,
               server,
-              hits: asked?.hits ?? [],
+              // Those of the words before stay until there is something to put in their place.
+              hits: inChats ? messages.state.hits : [],
               messagesAsked,
               device,
               chats,
@@ -165,8 +166,9 @@ export function FindScreen({ start }: { start: Scope }) {
                             : t.find.allMessages
                     }
                     onPress={() => {
-                        if (scope === item.showAll) setAllChatsFor(query);
-                        else setScope(item.showAll);
+                        // Every chat of that name, and not the few of the chats' own view.
+                        if (item.showAll === "chats" && item.count) setAllChatsFor(query);
+                        setScope(item.showAll);
                     }}
                     style={{ alignSelf: "flex-start", marginStart: spacing.sm }}
                 />
