@@ -292,6 +292,7 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
 # Probe only: the message box at the largest text. The size stays until the picture is taken.
+chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
 box=("${chat[@]}" -genosTestPress probe-emoji)
 after() {
     [ "$taken" ] || return 0
