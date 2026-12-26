@@ -10,6 +10,8 @@ import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
+import { useChangingTeam } from "@/features/teams/change-team";
+import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
@@ -40,6 +42,9 @@ function Root() {
     const account = session.status === "signed-in" ? session.account : null;
     /** The app itself opens, and loads anything, only once it is clear for whom. */
     const open = account && isOpen(account) ? account : null;
+    /** While another team opens, no screen of either is there. */
+    const changing = useChangingTeam() !== null;
+    const inTeam = !outdated && open !== null && !changing;
 
     useTestPath(open !== null);
     useWaitingLink(restoring, open !== null);
@@ -74,14 +79,22 @@ function Root() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
-                {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
-                {!outdated && open ? <KeptViewKeeper /> : null}
-                {!outdated && open ? <NotNotified /> : null}
+                {/* Before the screens, so that it waits under them. Taken down with the sign-in,
+                    and when another team opens. */}
+                {inTeam ? <KeptViewKeeper /> : null}
+                {inTeam ? <NotNotified /> : null}
+                {inTeam ? <TeamGone /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
                     </Stack.Protected>
-                    <Stack.Protected guard={!outdated && open !== null}>
+                    <Stack.Protected guard={!outdated && open !== null && changing}>
+                        <Stack.Screen
+                            name="changing-team"
+                            options={{ headerShown: false, animation: "none" }}
+                        />
+                    </Stack.Protected>
+                    <Stack.Protected guard={inTeam}>
                         {/* The title is what the back button of a screen over the tabs says. */}
                         <Stack.Screen
                             name="(tabs)"

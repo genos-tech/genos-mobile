@@ -16,7 +16,9 @@ class NotificationService: UNNotificationServiceExtension {
         content.subtitle = words.subtitle
         content.body = words.body
         // Where expo-notifications reads the data of a notification from a server.
-        content.userInfo["body"] = ["url": words.url, "category": words.category]
+        var data = ["url": words.url, "category": words.category]
+        data["team"] = words.team
+        content.userInfo["body"] = data
         contentHandler(PushLook.applied(to: content, for: words))
     }
 }

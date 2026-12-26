@@ -734,6 +734,21 @@ check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
+# A person in several teams: the team that is open on every tab, the list of them, and the change.
+teams=(-genosTestSession 1 -genosTestTeams 1)
+check teams-chats-light light chats "${teams[@]}"
+check teams-chats-dark dark chats "${teams[@]}"
+more check teams-chats-japanese light chats "${teams[@]}" "${japanese[@]}"
+largest teams-chats-large-text light chats "${teams[@]}"
+check teams-account-light light account "${teams[@]}" -genosTestPath /account
+more check teams-account-dark dark account "${teams[@]}" -genosTestPath /account
+more check teams-account-japanese light account "${teams[@]}" -genosTestPath /account "${japanese[@]}"
+more largest teams-account-large-text light account "${teams[@]}" -genosTestPath /account
+check teams-list-light light teams "${teams[@]}" -genosTestPress teams
+check teams-list-dark dark teams "${teams[@]}" -genosTestPress teams
+more check teams-list-japanese light teams "${teams[@]}" -genosTestPress teams "${japanese[@]}"
+largest teams-list-large-text light teams "${teams[@]}" -genosTestPress teams
+check teams-changed-light light change-team "${teams[@]}" -genosTestPress change-team
 
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual
@@ -830,7 +845,7 @@ touches() {
         echo "FAIL touch: a tap did not do what it should." >&2
         return 1
     fi
-    echo "PASS touch: names open under a finger."
+    echo "PASS touch: names open under a finger, and so does the list of teams."
 }
 if [ "$share" = 1 ] && ! touches; then
     failed=$((failed + 1))

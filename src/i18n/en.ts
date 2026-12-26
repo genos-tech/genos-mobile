@@ -1015,6 +1015,23 @@ export const en = {
         leave: {
             title: "Sign out of Genos?",
             body: "Messages and notes that were not sent yet are deleted from this phone.",
+            bodyTeams:
+                "Everything of your teams on this phone is deleted, with the messages and notes that were not sent yet.",
+        },
+    },
+    /** For a person in more than one team. */
+    teams: {
+        change: "Switch team",
+        about: "About this team",
+        search: "Search teams",
+        opening: "Opening {team}",
+        notSent: "{count} not sent",
+        notOpened: "{team} did not open",
+        otherNotOpened: "The other team did not open",
+        why: {
+            offline: "It was not opened on this phone before, so it needs a connection.",
+            gone: "You are not in this team any more.",
+            failed: "The phone could not save the change. Try again.",
         },
     },
     peek: {

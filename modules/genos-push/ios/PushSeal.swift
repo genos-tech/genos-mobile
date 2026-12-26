@@ -13,6 +13,8 @@ struct PushWords: Decodable, Equatable {
     let body: String
     let url: String
     let category: String
+    /// The id of the team it is about. An older server does not say it.
+    let team: String?
     // What the notification's picture is picked by. A server from before says none of them.
     /// The id of the person who did it.
     var who: String?

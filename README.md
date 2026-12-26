@@ -193,6 +193,26 @@ screen has no Update button.
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
 
+## Several teams
+
+A person in several teams changes between them without signing out: from Account, or by holding the
+Account button, which then shows the team that is open. With one team nothing of this is there.
+
+- One team is open at a time, with its own database and its own folder for files that are not sent
+  yet ([`team-place.ts`](src/platform/team-place.ts)), so nothing of one can turn up in another. The
+  team that was open first keeps the places every phone with one team has. All files have the one
+  key, and a sign-out deletes all of them, of every team.
+- To change ([`change-team.ts`](src/features/teams/change-team.ts)), every screen goes first, which
+  keeps what was being typed; then the open team's data layer ends and the other one's starts, from
+  the copy on the phone if there is one. The sign-in is the person's and stays as it is.
+- What waits to be sent in a team that is not open goes out unseen, over that team's own connection
+  ([`other-teams.ts`](src/features/data/other-teams.ts)), and the list of teams says how much is
+  left.
+- The limit for the database is the phone's, not each team's: the open team gets what the others
+  leave, and at least an equal part. The folder of fetched files has one limit for all.
+- When the server no longer names a team as the person's, its copy is deleted.
+- A tapped notification of another team's chat opens it there.
+
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
