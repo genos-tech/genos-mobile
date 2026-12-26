@@ -252,6 +252,8 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
+    # Probe only: the pictures of these changes.
+    case "$1" in p-*) ;; *) return 0 ;; esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
@@ -292,6 +294,31 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
 # A new install opens on sign-in. The signed-in screens need the test session.
+p_chats=(-genosTestSession 1)
+p_inbox=(-genosTestSession 1 -genosTestPath /inbox)
+p_tasks=(-genosTestSession 1 -genosTestPath /tasks)
+p_notes=(-genosTestSession 1 -genosTestPath /notes)
+for look in "light light" "dark dark" "japanese light" "large light"; do
+    read -r tag mode <<<"$look"
+    run=check
+    extra=()
+    [ "$tag" != japanese ] || extra=("${japanese[@]}")
+    [ "$tag" != large ] || run=largest
+    "$run" "p-chats-$tag" "$mode" chats "${p_chats[@]}" ${extra[@]+"${extra[@]}"}
+    "$run" "p-swipe-$tag" "$mode" chat-swipe "${p_chats[@]}" -genosTestPress chat-swipe ${extra[@]+"${extra[@]}"}
+    "$run" "p-undo-$tag" "$mode" inbox-done "${p_inbox[@]}" -genosTestPress inbox-done ${extra[@]+"${extra[@]}"}
+done
+check p-notes-keyboard light notes-search "${p_notes[@]}" -genosTestPress notes-search
+largest p-notes-keyboard-large light notes-search "${p_notes[@]}" -genosTestPress notes-search
+check p-tasks-keyboard light tasks-search "${p_tasks[@]}" -genosTestPress tasks-search
+largest p-tasks-keyboard-large light tasks-search "${p_tasks[@]}" -genosTestPress tasks-search
+check p-turned-chats light chats "${p_chats[@]}" "${turned[@]}"
+check p-turned-chats-scrolled light chats-scrolled "${p_chats[@]}" -genosTestPress chats-scrolled "${turned[@]}"
+check p-turned-inbox light inbox "${p_inbox[@]}" "${turned[@]}"
+check p-turned-tasks dark tasks "${p_tasks[@]}" "${turned[@]}"
+check p-turned-notes light notes "${p_notes[@]}" "${turned[@]}"
+check p-turned-arabic light chats "${p_chats[@]}" -AppleLanguages '(ar)' -AppleLocale ar_SA
+exit $((failed > 0))
 check sign-in-light light sign-in
 check sign-in-dark dark sign-in
 check sign-in-japanese light sign-in "${japanese[@]}"

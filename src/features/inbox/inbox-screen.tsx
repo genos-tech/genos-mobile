@@ -107,6 +107,8 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         },
         [inbox, notKept, t]
     );
+    const fresh = state?.activities.find((one) => !one.read)?.entry.key;
+    useTestPress("inbox-done", fresh ? () => done(fresh) : null);
     /** Opening it is seeing it. */
     const open = useCallback(
         (key: string, target: Target | null) => {

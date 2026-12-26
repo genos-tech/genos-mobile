@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -19,7 +19,7 @@ import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { type ChatFilter, FILTERS, partnerId } from "@shared/chat-row";
-import type { Chat } from "@shared/chats";
+import { type Chat, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 
 import { ChatListRow } from "./chat-row";
@@ -49,7 +49,9 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     );
     const act = useChatAct();
     /** The one whose actions the simulator job takes a picture of. */
-    const swiped = TEST_PRESSES ? list?.chats[1]?.id : undefined;
+    const swiped = TEST_PRESSES
+        ? list?.chats.find((chat) => chat.latestMessage && !isUnread(chat))?.id
+        : undefined;
     const drafts = list?.drafts;
     const pinned = list?.pinned;
     const muted = list?.muted;
@@ -78,6 +80,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     );
 
     const renderItem = useCallback(({ item }: { item: Chat }) => renderChat(item), [renderChat]);
+    const listRef = useRef<{ scrollToOffset: (to: { offset: number }) => void }>(null);
     const search = useSearch();
     const searching = search.typed !== "";
 
@@ -86,6 +89,10 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
         if (ready) onReady?.();
     }, [ready, onReady]);
     const chats = list?.chats ?? NO_CHATS;
+    useTestPress(
+        "chats-scrolled",
+        chats.length ? () => listRef.current?.scrollToOffset({ offset: 80 }) : null
+    );
     const unreadChat = chats.find(({ unreadCount }) => unreadCount > 0) ?? chats[0];
     useTestPress("chat-peek", unreadChat ? () => peek(unreadChat.id) : null);
     const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
@@ -101,6 +108,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
         <>
             <SearchBar placeholder={t.search.everywhere} test="search" onType={search.setTyped} />
             <MovingList
+                {...({ ref: listRef } as object)}
                 // Covered by what was found.
                 accessibilityElementsHidden={searching}
                 importantForAccessibility={searching ? "no-hide-descendants" : "auto"}

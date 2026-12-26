@@ -1,6 +1,6 @@
 /** The tab: the person's own tasks and the projects, and a search in all of them. */
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { Message } from "@/components/message-view";
@@ -27,6 +27,7 @@ import {
     useRetry,
 } from "./task-list";
 import { TaskSkeleton } from "./task-skeleton";
+import type { SearchBarCommands } from "react-native-screens";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
 type Part = "mine" | "projects";
@@ -47,6 +48,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const [filter, setFilter] = useState<TaskFilter>("all");
     const [typed, setTyped] = useState("");
     const query = typed.trim();
+    const bar = useRef<SearchBarCommands>(null);
     const searching = query !== "";
 
     const mine = usePage("mine");
@@ -60,6 +62,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         if (ready) onReady?.();
     }, [ready, onReady]);
     useTestPress("projects", ready ? () => setPart("projects") : null);
+    useTestPress("tasks-search", ready ? () => bar.current?.focus() : null);
 
     const sorted = useMemo(
         () => [...(projects.value ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
@@ -144,6 +147,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 }
             />
             <Stack.SearchBar
+                ref={bar}
                 placeholder={t.tasks.search}
                 placement="integratedButton"
                 autoCapitalize="none"
