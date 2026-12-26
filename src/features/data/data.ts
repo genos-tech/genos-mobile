@@ -259,10 +259,11 @@ async function start(account: OpenAccount): Promise<Running> {
             } = await import("./test-chats");
             gifs = testGifs;
             await fillWithTestChats(store, userId);
-            await fillWithTestEmoji(store, testFiles!.TEST_BUILT_IN);
+            const { TEST_BUILT_IN, TEST_PICTURES_VERSION } = await import("./test-files");
+            await fillWithTestEmoji(store, TEST_BUILT_IN);
             // As after a sign-in. "none": they have not come yet.
             if (Settings.get("genosTestPictures") !== "none") {
-                await pictures.catalog([], testFiles!.TEST_PICTURES_VERSION);
+                await pictures.catalog([], TEST_PICTURES_VERSION);
             }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
