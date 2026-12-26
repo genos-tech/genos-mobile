@@ -359,3 +359,15 @@ export function createSafety(options: {
 }
 
 export type Safety = ReturnType<typeof createSafety>;
+
+/** Calls `changed` when whom this person blocked changes: what the server lists changed with it. */
+export function watchBlocks(safety: Safety, changed: () => void): () => void {
+    const key = () => [...safety.get().ids].sort().join();
+    let last = key();
+    return safety.subscribe(() => {
+        const now = key();
+        if (now === last) return;
+        last = now;
+        changed();
+    });
+}

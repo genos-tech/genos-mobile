@@ -89,6 +89,8 @@ export const ItemType = {
     share: 8,
     reminder: 9,
     report: 10,
+    /** Somebody reported something, and the reader may answer it. */
+    contentReport: 11,
 } as const;
 
 export const FeedType = { reply: 1, reaction: 2, mention: 3, assigned: 4, message: 5, app: 6 };
@@ -103,6 +105,7 @@ const REQUESTS: number[] = [
     ItemType.ownership,
     ItemType.connection,
     ItemType.share,
+    ItemType.contentReport,
 ];
 
 /** What the app itself can answer. The others need more words than a card has. */

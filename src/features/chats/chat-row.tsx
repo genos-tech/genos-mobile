@@ -9,11 +9,13 @@ import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { Peekable } from "@/features/peek/peekable";
 import { chatPicture } from "@/features/pictures/use-picture";
+import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
+import { blockedPreview } from "@shared/folding";
 import { format } from "@shared/format";
 
 import { type ChatAct, chatSwipe } from "./use-chat-swipe";
@@ -58,7 +60,19 @@ export const ChatListRow = memo(function ChatListRow({
     const large = useLargeText();
     // The marks grow with the words beside them.
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
-    const row = chatRow(chat, userId, t.chats.row, draft);
+    // The last words of a person who was blocked are not shown: only that they wrote.
+    const safety = useSafetyState();
+    const blocked =
+        !draft && safety ? blockedPreview(chat.latestMessage, safety, chat.kind) : null;
+    const plain = chatRow(chat, userId, t.chats.row, draft);
+    const row = blocked
+        ? {
+              ...plain,
+              from: null,
+              text: format(t.safety.fold.preview, { name: blocked.name }),
+              media: null,
+          }
+        : plain;
     const unread = row.unread !== null;
     const time = row.at === null ? "" : times.short(row.at, now);
     const line = row.from

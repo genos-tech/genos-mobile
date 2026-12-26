@@ -18,7 +18,7 @@ import { createSafety } from "@shared/safety";
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 jest.mock("expo-router", () => ({
     Color: {},
-    Stack: { Screen: () => null },
+    Stack: { Screen: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
     useRouter: () => mockRouter,
     get router() {
         return mockRouter;

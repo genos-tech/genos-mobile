@@ -7,6 +7,8 @@ import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
 import { useFlags, useTell } from "@/features/flags/use-flags";
+import { openPerson, openReport, writerOf } from "@/features/safety/actions";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
@@ -75,6 +77,7 @@ export function useMessageActions(
     const tell = useTell();
     const flags = useFlags();
     const now = useToday();
+    const safetyOn = useSafetyOn();
     const react = useCallback(
         (message: Message, emoji: string) =>
             void data?.actions.react(message, emoji).then(tell, () => tell("refused")),
@@ -133,8 +136,14 @@ export function useMessageActions(
             reactMore: (message) => void reactMore(message),
             who,
             notSent,
+            ...(safetyOn && {
+                person: (message: Message) => {
+                    const writer = writerOf(message.sender);
+                    if (writer && writer.id !== me.userId) openPerson(writer.id, writer.name);
+                },
+            }),
         }),
-        [onReply, react, reactMore, who, notSent]
+        [onReply, react, reactMore, who, notSent, safetyOn, me.userId]
     );
 
     const edit = (message: Message) => {
@@ -245,6 +254,32 @@ export function useMessageActions(
         ];
     };
 
+    /** Last in the menu: not for the person's own, nor for what the app wrote. */
+    const report = (message: Message): MenuItem[] => {
+        const writer = safetyOn ? writerOf(message.sender) : null;
+        // A task's card is the app's line about a task.
+        const card = message.taskId != null && !message.isThreadReply;
+        if (!writer || writer.id === me.userId || card) return [];
+        return [
+            {
+                title: t.safety.report.message,
+                icon: "exclamationmark.bubble",
+                apart: true,
+                run: () =>
+                    openReport({
+                        item: { kind: "message", messageId: message.id },
+                        title: "message",
+                        quote: {
+                            name: writer.name,
+                            time: times.moment(Date.parse(message.tsSent), now),
+                            text: textOf(message),
+                        },
+                        person: writer,
+                    }),
+            },
+        ];
+    };
+
     const itemsOf = (message: Message): MenuItem[] => {
         const task = message.taskId != null;
         return [
@@ -278,6 +313,7 @@ export function useMessageActions(
                       },
                   ]
                 : []),
+            ...report(message),
         ];
     };
 
@@ -306,6 +342,7 @@ export function useMessageActions(
             const was = compose(saved.text, people, emoji);
             if (!was || !sameBody(was.body, changed.body)) {
                 const { body, bodyText } = changed;
+                // Rejects with the content filter's reason, which the field shows.
                 const outcome = await data.actions.edit(saved.message, body, bodyText);
                 if (outcome !== "done") throw new Error(outcome);
             }

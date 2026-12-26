@@ -67,3 +67,26 @@ export function refusalLine(
     const shown = found.length > FOUND_SHOWN ? `${found.slice(0, FOUND_SHOWN)}…` : found;
     return `${sentence} ${format(words.quoted, { found: shown })}`;
 }
+
+/** What the filter did not take, by the field it was written in: a chat's id, or a thread's root. */
+export function createRefusals() {
+    const byField = new Map<string, Refusal>();
+    const listeners = new Set<() => void>();
+    const change = () => listeners.forEach((listener) => listener());
+    return {
+        get: (field: string): Refusal | null => byField.get(field) ?? null,
+        set(field: string, refusal: Refusal) {
+            byField.set(field, refusal);
+            change();
+        },
+        clear(field: string) {
+            if (byField.delete(field)) change();
+        },
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+    };
+}
+
+export type Refusals = ReturnType<typeof createRefusals>;

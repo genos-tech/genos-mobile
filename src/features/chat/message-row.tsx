@@ -24,6 +24,9 @@ import {
 } from "@/features/files/use-files";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
+import { FoldLine } from "@/features/safety/fold-line";
+import type { Fold } from "@/features/safety/use-folds";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
@@ -64,6 +67,8 @@ export interface RowActions {
     reactMore: (message: Message) => void;
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
+    /** The page of who wrote it. Left out while report and block is off. */
+    person?: (message: Message) => void;
 }
 
 interface RowProps {
@@ -90,6 +95,8 @@ interface RowProps {
     mark?: RefObject<HostInstance | null>;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
+    /** Written by a person this person blocked: the line that stands for it. */
+    fold?: Fold | null;
 }
 
 /** Later it was not sent from this screen just now, but read from the device. */
@@ -98,7 +105,7 @@ const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt
 
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
-    const { item, day, isNew } = props;
+    const { item, day, isNew, fold } = props;
     const t = useMessages();
     const notice = isUnsent(item) ? null : noticeOf(item, t.chats.row.notices);
     return (
@@ -114,7 +121,14 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 </ThemedText>
             ) : null}
             {isNew ? <NewLine label={t.chat.new} /> : null}
-            {notice ? (
+            {fold?.line ? (
+                <FoldLine
+                    text={fold.line.text}
+                    open={fold.line.open}
+                    onToggle={fold.line.toggle}
+                />
+            ) : null}
+            {fold?.hidden ? null : notice ? (
                 <Notice {...notice} />
             ) : (
                 <Comes how="settle" on={isJustSent(item)}>
@@ -230,7 +244,10 @@ function Content(props: RowProps) {
     }, [item, task, t, files, outgoing, openFile]);
 
     const message = unsent ? null : (item as Message);
-    const groups = message && !bare ? groupReactions(message, me.userId) : [];
+    const blocked = useBlockedIds();
+    const groups = message && !bare ? groupReactions(message, me.userId, blocked) : [];
+    /** Their picture leads to their page. */
+    const person = message && !mine && userId && !bare ? on?.person : undefined;
     // The answers to a task are its comments, which belong to the task.
     const reply = message && !task ? on?.reply : undefined;
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
@@ -285,6 +302,14 @@ function Content(props: RowProps) {
                   { name: t.reactions.add, open: () => on.reactMore(message) },
               ]
             : []),
+        ...(message && person
+            ? [
+                  {
+                      name: format(t.safety.person.open, { name: sender }),
+                      open: () => person(message),
+                  },
+              ]
+            : []),
         ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
     ].map((one, index) => ({ label: one.name, open: one.open, name: `open-${index}` }));
@@ -335,7 +360,20 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            {message && person ? (
+                // VoiceOver has it as an action of the message, which is one stop.
+                <Pressable
+                    testID="open-person"
+                    accessible={false}
+                    hitSlop={spacing.xs}
+                    onPress={() => person(message)}
+                    style={{ alignSelf: "flex-start" }}
+                >
+                    <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+                </Pressable>
+            ) : (
+                <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            )}
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{

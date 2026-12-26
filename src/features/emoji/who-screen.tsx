@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
@@ -52,11 +53,14 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
     const [height, setHeight] = useState<number | null>(null);
     const state = useDataState();
     const me = state.status === "ready" ? state.data.userId : null;
-    const reactions = useReactions(messageId);
+    const blocked = useBlockedIds();
+    const reactions =
+        useReactions(messageId)?.filter(({ user }) => !blocked.has(user?.userId ?? "")) ?? null;
     const [wanted, setWanted] = useState<string | null>(emoji ?? null);
+    const read = reactions !== null;
     useEffect(() => {
-        if (reactions) markScreenOpened("reactions");
-    }, [reactions]);
+        if (read) markScreenOpened("reactions");
+    }, [read]);
 
     const counts = new Map<string, number>();
     for (const one of reactions ?? []) counts.set(one.emoji, (counts.get(one.emoji) ?? 0) + 1);

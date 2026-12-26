@@ -61,7 +61,9 @@ export interface ChatListStore {
         channelId: string,
         messageId: string,
         userId: string,
-        latest: number
+        latest: number,
+        /** The people this person blocked: their messages are not unread. */
+        blocked?: string[]
     ): Promise<{ place: number; unread: number } | null>;
 }
 
@@ -92,6 +94,8 @@ export interface ChatsOptions {
     send?: (name: string, payload: unknown) => Promise<unknown>;
     /** What was read here reaches the server before it is asked for its counts. */
     sendReads?: () => Promise<void>;
+    /** The people this person blocked. The server leaves them out of its counts too. */
+    blocked?: () => ReadonlySet<string>;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -142,6 +146,7 @@ function answeredIds(rows: unknown, field: string): Set<string> {
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
     const { sendReads, send = async () => null, now = Date.now, onError = () => {} } = options;
+    const { blocked = () => new Set<string>() } = options;
     const inTurn = createTurns();
     const rows = new Map<string, Chat>();
     /** The messages counted as unread since the row came from the server, so none counts twice. */
@@ -277,6 +282,7 @@ export function createChats(options: ChatsOptions) {
     }
 
     const mentionsMe = (message: Message | null) =>
+        !blocked().has(sender(message) as string) &&
         Array.isArray(message?.mentions) &&
         message.mentions.some(
             (m: { mentionedUserId?: string } | null) => m?.mentionedUserId === userId
@@ -324,7 +330,12 @@ export function createChats(options: ChatsOptions) {
                 // Who writes has read what is before it.
                 if (lastReadSeq !== undefined) lastReadSeq = place(message);
             }
-        } else if (count && place(message) > count.upTo && !count.ids.has(message.id)) {
+        } else if (
+            count &&
+            place(message) > count.upTo &&
+            !count.ids.has(message.id) &&
+            !blocked().has(sender(message) as string)
+        ) {
             count.ids.add(message.id);
             unreadCount += 1;
             if (mentionsMe(message)) mentionedAt = Math.max(mentionedAt ?? 0, place(message));
@@ -346,7 +357,9 @@ export function createChats(options: ChatsOptions) {
             const read =
                 chat.latestMessage?.id === messageId
                     ? { place: latest, unread: 0 }
-                    : await store.unreadAfter(channelId, messageId, userId, latest);
+                    : await store.unreadAfter(channelId, messageId, userId, latest, [
+                          ...blocked(),
+                      ]);
             // Something else changed the row meanwhile: count again.
             if (rows.get(channelId) !== chat) continue;
             if (!read) return refreshSoon();

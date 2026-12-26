@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
+import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
@@ -51,6 +52,7 @@ export function BlockedScreen() {
     return (
         <>
             <Stack.Screen options={{ title: t.title }} />
+            <SheetClose />
             <FlatList
                 data={people}
                 keyExtractor={(person) => person.id}

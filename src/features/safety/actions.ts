@@ -43,6 +43,25 @@ export function doneWithBlock() {
     blocking = null;
 }
 
+export function openPerson(userId: string, name: string) {
+    router.push({ pathname: "/person/[id]", params: { id: userId, name } });
+}
+
+/**
+ * The person who wrote something, when they can be reported and looked up: not Genos, whose lines
+ * have no sender, and not an account of the system.
+ */
+export function writerOf(sender: unknown): Person | null {
+    const { userId, userName, avatarImgPath, isSystemUser } = (sender ?? {}) as {
+        userId?: string;
+        userName?: string;
+        avatarImgPath?: string;
+        isSystemUser?: boolean;
+    };
+    if (!userId || isSystemUser) return null;
+    return { id: userId, name: userName ?? "", picture: avatarImgPath || null, deleted: false };
+}
+
 /** Undoes a block from the line that told of it, and says how that went. */
 export async function undoBlock(safety: Safety, person: Person) {
     const t = getMessages().safety;

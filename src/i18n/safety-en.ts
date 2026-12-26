@@ -1,6 +1,7 @@
 /** The words of report and block. The same as the web app's, so both say one thing. */
 export const safetyEn = {
     report: {
+        options: "Options for the comment by {name}",
         message: "Report message",
         comment: "Report comment",
         person: "Report person",
@@ -72,6 +73,7 @@ export const safetyEn = {
         deleted: "Deleted account",
     },
     person: {
+        open: "{name}'s profile",
         message: "Message",
         status: "Status",
         joined: "Joined",

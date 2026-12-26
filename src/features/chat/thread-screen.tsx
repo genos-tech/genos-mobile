@@ -16,6 +16,8 @@ import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
@@ -74,6 +76,17 @@ export function ThreadScreen({
         [replies, unsent]
     );
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
+    const partner = usePartner(chat);
+    const dated = useMemo(
+        () =>
+            written.map((message, i) => ({
+                message,
+                // A run ends at the line under the first message, and where a new day begins.
+                newDay: i < 2 || daysBetween(sentAt(written[i - 1]!), sentAt(message)) !== 0,
+            })),
+        [written]
+    );
+    const foldOf = useFolds(dated, chat?.kind, messageId);
     const ready = status === "ready";
     const list = useRef<FlatList<Item>>(null);
     const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
@@ -170,6 +183,7 @@ export function ThreadScreen({
                 mark={placing.mark}
                 offline={offline}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
             />
         );
     };
@@ -242,7 +256,9 @@ export function ThreadScreen({
             <Conversation
                 notice={lost}
                 field={
-                    data ? (
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={chatId}
@@ -303,6 +319,7 @@ export function ThreadScreen({
                                         mark={placing.mark}
                                         offline={offline}
                                         on={rows}
+                                        fold={foldOf(root.id)}
                                     />
                                     {count ? (
                                         <Divider

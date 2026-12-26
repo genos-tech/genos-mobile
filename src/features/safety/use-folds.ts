@@ -19,7 +19,9 @@ const none: ReadonlySet<string> = new Set();
 
 export function useFolds(
     oldestFirst: readonly { message: Message; newDay: boolean }[],
-    chatKind: number | undefined
+    chatKind: number | undefined,
+    /** The message the screen was opened at: its run is open. */
+    reveal?: string
 ): (messageId: string) => Fold | null {
     const t = useMessages().safety.fold;
     const safety = useSafetyState();
@@ -30,6 +32,10 @@ export function useFolds(
     });
     const round = safety?.round ?? 0;
     const open = opened.round === round ? opened.ids : none;
+    // Only as long as nobody was blocked meanwhile, and until "Hide" closes it.
+    const [first] = useState(round);
+    const [closed, setClosed] = useState<string>();
+    const shownAt = round === first && closed !== reveal ? reveal : undefined;
     const runs = useMemo(
         () =>
             safety?.on
@@ -48,7 +54,8 @@ export function useFolds(
         (messageId: string) => {
             const run = runs?.get(messageId);
             if (!run) return null;
-            const shown = isOpened(run, open);
+            const revealed = shownAt !== undefined && run.ids.includes(shownAt);
+            const shown = revealed || isOpened(run, open);
             const toggle = () => {
                 const ids = new Set(open);
                 for (const id of run.ids) {
@@ -56,6 +63,7 @@ export function useFolds(
                     else ids.add(id);
                 }
                 setOpened({ round, ids });
+                if (shown && revealed) setClosed(reveal);
             };
             const text = format(run.ids.length === 1 ? t.one : t.many, {
                 name: run.name,
@@ -66,6 +74,6 @@ export function useFolds(
                 hidden: !shown,
             };
         },
-        [runs, open, round, t]
+        [runs, open, round, t, shownAt, reveal]
     );
 }

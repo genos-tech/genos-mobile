@@ -13,6 +13,8 @@ import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
 import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
 import { useNotes } from "@/features/notes/use-notes";
+import { useFolds } from "@/features/safety/use-folds";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { useSessionState } from "@/features/session/session";
 import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
 import { TaskSkeleton } from "@/features/tasks/task-skeleton";
@@ -104,14 +106,25 @@ function Messages({
     messages,
     newFrom,
     fromTop,
+    chatKind,
 }: {
     messages: Message[];
     newFrom: string | null;
     fromTop: boolean;
+    chatKind: number | undefined;
 }) {
     const times = useTimes();
     const now = useToday();
     const me = useMe();
+    const dated = useMemo(
+        () =>
+            messages.map((message, i) => ({
+                message,
+                newDay: i === 0 || daysBetween(sentAt(messages[i - 1]!), sentAt(message)) !== 0,
+            })),
+        [messages]
+    );
+    const foldOf = useFolds(dated, chatKind);
     return (
         <View style={{ flex: 1, justifyContent: fromTop ? "flex-start" : "flex-end" }}>
             {messages.map((message, index) => {
@@ -126,6 +139,7 @@ function Messages({
                             times={times}
                             offline={false}
                             isNew={message.id === newFrom}
+                            fold={foldOf(message.id)}
                             day={
                                 !before || daysBetween(sentAt(before), at) !== 0
                                     ? times.day(at, now)
@@ -191,7 +205,12 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={unread} fromTop={place >= 0} />
+                <Messages
+                    messages={shown}
+                    newFrom={unread}
+                    fromTop={place >= 0}
+                    chatKind={chat?.kind}
+                />
             ) : status === "gone" ? (
                 <Said text={t.chat.gone.title} />
             ) : failed ? (
@@ -234,7 +253,12 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
         >
             {shown.length ? (
                 // A short thread stands at the top, a long one shows its end.
-                <Messages messages={shown} newFrom={null} fromTop={shown.length <= 3} />
+                <Messages
+                    messages={shown}
+                    newFrom={null}
+                    fromTop={shown.length <= 3}
+                    chatKind={chat?.kind}
+                />
             ) : missing || status === "failed" || broken ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (
@@ -245,6 +269,7 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
 }
 
 function TaskPeek({ id }: { id: string }) {
+    const blocked = useBlockedIds();
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
@@ -319,10 +344,12 @@ function TaskPeek({ id }: { id: string }) {
                                 {[comment.by.name, times.short(comment.at, now)].join(" · ")}
                             </ThemedText>
                             <ThemedText variant="secondary" numberOfLines={3}>
-                                {plainText(
-                                    readBody(comment.body, t.chats.row.refs),
-                                    t.chats.row.media
-                                )}
+                                {blocked.has(comment.by.userId ?? "")
+                                    ? format(t.safety.fold.comment, { name: comment.by.name })
+                                    : plainText(
+                                          readBody(comment.body, t.chats.row.refs),
+                                          t.chats.row.media
+                                      )}
                             </ThemedText>
                         </View>
                     ))}

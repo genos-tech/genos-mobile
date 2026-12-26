@@ -19,6 +19,7 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { download } from "@/platform/transfer";
+import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
@@ -57,7 +58,8 @@ import { createTasks, type Tasks } from "@shared/tasks";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
-import { createSafety, type Safety } from "@shared/safety";
+import { createRefusals, type Refusals } from "@shared/refusal";
+import { createSafety, type Safety, watchBlocks } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
@@ -102,6 +104,8 @@ export interface Data {
     notes: Notes;
     /** Report and block: whether the server offers it, and whom this person blocked. */
     safety: Safety;
+    /** What the content filter did not take, by field. */
+    refusals: Refusals;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -286,6 +290,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     await safety.open();
     const blocked = () => safety.get().ids;
+    const refusals = createRefusals();
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -342,7 +347,7 @@ async function start(account: OpenAccount): Promise<Running> {
         }
         await emoji.open();
         await inbox.open();
-        const chats = createChats({ store, api: null, userId, teamId, onError });
+        const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({
             store,
@@ -412,6 +417,7 @@ async function start(account: OpenAccount): Promise<Running> {
             tasks,
             notes,
             safety,
+            refusals,
             sync: null,
             reads: null,
             room,
@@ -520,7 +526,12 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         subscribe: (channelId) =>
             void live.request("channel.subscribe", { channel_id: channelId }),
+        blocked,
         onError,
+    });
+    const stopWatchingBlocks = watchBlocks(safety, () => {
+        void chats.refresh();
+        void inbox.refresh();
     });
     const sync = createSync({
         store,
@@ -535,6 +546,13 @@ async function start(account: OpenAccount): Promise<Running> {
             ...chats.get().chats.map((chat) => chat.id),
         ],
         onOwn: (message) => void reads.wrote(message),
+        onRefused: filtered({
+            refusals,
+            draftOf: (field) => chats.get().drafts[field] ?? "",
+            saveDraft: (field, text) => chats.saveDraft(field, text),
+            remove: (correlationId) => store.removeUnsent(correlationId),
+            onError,
+        }),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onNotNotified: (value) => {
             const report = readNonMembers(value);
@@ -605,6 +623,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => tasks.stop(),
             () => notes.stop(),
             () => safety.stop(),
+            stopWatchingBlocks,
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -694,6 +713,7 @@ async function start(account: OpenAccount): Promise<Running> {
         tasks,
         notes,
         safety,
+        refusals,
         sync,
         reads,
         room,

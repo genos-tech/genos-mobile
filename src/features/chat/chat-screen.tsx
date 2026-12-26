@@ -18,6 +18,8 @@ import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { OpensProject } from "@/features/projects/project-title";
+import { BlockedBar, OpensPerson, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -124,6 +126,16 @@ export function ChatScreen({
     }, [missing]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
+    const partner = usePartner(chat);
+    /** Oldest first, with where a new day begins: a run of folded messages ends there. */
+    const dated = useMemo(() => {
+        const oldest = [...messages].reverse();
+        return oldest.map((message, i) => ({
+            message,
+            newDay: i === 0 || daysBetween(sentAt(oldest[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [messages]);
+    const foldOf = useFolds(dated, chat?.kind, at);
     const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
     const listed = chat?.kind === ChatKind.people && Array.isArray(chat.members);
     const members =
@@ -195,6 +207,7 @@ export function ChatScreen({
                 mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
                 thread={thread}
                 failedReply={!isUnsent(item) && failedIn.includes(item.id)}
                 lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
@@ -219,24 +232,26 @@ export function ChatScreen({
                 // Always named: options are laid over the earlier ones, so a key left out stays.
                 headerTitle: chat
                     ? () => (
-                          <OpensProject id={projectOf(chat)} name={name}>
-                              <BarTitle
-                                  name={name}
-                                  detail={
-                                      members > 1
-                                          ? format(t.chat.members, { count: members })
-                                          : undefined
-                                  }
-                                  picture={
-                                      <Avatar
-                                          name={name}
-                                          kind={kindOf(chat)}
-                                          size={BAR_PICTURE}
-                                          {...chatPicture(chat)}
-                                      />
-                                  }
-                              />
-                          </OpensProject>
+                          <OpensPerson person={partner}>
+                              <OpensProject id={projectOf(chat)} name={name}>
+                                  <BarTitle
+                                      name={name}
+                                      detail={
+                                          members > 1
+                                              ? format(t.chat.members, { count: members })
+                                              : undefined
+                                      }
+                                      picture={
+                                          <Avatar
+                                              name={name}
+                                              kind={kindOf(chat)}
+                                              size={BAR_PICTURE}
+                                              {...chatPicture(chat)}
+                                          />
+                                      }
+                                  />
+                              </OpensProject>
+                          </OpensPerson>
                       )
                     : undefined,
             }}
@@ -295,7 +310,10 @@ export function ChatScreen({
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}
                 field={
-                    data ? (
+                    // A message that is being changed can still be saved.
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={id}

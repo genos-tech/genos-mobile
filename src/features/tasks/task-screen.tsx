@@ -11,6 +11,7 @@ import {
     ActivityIndicator,
     FlatList,
     Linking,
+    Pressable,
     RefreshControl,
     View,
 } from "react-native";
@@ -27,6 +28,10 @@ import { MessageBody } from "@/features/chat/message-body";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { openPerson } from "@/features/safety/actions";
+import { CommentMenu, useCommentFold } from "@/features/safety/comment-safety";
+import { FoldLine } from "@/features/safety/fold-line";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -34,6 +39,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
+import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
 import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
@@ -221,6 +227,7 @@ export function TaskScreen({
                                     <Attached task={item.attached} />
                                 ) : (
                                     <Comment
+                                        taskId={id}
                                         comment={item.comment}
                                         time={times.moment(item.comment.at, today)}
                                         marked={String(item.comment.id) === commentId}
@@ -614,10 +621,12 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
 const PICTURE = 32;
 
 function Comment({
+    taskId,
     comment,
     time,
     marked,
 }: {
+    taskId: string;
     comment: TaskComment;
     time: string;
     /** The one that a link led to. */
@@ -625,6 +634,12 @@ function Comment({
 }) {
     const t = useMessages();
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    const { line, hidden } = useCommentFold(comment, marked);
+    const person = useSafetyOn() && comment.by.userId ? comment.by : null;
+    const picture = <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />;
+    if (line && hidden) {
+        return <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />;
+    }
     return (
         <View
             style={{
@@ -638,8 +653,23 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
+            {person ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={format(t.safety.person.open, { name: person.name })}
+                    hitSlop={spacing.sm}
+                    onPress={() => openPerson(person.userId, person.name)}
+                    style={{ alignSelf: "flex-start" }}
+                >
+                    {picture}
+                </Pressable>
+            ) : (
+                picture
+            )}
             <View style={{ flex: 1, gap: 2 }}>
+                {line ? (
+                    <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />
+                ) : null}
                 <View
                     style={{
                         flexDirection: "row",
@@ -657,6 +687,7 @@ function Comment({
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
                     </ThemedText>
+                    <CommentMenu taskId={taskId} comment={comment} time={time} />
                 </View>
                 <MessageBody blocks={blocks} />
             </View>
