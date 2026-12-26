@@ -182,6 +182,14 @@ export async function fillWithTestTasks(
                 by: last ? me : daniel,
                 body: namesWanted() && last ? NAMES_IN_COMMENT : text(t.comments[last]!),
                 at: now - (shape === "long" ? (14 - index) * 30 : last ? 40 : 95) * MINUTE,
+                messageId: `test-comment-message-${index + 1}`,
+                reactions: index
+                    ? []
+                    : ["👍", "👀"].map((emoji) => ({
+                          id: emoji,
+                          emoji,
+                          user: { userId: daniel.userId, userName: daniel.name },
+                      })),
             };
         }),
         statuses: [],

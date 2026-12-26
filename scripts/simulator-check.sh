@@ -645,6 +645,15 @@ check task-comments-japanese light task-comments "${talk[@]}" "${japanese[@]}"
 largest task-comments-large-text light task-comments "${talk[@]}"
 check task-comments-shown-light light task-comments-shown "${task[@]}" -genosTestTask long \
     -genosTestPress task-comments-shown
+# The comment that a link led to opens its own menu: one's own, then one of another person.
+for one in own:2 theirs:1; do
+    comment=(-genosTestSession 1 -genosTestPath "/task/test-task-214?commentId=${one#*:}"
+        -genosTestPress task-comment-menu)
+    check "task-comment-${one%:*}-light" light task-comment-menu "${comment[@]}"
+    check "task-comment-${one%:*}-dark" dark task-comment-menu "${comment[@]}"
+    check "task-comment-${one%:*}-japanese" light task-comment-menu "${comment[@]}" "${japanese[@]}"
+    largest "task-comment-${one%:*}-large-text" light task-comment-menu "${comment[@]}"
+done
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
 # The other lists to pick from, and the status one again in the dark, in Japanese and large.
 for one in priority effort assignee; do
