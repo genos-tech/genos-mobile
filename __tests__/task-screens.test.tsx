@@ -18,6 +18,7 @@ import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
 import { attachToTask } from "@/features/tasks/attach";
+import { pickedInUse } from "@/platform/pick";
 import { TaskRemindScreen } from "@/features/tasks/task-remind-screen";
 import { HistoryScreen } from "@/features/tasks/history-screen";
 import { useFolds } from "@/features/tasks/use-folds";
@@ -1402,6 +1403,26 @@ describe("the links and files of a task", () => {
         asked.mockRestore();
     });
 
+    test("a file that did not arrive is said, also after the screen is left", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        let fail = () => {};
+        jest.mocked(attachToTask).mockReturnValueOnce(
+            new Promise((_, no) => (fail = () => no(new ApiError("offline"))))
+        );
+        await open(filled());
+        await chooseFrom("Add a file", "Files");
+        await waitFor(() => expect(attachToTask).toHaveBeenCalled());
+        expect(pickedInUse()).toBe(true);
+        await screen.unmount();
+        await act(async () => fail());
+        expect(pickedInUse()).toBe(false);
+        expect(alert).toHaveBeenCalledWith(
+            "Not changed",
+            expect.stringContaining("1 of 1 files were not added to “Order printer paper”.")
+        );
+        alert.mockRestore();
+    });
+
     test("a chosen file goes up", async () => {
         await open(filled());
         await chooseFrom("Add a file", "Files");
@@ -1577,5 +1598,198 @@ describe("what is asked beside the task", () => {
         await render(<TaskScreen id="1" />);
         await waitFor(() => expect(asked(server)).toHaveLength(beside.length * 2));
         later.mockRestore();
+    });
+});
+
+/**
+ * The page on the phone can be older than the task on the server. Only what the person changed
+ * may change there.
+ */
+describe("what others changed meanwhile is not lost", () => {
+    const url = (end: string) => `https://example.com/${end}`;
+    const made = () => {
+        const server = full();
+        server.fields = [
+            {
+                fieldId: 1,
+                fieldName: "Team",
+                fieldType: "tag",
+                options: [
+                    { id: "a", label: "Design", color: "mistyrose" },
+                    { id: "b", label: "Web", color: "lightblue" },
+                    { id: "c", label: "Ops", color: "lightblue" },
+                ],
+            },
+            { fieldId: 2, fieldName: "Vendor", fieldType: "text" },
+            { fieldId: 3, fieldName: "Checked by", fieldType: "member" },
+        ];
+        server.details["1"] = {
+            task: {
+                customFieldValues: { "1": ["a"] },
+                links: [{ url: url("a"), title: "Pictures" }],
+                tags: [{ tagName: "old", tagColor: "#eeeeee", tagTextColor: "#111111" }],
+                collaborators: [{ userId: "ben", userName: "Ben" }],
+            },
+        };
+        return server;
+    };
+    const stored = (server: FakeTaskServer) => server.details["1"]!.task as Record<string, any>;
+    /** A colleague, on the web, after the phone drew its page. */
+    const colleague = (server: FakeTaskServer, over: object) =>
+        Object.assign(stored(server), over);
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Pictures", hidden);
+        await screen.findByRole("button", { name: "Team, Design" });
+    };
+    const hold = (server: FakeTaskServer) => {
+        let release = () => {};
+        server.slow = new Promise<void>((go) => (release = go));
+        return () => act(async () => release());
+    };
+    const sheetOf = async (row: string | RegExp) => {
+        mockPush.mockClear();
+        await fireEvent.press(screen.getByRole("button", { name: row }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        return currentPick()!;
+    };
+    const vendor = () => {
+        const prompt = jest.spyOn(Alert, "prompt").mockImplementation((...asked) => {
+            const buttons = asked[2] as { onPress?: (text: string) => void }[];
+            buttons[1]!.onPress!("Paper Co");
+        });
+        return prompt;
+    };
+
+    test("a field a colleague set stays when another is set", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, { customFieldValues: { "1": ["a"], "2": "Their Co" } });
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Their Co",
+                "3": "ben",
+            })
+        );
+    });
+
+    test("one field and then another at once on a slow network: both stay", async () => {
+        const server = made();
+        const prompt = vendor();
+        await open(server);
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const release = hold(server);
+        await fireEvent.press(screen.getByRole("button", { name: "Vendor, None" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await release();
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Paper Co",
+                "3": "ben",
+            })
+        );
+        prompt.mockRestore();
+    });
+
+    test("quick ticks in a tag field go one after the other, and all of them count", async () => {
+        const server = made();
+        await open(server);
+        const release = hold(server);
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await act(async () => sheet.onPick("c"));
+        await act(async () => sheet.onPick("a"));
+        // The next waits until the one before it is saved.
+        expect(server.written).toHaveLength(1);
+        await release();
+        await waitFor(() => expect(stored(server).customFieldValues).toEqual({ "1": ["b", "c"] }));
+    });
+
+    test("a link is added to what the server has, and taken off without the others", async () => {
+        const server = made();
+        await open(server);
+        const theirs = { url: url("theirs"), title: "Theirs" };
+        colleague(server, { links: [...stored(server).links, theirs] });
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "example.com/mine");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("a"),
+                url("theirs"),
+                url("mine"),
+            ])
+        );
+        const later = { url: url("later"), title: "Later" };
+        colleague(server, { links: [...stored(server).links, later] });
+        const asked = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+        await chooseFrom("Options for Pictures", "Remove “Pictures”");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("theirs"),
+                url("mine"),
+                url("later"),
+            ])
+        );
+        asked.mockRestore();
+    });
+
+    test("a tag a colleague gave stays when another is ticked", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            tags: [
+                ...stored(server).tags,
+                { tagName: "urgent", tagColor: "#ffffff", tagTextColor: "#000000" },
+            ],
+        });
+        const sheet = await sheetOf("Tags, old");
+        await act(async () => sheet.onPick("bug"));
+        await act(async () => sheet.onPick("old"));
+        await waitFor(() =>
+            expect(stored(server).tags.map((one: { tagName: string }) => one.tagName)).toEqual([
+                "urgent",
+                "bug",
+            ])
+        );
+    });
+
+    test("a person a colleague added stays when another is added or taken off", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            collaborators: [...stored(server).collaborators, { userId: "dee", userName: "Dee" }],
+        });
+        const sheet = await sheetOf("Collaborators, Ben");
+        await act(async () => sheet.onPick("clara"));
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(
+                stored(server).collaborators.map((one: { userId: string }) => one.userId)
+            ).toEqual(["dee", "clara"])
+        );
+    });
+
+    test("a change the server refuses is said, and the next one still goes", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = made();
+        await open(server);
+        server.refuse.set("write /api/v2/task/", new ApiError("rejected", 400, true));
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        server.refuse.clear();
+        await act(async () => sheet.onPick("c"));
+        await waitFor(() => expect(stored(server).customFieldValues["1"]).toEqual(["a", "c"]));
+        alert.mockRestore();
     });
 });

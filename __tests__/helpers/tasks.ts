@@ -116,11 +116,26 @@ export class FakeTaskServer {
                 assignee: "assigneeId",
                 due_date: "dueDate",
                 effort_level: "effortLevel",
+                custom_field_values: "customFieldValues",
             };
+            // Read back as the server gives it: people with their names.
+            const given = (name: string, value: unknown) =>
+                name === "collaborators"
+                    ? (value as string[]).map((userId) => ({ userId, userName: userId }))
+                    : value;
+            // What a test put beside the task changes with it.
+            const beside = this.details[String(id)]?.task as Row | undefined;
+            for (const [name, value] of Object.entries(fields)) {
+                const read = own[name] ?? name;
+                if (beside && read in beside) beside[read] = given(name, value);
+            }
             this.change(
                 Number(id),
                 Object.fromEntries(
-                    Object.entries(fields).map(([name, value]) => [own[name] ?? name, value])
+                    Object.entries(fields).map(([name, value]) => [
+                        own[name] ?? name,
+                        given(name, value),
+                    ])
                 )
             );
             const names: Record<string, string> = {
@@ -128,8 +143,8 @@ export class FakeTaskServer {
                 ben: "Ben",
                 clara: "Clara Jensen",
             };
-            const given = names[fields.assignee as string];
-            if (given) this.find(id)!.assigneeName = given;
+            const chosen = names[fields.assignee as string];
+            if (chosen) this.find(id)!.assigneeName = chosen;
         } else {
             const all = (this.comments[String(id)] ??= []);
             // The server keeps the fields of a body in an order of its own.

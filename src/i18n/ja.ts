@@ -648,6 +648,7 @@ export const ja: Messages = {
         },
     },
     tasks: {
+        filesMissed: "「{title}」に{total}件中{count}件のファイルを追加できませんでした。",
         mine: "自分のタスク",
         projects: "プロジェクト",
         groups: {

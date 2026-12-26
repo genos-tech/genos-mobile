@@ -646,6 +646,7 @@ export const en = {
         },
     },
     tasks: {
+        filesMissed: "{count} of {total} files were not added to “{title}”.",
         mine: "My tasks",
         projects: "Projects",
         groups: {

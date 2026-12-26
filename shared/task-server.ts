@@ -91,7 +91,30 @@ export interface TaskChange {
     start?: string | null;
     /** All of them: who is left out is taken off. */
     collaborators?: Person[];
+    /**
+     * The list as the person saw it when they chose. With it, only what they added or took off is
+     * changed on what the server has: another may have changed it meanwhile.
+     */
+    tagsWas?: Tag[];
+    collaboratorsWas?: Person[];
 }
+
+/** One field of a task: its new value, or for a tag field the options ticked and unticked. */
+export type FieldChange = { value: string | null } | { add: string[]; remove: string[] };
+
+/** What the person added to and took off `was` to get `want`, done to `theirs`. */
+function merged<T>(theirs: T[], was: T[], want: T[], key: (one: T) => string): T[] {
+    const before = new Set(was.map(key));
+    const after = new Set(want.map(key));
+    const kept = theirs.filter((one) => !before.has(key(one)) || after.has(key(one)));
+    const there = new Set(kept.map(key));
+    return [...kept, ...want.filter((one) => !before.has(key(one)) && !there.has(key(one)))];
+}
+
+const peopleOf = (value: unknown): Person[] =>
+    rowsOf(value).flatMap(({ userId, userName }) =>
+        text(userId) ? { userId: text(userId), name: text(userName) } : []
+    );
 
 /** Another task or a milestone that a task names. */
 export interface TaskRef {
@@ -395,6 +418,27 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         };
     }
 
+    /** The task as the server has it now, for a change that is made on it. */
+    async function stored(id: string): Promise<Raw> {
+        const answer = await api.get<{ cards?: unknown }>("/api/v3/tasks/cards/", { ids: id });
+        const place = rowsOf(answer.cards)[0]?.project;
+        const projectId = isRow(place) ? numberOf(place.projectId) : null;
+        const [row] =
+            projectId === null
+                ? []
+                : listOf(
+                      await api.get<unknown>("/api/v2/task/getTask/", {
+                          team_id: await teamOf(projectId),
+                          project_id: String(projectId),
+                          task_id: id,
+                          attachments: "meta",
+                      }),
+                      "tasks"
+                  );
+        if (!row) throw new ApiError("not-found", 404, true);
+        return row;
+    }
+
     /** The tasks of a milestone, also the finished ones. */
     async function inMilestone(projectId: number, milestoneId: number): Promise<TaskRow[]> {
         const rows: TaskRow[] = [];
@@ -504,11 +548,27 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         /** Who a task can be given to, and who can be named on it. */
         people: (projectId: number) => projectPeople(api, projectId),
 
-        /** Safe to repeat. A milestone is changed the same way, by its task. */
-        async change(
-            id: string,
-            { title, tags, status, priority, effort, assignee, due, ...more }: TaskChange
-        ) {
+        /**
+         * Safe to repeat. A milestone is changed the same way, by its task. Returns the change as it
+         * was made, where that took what the server has into account.
+         */
+        async change(id: string, change: TaskChange): Promise<TaskChange> {
+            const { tagsWas, collaboratorsWas, ...made } = change;
+            if ((made.tags && tagsWas) || (made.collaborators && collaboratorsWas)) {
+                const now = await stored(id);
+                if (made.tags && tagsWas) {
+                    made.tags = merged(toTags(now.tags), tagsWas, made.tags, (tag) => tag.name);
+                }
+                if (made.collaborators && collaboratorsWas) {
+                    made.collaborators = merged(
+                        peopleOf(now.collaborators),
+                        collaboratorsWas,
+                        made.collaborators,
+                        (one) => one.userId
+                    );
+                }
+            }
+            const { title, tags, status, priority, effort, assignee, due, ...more } = made;
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
                 ...(title !== undefined && { title }),
@@ -532,6 +592,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     collaborators: more.collaborators.map(({ userId }) => userId),
                 }),
             });
+            return made;
         },
 
         /** A new task under this one. The server makes one task for one `correlationId`. */
@@ -579,8 +640,24 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             });
         },
 
-        /** All the values of a task at once: the server replaces what it has. */
-        async setValues(id: string, values: FieldValues) {
+        /**
+         * One field. The server takes the whole map, so it is read just before, and only this one
+         * is changed in it.
+         */
+        async setValue(id: string, fieldId: number, change: FieldChange) {
+            const now = (await stored(id)).customFieldValues;
+            const values = { ...(isRow(now) ? now : {}) } as FieldValues;
+            let next: string | string[] | null;
+            if ("value" in change) next = change.value;
+            else {
+                const held = values[fieldId];
+                const kept = (Array.isArray(held) ? held : []).filter(
+                    (one) => !change.remove.includes(one)
+                );
+                next = [...kept, ...change.add.filter((one) => !kept.includes(one))];
+            }
+            if (next?.length) values[fieldId] = next;
+            else delete values[fieldId];
             await api.put("/api/v2/task/", { task_id: Number(id), custom_field_values: values });
         },
 
@@ -665,9 +742,23 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             });
         },
 
-        /** All the links of a task at once. */
-        async setLinks(id: string, links: { url: string; title: string }[]) {
-            await api.put("/api/v2/task/", { task_id: Number(id), links });
+        /** The server takes all links at once: they are read just before. */
+        async addLink(id: string, url: string) {
+            const links = rowsOf((await stored(id)).links);
+            if (links.some((one) => one.url === url)) return;
+            await api.put("/api/v2/task/", {
+                task_id: Number(id),
+                links: [...links, { url, title: "" }],
+            });
+        },
+
+        async removeLink(id: string, url: string) {
+            const links = rowsOf((await stored(id)).links);
+            if (!links.some((one) => one.url === url)) return;
+            await api.put("/api/v2/task/", {
+                task_id: Number(id),
+                links: links.filter((one) => one.url !== url),
+            });
         },
 
         async removeFile(id: string, fileId: number) {
@@ -837,10 +928,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                             ? whole.customFieldValues
                             : {}) as FieldValues,
                         start: /^\d{4}-\d{2}-\d{2}/.exec(text(whole.startDate))?.[0] ?? null,
-                        collaborators: rowsOf(whole.collaborators).flatMap(
-                            ({ userId, userName }) =>
-                                text(userId) ? { userId: text(userId), name: text(userName) } : []
-                        ),
+                        collaborators: peopleOf(whole.collaborators),
                     }),
                     assignees,
                     moreAssignees: Math.max(
