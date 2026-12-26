@@ -38,6 +38,10 @@ const SCREENS = [
     "/remind?messageId=test-chat-2-0",
     "/remind?messageId=test-chat-2-2",
     "/task/test-task-214",
+    // With parts, and with notes.
+    "/todo?id=2",
+    "/todo?id=6",
+    "/remind?todoId=1",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",

@@ -252,5 +252,8 @@ export const EFFORT_DOTS = {
     Extensive: "#ef4444",
 } as const;
 
+/** Some of the colors that people give their tags, for the invented ones in the pictures. */
+export const TEST_TAGS = ["#3b82f6", "#f59e0b", "#22c55e"] as const;
+
 /** The web app's "Ready" status, which a project gets without a color of its own. */
 export const READY_STATUS = "#8b5cf6";

@@ -112,7 +112,7 @@ export function GenosLine() {
                 />
             </Press>
             {row ? (
-                <UndoButton title={t.capture.undo} onPress={row.undo} />
+                row.undo && <UndoButton title={t.capture.undo} onPress={row.undo} />
             ) : notice?.canUndo ? (
                 <UndoButton title={t.capture.undo} onPress={() => void undo()} />
             ) : null}

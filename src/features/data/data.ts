@@ -59,6 +59,8 @@ import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
 import { createTasks, type Tasks } from "@shared/tasks";
+import { createTodoServer } from "@shared/todo-server";
+import { createTodos, type Todos } from "@shared/todos";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
@@ -107,6 +109,7 @@ export interface Data {
     /** Messages flagged for later, and reminders of them. */
     flags: Flags;
     tasks: Tasks;
+    todos: Todos;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
     /** What is read of a note while that editor loads. */
@@ -245,9 +248,32 @@ async function start(account: OpenAccount): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        onSaved: (item, id) => todos.captureSaved(item, id),
+        onTaken: (item) => todos.captureTaken(item),
+        onError,
+    });
+    /** Also what waits in quick capture is one, and it is shown among them. */
+    const todos: Todos = createTodos({
+        store,
+        server: api && liveBase ? createTodoServer(api, teamId) : null,
+        captured: () => capture.get().items,
+        today: () => dateOf(Date.now()),
+        onMade: (id, serverId) => void capture.forget(id, serverId).catch(onError),
+        newId: () => Crypto.randomUUID(),
+        noticeMs,
         onError,
     });
     await capture.open();
+    await todos.open();
+    let waiting = capture.get().items;
+    capture.subscribe(() => {
+        const { items } = capture.get();
+        // Every letter that is typed there is told too.
+        const same =
+            items.length === waiting.length && items.every((one, at) => one === waiting[at]);
+        waiting = items;
+        if (!same) todos.captureChanged();
+    });
     const profilePictures = createProfilePictures({
         store,
         api: liveBase ? api : null,
@@ -337,6 +363,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestPictures,
                 fillWithTestProject,
                 fillWithTestTasks,
+                fillWithTestTodos,
                 testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
@@ -352,6 +379,8 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            await fillWithTestTodos(store);
+            await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
             await fillWithTestPictures(store);
@@ -381,7 +410,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
                 await import("./test-chats");
             groups = TEST_GROUPS;
-            goTestOffline(chats, inbox, tasks, notes);
+            goTestOffline(chats, inbox, tasks, todos, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
@@ -436,6 +465,7 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox,
             flags,
             tasks,
+            todos,
             notes,
             noteCopies,
             sync: null,
@@ -463,6 +493,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => inbox.stop(),
                     () => flags.stop(),
                     () => tasks.stop(),
+                    () => todos.stop(),
                     () => notes.stop(),
                     () => noteCopies.stop(),
                     ...stopFiles,
@@ -494,11 +525,12 @@ async function start(account: OpenAccount): Promise<Running> {
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
-            void capture.onConnected();
+            const captured = capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
-            void inbox
-                .onConnected()
-                .finally(() => flags.onConnected())
+            const inboxed = inbox.onConnected().finally(() => flags.onConnected());
+            // And after what was written in quick capture, so that the list has it once.
+            void todos.onConnected(Promise.allSettled([captured, inboxed]));
+            void inboxed
                 // Everything works without them.
                 .finally(() => profilePictures.refresh())
                 // Last: nothing waits for it, and the catalog is large.
@@ -518,6 +550,7 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox.onOffline();
             flags.onOffline();
             tasks.onOffline();
+            todos.onOffline();
             notes.onOffline();
         },
         onEvent: (name, payload) => {
@@ -528,6 +561,7 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox.onEvent(name, payload);
             flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
+            todos.onEvent(name, payload);
             presence.onEvent(name, payload);
         },
     });
@@ -633,6 +667,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => inbox.stop(),
             () => flags.stop(),
             () => tasks.stop(),
+            () => todos.stop(),
             () => notes.stop(),
             () => noteCopies.stop(),
             () => subscription.remove(),
@@ -727,6 +762,7 @@ async function start(account: OpenAccount): Promise<Running> {
         inbox,
         flags,
         tasks,
+        todos,
         notes,
         noteCopies,
         sync,
