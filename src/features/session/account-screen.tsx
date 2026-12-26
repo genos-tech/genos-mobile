@@ -8,11 +8,13 @@ import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { openPersonUnder } from "@/features/people/open-person";
+import { usePerson } from "@/features/people/use-people";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
 import { format } from "@shared/format";
+import { statusNow } from "@shared/my-profile";
 import { myTeams } from "@shared/teams";
 
 import { api, session, useSessionState } from "./session";
@@ -32,6 +34,10 @@ export function AccountScreen() {
     const large = useLargeText();
     const [leaving, setLeaving] = useState(false);
     const account = state.status === "signed-in" ? state.account : null;
+    // A guest is not in the list, so what they have now could not be shown nor cleared.
+    const { person } = usePerson(account?.userId ?? "");
+    const [now] = useState(Date.now);
+    const status = statusNow(person, now);
     const team = useTeamName(account?.teamId ?? null);
     const leave = () =>
         Alert.alert(t.account.leave.title, t.account.leave.body, [
@@ -55,7 +61,7 @@ export function AccountScreen() {
             <View>
                 <CardRow
                     first
-                    last={team === null}
+                    last={!person && team === null}
                     onSheet
                     label={[
                         format(t.account.signedInAs, { name: account?.name ?? "" }),
@@ -83,6 +89,15 @@ export function AccountScreen() {
                     </View>
                     {large ? null : <Chevron />}
                 </CardRow>
+                {person ? (
+                    <Row
+                        place={{ first: false, last: team === null }}
+                        icon="face.smiling"
+                        text={t.status.title}
+                        value={status || t.status.empty}
+                        onPress={() => router.push("/status")}
+                    />
+                ) : null}
                 {team === null ? null : (
                     <Row
                         place={{ first: false, last: true }}
@@ -126,7 +141,12 @@ function useTeamName(id: string | null): string | null {
         void (found ?? Promise.resolve(null))
             .catch(() => null)
             // As it was the last time: its page opens without a connection too.
-            .then(async (name) => name ?? (await profiles?.kept().catch(() => null))?.name ?? null)
+            .then(async (name) => {
+                const recent = profiles?.recent()?.name;
+                if (recent ?? name) return recent ?? name;
+                await profiles?.open().catch(() => {});
+                return profiles?.team()?.name ?? null;
+            })
             .then((name) => {
                 if (current) setName(name);
             });

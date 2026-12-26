@@ -4,7 +4,7 @@
  */
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 
 import { TakingShape } from "@/components/loading/taking-shape";
@@ -17,7 +17,7 @@ import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
 
-import { KeptWebPart } from "./kept-web-part";
+import { type CopyCover, KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
 
 /** How long the title says that the link was copied, as on a task. */
@@ -37,6 +37,8 @@ export function GenosPage({
     page,
     modal = false,
     title,
+    kept,
+    reading = false,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
@@ -44,6 +46,10 @@ export function GenosPage({
     modal?: boolean;
     /** The bar's title while the page says none. Required: what is set here is what the bar says. */
     title: string;
+    /** What the page is opened for, as the device has it (`kept-web-part.tsx`). */
+    kept?: { offline: boolean; render: (cover: CopyCover) => ReactNode };
+    /** The device is still being asked for that copy: nothing is drawn in its place yet. */
+    reading?: boolean;
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -85,7 +91,8 @@ export function GenosPage({
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
                 path={path}
-                cover={<TakingShape shape={pageShape(path)} />}
+                cover={reading ? null : <TakingShape shape={pageShape(path)} />}
+                kept={kept}
                 onOpenLink={(url) => {
                     const target = openable(url);
                     if (modal && target && "app" in target && router.canDismiss())

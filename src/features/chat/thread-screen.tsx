@@ -66,7 +66,7 @@ export function ThreadScreen({
     const chat = useChat(chatId);
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(me, times);
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;
 
@@ -244,7 +244,8 @@ export function ThreadScreen({
         <>
             {title}
             <Conversation
-                notice={lost}
+                notice={copied ?? lost}
+                noticeIcon={copied ? "link" : undefined}
                 field={
                     data ? (
                         <MessageField

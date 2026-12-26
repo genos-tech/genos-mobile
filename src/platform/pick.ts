@@ -63,6 +63,61 @@ export async function takePhoto(): Promise<Original[] | null> {
 }
 
 /**
+ * One picture for a person or a group. The person cuts a square out of it. Empty when they chose
+ * none, null when they do not let the app use the camera.
+ */
+export async function pickSquare(from: "photos" | "camera"): Promise<Original[] | null> {
+    const options = {
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        exif: false,
+    } satisfies ImagePicker.ImagePickerOptions;
+    if (from === "photos") {
+        return ((await ImagePicker.launchImageLibraryAsync(options)).assets ?? []).map(originalOf);
+    }
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) return null;
+    return ((await ImagePicker.launchCameraAsync(options)).assets ?? []).map(originalOf);
+}
+
+/** Sharp on every screen that shows a picture of a person. */
+const SIDE = 512;
+
+/** Written anew, small and square, also when the system did not let the person cut it. */
+export async function prepareSquare({ uri, mime }: Original): Promise<Picked> {
+    const [format, ending] = SAME[mime] ?? [SaveFormat.JPEG, "jpg"];
+    const context = ImageManipulator.manipulate(uri);
+    const whole = await context.renderAsync();
+    const { width, height } = whole;
+    whole.release();
+    const side = Math.min(width, height);
+    context
+        .crop({
+            originX: Math.floor((width - side) / 2),
+            originY: Math.floor((height - side) / 2),
+            width: side,
+            height: side,
+        })
+        .resize({ width: Math.min(side, SIDE) });
+    const image = await context.renderAsync();
+    try {
+        const saved = await image.saveAsync({ format, compress: 0.85 });
+        discard(uri);
+        return {
+            uri: saved.uri,
+            name: `profile.${ending}`,
+            mime: mime in SAME ? mime : "image/jpeg",
+        };
+    } finally {
+        image.release();
+        context.release();
+    }
+}
+
+export const bytesOf = (uri: string): Promise<Uint8Array> => new File(uri).bytes();
+
+/**
  * `File.pickFileAsync` of the library, without its last step: that one takes a document that is
  * really a folder, such as some presentations, for a cancelled choice and drops the others too.
  */

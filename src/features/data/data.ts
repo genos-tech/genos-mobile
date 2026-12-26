@@ -41,10 +41,13 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamAdmin, type TeamAdmin } from "@shared/team-admin";
 import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
+import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -53,6 +56,7 @@ import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures"
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
+import { findLinked, type Linked } from "@shared/linked";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
@@ -78,6 +82,8 @@ export interface Data {
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
     teamProfiles: TeamProfiles;
+    teamAdmin: TeamAdmin;
+    myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** What a chat is and who is in it, as it was last read. */
@@ -107,6 +113,8 @@ export interface Data {
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** What is read of a note while that editor loads. */
+    noteCopies: NoteCopies;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -116,6 +124,11 @@ export interface Data {
     thread: (channelId: string, rootId: string) => Thread;
     /** Search in every chat, or in one. */
     search: (refs: RefWords, channelId?: string) => Search;
+    /** The ids of what a link of the website counts in its own way. */
+    linked: (
+        channelId: string,
+        link: { threadId?: string; messageId?: string }
+    ) => Promise<Linked | null>;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -145,6 +158,9 @@ async function stopAll(parts: (() => unknown)[]): Promise<void> {
 let running: Promise<Running | null> | null = null;
 /** Resolves when what was paused last has ended. Never rejects. */
 let paused: Promise<void> = Promise.resolve();
+
+/** The lists of notes are not asked for ahead again sooner than this. */
+const FRESH_NOTES_MS = 10 * 60_000;
 
 /** What the screens see of it. */
 export type DataState =
@@ -203,6 +219,8 @@ async function start(account: OpenAccount): Promise<Running> {
         if (!chat) return null;
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
+    const kindIn = (chats: Chats, channelId: string) =>
+        chats.get().chats.find((one) => one.id === channelId)?.kind;
     const me = { userId, userName: account.name };
     const unheard = new Set<(report: NonMembers) => void>();
     const whenNotNotified = (listener: (report: NonMembers) => void) => {
@@ -210,20 +228,16 @@ async function start(account: OpenAccount): Promise<Running> {
         return () => void unheard.delete(listener);
     };
     /** The team is long and changes rarely; one that could not be had is asked for again. */
-    const teamOf = (starter: Starter | null) => {
-        let asked: Promise<Person[]> | null = null;
-        return () =>
-            (asked ??= (starter?.people() ?? Promise.resolve([])).then(
-                (all) =>
-                    all
-                        .filter((one) => !one.external)
-                        .map(({ userId, name }) => ({ userId, name })),
-                (error: unknown) => {
-                    asked = null;
-                    throw error;
-                }
-            ));
-    };
+    let teamAsked: Promise<Person[]> | null = null;
+    const teamOf = (starter: Starter | null) => () =>
+        (teamAsked ??= (starter?.people() ?? Promise.resolve([])).then(
+            (all) =>
+                all.filter((one) => !one.external).map(({ userId, name }) => ({ userId, name })),
+            (error: unknown) => {
+                teamAsked = null;
+                throw error;
+            }
+        ));
     const capture = createCapture({
         store,
         server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
@@ -241,8 +255,35 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await profilePictures.open();
+    /** Set once there is a connection. */
+    let report = () => {};
+    const myProfile = createMyProfile({
+        api: liveBase ? api : null,
+        userId,
+        people: profilePictures,
+        onName: (name) => void session.rename(name).catch(onError),
+        onChanged: () => report(),
+    });
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
-    const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
+    const teamProfiles = createTeamProfiles({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        onError,
+    });
+    const teamAdmin = createTeamAdmin({
+        api: liveBase ? api : null,
+        teamId,
+        people: {
+            change: profilePictures.change,
+            remove: (userId) => {
+                profilePictures.remove(userId);
+                // Nor is their name offered after "@".
+                teamAsked = null;
+            },
+        },
+        teams: teamProfiles,
+    });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const chatProfiles = createChatProfiles({ store, api: liveBase ? api : null });
     const presence = createPresence();
@@ -298,7 +339,13 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const notes = createNotes({
         store,
-        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
+        onError,
+    });
+    const noteCopies = createNoteCopies({
+        store,
+        load:
+            asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
         onError,
     });
     /** With no server there is nothing to find. */
@@ -334,7 +381,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestTasks(store, userId);
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
-            await fillWithTestPictures(store);
+            await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
             await profilePictures.open();
@@ -392,6 +439,8 @@ async function start(account: OpenAccount): Promise<Running> {
             });
         const search = (refs: RefWords, channelId?: string) =>
             createSearch({ store, api: null, teamId, channelId, refs, onError });
+        const linked: Data["linked"] = (channelId, link) =>
+            findLinked({ store, api: null, channelId, kind: kindIn(chats, channelId), ...link });
         const nothing = async () => null;
         return {
             store,
@@ -400,6 +449,8 @@ async function start(account: OpenAccount): Promise<Running> {
             profilePictures,
             mentionGroups,
             teamProfiles,
+            teamAdmin,
+            myProfile,
             projectProfiles,
             chatProfiles,
             starter,
@@ -415,11 +466,13 @@ async function start(account: OpenAccount): Promise<Running> {
             flags,
             tasks,
             notes,
+            noteCopies,
             sync: null,
             reads: null,
             room,
             thread,
             search,
+            linked,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             ask,
@@ -440,6 +493,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
+                    () => noteCopies.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -486,6 +540,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
+            tasks.onDropped();
         },
         onOffline: () => {
             chats.onOffline();
@@ -548,6 +603,10 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
+        notes: async () => {
+            const lists = await notes.fresh(FRESH_NOTES_MS);
+            if (lists && !ended) await noteCopies.ahead(lists, notes.get().asOf ?? 0);
+        },
         pictures: files.ahead,
         onError,
     });
@@ -567,6 +626,7 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
+    report = () => live.report();
     const ask = createAskWith(chats, {
         api,
         open: createStreams({
@@ -604,6 +664,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
+            () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -623,6 +684,8 @@ async function start(account: OpenAccount): Promise<Running> {
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
         createSearch({ store, api, teamId, channelId, refs, onError });
+    const linked: Data["linked"] = (channelId, link) =>
+        findLinked({ store, api, channelId, kind: kindIn(chats, channelId), ...link });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -673,6 +736,8 @@ async function start(account: OpenAccount): Promise<Running> {
         profilePictures,
         mentionGroups,
         teamProfiles,
+        teamAdmin,
+        myProfile,
         projectProfiles,
         chatProfiles,
         starter,
@@ -695,11 +760,13 @@ async function start(account: OpenAccount): Promise<Running> {
         flags,
         tasks,
         notes,
+        noteCopies,
         sync,
         reads,
         room,
         thread,
         search,
+        linked,
         rooms,
         actions,
         ask,

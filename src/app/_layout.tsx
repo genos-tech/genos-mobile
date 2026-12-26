@@ -8,6 +8,7 @@ import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
+import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
 import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
@@ -41,6 +42,7 @@ function Root() {
     const open = account && isOpen(account) ? account : null;
 
     useTestPath(open !== null);
+    useWaitingLink(restoring, open !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);
@@ -122,6 +124,26 @@ function Root() {
                                 sheetAllowedDetents: [0.7, 1],
                                 title: t.remind.title,
                             }}
+                        />
+                        <Stack.Screen
+                            name="status"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.status.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="edit-profile"
+                            options={{ presentation: "modal", title: t.editProfile.title }}
+                        />
+                        <Stack.Screen
+                            name="edit-team"
+                            options={{ presentation: "modal", title: t.team.title }}
+                        />
+                        <Stack.Screen
+                            name="invite"
+                            options={{ presentation: "modal", title: t.invite.title }}
                         />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />

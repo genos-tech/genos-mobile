@@ -160,12 +160,15 @@ export function createInbox(options: InboxOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** Old enough to leave the device once it is seen. */
+    const isOld = (entry: Entry): boolean => entry.at <= now() - KEEP_MS;
+
     /** What is worth a place on the device and in the list. */
     const isKept = (entry: Entry): boolean =>
         entry.kind === "question" ||
         (isRequest(entry)
             ? !isVerdict(entry.status)
-            : !(entry as Item | Feed).read || entry.at > now() - KEEP_MS);
+            : !(entry as Item | Feed).read || !isOld(entry));
 
     function requests(): Request[] {
         const shown = new Map<string, Request>();
@@ -453,13 +456,20 @@ export function createInbox(options: InboxOptions) {
     async function sendMark(from: InboxServer, one: Waiting, read: boolean) {
         const { entry } = one;
         if (entry.kind === "item") await from.markItem(entry, read);
-        else if (entry.kind === "feed" && read) await from.markFeed([entry.id]);
+        else if (entry.kind === "feed") {
+            await (read ? from.markFeed([entry.id]) : from.unmarkFeed(entry.id));
+        }
         await marked(one, read);
     }
 
     async function marked(one: Waiting, read: boolean) {
-        const row = rows.get(one.entry.key);
-        touch(one.entry.key);
+        const { key } = one.entry;
+        touch(key);
+        // Something newer was done with it while this was sent: that says what the row is.
+        if (waiting.get(key) !== one) return;
+        // An old one that was taken back may have left in the meantime.
+        const gone = !read && isOld(one.entry) ? one.entry : undefined;
+        const row = rows.get(key) ?? gone;
         if (row && row.kind !== "question") await keep([{ ...row, read }], []);
         await change(one, null);
     }
@@ -651,6 +661,17 @@ export function createInbox(options: InboxOptions) {
             case "inbox.changed":
                 if (isMine(event)) refreshSoon();
                 return;
+            case "activity.read_changed": {
+                // Done, or not done, on another device. Also the echo of what was done here, which
+                // is why the list is asked only when a row says otherwise.
+                if (!Array.isArray(event.activityIds)) return;
+                const news = event.activityIds.some((id) => {
+                    const here = state.activities.find((one) => one.entry.key === `feed:${id}`);
+                    return here?.read !== event.isRead;
+                });
+                if (news) refreshSoon();
+                return;
+            }
             case "message.deleted":
                 return void blank([event.id]).catch(onError);
             case "messages.deleted":
@@ -710,12 +731,19 @@ export function createInbox(options: InboxOptions) {
             return refresh();
         },
 
-        /** Seen and done with, or not after all. The feed knows no way back. */
+        /** Seen and done with, or not after all. */
         async mark(key: string, read: boolean) {
             const activity = state.activities.find((one) => one.entry.key === key);
             if (!activity || activity.read === read) return;
-            if (activity.entry.kind === "feed" && !read) return;
             await wait(activity.entry, { do: "mark", read });
+        },
+
+        /** Takes a "Done" back. What has not been sent yet is replaced by this. */
+        async takeBack(entry: Item | Feed) {
+            // An old one leaves the device when it is done. A newer one that is not there was
+            // taken away by the server, and stays away.
+            if (!rows.has(entry.key) && isOld(entry)) await keep([{ ...entry, read: false }], []);
+            await wait(entry, { do: "mark", read: false });
         },
 
         async answer(key: string, answer: { choice: string } | { text: string }) {

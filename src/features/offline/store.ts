@@ -3,6 +3,7 @@ import type { CaptureStore } from "@shared/capture";
 import { chatMarks, marksOf } from "@shared/chat-profile";
 import type { Chat, ChatListStore } from "@shared/chats";
 import type { InboxStore } from "@shared/inbox";
+import type { NoteCopyStore } from "@shared/kept-notes";
 import {
     type ChatStore,
     type Delta,
@@ -17,6 +18,7 @@ import {
 } from "@shared/messages";
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
+import type { LinkedStore } from "@shared/linked";
 import { plain, type SearchStore, searchText } from "@shared/search";
 import type { TaskStore } from "@shared/tasks";
 import type { ThreadStore } from "@shared/thread";
@@ -243,11 +245,13 @@ async function trimMessages(db: Database, limit: Limit, open: string[]): Promise
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
-} & ChatStore &
+} & Pick<NoteCopyStore, "keepPagesNamed"> &
+    ChatStore &
     ChatListStore &
     RoomStore &
     ThreadStore &
     SearchStore &
+    LinkedStore &
     CaptureStore &
     InboxStore &
     TaskStore {
@@ -388,6 +392,14 @@ export function createStore(db: Database): {
         async save(message) {
             await db.transaction((tx) => upsert(tx, message));
             tell({ kind: "messages", ids: [message.id] });
+        },
+
+        async saveAll(messages) {
+            if (!messages.length) return;
+            await db.transaction(async (tx) => {
+                for (const message of messages) await upsert(tx, message);
+            });
+            tell({ kind: "messages", ids: messages.map((message) => message.id) });
         },
 
         async page(channelId, before, limit) {
@@ -652,6 +664,20 @@ export function createStore(db: Database): {
                     );
                 }
             });
+        },
+
+        async numbered(channelId, key, value, rootId) {
+            const field = key === "seq" ? "$.seq" : "$.taskId";
+            const [row] = await db.all<{ id: string }>(
+                `SELECT id FROM message WHERE channel_id = ?
+                    AND CAST(json_extract(json, '${field}') AS INTEGER) = ?
+                    AND ${rootId ? "thread = 1 AND json_extract(json, '$.threadRootId') = ?" : SHOWN}
+                    ${key === "task_id" ? "AND thread = 0" : ""}
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 ORDER BY ts_sent LIMIT 1`,
+                [channelId, value, ...(rootId ? [rootId] : [])]
+            );
+            return row?.id ?? null;
         },
 
         async unreadAfter(channelId, messageId, userId, latest) {

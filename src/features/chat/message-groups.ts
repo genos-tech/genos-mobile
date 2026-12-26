@@ -25,8 +25,8 @@ export function joins(
     item: Item,
     { me, thread = false, kind }: { me: string; thread?: boolean; kind?: number }
 ): boolean {
-    // What is in the chat of a project are its tasks.
-    if (!before || (!thread && kind === ChatKind.project)) return false;
+    // What is in the chat of a project are its tasks. A chat that is not in the list may be one.
+    if (!before || (!thread && (kind === undefined || kind === ChatKind.project))) return false;
     const sender = senderId(item, me);
     return (
         !!sender &&

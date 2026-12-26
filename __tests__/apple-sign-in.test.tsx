@@ -16,7 +16,7 @@ jest.mock("expo-apple-authentication", () => {
             `${givenName ?? ""} ${familyName ?? ""}`,
         AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
         AppleAuthenticationButtonType: { SIGN_IN: 0 },
-        AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+        AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1 },
         AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) => (
             <Pressable accessibilityRole="button" onPress={onPress}>
                 <Text>Sign in with Apple</Text>

@@ -26,7 +26,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
-import { ChatKind } from "@shared/chats";
+import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { statusName } from "@shared/task-list";
@@ -196,6 +196,8 @@ function Messages({
                             joined={
                                 !startsDay &&
                                 !isNew &&
+                                // Replies may be left out between the first message and these.
+                                !(thread && index === 1) &&
                                 joins(before, message, { me: me.userId, thread, kind })
                             }
                             day={startsDay ? times.day(at, now) : null}
@@ -264,7 +266,9 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
                     detail={
                         chat?.unreadCount
                             ? format(t.chats.row.unread, { count: chat.unreadCount })
-                            : undefined
+                            : chat && isUnread(chat)
+                              ? t.chats.row.marked
+                              : undefined
                     }
                 />
             }

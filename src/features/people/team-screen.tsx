@@ -1,5 +1,5 @@
-/** The team that is open: its picture, its name and its people. It is changed on the web. */
-import { Stack } from "expo-router";
+/** The team that is open: its picture, its name and its people. */
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
@@ -8,17 +8,22 @@ import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
+import { ActionRow, DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
 import { placeOf } from "@/components/rows";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { TeamPerson } from "@shared/profile-pictures";
+import { mayManage, roleIn } from "@shared/team-roles";
+import type { Team } from "@shared/teams";
 
 import { openPerson } from "./open-person";
-import { useTeam, useTeamPeople } from "./use-people";
+import { useMyRole, useTeam, useTeamPeople } from "./use-people";
 
+/** A list that an earlier version kept has only the owner. */
+const roleKnown = (team: Team, person: TeamPerson) =>
+    !!person.memberRole || person.userId === team.ownerId;
 const keyOf = (person: TeamPerson) => person.userId;
 
 export function TeamScreen({ onReady }: { onReady?: () => void }) {
@@ -28,6 +33,8 @@ export function TeamScreen({ onReady }: { onReady?: () => void }) {
     const session = useSessionState();
     const me = session.status === "signed-in" ? session.account.userId : "";
     const { team, state, retry } = useTeam();
+    const router = useRouter();
+    const manages = mayManage(useMyRole(team, me));
     const everyone = useTeamPeople();
     const people = useMemo(
         () =>
@@ -51,6 +58,13 @@ export function TeamScreen({ onReady }: { onReady?: () => void }) {
     return (
         <>
             <Stack.Screen options={{ title: words.title }} />
+            {manages ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button onPress={() => router.push("/edit-team")}>
+                        {words.edit}
+                    </Stack.Toolbar.Button>
+                </Stack.Toolbar>
+            ) : null}
             <FlatList
                 data={team ? people : []}
                 keyExtractor={keyOf}
@@ -77,6 +91,17 @@ export function TeamScreen({ onReady }: { onReady?: () => void }) {
                                 name={team.name}
                                 line={team.guest ? words.guest : null}
                             />
+                            {manages ? (
+                                <View style={{ marginTop: spacing.md }}>
+                                    <ActionRow
+                                        place={placeOf(0, 1)}
+                                        icon="person.badge.plus"
+                                        text={t.invite.open}
+                                        color="accentText"
+                                        onPress={() => router.push("/invite")}
+                                    />
+                                </View>
+                            ) : null}
                             <Heading text={t.project.members} count={people.length} />
                         </>
                     ) : undefined
@@ -122,7 +147,11 @@ export function TeamScreen({ onReady }: { onReady?: () => void }) {
                                 : item.name
                         }
                         detail={item.title}
-                        role={item.userId === team?.ownerId ? t.project.roles.owner : null}
+                        role={
+                            team && roleKnown(team, item)
+                                ? t.project.roles[roleIn(team, item)]
+                                : null
+                        }
                         userId={item.userId}
                         picture={item.picture}
                         onPress={() => openPerson(item.userId, item.name)}
