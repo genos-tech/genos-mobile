@@ -707,6 +707,12 @@ export const ja: Messages = {
             title: "ノートを読み込めませんでした",
             body: "Genosから応答がありません。",
         },
+        copy: {
+            opening: "エディタを開いています",
+            offline: "オフラインです。編集には接続が必要です",
+            failed: "エディタを開けませんでした",
+            edit: "編集する",
+        },
     },
     ask: {
         open: "Genosに質問",

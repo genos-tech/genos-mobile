@@ -1,0 +1,122 @@
+/**
+ * The device's copy of a note, to read while the editor of the web app loads and when it cannot.
+ * It stands where the editor will put the same text, in the editor's sizes, and nothing of it can
+ * be changed.
+ */
+import {
+    ActivityIndicator,
+    ScrollView,
+    type TextStyle,
+    useWindowDimensions,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Button } from "@/components/button";
+import { Pill } from "@/components/pill";
+import { ThemedText } from "@/components/themed-text";
+import { MessageBody, type Reading } from "@/features/chat/message-body";
+import type { CopyCover } from "@/features/web/kept-web-part";
+import { useMessages } from "@/i18n";
+import { colors, spacing } from "@/theme";
+import { readBody } from "@shared/body";
+import type { NoteCopy } from "@shared/kept-notes";
+
+/** As the note editor of the web app draws on a phone: its text, then its six headings. */
+const size = (fontSize: number, more?: TextStyle): TextStyle => ({
+    fontSize,
+    lineHeight: Math.round(fontSize * 1.5),
+    ...more,
+});
+const READING: Reading = {
+    text: size(16),
+    headings: [48, 32, 21, 16, 14, 13].map((each) => size(each, { fontWeight: "700" })),
+};
+/** Where the editor's title and first block stand. */
+const SIDE = 22;
+const TITLE_TOP = 8;
+const TITLE_HEIGHT = 44;
+/** A scroll of this much says that the person reads on, not that a finger rested. */
+const MOVED = 8;
+
+export function NoteCopyView({
+    copy,
+    editor,
+    onMoved,
+    onShow,
+    onRetry,
+}: { copy: NoteCopy } & CopyCover) {
+    const t = useMessages();
+    const { fontScale } = useWindowDimensions();
+    const blocks = readBody(copy.body, t.chats.row.refs);
+    return (
+        <View style={{ flex: 1 }}>
+            <ScrollView
+                contentContainerStyle={{
+                    paddingHorizontal: SIDE,
+                    paddingTop: TITLE_TOP,
+                    // Room for what floats over the end.
+                    paddingBottom: 96,
+                }}
+                scrollEventThrottle={100}
+                onScroll={({ nativeEvent }) => {
+                    if (Math.abs(nativeEvent.contentOffset.y) > MOVED) onMoved();
+                }}
+            >
+                <View
+                    style={{ minHeight: TITLE_HEIGHT, justifyContent: "center", marginBottom: 4 }}
+                >
+                    <ThemedText
+                        variant="title3"
+                        accessibilityRole="header"
+                        numberOfLines={fontScale > 1.3 ? 3 : 1}
+                        style={{ writingDirection: "auto" }}
+                    >
+                        {copy.title || t.notes.untitled}
+                    </ThemedText>
+                </View>
+                <MessageBody blocks={blocks} reading={READING} />
+            </ScrollView>
+            {editor === "opening" ? (
+                <View
+                    // Where the editor puts its own buttons.
+                    style={{ position: "absolute", top: TITLE_TOP + 12, right: spacing.md }}
+                    pointerEvents="none"
+                >
+                    <ActivityIndicator
+                        accessibilityLabel={t.notes.copy.opening}
+                        color={colors.textSecondary}
+                    />
+                </View>
+            ) : (
+                <SafeAreaView
+                    edges={["bottom"]}
+                    pointerEvents="box-none"
+                    style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        alignItems: "center",
+                        gap: spacing.sm,
+                        padding: spacing.md,
+                    }}
+                >
+                    {editor === "drawn" ? (
+                        <Button title={t.notes.copy.edit} variant="primary" onPress={onShow} />
+                    ) : (
+                        <Pill
+                            icon={editor === "offline" ? "wifi.slash" : "exclamationmark.triangle"}
+                            text={
+                                editor === "offline" ? t.notes.copy.offline : t.notes.copy.failed
+                            }
+                        />
+                    )}
+                    {editor === "failed" ? (
+                        <Button title={t.error.retry} onPress={onRetry} />
+                    ) : null}
+                </SafeAreaView>
+            )}
+        </View>
+    );
+}

@@ -3,9 +3,12 @@
  * this screen is the last that was in front (`kept-view.ts`); until its page shows, and whenever
  * the view is elsewhere, the cover is up. With a web app that cannot be sent from page to page it
  * is a view of its own, as before.
+ *
+ * With a copy of what the page is opened for, the copy is the cover, and it stays until the page
+ * has that drawn: the two are never seen together, and nothing blank stands between them.
  */
 import { useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useId, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { PortalHost } from "react-native-teleport";
 
@@ -17,9 +20,23 @@ import type { Bar } from "@shared/web-part";
 import { keptView, useKeptView } from "./kept-view";
 import { useViewOwner } from "./view-owner";
 
+/** A page that never says its content is there is shown all the same after this. */
+export const LONGEST_DRAW_MS = 10_000;
+
+/** What a copy on the cover is told, and can ask. */
+export interface CopyCover {
+    /** `drawn`: the page is ready, and waits for the person, who reads further down. */
+    editor: "opening" | "offline" | "failed" | "drawn";
+    /** The person moved the copy: taking it away by itself would move what they read. */
+    onMoved: () => void;
+    onShow: () => void;
+    onRetry: () => void;
+}
+
 export function KeptWebPart({
     path,
     cover,
+    kept,
     onOpenLink,
     onClose,
     onBar,
@@ -27,6 +44,8 @@ export function KeptWebPart({
 }: {
     path: string;
     cover: ReactNode;
+    /** Takes the place of `cover` when the device has the content. */
+    kept?: { offline: boolean; render: (cover: CopyCover) => ReactNode };
     onOpenLink: (url: string) => void;
     onClose: () => void;
     /** As on `WebPart`. */
@@ -72,11 +91,37 @@ export function KeptWebPart({
         handlers.current.onBar({ title: last.title, buttons: [], menu: [] }, () => {});
     }, [mine, view.visit, view.failed]);
 
+    const arrived = mine && view.ready && view.shown?.path === path;
+    const holds = kept !== undefined;
+    /** The visit whose page was waited for long enough. */
+    const [overdue, setOverdue] = useState(-1);
+    useEffect(() => {
+        if (!holds || !arrived || view.drawn) return;
+        const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
+        return () => clearTimeout(timer);
+    }, [holds, arrived, view.drawn, view.visit]);
+    /** The visit in which the person moved the copy, and the one in which they asked to go on. */
+    const [moved, setMoved] = useState(-1);
+    const [asked, setAsked] = useState(-1);
+    // Without a connection a page that says nothing has nothing to show.
+    const drawn = arrived && (view.drawn || (overdue === view.visit && !kept?.offline));
+    const failed = mine && view.failed;
+    const lifted = kept ? drawn && (moved !== view.visit || asked === view.visit) : arrived;
+
     if (view.unsupported) {
         return (
             <WebPart
                 source={{ kind: "page", path }}
-                cover={cover}
+                cover={
+                    kept
+                        ? kept.render({
+                              editor: kept.offline ? "offline" : "opening",
+                              onMoved: () => {},
+                              onShow: () => {},
+                              onRetry: () => {},
+                          })
+                        : cover
+                }
                 onOpenLink={onOpenLink}
                 onClose={onClose}
                 onBar={onBar}
@@ -84,14 +129,30 @@ export function KeptWebPart({
             />
         );
     }
-    if (mine && view.failed) {
+    // With a copy, a page that did not load takes nothing away: the copy stays where it is.
+    if (failed && !kept) {
         return <ErrorScreen error={new Error("web part did not load")} retry={keptView.retry} />;
     }
     return (
         <View style={styles.fill}>
             <PortalHost name={key} style={StyleSheet.absoluteFill} />
-            {mine && view.ready && view.shown?.path === path ? null : (
-                <View style={styles.cover}>{cover}</View>
+            {lifted ? null : (
+                <View style={styles.cover}>
+                    {kept
+                        ? kept.render({
+                              editor: failed
+                                  ? "failed"
+                                  : drawn
+                                    ? "drawn"
+                                    : kept.offline
+                                      ? "offline"
+                                      : "opening",
+                              onMoved: () => setMoved(view.visit),
+                              onShow: () => setAsked(view.visit),
+                              onRetry: keptView.retry,
+                          })
+                        : cover}
+                </View>
             )}
         </View>
     );

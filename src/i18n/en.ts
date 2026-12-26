@@ -680,6 +680,13 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
         failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
+        /** Over the device's copy of a note, while the editor is not there. */
+        copy: {
+            opening: "Opening the editor",
+            offline: "Offline. Editing needs a connection",
+            failed: "Couldn’t open the editor",
+            edit: "Edit",
+        },
     },
     ask: {
         open: "Ask Genos",
