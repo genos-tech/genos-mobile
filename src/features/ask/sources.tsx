@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { openTarget } from "@/features/links/open-target";
 import { type Messages, useMessages } from "@/i18n";
-import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
+import { colors, icons, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { type AskSource, sourceKey, sourceTarget } from "@shared/ask-sources";
 import { format } from "@shared/format";
 
@@ -16,9 +16,9 @@ const START = 14;
 const BETWEEN = 12;
 
 const ICONS: Record<string, SymbolViewProps["name"]> = {
-    task: "list.bullet.rectangle",
+    task: icons.task,
     milestone: "flag",
-    project: "folder",
+    project: icons.task,
     chat: "bubble.left.and.bubble.right",
     note: "note.text",
     todo: "checklist",
