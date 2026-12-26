@@ -1094,6 +1094,7 @@ export const en = {
         save: "Save",
         saving: "Saving…",
         past: "Choose a time in the future",
+        tooLong: "At most {count} characters, with the emoji",
         offline: "No connection. Try again when you’re online.",
         failed: "Couldn’t save. Please try again.",
         saved: "Status set",
