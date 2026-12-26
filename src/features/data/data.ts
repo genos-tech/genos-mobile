@@ -831,6 +831,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         },
         onError,
     });
+    // A chat that was started, or that someone wrote in again, is in the list a moment later.
+    chats.subscribe(() => sync.listed());
 
     const chatPins = createChatPins({
         store,

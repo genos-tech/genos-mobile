@@ -412,6 +412,15 @@ export function createSync(options: SyncOptions) {
         catchUp,
         flush,
 
+        /** The list of chats changed: what was passed over of a chat that is in it now is fetched. */
+        listed() {
+            for (const channelId of passed) {
+                if (!here(channelId)) continue;
+                passed.delete(channelId);
+                void catchUp(channelId);
+            }
+        },
+
         /** At sign-out: nothing is sent again by itself after this. */
         stop() {
             stopped = true;

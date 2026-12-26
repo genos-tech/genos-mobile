@@ -184,6 +184,8 @@ const WORDS: Record<string, string> = {
 };
 const NAMES: Record<string, string> = { t1: "One", t2: "Two", t3: "Three", t4: "Four" };
 let mine = ["t1", "t2", "t3"];
+/** Chats that were started since: every list of chats has them. */
+let newChats: string[] = [];
 let online = true;
 /** Only the to-dos cannot be reached. */
 let todosDown = false;
@@ -200,7 +202,10 @@ function answer(url: URL): unknown {
     if (path === TEAMS) return mine.map((id) => ({ teamId: id, teamName: NAMES[id] }));
     const team = url.searchParams.get("team_id");
     const word = team ? WORDS[team]! : "";
-    if (path === "/api/v3/channels/") return { channels: [chatOf(word, `c-${team}`)] };
+    if (path === "/api/v3/channels/") {
+        const started = newChats.map((id) => chatOf(WORDS[id.slice(2)]!, id));
+        return { channels: [chatOf(word, `c-${team}`), ...started] };
+    }
     const inside = /^\/api\/v3\/channels\/(c-(t\d))\/(messages|threads)\/$/.exec(path);
     if (inside) {
         const messages = inside[3] === "messages" ? [line(WORDS[inside[2]!]!, inside[1]!)] : [];
@@ -331,6 +336,7 @@ beforeEach(() => {
     posted.length = 0;
     patched.length = 0;
     mine = ["t1", "t2", "t3"];
+    newChats = [];
     online = true;
     mockSends = true;
     mockRefuses = false;
@@ -739,6 +745,18 @@ test("what comes of another team's chat is not kept in the open team", async () 
         expect((await store.messages("c-t1")).map((one) => one.id)).toContain("ours")
     );
     expect(await store.messages("c-t2")).toEqual([]);
+});
+
+test("what arrives for a chat the list gets only afterwards is on the phone too", async () => {
+    await openApp();
+    await chatOn("Crimson");
+    const socket = await connect("t1");
+    const { store } = await openNow();
+    newChats = ["c-t4"];
+    await act(async () => {
+        socket.event("message.created", { ...line("Indigo", "c-t4"), id: "first" });
+    });
+    await until(async () => expect(await store.messages("c-t4")).toHaveLength(1));
 });
 
 test("with one team there is nothing to change, and Account says what it always said", async () => {

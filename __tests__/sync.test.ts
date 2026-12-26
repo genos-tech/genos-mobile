@@ -770,3 +770,17 @@ it("fetches what it passed over once the chat turns out to be this team's", asyn
     await sync.onEvent("message.created", message("m2"));
     expect(await shown()).toEqual(["m1", "m2"]);
 });
+
+it("fetches it as soon as the list has the chat, with no further message", async () => {
+    const { sync, away, answers, shown, log } = await setup();
+    away.add("c1");
+    await sync.onEvent("message.created", message("m1"));
+    sync.listed();
+    await settle();
+    expect(log).toEqual([]);
+    away.delete("c1");
+    answers.main = delta([message("m1")]);
+    sync.listed();
+    await settle();
+    expect(await shown()).toEqual(["m1"]);
+});
