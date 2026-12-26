@@ -43,6 +43,7 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
     const server = {
         sent: [] as { path: string; body?: unknown }[],
         refuses: null as ApiError | null,
+        blockRefuses: null as ApiError | null,
         /** Holds a request back until it is let go. */
         held: Promise.resolve(),
         goesTo: "team",
@@ -75,6 +76,7 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
         async post(path: string, body: unknown) {
             await server.held;
             if (server.refuses) throw server.refuses;
+            if (path === "/api/v3/blocks/" && server.blockRefuses) throw server.blockRefuses;
             server.sent.push({ path, body });
             return { report: { goesTo: server.goesTo } };
         },
@@ -152,6 +154,24 @@ test("someone already blocked is not offered to block again", async () => {
     await reporting();
     expect(screen.queryByRole("switch", { name: /Also block/ })).toBeNull();
     expect(screen.getByText(/Viktor Hale isn't told\./)).toBeOnTheScreen();
+});
+
+test("at the limit of blocks the report is said to be sent, with nothing to try again", async () => {
+    const { server } = await setup();
+    await reporting();
+    await fireEvent.press(radio("Spam or scam"));
+    await fireEvent(
+        screen.getByRole("switch", { name: "Also block Viktor Hale" }),
+        "valueChange",
+        true
+    );
+    server.blockRefuses = new ApiError("rejected", 409, false, false, false, "block_limit");
+    await fireEvent.press(button("Send"));
+    await settle();
+    expect(
+        screen.getByText(/^Report sent to your team's managers\. You have blocked/)
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 test("some reasons go to Genos support, whatever was picked", async () => {

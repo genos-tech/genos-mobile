@@ -4,6 +4,7 @@
  * the server does not offer it, nothing of it shows and no request for it is made.
  */
 import { type Api, ApiError } from "./api";
+import { createReportAnswers } from "./report-answers";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -162,8 +163,9 @@ export function createSafety(options: {
     function keep() {
         if (stopped) return;
         const { on, blocked, supportReasons, list } = state;
+        // `complete` is false for what was blocked here before the list could be read.
         const value = on
-            ? { supportReasons: [...supportReasons], blocked: list === "ready" ? blocked : null }
+            ? { supportReasons: [...supportReasons], blocked, complete: list === "ready" }
             : null;
         void store.setMark(KEY, JSON.stringify(value)).catch(onError);
     }
@@ -177,6 +179,20 @@ export function createSafety(options: {
             round: state.round + (added ? 1 : 0),
         });
         keep();
+    }
+
+    /** After a block or an unblock made here. */
+    function change(blocked: Blocked[]) {
+        changes += 1;
+        if (state.list === "ready") return setList(blocked);
+        // The others are not known: the server's marks still count until the list is read.
+        publish({
+            blocked,
+            ids: new Set(blocked.map(({ id }) => id)),
+            round: state.round + 1,
+        });
+        keep();
+        void refresh();
     }
 
     async function read(from: Api) {
@@ -237,6 +253,8 @@ export function createSafety(options: {
     return {
         userId: me,
         teamId,
+        /** Reading and answering reports, for those who do. */
+        answers: createReportAnswers(api, onError),
         get: () => state,
 
         subscribe(listener: () => void) {
@@ -249,16 +267,17 @@ export function createSafety(options: {
             try {
                 const kept = JSON.parse((await store.mark(KEY)) ?? "null") as {
                     supportReasons?: string[];
-                    blocked?: Blocked[] | null;
+                    blocked?: Blocked[];
+                    complete?: boolean;
                 } | null;
                 if (!kept) return;
-                const blocked = Array.isArray(kept.blocked) ? kept.blocked : null;
+                const blocked = Array.isArray(kept.blocked) ? kept.blocked : [];
                 publish({
                     on: true,
                     supportReasons: new Set(kept.supportReasons),
-                    blocked: blocked ?? [],
-                    ids: new Set(blocked?.map(({ id }) => id)),
-                    list: blocked ? "ready" : "loading",
+                    blocked,
+                    ids: new Set(blocked.map(({ id }) => id)),
+                    list: kept.complete ? "ready" : "loading",
                 });
             } catch (error) {
                 onError(error);
@@ -300,12 +319,8 @@ export function createSafety(options: {
             } catch (error) {
                 return codeOf(error) === "block_limit" ? "limit" : failure(error);
             }
-            changes += 1;
-            const known = state.list === "ready";
             const others = state.blocked.filter(({ id }) => id !== person.id);
-            setList([{ ...person, since: now() }, ...others]);
-            // The list was not known before: the others are read now.
-            if (!known) void refresh();
+            change([{ ...person, since: now() }, ...others]);
             return "done";
         },
 
@@ -316,8 +331,7 @@ export function createSafety(options: {
             } catch (error) {
                 return failure(error);
             }
-            changes += 1;
-            setList(state.blocked.filter(({ id }) => id !== userId));
+            change(state.blocked.filter(({ id }) => id !== userId));
             return "done";
         },
 

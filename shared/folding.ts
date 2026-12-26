@@ -35,6 +35,19 @@ export function foldedSender(
     return card ? null : blockedSender(message, safety);
 }
 
+/**
+ * Who sent the last message of a chat, when the list names them instead of showing its words. Not
+ * in a direct chat, and not for a task's card.
+ */
+export function blockedPreview(
+    latest: Message | null,
+    safety: Pick<SafetyState, "on" | "ids" | "list">,
+    chatKind: number
+): { id: string; name: string } | null {
+    if (!latest || latest.taskId != null || chatKind === ChatKind.direct) return null;
+    return blockedSender(latest, safety);
+}
+
 /** The folded messages of one person that follow each other, as one line stands for them. */
 export interface Run {
     /** The line is drawn above this message, the oldest of the run. */

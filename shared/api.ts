@@ -1,4 +1,6 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
+import { withRefusal } from "./refusal";
+
 export type ApiErrorKind =
     | "signed-out"
     | "offline"
@@ -176,7 +178,7 @@ const CODED = new Set([409, 410, 429]);
 
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
-    return new ApiError(
+    const error = new ApiError(
         kindOf(status),
         status,
         (status === 403 || status === 404) && (await isApiRefusal(reply)),
@@ -184,6 +186,8 @@ async function refusal(reply: Reply): Promise<ApiError> {
         (status === 413 || status === 429) && (await isPlanLimit(reply)),
         CODED.has(status) ? await codeOf(reply) : undefined
     );
+    // What the content filter found, for the line under what was written.
+    return status === 422 ? withRefusal(error, await reply.json().catch(() => null)) : error;
 }
 
 /**

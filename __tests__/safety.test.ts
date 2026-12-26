@@ -170,6 +170,24 @@ it("blocks and unblocks at once, and keeps both", async () => {
     expect(ids(await start())).toEqual(["ana"]);
 });
 
+it("keeps the server's marks counting after a block made before the list was read", async () => {
+    const { server, start } = await setup();
+    server.listDown = true;
+    const safety = await start();
+    await safety.refresh();
+    expect(await safety.block(person("ana"))).toBe("done");
+    await settle();
+    expect(ids(safety)).toEqual(["ana"]);
+    expect(safety.get().list).not.toBe("ready");
+    expect(await safety.unblock("otto")).toBe("done");
+    expect(safety.get().list).not.toBe("ready");
+    // The block is on the device, still as part of a list that is not complete.
+    server.down = true;
+    const later = await start();
+    expect(ids(later)).toEqual(["ana"]);
+    expect(later.get().list).toBe("loading");
+});
+
 it("keeps a block made while the list was on its way", async () => {
     const { server, start } = await setup();
     const safety = await start();
