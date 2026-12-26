@@ -65,13 +65,18 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const retryPlan = useRetry(planKey);
     const today = useToday();
     const sprint = currentSprint(plan.value?.sprints ?? [], today);
-    /** A part asked for in this visit is shown, whatever it holds. */
-    const [asked, setAsked] = useState(false);
-    // A kept sprint that is over gives the tasks.
-    const over = view.part === "sprint" && !asked && plan.status === "ready" && !sprint;
-    const chosen = over ? "tasks" : view.part;
+    /**
+     * Whether a kept sprint was over when the plan was first there: then the tasks are shown.
+     * Decided once a visit, so that a newer plan does not move the page under a finger.
+     */
+    const [over, setOver] = useState<boolean>();
+    if (over === undefined && plan.status === "ready") {
+        setOver(view.part === "sprint" && !sprint);
+    }
+    const chosen = over && view.part === "sprint" ? "tasks" : view.part;
     const setChosen = (next: ProjectPart) => {
-        setAsked(true);
+        // A part asked for is shown, whatever it holds.
+        setOver(false);
         setView({ part: next });
     };
     // A search is for tasks, wherever it is started.

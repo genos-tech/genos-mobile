@@ -190,6 +190,31 @@ test("a kept sprint that is over gives the tasks, until the sprint is asked for"
     expect(await screen.findByText("No sprint is running", hidden)).toBeOnTheScreen();
 });
 
+test("a sprint the phone has not heard of yet does not move the page under a finger", async () => {
+    const db = nodeDatabase();
+    await start(db);
+    const server = planned();
+    server.sprints = [];
+    const first = await show(<ProjectScreen id={1} />, server, db);
+    await screen.findByText("Some other time", hidden);
+    await part("Sprint");
+    await screen.findByText("No sprint is running", hidden);
+    await screen.unmount();
+    first.tasks.stop();
+
+    // The device's copy has no sprint; what arrives later does.
+    await start(db);
+    server.sprints = planned().sprints;
+    server.up = false;
+    const again = await show(<ProjectScreen id={1} />, server, db);
+    expect(await screen.findByText("Some other time", hidden)).toBeOnTheScreen();
+    server.up = true;
+    await act(async () => void (await again.tasks.refresh("plan:1")));
+    await waitFor(() => expect(again.tasks.get("plan:1").value!.sprints).toHaveLength(2));
+    expect(screen.getByText("Some other time", hidden)).toBeOnTheScreen();
+    expect(screen.queryByText("Sprint 7", hidden)).toBeNull();
+});
+
 test("a new milestone is sent, is on the plan, and is opened", async () => {
     const { server, tasks } = await show(<NewMilestoneScreen projectId={1} sprintId={7} />);
     await waitFor(() => expect(tasks.get("plan:1").status).toBe("ready"));
