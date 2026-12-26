@@ -127,8 +127,8 @@ export function createNoteFolders({
     teamId,
     userId,
     changed,
-    shown,
     anew,
+    newId,
 }: {
     /** Null in a build with no servers. */
     api: Api | null;
@@ -136,9 +136,10 @@ export function createNoteFolders({
     userId: string;
     /** The lists are not what they were: they are asked for again. */
     changed: () => Promise<unknown>;
-    /** The lists as the device has them, and as the server has them now. */
-    shown: () => NoteLists | null;
+    /** The lists as the server has them now. */
     anew: () => Promise<NoteLists | null>;
+    /** A new UUID. */
+    newId: () => string;
 }) {
     const who = { team_id: teamId, user_id: userId };
     const at = (section: FolderSection) =>
@@ -155,8 +156,10 @@ export function createNoteFolders({
     }
 
     const stars = createTurns();
-    /** What was being made when the answer was lost, with what was there before. */
+    /** The folders that were being made when the answer was lost, with what was there before. */
     const lost = new Map<string, Set<string>>();
+    /** The id each note was sent with, until the server has answered for it. */
+    const sent = new Map<string, string>();
 
     async function server(): Promise<NoteLists> {
         const lists = await anew();
@@ -165,31 +168,30 @@ export function createNoteFolders({
     }
 
     /**
-     * The server makes one for every request. Where an answer was lost, the lists say whether it
-     * was made, also at the next try.
+     * The server takes no client id for a folder: it makes one for every request. Where an answer
+     * was lost, the lists say whether it was made, also at the next try. What was there before is
+     * read from the server: the device's copy can be old, and an older folder of the same name
+     * would pass for the new one.
      */
-    async function make(
+    async function makeFolder(
         about: string,
         matching: (lists: NoteLists) => string[],
-        send: () => Promise<string>
-    ): Promise<string> {
+        send: () => Promise<unknown>
+    ): Promise<void> {
         const before = lost.get(about);
-        const known = before ?? new Set(matching(shown() ?? (await server())));
-        const arrived = (lists: NoteLists) => matching(lists).find((id) => !known.has(id));
-        let id = before && arrived(await server());
-        if (!id) {
+        const known = before ?? new Set(matching(await server()));
+        const arrived = (lists: NoteLists) => matching(lists).some((id) => !known.has(id));
+        if (!before || !arrived(await server())) {
             try {
-                id = await send();
+                await send();
             } catch (error) {
                 if (!isUnclear(error)) throw error;
                 lost.set(about, known);
                 const lists = await anew().catch(() => null);
-                id = lists ? arrived(lists) : undefined;
-                if (!id) throw error;
+                if (!lists || !arrived(lists)) throw error;
             }
         }
         lost.delete(about);
-        return id;
     }
 
     return {
@@ -201,8 +203,8 @@ export function createNoteFolders({
             visibility: Visibility | null = null
         ) {
             return change((api) =>
-                make(
-                    JSON.stringify(["folder", section, name, parent]),
+                makeFolder(
+                    JSON.stringify([section, name, parent]),
                     (lists) =>
                         lists.folders
                             .filter(
@@ -212,15 +214,13 @@ export function createNoteFolders({
                                     one.name === name.trim()
                             )
                             .map((one) => String(one.id)),
-                    async () => {
-                        await api.post(at(section), {
+                    () =>
+                        api.post(at(section), {
                             ...who,
                             name,
                             parent_folder_id: parent,
                             ...(section === "team" && { visibility }),
-                        });
-                        return "made";
-                    }
+                        })
                 )
             );
         },
@@ -274,37 +274,33 @@ export function createNoteFolders({
             });
         },
 
-        /** An empty note, in a folder or at the top of My Notes. Its id. */
+        /**
+         * An empty note, in a folder or at the top of My Notes. Its id. Sent again after a lost
+         * answer it goes with the same client id, so the server makes it once.
+         */
         newNote(title: string, folder: number | null): Promise<string> {
-            return change((api) =>
-                make(
-                    JSON.stringify(["note", title, folder]),
-                    (lists) =>
-                        lists.notes
-                            .filter(
-                                (one) =>
-                                    one.kind === "personal" &&
-                                    one.folder === folder &&
-                                    one.parent === null &&
-                                    one.title === title.trim()
-                            )
-                            .map((one) => one.id),
-                    async () => {
-                        const made = await api.post<{ noteId?: unknown }>(
-                            "/api/v2/note/personal/",
-                            {
-                                ...who,
-                                title,
-                                folder_id: folder,
-                                // What the web app begins a note with.
-                                body: [{ type: "paragraph", content: [], children: [] }],
-                            }
-                        );
-                        if (typeof made?.noteId !== "number") throw new ApiError("rejected");
-                        return String(made.noteId);
-                    }
-                )
-            );
+            return change(async (api) => {
+                const about = JSON.stringify([title, folder]);
+                const key = sent.get(about) ?? newId();
+                sent.set(about, key);
+                try {
+                    const made = await api.post<{ noteId?: unknown }>("/api/v2/note/personal/", {
+                        ...who,
+                        correlation_id: key,
+                        title,
+                        folder_id: folder,
+                        // What the web app begins a note with.
+                        body: [{ type: "paragraph", content: [], children: [] }],
+                    });
+                    if (typeof made?.noteId !== "number") throw new ApiError("rejected");
+                    sent.delete(about);
+                    return String(made.noteId);
+                } catch (error) {
+                    // A clear no: the next one is a new note.
+                    if (!isUnclear(error)) sent.delete(about);
+                    throw error;
+                }
+            });
         },
     };
 }

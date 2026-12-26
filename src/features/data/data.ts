@@ -533,8 +533,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         userId,
         changed: () => notes.changed(),
-        shown: () => notes.get().value,
         anew: () => notes.anew(),
+        newId: () => Crypto.randomUUID(),
     });
     // Kept out of a release: `app.config.ts` refuses the switch there.
     const testCalendar =
