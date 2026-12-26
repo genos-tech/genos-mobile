@@ -17,6 +17,7 @@ type Props = {
     defaultValue?: string;
     placeholder?: string;
     accessibilityLabel?: string;
+    accessibilityValue?: { text: string };
     autoFocus?: boolean;
     style?: ViewStyle;
     onChangeText?: (e: { nativeEvent: { value: string } }) => void;
@@ -121,6 +122,7 @@ export function EnrichedTextInput(props: Props) {
             onChangeText={(next) => set(fromText(next))}
             placeholder={props.placeholder}
             accessibilityLabel={props.accessibilityLabel}
+            accessibilityValue={props.accessibilityValue}
             autoFocus={props.autoFocus}
             style={props.style}
             onFocus={props.onFocus}
