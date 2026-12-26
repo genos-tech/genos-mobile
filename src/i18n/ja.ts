@@ -717,6 +717,8 @@ export const ja: Messages = {
         addPart: "サブ項目を追加",
         day: "日付",
         tomorrow: "明日",
+        openMessage: "メッセージを開く",
+        openTask: "タスクを開く",
         anotherDay: "別の日",
         toToday: "今日に移動",
         toTomorrow: "明日に移動",
@@ -730,6 +732,10 @@ export const ja: Messages = {
         deleted: "To-Do を削除しました",
         repeats: "繰り返し。次回: {day}",
         gone: { title: "この To-Do はありません", body: "別の場所で削除されました。" },
+        notHere: {
+            title: "この To-Do は表示できません",
+            body: "削除されたか、このチームのあなたのリストにありません。",
+        },
         notChanged: {
             title: "変更できませんでした",
             body: "「{title}」の変更をGenosが受け付けませんでした。元のままです。",

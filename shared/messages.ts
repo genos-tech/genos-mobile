@@ -163,6 +163,8 @@ export interface RoomStore {
      * not there.
      */
     around(channelId: string, id: string, newer: number, older: number): Promise<Message[] | null>;
+    /** The messages that have this number in the chat, or that are the card of this task. */
+    numbered(channelId: string, number: string): Promise<Message[]>;
     /** The ones that come right after a place in that part, newest first. */
     newer(channelId: string, after: Place, limit: number): Promise<Message[]>;
     byIds(ids: string[]): Promise<Message[]>;

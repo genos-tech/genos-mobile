@@ -6,11 +6,13 @@ import { type DataState, useDataState } from "@/features/data/data";
 import { TodoRemindScreen } from "@/features/todos/todo-remind-screen";
 import { TodoScreen } from "@/features/todos/todo-screen";
 import { ApiError } from "@shared/api";
+import { bodyOf } from "@shared/capture-server";
 
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockDismiss = jest.fn();
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@react-native-community/datetimepicker", () => ({
     __esModule: true,
@@ -20,8 +22,8 @@ jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     return {
         Stack: jest.requireActual("./helpers/task-bars").bars(),
-        router: { push: jest.fn(), navigate: jest.fn() },
-        useRouter: () => ({ push: mockPush, back: mockBack }),
+        router: { push: (path: string) => mockPush(path), navigate: jest.fn() },
+        useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss }),
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Color: {},
     };
@@ -221,10 +223,26 @@ describe("opened by a link", () => {
     test("one that is gone says so, and not before that was asked", async () => {
         const server = new FakeTodoServer();
         await show(server, 999);
-        expect(await screen.findByText("This to-do is gone")).toBeOnTheScreen();
+        expect(await screen.findByText("This to-do isn’t available")).toBeOnTheScreen();
         expect(server.calls).toContainEqual(
             expect.objectContaining({ method: "GET", path: "/api/v2/todo/items/999/" })
         );
+    });
+
+    test("a failure after it was found is not taken for a deleted one", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Book the hall", old);
+        const { get } = server.api;
+        server.api.get = (path, query) => {
+            if ((query as { whole_days?: string } | undefined)?.whole_days)
+                return Promise.reject(new ApiError("server", 502));
+            return get(path, query);
+        };
+        await show(server, row.itemId);
+        const again = await screen.findByRole("button", { name: "Try again" });
+        server.api.get = get;
+        await fireEvent.press(again);
+        expect(await screen.findByDisplayValue("Book the hall")).toBeOnTheScreen();
     });
 
     test("without a connection it cannot be known, and another try finds it", async () => {
@@ -233,9 +251,72 @@ describe("opened by a link", () => {
         server.up = false;
         await show(server, row.itemId);
         const again = await screen.findByRole("button", { name: "Try again" });
-        expect(screen.queryByText("This to-do is gone")).toBeNull();
+        expect(screen.queryByText("This to-do isn’t available")).toBeNull();
         server.up = true;
         await fireEvent.press(again);
         expect(await screen.findByDisplayValue("Book the hall")).toBeOnTheScreen();
     });
+});
+
+test("a tick by mistake is taken back whole: parts and reminder too", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Plan the visit");
+    const [open, done] = [
+        server.add("Book a room", { parentItemId: row.itemId }),
+        server.add("Ask Priya", { parentItemId: row.itemId, isCompleted: true }),
+    ];
+    server.reminders.set(row.itemId, Date.UTC(2027, 0, 5));
+    const { todos } = await show(server, row.itemId);
+    const circle = () => screen.getByRole("checkbox", { name: "Plan the visit" });
+    // A sub-item that is typed and not added yet belongs to it as well.
+    await type(adding(), "Call Clara");
+    await fireEvent.press(circle());
+    await act(() => todos.flush());
+    expect(server.rows.map((one) => one.isCompleted)).toEqual([true, true, true, true]);
+    expect(server.reminders.size).toBe(0);
+    await fireEvent.press(circle());
+    await act(() => todos.flush());
+    expect([row, open, done].map((one) => one.isCompleted)).toEqual([false, false, true]);
+    expect(server.rows[3]).toMatchObject({ title: "Call Clara", isCompleted: false });
+    expect(server.reminders.size).toBe(1);
+});
+
+test("notes with a format that come while someone types are not written over", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos } = await show(server, row.itemId);
+    await type(notes(), "From the phone");
+    const bold = { type: "text", text: "From the web", styles: { bold: true } };
+    row.notes = [{ type: "paragraph", content: [bold] }];
+    await act(() => todos.refresh());
+    await waitFor(() => expect(row.notes).toHaveLength(2));
+    expect(JSON.stringify(row.notes)).toMatch(/From the web.*From the phone/);
+});
+
+test("a typed sub-item is kept when the app is left", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    const server = new FakeTodoServer();
+    const { todos } = await show(server, server.add("One").itemId);
+    await type(adding(), "Buy tape");
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
+    expect(todos.get().todos.map(({ title: words }) => words)).toContain("Buy tape");
+    expect(adding().props.value).toBe("");
+});
+
+test("one that was made from a message opens it, and its notes can be changed", async () => {
+    const server = new FakeTodoServer();
+    const href = "https://genosai.dev/workspace/chat/dm/c1/message/9";
+    const made = bodyOf({ text: "Send the plan\nBefore noon", source: { href, from: "From DM" } });
+    const row = server.add("Send the plan", { notes: made });
+    await show(server, row.itemId);
+    expect(notes().props.value).toBe("Before noon");
+    expect(screen.queryByText(/genosai\.dev/)).toBeNull();
+    await type(notes(), "Before one");
+    await fireEvent(notes(), "blur");
+    await waitFor(() => expect(JSON.stringify(row.notes)).toContain("Before one"));
+    // The way back is still there.
+    expect((row.notes as unknown[]).at(-1)).toEqual(made!.at(-1));
+    await fireEvent.press(screen.getByRole("button", { name: "From DM, Open message" }));
+    expect(mockDismiss).toHaveBeenCalled();
+    expect(mockPush).toHaveBeenLastCalledWith("/chat/c1?messageId=9");
 });

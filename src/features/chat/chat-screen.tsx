@@ -59,7 +59,7 @@ export function ChatScreen({
     onReady,
 }: {
     id: string;
-    /** Opens the chat at this message, and marks it. */
+    /** Opens the chat at this message, and marks it: its id, or its number in the chat. */
     messageId?: string;
     onReady?: () => void;
 }) {
@@ -93,8 +93,10 @@ export function ChatScreen({
     );
     const found = useMemo(
         () =>
-            target === "here" ? items.findIndex((item) => !isUnsent(item) && item.id === at) : -1,
-        [target, items, at]
+            target === "here"
+                ? items.findIndex((item) => !isUnsent(item) && item.id === state.at)
+                : -1,
+        [target, items, state.at]
     );
     const place = usePlace(list, found < 0 ? null : found, true, target !== "here");
     const { placed, scrolled, drawn } = place;

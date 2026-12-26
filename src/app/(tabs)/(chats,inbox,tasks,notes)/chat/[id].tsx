@@ -11,7 +11,7 @@ export default function Chat() {
         messageId?: string;
         threadId?: string;
     }>();
-    // A link of the website counts its messages in another way, and one in a thread is not here.
-    const at = messageId && !threadId && !/^\d+$/.test(messageId) ? messageId : undefined;
+    // One in a thread is not here.
+    const at = messageId && !threadId ? messageId : undefined;
     return <ChatScreen key={`${id}/${at ?? ""}`} id={id} messageId={at} onReady={onReady} />;
 }

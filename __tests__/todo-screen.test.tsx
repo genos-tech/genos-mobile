@@ -8,6 +8,7 @@ import { useUndo } from "@/components/undo";
 import { type DataState, useDataState } from "@/features/data/data";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { STAYS_MS } from "@/features/todos/use-todos";
+import { bodyOf } from "@shared/capture-server";
 import { currentDay } from "@/features/pick/day";
 import { currentPick } from "@/features/pick/pick";
 import { dateOf } from "@/i18n/time";
@@ -350,6 +351,28 @@ describe("what a row offers", () => {
         expect(mockPush).toHaveBeenLastCalledWith(`/remind?todoId=${id}`);
         await fireEvent.press(screen.getByRole("button", { name: "Print tickets" }));
         expect(mockPush).toHaveBeenLastCalledWith(`/todo?id=${id}`);
+    });
+
+    test("one that was made from a message says so, and opens the message", async () => {
+        const server = full();
+        const href = "https://genosai.dev/workspace/chat/gm/c1/message/9";
+        server.rows[0]!.notes = bodyOf({ text: "Print", source: { href, from: "From GM" } });
+        await show(server);
+        const name = "Print tickets. From GM";
+        expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
+        await fireEvent.press(screen.getByText("From GM"));
+        expect(mockPush).toHaveBeenLastCalledWith("/chat/c1?messageId=9");
+        expect(offered(name)).toContain("Open message");
+        await choose(name, "source");
+        expect(mockPush).toHaveBeenCalledTimes(2);
+        // A task that is made from it leads back to the message too.
+        await choose(name, "task");
+        expect(mockTake).toHaveBeenLastCalledWith({
+            kind: "task",
+            text: "Print tickets",
+            project: null,
+            source: { href, from: "From GM" },
+        });
     });
 
     test("a deleted one leaves at once and comes back with Undo", async () => {

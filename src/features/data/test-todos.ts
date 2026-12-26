@@ -4,6 +4,7 @@ import { Settings } from "react-native";
 
 import { dateOf } from "@/i18n/time";
 import { TEST_TAGS } from "@/theme";
+import { GENOS_WEB_HOST } from "@shared/links";
 import type { Todo, TodoList } from "@shared/todo-server";
 import type { TodoStore } from "@shared/todos";
 
@@ -23,6 +24,7 @@ const TEXTS = {
         coming: ["Pack the small kiosk", "Book the train to Lindholm", "Renew the parking permit"],
         done: ["Answer Clara about the keys", "Water the plants"],
         repeat: "Count the cash box",
+        from: "From DM",
         tags: ["Sales", "Office", "Home"],
     },
     ja: {
@@ -41,6 +43,7 @@ const TEXTS = {
         ],
         done: ["鍵の件でClaraさんに返事をする", "植物に水をやる"],
         repeat: "金庫の現金を数える",
+        from: "DMから",
         tags: ["営業", "オフィス", "家"],
     },
 };
@@ -63,9 +66,20 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
         ...over,
     });
     const notes = [{ type: "paragraph", content: [{ type: "text", text: "A4, 120 g" }] }];
+    // As one that was made from a message.
+    const href = `https://${GENOS_WEB_HOST}/workspace/chat/dm/test-chat-2/message/2`;
+    const source = [
+        {
+            type: "paragraph",
+            content: [
+                { type: "text", text: `${t.from}: `, styles: { italic: true } },
+                { type: "link", href, content: [{ type: "text", text: href }] },
+            ],
+        },
+    ];
     const items = [
         todo(t.today[0]!, 0, { tagId: 1 }),
-        todo(t.today[1]!, 0),
+        todo(t.today[1]!, 0, { notes: source }),
         todo(t.today[2]!, 0, { parentId: "2" }),
         todo(t.today[3]!, 0, { parentId: "2", done: true, doneAt: now - HOUR }),
         todo(t.today[4]!, 0, { app: "Claude" }),

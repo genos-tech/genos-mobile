@@ -1,24 +1,25 @@
 import { type Href, router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
 import { Peekable } from "@/features/peek/peekable";
-import { openAddress } from "@/features/links/open-address";
+import { openAddress, openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, useIconScale } from "@/theme";
 import { format } from "@shared/format";
 import type { TodoRepeat, TodoTag } from "@shared/todo-server";
 import { titleParts, titleText } from "@shared/todo-list";
+import { plainNotes, sourceOf } from "@shared/todo-notes";
 import type { ShownTodo } from "@shared/todos";
 
 import { Check } from "./check";
-import { TagDot, todoActions, type TodoActs } from "./use-todo-acts";
+import { sourceKind, TagDot, todoActions, type TodoActs } from "./use-todo-acts";
 import type { Tick } from "./use-todos";
 
 const ICON = 24;
@@ -66,6 +67,8 @@ export const TodoLine = memo(function TodoLine({
         showDay && noonOf(todo.day) > today ? times.coming(noonOf(todo.day), today) : "";
     const reminder = todo.remindAt === null ? "" : times.ahead(todo.remindAt, today);
     const via = todo.app && !done ? format(t.inbox.words.said.via, { app: todo.app }) : "";
+    const source = sourceOf(todo.notes);
+    const hasNotes = source ? plainNotes(source.rest) !== "" : !!todo.notes;
     const label = [
         title,
         done ? said.done : "",
@@ -73,7 +76,8 @@ export const TodoLine = memo(function TodoLine({
         coming || day,
         reminder && format(said.reminder, { time: reminder }),
         tag ? format(said.tag, { name: tag.name }) : "",
-        todo.notes ? said.notes : "",
+        source?.from ?? "",
+        hasNotes ? said.notes : "",
         via,
         todo.refused ? t.todos.notSaved : todo.waits ? said.waits : "",
     ];
@@ -98,7 +102,21 @@ export const TodoLine = memo(function TodoLine({
                 before={<TagDot color={tag.color} size={9 * scale} />}
             />
         ) : null,
-        todo.notes ? <Meta key="notes" icon="text.alignleft" /> : null,
+        source ? (
+            <Pressable
+                key="source"
+                hitSlop={10}
+                onPress={() => openScreen(source.link)}
+                style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.5 : 1 })}
+            >
+                <Meta
+                    icon={sourceKind(t, source).icon}
+                    text={source.from}
+                    color={done ? quiet : colors.accentText}
+                />
+            </Pressable>
+        ) : null,
+        hasNotes ? <Meta key="notes" icon="text.alignleft" /> : null,
         via ? <Meta key="via" text={via} /> : null,
         todo.waits && !todo.refused ? <Meta key="waits" icon="clock" /> : null,
     ].filter((one) => one !== null);

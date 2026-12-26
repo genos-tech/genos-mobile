@@ -8,6 +8,7 @@ import { rowLeaves } from "@/components/moving-list";
 import type { RowAction } from "@/components/swipe";
 import { offerUndo, tellDone } from "@/components/undo";
 import { noonOf, useCaptureActions } from "@/features/capture/use-capture";
+import { openScreen } from "@/features/links/open-address";
 import { openDay } from "@/features/pick/day";
 import { Named } from "@/features/pick/option";
 import { openPick } from "@/features/pick/pick";
@@ -19,7 +20,7 @@ import { plainText, readBody } from "@shared/body";
 import { format } from "@shared/format";
 import { todoAddress } from "@shared/links";
 import { titleParts, titleText } from "@shared/todo-list";
-import { plainNotes } from "@shared/todo-notes";
+import { plainNotes, sourceOf, type TodoSource } from "@shared/todo-notes";
 import type { ShownTodo } from "@shared/todos";
 
 import { type Tick, useTodoActions } from "./use-todos";
@@ -28,6 +29,12 @@ const NO_TAG = "none";
 
 /** On the server. Before that there is nothing that a link could lead to. */
 const hasAddress = ({ id }: ShownTodo) => /^\d+$/.test(id);
+
+/** Its symbol, and what a tap on it does. */
+export const sourceKind = (t: Messages, { link }: TodoSource) =>
+    link.screen === "task" && !link.commentId
+        ? { icon: icons.task, action: t.todos.openTask }
+        : { icon: "bubble.left" as const, action: t.todos.openMessage };
 
 const inDays = (now: number, days: number) => {
     const day = new Date(now);
@@ -109,14 +116,17 @@ export function useTodoActs() {
             /** Its words go into quick capture, where the project is chosen. It stays as it is. */
             task(todo: ShownTodo) {
                 if (!capture) return;
+                const source = sourceOf(todo.notes);
+                const own = source ? source.rest : todo.notes;
                 const notes =
-                    plainNotes(todo.notes) ??
-                    plainText(readBody(todo.notes, t.chats.row.refs), t.chats.row.media);
+                    plainNotes(own) ??
+                    plainText(readBody(own, t.chats.row.refs), t.chats.row.media);
                 const links = titleParts(todo.title).flatMap(({ text, href }) =>
                     href && href !== text ? href : []
                 );
                 const text = [titleText(todo.title), notes, ...links].filter(Boolean).join("\n");
-                capture.take({ kind: "task", text, project: null, source: null }).then(
+                const back = source && { href: source.href, from: source.from };
+                capture.take({ kind: "task", text, project: null, source: back }).then(
                     () => router.push("/capture"),
                     () => Alert.alert(t.capture.title, t.capture.notKept)
                 );
@@ -194,11 +204,23 @@ export function todoActions(
         run: () => acts.another(todo),
     };
     const plain = { color: "textSecondary" } as const;
+    const source = sourceOf(todo.notes);
     return {
         leading: [tick],
         trailing: moves.length ? [quick, another] : [],
         menu: [
             tick,
+            ...(source
+                ? [
+                      {
+                          ...plain,
+                          key: "source",
+                          title: sourceKind(t, source).action,
+                          icon: sourceKind(t, source).icon,
+                          run: () => openScreen(source.link),
+                      },
+                  ]
+                : []),
             ...(moves.length
                 ? [
                       { ...quick, title: isToday ? t.todos.toTomorrow : t.todos.toToday },

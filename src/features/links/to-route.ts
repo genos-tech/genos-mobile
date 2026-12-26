@@ -23,6 +23,15 @@ export function toRoute(link: AppLink): string {
             return withQuery("/settings", { tab: link.tab });
         case "chat": {
             const { threadId, messageId, commentId } = link;
+            const isNumber = /^\d+$/.test(threadId ?? "");
+            // In the thread of a task the website names the task, and in every other one the message.
+            if (threadId && isNumber && commentId)
+                return withQuery(`/task/${threadId}`, { commentId });
+            if (threadId && !isNumber) {
+                return withQuery(`/chat/${link.id}/thread/${threadId}`, {
+                    messageId: messageId ?? commentId,
+                });
+            }
             return withQuery(`/chat/${link.id}`, { threadId, messageId, commentId });
         }
         case "task":
