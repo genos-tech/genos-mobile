@@ -100,6 +100,15 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                         : part === "mine"
                           ? filterMenu(MY_FILTERS, filter, setFilter, t)
                           : null,
+                    // A to-do at once, beside the search as the "+" of the notes is.
+                    isTodo ? (
+                        <Stack.Toolbar.Button
+                            key="add"
+                            icon="plus"
+                            accessibilityLabel={t.todos.add}
+                            onPress={() => router.push("/new-todo")}
+                        />
+                    ) : null,
                 ]}
             />
             <TaskList
