@@ -27,6 +27,7 @@ const SCREENS = [
     "/chat/test-chat-old",
     "/flagged",
     "/inbox",
+    "/join-team",
     "/new-chat",
     // As the device has them: a note and a page note.
     "/note/test-note-1?kind=personal",

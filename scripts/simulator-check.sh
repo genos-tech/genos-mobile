@@ -320,6 +320,14 @@ team=(-genosTestSession 1 -genosTestPath /choose-team)
 check choose-team-light light welcome "${team[@]}"
 check choose-team-dark dark welcome "${team[@]}"
 check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
+# A person in no team: their workspace is being made, or they join a team or create one here.
+none=(-genosTestSession 1)
+check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
+more check no-team-invited-japanese light welcome "${none[@]}" -genosTestPath /no-team-invited "${japanese[@]}"
+check no-team-waiting-dark dark welcome "${none[@]}" -genosTestPath /no-team-waiting
+more check no-team-waiting-japanese light welcome "${none[@]}" -genosTestPath /no-team-waiting "${japanese[@]}"
+largest no-team-waiting-large-text light welcome "${none[@]}" -genosTestPath /no-team-waiting
 # A version the server does not take any more.
 old=(-genosTestPath /update)
 check update-light light update "${old[@]}"
@@ -780,6 +788,15 @@ check teams-list-dark dark teams "${teams[@]}" -genosTestPress teams
 more check teams-list-japanese light teams "${teams[@]}" -genosTestPress teams "${japanese[@]}"
 largest teams-list-large-text light teams "${teams[@]}" -genosTestPress teams
 check teams-changed-light light change-team "${teams[@]}" -genosTestPress change-team
+# Join a team or create one, for a person who is in one.
+join=(-genosTestSession 1 -genosTestPath /join-team)
+check join-team-found-light light team-find "${join[@]}" -genosTestPress team-find
+more check join-team-found-dark dark team-find "${join[@]}" -genosTestPress team-find
+more largest join-team-found-large-text light team-find "${join[@]}" -genosTestPress team-find
+more check join-team-invited-japanese light team-invited "${join[@]}" -genosTestPress team-invited "${japanese[@]}"
+check join-team-create-light light team-create "${join[@]}" -genosTestPress team-create
+more check join-team-create-japanese dark team-create "${join[@]}" -genosTestPress team-create "${japanese[@]}"
+more largest join-team-create-large-text light team-create "${join[@]}" -genosTestPress team-create
 
 # Report and block, which the server has switched off: the test build switches it on. The value
 # names who is blocked.

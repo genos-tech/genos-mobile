@@ -168,8 +168,13 @@ const chatOf = (team: string, id: string, kind = 2) => ({
     tsCreated: TIME,
 });
 /** What each team is called in everything it has, so that one word finds all of it. */
-const WORDS: Record<string, string> = { t1: "Crimson", t2: "Turquoise", t3: "Ochre" };
-const NAMES: Record<string, string> = { t1: "One", t2: "Two", t3: "Three" };
+const WORDS: Record<string, string> = {
+    t1: "Crimson",
+    t2: "Turquoise",
+    t3: "Ochre",
+    t4: "Indigo",
+};
+const NAMES: Record<string, string> = { t1: "One", t2: "Two", t3: "Three", t4: "Four" };
 let mine = ["t1", "t2", "t3"];
 let online = true;
 /** Only the to-dos cannot be reached. */
@@ -203,6 +208,10 @@ function answer(url: URL): unknown {
         return { data: { members: [one] }, has_more: false };
     }
     if (path === TODOS) return { itemId: 7 };
+    if (path === "/api/v2/team/create/") {
+        mine.push("t4");
+        return { teamDetails: { teamId: "t4", teamName: NAMES.t4 } };
+    }
     if (path === "/api/v2/runtime-config/") return { report_and_block: true };
     if (path === "/api/v3/blocks/") {
         return { blocks: blocks.map((id) => ({ person: { id, name: id }, blockedAt: TIME })) };
@@ -854,4 +863,17 @@ describe("a tapped notification", () => {
         expect(screen).toHavePathname("/");
         expect(kept().teamId).toBe("t1");
     });
+});
+
+test("a team that was just created opens in the place of the one before", async () => {
+    await openApp();
+    await act(async () => router.push("/join-team"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Create" }));
+    await fireEvent.changeText(screen.getByLabelText("Team name"), "Four");
+    await fireEvent.press(screen.getByRole("button", { name: "Create team" }));
+    await connect("t4");
+    await chatOn("Indigo");
+    expect(kept().teamId).toBe("t4");
+    expect(seen(/Crimson/)).toHaveLength(0);
+    expect(alert).not.toHaveBeenCalled();
 });

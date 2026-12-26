@@ -209,6 +209,14 @@ function Root() {
                             options={{ ...sheet, title: t.account.open }}
                         />
                         <Stack.Screen
+                            name="join-team"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.joinTeam.title,
+                            }}
+                        />
+                        <Stack.Screen
                             name="settings"
                             options={{ ...solidBar, presentation: "modal", title: "" }}
                         />

@@ -68,7 +68,7 @@ export function AccountScreen() {
             <View>
                 <CardRow
                     first
-                    last={team === null}
+                    last={false}
                     onSheet
                     label={[
                         format(t.account.signedInAs, { name: account?.name ?? "" }),
@@ -98,7 +98,7 @@ export function AccountScreen() {
                 </CardRow>
                 {team === null ? null : (
                     <Row
-                        place={{ first: false, last: !choose }}
+                        place={{ first: false, last: false }}
                         icon="person.2"
                         text={t.account.team}
                         value={team}
@@ -108,12 +108,19 @@ export function AccountScreen() {
                 )}
                 {team !== null && choose ? (
                     <Row
-                        place={{ first: false, last: true }}
+                        place={{ first: false, last: false }}
                         icon="info.circle"
                         text={t.teams.about}
                         onPress={toTeam}
                     />
                 ) : null}
+                {/* Also for who is in one: a new person has a workspace of their own at once. */}
+                <Row
+                    place={{ first: false, last: true }}
+                    icon="plus"
+                    text={t.joinTeam.title}
+                    onPress={() => router.push("/join-team")}
+                />
             </View>
             <Row
                 place={ONLY}
