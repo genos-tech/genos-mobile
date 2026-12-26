@@ -723,6 +723,21 @@ test("the faces kept for notifications go when a team is left, and not before", 
     await waitFor(() => expect(mockFacesRemoved).toHaveBeenCalled());
 });
 
+test("what comes of another team's chat is not kept in the open team", async () => {
+    await openApp();
+    await chatOn("Crimson");
+    const socket = await connect("t1");
+    const { store } = await openNow();
+    await act(async () => {
+        socket.event("message.created", { ...line("Turquoise", "c-t2"), id: "theirs" });
+        socket.event("message.created", { ...line("Crimson", "c-t1"), id: "ours" });
+    });
+    await until(async () =>
+        expect((await store.messages("c-t1")).map((one) => one.id)).toContain("ours")
+    );
+    expect(await store.messages("c-t2")).toEqual([]);
+});
+
 test("with one team there is nothing to change, and Account says what it always said", async () => {
     mine = ["t1"];
     await openApp();

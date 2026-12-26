@@ -88,6 +88,11 @@ export interface SyncOptions {
     upload?: (file: Attachment, channelId: string) => Promise<Uploaded>;
     /** The chats to bring up to date before the others after a break, in this order. */
     first?: () => string[];
+    /**
+     * Whether a chat is the open team's. The connection brings the news of every team, and the
+     * device keeps each team's apart. Left out: every chat is.
+     */
+    here?: (channelId: string) => boolean;
     /** A message of this person is on the server and in the store. */
     onOwn?: (message: Message) => void;
     /** The content filter did not take a waiting message or one of its files. It stays, as failed. */
@@ -121,7 +126,9 @@ function inOrder(channels: string[], first: string[]): string[] {
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
     const { onOwn = () => {}, onCaughtUp = () => {}, upload, first = () => [] } = options;
-    const { onNotNotified = () => {}, onRefused = () => {} } = options;
+    const { onNotNotified = () => {}, onRefused = () => {}, here = () => true } = options;
+    /** Chats whose news was not kept: should one be this team's after all, it has a gap. */
+    const passed = new Set<string>();
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -456,6 +463,13 @@ export function createSync(options: SyncOptions) {
                 const { correlation_id: correlationId, ...message } = event as typeof event & {
                     correlation_id?: unknown;
                 };
+                const waited =
+                    typeof correlationId === "string" &&
+                    (await store.unsent()).some((one) => one.correlationId === correlationId);
+                if (!waited && !here(event.channelId)) {
+                    passed.add(event.channelId);
+                    return;
+                }
                 if (typeof correlationId === "string") {
                     await store.confirm(message as typeof event, correlationId);
                 } else {
@@ -466,6 +480,7 @@ export function createSync(options: SyncOptions) {
                 if (name === "message.created" && sender?.userId === userId) {
                     onOwn(message as typeof event);
                 }
+                if (passed.delete(event.channelId)) await catchUp(event.channelId);
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);
             } else if (name === "membership.removed") {
@@ -488,7 +503,7 @@ export function createSync(options: SyncOptions) {
                 if (channelId && running.has(channelId)) again.add(channelId);
                 await store.react(event.messageId, change);
             } else if (channelId && name === "message.deleted") {
-                await catchUp(channelId);
+                if (here(channelId)) await catchUp(channelId);
             }
         },
     };
