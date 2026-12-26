@@ -209,6 +209,14 @@ A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the add
 web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
 genos-frontend). A new kind of page has to be let in there first.
 
+## The app switcher
+
+iOS shows an app's screen in the app switcher and keeps a picture of it on the phone.
+[`modules/genos-cover`](modules/genos-cover) covers the screen with the Genos mark as soon as the app
+stops being active, so neither shows a chat, note or task, and takes the cover away when the app is
+active again. It is therefore also behind Control Center, the notification list and a permission
+question of the system.
+
 ## Libraries, and why
 
 | Library                                                                                                                                | Why                                                         |
