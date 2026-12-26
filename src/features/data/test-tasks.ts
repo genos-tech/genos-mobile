@@ -10,6 +10,8 @@ import type { Person } from "@shared/mentions";
 import type { Status, TaskPage, TaskRow } from "@shared/task-server";
 import type { TaskStore } from "@shared/tasks";
 
+import { NAMES_IN_COMMENT, NAMES_IN_TASK, namesWanted } from "./test-names";
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -160,7 +162,7 @@ export async function fillWithTestTasks(
             effort: "Moderate",
             assignees: [],
             moreAssignees: 0,
-            body: text(t.body),
+            body: namesWanted() ? NAMES_IN_TASK : text(t.body),
             milestone: { id: milestone.id, displayId: milestone.displayId, title: t.milestone },
             parent: null,
             blockedBy: [],
@@ -172,7 +174,7 @@ export async function fillWithTestTasks(
         comments: t.comments.map((comment, index) => ({
             id: index + 1,
             by: index ? me : daniel,
-            body: text(comment),
+            body: namesWanted() && index ? NAMES_IN_COMMENT : text(comment),
             at: now - (index ? 40 : 95) * MINUTE,
         })),
         statuses: [],

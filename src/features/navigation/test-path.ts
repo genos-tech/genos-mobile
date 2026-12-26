@@ -43,6 +43,9 @@ const SCREENS = [
     "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1",
     // A thread outside a project, where a reply can also go to the chat.
     "/chat/test-chat-1/thread/test-chat-1-last",
+    "/person/Ben%20Okafor",
+    "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
+    "/group/7?name=design",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
 ] as const;

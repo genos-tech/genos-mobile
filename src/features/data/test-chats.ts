@@ -17,6 +17,8 @@ import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
 
+import { NAMES, namesWanted } from "./test-names";
+
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
@@ -793,7 +795,12 @@ export async function fillWithTestChats(
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
-        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+        data: {
+            messages: [
+                ...TALK[language],
+                ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
+            ].map(toMessage(channelId, now, userId)),
+        },
     });
     await store.applyDelta(channelId, "threads", {
         server_time: new Date(now).toISOString(),
