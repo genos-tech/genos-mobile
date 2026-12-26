@@ -258,11 +258,8 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         onError,
     });
-    const tasks = createTasks({
-        store,
-        server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
-        onError,
-    });
+    const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
+    const tasks = createTasks({ store, server: taskServer, onError });
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -506,6 +503,7 @@ async function start(account: OpenAccount): Promise<Running> {
         chats: () => chats.get().chats,
         store,
         catchUp: sync.catchUp,
+        tasks: taskServer ?? undefined,
         onError,
     });
 

@@ -1,27 +1,43 @@
 /**
  * What is worth having before it is first opened, fetched once the app is up to date: the chats
- * that are not on the device yet, newest first. One at a time, so what the person asks for is not
- * kept waiting behind it. What is here already is left to the rounds that keep it right.
+ * that are not on the device yet, newest first, then the person's tasks, the projects' task lists
+ * and the pages of their own open tasks. One at a time, so what the person asks for is not kept
+ * waiting behind it. A chat or a page that is here already is left as it is: the rounds keep the
+ * chats right, and a page is asked for again when it is opened.
  */
+import { ApiError } from "./api";
+import type { Project } from "./projects";
+import type { TaskRow, TaskServer } from "./task-server";
+import { KEEP_TASKS, type TaskStore } from "./tasks";
 
 /** As many chats as are fetched before they are opened, in the order of the list. */
 export const MOST_CHATS = 100;
+export const MOST_PROJECTS = 20;
+/** Of the person's own open tasks, the first this many. */
+export const MOST_TASKS = 30;
+/** The lists of tasks and projects are not asked for again sooner than this. */
+const FRESH_MS = 10 * 60_000;
 /** After this many in a row that did not come, the rest wait for the next connection. */
 const MOST_MISSES = 3;
 
 export interface AheadOptions {
     /** The chat list as it is now, in its order. */
     chats: () => { id: string }[];
-    store: { cursor(channelId: string, timeline: "threads"): Promise<string | null> };
+    store: Omit<TaskStore, "removeTaskPage"> & {
+        cursor(channelId: string, timeline: "threads"): Promise<string | null>;
+    };
     /** Fetches a chat. Whether that worked. */
     catchUp: (channelId: string) => Promise<boolean>;
+    /** Left out: no tasks are fetched. */
+    tasks?: TaskServer;
+    now?: () => number;
     onError?: (error: unknown) => void;
 }
 
 export type Ahead = ReturnType<typeof createAhead>;
 
 export function createAhead(options: AheadOptions) {
-    const { chats, store, catchUp, onError = () => {} } = options;
+    const { chats, store, catchUp, tasks, now = Date.now, onError = () => {} } = options;
     let running: Promise<void> | null = null;
     let stopped = false;
 
@@ -35,10 +51,82 @@ export function createAhead(options: AheadOptions) {
         }
     }
 
+    const put = (key: string, at: number, value: unknown) =>
+        store.putTaskPage(
+            key,
+            at,
+            value,
+            key.startsWith("task:") ? { like: "task:", count: KEEP_TASKS } : undefined
+        );
+
+    /**
+     * A screen may have kept a newer list, or a change to it, while this one was on its way:
+     * that one stays.
+     */
+    async function putUnlessChanged(key: string, before: unknown, at: number, value: unknown) {
+        if (JSON.stringify(await store.taskPage(key)) === JSON.stringify(before)) {
+            await put(key, at, value);
+        }
+    }
+
+    /** The person's tasks and projects, asked for again when the copy is not of just now. */
+    async function lists(from: TaskServer) {
+        const [mine, projects] = await Promise.all(
+            ["mine", "projects"].map((key) => store.taskPage(key))
+        );
+        if (mine && projects && now() - mine.at < FRESH_MS) {
+            return { mine: mine.value as TaskRow[], projects: projects.value as Project[] };
+        }
+        // The server is asked for the projects with the tasks.
+        const at = now();
+        const rows = await from.mine();
+        const joined = await (from.known() ?? from.projects());
+        if (stopped) return null;
+        await putUnlessChanged("mine", mine, at, rows);
+        await putUnlessChanged("projects", projects, at, joined);
+        // Nothing stays of a project that this person is no longer in.
+        await store.keepTaskPagesOf(joined.map((project) => project.id));
+        return { mine: rows, projects: joined };
+    }
+
+    async function fetchTasks(from: TaskServer) {
+        const listed = await lists(from);
+        if (!listed) return;
+        const wanted = [
+            ...listed.projects
+                .slice(0, MOST_PROJECTS)
+                .map(({ id }) => ({ key: `project:${id}`, ask: () => from.project(id) })),
+            ...listed.mine
+                .slice(0, MOST_TASKS)
+                .map(({ id }) => ({ key: `task:${id}`, ask: () => from.task(id) })),
+        ];
+        let misses = 0;
+        for (const { key, ask } of wanted) {
+            if (stopped || misses >= MOST_MISSES) return;
+            if (await store.taskPage(key)) continue;
+            try {
+                const at = now();
+                const value = await ask();
+                // Not after a sign-out, and not over what a screen has kept meanwhile.
+                if (!stopped && !(await store.taskPage(key))) await put(key, at, value);
+                misses = 0;
+            } catch (error) {
+                onError(error);
+                // genos-api's own no is about this one only, not about the way to the server.
+                if (!(error instanceof ApiError && error.fromApi)) misses += 1;
+            }
+        }
+    }
+
+    async function fetchAll() {
+        await fetchChats();
+        if (tasks && !stopped) await fetchTasks(tasks);
+    }
+
     return {
         /** Never rejects. */
         run(): Promise<void> {
-            running ??= fetchChats()
+            running ??= fetchAll()
                 .catch(onError)
                 .finally(() => {
                     running = null;

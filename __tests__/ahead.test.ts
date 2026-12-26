@@ -5,8 +5,11 @@ import { createAhead, MOST_CHATS } from "@shared/ahead";
 import { type Api, ApiError } from "@shared/api";
 import { createRoom } from "@shared/room";
 import { createSync } from "@shared/sync";
+import { createTaskServer } from "@shared/task-server";
+import { createTasks } from "@shared/tasks";
 
 import { nodeDatabase } from "./helpers/node-database";
+import { FakeTaskServer, task } from "./helpers/tasks";
 
 const TIME = "2026-12-01T10:00:00.000Z";
 const message = (channelId: string) => ({
@@ -116,4 +119,107 @@ test("after a sign-out nothing more is asked for", async () => {
     ahead.stop();
     await run;
     expect(asked.length).toBeLessThanOrEqual(2);
+});
+
+async function taskSetup() {
+    const db = nodeDatabase();
+    await migrate(db);
+    const store = createStore(db);
+    const server = new FakeTaskServer();
+    server.tasks = [task(1), task(2, { projectId: 2 }), task(3, { assigneeId: "ben" })];
+    const from = createTaskServer(server.api, "t", "me");
+    const clock = { now: 1_000_000 };
+    const ahead = createAhead({
+        chats: () => [],
+        store,
+        catchUp: async () => true,
+        tasks: from,
+        now: () => clock.now,
+    });
+    return { store, server, ahead, from, clock };
+}
+
+test("tasks, their projects and their own tasks are on the device before a screen asks", async () => {
+    const { store, server, ahead, from } = await taskSetup();
+    await ahead.run();
+
+    // What the screens show, with the server gone.
+    server.up = false;
+    const tasks = createTasks({ store, server: from });
+    for (const key of [
+        "mine",
+        "projects",
+        "project:1",
+        "project:2",
+        "task:1",
+        "task:2",
+    ] as const) {
+        await tasks.refresh(key);
+        expect([key, tasks.get(key).status]).toEqual([key, "ready"]);
+    }
+    expect(tasks.get("mine").value!.map((row) => row.id)).toEqual(["1", "2"]);
+    // Not the task of somebody else.
+    expect(await store.taskPage("task:3")).toBeNull();
+    tasks.stop();
+});
+
+test("what is here is not asked for again, and the lists not so soon", async () => {
+    const { server, ahead, clock } = await taskSetup();
+    await ahead.run();
+    server.calls = [];
+
+    await ahead.run();
+    expect(server.calls).toEqual([]);
+
+    // Later the lists are asked for again, and only the page of a task that is new.
+    clock.now += 11 * 60_000;
+    server.tasks.push(task(4));
+    await ahead.run();
+    const ids = server.asked("/api/v3/tasks/cards/").map((call) => call.query.ids);
+    expect(ids).toEqual(["4"]);
+    expect(server.asked("/api/v2/task/getProjectTasks/")).toEqual([]);
+});
+
+test("nothing stays of a project the person left", async () => {
+    const { store, server, ahead, clock } = await taskSetup();
+    await ahead.run();
+    server.projects = server.projects.filter((one) => one.projectId !== 2);
+    server.tasks = server.tasks.filter((row) => row.projectId !== 2);
+    clock.now += 11 * 60_000;
+
+    await ahead.run();
+
+    expect(await store.taskPage("project:2")).toBeNull();
+    expect(await store.taskPage("task:2")).toBeNull();
+    expect(await store.taskPage("task:1")).not.toBeNull();
+});
+
+test("a task that does not come does not hold up the next, and a dead server ends it", async () => {
+    const { store, server, ahead } = await taskSetup();
+    server.tasks = [1, 2, 3, 4, 5, 6].map((id) => task(id));
+    server.refuse.set("/api/v3/tasks/cards/", new ApiError("server", 500));
+    await ahead.run();
+    expect(server.asked("/api/v3/tasks/cards/")).toHaveLength(3);
+    expect(await store.taskPage("task:1")).toBeNull();
+});
+
+test("a list that a screen changed while it was on its way is left as the screen has it", async () => {
+    const { store, server, ahead } = await taskSetup();
+    let go = () => {};
+    server.gate = new Promise<void>((done) => (go = done));
+    const run = ahead.run();
+    await new Promise((done) => setTimeout(done, 20));
+    await store.putTaskPage("mine", 5, []);
+    go();
+    await run;
+    expect(await store.taskPage("mine")).toEqual({ at: 5, value: [] });
+});
+
+test("tasks that the server no longer gives do not stop the others", async () => {
+    const { store, server, ahead } = await taskSetup();
+    server.tasks = [1, 2, 3, 4, 5].map((id) => task(id));
+    server.refuse.set("/api/v3/tasks/cards/", new ApiError("not-found", 404, true));
+    await ahead.run();
+    expect(server.asked("/api/v3/tasks/cards/")).toHaveLength(5);
+    expect(await store.taskPage("task:1")).toBeNull();
 });

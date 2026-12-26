@@ -535,14 +535,16 @@ test("what the parts ask for at once, at the first connection and at the next on
     // As the server answers when nothing is new: without this, every chat here is asked for.
     const changed = "/api/v3/channels/changed/";
     answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
+    const tasks = ["/api/v2/task/getMyAssignedTasks/", "/api/v2/project/projects/"];
+    tasks.forEach((path) => (answers[path] = []));
     try {
         await openChats();
         const data = (await startData(account))!;
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
         // Also the team's emoji and the account's quick reactions.
         const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
-        // And then, one at a time, the chat that is not on the device yet.
-        const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/"];
+        // And then, one at a time, the chat that is not on the device yet, and the tasks.
+        const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/", ...tasks];
         await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji, ...ahead].sort()));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
@@ -553,7 +555,7 @@ test("what the parts ask for at once, at the first connection and at the next on
         await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
-        delete answers[changed];
+        [changed, ...tasks].forEach((path) => delete answers[path]);
         mockFetch.mockImplementation(answer);
     }
 });
