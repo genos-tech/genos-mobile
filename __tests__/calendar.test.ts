@@ -232,6 +232,8 @@ test("a link written as words keeps its address; a long text is not cut inside o
 test("tags of a description go only when it is written with them", () => {
     expect(plainText("if a<b and b>c")).toBe("if a<b and b>c");
     expect(plainText("one<br>two")).toBe("one\ntwo");
+    // Taking the inner tag out puts the outer one together; that one goes too.
+    expect(plainText("<<b>i>in</i>")).toBe("in");
 });
 
 const event = (id: string, more: Partial<CalendarEvent>): CalendarEvent => ({
