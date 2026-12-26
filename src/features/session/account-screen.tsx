@@ -1,7 +1,8 @@
+import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
@@ -29,6 +30,9 @@ const GAP = 12;
 const ONLY: Place = { first: true, last: true };
 
 /** Who is signed in and for which team, the settings, and signing out. */
+/** The published way to reach Genos, which the App Store asks of an app with people's content. */
+export const SUPPORT_ADDRESS = "genos.support@genosai.dev";
+
 export function AccountScreen() {
     const t = useMessages();
     const router = useRouter();
@@ -151,6 +155,22 @@ export function AccountScreen() {
                     onPress={() => router.push("/blocked")}
                 />
             ) : null}
+            <Row
+                place={ONLY}
+                icon="envelope"
+                text={t.account.support.row}
+                onPress={() =>
+                    void Linking.openURL(`mailto:${SUPPORT_ADDRESS}`).catch(() =>
+                        Alert.alert(SUPPORT_ADDRESS, t.account.support.noMail, [
+                            { text: t.account.support.close, style: "cancel" },
+                            {
+                                text: t.account.support.copy,
+                                onPress: () => void Clipboard.setStringAsync(SUPPORT_ADDRESS),
+                            },
+                        ])
+                    )
+                }
+            />
             <Row
                 place={ONLY}
                 icon="rectangle.portrait.and.arrow.right"

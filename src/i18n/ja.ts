@@ -1455,6 +1455,12 @@ export const ja: Messages = {
         settings: "設定",
         signOut: "サインアウト",
         team: "チーム",
+        support: {
+            row: "サポートに連絡",
+            noMail: "この iPhone にはメールアプリが設定されていません。このアドレスに送ってください。",
+            copy: "アドレスをコピー",
+            close: "閉じる",
+        },
         leave: {
             title: "サインアウトしますか？",
             body: "まだ送信されていないメッセージやメモは、この端末から削除されます。",
