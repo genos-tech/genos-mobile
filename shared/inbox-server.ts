@@ -138,6 +138,14 @@ export const hasOwnRoute = (item: Item): boolean => !!OWN_ROUTE[item.type]?.(ite
 
 /** About what a plan costs, which has no place in this app. The web shows it. */
 const TRIAL_NOTICE = "core_trial_notice";
+const isHidden = (row: Row): boolean =>
+    isRow(row.itemOptionals) && row.itemOptionals.kind === TRIAL_NOTICE;
+
+/** Rows the app does not show, by id: those still unread on the server, and the others. */
+export interface Hidden {
+    unread: number[];
+    seen: number[];
+}
 
 /** Somebody waits for an answer, unlike everything else. */
 export const isRequest = (entry: Entry): entry is Question | Item =>
@@ -198,8 +206,8 @@ export function toQuestion(row: Row): Question | null {
 
 export function toItem(row: Row): Item | null {
     if (typeof row.itemId !== "number") return null;
+    if (isHidden(row)) return null;
     const optionals = isRow(row.itemOptionals) ? row.itemOptionals : {};
-    if (optionals.kind === TRIAL_NOTICE) return null;
     const body = row.itemBody;
     return {
         kind: "item",
@@ -394,7 +402,7 @@ export function createInboxServer(api: Api, teamId: string) {
         return { open: answer.questions, answered: rowsOf(answer.answered) };
     }
 
-    async function items(since?: string): Promise<Change<Item>> {
+    async function items(since?: string): Promise<Change<Item> & { hidden: Hidden }> {
         const { first, rest } = await pages("/api/v2/inbox/", {
             team_id: teamId,
             limit: "200",
@@ -406,6 +414,10 @@ export function createInboxServer(api: Api, teamId: string) {
             return rowsOf(data.items);
         });
         const deleted = (row: Row) => row.isDeleted === true;
+        const unread = (row: Row) => !deleted(row) && row.isRead !== true;
+        const idsOf = (some: Row[]) =>
+            some.flatMap((row) => (typeof row.itemId === "number" ? row.itemId : []));
+        const hidden = rows.filter(isHidden);
         return {
             rows: all(
                 rows.filter((row) => !deleted(row)),
@@ -414,6 +426,10 @@ export function createInboxServer(api: Api, teamId: string) {
             gone: rows.filter(deleted).map((row) => `item:${row.itemId}`),
             since: text(first.server_time),
             whole: !since,
+            hidden: {
+                unread: idsOf(hidden.filter(unread)),
+                seen: idsOf(hidden.filter((row) => !unread(row))),
+            },
         };
     }
 

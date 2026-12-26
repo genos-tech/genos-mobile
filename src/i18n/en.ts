@@ -1297,6 +1297,7 @@ export const en = {
         google: "Continue with Google",
         github: "Continue with GitHub",
         apple: "Sign in with Apple",
+        passkey: "Sign in with a passkey",
         newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
@@ -1350,6 +1351,7 @@ export const en = {
         device: "This phone could not save the sign-in. Restart it and try again.",
         appleFailed: "Sign in with Apple did not finish. Try again.",
         appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        passkeyRefused: "That passkey didn’t work. Try again, or sign in another way.",
         emailInUse:
             "There is already a Genos account with this email. Sign in the way you did before.",
         emailInUsePassword:
@@ -1368,6 +1370,8 @@ export const en = {
         submit: "Verify",
         useRecovery: "Use a recovery code",
         useApp: "Use the authenticator app",
+        usePasskey: "Use a passkey instead",
+        passkeyRefused: "That passkey didn’t work. Try again, or enter your code.",
         noCode: "Enter the 6-digit code.",
         noRecoveryCode: "Enter the whole recovery code, 12 characters.",
     },

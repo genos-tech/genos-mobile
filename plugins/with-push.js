@@ -20,6 +20,7 @@ const SOURCES = [
     "ios/PushSeal.swift",
     "ios/PushKey.swift",
     "ios/PushPictures.swift",
+    "ios/PushRemoval.swift",
     "ios/PushLook.swift",
 ];
 /** The AI apps' marks, which lie in the extension: `assets/ai-apps/<name>.png`. */

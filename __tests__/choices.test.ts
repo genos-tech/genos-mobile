@@ -8,6 +8,7 @@ import {
     openingTab,
     readChoices,
     withProjectFilter,
+    withProjectView,
 } from "@shared/choices";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -34,6 +35,7 @@ const CHOSEN = {
     inboxFilter: "unread",
     myTasks: "Blocked",
     projectFilters: { p3: "Closed" },
+    projectViews: { p3: { part: "milestones", closed: true } },
     todoTag: 7,
     todoOpen: { coming: true, done: false, earlier: true },
     project: 3,
@@ -103,6 +105,7 @@ test("what means nothing any more is what a new device has", () => {
         chatFilter: "gone",
         myTasks: "Deleted",
         projectFilters: { p3: "Open", p4: "gone" },
+        projectViews: { p3: { part: "gone", closed: true }, p4: "sprint" },
         todoTag: -1,
         todoOpen: { done: true, coming: "yes" },
         project: 1.5,
@@ -112,6 +115,7 @@ test("what means nothing any more is what a new device has", () => {
         ...NEW_CHOICES,
         part: "mine",
         projectFilters: { p3: "Open" },
+        projectViews: { p3: { part: "tasks", closed: true } },
         todoOpen: { coming: false, done: true, earlier: false },
     });
 });
@@ -144,4 +148,16 @@ test("the filters of the projects set last are kept", () => {
     expect(filters).not.toHaveProperty("p2");
     // "All" is what an unknown project has: nothing to keep.
     expect(withProjectFilter(filters, 3, "all")).not.toHaveProperty("p3");
+});
+
+test("each project keeps its own view, and the first one is not kept", () => {
+    let views = withProjectView({}, 1, { part: "milestones" });
+    views = withProjectView(views, 2, { part: "sprint" });
+    views = withProjectView(views, 1, { closed: true });
+    expect(views).toEqual({
+        p1: { part: "milestones", closed: true },
+        p2: { part: "sprint", closed: false },
+    });
+    views = withProjectView(views, 2, { part: "tasks" });
+    expect(Object.keys(views)).toEqual(["p1"]);
 });

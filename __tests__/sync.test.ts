@@ -79,6 +79,8 @@ async function setup() {
     const errors: unknown[] = [];
     /** The chats on the screen and the list's order, as the app would name them. */
     const first: string[] = [];
+    /** Chats of the person's other teams. */
+    const away = new Set<string>();
     /** The chats that were reported as complete, and how much had been asked by then. */
     const complete: [string, number][] = [];
     const sync = createSync({
@@ -89,6 +91,7 @@ async function setup() {
         newId: () => `id-${++ids}`,
         now: () => ids,
         first: () => first,
+        here: (channelId) => !away.has(channelId),
         onOwn: (own) => log.push(`own ${own.id}`),
         onCaughtUp: (channelId) => complete.push([channelId, log.length]),
         onError: (error) => errors.push(error),
@@ -121,6 +124,7 @@ async function setup() {
         answered,
         errors,
         first,
+        away,
         complete,
         write,
         shown,
@@ -731,4 +735,52 @@ describe("after being away", () => {
         sync.stop();
         expect(jest.getTimerCount()).toBe(0);
     });
+});
+
+it("keeps nothing that comes of another team's chat, and fetches nothing for it", async () => {
+    const { sync, store, away, log } = await setup();
+    away.add("c1");
+    await sync.onEvent("message.created", message("m1"));
+    await sync.onEvent("message.updated", message("m1"));
+    await sync.onEvent("message.deleted", { channelId: "c1", id: "m1" });
+    expect(await store.channels()).toEqual([]);
+    expect(await store.messages("c1")).toEqual([]);
+    expect(log).toEqual([]);
+});
+
+it("confirms what waited here, whatever is known of its chat", async () => {
+    const { sync, away, write, waiting, shown, link } = await setup();
+    link.up = false;
+    await write("hello");
+    away.add("c1");
+    await sync.onEvent("message.created", {
+        ...message("m1", { bodyText: "hello" }),
+        correlation_id: "id-1",
+    });
+    expect(await waiting()).toEqual([]);
+    expect(await shown()).toEqual(["hello"]);
+});
+
+it("fetches what it passed over once the chat turns out to be this team's", async () => {
+    const { sync, away, answers, shown } = await setup();
+    away.add("c1");
+    await sync.onEvent("message.created", message("m1"));
+    away.delete("c1");
+    answers.main = delta([message("m1"), message("m2")]);
+    await sync.onEvent("message.created", message("m2"));
+    expect(await shown()).toEqual(["m1", "m2"]);
+});
+
+it("fetches it as soon as the list has the chat, with no further message", async () => {
+    const { sync, away, answers, shown, log } = await setup();
+    away.add("c1");
+    await sync.onEvent("message.created", message("m1"));
+    sync.listed();
+    await settle();
+    expect(log).toEqual([]);
+    away.delete("c1");
+    answers.main = delta([message("m1")]);
+    sync.listed();
+    await settle();
+    expect(await shown()).toEqual(["m1"]);
 });

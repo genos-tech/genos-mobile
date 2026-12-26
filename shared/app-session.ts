@@ -32,6 +32,8 @@ export type SignInProblem =
     | "apple-unavailable"
     /** Another account has this email. It is never joined to it by the address alone. */
     | "email-in-use"
+    /** The passkey was not accepted. The server does not say why. */
+    | "passkey-refused"
     /** The device could not keep the session. */
     | "device";
 
@@ -47,7 +49,12 @@ export interface Refused {
 export type SignInAnswer =
     | { kind: "signed-in"; grant: Grant }
     /** The password is right and a second step is needed. The token is good for that alone. */
-    | { kind: "code-needed"; pending: string }
+    | {
+          kind: "code-needed";
+          pending: string;
+          /** The account has a passkey, which does instead of the code. */
+          passkey: boolean;
+      }
     | Refused;
 
 export type Provider = "google" | "github";
@@ -68,6 +75,24 @@ export interface AppleSignup {
 }
 
 export type AppleAnswer = SignInAnswer | { kind: "terms-needed"; signup: AppleSignup };
+
+/** What a passkey has to sign, once and within minutes. Bytes are base64url, as the server's. */
+export interface PasskeyRequest {
+    challengeId: string;
+    challenge: string;
+    /** The website the passkey is for. */
+    site: string;
+    /** The passkeys to choose from. Empty: any of this website. */
+    allowed: string[];
+}
+
+export interface PasskeyProof {
+    id: string;
+    clientData: string;
+    authenticatorData: string;
+    signature: string;
+    userHandle: string;
+}
 
 /** What the browser sign-in ends with (`browser-sign-in.ts`). */
 export interface BrowserCode {
@@ -101,7 +126,9 @@ export function createAppSession({ base, send }: { base: string; send: Transport
         if (!answer) return refused("offline");
         if (answer.reply.status !== 200) return refusal(answer.reply, answer.body);
         if (answer.body.mfa_required === true && typeof answer.body.mfa_token === "string") {
-            return { kind: "code-needed", pending: answer.body.mfa_token };
+            const { mfa_token: pending, methods } = answer.body;
+            const passkey = Array.isArray(methods) && methods.includes("passkey");
+            return { kind: "code-needed", pending, passkey };
         }
         const grant = readGrant(answer.body);
         return grant ? { kind: "signed-in", grant } : refused("server");
@@ -153,6 +180,34 @@ export function createAppSession({ base, send }: { base: string; send: Transport
         /** `code` is one from the authenticator app, or a recovery code. */
         secondStep: (pending: string, code: string) =>
             signIn(`${SESSION}/mfa/`, { mfa_token: pending, code }),
+        /** With `pending` it is the second step of that sign-in, else a sign-in of its own. */
+        async passkeyRequest(pending?: string): Promise<PasskeyRequest | Refused> {
+            const answer = await post(
+                `${SESSION}/${pending ? "mfa/passkey" : "passkey"}/options/`,
+                pending ? { mfa_token: pending } : {}
+            );
+            if (!answer) return refused("offline");
+            if (answer.reply.status !== 200) return refusal(answer.reply, answer.body);
+            return readPasskeyRequest(answer.body) ?? refused("server");
+        },
+        passkey: (challengeId: string, proof: PasskeyProof, pending?: string) =>
+            signIn(`${SESSION}/${pending ? "mfa/passkey/" : "passkey/verify/"}`, {
+                ...(pending ? { mfa_token: pending } : {}),
+                challenge_id: challengeId,
+                // As a browser writes it.
+                credential: {
+                    id: proof.id,
+                    rawId: proof.id,
+                    type: "public-key",
+                    response: {
+                        clientDataJSON: proof.clientData,
+                        authenticatorData: proof.authenticatorData,
+                        signature: proof.signature,
+                        userHandle: proof.userHandle,
+                    },
+                    clientExtensionResults: {},
+                },
+            }),
         /**
          * Whether the browser sign-in can be used now, asked before a browser is opened: there
          * the person would only see an error page. With no code this signs nobody in.
@@ -231,6 +286,10 @@ function refusal(reply: Reply, body: Body): Refused {
     if (says("email_not_verified")) return refused("email-not-verified");
     if (says("mfa_token_invalid")) return refused("expired");
     if (says("invalid_code")) return refused("wrong-code");
+    // The second one: the account's last passkey was removed since the password.
+    if (says("passkey_not_accepted") || says("passkey_unavailable_for_account")) {
+        return refused("passkey-refused");
+    }
     if (says("mfa_password_only")) return refused("two-step-needed");
     if (says("account_inactive")) return refused("suspended");
     if (says("apple_unavailable")) return refused("apple-unavailable");
@@ -246,6 +305,16 @@ function refusal(reply: Reply, body: Body): Refused {
 
 const isObject = (value: unknown): value is Body =>
     typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readPasskeyRequest({ challenge_id, publicKey }: Body): PasskeyRequest | null {
+    if (typeof challenge_id !== "string" || !isObject(publicKey)) return null;
+    const { challenge, rpId, allowCredentials } = publicKey;
+    if (typeof challenge !== "string" || typeof rpId !== "string") return null;
+    const allowed = (Array.isArray(allowCredentials) ? allowCredentials : [])
+        .map((one: unknown) => (isObject(one) ? one.id : null))
+        .filter((id) => typeof id === "string");
+    return { challengeId: challenge_id, challenge, site: rpId, allowed };
+}
 
 function readTokens(body: Body): Tokens | null {
     const { access, expires_in, renewal_token } = body;

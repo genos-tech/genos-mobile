@@ -56,7 +56,11 @@ test("a password sign-in of an account with two-step verification asks for the c
         status: 200,
         body: { mfa_required: true, mfa_token: "m", methods: ["totp", "passkey"] },
     });
-    expect(await app.password("e", "p")).toEqual({ kind: "code-needed", pending: "m" });
+    expect(await app.password("e", "p")).toEqual({
+        kind: "code-needed",
+        pending: "m",
+        passkey: true,
+    });
 });
 
 test.each<[string, Answer, object]>([

@@ -16,6 +16,8 @@ enum PushPictures {
             .appendingPathComponent("faces", isDirectory: true)
     }
 
+    private static var removal: PushRemoval? { folder.map { PushRemoval(folder: $0) } }
+
     /// Named by a digest: what the server says of a person never becomes a path.
     private static func file(_ userId: String) -> URL? {
         let name = SHA256.hash(data: Data(userId.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -24,7 +26,8 @@ enum PushPictures {
 
     /// Keeps a small copy of a person's picture. What is no picture is left out.
     static func keep(_ userId: String, from source: URL) {
-        guard !userId.isEmpty, let folder, let target = file(userId),
+        // What should have been deleted goes before anything new is kept.
+        guard !userId.isEmpty, let folder, removal?.finish() != false, let target = file(userId),
             let picture = UIImage(contentsOfFile: source.path), picture.size.width > 0,
             picture.size.height > 0
         else { return }
@@ -52,9 +55,12 @@ enum PushPictures {
             to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func forget() {
-        if let folder { try? FileManager.default.removeItem(at: folder) }
-    }
+    /// Deletes every copy. False when they would not go: that is tried again later.
+    @discardableResult
+    static func forget() -> Bool { removal?.remove() ?? true }
+
+    /// Deletes what could not be deleted before.
+    static func finishForgetting() { removal?.finish() }
 
     /// The AI app's mark when one did it, else the face kept of the person. Nil with neither.
     static func picture(for words: PushWords) -> Data? {

@@ -60,4 +60,30 @@ check("not when changed", PushSeal.open(part(changed.base64EncodedString()), key
 check("not another version", PushSeal.open(part(sample, version: 2), key: key) == nil)
 check("not what is no seal", PushSeal.open(part("AAAA"), key: key) == nil)
 check("not without the part", PushSeal.open(nil, key: key) == nil)
+
+// The faces that will not be deleted are remembered, also over a start of the app.
+let files = FileManager.default
+let place = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let faces = place.appendingPathComponent("faces")
+func fill() {
+    try! files.createDirectory(at: faces, withIntermediateDirectories: true)
+    try! Data("x".utf8).write(to: faces.appendingPathComponent("a.png"))
+}
+func there() -> Bool { files.fileExists(atPath: faces.path) }
+fill()
+check("deletes the faces", PushRemoval(folder: faces).remove() && !there())
+check("with none there, there is nothing to do", PushRemoval(folder: faces).remove())
+fill()
+var stuck = PushRemoval(folder: faces)
+stuck.delete = { _ in throw CocoaError(.fileWriteNoPermission) }
+check("says when they would not go", !stuck.remove() && there())
+check("and tries again later", PushRemoval(folder: faces).finish() && !there())
+fill()
+check("then owes nothing more", PushRemoval(folder: faces).finish() && there())
+// A note that cannot be written: its name points to where nothing can be.
+try! files.createSymbolicLink(
+    at: faces.appendingPathExtension("remove"),
+    withDestinationURL: place.appendingPathComponent("nowhere/at-all"))
+check("deletes also when nothing can be noted", PushRemoval(folder: faces).remove() && !there())
+try! files.removeItem(at: place)
 exit(failed == 0 ? 0 : 1)
