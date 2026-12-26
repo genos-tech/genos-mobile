@@ -20,7 +20,6 @@ import { openInItsTeam } from "@/features/teams/open-in-team";
 import { useDataState } from "@/features/data/data";
 import { useLanguage, useMessages } from "@/i18n";
 import { deviceId } from "@/platform/device-id";
-import { keyStore } from "@/platform/key-store";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
