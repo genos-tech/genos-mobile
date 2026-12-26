@@ -14,6 +14,7 @@ import {
 } from "./inbox-server";
 import { isNumber } from "./linked";
 import { type AppLink, type NoteKind, parseLink } from "./links";
+import { appFamily, type ViaApp, VIA_APP_NAMES, writtenBy } from "./via-app";
 
 export interface InboxWords {
     someone: string;
@@ -67,10 +68,12 @@ export interface Sentence {
 }
 
 export interface ActivityRow {
-    picture: { person: string; userId?: string } | "bell" | "genos" | "app";
+    /** `ai`: the app's own mark stands for it. "app": some app without one. */
+    picture: { person: string; userId?: string } | { ai: ViaApp } | "bell" | "genos" | "app";
     sentence: Sentence;
     text: string;
-    /** The AI app it was written through, in words; only on rows that say so. */
+    /** The AI app it was written through, only on rows that say so: for its mark, and in words. */
+    viaApp?: ViaApp;
     via?: string;
     target: Target | null;
 }
@@ -111,6 +114,7 @@ export const spoken = ({ before, name, after }: Sentence): string => before + na
 /** Where an address of the web app leads from here. */
 export function targetOf(path: string): Target {
     const link = path.startsWith("/workspace/") ? parseLink(path) : null;
+    if (link?.screen === "tasks" && link.part) return { app: link };
     // A link without an id, such as to a milestone, would only open a list.
     if (!link || !("id" in link)) {
         return { web: path.startsWith("/workspace/") ? path : INBOX_PATH };
@@ -199,14 +203,9 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
     return plain(said.news);
 }
 
-/** The official apps, the ones the web app marks. The server names no other to this person. */
-const VIA_APPS: Record<string, string> = { claude: "Claude", chatgpt: "ChatGPT" };
-
-function viaOf({ meta }: Feed, words: InboxWords): string | undefined {
-    const app = string((meta.via as { app?: unknown } | null | undefined)?.app);
-    return Object.hasOwn(VIA_APPS, app)
-        ? format(words.said.via, { app: VIA_APPS[app]! })
-        : undefined;
+function viaOf({ meta }: Feed, words: InboxWords): Pick<ActivityRow, "viaApp" | "via"> {
+    const app = writtenBy(meta);
+    return app ? { viaApp: app, via: format(words.said.via, { app: VIA_APP_NAMES[app] }) } : {};
 }
 
 function appRow({ meta }: Feed, words: InboxWords): ActivityRow {
@@ -214,8 +213,9 @@ function appRow({ meta }: Feed, words: InboxWords): ActivityRow {
     const items = Array.isArray(meta.items)
         ? (meta.items as (Record<string, unknown> | null)[])
         : [];
+    const family = appFamily(meta.appFamily);
     return {
-        picture: "app",
+        picture: family ? { ai: family } : "app",
         sentence: plain(aiAppHeadline(meta, words.aiApp)),
         // One thing is named in the sentence already.
         text:
@@ -309,9 +309,8 @@ export function activityRow(
     if (entry.kind === "item") return itemRow(entry, words, rows, chats);
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
-    const via = viaOf(entry, words);
     return {
-        ...(via && { via }),
+        ...viaOf(entry, words),
         picture: closedByGenos(entry) ? "genos" : pictureOf(entry.actor, words),
         sentence: feedSentence(entry, words, chats, userId),
         text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),

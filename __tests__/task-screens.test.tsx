@@ -23,6 +23,7 @@ import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
+import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -38,6 +39,7 @@ jest.mock("expo-router", () => {
             navigate: (path: string) => mockPush(path),
         },
         useRouter: () => ({ push: mockPush }),
+        useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
             const front = mockFront.now;
@@ -60,7 +62,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
-jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
+jest.mock("@/features/capture/use-capture", () => ({
+    useCapture: () => null,
+    useCaptureActions: () => null,
+}));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
@@ -90,7 +95,15 @@ async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
     const made = await testTasks(server);
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null, chats },
+        data: {
+            tasks: made.tasks,
+            todos: null,
+            // The tab opens on the part that was used last.
+            store: { mark: async () => "mine", setMark: async () => {} },
+            files: null,
+            outgoing: null,
+            chats,
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return { ...made, chats };
@@ -149,7 +162,7 @@ describe("the tab", () => {
         const server = full();
         const Line = () => {
             const done = useUndo();
-            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+            return done && <Text onPress={done.undo ?? undefined}>{`${done.text}. Undo`}</Text>;
         };
         await show(
             server,
@@ -388,6 +401,87 @@ describe("one task", () => {
         };
         return server;
     };
+
+    test.each([false, true])(
+        "with report and block %s, a comment of a blocked person is folded",
+        async (on) => {
+            const server = detailed();
+            server.comments["5"] = [comment(31), comment(32, { senderId: "ben" })];
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ on, blocked: [["clara", "Clara Jensen"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" />);
+            expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+            expect(screen.queryByText("Comment 31") === null).toBe(on);
+            expect(screen.queryByText("Comment from Clara Jensen", hidden) === null).toBe(!on);
+            // The other comment is by somebody who is not blocked: it can be reported.
+            const report = screen.queryByLabelText(/^Options for the comment by/, hidden);
+            expect(report === null).toBe(!on);
+            if (on) {
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Clara Jensen. Show" })
+                );
+                expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+            }
+            safety.stop();
+        }
+    );
+
+    test("a blocked person's comment that arrives while the task is open is folded", async () => {
+        const server = detailed();
+        const made = await testTasks(server);
+        const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+        } as unknown as DataState);
+        await render(<TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        server.comments["5"]!.push(comment(33, { senderId: "ben", senderName: "Ben Okafor" }));
+        await act(async () => {
+            made.tasks.onEvent("task.comment_changed", { taskId: 5 });
+        });
+        expect(await screen.findByText("Comment from Ben Okafor", hidden)).toBeOnTheScreen();
+        expect(screen.queryByText("Comment 33")).toBeNull();
+        safety.stop();
+    });
+
+    test.each([
+        ["shown by hand", undefined],
+        ["reached by a link", "1"],
+    ])(
+        "an older comment of a blocked person, %s, is folded or opened",
+        async (_how, commentId) => {
+            const server = detailed();
+            server.comments["5"] = Array.from({ length: 8 }, (_, i) =>
+                i ? comment(i + 1) : comment(1, { senderId: "ben", senderName: "Ben Okafor" })
+            );
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" commentId={commentId} />);
+            // The page opens at the newest one, or at the one of the link.
+            const first = commentId ? "Comment 1" : "Comment 8";
+            expect(await screen.findByText(first)).toBeOnTheScreen();
+            if (!commentId) {
+                // Behind the row of the older ones, and nothing of it is drawn.
+                expect(screen.queryByText("Comment from Ben Okafor", hidden)).toBeNull();
+                await fireEvent.press(screen.getByRole("button", { name: /earlier.*Show$/ }));
+                expect(screen.queryByText("Comment 1")).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Ben Okafor. Show" })
+                );
+            }
+            expect(screen.getByText("Comment 1")).toBeOnTheScreen();
+            safety.stop();
+        }
+    );
 
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);

@@ -8,16 +8,20 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { openPerson } from "@/features/people/open-person";
 import { chatPicture } from "@/features/pictures/use-picture";
+import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
+import { blockedPreview } from "@shared/folding";
 import { format } from "@shared/format";
+import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { type ChatAct, chatSwipe } from "./use-chat-swipe";
 
@@ -62,7 +66,19 @@ export const ChatListRow = memo(function ChatListRow({
     const said = useSpokenEmoji();
     // The marks grow with the words beside them.
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
-    const row = chatRow(chat, userId, t.chats.row, draft);
+    // The last words of a person who was blocked are not shown: only that they wrote.
+    const safety = useSafetyState();
+    const blocked =
+        !draft && safety ? blockedPreview(chat.latestMessage, safety, chat.kind) : null;
+    const plain = chatRow(chat, userId, t.chats.row, draft);
+    const row = blocked
+        ? {
+              ...plain,
+              from: null,
+              text: format(t.safety.fold.preview, { name: blocked.name }),
+              media: null,
+          }
+        : plain;
     const unread = row.unread !== null || row.marked;
     const time = row.at === null ? "" : times.short(row.at, now);
     const line = row.from
@@ -101,6 +117,7 @@ export const ChatListRow = memo(function ChatListRow({
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
+        row.viaApp && format(t.inbox.words.said.via, { app: VIA_APP_NAMES[row.viaApp] }),
         row.text && said(line),
         time,
     ];
@@ -213,6 +230,16 @@ export const ChatListRow = memo(function ChatListRow({
                                 gap: large ? spacing.xs : GAP,
                             }}
                         >
+                            {row.viaApp ? (
+                                <View
+                                    style={{
+                                        marginTop: 2,
+                                        marginEnd: large ? 0 : spacing.xs - GAP,
+                                    }}
+                                >
+                                    <ViaAppMark app={row.viaApp} spoken />
+                                </View>
+                            ) : null}
                             {row.media || row.draft ? (
                                 <LineSymbol
                                     name={row.media ? MEDIA_ICON[row.media] : "pencil"}

@@ -66,7 +66,11 @@ export function StatusScreen() {
     const { person, profile } = useMyProfile();
     const [now] = useState(Date.now);
     const current = statusNow(person, now);
-    const until = current ? (person?.statusUntil ?? null) : null;
+    const endsAt = current ? (person?.statusUntil ?? null) : null;
+    // The end of a day is shown as the choice that it was.
+    const until =
+        (["today", "week"] as const).find((one) => endsAt && statusEnd(one, now) === endsAt) ??
+        endsAt;
     /** What was changed here. Until then it is what the person has. */
     const [written, setWritten] = useState<{ emoji: string; text: string } | null>(null);
     const [chosen, setChosen] = useState<End | null>(null);
@@ -193,7 +197,10 @@ export function StatusScreen() {
                             clearButtonMode="while-editing"
                             returnKeyType="done"
                             onChangeText={(next) => change({ text: next })}
-                            style={[type.body.style, { flex: 1, minHeight: 52 }]}
+                            style={[
+                                type.body.style,
+                                { flex: 1, minHeight: 52, paddingVertical: spacing.sm },
+                            ]}
                         />
                     </CardRow>
                     <MenuRow

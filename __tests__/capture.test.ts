@@ -424,6 +424,15 @@ test.each([
     });
 });
 
+test.each([409, 429])("the code of a %i refusal is read too", async (status) => {
+    const api = createApi({
+        base: "https://api.example.com",
+        send: async () => ({ status, json: async () => ({ error: "No.", code: "block_limit" }) }),
+        token: async () => "a",
+    });
+    await expect(api.post("/api/v3/blocks/", {})).rejects.toMatchObject({ code: "block_limit" });
+});
+
 test("a 410 of something in between keeps the text", async () => {
     const { server } = await setup();
     await capture.change({ text: "Mine" });
@@ -850,4 +859,35 @@ test("a text waiting behind stays when two refused ones are changed", async () =
     await capture.change({ text: "" });
     capture.end();
     expect(capture.get().draft).toMatchObject({ text: "A message, changed", source });
+});
+
+test("one that the list of to-dos has sent is not sent again, and Undo still works", async () => {
+    const { server } = await setup();
+    await capture.change({ text: "Buy milk" });
+    server.next(answersWith(new ApiError("offline", undefined, false, true)));
+    expect(await capture.save(closed)).toBe("kept");
+    const [item] = capture.get().items;
+    await capture.forget(item!.id, "77");
+    expect(capture.get()).toMatchObject({ items: [], notice: { kind: "saved", canUndo: true } });
+    const before = server.calls.length;
+    await capture.flush();
+    expect(server.calls).toHaveLength(before);
+    // Of one that is not here nothing happens.
+    await capture.forget("other", "78");
+    expect(await capture.undo()).toBe(true);
+    expect(capture.get().draft.text).toBe("Buy milk");
+});
+
+test("the words of a to-do are not mixed with a half-written draft, also when refused", async () => {
+    const { server } = await setup();
+    await capture.refreshProjects();
+    await capture.change({ kind: "note", text: "Private" });
+    await capture.take({ kind: "task", text: "Order paper", project: null, source: null });
+    server.next(answersWith(new ApiError("not-found", 404, true)));
+    expect(await capture.save(open)).toBe("refused");
+    expect(capture.get().draft).toMatchObject({
+        kind: "task",
+        text: "Order paper",
+        aside: { kind: "note", text: "Private" },
+    });
 });

@@ -147,6 +147,16 @@ describe("the status", () => {
         expect(save).toHaveBeenLastCalledWith({ status: "", statusUntil: null });
     });
 
+    test("one that is for today says so, not the next day's first minute", async () => {
+        await me({
+            customStatus: "🏡 WFH",
+            customStatusExpiry: new Date(new Date().setHours(24, 0, 0, 0)).toISOString(),
+        });
+        await render(<StatusScreen />);
+        expect(screen.getByText("Today", { includeHiddenElements: true })).toBeOnTheScreen();
+        expect(button("Save")).toBeDisabled();
+    });
+
     test("the end counts from when it is saved, and a time of one's own is picked", async () => {
         await me();
         await render(<StatusScreen />);

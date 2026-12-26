@@ -46,7 +46,7 @@ public final class ScreenCover: ExpoAppDelegateSubscriber {
                 .first(where: { $0.session.role == .windowApplication })
         else { return }
         let window = UIWindow(windowScene: scene)
-        // Above the alerts and sheets of the app, and above the window the keyboard is in.
+        // Above the alerts and sheets of the app. The keyboard is the system's and stays above it.
         window.windowLevel = UIWindow.Level(rawValue: 10_000_001)
         window.rootViewController = CoverScreen()
         window.isHidden = false

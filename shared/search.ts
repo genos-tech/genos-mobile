@@ -203,6 +203,8 @@ export interface SearchOptions {
     /** Only this chat. */
     channelId?: string;
     refs: RefWords;
+    /** The people this person blocked, also without a network. */
+    blocked?: () => ReadonlySet<string>;
     onError?: (error: unknown) => void;
 }
 
@@ -223,6 +225,7 @@ const text = (value: unknown): string | null =>
 
 export function createSearch(options: SearchOptions) {
     const { store, api, teamId, channelId, refs, onError = () => {} } = options;
+    const { blocked = () => new Set<string>() } = options;
     let state = IDLE;
     const listeners = new Set<() => void>();
     /** Changes with every question, so an answer to an older one is left alone. */
@@ -253,7 +256,8 @@ export function createSearch(options: SearchOptions) {
         // Genos wrote it in English, and each reader sees it in their own language.
         if (systemNotice != null || message.deletedAt) return null;
         // Written by someone this person has blocked.
-        if (message.fromBlocked === true) return null;
+        const writer = (message.sender as Row | null | undefined)?.userId;
+        if (message.fromBlocked === true || blocked().has(writer as string)) return null;
         const all = searchText(message, refs);
         const parts = some ? someOf(all, words) : excerpt(all, words);
         if (!parts) return null;

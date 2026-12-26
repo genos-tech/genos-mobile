@@ -15,17 +15,20 @@ import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/cha
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
+import type { Todos } from "@shared/todos";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
 import type { Team } from "@shared/teams";
+import type { ViaApp } from "@shared/via-app";
 
 import { NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;
 
@@ -260,6 +263,8 @@ interface TestChat {
     mention?: boolean;
     /** Marked unread by hand. */
     marked?: boolean;
+    /** The AI app the last line was written through. */
+    app?: ViaApp;
 }
 
 const { direct, group, project } = ChatKind;
@@ -288,6 +293,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "Thanks, I’ll read it tonight",
         },
@@ -344,6 +350,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "ありがとうございます。今夜読みます",
         },
@@ -371,6 +378,13 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             text: "リンドホルムの訪問は木曜日になりました",
         },
         {
+            name: "نادية حداد",
+            kind: direct,
+            ago: 3 * day - 30,
+            by: "نادية حداد",
+            text: "شكراً، الملف كامل الآن. أراك يوم 14.",
+        },
+        {
             name: "受付チーム",
             kind: group,
             ago: 3 * day,
@@ -389,6 +403,8 @@ type Talk = {
     /** Each emoji with the people who chose it. */
     reactions?: Record<string, string[]>;
     replies?: Talk[];
+    /** The AI app it was written through. */
+    app?: ViaApp;
 };
 
 const words = (text: string, styles = {}) => ({ type: "text", text, styles });
@@ -439,6 +455,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["Clara Lind", "me"], "🎉": ["Ben Okafor"] },
             replies: [
                 {
@@ -497,6 +514,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("Looking at it now, on the train. "), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["Ben Okafor", "Clara Lind"] },
         },
@@ -523,6 +541,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["森 愛子", "me"], "🎉": ["高橋 健一"] },
             replies: [
                 {
@@ -577,6 +596,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("いま電車の中で見ています。"), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["高橋 健一", "Clara Lind"] },
         },
@@ -685,13 +705,18 @@ export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onOffline">[]): void {
+export function goTestOffline(
+    ...parts: Pick<Chats | Inbox | Notes | Tasks | Todos, "onOffline">[]
+): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 
 const toMessage =
     (channelId: string, now: number, userId: string, root?: string) =>
-    ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
+    (
+        { by, ago, blocks, task, reactions = {}, replies = [], app }: Talk,
+        index: number
+    ): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
             name === "me"
@@ -706,6 +731,7 @@ const toMessage =
             threadRootId: root ?? null,
             replyCount: replies.length,
             sender: person(by),
+            ...(app && { metadata: { via: { kind: "oauth", app } } }),
             body: blocks ?? [],
             bodyText: task?.title ?? "",
             ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
@@ -855,6 +881,7 @@ export async function fillWithTestChats(
                 },
             ],
             bodyText: [text, ...names.map((name) => `:${name}:`)].join(" ").trim(),
+            ...(chat.app && { metadata: { via: { kind: "oauth", app: chat.app } } }),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,
@@ -915,6 +942,7 @@ export async function fillWithTestChats(
             : null;
     const talk = [
         ...TALK[language],
+        ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
         ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
     ];
     await store.applyDelta(channelId, "main", {
@@ -948,8 +976,9 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
-    // They would stand between that message and the field.
-    if (compared) return;
+    // They would stand between that message and the field. A picture for the App Store shows a
+    // chat in which all is well.
+    if (compared || Settings.get("genosTestStore")) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");

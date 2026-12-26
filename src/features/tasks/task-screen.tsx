@@ -23,6 +23,7 @@ import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
 import { EmojiText } from "@/features/emoji/emoji-text";
@@ -31,6 +32,8 @@ import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
+import { CommentMenu, useCommentFold } from "@/features/safety/comment-safety";
+import { FoldLine } from "@/features/safety/fold-line";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -286,6 +289,7 @@ export function TaskScreen({
                                     <Attached task={item.attached} />
                                 ) : (
                                     <Comment
+                                        taskId={id}
                                         comment={item.comment}
                                         time={times.moment(item.comment.at, today)}
                                         marked={String(item.comment.id) === commentId}
@@ -699,10 +703,12 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
 const PICTURE = 32;
 
 function Comment({
+    taskId,
     comment,
     time,
     marked,
 }: {
+    taskId: string;
     comment: TaskComment;
     time: string;
     /** The one that a link led to. */
@@ -710,6 +716,10 @@ function Comment({
 }) {
     const t = useMessages();
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    const { line, hidden } = useCommentFold(comment, marked);
+    if (line && hidden) {
+        return <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />;
+    }
     return (
         <View
             style={{
@@ -725,6 +735,9 @@ function Comment({
         >
             <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
+                {line ? (
+                    <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />
+                ) : null}
                 <View
                     style={{
                         flexDirection: "row",
@@ -742,6 +755,12 @@ function Comment({
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
                     </ThemedText>
+                    {comment.app ? (
+                        <View style={{ alignSelf: "center" }}>
+                            <ViaAppMark app={comment.app} />
+                        </View>
+                    ) : null}
+                    <CommentMenu taskId={taskId} comment={comment} time={time} />
                 </View>
                 <MessageBody blocks={blocks} />
             </View>

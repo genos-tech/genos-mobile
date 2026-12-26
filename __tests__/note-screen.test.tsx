@@ -70,9 +70,11 @@ test("a link to a note opens it in the editor, for the person's team", async () 
         `https://genosai.dev${notePage("task", "9", { teamId: teamId!, language: "en" })}`
     );
     expect(clearBars()).toMatchObject({ "": false });
-    // Something moves until the page says that it is there.
+    // Something moves until the page says that the note's text is on it.
     const waiting = screen.getAllByLabelText("Loading").length;
     await say({ type: "ready" });
+    expect(screen.queryAllByLabelText("Loading")).toHaveLength(waiting);
+    await say({ type: "drawn" });
     // The list of notes below it still waits for its answer.
     expect(screen.queryAllByLabelText("Loading")).toHaveLength(waiting - 1);
 });

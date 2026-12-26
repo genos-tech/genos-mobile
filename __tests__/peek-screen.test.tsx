@@ -5,6 +5,8 @@ import { openPeek } from "@/features/peek/peek";
 import { PeekContent } from "@/features/peek/peek-content";
 import { PeekScreen } from "@/features/peek/peek-screen";
 
+import { safetyOf } from "./helpers/safety";
+
 import { stopTasks, task, testTasks, FakeTaskServer } from "./helpers/tasks";
 
 const mockOptions = jest.fn((_options: unknown) => null);
@@ -126,3 +128,75 @@ test("the sheet is as high as what is in it, and a long one can be pulled up", a
     await fireEvent(screen.getByTestId("looked-into"), "layout", measured(2000));
     expect(detents()).toEqual([0.5, 1]);
 });
+
+test.each(["chat", "thread"] as const)(
+    "looking into a %s folds a blocked person, and the next one says who it is",
+    async (kind) => {
+        const by = (seq: number, userId: string, userName: string) => ({
+            ...said(seq, `words ${seq}`),
+            sender: { userId, userName },
+        });
+        // Oldest first: Clara, Viktor twice, Clara twice.
+        const talk = [
+            by(1, "clara", "Clara Lind"),
+            by(2, "vik", "Viktor Hale"),
+            by(3, "vik", "Viktor Hale"),
+            by(4, "clara", "Clara Lind"),
+            by(5, "clara", "Clara Lind"),
+        ];
+        const chat = { id: "c1", kind: 2, title: "Kiosk launch", unreadCount: 0 };
+        const chats = { chats: [chat] };
+        const view = (value: object) => ({
+            get: () => value,
+            subscribe: () => () => {},
+            open: async () => {},
+            close: () => {},
+        });
+        const room = {
+            messages: [...talk].reverse(),
+            unsent: [],
+            status: "ready",
+            older: "end",
+            newer: "end",
+            target: null,
+            newFrom: null,
+            threads: {},
+            failedIn: [],
+        };
+        const thread = {
+            root: talk[0],
+            replies: [...talk.slice(1)].reverse(),
+            status: "ready",
+            missing: false,
+            unsent: [],
+        };
+        const { safety } = await safetyOf({ blocked: [["vik", "Viktor Hale"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: {
+                safety,
+                chats: { get: () => chats, subscribe: () => () => {} },
+                rooms: new Set(),
+                room: () => view(room),
+                thread: () => view(thread),
+            },
+        } as unknown as DataState);
+        await render(
+            <PeekContent
+                peek={
+                    kind === "chat"
+                        ? { kind, id: "c1" }
+                        : { kind, chatId: "c1", rootId: talk[0]!.id }
+                }
+            />
+        );
+        await act(async () => {});
+        expect(screen.queryByText("words 2")).toBeNull();
+        expect(screen.queryByText("words 3")).toBeNull();
+        expect(screen.getByText("2 messages from Viktor Hale")).toBeOnTheScreen();
+        expect(screen.getByText("words 4")).toBeOnTheScreen();
+        const named = screen.queryAllByText("Clara Lind", { includeHiddenElements: true });
+        expect(named).toHaveLength(2);
+        safety.stop();
+    }
+);

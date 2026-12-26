@@ -65,11 +65,23 @@ export const filterMenu = (
 export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () => void }) {
     const t = useMessages();
     if (value === "all") return null;
-    const name = filterName(value, t);
+    return <Chip name={filterName(value, t)} back={t.tasks.filter.remove} onClear={onClear} />;
+}
+
+export function Chip({
+    name,
+    back,
+    onClear,
+}: {
+    name: string;
+    /** What a tap does, for a screen reader. */
+    back: string;
+    onClear: () => void;
+}) {
     return (
         <Press
             accessibilityRole="button"
-            accessibilityLabel={`${name}. ${t.tasks.filter.remove}`}
+            accessibilityLabel={`${name}. ${back}`}
             onPress={onClear}
             style={{
                 flexDirection: "row",

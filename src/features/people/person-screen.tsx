@@ -15,6 +15,7 @@ import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
+import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -23,7 +24,7 @@ import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
-import { statusNow } from "@shared/my-profile";
+import { lastMoment, statusNow } from "@shared/my-profile";
 import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
@@ -138,7 +139,7 @@ export function PersonScreen({
                   !mine && {
                       name: words.status,
                       value: until
-                          ? `${status}\n${format(t.status.until, { time: times.ahead(until, now) })}`
+                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now) })}`
                           : status,
                   },
               time && {
@@ -185,6 +186,8 @@ export function PersonScreen({
                     .filter(Boolean)
                     .join(" · ")}
             />
+
+            {shown && !mine ? <YouBlocked userId={userId} name={name} /> : null}
 
             {shown && !mine && starter ? (
                 <View style={{ alignItems: "center", gap: spacing.sm }}>
@@ -246,7 +249,9 @@ export function PersonScreen({
                             text={status || t.status.empty}
                             detail={
                                 until
-                                    ? format(t.status.until, { time: times.ahead(until, now) })
+                                    ? format(t.status.until, {
+                                          time: times.ahead(lastMoment(until), now),
+                                      })
                                     : undefined
                             }
                             opens
@@ -289,8 +294,14 @@ export function PersonScreen({
                             }}
                         />
                     ) : null}
-                    {/* The place for what can be done about a person, such as Report and Block
-                        (MIP-3632): `ActionRow`s in one card, not on one's own page (`mine`). */}
+                    {mine ? null : (
+                        <PersonSafety
+                            userId={userId}
+                            name={name}
+                            detail={[person.title, person.team].filter(Boolean).join(", ")}
+                            picture={listed?.picture ?? ""}
+                        />
+                    )}
                 </>
             )}
         </ScrollView>
