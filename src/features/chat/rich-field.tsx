@@ -189,6 +189,12 @@ function formatsOf(state: OnChangeStateEvent): Formats {
     };
 }
 
+/**
+ * What each picture in a field stands for, so that the words keep the emoji's name. One for all
+ * fields: a picture copied from one chat's field can be pasted into another's.
+ */
+const stands = new Map<string, string>();
+
 const isSign = (sign: string): sign is Sign => sign === "@" || sign === "#";
 
 /** ":" is here so that a team's emoji keeps its look. */
@@ -235,8 +241,6 @@ export function RichField({
     const { fontScale } = useWindowDimensions();
     const field = useRef<EnrichedTextInputInstance>(null);
     const pictureOf = usePictureOnDevice();
-    /** What each picture in the field stands for, so that the words keep the emoji's name. */
-    const [stands] = useState(() => new Map<string, string>());
     // As large as in the sent message (`emoji-text.tsx`).
     const side = Math.round(Number(type.body.style.fontSize) * 1.15 * fontScale);
 
@@ -287,7 +291,9 @@ export function RichField({
                 const emoji = pictures.find((one) => one.name === nameOf(text));
                 const picture = emoji ? pictureOf(emoji.url) : null;
                 if (!picture) return field.current?.setMention(":", text);
-                if (!stands.has(picture)) stands.set(picture, text);
+                // As the draft names it, so that it is a picture again when the draft is opened.
+                const named = draftHtml(text, [], pictures, t.chats.row.refs);
+                stands.set(picture, /<mention\b[^>]*>[^<]*<\/mention>/.exec(named)?.[0] ?? text);
                 field.current?.setImage(picture, side, side);
             },
             toggle: (format) => field.current && toggles[format](field.current),
@@ -332,11 +338,13 @@ export function RichField({
                 paddingStart: spacing.md,
                 ...style,
             }}
-            onChangeText={({ nativeEvent }) => {
-                setWords(nativeEvent.value);
-                onText(nativeEvent.value);
+            onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
+            onChangeHtml={({ nativeEvent }) => {
+                const next = kept(nativeEvent.value);
+                // From the draft, where a team emoji has its name and not only its picture.
+                setWords(draftPlain(next));
+                onDraft(next);
             }}
-            onChangeHtml={({ nativeEvent }) => onDraft(kept(nativeEvent.value))}
             onChangeState={({ nativeEvent }) => onFormats(formatsOf(nativeEvent))}
             onStartMention={(sign) => {
                 if (isSign(sign)) onNaming({ sign, query: "" });
