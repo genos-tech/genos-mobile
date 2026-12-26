@@ -1,6 +1,6 @@
 import type { SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { TextInput, View } from "react-native";
+import { Alert, TextInput, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
@@ -163,29 +163,75 @@ const ABOUT_ICON: Record<number, SymbolViewProps["name"]> = {
     [ItemType.note]: "doc.text",
 };
 
-function ItemCard({ item, request, names, offline, actions }: Props & { item: Item }) {
+/** A share says what kind of thing it is. */
+const SHARED_ICON: Record<string, SymbolViewProps["name"]> = {
+    project: icons.task,
+    channel: "bubble.left.and.bubble.right",
+    note_folder: "folder",
+};
+
+function ItemCard({ item, request, names, times, now, offline, actions }: Props & { item: Item }) {
     const t = useMessages();
     const row = requestRow(item, t.inbox.words, t.chats.row, names);
-    const { target } = row;
+    const { target, until } = row;
+    const shared = item.type === ItemType.share ? String(item.optionals.object_type ?? "") : "";
+    const about = row.about
+        ? [
+              {
+                  icon: SHARED_ICON[shared] ?? ABOUT_ICON[item.type] ?? "person.2",
+                  text: row.about,
+              },
+          ]
+        : [];
+    // What an answer, or none, leads to.
+    const note: Fact | null = until
+        ? {
+              icon: "clock",
+              text: format(t.inbox.until, { day: times.coming(until, now) }),
+          }
+        : item.type === ItemType.connection
+          ? { icon: "info.circle", text: t.inbox.connectionNote }
+          : item.type === ItemType.share
+            ? { icon: "info.circle", text: t.inbox.shareNote }
+            : null;
+
+    const approve = () => {
+        const send = () => actions.decide(item.key, "approved");
+        // The one answer that cannot be taken back from here.
+        if (item.type !== ItemType.ownership) return send();
+        const values = { name: row.person, team: row.about };
+        Alert.alert(
+            format(t.inbox.giveTeam.title, values),
+            format(t.inbox.giveTeam.body, values),
+            [
+                { text: t.inbox.giveTeam.cancel, style: "cancel" },
+                { text: t.inbox.approve, style: "destructive", onPress: send },
+            ]
+        );
+    };
+
     return (
         <Card
             picture={<Face name={row.person} size={AVATAR} userId={row.userId} />}
             who={row.userId ? { id: row.userId, name: row.person } : null}
             sentence={row.sentence}
-            meta={
-                row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []
-            }
+            meta={[about, note && request.result === null ? [note] : []]}
             opens={row.about}
             onOpen={target ? () => actions.open(target) : undefined}
         >
-            <Outcome request={request} person={row.person} offline={offline}>
+            <Outcome
+                request={request}
+                person={row.person}
+                offline={offline}
+                approved={t.inbox.acceptedIn[shared as keyof typeof t.inbox.acceptedIn]}
+            >
                 {canAnswer(item) ? (
                     <>
                         <Button
                             small
                             variant="primary"
                             title={t.inbox.approve}
-                            onPress={() => actions.decide(item.key, "approved")}
+                            onPress={approve}
                         />
                         <Button
                             small
@@ -331,11 +377,14 @@ function Outcome({
     request,
     person,
     offline,
+    approved,
     children,
 }: {
     request: Request;
     person: string;
     offline: boolean;
+    /** Said instead of "Approved", where there is more to say. */
+    approved?: string;
     children: ReactNode;
 }) {
     const t = useMessages();
@@ -368,18 +417,28 @@ function Outcome({
             </>
         );
     }
-    return <Line request={request} person={person} offline={offline} shown={shown} />;
+    return (
+        <Line
+            request={request}
+            person={person}
+            offline={offline}
+            approved={approved}
+            shown={shown}
+        />
+    );
 }
 
 function Line({
     request: { waiting, result },
     person,
     offline,
+    approved,
     shown,
 }: {
     request: Request;
     person: string;
     offline: boolean;
+    approved?: string;
     shown: Shown;
 }) {
     const words = useMessages().inbox;
@@ -413,7 +472,11 @@ function Line({
                     text={`${t[result.is]}. ${format(t.notTold, { name: person })}`}
                 />
             ) : (
-                <Said shown={shown} icon="checkmark.circle.fill" text={t[result.is]} />
+                <Said
+                    shown={shown}
+                    icon="checkmark.circle.fill"
+                    text={result.is === "approved" && approved ? approved : t[result.is]}
+                />
             );
         case "already":
             return (

@@ -176,6 +176,39 @@ export const en = {
         activities: "Activities",
         /** Said after "Done", next to "Undo". */
         marked: "Marked done",
+        /** At the end of the Activities heading, which says how many there are. */
+        markAll: "Mark all as done",
+        /** Said after "Mark all as done", next to "Undo". */
+        markedAll: "{count} marked done",
+        /** Above the list: everything, or only what was not seen. */
+        filters: { all: "All", unread: "Unread" },
+        nothingUnread: {
+            title: "Nothing unread",
+            body: "You’ve seen everything here.",
+            showAll: "Show all",
+        },
+        /** Giving the team away asks once more. */
+        giveTeam: {
+            title: "Make {name} the owner?",
+            body: "{name} becomes the owner of {team}, and you stop being its owner.",
+            cancel: "Cancel",
+        },
+        /** Under an ownership request: silence gives the team away. */
+        until: "Answer by {day}, or they can take ownership",
+        connectionNote: "Connecting by itself gives them access to nothing",
+        shareNote: "Accept to open it, then add your own people",
+        /** Where a shared thing is after it was accepted. */
+        acceptedIn: {
+            channel: "Approved. It’s in your chat list now.",
+            project: "Approved. It’s in your projects now.",
+            note_folder: "Approved. It’s in your shared notes now.",
+        },
+        /** The screen of a report or a digest. */
+        read: {
+            gone: "This report is gone",
+            goneBody: "It is not in your inbox any more.",
+            late: "Late",
+        },
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",
@@ -226,6 +259,11 @@ export const en = {
                 project: "{name} wants to join the project",
                 group: "{name} wants to join the group chat",
                 note: "{name} wants access to your note",
+                ownership: "{name} wants to become the owner of your team",
+                connection: "{name} wants to connect with your team",
+                shareProject: "{name} wants to share a project with your team",
+                shareChat: "{name} wants to share a chat with your team",
+                shareFolder: "{name} wants to share a note folder with your team",
             },
             said: {
                 mentioned: "{name} mentioned you",

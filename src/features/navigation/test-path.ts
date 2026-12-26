@@ -31,6 +31,7 @@ const SCREENS = [
     "/chat/test-chat-4/pinned",
     "/flagged",
     "/inbox",
+    "/genos-report/test-inbox-6",
     "/new-chat",
     // As the device has them: a note and a page note.
     "/note/test-note-1?kind=personal",

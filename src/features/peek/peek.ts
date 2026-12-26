@@ -22,7 +22,7 @@ export function peekOf(
     target: Target | null,
     words: string[]
 ): { peek: Peek; path: string } | null {
-    if (!target || "web" in target) return null;
+    if (!target || "web" in target || "report" in target) return null;
     if ("thread" in target) {
         const { chatId, rootId } = target.thread;
         return {
