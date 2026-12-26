@@ -9,9 +9,11 @@ import type { Milestone, Sprint } from "@shared/task-server";
 
 import { nodeDatabase } from "./helpers/node-database";
 import { FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
+import { ApiError } from "@shared/api";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars: make } = jest.requireActual("./helpers/task-bars");
@@ -175,6 +177,20 @@ test("an answer that was lost does not make a second one", async () => {
     await fireEvent.changeText(screen.getByLabelText("Name"), "Spring release");
     await act(() => fireEvent.press(screen.getByRole("button", { name: "Create" })));
     await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("/task/904"));
+    expect(server.written).toHaveLength(1);
+});
+
+test("while the plan cannot be read, trying again makes none", async () => {
+    const { server, tasks } = await show(<NewMilestoneScreen projectId={1} sprintId={null} />);
+    await waitFor(() => expect(tasks.get("plan:1").status).toBe("ready"));
+    const fields = { title: "Spring release", due: null, sprintId: null };
+    server.lose = true;
+    server.refuse.set("/api/v2/milestone/list/", new ApiError("offline"));
+    await act(async () => void (await tasks.addMilestone(1, fields).catch(() => {})));
+    await act(async () => void (await tasks.addMilestone(1, fields).catch(() => {})));
+    expect(server.written).toHaveLength(1);
+    server.refuse.clear();
+    await act(async () => expect(await tasks.addMilestone(1, fields)).toBe("904"));
     expect(server.written).toHaveLength(1);
 });
 

@@ -3,8 +3,10 @@
  * what is allowed. What is offered here follows its rules, so that a choice is rarely refused.
  */
 import { type Api, ApiError } from "./api";
+import { createTurns } from "./in-turn";
 import type { NoteKind } from "./links";
 import { type Folder, type NoteLists, shelfOf } from "./notes";
+import { isUnclear } from "./tasks";
 
 export type FolderSection = Folder["section"];
 /** What can be starred here. */
@@ -125,6 +127,8 @@ export function createNoteFolders({
     teamId,
     userId,
     changed,
+    shown,
+    anew,
 }: {
     /** Null in a build with no servers. */
     api: Api | null;
@@ -132,6 +136,9 @@ export function createNoteFolders({
     userId: string;
     /** The lists are not what they were: they are asked for again. */
     changed: () => Promise<unknown>;
+    /** The lists as the device has them, and as the server has them now. */
+    shown: () => NoteLists | null;
+    anew: () => Promise<NoteLists | null>;
 }) {
     const who = { team_id: teamId, user_id: userId };
     const at = (section: FolderSection) =>
@@ -139,10 +146,50 @@ export function createNoteFolders({
 
     async function change<T>(work: (api: Api) => Promise<T>): Promise<T> {
         if (!api) throw new ApiError("offline");
-        const result = await work(api);
-        // It is done, whether or not the lists can be read right now.
-        void changed().catch(() => {});
-        return result;
+        try {
+            return await work(api);
+        } finally {
+            // Also after a lost answer. Whether they can be read right now does not matter here.
+            void changed().catch(() => {});
+        }
+    }
+
+    const stars = createTurns();
+    /** What was being made when the answer was lost, with what was there before. */
+    const lost = new Map<string, Set<string>>();
+
+    async function server(): Promise<NoteLists> {
+        const lists = await anew();
+        if (!lists) throw new ApiError("offline");
+        return lists;
+    }
+
+    /**
+     * The server makes one for every request. Where an answer was lost, the lists say whether it
+     * was made, also at the next try.
+     */
+    async function make(
+        about: string,
+        matching: (lists: NoteLists) => string[],
+        send: () => Promise<string>
+    ): Promise<string> {
+        const before = lost.get(about);
+        const known = before ?? new Set(matching(shown() ?? (await server())));
+        const arrived = (lists: NoteLists) => matching(lists).find((id) => !known.has(id));
+        let id = before && arrived(await server());
+        if (!id) {
+            try {
+                id = await send();
+            } catch (error) {
+                if (!isUnclear(error)) throw error;
+                lost.set(about, known);
+                const lists = await anew().catch(() => null);
+                id = lists ? arrived(lists) : undefined;
+                if (!id) throw error;
+            }
+        }
+        lost.delete(about);
+        return id;
     }
 
     return {
@@ -154,12 +201,27 @@ export function createNoteFolders({
             visibility: Visibility | null = null
         ) {
             return change((api) =>
-                api.post(at(section), {
-                    ...who,
-                    name,
-                    parent_folder_id: parent,
-                    ...(section === "team" && { visibility }),
-                })
+                make(
+                    JSON.stringify(["folder", section, name, parent]),
+                    (lists) =>
+                        lists.folders
+                            .filter(
+                                (one) =>
+                                    one.section === section &&
+                                    one.parent === parent &&
+                                    one.name === name.trim()
+                            )
+                            .map((one) => String(one.id)),
+                    async () => {
+                        await api.post(at(section), {
+                            ...who,
+                            name,
+                            parent_folder_id: parent,
+                            ...(section === "team" && { visibility }),
+                        });
+                        return "made";
+                    }
+                )
             );
         },
 
@@ -181,40 +243,68 @@ export function createNoteFolders({
 
         remove(folder: Folder) {
             return change((api) =>
-                api.delete(at(folder.section), { ...who, folder_id: String(folder.id) })
+                api
+                    .delete(at(folder.section), { ...who, folder_id: String(folder.id) })
+                    .catch((error: unknown) => {
+                        // Gone already, also when an earlier answer was lost.
+                        if (!(error instanceof ApiError) || error.kind !== "not-found")
+                            throw error;
+                    })
             );
         },
 
         /** Starred, for this person only, or no longer. */
         async star(one: Starred, on: boolean) {
             if (!api) throw new ApiError("offline");
-            const folder = one.kind === "folder";
-            const path = `/api/v2/note/favorite/${folder ? "folder/" : ""}`;
-            const what: Record<string, string> = folder
-                ? { folder_id: one.id }
-                : { note_id: one.id, note_type: String(NOTE_TYPES[one.noteKind]) };
-            if (on) await api.post(path, { ...who, ...what });
-            else {
-                await api.delete(path, { ...who, ...what }).catch((error: unknown) => {
-                    // Already taken away, on another device.
-                    if (!(error instanceof ApiError) || error.kind !== "not-found") throw error;
-                });
-            }
+            // One after the other: what was tapped last is what stays.
+            await stars(starredKey(one), async () => {
+                const folder = one.kind === "folder";
+                const path = `/api/v2/note/favorite/${folder ? "folder/" : ""}`;
+                const what: Record<string, string> = folder
+                    ? { folder_id: one.id }
+                    : { note_id: one.id, note_type: String(NOTE_TYPES[one.noteKind]) };
+                if (on) await api.post(path, { ...who, ...what });
+                else {
+                    await api.delete(path, { ...who, ...what }).catch((error: unknown) => {
+                        // Already taken away, on another device.
+                        if (!(error instanceof ApiError) || error.kind !== "not-found")
+                            throw error;
+                    });
+                }
+            });
         },
 
         /** An empty note, in a folder or at the top of My Notes. Its id. */
         newNote(title: string, folder: number | null): Promise<string> {
-            return change(async (api) => {
-                const made = await api.post<{ noteId?: unknown }>("/api/v2/note/personal/", {
-                    ...who,
-                    title,
-                    folder_id: folder,
-                    // What the web app begins a note with.
-                    body: [{ type: "paragraph", content: [], children: [] }],
-                });
-                if (typeof made?.noteId !== "number") throw new ApiError("rejected");
-                return String(made.noteId);
-            });
+            return change((api) =>
+                make(
+                    JSON.stringify(["note", title, folder]),
+                    (lists) =>
+                        lists.notes
+                            .filter(
+                                (one) =>
+                                    one.kind === "personal" &&
+                                    one.folder === folder &&
+                                    one.parent === null &&
+                                    one.title === title.trim()
+                            )
+                            .map((one) => one.id),
+                    async () => {
+                        const made = await api.post<{ noteId?: unknown }>(
+                            "/api/v2/note/personal/",
+                            {
+                                ...who,
+                                title,
+                                folder_id: folder,
+                                // What the web app begins a note with.
+                                body: [{ type: "paragraph", content: [], children: [] }],
+                            }
+                        );
+                        if (typeof made?.noteId !== "number") throw new ApiError("rejected");
+                        return String(made.noteId);
+                    }
+                )
+            );
         },
     };
 }

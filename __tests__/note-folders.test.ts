@@ -104,7 +104,14 @@ test("each change is sent to its route, and the lists are asked for again", asyn
         put: async (path: string, body: unknown) => void calls.push(["put", path, body]),
         delete: async (path: string, query: unknown) => void calls.push(["delete", path, query]),
     } as unknown as Api;
-    const does = createNoteFolders({ api, teamId: "t", userId: "u", changed });
+    const does = createNoteFolders({
+        api,
+        teamId: "t",
+        userId: "u",
+        changed,
+        shown: () => lists,
+        anew: async () => lists,
+    });
     const who = { team_id: "t", user_id: "u" };
     await does.create("mine", "A", null);
     await does.create("team", "B", null, "public");
@@ -141,7 +148,14 @@ test("each change is sent to its route, and the lists are asked for again", asyn
 });
 
 test("with no server it says offline; a folder with others' things says so", async () => {
-    const does = createNoteFolders({ api: null, teamId: "t", userId: "u", changed: jest.fn() });
+    const nothing = { shown: () => null, anew: async () => null };
+    const does = createNoteFolders({
+        api: null,
+        teamId: "t",
+        userId: "u",
+        changed: jest.fn(),
+        ...nothing,
+    });
     await expect(does.rename(folder(1), "x")).rejects.toMatchObject({ kind: "offline" });
     expect(problemOf(new ApiError("offline"))).toBe("offline");
     expect(problemOf(new ApiError("rejected", 409))).toBe("held");
@@ -153,4 +167,95 @@ test("what goes with a folder counts the notes that belong to its notes, too", (
     const own = { ...note("e", null), parent: "a" };
     const all = { ...lists, notes: [...lists.notes, own] };
     expect(contentsOf(all, all.folders[0]!)).toEqual({ folders: 2, notes: 4 });
+});
+
+describe("an answer that was lost", () => {
+    const lost = () => new ApiError("offline");
+    /** A server that does what is asked, and may then not say so. */
+    function serve() {
+        const server = { lists: { ...lists } as NoteLists, up: true, silent: false, posts: 0 };
+        const changed = jest.fn(async () => {});
+        const does = createNoteFolders({
+            api: {
+                post: async (path: string, body: Record<string, unknown>) => {
+                    server.posts += 1;
+                    const id = 40 + server.posts;
+                    if (path.endsWith("/folder/")) {
+                        const made = folder(id, null, { name: String(body.name) });
+                        server.lists = {
+                            ...server.lists,
+                            folders: [...server.lists.folders, made],
+                        };
+                    } else {
+                        const made = { ...note(String(id), 2), title: String(body.title) };
+                        server.lists = { ...server.lists, notes: [...server.lists.notes, made] };
+                    }
+                    if (server.silent) throw lost();
+                    return { noteId: id };
+                },
+                delete: async () => {
+                    if (server.silent) throw lost();
+                    throw new ApiError("not-found", 404);
+                },
+            } as unknown as Api,
+            teamId: "t",
+            userId: "u",
+            changed,
+            shown: () => lists,
+            anew: async () => (server.up ? server.lists : null),
+        });
+        return { server, does, changed };
+    }
+
+    test("trying again does not make a second note", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        server.up = false;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.up = true;
+        expect(await does.newNote("Untitled", 2)).toBe("41");
+        expect(server.posts).toBe(1);
+    });
+
+    test("nor a second folder, and the one that arrived is not reported as failed", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        await does.create("mine", "Trips", null);
+        expect(server.posts).toBe(1);
+    });
+
+    test("a deleted folder does not stay listed", async () => {
+        const { server, does, changed } = serve();
+        server.silent = true;
+        await expect(does.remove(folder(2))).rejects.toMatchObject({ kind: "offline" });
+        expect(changed).toHaveBeenCalledTimes(1);
+        server.silent = false;
+        // Trying again: it is gone already, which is what was wanted.
+        await does.remove(folder(2));
+    });
+});
+
+test("a star and then none: the second waits for the first", async () => {
+    const calls: string[] = [];
+    let arrive = () => {};
+    const api = {
+        post: () => new Promise<void>((done) => (arrive = done)).then(() => calls.push("star")),
+        delete: async () => void calls.push("unstar"),
+    } as unknown as Api;
+    const does = createNoteFolders({
+        api,
+        teamId: "t",
+        userId: "u",
+        changed: async () => {},
+        shown: () => null,
+        anew: async () => null,
+    });
+    const one = { kind: "folder", id: "2" } as const;
+    const both = [does.star(one, true), does.star(one, false)];
+    await new Promise((done) => setTimeout(done, 0));
+    expect(calls).toEqual([]);
+    arrive();
+    await Promise.all(both);
+    expect(calls).toEqual(["star", "unstar"]);
 });

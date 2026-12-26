@@ -169,7 +169,7 @@ function isSame(a: unknown, b: unknown): boolean {
 }
 
 /** The request may have done its work although it failed here. */
-const isUnclear = (error: unknown): boolean =>
+export const isUnclear = (error: unknown): boolean =>
     !(error instanceof ApiError) ||
     (!error.unsent && (error.kind === "offline" || error.kind === "server"));
 
@@ -730,29 +730,29 @@ export function createTasks(options: TasksOptions) {
         async addMilestone(projectId: number, fields: NewMilestone): Promise<string> {
             const key = `plan:${projectId}` as const;
             const about = JSON.stringify([projectId, fields.title]);
-            const made = async (known: Set<number>) => {
-                await refresh(key);
-                return get(key).value?.milestones.find(
+            // From the server itself: a copy that could not be renewed must not pass for an answer.
+            const made = async (known: Set<number>) =>
+                (await online().plan(projectId)).milestones.find(
                     (one) => !known.has(one.id) && one.title === fields.title
                 )?.taskId;
-            };
             const before = lost.get(about);
-            const found = before && (await made(before));
-            if (found) {
-                lost.delete(about);
-                return found;
-            }
-            const list = get(key).value?.milestones;
-            const known = before ?? (list && new Set(list.map((one) => one.id)));
-            let id: string;
-            try {
-                id = await online().createMilestone(projectId, fields);
-            } catch (error) {
-                if (!isUnclear(error) || !known) throw error;
-                lost.set(about, known);
-                const arrived = await made(known);
-                if (!arrived) throw error;
-                id = arrived;
+            const known =
+                before ??
+                new Set(
+                    (get(key).value ?? (await online().plan(projectId))).milestones.map(
+                        (one) => one.id
+                    )
+                );
+            let id = before && (await made(before));
+            if (!id) {
+                try {
+                    id = await online().createMilestone(projectId, fields);
+                } catch (error) {
+                    if (!isUnclear(error)) throw error;
+                    lost.set(about, known);
+                    id = await made(known).catch(() => undefined);
+                    if (!id) throw error;
+                }
             }
             lost.delete(about);
             await refresh(key);
