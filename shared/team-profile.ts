@@ -19,7 +19,7 @@ export function createTeamProfiles(options: {
             return kept ? (JSON.parse(kept) as Team) : null;
         },
 
-        /** Null in a build with no servers, and when the person is in the team no more. */
+        /** Null in a build with no servers. Fails when the person is in the team no more. */
         async load(): Promise<Team | null> {
             if (!api) return null;
             const team = (await myTeams(api)).find((one) => one.id === teamId);

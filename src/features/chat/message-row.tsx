@@ -178,11 +178,15 @@ const senderOf = (item: Item, me: Me) => {
               userId?: string;
               userName?: string;
               avatarImgPath?: string;
+              isSystemUser?: boolean;
           } | null);
     return {
         name: sender?.userName ?? "",
         mine: sender?.userId === me.userId,
         userId: sender?.userId,
+        /** Whose page there is. A project writes some lines itself, and is nobody. */
+        personId:
+            sender && "isSystemUser" in sender && sender.isSystemUser ? null : sender?.userId,
         picture: sender && "avatarImgPath" in sender ? sender.avatarImgPath : undefined,
     };
 };
@@ -193,7 +197,7 @@ function Content(props: RowProps) {
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine, userId, picture } = senderOf(item, me);
+    const { name, mine, userId, personId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -280,7 +284,7 @@ function Content(props: RowProps) {
             name: format(t.chat.openLink, { name: label }),
             open,
         })),
-        ...(userId ? [{ name: t.person.title, open: () => openPerson(userId, sender) }] : []),
+        ...(personId ? [{ name: t.person.title, open: () => openPerson(personId, sender) }] : []),
         ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
         ...(message && on && groups.length
             ? [
@@ -338,13 +342,13 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            {bare ? (
+            {bare || !personId ? (
                 <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             ) : (
                 <Face
                     name={sender}
                     size={AVATAR}
-                    userId={userId}
+                    userId={personId}
                     path={picture}
                     onLongPress={openMenu}
                 />
