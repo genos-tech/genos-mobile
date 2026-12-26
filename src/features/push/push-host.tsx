@@ -12,9 +12,8 @@ import { router, usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
-import { useUnreadChats } from "@/features/chats/use-chats";
-import { useDataState } from "@/features/data/data";
-import { useInboxCount } from "@/features/inbox/use-inbox";
+import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
+import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { openScreen } from "@/features/links/open-address";
 import { api, session } from "@/features/session/session";
 import { useLanguage } from "@/i18n";
@@ -53,16 +52,27 @@ function deviceId(): Promise<string> {
     return readId;
 }
 
-function useInFront(): boolean {
+/** When the app was started: nothing was asked of the server before that. */
+const STARTED = Date.now();
+
+/** Whether the app is in front, and since when it is, or was. */
+function useInFront(): { front: boolean; since: number } {
     // "inactive" is the app under a system alert or the control centre: still in front.
-    const [front, setFront] = useState(() => AppState.currentState !== "background");
+    const [state, setState] = useState(() => ({
+        front: AppState.currentState !== "background",
+        since: STARTED,
+    }));
     useEffect(() => {
-        const subscription = AppState.addEventListener("change", (state) =>
-            setFront(state !== "background")
+        const subscription = AppState.addEventListener("change", (next) =>
+            setState((was) => {
+                const front = next !== "background";
+                if (front === was.front) return was;
+                return { front, since: front ? Date.now() : was.since };
+            })
         );
         return () => subscription.remove();
     }, []);
-    return front;
+    return state;
 }
 
 export function PushHost({ account }: { account: OpenAccount }) {
@@ -71,7 +81,7 @@ export function PushHost({ account }: { account: OpenAccount }) {
 
 function Push({ account }: { account: OpenAccount }) {
     const path = usePathname();
-    const front = useInFront();
+    const { front, since } = useInFront();
     const language = useLanguage();
     const { userId, teamId } = account;
 
@@ -88,7 +98,9 @@ function Push({ account }: { account: OpenAccount }) {
                     shouldShowBanner: show,
                     shouldShowList: show,
                     shouldPlaySound: show,
-                    shouldSetBadge: true,
+                    // The open app writes its own number. The notification's was counted when
+                    // it was sent: it may count what is being read right now.
+                    shouldSetBadge: false,
                 };
             },
         });
@@ -163,12 +175,17 @@ function Push({ account }: { account: OpenAccount }) {
             .catch(failed("push.heartbeat_failed"));
     }, [front]);
 
-    // The icon says what the tabs say. While the app is closed, the notification brings the number.
-    const ready = useDataState().status === "ready";
+    // The icon says what the tabs say. While the app is closed, the notification brings the number,
+    // and it stays until the server has answered both lists again: before that the tabs show the
+    // copy kept on the device, which is older than the notification.
     const count = useUnreadChats() + useInboxCount();
+    const chatsAsOf = useChatsAsOf();
+    const inboxAsOf = useInboxAsOf();
+    const current = Math.min(chatsAsOf ?? 0, inboxAsOf ?? 0) >= since;
+    // Written after each answer too: the notification's number may be on the icon.
     useEffect(() => {
-        if (ready) phone.setBadge(count).catch(failed("push.badge_failed"));
-    }, [ready, count, front]);
+        if (current) phone.setBadge(count).catch(failed("push.badge_failed"));
+    }, [current, count, chatsAsOf, inboxAsOf]);
 
     return null;
 }
