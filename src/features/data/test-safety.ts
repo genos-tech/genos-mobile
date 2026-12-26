@@ -11,18 +11,22 @@ import type { InboxStore } from "@shared/inbox";
 import { ItemType } from "@shared/inbox-server";
 import type { Refusals } from "@shared/refusal";
 
+import { testId } from "./test-names";
+
 const HOUR = 60 * 60_000;
 
 const TEXTS = {
     en: {
         request: "A report about a message",
         team: "Juniper Kiosks",
+        reporter: "Aiko Mori",
         words: "Stop posting these here. Nobody asked you.",
         note: "It is the third one this week.",
     },
     ja: {
         request: "メッセージの通報",
         team: "ジュニパーキオスク",
+        reporter: "森 愛子",
         words: "ここにこういうのを投稿するのはやめてください。誰も頼んでいません。",
         note: "今週これで3回目です。",
     },
@@ -51,7 +55,7 @@ export function testSafetyApi(): Api | null {
             goesTo: "team",
             status: "open",
             createdAt: new Date(Date.now() - 2 * HOUR).toISOString(),
-            reporter: { name: "Mika Lund" },
+            reporter: { name: t.reporter },
             reportedPerson: { name: "Daniel Reyes" },
             canDeleteItem: true,
             note: t.note,
@@ -71,7 +75,7 @@ export function testSafetyApi(): Api | null {
         if (path === "/api/v3/blocks/") {
             return {
                 blocks: blocked.map((name) => ({
-                    person: { id: name, name },
+                    person: { id: testId(name), name },
                     blockedAt: new Date(Date.now() - 48 * HOUR).toISOString(),
                 })),
             };
