@@ -170,6 +170,8 @@ function Field({
                 flexDirection: "row",
                 flexWrap: "wrap",
                 alignItems: "center",
+                // A wrapped row places its lines at the top of the least height without this.
+                alignContent: "center",
                 gap: spacing.sm,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.sm,

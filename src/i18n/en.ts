@@ -979,6 +979,8 @@ export const en = {
             chat: "Chat Notes",
         },
         count: "{count, plural, one {# note} other {# notes}}",
+        /** The heading over the rows that are always there: where the notes are. */
+        browse: "Browse",
         recent: "Recent",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
