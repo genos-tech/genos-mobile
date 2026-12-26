@@ -658,6 +658,45 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
     },
+    /** The person's to-dos. The same words as on the web where it has them. */
+    todos: {
+        title: "To-Do",
+        today: "Today",
+        earlier: "From earlier days",
+        coming: "Upcoming",
+        doneToday: "Completed today",
+        noneToday: "Nothing for today",
+        showAll: "Show all {count}",
+        untitled: "Untitled to-do",
+        empty: {
+            title: "All caught up!",
+            body: "Write something down, and it shows up here.",
+        },
+        failed: { title: "Couldn’t load your to-dos", body: "Genos didn’t answer." },
+        offline: "Offline. To-dos as of {time}",
+        tag: "Tag",
+        noTag: "No tag",
+        allTags: "All tags",
+        noneWithTag: "No to-dos here",
+        clearTag: "Show all to-dos again",
+        /** Said after it happened, next to "Undo". */
+        done: "Done: {title}",
+        notSaved: "Not saved",
+        notChanged: {
+            title: "Not changed",
+            body: "Genos didn’t accept a change of “{title}”. It is as it was.",
+            notKept: "This iPhone could not keep it. The to-do is as it was.",
+        },
+        /** What a screen reader says of what is only drawn. */
+        said: {
+            done: "Done",
+            part: "Sub-item",
+            reminder: "Reminder {time}",
+            tag: "Tag {name}",
+            notes: "Has notes",
+            waits: "Not sent yet",
+        },
+    },
     notes: {
         sections: {
             mine: "My Notes",

@@ -8,6 +8,7 @@ import {
     fillWithTestInbox,
     fillWithTestNotes,
     fillWithTestTasks,
+    fillWithTestTodos,
     goTestOffline,
 } from "@/features/data/test-chats";
 import { createStore, migrate } from "@/features/offline/store";
@@ -19,6 +20,7 @@ import { createFlags } from "@shared/flags";
 import { createInbox } from "@shared/inbox";
 import { createNotes, shelfOf } from "@shared/notes";
 import { createTasks } from "@shared/tasks";
+import { createTodos } from "@shared/todos";
 
 import { nodeDatabase } from "./helpers/node-database";
 
@@ -110,6 +112,23 @@ test.each([
     await Promise.all(keys.map(tasks.refresh));
     expect(keys.map((key) => tasks.get(key).status)).toEqual(keys.map(() => "ready"));
     expect(tasks.get("mine").value).toHaveLength(count);
+});
+
+test.each([
+    [undefined, 12],
+    ["empty", 0],
+])("the to-dos of the pictures are on the device, with the setting %s", async (value, count) => {
+    asked("genosTestTodos", value);
+    const db = nodeDatabase();
+    await migrate(db);
+    closing.push(() => db.close());
+    const store = createStore(db);
+    await fillWithTestTodos(store);
+    const todos = createTodos({ store, server: null, newId: () => "id" });
+    closing.push(todos.stop);
+    await todos.open();
+    expect(todos.get()).toMatchObject({ status: "ready", tags: { length: count && 3 } });
+    expect(todos.get().todos).toHaveLength(count);
 });
 
 test("a person can have no chats at all", async () => {

@@ -82,7 +82,15 @@ async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
     const made = await testTasks(server);
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null, chats },
+        data: {
+            tasks: made.tasks,
+            todos: null,
+            // The tab opens on the part that was used last.
+            store: { mark: async () => "mine", setMark: async () => {} },
+            files: null,
+            outgoing: null,
+            chats,
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return { ...made, chats };

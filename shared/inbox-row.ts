@@ -199,11 +199,15 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
 /** The official apps, the ones the web app marks. The server names no other to this person. */
 const VIA_APPS: Record<string, string> = { claude: "Claude", chatgpt: "ChatGPT" };
 
+/** The name of the AI app that something was written with, from the server's `via`. */
+export function viaApp(via: unknown): string | null {
+    const app = string((via as { app?: unknown } | null | undefined)?.app);
+    return Object.hasOwn(VIA_APPS, app) ? VIA_APPS[app]! : null;
+}
+
 function viaOf({ meta }: Feed, words: InboxWords): string | undefined {
-    const app = string((meta.via as { app?: unknown } | null | undefined)?.app);
-    return Object.hasOwn(VIA_APPS, app)
-        ? format(words.said.via, { app: VIA_APPS[app]! })
-        : undefined;
+    const app = viaApp(meta.via);
+    return app ? format(words.said.via, { app }) : undefined;
 }
 
 function appRow({ meta }: Feed, words: InboxWords): ActivityRow {

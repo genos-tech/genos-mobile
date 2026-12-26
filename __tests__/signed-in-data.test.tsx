@@ -543,6 +543,9 @@ test("what the parts ask for at once, at the first connection and at the next on
     answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
     const tasks = ["/api/v2/task/getMyAssignedTasks/", "/api/v2/project/projects/"];
     tasks.forEach((path) => (answers[path] = []));
+    answers["/api/v2/todo/groups/"] = { groups: [] };
+    answers["/api/v2/todo/reminders/"] = { reminders: [] };
+    answers["/api/v2/todo/categories/"] = [];
     try {
         await openChats();
         const data = (await startData(account))!;
@@ -552,7 +555,10 @@ test("what the parts ask for at once, at the first connection and at the next on
         // And whose picture is where: after that not for half an hour. And then, one at a time, the
         // chat that is not on the device yet, and the tasks.
         const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/", ...tasks];
-        const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/", ...ahead].sort();
+        // The to-dos, which are not asked for again so soon while nobody looks at them.
+        const todos = ["categories", "groups", "reminders"].map((one) => `/api/v2/todo/${one}/`);
+        const members = "/api/v2/team/getTeamMembers/";
+        const first = [...lists, ...emoji, members, ...ahead, ...todos].sort();
         await waitFor(() => expect(paths().sort()).toEqual(first));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;

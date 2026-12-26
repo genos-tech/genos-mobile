@@ -35,7 +35,7 @@ const linkBack = ({ href, from }: CaptureSource) => ({
 });
 
 /** The lines under the title and the link back, or null when there are none. */
-function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
+export function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
     const all = lines(text);
     const rest = all[0]!.trim().length > TITLE_LENGTH ? all : all.slice(1);
     const blocks = [...rest.map(paragraph), ...(source ? [linkBack(source)] : [])];

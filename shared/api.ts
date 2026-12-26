@@ -62,11 +62,16 @@ export interface Api {
     delete(path: string, query?: Record<string, string>, body?: unknown): Promise<void>;
 }
 
+/** Also the routes that change only the fields they are sent. */
+export interface PatchApi extends Api {
+    patch<T>(path: string, body: unknown): Promise<T>;
+}
+
 export function createApi(options: {
     base: string;
     send: Transport;
     token: (options?: { refused?: string }) => Promise<string | null>;
-}): Api {
+}): PatchApi {
     const { base, send, token } = options;
 
     async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -115,6 +120,7 @@ export function createApi(options: {
         delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), body),
         post: (path, body) => request("POST", path, body),
         put: (path, body) => request("PUT", path, body),
+        patch: (path, body) => request("PATCH", path, body),
     };
 }
 
@@ -215,7 +221,7 @@ function kindOf(status: number): ApiErrorKind {
  * `api` for one sign-in. Once `ended` says so no request leaves any more, also not the next step of
  * something that began before: its token would be that of whoever signed in since.
  */
-export function apiUntil(api: Api, ended: () => boolean): Api {
+export function apiUntil(api: PatchApi, ended: () => boolean): PatchApi {
     const go = async <T>(ask: () => Promise<T>): Promise<T> => {
         if (ended()) throw new ApiError("signed-out", undefined, false, true);
         return ask();
@@ -224,6 +230,7 @@ export function apiUntil(api: Api, ended: () => boolean): Api {
         get: (path, query) => go(() => api.get(path, query)),
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
+        patch: (path, body) => go(() => api.patch(path, body)),
         delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
 }

@@ -12,6 +12,7 @@ import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/cha
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
+import type { Todos } from "@shared/todos";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { Starter } from "@shared/start-chat";
@@ -19,6 +20,7 @@ import type { Starter } from "@shared/start-chat";
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;
 
@@ -478,7 +480,9 @@ export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onOffline">[]): void {
+export function goTestOffline(
+    ...parts: Pick<Chats | Inbox | Notes | Tasks | Todos, "onOffline">[]
+): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 

@@ -563,6 +563,20 @@ check task-swipe-dark dark task-swipe "${swiped[@]}"
 check task-swipe-japanese light task-swipe "${swiped[@]}" "${japanese[@]}"
 largest task-swipe-large-text light task-swipe "${swiped[@]}"
 check projects-light light projects "${tasks[@]}" -genosTestPress projects
+# The to-dos, the first part of the same tab. The pictures above ask for the second one.
+todos=("${tasks[@]}" -genosTestPart todo)
+check todos-light light tasks "${todos[@]}"
+check todos-dark dark tasks "${todos[@]}"
+check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
+largest todos-large-text light tasks "${todos[@]}"
+check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
+check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
+folds=("${todos[@]}" -genosTestPress todo-folds)
+check todo-folds-light light todo-folds "${folds[@]}"
+check todo-folds-dark dark todo-folds "${folds[@]}"
+# Ticked just now, with the way back above the tab bar.
+check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
+check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"

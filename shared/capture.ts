@@ -110,6 +110,10 @@ export interface CaptureOptions {
     today: () => string;
     /** How long a notice stays, in milliseconds. */
     noticeMs?: () => number;
+    /** The server has it, by this id. */
+    onSaved?: (item: Captured, serverId: string) => void;
+    /** It is in the sheet again or thrown away, and not on the server any more. */
+    onTaken?: (item: Captured) => void;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -172,7 +176,7 @@ type Step =
 
 export function createCapture(options: CaptureOptions) {
     const { store, server, me, newId, today, now = Date.now, onError = () => {} } = options;
-    const { noticeMs = () => 4_000 } = options;
+    const { noticeMs = () => 4_000, onSaved = () => {}, onTaken = () => {} } = options;
     const empty = (): CaptureDraft => ({
         kind: "todo",
         text: "",
@@ -262,6 +266,7 @@ export function createCapture(options: CaptureOptions) {
         // Were this to fail, it is sent again, and the answer is the same item.
         await (reminds ? put(next) : remove(item.id));
         made.set(item.id, serverId);
+        if (serverId) onSaved(item, serverId);
         if (reminds) await setReminder(from, next);
         return "saved";
     }
@@ -437,6 +442,7 @@ export function createCapture(options: CaptureOptions) {
         written = draft;
         all = all.filter((one) => one.id !== item.id);
         publish();
+        onTaken(item);
         // Typed meanwhile.
         void writeDraft().catch(onError);
     }
@@ -624,6 +630,7 @@ export function createCapture(options: CaptureOptions) {
                     onError(error);
                     // It is nowhere else any more, so at least the sheet has it.
                     publish({ draft: asDraft(item) });
+                    onTaken(item);
                 });
                 over();
                 return true;
@@ -648,7 +655,11 @@ export function createCapture(options: CaptureOptions) {
             if (item?.stopped) await takeBack(item);
         },
 
-        discard: (id: string) => remove(id),
+        async discard(id: string) {
+            const item = itemOf(id);
+            await remove(id);
+            if (item) onTaken(item);
+        },
 
         async refreshProjects() {
             if (!server) return;

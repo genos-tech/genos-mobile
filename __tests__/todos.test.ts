@@ -1,0 +1,518 @@
+/** The to-dos against a server that keeps genos-api's rules, with the real store. */
+import { ApiError } from "@shared/api";
+import type { Captured } from "@shared/capture";
+
+import { FakeTodoServer, lost, NOW, stopTodos, testTodos, TODAY } from "./helpers/todos";
+
+const HOUR = 3_600_000;
+
+afterEach(() => {
+    stopTodos();
+    jest.useRealTimers();
+});
+
+const seen = (todos: { get(): { todos: { title: string; done: boolean }[] } }) =>
+    todos.get().todos.map(({ title, done }) => `${done ? "x" : "o"} ${title}`);
+
+const captured = (text: string, over: Partial<Captured> = {}): Captured => ({
+    id: "cap-1",
+    kind: "todo",
+    text,
+    day: TODAY,
+    remindAt: null,
+    project: null,
+    person: null,
+    due: null,
+    createdAt: NOW,
+    triedAt: null,
+    refusals: 0,
+    stopped: null,
+    ...over,
+});
+
+describe("the list", () => {
+    test("comes from the device at once, and without a connection says from when it is", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Send the price list", { categoryId: 3, via: { app: "claude" } });
+        server.tags = [{ categoryId: 3, name: "Sales", color: "#3b82f6" }];
+        server.reminders.set(row.itemId, NOW + HOUR);
+        const first = await testTodos(server);
+        expect(first.todos.get().status).toBe("loading");
+        await first.todos.onConnected();
+        first.todos.stop();
+
+        server.up = false;
+        const { todos } = await testTodos(server, { on: first.db });
+        todos.onOffline();
+        expect(todos.get()).toMatchObject({ status: "ready", asOf: NOW, offline: true });
+        expect(todos.get().tags).toEqual([{ id: 3, name: "Sales", color: "#3b82f6" }]);
+        expect(todos.get().todos).toEqual([
+            expect.objectContaining({
+                title: "Send the price list",
+                day: TODAY,
+                tagId: 3,
+                app: "Claude",
+                remindAt: NOW + HOUR,
+                waits: false,
+            }),
+        ]);
+    });
+
+    test("fails only when there is nothing to show", async () => {
+        const server = new FakeTodoServer();
+        server.up = false;
+        const { todos } = await testTodos(server);
+        await todos.refresh();
+        expect(todos.get().status).toBe("failed");
+        server.up = true;
+        await todos.again();
+        expect(todos.get().status).toBe("ready");
+    });
+
+    test("a change somewhere else is there a moment later, another team's is not asked for", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        jest.useFakeTimers();
+        // Nobody looks at it: nothing is asked for.
+        todos.onEvent("todo.changed", { teamId: "t" });
+        await jest.advanceTimersByTimeAsync(3_000);
+        expect(server.calls).toHaveLength(3);
+        todos.watch();
+        await jest.advanceTimersByTimeAsync(0);
+        server.add("From the web");
+        const before = server.calls.length;
+        todos.onEvent("todo.changed", { teamId: "other" });
+        await jest.advanceTimersByTimeAsync(3_000);
+        expect(server.calls).toHaveLength(before);
+        todos.onEvent("todo.changed", { teamId: "t" });
+        todos.onEvent("todo.changed", { teamId: "t" });
+        await jest.advanceTimersByTimeAsync(3_000);
+        expect(seen(todos)).toEqual(["o From the web"]);
+        // One round for both.
+        expect(server.calls).toHaveLength(before + 3);
+    });
+
+    test("a row that did not change stays the same object", async () => {
+        const server = new FakeTodoServer();
+        server.add("One");
+        const two = server.add("Two");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const [first] = todos.get().todos;
+        await todos.tick(String(two.itemId), true);
+        await todos.flush();
+        await todos.refresh();
+        expect(todos.get().todos[0]).toBe(first);
+    });
+});
+
+test("back online, the list is asked for again when it is on a screen, or old", async () => {
+    const server = new FakeTodoServer();
+    const { todos, clock } = await testTodos(server);
+    await todos.onConnected();
+    await todos.onConnected();
+    expect(server.calls).toHaveLength(3);
+    clock.now += HOUR;
+    await todos.onConnected();
+    expect(server.calls).toHaveLength(6);
+    const leave = todos.watch();
+    await todos.onConnected();
+    leave();
+    const before = server.calls.length;
+    await todos.onConnected();
+    expect(server.calls).toHaveLength(before);
+});
+
+describe("a tick", () => {
+    test("made offline is shown, survives a restart and is sent once", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const first = await testTodos(server);
+        await first.todos.onConnected();
+        server.up = false;
+        first.todos.onOffline();
+        await first.todos.tick(String(row.itemId), true);
+        expect(seen(first.todos)).toEqual(["x Order paper"]);
+        expect(first.todos.get().todos[0]).toMatchObject({ waits: true, doneAt: NOW });
+        await first.todos.flush();
+        first.todos.stop();
+
+        const { todos } = await testTodos(server, { on: first.db });
+        expect(seen(todos)).toEqual(["x Order paper"]);
+        server.up = true;
+        server.calls = [];
+        await todos.onConnected();
+        expect(row.isCompleted).toBe(true);
+        expect(server.writes()).toHaveLength(1);
+        expect(todos.get().todos[0]).toMatchObject({ done: true, waits: false });
+        await todos.onConnected();
+        expect(server.writes()).toHaveLength(1);
+    });
+
+    test("whose answer was lost is sent again, and one taken back after it is taken back there", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.trouble = lost;
+        const undo = await todos.tick(String(row.itemId), true);
+        await todos.flush();
+        expect(row.isCompleted).toBe(true);
+        await undo();
+        server.trouble = null;
+        await todos.onConnected();
+        expect(row.isCompleted).toBe(false);
+        expect(seen(todos)).toEqual(["o Order paper"]);
+    });
+
+    test("an older list on its way does not undo it", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const gate = Promise.withResolvers<void>();
+        server.slow = gate.promise;
+        const reading = todos.refresh();
+        await todos.tick(String(row.itemId), true);
+        await todos.flush();
+        const states: string[] = [];
+        todos.subscribe(() => void states.push(...seen(todos)));
+        server.slow = null;
+        gate.resolve();
+        await reading;
+        expect(new Set(states)).toEqual(new Set(["x Order paper"]));
+    });
+
+    test("ticks the open parts too; Undo opens exactly those and sets the reminders again", async () => {
+        const server = new FakeTodoServer();
+        const whole = server.add("Plan the visit");
+        const open = server.add("Book a room", { parentItemId: whole.itemId });
+        const done = server.add("Ask Priya", { parentItemId: whole.itemId, isCompleted: true });
+        server.reminders.set(whole.itemId, NOW + HOUR);
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const undo = await todos.tick(String(whole.itemId), true);
+        await todos.flush();
+        expect([whole, open, done].map((row) => row.isCompleted)).toEqual([true, true, true]);
+        expect(server.reminders.size).toBe(0);
+        await undo();
+        await todos.flush();
+        expect([whole, open, done].map((row) => row.isCompleted)).toEqual([false, false, true]);
+        expect(server.reminders.get(whole.itemId)).toBe(NOW + HOUR);
+        expect(todos.find(String(whole.itemId))?.remindAt).toBe(NOW + HOUR);
+    });
+
+    test("and back again before anything was sent sends nothing", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos, store } = await testTodos(server);
+        await todos.onConnected();
+        const send = jest
+            .spyOn(server.api, "patch")
+            .mockRejectedValue(new ApiError("offline", undefined, false, true));
+        const undo = await todos.tick(String(row.itemId), true);
+        await todos.flush();
+        await undo();
+        send.mockRestore();
+        await todos.onConnected();
+        expect(server.writes()).toEqual([]);
+        expect(await store.mark("todos.changes")).toBe("[]");
+    });
+
+    test("of one that is deleted elsewhere is forgotten without a word", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        server.add("Other");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.rows = server.rows.filter((one) => one !== row);
+        await todos.tick(String(row.itemId), true);
+        await todos.flush();
+        expect(seen(todos)).toEqual(["o Other"]);
+        expect(todos.get().putBack).toBeNull();
+    });
+
+    test("that the server refuses is put back, and the person is told", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.trouble = () => {
+            throw new ApiError("rejected", 400);
+        };
+        await todos.tick(String(row.itemId), true);
+        await todos.flush();
+        expect(seen(todos)).toEqual(["o Order paper"]);
+        expect(todos.get().putBack).toBe("Order paper");
+        todos.clearPutBack();
+        expect(todos.get().putBack).toBeNull();
+    });
+
+    test("stays when something in between answers in place of the server", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        for (const problem of [
+            new ApiError("forbidden", 403),
+            new ApiError("not-found", 404),
+            new ApiError("server", 502),
+        ]) {
+            server.trouble = () => {
+                throw problem;
+            };
+            await todos.tick(String(row.itemId), true);
+            await todos.flush();
+            expect(todos.get().todos[0]).toMatchObject({ done: true, waits: true });
+        }
+        server.trouble = null;
+        await todos.onConnected();
+        expect(row.isCompleted).toBe(true);
+    });
+
+    test("that the device cannot keep is not shown as done", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Order paper");
+        const { todos, db } = await testTodos(server);
+        await todos.onConnected();
+        await db.close();
+        await expect(todos.tick(String(row.itemId), true)).rejects.toThrow();
+        expect(seen(todos)).toEqual(["o Order paper"]);
+        expect(server.writes()).toEqual([]);
+    });
+});
+
+describe("a text", () => {
+    const notes = [{ type: "paragraph", content: [{ type: "text", text: "Two bottles" }] }];
+
+    test("written offline is one to-do, also when the first answer is lost", async () => {
+        const server = new FakeTodoServer();
+        const first = await testTodos(server);
+        server.up = false;
+        first.todos.onOffline();
+        const id = await first.todos.add({ title: "Buy milk", day: TODAY });
+        await first.todos.edit(id, { notes });
+        await first.todos.tick(id, true);
+        await first.todos.flush();
+        first.todos.stop();
+        server.up = true;
+        server.trouble = lost;
+        const second = await testTodos(server, { on: first.db });
+        await second.todos.flush();
+        second.todos.stop();
+        expect(server.titles()).toEqual(["Buy milk"]);
+        server.trouble = null;
+        const { todos } = await testTodos(server, { on: first.db });
+        await todos.onConnected();
+        expect(server.rows).toEqual([
+            expect.objectContaining({
+                title: "Buy milk",
+                notes,
+                isCompleted: true,
+            }),
+        ]);
+        expect(seen(todos)).toEqual(["x Buy milk"]);
+    });
+
+    test("with parts: the whole goes first, and they find it", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        server.up = false;
+        const whole = await todos.add({ title: "Plan the visit", day: TODAY });
+        await todos.add({ title: "Book a room", day: TODAY, parentId: whole });
+        await todos.flush();
+        server.up = true;
+        await todos.onConnected();
+        const [row, part] = server.rows;
+        expect(part).toMatchObject({ title: "Book a room", parentItemId: row!.itemId });
+        expect(todos.get().todos).toHaveLength(2);
+        await todos.edit(whole, { day: "2026-12-27" });
+        expect(todos.get().todos.map(({ day }) => day)).toEqual(["2026-12-27", "2026-12-27"]);
+    });
+
+    test("changed while the last one is being sent, the newest one stays", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.trouble = (work) => {
+            server.trouble = null;
+            void todos.edit(String(row.itemId), { title: "Three" });
+            return work();
+        };
+        await todos.edit(String(row.itemId), { title: "Two" });
+        await todos.flush();
+        await todos.flush();
+        expect(row.title).toBe("Three");
+        expect(seen(todos)).toEqual(["o Three"]);
+    });
+
+    test("for one that is deleted elsewhere becomes a new one", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One", { categoryId: 3 });
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.rows = [];
+        await todos.edit(String(row.itemId), { title: "One and more" });
+        await todos.flush();
+        expect(server.rows).toEqual([
+            expect.objectContaining({ title: "One and more", localDate: TODAY, categoryId: 3 }),
+        ]);
+        expect(todos.find(String(row.itemId))?.title).toBe("One and more");
+    });
+
+    test("that the server refuses stays and says so, and goes when it is tried again", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.trouble = () => {
+            throw new ApiError("rejected", 400);
+        };
+        await todos.edit(String(row.itemId), { title: "Two" });
+        await todos.flush();
+        await todos.onConnected();
+        expect(todos.get().todos[0]).toMatchObject({ title: "Two", refused: true });
+        server.trouble = null;
+        await todos.retry(String(row.itemId));
+        await todos.flush();
+        expect(row.title).toBe("Two");
+        expect(todos.get().todos[0]).toMatchObject({ title: "Two", refused: false });
+    });
+});
+
+describe("a deleted one", () => {
+    test("goes with its parts when it cannot be taken back any more, also after a restart", async () => {
+        const server = new FakeTodoServer();
+        const whole = server.add("Plan the visit");
+        server.add("Book a room", { parentItemId: whole.itemId });
+        const first = await testTodos(server);
+        await first.todos.onConnected();
+        await first.todos.remove(String(whole.itemId));
+        await first.todos.flush();
+        expect(first.todos.get().todos).toEqual([]);
+        expect(server.rows).toHaveLength(2);
+        first.todos.stop();
+        const { todos, clock } = await testTodos(server, { on: first.db });
+        clock.now += 5_000;
+        await todos.onConnected();
+        expect(server.rows).toEqual([]);
+        expect(todos.get().todos).toEqual([]);
+    });
+
+    test("comes back with Undo and nothing is sent", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const undo = await todos.remove(String(row.itemId));
+        await undo();
+        await todos.onConnected();
+        expect(seen(todos)).toEqual(["o One"]);
+        expect(server.writes()).toEqual([]);
+    });
+
+    test("that was never sent is not made first", async () => {
+        const server = new FakeTodoServer();
+        const { todos, clock } = await testTodos(server);
+        await server.api.get("/api/v2/todo/reminders/");
+        const adding = todos.add({ title: "Never mind", day: TODAY });
+        server.up = false;
+        await todos.remove(await adding);
+        clock.now += 5_000;
+        server.up = true;
+        await todos.onConnected();
+        expect(server.rows).toEqual([]);
+        expect(todos.get().todos).toEqual([]);
+    });
+});
+
+test("a reminder whose time passed offline comes as soon as possible", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos, clock } = await testTodos(server);
+    await todos.onConnected();
+    server.up = false;
+    await todos.remind(String(row.itemId), NOW + HOUR);
+    await todos.flush();
+    clock.now += 2 * HOUR;
+    server.up = true;
+    await todos.onConnected();
+    expect(server.reminders.get(row.itemId)).toBe(clock.now + 60_000);
+    await todos.remind(String(row.itemId), null);
+    await todos.flush();
+    expect(server.reminders.size).toBe(0);
+});
+
+describe("what waits in quick capture", () => {
+    test("is in the list, can be ticked there, and is one to-do whoever sends it first", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk\nTwo bottles");
+        const { todos, captured: waiting } = await testTodos(server, { captured: [item] });
+        server.up = false;
+        todos.onOffline();
+        todos.captureChanged();
+        expect(seen(todos)).toEqual(["o Buy milk"]);
+        await todos.tick("cap-1", true);
+        expect(seen(todos)).toEqual(["x Buy milk"]);
+        await todos.flush();
+        server.up = true;
+        await todos.onConnected();
+        // And now quick capture sends the same, and hears of the same one.
+        const answer = await server.api.post<{ itemId: number }>("/api/v2/todo/items/", {
+            correlation_id: "cap-1",
+            title: "Buy milk",
+        });
+        waiting.length = 0;
+        todos.captureSaved(item, String(answer.itemId));
+        await todos.refresh();
+        expect(server.titles()).toEqual(["Buy milk"]);
+        expect(server.rows[0]!.isCompleted).toBe(true);
+        expect(seen(todos)).toEqual(["x Buy milk"]);
+    });
+
+    test("keeps its place in the list when quick capture saves it, with a tick made meanwhile", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk", { remindAt: NOW + HOUR });
+        const { todos, captured: waiting } = await testTodos(server, { captured: [item] });
+        await todos.onConnected();
+        expect(todos.get().todos[0]).toMatchObject({ key: "cap-1", remindAt: NOW + HOUR });
+        const row = server.add("Buy milk");
+        waiting.length = 0;
+        todos.captureSaved(item, String(row.itemId));
+        await todos.flush();
+        expect(todos.get().todos).toHaveLength(1);
+        expect(todos.get().todos[0]).toMatchObject({
+            key: "cap-1",
+            id: String(row.itemId),
+            remindAt: NOW + HOUR,
+        });
+        // The id it had still finds it.
+        await todos.tick("cap-1", true);
+        await todos.flush();
+        expect(row.isCompleted).toBe(true);
+    });
+
+    test("leaves the list when it is taken back", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk");
+        const { todos, captured: waiting } = await testTodos(server, { captured: [item] });
+        const row = server.add("Buy milk");
+        waiting.length = 0;
+        todos.captureSaved(item, String(row.itemId));
+        await todos.flush();
+        todos.captureTaken(item);
+        expect(todos.get().todos).toEqual([]);
+        await todos.flush();
+        expect(server.writes()).toEqual([]);
+    });
+
+    test("a task or a note does not belong here", async () => {
+        const { todos } = await testTodos(new FakeTodoServer(), {
+            captured: [captured("Fix it", { kind: "task" })],
+        });
+        todos.captureChanged();
+        expect(todos.get().todos).toEqual([]);
+    });
+});
