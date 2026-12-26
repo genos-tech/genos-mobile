@@ -651,7 +651,12 @@ export function createTasks(options: TasksOptions) {
             void commented(`task:${id}`);
         },
 
-        /** Moves a task or changes what blocks it, and reads the page of `id` again. */
+        /** For what is not kept on the device. Rejects without a connection. */
+        async ask<T>(read: (server: TaskServer) => Promise<T>): Promise<T> {
+            return read(online());
+        },
+
+        /** Changes something about a task, and reads the page of `id` again. */
         async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
             await work(online());
             await refresh(`task:${id}`);

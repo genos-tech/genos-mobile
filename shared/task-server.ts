@@ -113,6 +113,17 @@ export interface TaskComment {
     messageId?: string | null;
 }
 
+/** A field that a project added to its tasks. */
+export interface CustomField {
+    id: number;
+    name: string;
+    type: "tag" | "text" | "date" | "member";
+    options: { id: string; label: string; color: string; textColor: string }[];
+}
+
+/** By the field's id. A tag field holds the ids of its options, the others one string. */
+export type FieldValues = Record<string, string | string[]>;
+
 export interface TaskPage {
     task: TaskRow & {
         /** How much work it is. Missing in a page kept by an older version of the app. */
@@ -131,6 +142,8 @@ export interface TaskPage {
         blockedBy: TaskRef[];
         /** Missing, as `edges` is, in a page kept by an older version of the app. */
         blocking?: TaskRef[];
+        /** Missing where they are not known, as `tags` is: none must not be written over them. */
+        values?: FieldValues;
         /** By the other task's id: what takes that "blocks" away. */
         edges?: Record<string, number>;
         links: { title: string; url: string }[];
@@ -524,6 +537,35 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             });
         },
 
+        /** The fields the project added, in its order. */
+        async customFields(projectId: number): Promise<CustomField[]> {
+            const answer = await api.get<{ fields?: unknown } | null>(
+                "/api/v2/project/custom-fields/",
+                { project_id: String(projectId) }
+            );
+            return rowsOf(answer?.fields).flatMap((row) => {
+                const id = numberOf(row.fieldId);
+                const type = text(row.fieldType) as CustomField["type"];
+                if (id === null || !["tag", "text", "date", "member"].includes(type)) return [];
+                const options = rowsOf(row.options).flatMap((one) =>
+                    text(one.id)
+                        ? {
+                              id: text(one.id),
+                              label: text(one.label),
+                              color: text(one.color),
+                              textColor: text(one.textColor),
+                          }
+                        : []
+                );
+                return { id, name: text(row.fieldName), type, options };
+            });
+        },
+
+        /** All the values of a task at once: the server replaces what it has. */
+        async setValues(id: string, values: FieldValues) {
+            await api.put("/api/v2/task/", { task_id: Number(id), custom_field_values: values });
+        },
+
         /** Where a task hangs. Null takes it out. */
         async move(id: string, to: { parent: string | null } | { milestone: number | null }) {
             await api.put("/api/v2/task/", {
@@ -673,6 +715,9 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     // Left out when they are not known: none must not be written over them.
                     ...(whole && {
                         tags: toTags(whole.tags),
+                        values: (isRow(whole.customFieldValues)
+                            ? whole.customFieldValues
+                            : {}) as FieldValues,
                         start: /^\d{4}-\d{2}-\d{2}/.exec(text(whole.startDate))?.[0] ?? null,
                         collaborators: rowsOf(whole.collaborators).flatMap(
                             ({ userId, userName }) =>

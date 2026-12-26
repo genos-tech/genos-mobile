@@ -63,6 +63,9 @@ export class FakeTaskServer {
         Object.assign(this.find(id)!, over, { changed: this.clock });
     }
 
+    /** The fields the project added. */
+    fields: Row[] = [];
+
     /** What was written, in the order it came. */
     written: { path: string; body: Row }[] = [];
     /** It does its work, but its answer is lost on the way. */
@@ -248,6 +251,8 @@ export class FakeTaskServer {
                     { tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" },
                     { tagName: "frontend", tagColor: "#dbeafe", tagTextColor: "#1e40af" },
                 ];
+            case "/api/v2/project/custom-fields/":
+                return { fields: this.fields };
             case "/api/v2/project/members/":
                 return {
                     project_members: [

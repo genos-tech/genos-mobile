@@ -678,6 +678,8 @@ export const ja: Messages = {
         removeNamed: "「{title}」を外す",
         moreFields: "その他の項目",
         noneToChoose: "選べるものがありません",
+        save: "保存",
+        someone: "メンバー",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

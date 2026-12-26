@@ -66,6 +66,7 @@ import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { AddSubTask } from "./add-sub-task";
+import { useCustomFields } from "./use-custom-fields";
 import { type Relation, useRelations } from "./use-relations";
 import { TagChips } from "./tag-chip";
 import { TitleRow } from "./title-row";
@@ -432,6 +433,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
     const relations = useRelations(task);
+    const custom = useCustomFields(task);
     /** The rows with nothing in them wait until they are asked for. */
     const [more, setMore] = useState(false);
     useTestPress("task-more", () => setMore(true));
@@ -539,6 +541,18 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                   }
                 : []
         ),
+        ...custom.flatMap(({ field, value, empty, tags, change }) =>
+            !empty || more
+                ? {
+                      name: field.name,
+                      value,
+                      quiet: empty,
+                      mark: null,
+                      shown: tags.length ? <TagChips tags={tags} /> : undefined,
+                      choose: change,
+                  }
+                : []
+        ),
         ...(task.projectName
             ? [
                   {
@@ -585,7 +599,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {...placeOf(index, fields.length)}
                 />
             ))}
-            {relations.some(({ refs }) => !refs.length) ? (
+            {relations.some(({ refs }) => !refs.length) || custom.some(({ empty }) => empty) ? (
                 <FoldRow text={t.tasks.moreFields} open={more} onToggle={() => setMore(!more)} />
             ) : null}
             <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>

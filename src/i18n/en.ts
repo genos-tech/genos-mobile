@@ -655,6 +655,8 @@ export const en = {
         removeNamed: "Remove “{title}”",
         moreFields: "More fields",
         noneToChoose: "Nothing to choose from",
+        save: "Save",
+        someone: "A member",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

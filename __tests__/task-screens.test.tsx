@@ -1320,3 +1320,64 @@ describe("removing and adding what blocks, and the milestone", () => {
         );
     });
 });
+
+describe("the fields a project added", () => {
+    const fields = [
+        {
+            fieldId: 1,
+            fieldName: "Team",
+            fieldType: "tag",
+            options: [
+                { id: "a", label: "Design", color: "mistyrose" },
+                { id: "b", label: "Web", color: "lightblue" },
+            ],
+        },
+        { fieldId: 2, fieldName: "Vendor", fieldType: "text" },
+        { fieldId: 3, fieldName: "Checked by", fieldType: "member" },
+    ];
+    const filled = () => {
+        const server = full();
+        server.fields = fields;
+        server.details["1"] = {
+            task: { customFieldValues: { "1": ["a"], "9": "of a field that is gone" } },
+        };
+        return server;
+    };
+    const values = (server: FakeTaskServer) => server.written.at(-1)!.body.custom_field_values;
+
+    test("a set one is shown, the empty ones wait", async () => {
+        await show(filled(), <TaskScreen id="1" />);
+        expect(await screen.findByRole("button", { name: "Team, Design" })).toBeOnTheScreen();
+        expect(screen.queryByRole("button", { name: "Vendor, None" })).toBeNull();
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        expect(screen.getByRole("button", { name: "Vendor, None" })).toBeOnTheScreen();
+    });
+
+    test("one more option is ticked, and the other values are kept", async () => {
+        const server = filled();
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Team, Design" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("b"));
+        await waitFor(() =>
+            expect(values(server)).toEqual({ "1": ["a", "b"], "9": "of a field that is gone" })
+        );
+    });
+
+    test("words are typed, and a person is chosen", async () => {
+        const server = filled();
+        const prompt = jest.spyOn(Alert, "prompt").mockImplementation((...asked) => {
+            const buttons = asked[2] as { onPress?: (text: string) => void }[];
+            buttons[1]!.onPress!("Paper Co");
+        });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Vendor, None" }));
+        await waitFor(() => expect(values(server)).toMatchObject({ "2": "Paper Co" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Checked by, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("ben"));
+        await waitFor(() => expect(values(server)).toMatchObject({ "3": "ben" }));
+        prompt.mockRestore();
+    });
+});
