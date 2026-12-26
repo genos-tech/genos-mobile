@@ -2,6 +2,7 @@
 import { type Api, ApiError } from "./api";
 import type { MediaKind } from "./body";
 import type { Person } from "./mentions";
+import type { Reaction } from "./reactions";
 import { type Project, myProjects, projectPeople } from "./projects";
 
 /** In the order of the web app. */
@@ -83,6 +84,10 @@ export interface TaskComment {
     by: { userId: string; name: string };
     body: unknown[];
     at: number;
+    /** Missing, as `messageId` is, in a page kept by an older version of the app. */
+    reactions?: Reaction[];
+    /** The chat message that repeats it: a flag and a reminder hang on that. */
+    messageId?: string | null;
 }
 
 export interface TaskPage {
@@ -389,6 +394,19 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                       by: { userId: text(row.senderId), name: text(row.senderName) },
                       body: Array.isArray(row.commentBody) ? row.commentBody : [],
                       at: timeOf(row.tsSent),
+                      reactions: rowsOf(row.reactions).flatMap(({ id, emoji, sender }) =>
+                          text(emoji) && isRow(sender)
+                              ? {
+                                    id: String(id),
+                                    emoji: text(emoji),
+                                    user: {
+                                        userId: text(sender.userId),
+                                        userName: text(sender.userName),
+                                    },
+                                }
+                              : []
+                      ),
+                      messageId: text(row.messageId) || null,
                   }
                 : []
         );
@@ -422,6 +440,50 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         /** Not safe to repeat: every call is one more comment. */
         async comment(id: string, body: unknown[]) {
             await api.post("/api/v2/task/comment/", { task_id: Number(id), comment_body: body });
+        },
+
+        /** Adds the person's own reaction to a comment, or takes it back. Safe to repeat. */
+        async react(id: string, commentId: number, emoji: string, on: boolean) {
+            const path = "/api/v2/task/comment/reaction/";
+            if (on) {
+                await api.post(path, {
+                    task_id: Number(id),
+                    comment_id: commentId,
+                    reaction_emoji: emoji,
+                });
+                return;
+            }
+            // The server takes only the caller's own. It asks for the other two all the same.
+            await api
+                .delete(path, {
+                    team_id: teamId,
+                    sender_id: userId,
+                    task_id: id,
+                    comment_id: String(commentId),
+                    reaction_emoji: emoji,
+                })
+                .catch((error: unknown) => {
+                    // It is not there, which is what was wanted.
+                    if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
+                });
+        },
+
+        /** New words for one of the person's own comments. */
+        async editComment(id: string, commentId: number, body: unknown[]) {
+            await api.put("/api/v2/task/comment/", {
+                task_id: Number(id),
+                comment_id: commentId,
+                comment_body: body,
+            });
+        },
+
+        /** Takes one of the person's own comments away. Safe to repeat. */
+        async deleteComment(id: string, commentId: number) {
+            await api
+                .delete("/api/v2/task/comment/", { task_id: id, comment_id: String(commentId) })
+                .catch((error: unknown) => {
+                    if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
+                });
         },
 
         /** The person's own unfinished tasks, of all their projects. */

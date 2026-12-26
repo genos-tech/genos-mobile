@@ -9,7 +9,7 @@ import {
 import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { Alert, Linking, Text } from "react-native";
+import { ActionSheetIOS, Alert, Linking, Text } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
@@ -815,5 +815,121 @@ describe("writing a comment", () => {
         await fireEvent.press(button("Mention Ben"));
         await fireEvent.press(button("Send"));
         expect(JSON.stringify(server.written[0]?.body)).toContain('"userId":"ben"');
+    });
+});
+
+describe("what a person does with a comment", () => {
+    const options = (name: string) => `Options for ${name}’s comment`;
+    const hers = () => options("Clara Jensen");
+    const mine = () => options("Mika");
+    const talk = () => {
+        const server = full();
+        server.comments["1"] = [
+            comment(31, { messageId: "m-31" }),
+            comment(32, {
+                senderId: "me",
+                senderName: "Mika",
+                reactions: [{ id: 1, emoji: "👍", sender: { userId: "ben", userName: "Ben" } }],
+            }),
+        ];
+        return server;
+    };
+    const setup = async (server = talk()) => {
+        const made = await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Comment 31");
+        return { server, ...made };
+    };
+    const written = (server: FakeTaskServer) => server.written.map(({ path }) => path);
+
+    test("only one's own can be changed or deleted", async () => {
+        await setup();
+        expect(menuChoices(hers())).toEqual([
+            "Add a reaction",
+            "Copy",
+            "Copy link",
+            "Flag for later",
+            "Remind me…",
+            "Add to To-Do",
+        ]);
+        expect(menuChoices(mine())).toEqual([
+            "Add a reaction",
+            "Copy",
+            "Copy link",
+            "Edit",
+            "Add to To-Do",
+            "Delete",
+        ]);
+    });
+
+    test("its link is copied, with the comment in it", async () => {
+        await setup();
+        await chooseFrom(hers(), "Copy link");
+        expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+            "https://genosai.dev/workspace/tasks/project/1/task/1/comment/31"
+        );
+    });
+
+    test("a tap on a reaction adds one's own, and another takes it back", async () => {
+        const { server } = await setup();
+        await fireEvent.press(button("👍 1"));
+        expect(await screen.findByRole("button", { name: "👍 2" })).toBeOnTheScreen();
+        await fireEvent.press(button("👍 2"));
+        expect(await screen.findByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+        expect(written(server)).toEqual([
+            "post /api/v2/task/comment/reaction/",
+            "delete /api/v2/task/comment/reaction/",
+        ]);
+    });
+
+    test("a reaction that is not taken is taken back, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = talk();
+        server.refuse.set("write /api/v2/task/comment/reaction/", new ApiError("forbidden"));
+        await setup(server);
+        await fireEvent.press(button("👍 1"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+    });
+
+    test("deleting asks first, and one that is refused comes back", async () => {
+        const sheet = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_options, chosen) => chosen(0));
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = talk();
+        server.refuse.set("write /api/v2/task/comment/", new ApiError("forbidden"));
+        await setup(server);
+        await chooseFrom(mine(), "Delete");
+        expect(sheet).toHaveBeenCalled();
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByText("Comment 32")).toBeOnTheScreen();
+        server.refuse.clear();
+        await chooseFrom(mine(), "Delete");
+        await waitFor(() => expect(screen.queryByText("Comment 32")).toBeNull());
+        expect(server.comments["1"]).toHaveLength(1);
+    });
+
+    test("new words take the place of the old, in the field that wrote them", async () => {
+        const { server } = await setup();
+        const before = screen.getByLabelText("Comment");
+        await fireEvent.changeText(before, "Half written");
+        await chooseFrom(mine(), "Edit");
+        const field = screen.getByDisplayValue("Comment 32");
+        await fireEvent.changeText(field, "Better words");
+        await fireEvent.press(button("Save"));
+        expect(await screen.findByText("Better words")).toBeOnTheScreen();
+        expect(written(server)).toEqual(["put /api/v2/task/comment/"]);
+        // What was being written comes back.
+        expect(screen.getByDisplayValue("Half written")).toBeOnTheScreen();
+    });
+
+    test("without a connection nothing is sent, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { server, tasks } = await setup();
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(button("👍 1"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+        expect(server.written).toEqual([]);
     });
 });

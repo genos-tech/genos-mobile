@@ -119,6 +119,37 @@ export class FakeTaskServer {
         return {};
     }
 
+    /** A reaction, or the new words of a comment. */
+    private async amend(method: "post" | "put" | "delete", path: string, fields: Row) {
+        if (!this.up) throw new ApiError("offline", undefined, false, true);
+        this.written.push({ path: `${method} ${path}`, body: fields });
+        await this.slow;
+        const no = this.refuse.get(`write ${path}`);
+        if (no) throw no;
+        const all = (this.comments[String(fields.task_id)] ??= []);
+        const at = all.findIndex((one) => String(one.commentId) === String(fields.comment_id));
+        if (at < 0) throw new ApiError("not-found", 404, true);
+        const one = all[at]!;
+        const reactions = ((one.reactions as Row[]) ?? []).filter(
+            (r) => !(r.emoji === fields.reaction_emoji && (r.sender as Row).userId === "me")
+        );
+        if (path.endsWith("reaction/")) {
+            const mine = {
+                id: 900,
+                emoji: fields.reaction_emoji,
+                sender: { userId: "me", userName: "Mika" },
+            };
+            all[at] = {
+                ...one,
+                reactions: method === "post" ? [...reactions, mine] : reactions,
+            };
+        } else if (method === "put") {
+            all[at] = { ...one, commentBody: fields.comment_body };
+        } else {
+            all.splice(at, 1);
+        }
+    }
+
     private card(row: Row): Row {
         const detail = this.details[String(row.id)] ?? {};
         return {
@@ -252,8 +283,11 @@ export class FakeTaskServer {
             // Its own copy, as from a network.
             return JSON.parse(JSON.stringify(answer)) as T;
         },
-        put: (path: string, body: Row) => this.write(path, body),
-        post: (path: string, body: Row) => this.write(path, body),
+        put: (path: string, body: Row) =>
+            path.endsWith("comment/") ? this.amend("put", path, body) : this.write(path, body),
+        post: (path: string, body: Row) =>
+            path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
+        delete: (path: string, query: Query) => this.amend("delete", path, query),
     } as unknown as Api;
 }
 
