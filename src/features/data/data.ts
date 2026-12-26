@@ -24,6 +24,7 @@ import { databases, openDatabase, removeDatabases } from "@/platform/database";
 import { emojiFolder } from "@/platform/emoji-folder";
 import { openStream } from "@/platform/http";
 import { log } from "@/platform/log";
+import { removeFaces } from "@/platform/push-faces";
 import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
@@ -283,7 +284,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             void others
                 .keepOnly(account, place, ids)
                 // The pictures of a team that is gone go too. The others are fetched again.
-                .then((any) => (any ? files.clear() : undefined))
+                .then((any) => (any ? Promise.all([files.clear(), removeFaces()]) : undefined))
                 .catch(onError);
         },
         onError,

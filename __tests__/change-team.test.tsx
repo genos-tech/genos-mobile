@@ -53,6 +53,12 @@ const mockSentAt = {
     deletedAt: null,
 };
 
+/** How often the copies of faces for notifications were thrown away. */
+const mockFacesRemoved = jest.fn();
+jest.mock("@/platform/push-faces", () => ({
+    ...jest.requireActual("@/platform/push-faces"),
+    removeFaces: async () => void mockFacesRemoved(),
+}));
 jest.mock("expo-router", () => ({
     ...jest.requireActual("expo-router"),
     Link: jest.requireActual("./helpers/link").Link,
@@ -700,6 +706,21 @@ test("the copy of a team the person is not in any more goes, with what waits in 
     mine = [];
     await act(async () => void (await (await openNow()).teams.refresh()));
     expect((await openNow()).teams.get()).toHaveLength(2);
+});
+
+test("the faces kept for notifications go when a team is left, and not before", async () => {
+    await openApp();
+    await change("Two");
+    await connect("t2");
+    await chatOn("Turquoise");
+    await change("One");
+    await chatOn("Crimson");
+    mockFacesRemoved.mockClear();
+    await act(async () => void (await (await openNow()).teams.refresh()));
+    expect(mockFacesRemoved).not.toHaveBeenCalled();
+    mine = ["t1", "t3"];
+    await act(async () => void (await (await openNow()).teams.refresh()));
+    await waitFor(() => expect(mockFacesRemoved).toHaveBeenCalled());
 });
 
 test("with one team there is nothing to change, and Account says what it always said", async () => {
