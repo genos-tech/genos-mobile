@@ -51,10 +51,18 @@ const PATHS: Record<NoteKind, string> = { personal: "personal", task: "task", ch
 
 export const noteCopyKey = (kind: NoteKind, id: string) => `${PREFIX}${kind}:${id}`;
 
-const picturesOf = (copy: unknown): string[] =>
-    readBody((copy as Partial<NoteCopy> | null)?.body, NO_REFS).flatMap((block) =>
-        block.kind === "media" && block.url ? [block.url] : []
-    );
+/** What stays of a copy that is old: the pictures it had, to go when the note goes. */
+type Emptied = { at: number; pictures: string[] };
+
+const picturesOf = (kept: unknown): string[] => {
+    const { body, pictures = [] } = (kept ?? {}) as Partial<NoteCopy & Emptied>;
+    return [
+        ...pictures,
+        ...readBody(body, NO_REFS).flatMap((block) =>
+            block.kind === "media" && block.url ? [block.url] : []
+        ),
+    ];
+};
 
 /** genos-api itself said no, not something between the app and it. */
 const isGone = (error: unknown): boolean =>
@@ -208,7 +216,11 @@ export function createNoteCopies({
             const key = noteCopyKey(kind, id);
             writing.add(key);
             change(key);
-            await store.removeTaskPage(key);
+            const kept = await store.taskPage(key);
+            const pictures = picturesOf(kept?.value);
+            // Changed long ago, so that it is fetched again.
+            if (pictures.length) await store.putTaskPage(key, now(), { at: 0, pictures });
+            else await store.removeTaskPage(key);
         },
 
         left(kind: NoteKind, id: string) {

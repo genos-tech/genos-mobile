@@ -344,3 +344,15 @@ test("the pictures of a note that goes go with it", async () => {
     await copies.ahead(lists([]), 1000);
     expect(dropped).toContain("/media/note_attachments/personal-2.png");
 });
+
+test("the pictures of a note that was written in still go when the note goes", async () => {
+    const { copies, dropped, says, read } = await guarded();
+    await copies.refresh("personal", "1");
+    await copies.edited("personal", "1");
+    copies.left("personal", "1");
+    expect(await read("personal", "1")).toBeNull();
+
+    says.set("1", new ApiError("forbidden", 403, true));
+    await copies.refresh("personal", "1");
+    expect(dropped).toEqual(["/media/note_attachments/personal-1.png"]);
+});

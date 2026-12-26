@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 
 import { useDataState } from "@/features/data/data";
 import { log } from "@/platform/log";
@@ -31,9 +31,19 @@ export function useNoteCopy(kind: NoteKind, id: string) {
     const copies = data?.noteCopies;
     const [openedAt] = useState(() => Date.now());
 
+    // What was read before the person wrote here is not shown again.
+    const wrote = useRef(false);
+    const edited = useCallback(() => {
+        wrote.current = true;
+        setCopy(null);
+        void copies?.edited(kind, id).catch(() => {});
+    }, [copies, kind, id]);
+
     useFocusEffect(
         useCallback(() => {
             if (!copies || !data) return;
+            // Back on a page that was written in: it says so only once, and more may be written.
+            if (wrote.current) edited();
             let lost = false;
             let again: ReturnType<typeof setTimeout> | undefined;
             let front = true;
@@ -69,13 +79,8 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                 copies.left(kind, id);
                 setTimeout(() => void quietly(), SAVED_AFTER_MS);
             };
-        }, [copies, data, kind, id, openedAt])
+        }, [copies, data, kind, id, openedAt, edited])
     );
-    // What was read before the person wrote here is not shown again.
-    const edited = useCallback(() => {
-        setCopy(null);
-        void copies?.edited(kind, id).catch(() => {});
-    }, [copies, kind, id]);
     // For the page to draw while it loads. A page (HTML) note's copy holds its words alone.
     const stored = useCallback(async () => {
         const kept = await copies?.current(kind, id);
