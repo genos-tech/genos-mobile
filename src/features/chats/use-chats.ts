@@ -55,6 +55,9 @@ export function useOnline(): ReadonlySet<string> {
     return offline ? NOBODY : heard;
 }
 
+/** When the server last answered the chat list, or when the connection was lost after that. */
+export const useChatsAsOf = (): number | null => useChatList((list) => list.asOf) ?? null;
+
 /** How many chats have something new, for the tab. */
 export const useUnreadChats = (): number =>
     useChatList((list) => list.chats.filter((chat) => chat.unreadCount > 0).length) ?? 0;
