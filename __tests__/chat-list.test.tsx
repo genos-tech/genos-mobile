@@ -273,13 +273,13 @@ test("a read chat is marked unread from its row, and the mark is taken off again
         fireEvent(row("Chat a"), "accessibilityAction", { nativeEvent: { actionName } });
     const dots = () => screen.queryAllByTestId("mark-unread", { includeHiddenElements: true });
     // A chat with nothing in it has nothing to come back for.
-    expect(labels("Chat none")).toEqual(["Preview", "Mute", "Pin"]);
-    expect(labels("Chat a")).toEqual(["Preview", "Unread", "Mute", "Pin"]);
+    expect(labels("Chat none")).toEqual(["Preview", "Mute", "Pin", "About this chat"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Unread", "Mute", "Pin", "About this chat"]);
 
     await say("unread");
     expect(spoken("Chat a")).toMatch(/^Chat a\. Unread\. /);
     expect(dots()).toHaveLength(1);
-    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin", "About this chat"]);
     await fireEvent.press(screen.getByRole("button", { name: "Unread" }));
     expect(names()).toEqual(["Chat a"]);
 

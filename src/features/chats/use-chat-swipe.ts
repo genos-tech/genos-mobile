@@ -11,7 +11,8 @@ import type { Chat } from "@shared/chats";
 export type ChatAct = "read" | "unread" | "mute" | "unmute" | "pin" | "unpin";
 
 export function useChatAct(): (
-    chat: Pick<Chat, "id" | "kind"> & Partial<Pick<Chat, "latestMessage">>,
+    chat: Pick<Chat, "id" | "kind"> &
+        Partial<Pick<Chat, "latestMessage" | "markedUnread" | "unreadCount">>,
     act: ChatAct,
     name: string
 ) => void {
