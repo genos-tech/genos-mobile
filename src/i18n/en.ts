@@ -835,7 +835,7 @@ export const en = {
         showAll: "Show all {count}",
         untitled: "Untitled to-do",
         empty: {
-            title: "All caught up!",
+            title: "All caught up",
             body: "Write something down, and it shows up here.",
         },
         failed: { title: "Couldn’t load your to-dos", body: "Genos didn’t answer." },
@@ -894,9 +894,9 @@ export const en = {
         sections: {
             mine: "My Notes",
             team: "Team Notes",
-            task: "Task notes",
+            task: "Task Notes",
             shared: "Shared with me",
-            chat: "Chat notes",
+            chat: "Chat Notes",
         },
         count: "{count, plural, one {# note} other {# notes}}",
         recent: "Recent",
