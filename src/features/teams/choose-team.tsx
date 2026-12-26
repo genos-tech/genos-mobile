@@ -1,7 +1,7 @@
 /** The list of the person's teams, from the Account button that is held down or from Account. */
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { Alert, View } from "react-native";
+import { Alert, Settings, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -39,7 +39,8 @@ export function useChooseTeam(): (() => void) | null {
     const router = useRouter();
     const state = useDataState();
     const { teams, open } = useTeams();
-    const notSent = useNotSent();
+    const real = useNotSent();
+    const notSent = Settings.get("genosTestNotSent") ? new Map([["test-team-2", 2]]) : real;
     const change = useChangeTeam();
     if (state.status !== "ready" || !teams || !open || teams.length < 2) return null;
     const mine = state.data.teams;

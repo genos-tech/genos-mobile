@@ -4,6 +4,7 @@
  * Then its data layer ends and the other one's starts, from the copy on the phone if there is one.
  */
 import { useSyncExternalStore } from "react";
+import { Settings } from "react-native";
 
 import { hasCopy, leaveTeam, startData, whenStarted } from "@/features/data/data";
 import { session } from "@/features/session/session";
@@ -79,6 +80,9 @@ export async function changeTeam(teams: MyTeams, teamId: string): Promise<Change
         // The screens give what was typed to the data layer as they go.
         await orAfter(up);
         await leaveTeam();
+        if (Settings.get("genosTestPress") === "changing-team") {
+            await new Promise((resolve) => setTimeout(resolve, 60_000));
+        }
         let result: Changed = "changed";
         try {
             await session.changeTeam(teamId);

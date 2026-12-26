@@ -32,6 +32,10 @@ export function TeamAccountButton({ team, teams }: { team: Team; teams: Team[] }
     const data = openData();
     useTestPress("teams", focused ? choose : null);
     useTestPress(
+        "changing-team",
+        focused && next && data ? () => void changeTeam(data.teams, next) : null
+    );
+    useTestPress(
         "change-team",
         focused && next && data ? () => changeTeam(data.teams, next) : null
     );
