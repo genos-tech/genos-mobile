@@ -1,15 +1,22 @@
-import { act, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { type DataState, useDataState } from "@/features/data/data";
 import { openPeek } from "@/features/peek/peek";
 import { PeekContent } from "@/features/peek/peek-content";
+import { PeekScreen } from "@/features/peek/peek-screen";
 
 import { stopTasks, task, testTasks, FakeTaskServer } from "./helpers/tasks";
 
+const mockOptions = jest.fn((_options: unknown) => null);
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
+    const Stack = {
+        Screen: (props: { options: unknown }) => mockOptions(props.options),
+        Toolbar: Object.assign(() => null, { Button: () => null }),
+    };
     return {
-        useRouter: () => ({ push: jest.fn() }),
+        Stack,
+        useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         useIsFocused: () => true,
         Color: {},
@@ -97,4 +104,25 @@ test("a chat is looked into from its first unread message, and nothing is marked
     // What was read before is not where it starts.
     expect(screen.queryByText("first")).toBeNull();
     expect(read).not.toHaveBeenCalled();
+});
+
+test("the sheet is as high as what is in it, and a long one can be pulled up", async () => {
+    const server = new FakeTaskServer();
+    server.tasks.push(task(1, { title: "Order the posters" }));
+    const { tasks } = await testTasks(server);
+    const state = { status: "ready", data: { tasks } } as unknown as DataState;
+    jest.mocked(useDataState).mockReturnValue(state);
+    openPeek({ push: jest.fn() } as never, { peek: { kind: "task", id: "1" }, open: () => {} });
+    await render(<PeekScreen />);
+    await screen.findByText("Order the posters");
+    const detents = () =>
+        (mockOptions.mock.lastCall![0] as { sheetAllowedDetents: number[] }).sheetAllowedDetents;
+    expect(detents()).toEqual([0.5, 1]);
+    const measured = (height: number) => ({ nativeEvent: { layout: { height } } });
+    await fireEvent(screen.getByTestId("looked-into-head"), "layout", measured(50));
+    await fireEvent(screen.getByTestId("looked-into"), "layout", measured(100));
+    expect(detents()).toHaveLength(1);
+    expect(detents()[0]).toBeLessThan(0.3);
+    await fireEvent(screen.getByTestId("looked-into"), "layout", measured(2000));
+    expect(detents()).toEqual([0.5, 1]);
 });

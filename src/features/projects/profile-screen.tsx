@@ -1,12 +1,12 @@
 /** What a project is and who is in it. Read only: it is changed on the web. */
 import { Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
+import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { CardRow, placeOf } from "@/components/rows";
@@ -155,7 +155,7 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
                         </ThemedText>
                         {profile.isPrivate ? (
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                                <SymbolView
+                                <LineSymbol
                                     name="lock.fill"
                                     size={13}
                                     tintColor={colors.textSecondary}
