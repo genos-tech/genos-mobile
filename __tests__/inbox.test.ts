@@ -120,6 +120,38 @@ test("taken back without a network: the Done that waited is not sent", async () 
     expect(await store.waiting()).toEqual([]);
 });
 
+test("an old row taken back while its Done is being sent stays", async () => {
+    const server = new FakeServer();
+    const old = new Date(NOW - 40 * 86_400_000).toISOString();
+    server.items = [item(1, 9, { tsSent: old })];
+    const { inbox } = await testInbox(server);
+    await inbox.onConnected();
+    const entry = inbox.get().activities[0]!.entry;
+    let release = () => {};
+    server.gate = new Promise((done) => (release = done));
+    await inbox.mark("item:1", true);
+    await settled(() => server.calls.includes("PUT /api/v2/inbox/"));
+    await inbox.takeBack(entry);
+    server.gate = null;
+    release();
+    await settled(() => server.items[0]!.isRead === false);
+    expect(activities(inbox)).toEqual(["item:1"]);
+});
+
+test("a row the server took away after its Done does not come back with Undo", async () => {
+    const { inbox, server, store } = await testInbox(full());
+    await inbox.onConnected();
+    const entry = inbox.get().activities[0]!.entry;
+    await inbox.mark("feed:a", true);
+    await settled(() => server.activities[0]!.isRead === true);
+    server.activities = server.activities.slice(1);
+    await inbox.refresh();
+    await inbox.takeBack(entry);
+    await settled(() => server.calls.includes("PUT /api/v3/activities/a/read/"));
+    expect(activities(inbox)).not.toContain("feed:a");
+    expect((await store.entries()).map(({ key }) => key)).not.toContain("feed:a");
+});
+
 test("an old row that left with its Done comes back when it is taken back", async () => {
     const server = new FakeServer();
     const old = new Date(NOW - 40 * 86_400_000).toISOString();
