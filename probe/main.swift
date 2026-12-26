@@ -121,12 +121,12 @@ final class Delegate: UIResponder, UIApplicationDelegate {
             ? [("first", true), ("second", true), ("unbound", false)]
             : [("today", false)]
         var pages: [(String, String, Bool)] = [
-            ("html-listed-unbound", "https://genosai.dev/check", false),
-            ("html-listed-bound", "https://genosai.dev/check", true),
-            ("html-unlisted-unbound", "https://example.com/check", false),
             // As the app's bundled page: a text with no address of its own.
             ("html-bundled-bound", "", true),
             ("html-bundled-unbound", "", false),
+            ("html-listed-unbound", "https://genosai.dev/check", false),
+            ("html-listed-bound", "https://genosai.dev/check", true),
+            ("html-unlisted-unbound", "https://example.com/check", false),
         ]
         func nextPage() {
             guard !pages.isEmpty else { exit(0) }
