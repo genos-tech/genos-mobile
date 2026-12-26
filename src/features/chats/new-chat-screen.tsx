@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import { partnerId } from "@shared/chat-row";
 import { type Colleague, findColleagues } from "@shared/start-chat";
@@ -302,7 +302,7 @@ function SearchPicture() {
             style={{
                 width: AVATAR,
                 height: AVATAR,
-                borderRadius: radius.full,
+                borderRadius: AVATAR / 2,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: colors.fill,
