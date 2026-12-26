@@ -216,3 +216,131 @@ test("asked while one is under way, the note is asked for once more after it", a
     await Promise.all([after, also]);
     expect((await copies.read("personal", "1"))!.title).toBe("After the edit");
 });
+
+/** MIP-4016. */
+const picture = (name: string) => ({
+    type: "image",
+    props: { url: `/media/note_attachments/${name}.png`, name: `${name}.png` },
+});
+
+async function guarded() {
+    const db = nodeDatabase();
+    await migrate(db);
+    const store = createStore(db);
+    const dropped: string[] = [];
+    let words = "Words";
+    let held: (() => void) | null = null;
+    let hold = false;
+    const says = new Map<string, ApiError>();
+    let now = 0;
+    const copies = createNoteCopies({
+        store,
+        load: async (kind, id) => {
+            const answer = words;
+            if (hold) await new Promise<void>((resolve) => (held = resolve));
+            const error = says.get(id);
+            if (error) throw error;
+            return {
+                title: `${kind} ${id}`,
+                body: [
+                    { type: "paragraph", content: [{ type: "text", text: answer }] },
+                    picture(`${kind}-${id}`),
+                ],
+                html: false,
+                at: at(0),
+            };
+        },
+        drop: async (addresses) => void dropped.push(...addresses),
+        now: () => ++now,
+    });
+    const text = async (read: Promise<{ body: unknown[] } | null>) =>
+        JSON.stringify((await read)?.body ?? null).match(/"text":"([^"]*)"/)?.[1] ?? null;
+    return {
+        copies,
+        dropped,
+        says,
+        write: (next: string) => (words = next),
+        /** The next answer waits until it is let go. */
+        holdBack: () => (hold = true),
+        letGo: () => {
+            hold = false;
+            held?.();
+        },
+        read: (kind: "personal" | "task" | "chat", id: string) => text(copies.read(kind, id)),
+        current: (kind: "personal" | "task" | "chat", id: string) =>
+            text(copies.current(kind, id)),
+    };
+}
+
+test("what the person has written in is not kept as it was before", async () => {
+    const { copies, write, read, current } = await guarded();
+    await copies.refresh("personal", "1");
+    expect(await read("personal", "1")).toBe("Words");
+
+    await copies.edited("personal", "1");
+    write("More words");
+    expect(await read("personal", "1")).toBeNull();
+    // A refresh meanwhile stores nothing either: more may be written after it.
+    await copies.refresh("personal", "1");
+    expect(await read("personal", "1")).toBeNull();
+    // The page that is built anew gets what the server has now.
+    expect(await current("personal", "1")).toBe("More words");
+
+    copies.left("personal", "1");
+    await copies.refresh("personal", "1");
+    expect(await read("personal", "1")).toBe("More words");
+});
+
+test("an answer asked for before the writing is not stored after it", async () => {
+    const { copies, read, holdBack, letGo } = await guarded();
+    holdBack();
+    const under = copies.refresh("personal", "1");
+    await copies.edited("personal", "1");
+    copies.left("personal", "1");
+    letGo();
+    await under;
+    expect(await read("personal", "1")).toBeNull();
+});
+
+test("the notes of a lost chat or project leave the device, with their pictures", async () => {
+    const { copies, dropped, read } = await guarded();
+    await copies.refresh("personal", "1");
+    await copies.refresh("chat", "2");
+    await copies.refresh("task", "3");
+
+    await copies.lost("chat");
+    expect(await read("chat", "2")).toBeNull();
+    expect(await read("task", "3")).toBe("Words");
+    expect(dropped).toEqual(["/media/note_attachments/chat-2.png"]);
+
+    await copies.ofProjects([7, 8]);
+    await copies.ofProjects([8, 7, 9]);
+    expect(await read("task", "3")).toBe("Words");
+    await copies.ofProjects([7, 9]);
+    expect(await read("task", "3")).toBeNull();
+    expect(await read("personal", "1")).toBe("Words");
+    expect(dropped).toContain("/media/note_attachments/task-3.png");
+});
+
+test("an answer about a chat that was lost meanwhile is not stored", async () => {
+    const { copies, read, holdBack, letGo } = await guarded();
+    holdBack();
+    const under = copies.refresh("chat", "2");
+    await copies.lost("chat");
+    letGo();
+    await under;
+    expect(await read("chat", "2")).toBeNull();
+});
+
+test("the pictures of a note that goes go with it", async () => {
+    const { copies, dropped, says } = await guarded();
+    await copies.refresh("personal", "1");
+    await copies.refresh("personal", "2");
+
+    says.set("1", new ApiError("not-found", 404, true));
+    await copies.refresh("personal", "1");
+    expect(dropped).toEqual(["/media/note_attachments/personal-1.png"]);
+
+    await copies.ahead(lists([]), 1000);
+    expect(dropped).toContain("/media/note_attachments/personal-2.png");
+});

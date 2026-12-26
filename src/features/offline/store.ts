@@ -293,7 +293,7 @@ export async function notSent(db: Database): Promise<NotSent> {
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
-} & Pick<NoteCopyStore, "keepPagesNamed"> &
+} & Pick<NoteCopyStore, "dropPagesNamed"> &
     Pick<ReturnType<typeof taskStore>, "taskPages"> &
     ChatStore &
     ChatListStore &

@@ -31,7 +31,7 @@ export function NoteScreen() {
 
 function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const page = useCallback((reader: Reader) => notePage(kind, id, reader), [kind, id]);
-    const { copy, offline, gone, stored } = useNoteCopy(kind, id);
+    const { copy, offline, gone, stored, edited } = useNoteCopy(kind, id);
     return (
         <GenosPage
             page={page}
@@ -43,6 +43,7 @@ function Note({ id, kind }: { id: string; kind: NoteKind }) {
                     : {
                           offline,
                           stored,
+                          edited,
                           render: copy
                               ? (cover) => <NoteCopyView copy={copy} {...cover} />
                               : undefined,

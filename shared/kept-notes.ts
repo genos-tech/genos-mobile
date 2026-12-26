@@ -4,6 +4,7 @@
  * not be saved over a newer note.
  */
 import { type Api, ApiError } from "./api";
+import { readBody } from "./body";
 import type { NoteKind } from "./links";
 import { keyOf, type NoteLists, type NoteRow } from "./notes";
 
@@ -26,11 +27,17 @@ export interface NoteCopyStore {
         most?: { like: string; count: number }
     ): Promise<void>;
     removeTaskPage(key: string): Promise<void>;
-    /** Removes the pages kept before `before` whose key starts so and is not one of these. */
-    keepPagesNamed(prefix: string, keys: string[], before: number): Promise<void>;
+    /**
+     * Removes the pages kept before `before` whose key starts so and is not one of these, and
+     * says what was in them.
+     */
+    dropPagesNamed(prefix: string, keys: string[], before: number): Promise<unknown[]>;
 }
 
 const PREFIX = "note:";
+/** The projects the person was in when the last list of them came. */
+const PROJECTS = "note-projects";
+const NO_REFS = { note: "", chat: "", project: "" };
 /** Copies that stay on the device. */
 export const KEEP_NOTES = 100;
 /** As many as are fetched before they are opened. */
@@ -43,6 +50,11 @@ const MOST_MISSES = 3;
 const PATHS: Record<NoteKind, string> = { personal: "personal", task: "task", chat: "chat" };
 
 export const noteCopyKey = (kind: NoteKind, id: string) => `${PREFIX}${kind}:${id}`;
+
+const picturesOf = (copy: unknown): string[] =>
+    readBody((copy as Partial<NoteCopy> | null)?.body, NO_REFS).flatMap((block) =>
+        block.kind === "media" && block.url ? [block.url] : []
+    );
 
 /** genos-api itself said no, not something between the app and it. */
 const isGone = (error: unknown): boolean =>
@@ -75,12 +87,15 @@ export type NoteCopies = ReturnType<typeof createNoteCopies>;
 export function createNoteCopies({
     store,
     load,
+    drop = async () => {},
     now = Date.now,
     onError = () => {},
 }: {
     store: NoteCopyStore;
     /** Null in a build with no servers. */
     load: ((kind: NoteKind, id: string) => Promise<NoteCopy>) | null;
+    /** Takes the pictures of notes that left the device from it too. */
+    drop?: (addresses: string[]) => Promise<void>;
     now?: () => number;
     onError?: (error: unknown) => void;
 }) {
@@ -88,15 +103,29 @@ export function createNoteCopies({
     const running = new Map<string, Promise<Refreshed>>();
     const following = new Map<string, Promise<Refreshed>>();
 
-    type Refreshed = "kept" | "gone" | "offline" | "failed";
+    type Refreshed = "kept" | "held" | "gone" | "offline" | "failed";
+
+    /** The notes the person is writing in, whose copy would be old the moment it was stored. */
+    const writing = new Set<string>();
+    /** How often each was written in, and each kind lost: an answer from before is not stored. */
+    const changed = new Map<string, number>();
+    const change = (mark: string) => changed.set(mark, (changed.get(mark) ?? 0) + 1);
+    const state = (kind: NoteKind, key: string) => `${changed.get(key)}/${changed.get(kind)}`;
+
+    async function pictures(removed: unknown[]) {
+        const addresses = removed.flatMap(picturesOf);
+        if (addresses.length) await drop(addresses).catch(onError);
+    }
 
     async function fetch(kind: NoteKind, id: string): Promise<Refreshed> {
         const key = noteCopyKey(kind, id);
         if (!load || stopped) return "failed";
+        const before = state(kind, key);
         try {
             const copy = await load(kind, id);
             // A sign-out while it was on its way.
             if (stopped) return "failed";
+            if (writing.has(key) || state(kind, key) !== before) return "held";
             const long = JSON.stringify(copy.body).length > MOST_CHARS;
             // Of a very long one only when it was changed, so that it is not fetched every time.
             const kept = long ? { at: copy.at } : copy;
@@ -106,7 +135,9 @@ export function createNoteCopies({
             if (stopped) return "failed";
             // Deleted, or this person may no longer read it.
             if (isGone(error)) {
+                const kept = await store.taskPage(key).catch(() => null);
                 await store.removeTaskPage(key).catch(onError);
+                await pictures([kept?.value]);
                 return "gone";
             }
             onError(error);
@@ -152,9 +183,49 @@ export function createNoteCopies({
         return kept?.body ? (kept as NoteCopy) : null;
     };
 
+    /** Every copy of a note of this kind goes. Those still to be read are fetched again. */
+    async function lost(kind: NoteKind) {
+        change(kind);
+        await pictures(
+            await store.dropPagesNamed(`${PREFIX}${kind}:`, [], Number.MAX_SAFE_INTEGER)
+        );
+    }
+
     return {
         read,
         refresh,
+        lost,
+
+        /** The copy, or for a note that is being written in what the server has now. */
+        async current(kind: NoteKind, id: string): Promise<NoteCopy | null> {
+            if (!writing.has(noteCopyKey(kind, id))) return read(kind, id);
+            const copy = await load?.(kind, id).catch(() => null);
+            return copy && !stopped ? copy : null;
+        },
+
+        /** The person wrote in it: the copy is old, and none is stored until they leave it. */
+        async edited(kind: NoteKind, id: string) {
+            const key = noteCopyKey(kind, id);
+            writing.add(key);
+            change(key);
+            await store.removeTaskPage(key);
+        },
+
+        left(kind: NoteKind, id: string) {
+            writing.delete(noteCopyKey(kind, id));
+        },
+
+        /**
+         * Of the projects the person is in now. When one of the last list is not among them, the
+         * notes of tasks go: a copy does not say which project it is of.
+         */
+        async ofProjects(ids: number[]) {
+            const before = (await store.taskPage(PROJECTS))?.value;
+            if (Array.isArray(before) && before.some((id) => !ids.includes(id as number))) {
+                await lost("task");
+            }
+            await store.putTaskPage(PROJECTS, now(), ids);
+        },
 
         /**
          * The notes the person opened last, then those changed last, so that they are here before
@@ -169,10 +240,12 @@ export function createNoteCopies({
                 if (wanted.size >= MOST_NOTES) break;
                 wanted.set(keyOf(note), note);
             }
-            await store.keepPagesNamed(
-                PREFIX,
-                [...notes, ...recent].map(({ kind, id }) => noteCopyKey(kind, id)),
-                asOf
+            await pictures(
+                await store.dropPagesNamed(
+                    PREFIX,
+                    [...notes, ...recent].map(({ kind, id }) => noteCopyKey(kind, id)),
+                    asOf
+                )
             );
             let misses = 0;
             for (const [key, { kind, id }] of wanted) {

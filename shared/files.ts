@@ -410,6 +410,24 @@ export function createFiles(options: FilesOptions) {
             return true;
         },
 
+        /**
+         * What had these is gone from this device: so are they. One that is on its way is left,
+         * as a screen is waiting for it.
+         */
+        async drop(addresses: string[]) {
+            for (const address of addresses) {
+                for (const small of [false, true]) {
+                    const at = place(address, small);
+                    if (!at || jobs.has(at.url)) continue;
+                    const key = await keyOf(at.url);
+                    if (stopped) return;
+                    folder.remove(key);
+                    states.delete(at.url);
+                }
+            }
+            listeners.forEach((listener) => listener());
+        },
+
         /** There is a connection again: what failed without one can be loaded. */
         onConnected: () =>
             forget((state) => state.status === "failed" && state.problem === "offline"),

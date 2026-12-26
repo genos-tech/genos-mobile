@@ -5,7 +5,7 @@ import type { TaskStore } from "@shared/tasks";
 import type { Database } from "./database";
 
 export function taskStore(db: Database): TaskStore &
-    Pick<NoteCopyStore, "keepPagesNamed"> & {
+    Pick<NoteCopyStore, "dropPagesNamed"> & {
         /** Every page, the newest first: the search finds the tasks of them. */
         taskPages(): Promise<{ key: string; value: unknown }[]>;
     } {
@@ -59,11 +59,20 @@ export function taskStore(db: Database): TaskStore &
 
         removeTaskPage: (key) => db.run("DELETE FROM task_page WHERE key = ?", [key]),
 
-        keepPagesNamed: (prefix, keys, before) =>
-            db.run(
-                `DELETE FROM task_page WHERE key LIKE ? AND at < ?
-                    AND key NOT IN (SELECT value FROM json_each(?))`,
-                [`${prefix}%`, before, JSON.stringify(keys)]
-            ),
+        async dropPagesNamed(prefix, keys, before) {
+            const where = `key LIKE ? AND at < ?
+                AND key NOT IN (SELECT value FROM json_each(?))`;
+            const values = [`${prefix}%`, before, JSON.stringify(keys)];
+            const removed: unknown[] = [];
+            await db.transaction(async (tx) => {
+                const rows = await tx.all<{ json: string }>(
+                    `SELECT json FROM task_page WHERE ${where}`,
+                    values
+                );
+                await tx.run(`DELETE FROM task_page WHERE ${where}`, values);
+                removed.push(...rows.map(({ json }) => JSON.parse(json) as unknown));
+            });
+            return removed;
+        },
     };
 }

@@ -29,6 +29,7 @@ export interface KeptHandlers {
     copyLink: (url: string) => void;
     /** The phone's copy of what the page is for. Null: there is none to draw. */
     stored?: () => Promise<StoredNote | null>;
+    edited?: () => void;
 }
 
 export interface KeptState {

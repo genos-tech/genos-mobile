@@ -8,7 +8,13 @@ jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     return { useFocusEffect: (run: () => void) => useEffect(run, [run]) };
 });
-const mockCopies = { read: jest.fn(), refresh: jest.fn() };
+const mockCopies = {
+    read: jest.fn(),
+    refresh: jest.fn(),
+    current: jest.fn(),
+    edited: jest.fn(async () => {}),
+    left: jest.fn(),
+};
 const mockData = {
     noteCopies: mockCopies,
     notes: { subscribe: () => () => {}, isOffline: () => false },
@@ -20,7 +26,10 @@ jest.mock("@/features/data/data", () => ({
 const copy = (title: string): NoteCopy => ({ title, body: [], html: false, at: 1 });
 const settle = () => act(async () => {});
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+    jest.resetAllMocks();
+    mockCopies.edited.mockResolvedValue(undefined);
+});
 
 test("the device's copy first, then the newer one of the server", async () => {
     mockCopies.read.mockResolvedValueOnce(copy("Old")).mockResolvedValue(copy("New"));
@@ -74,4 +83,24 @@ test("a request that did not arrive is tried again, so offline does not stick", 
     await act(async () => jest.advanceTimersByTime(RETRY_MS));
     expect(result.current.offline).toBe(false);
     jest.useRealTimers();
+});
+
+test("what was read before the person wrote is not shown again", async () => {
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValue("held");
+    const { result, unmount } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    await act(async () => result.current.edited());
+    expect(result.current.copy).toBeNull();
+    expect(mockCopies.edited).toHaveBeenCalledWith("personal", "1");
+
+    // The page asks for what there is now.
+    mockCopies.current.mockResolvedValue({ ...copy("New"), body: [{ type: "paragraph" }] });
+    expect(await result.current.stored()).toEqual({
+        title: "New",
+        body: [{ type: "paragraph" }],
+    });
+
+    await unmount();
+    expect(mockCopies.left).toHaveBeenCalledWith("personal", "1");
 });

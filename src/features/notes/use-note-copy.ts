@@ -44,7 +44,7 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                 setUnreached(lost);
                 if (lost && front) again = setTimeout(() => void quietly(), RETRY_MS);
                 if (answer === "gone") setGone(true);
-                if (answer === "failed" || answer === "offline") return;
+                if (answer === "failed" || answer === "offline" || answer === "held") return;
                 setCopy(await copies.read(kind, id));
             };
             // A database that has closed meanwhile (a sign-out) leaves nothing to show anew.
@@ -66,13 +66,19 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                 front = false;
                 clearTimeout(again);
                 unsubscribe();
+                copies.left(kind, id);
                 setTimeout(() => void quietly(), SAVED_AFTER_MS);
             };
         }, [copies, data, kind, id, openedAt])
     );
+    // What was read before the person wrote here is not shown again.
+    const edited = useCallback(() => {
+        setCopy(null);
+        void copies?.edited(kind, id).catch(() => {});
+    }, [copies, kind, id]);
     // For the page to draw while it loads. A page (HTML) note's copy holds its words alone.
     const stored = useCallback(async () => {
-        const kept = await copies?.read(kind, id);
+        const kept = await copies?.current(kind, id);
         return kept && !kept.html && kept.body.length > 0
             ? { title: kept.title, body: kept.body }
             : null;
@@ -83,5 +89,6 @@ export function useNoteCopy(kind: NoteKind, id: string) {
         offline: cut || unreached,
         gone,
         stored,
+        edited,
     };
 }
