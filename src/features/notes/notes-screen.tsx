@@ -1,11 +1,11 @@
 /** The tab: where the notes are, and the ones opened last. */
 import { Stack } from "expo-router";
-import { UndoBar } from "@/components/undo";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
 
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
+import { UndoBar } from "@/components/undo";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons } from "@/theme";
