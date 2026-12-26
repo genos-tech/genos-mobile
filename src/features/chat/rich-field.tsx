@@ -12,6 +12,7 @@ import {
     type OnChangeStateEvent,
 } from "react-native-enriched-html";
 
+import { usePictureOnDevice } from "@/features/emoji/use-emoji";
 import { useMessages } from "@/i18n";
 import {
     colors,
@@ -27,7 +28,15 @@ import {
 import { draftHtml, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import { inlineText } from "@shared/body";
-import { draftOf, type NodePart, withColorNames, withColorValues } from "@shared/rich";
+import { nameOf } from "@shared/emoji";
+import {
+    draftOf,
+    type NodePart,
+    withColorNames,
+    withColorValues,
+    withEmojiNames,
+    withEmojiPictures,
+} from "@shared/rich";
 
 export const FORMATS = [
     "bold",
@@ -224,17 +233,27 @@ export function RichField({
     const values = palette[scheme];
     const { fontScale } = useWindowDimensions();
     const field = useRef<EnrichedTextInputInstance>(null);
+    const pictureOf = usePictureOnDevice();
+    /** What each picture in the field stands for, so that the words keep the emoji's name. */
+    const [stands] = useState(() => new Map<string, string>());
+    // As large as in the sent message (`emoji-text.tsx`).
+    const side = Math.round(Number(type.body.style.fontSize) * 1.15 * fontScale);
 
     const toField = (kept: string) =>
-        withColorValues(
-            draftHtml(kept, people, pictures, t.chats.row.refs),
-            wordColors[scheme],
-            GROUNDS[scheme]
+        withEmojiPictures(
+            withColorValues(
+                draftHtml(kept, people, pictures, t.chats.row.refs),
+                wordColors[scheme],
+                GROUNDS[scheme]
+            ),
+            pictureOf,
+            side,
+            stands
         );
     const kept = (html: string) =>
         draftOf(
             withColorNames(
-                html,
+                withEmojiNames(html, stands),
                 [wordColors.light, wordColors.dark],
                 [GROUNDS.light, GROUNDS.dark]
             )
@@ -261,7 +280,13 @@ export function RichField({
             write: (next) => field.current?.setValue(toField(next)),
             // The library has no command for plain words; a name that is not one of a person's
             // is read back as the words it shows.
-            insert: (text) => field.current?.setMention(":", text),
+            insert: (text) => {
+                const emoji = pictures.find((one) => one.name === nameOf(text));
+                const picture = emoji ? pictureOf(emoji.url) : null;
+                if (!picture) return field.current?.setMention(":", text);
+                if (!stands.has(picture)) stands.set(picture, text);
+                field.current?.setImage(picture, side, side);
+            },
             toggle: (format) => field.current && toggles[format](field.current),
             color: (of, name) => {
                 const set = of === "words" ? wordColors : GROUNDS;

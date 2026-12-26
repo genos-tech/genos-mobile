@@ -46,6 +46,7 @@ import { createSync } from "@shared/sync";
 
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
+import { enriched } from "../__mocks__/react-native-enriched-html";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -1614,6 +1615,30 @@ test("the emoji button hands the choice to the field, and it is sent as the web 
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
     await settle();
     expect(sent).toHaveLength(1);
+    expect((sent[0] as { body: { content: unknown[] }[] }).body[0]!.content).toContainEqual({
+        type: "customEmoji",
+        props: PARTY,
+    });
+});
+
+test("a team emoji that the phone holds stands in the field as its picture, and is sent by name", async () => {
+    const { store, emoji, sent, data } = await setup([message(1)]);
+    const pictures = {
+        find: () => "file:///small/party.webp",
+        subscribe: () => () => {},
+        ready: () => true,
+    };
+    Object.assign(data, { pictures });
+    await withTeamEmoji(store);
+    await emoji.open();
+    await show();
+    await fireEvent.changeText(field(), "Well done");
+    await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
+    await act(async () => answerEmoji(":party:"));
+    expect(enriched.html).toContain('<img src="file:///small/party.webp"');
+    expect(enriched.html).not.toContain(":party:");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    await settle();
     expect((sent[0] as { body: { content: unknown[] }[] }).body[0]!.content).toContainEqual({
         type: "customEmoji",
         props: PARTY,
