@@ -252,6 +252,13 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
+    # Probe only: the pictures of the chat's own page.
+    case "$1" in
+        chat-profile-* | chat-archived-* | chat-pinned-* | add-people-* | project-profile-light | \
+            chat-light | chat-dark | message-menu-light | message-menu-japanese | message-menu-large-text | \
+            new-chat-light) ;;
+        *) return 0 ;;
+    esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
@@ -600,6 +607,10 @@ check add-people-light light add-people-pick "${adds[@]}" -genosTestPress add-pe
 check add-people-dark dark add-people-pick "${adds[@]}" -genosTestPress add-people-pick
 check add-people-japanese light add-people "${adds[@]}" "${japanese[@]}"
 largest add-people-large-text light add-people "${adds[@]}"
+check chat-profile-direct-light light chat-profile -genosTestSession 1 -genosTestPath /chat/test-chat-1/profile
+check chat-profile-all-light light chat-profile-all -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-6/profile -genosTestPress chat-profile-all
+exit $((failed > 0))
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"
