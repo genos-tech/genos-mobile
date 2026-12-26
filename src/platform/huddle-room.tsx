@@ -1,6 +1,7 @@
 /**
- * LiveKit, behind the few words the call needs. The only file that imports its libraries. `src/features/huddle/huddle.ts` loads it when a huddle opens and never
- * before: it is large, and it changes globals.
+ * LiveKit, behind the few words the call needs. The only file that imports its libraries.
+ * `src/features/huddle/huddle.ts` loads it when a huddle opens and never before: it is large, and it
+ * changes globals.
  */
 import {
     AudioSession,
