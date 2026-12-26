@@ -230,36 +230,39 @@ export const ChatListRow = memo(function ChatListRow({
                                 gap: large ? spacing.xs : GAP,
                             }}
                         >
-                            {row.viaApp ? (
-                                <View
-                                    style={{
-                                        marginTop: 2,
-                                        marginEnd: large ? 0 : spacing.xs - GAP,
-                                    }}
-                                >
-                                    <ViaAppMark app={row.viaApp} spoken />
-                                </View>
-                            ) : null}
-                            {row.media || row.draft ? (
-                                <LineSymbol
-                                    name={row.media ? MEDIA_ICON[row.media] : "pencil"}
-                                    tintColor={colors.textSecondary}
-                                    size={17}
-                                    style={{
-                                        marginTop: 2,
-                                        marginEnd: large ? 0 : spacing.xs - GAP,
-                                    }}
-                                />
-                            ) : null}
-                            <EmojiText
-                                variant="secondary"
-                                numberOfLines={2}
+                            <View
                                 style={{
+                                    // Under each other, the mark still stands before its words.
+                                    alignSelf: large ? "stretch" : undefined,
                                     flex: large ? undefined : 1,
-                                    color: unread ? colors.text : colors.textSecondary,
+                                    flexDirection: "row",
+                                    alignItems: "flex-start",
+                                    gap: spacing.xs,
                                 }}
-                                text={line}
-                            />
+                            >
+                                {row.viaApp ? (
+                                    <View style={{ marginTop: 2 }}>
+                                        <ViaAppMark app={row.viaApp} spoken />
+                                    </View>
+                                ) : null}
+                                {row.media || row.draft ? (
+                                    <LineSymbol
+                                        name={row.media ? MEDIA_ICON[row.media] : "pencil"}
+                                        tintColor={colors.textSecondary}
+                                        size={17}
+                                        style={{ marginTop: 2 }}
+                                    />
+                                ) : null}
+                                <EmojiText
+                                    variant="secondary"
+                                    numberOfLines={2}
+                                    style={{
+                                        flex: 1,
+                                        color: unread ? colors.text : colors.textSecondary,
+                                    }}
+                                    text={line}
+                                />
+                            </View>
                             {row.marked ? (
                                 <Dot />
                             ) : unread ? (
