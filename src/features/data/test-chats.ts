@@ -100,8 +100,7 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
             : "Screens and signs for the front desk. For anything urgent, write in the chat.",
         status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
         email: "ben@example.com",
-        place: ja ? "ナイロビ" : "Nairobi",
-        timeZone: "Africa/Nairobi",
+        place: "Africa/Nairobi",
         joined: Date.UTC(2025, 2, 4),
     } satisfies Partial<TeamPerson>);
     await store.setMark("team:people", JSON.stringify(people));

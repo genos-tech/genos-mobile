@@ -1037,7 +1037,6 @@ export const ja: Messages = {
         noChat: "チャットを開けませんでした。もう一度お試しください。",
         status: "ステータス",
         time: "現地時刻",
-        place: "場所",
         joined: "参加日",
         gone: {
             title: "チームのメンバーではありません",
