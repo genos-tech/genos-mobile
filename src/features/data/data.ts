@@ -4,7 +4,7 @@
  * and its own connection. Sign-out stops all of it and deletes the databases of every team.
  */
 import * as Crypto from "expo-crypto";
-import { getLocales } from "expo-localization";
+import { getCalendars, getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
@@ -96,6 +96,7 @@ import { createRefusals, type Refusals } from "@shared/refusal";
 import { createSafety, type Safety, type SafetyState, watchBlocks } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
+import { createZoneReport } from "@shared/time-zone";
 
 import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-files";
 import { createOtherTeams } from "./other-teams";
@@ -256,6 +257,8 @@ const others = createOtherTeams({
 let knownTeams: Team[] | null = null;
 /** And whom the person blocked: that holds in all of their teams. */
 let knownSafety: SafetyState | null = null;
+
+const reportZone = createZoneReport(() => getCalendars()[0]?.timeZone ?? null);
 
 /** `unseen`: only to send what waits in this team, while another one is open. */
 async function start(account: OpenAccount, unseen = false): Promise<Running> {
@@ -534,8 +537,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         userId,
         changed: () => notes.changed(),
-        shown: () => notes.get().value,
         anew: () => notes.anew(),
+        newId: () => Crypto.randomUUID(),
     });
     // Kept out of a release: `app.config.ts` refuses the switch there.
     const testCalendar =
@@ -841,6 +844,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                 .finally(() => emoji.refresh());
             void tasks.onConnected();
             void notes.onConnected();
+            if (api) void reportZone(userId, api).catch(onError);
             rooms.forEach((room) => void room.onConnected());
             chatPins.onConnected();
             chatProfiles.onConnected();

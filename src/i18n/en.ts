@@ -1389,6 +1389,8 @@ export const en = {
         device: "This phone could not save the sign-in. Restart it and try again.",
         appleFailed: "Sign in with Apple did not finish. Try again.",
         appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        appleNoAddress:
+            "Apple gave no email address. Try once more, or sign up with email, Google or GitHub.",
         passkeyRefused: "That passkey didn’t work. Try again, or sign in another way.",
         emailInUse:
             "There is already a Genos account with this email. Sign in the way you did before.",

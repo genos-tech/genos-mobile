@@ -312,6 +312,11 @@ check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-japanese light sign-in -genosTestPath /sign-in-apple "${japanese[@]}"
 more largest sign-in-apple-large-text light sign-in -genosTestPath /sign-in-apple
+no_address=(-genosTestPath /apple-no-address)
+check sign-in-apple-no-address-light light sign-in "${no_address[@]}"
+more check sign-in-apple-no-address-dark dark sign-in "${no_address[@]}"
+more check sign-in-apple-no-address-japanese light sign-in "${no_address[@]}" "${japanese[@]}"
+more largest sign-in-apple-no-address-large-text light sign-in "${no_address[@]}"
 new_account=(-genosTestPath /apple-account)
 check apple-account-light light apple-account "${new_account[@]}"
 more check apple-account-dark dark apple-account "${new_account[@]}"

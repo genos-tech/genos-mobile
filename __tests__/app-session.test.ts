@@ -117,6 +117,16 @@ test.each<[string, Answer, object]>([
     expect(await app.secondStep("m", "123456")).toEqual({ kind: "refused", ...expected });
 });
 
+// The server's answer to a new person Apple gives no address for. Its "code" is for older apps.
+test("Sign in with Apple with no email address says so", async () => {
+    const { app } = server({
+        status: 403,
+        body: { error: "email_missing", code: "invalid_grant" },
+    });
+    const proof = { challengeId: "c", identityToken: "i", authorizationCode: "a", name: "" };
+    expect(await app.apple(proof)).toEqual({ kind: "refused", problem: "apple-no-address" });
+});
+
 test("renewing gives the new tokens", async () => {
     const { app, sent } = server({ status: 200, body: tokens });
     expect(await app.renew("old")).toEqual({
