@@ -10,7 +10,7 @@ import type { Person } from "@shared/mentions";
 import type { Status, TaskPage, TaskRow } from "@shared/task-server";
 import type { TaskStore } from "@shared/tasks";
 
-import { NAMES_IN_COMMENT, NAMES_IN_TASK, namesWanted } from "./test-names";
+import { NAMES_IN_COMMENT, NAMES_IN_TASK, namesWanted, testId } from "./test-names";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -79,7 +79,7 @@ export async function testTaskPeople(userId: string): Promise<Person[]> {
     return [
         { userId, name: "Mika Lund" },
         // A person's id here is their name, as in the invented chats.
-        ...others.map((name) => ({ userId: name, name })),
+        ...others.map((name) => ({ userId: testId(name), name })),
     ];
 }
 

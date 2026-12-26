@@ -18,7 +18,7 @@ import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
 import type { Team } from "@shared/teams";
 
-import { NAMES, namesWanted } from "./test-names";
+import { NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
@@ -195,9 +195,7 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
     });
     const people = [...new Set(names)]
         .sort((one, two) => one.localeCompare(two))
-        .map((name) => person(name, name, testPicture(name) ?? ""));
-    // Who does the test tasks.
-    people.push(person("daniel", "Daniel Reyes", "user_profiles/test-person-a.png"));
+        .map((name) => person(testId(name), name, testPicture(name) ?? ""));
     // The one whose page the pictures show.
     Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
         title: ja ? "デザイナー" : "Designer",
@@ -598,7 +596,7 @@ export function testStarter(): Starter {
     return {
         people: async () => [
             ...PEOPLE[language].map(([name, detail]) => ({
-                userId: name,
+                userId: testId(name),
                 name,
                 detail,
                 external: false,
@@ -636,7 +634,7 @@ const toMessage =
         const person = (name: string) =>
             name === "me"
                 ? { userId, userName: "Mika Lund" }
-                : { userId: name, userName: name, avatarImgPath: testPicture(name) };
+                : { userId: testId(name), userName: name, avatarImgPath: testPicture(name) };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -761,7 +759,7 @@ export async function fillWithTestChats(
             sender:
                 chat.by === "me"
                     ? { userId, userName: "Mika Lund" }
-                    : { userId: chat.by, userName: chat.by },
+                    : { userId: testId(chat.by), userName: chat.by },
             body: [
                 ...Array.from({ length: chat.photos ?? 0 }, () => ({ type: "image", props: {} })),
                 {
