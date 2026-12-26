@@ -108,6 +108,8 @@ export function createRoom(options: RoomOptions) {
         unread !== null && (unread.readSeq !== undefined || unread.count < TOO_MANY_UNREAD);
     /** Everything new was fetched, so there is no gap to count over. */
     let settled = false;
+    /** Up to when the copy took in what was apart. */
+    let joinedTo = "";
     /** How often the chat's copy was read anew. */
     let reloads = 0;
     let closed = false;
@@ -222,6 +224,16 @@ export function createRoom(options: RoomOptions) {
             .sort((a, b) => (isOlder(a, b) ? 1 : -1));
     }
 
+    /**
+     * The newest time up to which the copy has everything. What is newer than that and was kept on
+     * the device can have a gap before it, until what is new is fetched.
+     */
+    async function knownTo(): Promise<string> {
+        if (settled || !api) return "\uffff";
+        const cursor = (await store.cursor(channelId, "main")) ?? "";
+        return cursor > joinedTo ? cursor : joinedTo;
+    }
+
     /** Once they reach the chat's copy, they are part of it: what is before them is added to it. */
     async function join(): Promise<Message[]> {
         if (!apart || apart.alone) return [];
@@ -229,10 +241,16 @@ export function createRoom(options: RoomOptions) {
         const [first] = id ? await store.byIds([id]) : [];
         const rows = await apartRows();
         if (!first || !rows[0] || isOlder(rows[0], first)) return [];
+        // From above too: they reach back to what the copy has, and what is after them is in it.
+        const known = await knownTo();
+        const reaches = !apart.older || rows.at(-1)!.tsSent <= known;
+        const covered = !apart.newer || rows[0].tsSent <= known;
+        if (!reaches || !covered) return [];
         const before = rows.filter((row) => isOlder(row, first));
         const end = !apart.older;
         if (before.length && !(await store.addOlder(channelId, first.id, before, end))) return [];
         apart = null;
+        if (rows[0].tsSent > joinedTo) joinedTo = rows[0].tsSent;
         return rows;
     }
 
@@ -247,7 +265,10 @@ export function createRoom(options: RoomOptions) {
         const newer = Math.max(AFTER_FOUND, ...sides.map((side) => side[0]!));
         const older = Math.max(PAGE, ...sides.map((side) => side[1]!));
         const messages = await store.around(channelId, at!, newer, older);
-        if (!messages) return apart ? readApart() : false;
+        // Newer than the copy is complete: shown from there, the gap would not be seen.
+        if (!messages || messages[0]!.tsSent > (await knownTo())) {
+            return apart ? readApart() : false;
+        }
         apart = null;
         const after = messages.findIndex((message) => message.id === at);
         publish({
@@ -476,6 +497,9 @@ export function createRoom(options: RoomOptions) {
             } else {
                 publish({});
             }
+            // What was apart for want of the news can be part of the copy now.
+            // One shown alone waits for a connection, as said under it.
+            if (done && apart && !apart.alone) await readAll();
         });
     }
 
@@ -577,7 +601,9 @@ export function createRoom(options: RoomOptions) {
                 const newest = state.messages[0];
                 if (state.newer !== "loading" || state.target !== "here" || !newest) return;
                 try {
-                    const page = await store.newer(channelId, newest, PAGE);
+                    const known = await knownTo();
+                    const more = await store.newer(channelId, newest, PAGE);
+                    const page = more.filter((message) => message.tsSent <= known);
                     const threads = await threadsWith(page);
                     publish({
                         messages: [...page, ...state.messages],
