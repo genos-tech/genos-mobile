@@ -13,6 +13,13 @@ struct PushWords: Decodable, Equatable {
     let body: String
     let url: String
     let category: String
+    // What the notification's picture is picked by. A server from before says none of them.
+    /// The id of the person who did it.
+    var who: String?
+    /// `claude` or `chatgpt`, when it was done with that app.
+    var app: String?
+    /// 1 for what was written to people: a message, a comment, a mention.
+    var direct: Int?
 }
 
 /// Opens the sealed part of a notification. Apple carries it and cannot read it.
