@@ -115,9 +115,10 @@ export function aiAppSentence(
 ): { before: string; name: string; after: string } {
     const whole = aiAppHeadline(meta, words);
     const name = appOf(meta);
-    // Every language starts with it. One that does not is shown without.
-    return whole !== words.keyLeaked && whole.startsWith(name)
-        ? { before: "", name, after: whole.slice(name.length) }
+    // Arabic has a mark for its direction in front of the name.
+    const [before = ""] = words.withApp.split("{app}");
+    return whole !== words.keyLeaked && whole.startsWith(before + name)
+        ? { before, name, after: whole.slice(before.length + name.length) }
         : { before: whole, name: "", after: "" };
 }
 
