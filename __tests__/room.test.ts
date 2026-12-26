@@ -54,7 +54,13 @@ function fakeServer(history: Message[], cap = 500) {
                 }
                 if (path.endsWith("/around/")) {
                     if (server.olderDown) throw new ApiError("server", 500);
-                    const one = main.find((m) => String(m.seq) === query.seq && !m.deletedAt);
+                    const one = main.find(
+                        (m) =>
+                            !m.deletedAt &&
+                            (query.seq
+                                ? String(m.seq) === query.seq
+                                : String(m.taskId) === query.task_id)
+                    );
                     if (!one) throw new ApiError("not-found", 404, true);
                     return { messageId: one.id, messages: [one] };
                 }
@@ -571,6 +577,27 @@ describe("opened at a message", () => {
         server.olderDown = false;
         await later.onConnected();
         expect(later.get()).toMatchObject({ target: "here", at: message(2).id });
+    });
+
+    test("in a project chat a number is the task of a card first, then a message", async () => {
+        const cards = range(1, 600).map((one) => ({
+            ...one,
+            channelKind: 3,
+            taskId: Number(one.seq) + 1_000,
+        }));
+        // The card of task 57 is message 20, and message 57 is another one.
+        for (const one of [19, 499]) cards[one]!.taskId = one === 19 ? 57 : 58;
+        const { room, make } = await setup(cards, {}, 200);
+        await room.open();
+        for (const [number, card] of [
+            ["57", 20],
+            ["58", 500],
+            ["590", 590],
+        ] as const) {
+            const opened = make({ at: number });
+            await opened.open();
+            expect(opened.get()).toMatchObject({ target: "here", at: message(card).id });
+        }
     });
 
     test("one of the last: the end of the chat is on the screen too", async () => {

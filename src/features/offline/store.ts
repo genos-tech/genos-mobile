@@ -411,13 +411,14 @@ export function createStore(db: Database): {
             return [...after, ...before];
         },
 
-        async numbered(channelId, seq) {
-            const [row] = await db.all<{ id: string }>(
-                `SELECT message.id FROM message
-                 WHERE channel_id = ? AND ${SHOWN} AND json_extract(json, '$.seq') = ?`,
-                [channelId, Number(seq)]
+        async numbered(channelId, number) {
+            const rows = await db.all<{ json: string }>(
+                `SELECT message.json FROM message
+                 WHERE channel_id = ? AND ${SHOWN}
+                    AND ? IN (json_extract(json, '$.seq'), json_extract(json, '$.taskId'))`,
+                [channelId, Number(number)]
             );
-            return row?.id ?? null;
+            return rows.map((r) => JSON.parse(r.json) as Message);
         },
 
         async newer(channelId, after, limit) {

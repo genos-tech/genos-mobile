@@ -28,7 +28,9 @@ export function toRoute(link: AppLink): string {
             if (threadId && isNumber && commentId)
                 return withQuery(`/task/${threadId}`, { commentId });
             if (threadId && !isNumber) {
-                return withQuery(`/chat/${link.id}/thread/${threadId}`, { messageId });
+                return withQuery(`/chat/${link.id}/thread/${threadId}`, {
+                    messageId: messageId ?? commentId,
+                });
             }
             return withQuery(`/chat/${link.id}`, { threadId, messageId, commentId });
         }

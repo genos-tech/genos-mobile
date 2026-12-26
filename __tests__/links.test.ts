@@ -32,6 +32,10 @@ test.each([
         `https://genosai.dev/workspace/chat/dm/${uuid}/thread/${uuid}/message/9`,
         `/chat/${uuid}/thread/${uuid}?messageId=9`,
     ],
+    [
+        `https://genosai.dev/workspace/chat/pm/${uuid}/thread/${uuid}/comment/9`,
+        `/chat/${uuid}/thread/${uuid}?messageId=9`,
+    ],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
     ["https://genosai.dev/workspace/settings?tab=developer", "/settings?tab=developer"],
     ["https://genosai.dev/workspace/settings?tab=../x", "/settings"],

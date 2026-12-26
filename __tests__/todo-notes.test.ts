@@ -62,4 +62,21 @@ describe("what a to-do was made from", () => {
         block!.content[1]!.content = [{ type: "text", text: "here" }];
         expect(sourceOf([block])).toBeNull();
     });
+
+    test("is not a line that somebody typed, one with lines under it, or another kind of link", () => {
+        const [line] = made(href) as { content: { styles?: unknown }[]; children?: unknown }[];
+        expect(sourceOf([{ ...line, children: notesOf("Bring the plan") }])).toBeNull();
+        const typed = {
+            ...line!,
+            content: [{ ...line!.content[0], styles: {} }, line!.content[1]],
+        };
+        expect(sourceOf([typed])).toBeNull();
+        expect(sourceOf(made("https://genosai.dev/workspace/notes/my/5"))).toBeNull();
+        expect(sourceOf(made("https://genosai.dev/workspace/todo/2026-12-26/item/5"))).toBeNull();
+        expect(
+            sourceOf(made("https://genosai.dev/workspace/tasks/project/1/task/5"))
+        ).toMatchObject({
+            link: { screen: "task", id: "5" },
+        });
+    });
 });

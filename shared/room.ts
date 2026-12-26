@@ -22,6 +22,8 @@ const PAGE = 40;
 export const AFTER_FOUND = 10;
 /** Pages of 500 that are fetched to get to a message, before the person is asked. As on the web. */
 const MOST_PAGES = 10;
+/** The kind of chat in which every task has a card. */
+const PROJECT_CHAT = 3;
 /** The server counts unread messages to 100, so from there the place is not known. */
 const TOO_MANY_UNREAD = 100;
 
@@ -199,13 +201,51 @@ export function createRoom(options: RoomOptions) {
         });
     }
 
-    /** A link of the website names a message by its number. */
+    /**
+     * A link of the website names a message by its number. In a project chat that is the task of a
+     * card first, and only then a message, as on the web.
+     */
     const isNumber = () => /^\d+$/.test(at ?? "");
+
+    async function numberedHere(number: string): Promise<string | undefined> {
+        const rows = await store.numbered(channelId, number);
+        const card = rows.find(
+            (row) =>
+                row.channelKind === PROJECT_CHAT &&
+                !row.isThreadReply &&
+                String(row.taskId) === number
+        );
+        // The server may have a card for it that is not here yet.
+        const message = rows.find(
+            (row) => row.channelKind !== PROJECT_CHAT && String(row.seq) === number
+        );
+        return (card ?? message)?.id;
+    }
+
+    async function numberedThere(api: Api, number: string): Promise<string | null> {
+        const ask = async (name: "task_id" | "seq") => {
+            const path = `/api/v3/channels/${encodeURIComponent(channelId)}/messages/around/`;
+            const query = { [name]: number, before: "0", after: "0" };
+            const { messages } = await api.get<{ messages?: unknown }>(path, query);
+            const one = Array.isArray(messages) ? (messages as unknown[])[0] : null;
+            return isMessage(one) ? one : null;
+        };
+        try {
+            const card = await ask("task_id");
+            if (card?.channelKind === PROJECT_CHAT) return card.id;
+        } catch (error) {
+            if (!(error instanceof ApiError && error.fromApi)) throw error;
+        }
+        return (await ask("seq"))?.id ?? null;
+    }
 
     /** The part of the chat with the message it was opened at. False when that is not here. */
     async function readAround(): Promise<boolean> {
-        if (isNumber()) at = (await store.numbered(channelId, at!)) ?? at;
-        if (isNumber()) return false;
+        if (isNumber()) {
+            const id = await numberedHere(at!);
+            if (!id) return false;
+            at = id;
+        }
         // As much on both sides as is there already: someone may be reading at its end.
         const place = state.messages.findIndex((message) => message.id === at);
         const newer = Math.max(AFTER_FOUND, place);
@@ -243,12 +283,9 @@ export function createRoom(options: RoomOptions) {
                 // The chat itself could not be loaded, so there is nothing to go back from.
                 if (state.status !== "ready") return publish({ target: "failed" });
                 if (isNumber()) {
-                    const { messageId } = await api.get<{ messageId?: unknown }>(
-                        `/api/v3/channels/${encodeURIComponent(channelId)}/messages/around/`,
-                        { seq: at!, before: "0", after: "0" }
-                    );
-                    if (typeof messageId !== "string") return await giveUp();
-                    at = messageId;
+                    const id = await numberedThere(api, at!);
+                    if (!id) return await giveUp();
+                    at = id;
                 }
                 const path = `/api/v3/messages/${encodeURIComponent(at!)}/`;
                 const message = await api.get<unknown>(path);
