@@ -34,7 +34,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const scale = useIconScale();
     const { task, statuses } = page;
     /** What of the project is asked for. */
-    const [asking, setAsking] = useState<"assignee" | "tags" | null>(null);
+    const [asking, setAsking] = useState<"assignee" | "tags" | "collaborators" | null>(null);
     const focused = useIsFocused();
     /** A screen that another one came over is still there, but nobody sees whose choice it is. */
     const inFront = useRef(focused);
@@ -158,6 +158,56 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         });
     };
 
+    const collaborators = async () => {
+        if (!tasks || task.projectId === null) return;
+        setAsking("collaborators");
+        const people = await tasks.people(task.projectId);
+        setAsking(null);
+        if (!inFront.current) return;
+        if (!people) return say(tasks.isOffline() ? "offline" : "failed");
+        const on = new Map((task.collaborators ?? []).map((one) => [one.userId, one]));
+        const all = [
+            ...new Map([...people, ...on.values()].map((one) => [one.userId, one])).values(),
+        ];
+        openPick(router, {
+            title: t.tasks.collaborators,
+            search: t.newChat.search,
+            multiple: true,
+            options: all.map((person) => {
+                const name = person.userId === tasks.me ? t.capture.person.me : person.name;
+                return {
+                    key: person.userId,
+                    name,
+                    selected: on.has(person.userId),
+                    shown: (
+                        <Named
+                            mark={
+                                <Avatar
+                                    name={person.name}
+                                    size={28 * scale}
+                                    userId={person.userId}
+                                />
+                            }
+                            name={name}
+                        />
+                    ),
+                };
+            }),
+            onPick: (key) => {
+                if (!on.delete(key)) on.set(key, all.find((one) => one.userId === key)!);
+                save({ collaborators: all.filter((one) => on.has(one.userId)) });
+            },
+        });
+    };
+
+    const start = () =>
+        openDay(router, {
+            title: t.tasks.start,
+            day: task.start ?? null,
+            none: t.tasks.groups.none,
+            onPick: (start) => save({ start }),
+        });
+
     const due = () =>
         openDay(router, {
             title: t.tasks.due,
@@ -201,5 +251,10 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
             }
         },
         due: () => isOnline() && due(),
+        start: () => isOnline() && start(),
+        collaborators:
+            task.collaborators && task.projectId !== null
+                ? () => void (isOnline() && collaborators())
+                : undefined,
     };
 }

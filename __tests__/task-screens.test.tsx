@@ -1052,3 +1052,17 @@ describe("adding a sub-task", () => {
         expect(screen.getAllByText("Order the paper")).toHaveLength(1);
     });
 });
+
+describe("who helps with a task, and when it starts", () => {
+    test("each tick in the sheet of people is saved, by their ids", async () => {
+        const server = full();
+        server.change(1, { collaborators: [{ userId: "ben", userName: "Ben" }] });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Collaborators, Ben" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("clara"));
+        expect(server.written.at(-1)).toMatchObject({
+            body: { task_id: 1, collaborators: ["ben", "clara"] },
+        });
+    });
+});

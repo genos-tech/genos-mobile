@@ -87,6 +87,9 @@ export interface TaskChange {
     assignee?: Person;
     /** Null takes the date away. */
     due?: string | null;
+    start?: string | null;
+    /** All of them: who is left out is taken off. */
+    collaborators?: Person[];
 }
 
 /** Another task or a milestone that a task names. */
@@ -113,6 +116,9 @@ export interface TaskPage {
         effort?: string | null;
         /** Missing when they are not known, as in a page kept by an older version of the app. */
         tags?: Tag[];
+        /** Missing as `tags` is. */
+        start?: string | null;
+        collaborators?: Person[];
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
@@ -454,7 +460,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         /** Safe to repeat. A milestone is changed the same way, by its task. */
         async change(
             id: string,
-            { title, tags, status, priority, effort, assignee, due }: TaskChange
+            { title, tags, status, priority, effort, assignee, due, ...more }: TaskChange
         ) {
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
@@ -474,6 +480,10 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 ...(effort !== undefined && { effort_level: effort }),
                 ...(assignee && { assignee: assignee.userId }),
                 ...(due !== undefined && { due_date: due }),
+                ...(more.start !== undefined && { start_date: more.start }),
+                ...(more.collaborators && {
+                    collaborators: more.collaborators.map(({ userId }) => userId),
+                }),
             });
         },
 
@@ -621,7 +631,14 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     ...row,
                     effort: named(card.effortLevel ?? whole?.effortLevel, "level") || null,
                     // Left out when they are not known: none must not be written over them.
-                    ...(whole && { tags: toTags(whole.tags) }),
+                    ...(whole && {
+                        tags: toTags(whole.tags),
+                        start: /^\d{4}-\d{2}-\d{2}/.exec(text(whole.startDate))?.[0] ?? null,
+                        collaborators: rowsOf(whole.collaborators).flatMap(
+                            ({ userId, userName }) =>
+                                text(userId) ? { userId: text(userId), name: text(userName) } : []
+                        ),
+                    }),
                     assignees,
                     moreAssignees: Math.max(
                         0,

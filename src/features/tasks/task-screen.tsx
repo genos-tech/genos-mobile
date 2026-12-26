@@ -44,7 +44,7 @@ import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
 import type { Message as ChatMessage } from "@shared/messages";
 import { groupReactions } from "@shared/reactions";
-import { statusName, statusRow } from "@shared/task-list";
+import { dayOf, statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
@@ -404,10 +404,14 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const edit = useEdits({ task, statuses });
     useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
+    useTestPress("task-collaborators", edit.collaborators ?? null);
+    useTestPress("task-start", edit.start);
     useTestPress("task-tags", edit.tags ?? null);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
     const due = dueText(task, today, times, t);
+    // In the words a due date has, without its warning colours: a start is never late.
+    const start = task.start ? times.coming(dayOf(task.start), today) : null;
     const people = task.assignees.length
         ? task.assignees
         : task.assignee
@@ -448,6 +452,30 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
             busy: edit.asking === "assignee",
         },
+        ...(task.collaborators && !task.isMilestone
+            ? [
+                  {
+                      name: t.tasks.collaborators,
+                      value:
+                          task.collaborators.map((one) => one.name).join(", ") || t.tasks.nobody,
+                      quiet: !task.collaborators.length,
+                      mark: null,
+                      choose: edit.collaborators ?? edit.sayOffline,
+                      busy: edit.asking === "collaborators",
+                  },
+              ]
+            : []),
+        ...(task.start !== undefined
+            ? [
+                  {
+                      name: t.tasks.start,
+                      value: start ?? t.tasks.nothing,
+                      quiet: !start,
+                      mark: start ? <Mark icon="calendar" /> : null,
+                      choose: edit.start,
+                  },
+              ]
+            : []),
         {
             name: t.tasks.due,
             value: due?.text ?? t.tasks.nothing,

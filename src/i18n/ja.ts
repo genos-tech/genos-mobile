@@ -666,6 +666,8 @@ export const ja: Messages = {
         addSubTask: "サブタスクを追加",
         addTask: "タスクを追加",
         newTitle: "タイトル",
+        collaborators: "コラボレーター",
+        start: "開始日",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

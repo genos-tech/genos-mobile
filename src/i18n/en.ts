@@ -642,6 +642,8 @@ export const en = {
         addSubTask: "Add sub-task",
         addTask: "Add task",
         newTitle: "Title",
+        collaborators: "Collaborators",
+        start: "Start date",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

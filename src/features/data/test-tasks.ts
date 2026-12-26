@@ -164,6 +164,8 @@ export async function fillWithTestTasks(
         task: {
             ...mine[2]!,
             effort: "Moderate",
+            start: null,
+            collaborators: [daniel],
             tags: [
                 { name: "bug", color: "mistyrose", textColor: "darkred" },
                 { name: "frontend", color: "lightblue", textColor: "darkblue" },
