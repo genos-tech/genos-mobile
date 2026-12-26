@@ -28,7 +28,7 @@ export const todoSetupFr: Strings<typeof todoSetupEn> = {
         none: "Rien ne se répète pour l’instant",
         noneBody: "Un to-do récurrent s’ajoute tout seul à la liste du jour.",
         new: "Nouveau to-do récurrent",
-        edit: "Modifier le to-do récurrent",
+        edit: "To-do récurrent",
         words: "To-do",
         repeat: "Répéter",
         every: "Tous les",

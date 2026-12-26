@@ -28,7 +28,7 @@ export const todoSetupEs: Strings<typeof todoSetupEn> = {
         none: "Aún no se repite nada",
         noneBody: "Un pendiente repetido se añade solo a la lista del día.",
         new: "Nuevo pendiente repetido",
-        edit: "Editar pendiente repetido",
+        edit: "Pendiente repetido",
         words: "Pendiente",
         repeat: "Repetir",
         every: "Cada",

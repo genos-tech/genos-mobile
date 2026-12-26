@@ -131,3 +131,16 @@ test("the app's language is the first of the device's that it has", () => {
     expect(of("de", "it")).toBe("de");
     expect(of()).toBeUndefined();
 });
+
+test("an Arabic line stays right to left when it starts with a name or has two in a row", () => {
+    const lines = flat(CATALOGS.ar).map(([, text]) => text);
+    expect(CATALOGS.ar.inbox.words.said.closed).toContain("{name}\u200F {place}");
+    expect(CATALOGS.ar.inbox.words.aiApp.withApp).toBe("\u200F{app}\u200F {sentence}");
+    expect(lines.filter((text) => /\} +\{/.test(text))).toEqual([]);
+    const leftFirst = lines.filter(
+        (text) => /\p{sc=Arabic}/u.test(text) && /^(\{|\p{sc=Latin})/u.test(text)
+    );
+    expect(leftFirst).toEqual([]);
+    // Words of the person's own language are left as they are.
+    expect(CATALOGS.en.inbox.words.said.closed).toBe("{name} closed {place}");
+});

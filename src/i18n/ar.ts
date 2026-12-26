@@ -360,7 +360,7 @@ export const ar: Messages = {
             digest: "ملخص Genos",
             report: "تقرير Genos",
             aiApp: {
-                withApp: "{app} {sentence}",
+                withApp: "\u200F{app} {sentence}",
                 createdTask: "أنشأ المهمة {name}",
                 createdTasks: "أنشأ مهام، عددها {count}",
                 createdMilestone: "أنشأ المعلم {name}",
