@@ -8,7 +8,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 import { findGroups, type FoundGroup } from "@shared/find-groups";
 import { format } from "@shared/format";
 
@@ -79,6 +79,7 @@ export function FindGroupsScreen({ onReady }: { onReady?: () => void }) {
                             picture={<Avatar name="" kind="group" size={40} path={item.picture} />}
                             title={item.name}
                             detail={about}
+                            endBelow
                             busy={busy === item.id}
                             disabled={busy !== null || asked}
                             onPress={() => enter(item)}
@@ -112,6 +113,7 @@ export function FindGroupsScreen({ onReady }: { onReady?: () => void }) {
 
 /** What a tap does, at the end of a row; the row is the button. */
 function What({ does, isPrivate, asked }: { does: string; isPrivate: boolean; asked: boolean }) {
+    const large = useLargeText();
     const color = asked ? colors.textSecondary : colors.accentText;
     return (
         <View
@@ -119,7 +121,7 @@ function What({ does, isPrivate, asked }: { does: string; isPrivate: boolean; as
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing.xs,
-                maxWidth: "45%",
+                maxWidth: large ? undefined : "45%",
             }}
         >
             {isPrivate ? (
