@@ -8,6 +8,7 @@ import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { openPersonUnder } from "@/features/people/open-person";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
@@ -31,6 +32,7 @@ export function AccountScreen() {
     const size = useSize(() => markScreenOpened("account"));
     const large = useLargeText();
     const [leaving, setLeaving] = useState(false);
+    const safetyOn = useSafetyOn();
     const account = state.status === "signed-in" ? state.account : null;
     const team = useTeamName(account?.teamId ?? null);
     const leave = () =>
@@ -102,6 +104,14 @@ export function AccountScreen() {
                 text={t.account.settings}
                 onPress={() => router.push("/settings")}
             />
+            {safetyOn ? (
+                <Row
+                    place={ONLY}
+                    icon="nosign"
+                    text={t.safety.people.title}
+                    onPress={() => router.push("/blocked")}
+                />
+            ) : null}
             <Row
                 place={ONLY}
                 icon="rectangle.portrait.and.arrow.right"

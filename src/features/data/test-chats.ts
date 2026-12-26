@@ -874,6 +874,7 @@ export async function fillWithTestChats(
             : null;
     const talk = [
         ...TALK[language],
+        ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
         ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
     ];
     await store.applyDelta(channelId, "main", {

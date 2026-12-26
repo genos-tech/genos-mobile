@@ -763,6 +763,58 @@ check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
 
+# Report and block, which the server has switched off: the test build switches it on. The value
+# names who is blocked.
+safety=(-genosTestSession 1 -genosTestSafety on)
+# The invented people have other names in Japanese.
+folded=(-genosTestSession 1 -genosTestSafety "Clara Lind,Ben Okafor,森 愛子,高橋 健一")
+in_chat=("${safety[@]}" -genosTestPath /chat/test-chat-2)
+# safety_check <name> <screen> [launch arguments...]: light here; the others only when asked for.
+safety_check() {
+    local name="$1" screen="$2"
+    shift 2
+    check "$name-light" light "$screen" "$@"
+    more check "$name-dark" dark "$screen" "$@"
+    more check "$name-japanese" light "$screen" "$@" "${japanese[@]}"
+    more largest "$name-large-text" light "$screen" "$@"
+}
+safety_check safety-menu safety-menu "${in_chat[@]}" -genosTestPress safety-menu
+safety_check safety-report safety-report "${in_chat[@]}" -genosTestPress safety-report
+safety_check safety-folded chat "${folded[@]}" -genosTestPath /chat/test-chat-2
+safety_check safety-chats chats "${folded[@]}"
+safety_check safety-direct chat -genosTestSession 1 -genosTestSafety "Ben Okafor,佐藤 美咲" \
+    -genosTestPath /chat/test-chat-1
+safety_check safety-filter chat "${in_chat[@]}" -genosTestRefused 1
+ben=(-genosTestPath "/person/Ben%20Okafor")
+kenichi=(-genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}")
+check safety-person-light light safety-person "${safety[@]}" "${ben[@]}" -genosTestPress safety-person
+more check safety-person-dark dark safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+more check safety-person-japanese light safety-person "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-person
+more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+check safety-block-light light safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
+more check safety-block-dark dark safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
+more check safety-block-japanese light safety-block "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-block
+more largest safety-block-large-text light safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
+safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
+    -genosTestPress safety-blocked
+safety_check safety-account account "${safety[@]}" -genosTestPath /account
+safety_check safety-inbox inbox "${safety[@]}" -genosTestPath /inbox
+safety_check safety-task task-end "${safety[@]}" -genosTestPath /task/test-task-214 \
+    -genosTestPress task-end
+safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "Daniel Reyes" \
+    -genosTestPath /task/test-task-214 -genosTestPress task-end
+safety_check safety-answer ask "${safety[@]}" -genosTestPath /ask -genosTestAsk done
+safety_check safety-report-answer safety-report-answer "${safety[@]}" -genosTestPath /ask \
+    -genosTestAsk done -genosTestPress safety-report-answer
+
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual
 # minute, and stopping it ends it on the server too.

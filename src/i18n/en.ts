@@ -1,5 +1,8 @@
+import { safetyEn } from "./safety-en";
+
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    safety: safetyEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",

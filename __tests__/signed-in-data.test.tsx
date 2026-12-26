@@ -528,6 +528,7 @@ test("what the parts ask for at once, at the first connection and at the next on
     });
     const lists = [
         "/api/v2/inbox/",
+        "/api/v2/runtime-config/",
         "/api/v2/task/questions/open/",
         "/api/v2/user/notification-preferences/",
         "/api/v3/activities/",

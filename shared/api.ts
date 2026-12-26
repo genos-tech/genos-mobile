@@ -1,4 +1,6 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
+import { withRefusal } from "./refusal";
+
 export type ApiErrorKind =
     | "signed-out"
     | "offline"
@@ -177,19 +179,24 @@ export function createStreams(options: {
     };
 }
 
+/** The refusals whose code the app acts on: a limit of blocks or reports, a task in the bin, a no. */
+const CODED = new Set([403, 409, 410, 429]);
+
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
     // A body can be read once only, and more than one question is asked of it.
     let read: Promise<unknown> | undefined;
     const once: Reply = { status, json: () => (read ??= reply.json()) };
-    return new ApiError(
+    const error = new ApiError(
         kindOf(status),
         status,
         (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(once)),
-        status === 403 || status === 410 ? await codeOf(once) : undefined
+        CODED.has(status) ? await codeOf(once) : undefined
     );
+    // What the content filter found, for the line under what was written.
+    return status === 422 ? withRefusal(error, await once.json().catch(() => null)) : error;
 }
 
 /**
