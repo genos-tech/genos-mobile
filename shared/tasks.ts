@@ -76,6 +76,8 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 /** Pages of single tasks that stay on the device. */
 export const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
+/** How long an answer beside a task page is good for. */
+const BESIDE_MS = 60_000;
 /** Without a connection that tells about comments, an open task asks for them. */
 const TALK_MS = 20_000;
 
@@ -176,7 +178,7 @@ export const changedRows = (rows: TaskRow[], id: string, change: TaskChange): Ta
         : rows;
 
 export function createTasks(options: TasksOptions) {
-    const { store, server, now = Date.now, onError = () => {} } = options;
+    const { store, server, now = () => Date.now(), onError = () => {} } = options;
     const pages = new Map<PageKey, Page<unknown>>();
     /** How many screens show it now. */
     const watched = new Map<PageKey, number>();
@@ -202,6 +204,8 @@ export function createTasks(options: TasksOptions) {
     /** Comments on their way, by task. */
     const sending = new Map<string, { body: unknown[]; done: Promise<void> }>();
     let offline = false;
+    /** What is asked beside a page, by name: the answer, and since when. */
+    const beside = new Map<string, { at: number; answer: Promise<unknown> }>();
     let timer: number | undefined;
     let retry: number | undefined;
     let talk: number | undefined;
@@ -654,6 +658,30 @@ export function createTasks(options: TasksOptions) {
         /** For what is not kept on the device. Rejects without a connection. */
         async ask<T>(read: (server: TaskServer) => Promise<T>): Promise<T> {
             return read(online());
+        },
+
+        /**
+         * What a task page shows beside the task: asked for only once the page and its comments
+         * have come, and not again within a short time. Rejects without a connection.
+         */
+        async beside<T>(
+            id: string,
+            name: string,
+            read: (server: TaskServer) => Promise<T>
+        ): Promise<T> {
+            await running.get(`task:${id}`);
+            const kept = beside.get(name);
+            if (kept && now() - kept.at < BESIDE_MS) return kept.answer as Promise<T>;
+            const answer = read(online());
+            beside.set(name, { at: now(), answer });
+            // A failure is not kept: the next look asks again.
+            answer.catch(() => beside.delete(name));
+            return answer;
+        },
+
+        /** It was changed: the next look asks again. */
+        forgetBeside(name: string) {
+            beside.delete(name);
         },
 
         /** Puts a task in the bin, and takes it off the lists. */

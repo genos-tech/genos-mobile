@@ -35,16 +35,16 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
         if (!tasks || offline || !focused || !id) return;
         let here = true;
         void tasks
-            .ask((server) => server.muted(id))
+            .beside(id, `muted:${id}`, (server) => server.muted(id))
             .then((found) => here && setMuted(found))
             .catch(() => {});
         void tasks
-            .ask((server) => server.reminder(id))
+            .beside(id, `reminder:${id}`, (server) => server.reminder(id))
             .then((at) => here && setReminder(at))
             .catch(() => {});
         if (projectId !== null) {
             void tasks
-                .ask((server) => server.note(id, projectId))
+                .beside(id, `note:${id}`, (server) => server.note(id, projectId))
                 .then((found) => here && setNote(found))
                 .catch(() => {});
         }
@@ -86,6 +86,7 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
         setMuted(on);
         tasks
             .ask((server) => server.mute(task.id, on, task.title))
+            .then(() => tasks.forgetBeside(`muted:${task.id}`))
             .catch((error: unknown) => {
                 setMuted(before);
                 say(whyNot(error));

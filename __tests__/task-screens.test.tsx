@@ -29,6 +29,7 @@ import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
 import { testCapture as captureOf } from "./helpers/capture";
+import { nodeDatabase } from "./helpers/node-database";
 import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
@@ -1578,5 +1579,57 @@ describe("what is done with a task as a whole", () => {
         await show(server, <TaskScreen id="1" />);
         await waitFor(() => expect(item("Copy link")).toBeOnTheScreen());
         expect(item("Delete task")).toBeNull();
+    });
+});
+
+describe("what is asked beside the task", () => {
+    const beside = ["notification-preferences", "reminders", "note/task", "custom-fields"];
+    const asked = (server: FakeTaskServer) =>
+        server.calls
+            .map(({ path }) => path)
+            .filter((path) => beside.some((p) => path.includes(p)));
+
+    test("the stored page shows first, and they follow the task and its comments", async () => {
+        const server = full();
+        const db = nodeDatabase();
+        const earlier = await testTasks(server, db);
+        await earlier.tasks.refresh("task:1");
+        earlier.tasks.stop();
+        server.calls.length = 0;
+        let answer = () => {};
+        server.gate = new Promise((go) => (answer = go));
+        const made = await testTasks(server, db);
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed() },
+        } as unknown as DataState);
+        await render(<TaskScreen id="1" />);
+        // From the device, while the server has not answered.
+        expect(await screen.findByText("Order printer paper", hidden)).toBeOnTheScreen();
+        expect(asked(server)).toEqual([]);
+        server.gate = null;
+        await act(async () => answer());
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        const paths = server.calls.map(({ path }) => path);
+        const first = paths.findIndex((path) => beside.some((p) => path.includes(p)));
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeGreaterThanOrEqual(0);
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeLessThan(first);
+        expect(paths.lastIndexOf("/api/v2/task/getTask/")).toBeLessThan(first);
+    });
+
+    test("not asked again within a short time, and asked after it", async () => {
+        const server = full();
+        const made = await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await screen.findByText("Order printer paper", hidden);
+        await act(async () => made.tasks.refresh("task:1"));
+        expect(asked(server)).toHaveLength(beside.length);
+        const later = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length * 2));
+        later.mockRestore();
     });
 });
