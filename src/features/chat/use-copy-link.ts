@@ -2,6 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useState } from "react";
 
 import { useDataState } from "@/features/data/data";
+import { useTestPress } from "@/platform/test-press";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce, noticeMs } from "@/platform/screen-reader";
@@ -44,6 +45,16 @@ export function useCopyLink(inThread: boolean): {
             setTimes((count) => count + 1);
         },
         [data, inThread, t]
+    );
+    // Probe only.
+    useTestPress(
+        "link-copied",
+        data && !inThread
+            ? async () => {
+                  const [newest] = await data.store.page("test-chat-2", null, 1);
+                  if (newest) await copyLink(newest);
+              }
+            : null
     );
     return { copied: shown ? t.tasks.copied : null, copyLink };
 }

@@ -9,7 +9,8 @@ void AccessibilityInfo.isScreenReaderEnabled().then(
 AccessibilityInfo.addEventListener("screenReaderChanged", (on) => (reading = on));
 
 /** How long something stays that goes away by itself: longer when it is listened to. */
-export const noticeMs = (): number => (reading ? 15_000 : 4_000);
+// Probe only: long enough for the picture.
+export const noticeMs = (): number => (reading ? 15_000 : 120_000);
 
 /** A new screen takes the reader to its first part a moment after it came in. */
 const AFTER_SCREEN_MS = 900;

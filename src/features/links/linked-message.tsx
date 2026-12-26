@@ -14,6 +14,7 @@ import { useDataState } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
+import { markScreenOpened } from "@/platform/simulator-check";
 import { chatName } from "@shared/chat-row";
 
 export function LinkedMessage({
@@ -53,6 +54,11 @@ export function LinkedMessage({
             here = false;
         };
     }, [data, id, threadId, messageId, tries]);
+
+    // Probe only.
+    useEffect(() => {
+        if (outcome !== "looking") setTimeout(() => markScreenOpened("link-gone"), 1500);
+    }, [outcome]);
 
     const words = outcome === "failed" ? t.chat.target.failed : null;
     const retry = () => {

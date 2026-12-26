@@ -252,6 +252,12 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
+    # Probe only: the pictures of search in a chat, a message opened, and links.
+    case "$1" in
+        search-chat-light | search-chat-dark | search-chat-later-light | found-* | message-menu-* | \
+            link-*) ;;
+        *) return 0 ;;
+    esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
@@ -419,6 +425,20 @@ check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress mess
 check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
 check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
 largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
+# Probe only.
+copied=("${chat[@]}" -genosTestPress link-copied)
+check link-copied-light light link-copied "${copied[@]}"
+check link-copied-dark dark link-copied "${copied[@]}"
+check link-copied-japanese light link-copied "${copied[@]}" "${japanese[@]}"
+largest link-copied-large-text light link-copied "${copied[@]}"
+gone=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=999999")
+check link-gone-light light link-gone "${gone[@]}"
+check link-gone-dark dark link-gone "${gone[@]}"
+check link-gone-japanese light link-gone "${gone[@]}" "${japanese[@]}"
+largest link-gone-large-text light link-gone "${gone[@]}"
+numbered=(-genosTestSession 1 -genosTestPath "/chat/test-chat-2?messageId=3")
+check link-number-light light chat "${numbered[@]}"
+exit $((failed > 0))
 
 emoji=("${chat[@]}" -genosTestPress emoji)
 # Before the pictures of the built-in emoji are there, and without a connection once they are.
