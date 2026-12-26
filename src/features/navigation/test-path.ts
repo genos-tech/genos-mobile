@@ -43,6 +43,7 @@ const SCREENS = [
     "/note/test-note-2?kind=personal",
     "/notes",
     "/notes/mine?folder=2",
+    "/move-folder?id=2",
     "/notes/team",
     "/search?scope=all",
     "/search?scope=chats",

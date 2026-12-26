@@ -34,6 +34,12 @@ export interface Folder {
     section: "mine" | "team";
     name: string;
     parent: number | null;
+    /** What this person is in a team folder, as the server numbers it: 1 owns it. */
+    role?: number;
+    /** Another team shared it with this one. */
+    external?: boolean;
+    /** It takes its access from the folder above it. */
+    inherits?: boolean;
 }
 
 export interface NoteLists {
@@ -130,7 +136,19 @@ export async function loadNotes(
         listOf(value).flatMap((row): Folder[] => {
             const id = numberOf(row.folderId);
             const parent = numberOf(row.parentFolderId);
-            return id === null ? [] : [{ id, section, name: text(row.name), parent }];
+            if (id === null) return [];
+            const role = numberOf(row.myRoleId);
+            return [
+                {
+                    id,
+                    section,
+                    name: text(row.name),
+                    parent,
+                    ...(role !== null && { role }),
+                    ...(row.isExternal === true && { external: true }),
+                    ...(section === "team" && row.visibility === null && { inherits: true }),
+                },
+            ];
         });
     const folders = [...foldersOf(myFolders, "mine"), ...foldersOf(teamFolders, "team")];
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
@@ -336,6 +354,12 @@ export function createNotes({
         },
 
         refresh: () => refresh(),
+
+        /** Something was changed: a request that is on its way may not know it yet. */
+        async changed() {
+            await running;
+            await refresh();
+        },
 
         /**
          * The lists, when the server told them no longer ago than this: asked for only if the

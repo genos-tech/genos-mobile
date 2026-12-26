@@ -153,6 +153,10 @@ function Root() {
                             }}
                         />
                         <Stack.Screen
+                            name="move-folder"
+                            options={{ ...sheet, sheetAllowedDetents: [0.6, 1], title: "" }}
+                        />
+                        <Stack.Screen
                             name="remind"
                             options={{
                                 ...sheet,

@@ -58,6 +58,7 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
+import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
@@ -150,6 +151,8 @@ export interface Data {
     refusals: Refusals;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
+    /** New folders and notes, and what is done with a folder. */
+    noteFolders: NoteFolders;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -473,6 +476,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
+    const noteFolders = createNoteFolders({
+        api: liveBase ? (asked ?? null) : null,
+        teamId,
+        userId,
+        changed: () => notes.changed(),
+    });
     const noteCopies = createNoteCopies({
         store,
         load:
@@ -637,6 +646,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             safety,
             refusals,
             noteCopies,
+            noteFolders,
             find,
             sync: null,
             reads: null,
@@ -1065,6 +1075,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         safety,
         refusals,
         noteCopies,
+        noteFolders,
         find,
         sync,
         reads,

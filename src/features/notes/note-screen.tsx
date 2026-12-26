@@ -13,6 +13,7 @@ import { isNoteKind, type NoteKind } from "@shared/links";
 import { notePage, type Reader } from "@shared/web-address";
 
 import { NoteCopyView } from "./note-copy";
+import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import { useNoteCopy } from "./use-note-copy";
 
 export function NoteScreen() {
@@ -31,21 +32,37 @@ export function NoteScreen() {
 function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const page = useCallback((reader: Reader) => notePage(kind, id, reader), [kind, id]);
     const { copy, offline, gone } = useNoteCopy(kind, id);
+    const t = useMessages().notes.folder;
+    const favorites = useNoteFavorites();
+    useFreshFavorites();
+    const one = { kind: "note", id, noteKind: kind } as const;
+    const on = favorites.has(one);
     return (
-        <GenosPage
-            page={page}
-            title=""
-            kept={
-                // A note the server does not give is not waited for: the page says why.
-                gone
-                    ? undefined
-                    : {
-                          offline,
-                          render: copy
-                              ? (cover) => <NoteCopyView copy={copy} {...cover} />
-                              : undefined,
-                      }
-            }
-        />
+        <>
+            {favorites.offers(one) && !gone ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button
+                        icon={on ? "star.fill" : "star"}
+                        accessibilityLabel={on ? t.unstar : t.star}
+                        onPress={() => void favorites.set(one, !on)}
+                    />
+                </Stack.Toolbar>
+            ) : null}
+            <GenosPage
+                page={page}
+                title=""
+                kept={
+                    // A note the server does not give is not waited for: the page says why.
+                    gone
+                        ? undefined
+                        : {
+                              offline,
+                              render: copy
+                                  ? (cover) => <NoteCopyView copy={copy} {...cover} />
+                                  : undefined,
+                          }
+                }
+            />
+        </>
     );
 }
