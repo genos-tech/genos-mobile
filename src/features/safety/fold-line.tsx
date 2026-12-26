@@ -3,7 +3,7 @@ import { Pressable } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
-import { colors, MIN_TOUCH, spacing, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 
 /** Stands for what a blocked person wrote. "Show" opens it in place. */
 export function FoldLine({
@@ -17,6 +17,7 @@ export function FoldLine({
 }) {
     const t = useMessages().safety.fold;
     const scale = useIconScale();
+    const large = useLargeText();
     const action = open ? t.hide : t.show;
     return (
         <Pressable
@@ -26,17 +27,16 @@ export function FoldLine({
             onPress={onToggle}
             style={({ pressed }) => ({
                 minHeight: MIN_TOUCH,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                columnGap: spacing.md,
+                flexDirection: large ? "column" : "row",
+                alignItems: large ? "flex-start" : "center",
+                gap: large ? spacing.xs : spacing.md,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.xs,
                 opacity: pressed ? 0.6 : 1,
             })}
         >
             <SymbolView name="nosign" tintColor={colors.textTertiary} size={17 * scale} />
-            <ThemedText variant="secondary" style={{ flexGrow: 1, flexShrink: 1 }}>
+            <ThemedText variant="secondary" style={large ? undefined : { flex: 1 }}>
                 {text}
             </ThemedText>
             <ThemedText

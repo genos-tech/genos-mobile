@@ -712,7 +712,13 @@ more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[
     -genosTestPress safety-person
 check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
     -genosTestPress safety-person
-safety_check safety-block safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
+check safety-block-light light safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
+more check safety-block-dark dark safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
+more check safety-block-japanese light safety-block "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-block
+more largest safety-block-large-text light safety-block "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-block
 safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
     -genosTestPress safety-blocked
 safety_check safety-account account "${safety[@]}" -genosTestPath /account

@@ -97,10 +97,15 @@ test("an answer of Genos can be reported only while report and block is on", asy
     await off.unmount();
 
     await open({ on: true });
-    await render(<ReportAnswer runId="r1" answer="Yes." />);
+    const answer = "Yes.\n\n- [Print tickets](task:203): **blocked**";
+    await render(<ReportAnswer runId="r1" answer={answer} />);
     await fireEvent.press(screen.getByRole("button", { name: "Report answer" }));
     expect(openReport).toHaveBeenCalledWith(
         expect.objectContaining({ item: { kind: "assistant_answer", runId: "r1" } })
+    );
+    // Quoted as it reads, without the signs it is written with.
+    expect(jest.mocked(openReport).mock.lastCall![0].quote!.text).toBe(
+        "Yes.\n• Print tickets: blocked"
     );
 });
 

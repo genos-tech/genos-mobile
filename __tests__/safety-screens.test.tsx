@@ -256,7 +256,7 @@ test("the block question says what happens, then blocks", async () => {
 test("blocked people can be unblocked, down to none", async () => {
     const { server } = await setup({ blocked: ["vik"] });
     await render(<BlockedScreen />);
-    expect(screen.getByText(/^Since .*December 24, 2026$/)).toBeOnTheScreen();
+    expect(screen.getByText("Since Dec 24, 2026")).toBeOnTheScreen();
     server.refuses = new ApiError("server", 500);
     await fireEvent.press(button("Unblock"));
     await settle();
