@@ -20,6 +20,7 @@ declare const clearTimeout: (id: number | undefined) => void;
 
 export interface AppDraft {
     id: string;
+    chat: string;
     /** Where it goes: the chat, or the message a thread is about. As what is typed there. */
     field: string;
     body: unknown[];
@@ -58,6 +59,7 @@ function draftOf(row: unknown): AppDraft[] {
     return [
         {
             id: text(id),
+            chat: text(channel_id),
             field,
             body,
             app: appFamily(app) ?? null,
@@ -70,6 +72,7 @@ function draftOf(row: unknown): AppDraft[] {
 export function createAppDrafts({
     store,
     api,
+    isHere,
     undoMs = () => 5_000,
     now = Date.now,
     onError = () => {},
@@ -77,6 +80,8 @@ export function createAppDrafts({
     store: AppDraftStore;
     /** Null in a build with no servers. */
     api: Api | null;
+    /** Whether a chat is one of the open team's. The server answers for all of them at once. */
+    isHere: (chat: string) => boolean;
     /** How long a discarded one can be taken back. Only then the server is told. */
     undoMs?: () => number;
     now?: () => number;
@@ -122,7 +127,10 @@ export function createAppDrafts({
 
     function keep() {
         if (stopped) return;
-        const value = on ? { drafts: all, used } : null;
+        // This is the open team's own data: nothing of another team is written into it. One in a
+        // field is of this team, also while the list of its chats is not there yet.
+        const drafts = all.filter(({ id, chat, field }) => used[field] === id || isHere(chat));
+        const value = on ? { drafts, used } : null;
         void store.setMark(KEY, JSON.stringify(value)).catch(onError);
     }
 
@@ -158,7 +166,8 @@ export function createAppDrafts({
                 again = true;
                 continue;
             }
-            const old = new Map(all.map((draft) => [draft.id, draft]));
+            // An earlier version of the app did not keep the chat.
+            const old = new Map(all.flatMap((draft) => (draft.chat ? [[draft.id, draft]] : [])));
             all = answer.drafts
                 .flatMap(draftOf)
                 .filter(({ id }) => !erased.has(id))

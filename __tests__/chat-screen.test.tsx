@@ -28,6 +28,7 @@ import { createStore, migrate } from "@/features/offline/store";
 import { haptics } from "@/platform/haptics";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
+import { motion } from "@/theme/motion";
 import { createActions } from "@shared/actions";
 import { createEmoji } from "@shared/emoji-store";
 import { type Api, ApiError } from "@shared/api";
@@ -300,7 +301,7 @@ async function setup(
         today: () => "2026-12-24",
     });
     running.push(flags, capture);
-    const appDrafts = createAppDrafts({ store, api });
+    const appDrafts = createAppDrafts({ store, api, isHere: () => true });
     if (Object.keys(answers).length) await appDrafts.onConnected();
     running.push(appDrafts);
     const threadLinks = createThreadLinks({ api, teamId: "t", userId: "me" });
@@ -2054,10 +2055,19 @@ test("a second tap while the menu goes away gives no second reaction", async () 
     await show();
     await openMenu("Text 1");
     const party = screen.getByRole("button", { name: "React with 🎉" });
-    await fireEvent.press(party);
-    await fireEvent.press(party);
-    await fireEvent.press(screen.getByRole("button", { name: "React with 👍" }));
+    // On the test's own clock: the menu is still going away at each tap, however slow the machine
+    // is. On the real one it could be gone before the last.
+    jest.useFakeTimers();
+    try {
+        await fireEvent.press(party);
+        await fireEvent.press(party);
+        await fireEvent.press(screen.getByRole("button", { name: "React with 👍" }));
+        await act(async () => void jest.advanceTimersByTime(motion.change));
+    } finally {
+        jest.useRealTimers();
+    }
     await menuGone();
+    expect(screen.queryByRole("button", { name: "React with 👍" })).toBeNull();
     expect(did.mock.calls.filter(([what]) => what === "reaction.add")).toHaveLength(1);
 });
 

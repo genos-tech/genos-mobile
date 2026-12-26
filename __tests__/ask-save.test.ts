@@ -50,9 +50,10 @@ test("a note is saved in My Notes", async () => {
     const post = jest.fn(async () => ({ noteId: 41 }));
     const who = { teamId: "team", userId: "me" };
     await expect(
-        saveNote({ post } as unknown as Api, who, { title: "T", body: [] })
+        saveNote({ post } as unknown as Api, who, { key: "k", title: "T", body: [] })
     ).resolves.toBe("41");
     expect(post).toHaveBeenCalledWith("/api/v2/note/personal/", {
+        correlation_id: "k",
         team_id: "team",
         user_id: "me",
         parent_note_id: null,
