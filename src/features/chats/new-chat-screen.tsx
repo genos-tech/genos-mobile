@@ -1,10 +1,11 @@
 import { Stack, useRouter } from "expo-router";
-import { LineSymbol } from "@/components/line-symbol";
 import { useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Switch, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
+import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
@@ -177,51 +178,42 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 style={{ backgroundColor: colors.background }}
                 ListHeaderComponent={
                     searching || !people ? undefined : group ? (
-                        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
-                            <TextField
-                                label={words.groupName}
-                                value={name}
-                                onChangeText={setName}
-                                maxLength={100}
-                                returnKeyType="done"
-                            />
+                        <View>
                             <View
-                                style={{
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    gap: spacing.sm,
-                                    minHeight: MIN_TOUCH,
-                                    paddingVertical: spacing.sm,
-                                }}
+                                style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}
                             >
-                                {/* VoiceOver reads it as the switch's name. */}
-                                <ThemedText accessible={false} style={{ flexShrink: 1 }}>
-                                    {words.private}
-                                </ThemedText>
-                                <Switch
-                                    accessibilityRole="switch"
-                                    accessibilityLabel={words.private}
-                                    value={hidden}
-                                    onValueChange={setHidden}
-                                    trackColor={{ true: colors.accent }}
+                                <TextField
+                                    label={words.groupName}
+                                    value={name}
+                                    onChangeText={setName}
+                                    maxLength={100}
+                                    returnKeyType="done"
                                 />
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        gap: spacing.sm,
+                                        minHeight: MIN_TOUCH,
+                                        paddingVertical: spacing.sm,
+                                    }}
+                                >
+                                    {/* VoiceOver reads it as the switch's name. */}
+                                    <ThemedText accessible={false} style={{ flexShrink: 1 }}>
+                                        {words.private}
+                                    </ThemedText>
+                                    <Switch
+                                        accessibilityRole="switch"
+                                        accessibilityLabel={words.private}
+                                        value={hidden}
+                                        onValueChange={setHidden}
+                                        trackColor={{ true: colors.accent }}
+                                    />
+                                </View>
                             </View>
-                            <View
-                                style={{
-                                    flexDirection: "row",
-                                    justifyContent: "space-between",
-                                    paddingTop: spacing.sm,
-                                }}
-                            >
-                                <ThemedText variant="secondary" accessibilityRole="header">
-                                    {words.members}
-                                </ThemedText>
-                                {/* Also the chosen ones a search hides. */}
-                                <ThemedText variant="secondary">
-                                    {picked.size ? String(picked.size) : ""}
-                                </ThemedText>
-                            </View>
+                            {/* Also the chosen ones a search hides. */}
+                            <Heading text={words.members} count={picked.size} />
                         </View>
                     ) : (
                         <ChoiceRow

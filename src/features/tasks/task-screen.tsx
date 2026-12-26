@@ -756,6 +756,7 @@ function Attached({ task }: { task: TaskPage["task"] }) {
                         >
                             <View style={{ flex: 1 }}>
                                 <Media
+                                    onGrouped
                                     block={{
                                         key: url,
                                         depth: 0,
