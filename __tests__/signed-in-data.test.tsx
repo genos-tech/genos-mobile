@@ -567,6 +567,8 @@ test("what the parts ask for at once, at the first connection and at the next on
             "/api/v3/channels/c1/threads/",
             ...tasks,
             ...notes,
+            // Once a start: whether there is another team to change to.
+            TEAMS,
         ];
         const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/", ...ahead].sort();
         await waitFor(() => expect(paths().sort()).toEqual(first));

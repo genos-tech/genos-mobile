@@ -205,7 +205,7 @@ async function setup(
             });
             return { answer, cancel: () => end({ status: 0, problem: "cancelled", body: "" }) };
         },
-        folder: outgoingFiles,
+        folder: outgoingFiles(null),
         store,
         newId: () => randomUUID(),
         limitMb: async () => 1,

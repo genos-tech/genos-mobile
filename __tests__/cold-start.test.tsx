@@ -10,7 +10,9 @@ jest.mock("@/platform/database", () => ({
         transaction: async () => {},
         close: async () => {},
     }),
+    databases: () => [],
     removeDatabase: async () => {},
+    removeDatabases: async () => {},
 }));
 
 jest.mock("@/platform/key-store", () => {
