@@ -174,10 +174,9 @@ test("a tap opens the thing and ticks it off; the check mark only ticks it off",
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /^Mark as done/ })).toBeNull();
     expect(screen.getByLabelText("Activities")).toBeOnTheScreen();
-    // What the app has no screen for yet opens on the website.
     await fireEvent.press(button(/^Reminder for this to-do/));
-    expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/todo/2026-12-24/item/5");
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/todo?id=5");
+    expect(open).not.toHaveBeenCalled();
 });
 
 test("a swipe ticks a row off, or asks when to be reminded of its message", async () => {

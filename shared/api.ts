@@ -1,5 +1,6 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
 import { formBody, type FormFile } from "./form-body";
+import { withRefusal } from "./refusal";
 
 export type ApiErrorKind =
     | "signed-out"
@@ -69,6 +70,13 @@ export interface FileApi extends Api {
     putFile<T>(path: string, file: FormFile, fields?: Record<string, string>): Promise<T>;
 }
 
+/** Also the routes that change only the fields they are sent. */
+export interface PatchApi extends Api {
+    patch<T>(path: string, body: unknown): Promise<T>;
+}
+
+type FullApi = FileApi & PatchApi;
+
 /** What is sent, and what the server is told that it is. */
 interface Body {
     type: string;
@@ -81,7 +89,7 @@ export function createApi(options: {
     base: string;
     send: Transport;
     token: (options?: { refused?: string }) => Promise<string | null>;
-}): FileApi {
+}): FullApi {
     const { base, send, token } = options;
 
     async function request<T>(method: string, path: string, what?: Body): Promise<T> {
@@ -131,6 +139,7 @@ export function createApi(options: {
         post: (path, body) => request("POST", path, json(body)),
         put: (path, body) => request("PUT", path, json(body)),
         putFile: (path, file, fields = {}) => request("PUT", path, formBody(fields, file)),
+        patch: (path, body) => request("PATCH", path, json(body)),
     };
 }
 
@@ -187,19 +196,24 @@ export function createStreams(options: {
     };
 }
 
+/** The refusals whose code the app acts on: a limit of blocks or reports, a task in the bin, a no. */
+const CODED = new Set([403, 409, 410, 429]);
+
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
     // A body can be read once only, and more than one question is asked of it.
     let read: Promise<unknown> | undefined;
     const once: Reply = { status, json: () => (read ??= reply.json()) };
-    return new ApiError(
+    const error = new ApiError(
         kindOf(status),
         status,
         (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(once)),
-        status === 403 || status === 410 ? await codeOf(once) : undefined
+        CODED.has(status) ? await codeOf(once) : undefined
     );
+    // What the content filter found, for the line under what was written.
+    return status === 422 ? withRefusal(error, await once.json().catch(() => null)) : error;
 }
 
 /**
@@ -234,7 +248,7 @@ function kindOf(status: number): ApiErrorKind {
  * `api` for one sign-in. Once `ended` says so no request leaves any more, also not the next step of
  * something that began before: its token would be that of whoever signed in since.
  */
-export function apiUntil(api: FileApi, ended: () => boolean): FileApi {
+export function apiUntil(api: FullApi, ended: () => boolean): FullApi {
     const go = async <T>(ask: () => Promise<T>): Promise<T> => {
         if (ended()) throw new ApiError("signed-out", undefined, false, true);
         return ask();
@@ -244,6 +258,7 @@ export function apiUntil(api: FileApi, ended: () => boolean): FileApi {
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
         putFile: (path, file, fields) => go(() => api.putFile(path, file, fields)),
+        patch: (path, body) => go(() => api.patch(path, body)),
         delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
 }

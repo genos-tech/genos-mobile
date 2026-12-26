@@ -19,6 +19,7 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { download } from "@/platform/transfer";
+import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
@@ -61,9 +62,13 @@ import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
 import { createTasks, type Tasks } from "@shared/tasks";
+import { createTodoServer } from "@shared/todo-server";
+import { createTodos, type Todos } from "@shared/todos";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
+import { createRefusals, type Refusals } from "@shared/refusal";
+import { createSafety, type Safety, watchBlocks } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
@@ -111,8 +116,13 @@ export interface Data {
     /** Messages flagged for later, and reminders of them. */
     flags: Flags;
     tasks: Tasks;
+    todos: Todos;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** Report and block: whether the server offers it, and whom this person blocked. */
+    safety: Safety;
+    /** What the content filter did not take, by field. */
+    refusals: Refusals;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
     /** Absent in a build with no servers. */
@@ -245,9 +255,32 @@ async function start(account: OpenAccount): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        onSaved: (item, id) => todos.captureSaved(item, id),
+        onTaken: (item) => todos.captureTaken(item),
+        onError,
+    });
+    /** Also what waits in quick capture is one, and it is shown among them. */
+    const todos: Todos = createTodos({
+        store,
+        server: api && liveBase ? createTodoServer(api, teamId) : null,
+        captured: () => capture.get().items,
+        today: () => dateOf(Date.now()),
+        onMade: (id, serverId) => void capture.forget(id, serverId).catch(onError),
+        newId: () => Crypto.randomUUID(),
+        noticeMs,
         onError,
     });
     await capture.open();
+    await todos.open();
+    let waiting = capture.get().items;
+    capture.subscribe(() => {
+        const { items } = capture.get();
+        // Every letter that is typed there is told too.
+        const same =
+            items.length === waiting.length && items.every((one, at) => one === waiting[at]);
+        waiting = items;
+        if (!same) todos.captureChanged();
+    });
     const profilePictures = createProfilePictures({
         store,
         api: liveBase ? api : null,
@@ -326,6 +359,21 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
     const tasks = createTasks({ store, server: taskServer, onError });
+    // Report and block for the pictures, when the check asks for them.
+    const testSafety =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-safety")
+            : null;
+    const safety = createSafety({
+        store,
+        api: testSafety?.testSafetyApi() ?? (api && liveBase ? api : null),
+        userId,
+        teamId,
+        onError,
+    });
+    await safety.open();
+    const blocked = () => safety.get().ids;
+    const refusals = createRefusals();
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -364,6 +412,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestPictures,
                 fillWithTestProject,
                 fillWithTestTasks,
+                fillWithTestTodos,
                 testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
@@ -377,8 +426,11 @@ async function start(account: OpenAccount): Promise<Running> {
             }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await testSafety?.fillWithTestReport(store);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            await fillWithTestTodos(store);
+            await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
             await fillWithTestPictures(store, userId);
@@ -390,7 +442,11 @@ async function start(account: OpenAccount): Promise<Running> {
         }
         await emoji.open();
         await inbox.open();
-        const chats = createChats({ store, api: null, userId, teamId, onError });
+        if (testSafety) {
+            await safety.refresh();
+            testSafety.fillWithTestRefusal(refusals);
+        }
+        const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({
             store,
@@ -408,7 +464,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
                 await import("./test-chats");
             groups = TEST_GROUPS;
-            goTestOffline(chats, inbox, tasks, notes);
+            goTestOffline(chats, inbox, tasks, todos, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
@@ -438,7 +494,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 onError,
             });
         const search = (refs: RefWords, channelId?: string) =>
-            createSearch({ store, api: null, teamId, channelId, refs, onError });
+            createSearch({ store, api: null, teamId, channelId, refs, blocked, onError });
         const linked: Data["linked"] = (channelId, link) =>
             findLinked({ store, api: null, channelId, kind: kindIn(chats, channelId), ...link });
         const nothing = async () => null;
@@ -465,7 +521,10 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox,
             flags,
             tasks,
+            todos,
             notes,
+            safety,
+            refusals,
             noteCopies,
             sync: null,
             reads: null,
@@ -492,7 +551,9 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => inbox.stop(),
                     () => flags.stop(),
                     () => tasks.stop(),
+                    () => todos.stop(),
                     () => notes.stop(),
+                    () => safety.stop(),
                     () => noteCopies.stop(),
                     ...stopFiles,
                 ]),
@@ -523,11 +584,14 @@ async function start(account: OpenAccount): Promise<Running> {
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
-            void capture.onConnected();
+            const captured = capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
-            void inbox
-                .onConnected()
-                .finally(() => flags.onConnected())
+            const inboxed = inbox.onConnected().finally(() => flags.onConnected());
+            // And after what was written in quick capture, so that the list has it once.
+            void todos.onConnected(Promise.allSettled([captured, inboxed]));
+            void inboxed
+                // The device keeps whom the person blocked, so this can wait its turn.
+                .finally(() => safety.refresh())
                 // Everything works without them.
                 .finally(() => profilePictures.refresh())
                 // Last: nothing waits for it, and the catalog is large.
@@ -547,6 +611,7 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox.onOffline();
             flags.onOffline();
             tasks.onOffline();
+            todos.onOffline();
             notes.onOffline();
         },
         onEvent: (name, payload) => {
@@ -557,7 +622,9 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox.onEvent(name, payload);
             flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
+            todos.onEvent(name, payload);
             presence.onEvent(name, payload);
+            safety.onEvent(name);
         },
     });
     const reads = createReads({
@@ -575,7 +642,12 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         subscribe: (channelId) =>
             void live.request("channel.subscribe", { channel_id: channelId }),
+        blocked,
         onError,
+    });
+    const stopWatchingBlocks = watchBlocks(safety, () => {
+        void chats.refresh();
+        void inbox.refresh();
     });
     const sync = createSync({
         store,
@@ -590,6 +662,13 @@ async function start(account: OpenAccount): Promise<Running> {
             ...chats.get().chats.map((chat) => chat.id),
         ],
         onOwn: (message) => void reads.wrote(message),
+        onRefused: filtered({
+            refusals,
+            draftOf: (field) => chats.get().drafts[field] ?? "",
+            saveDraft: (field, text) => chats.saveDraft(field, text),
+            remove: (correlationId) => store.removeUnsent(correlationId),
+            onError,
+        }),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onNotNotified: (value) => {
             const report = readNonMembers(value);
@@ -663,7 +742,10 @@ async function start(account: OpenAccount): Promise<Running> {
             () => inbox.stop(),
             () => flags.stop(),
             () => tasks.stop(),
+            () => todos.stop(),
             () => notes.stop(),
+            () => safety.stop(),
+            stopWatchingBlocks,
             () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
@@ -683,7 +765,7 @@ async function start(account: OpenAccount): Promise<Running> {
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
-        createSearch({ store, api, teamId, channelId, refs, onError });
+        createSearch({ store, api, teamId, channelId, refs, blocked, onError });
     const linked: Data["linked"] = (channelId, link) =>
         findLinked({ store, api, channelId, kind: kindIn(chats, channelId), ...link });
     const actions = createActions({
@@ -759,7 +841,10 @@ async function start(account: OpenAccount): Promise<Running> {
         inbox,
         flags,
         tasks,
+        todos,
         notes,
+        safety,
+        refusals,
         noteCopies,
         sync,
         reads,

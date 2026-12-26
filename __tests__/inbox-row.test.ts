@@ -147,8 +147,7 @@ test("reminders say what they are about, and open it", () => {
     expect(row(todo)).toMatchObject({
         picture: "bell",
         text: "Call",
-        // There is no screen for it yet.
-        target: { web: "/workspace/todo/2026-12-24/item/5" },
+        target: { app: { screen: "todo", id: "5" } },
     });
     expect(says(todo)).toBe("Reminder for this to-do");
     const from = { kind: "message_reminder", sender_name: "Ben" };

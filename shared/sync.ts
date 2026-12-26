@@ -2,6 +2,7 @@
  * Keeps the device's copy of chats right: what is sent live is saved, what was missed is fetched,
  * and what was written here is sent until the server has it.
  */
+import { type Refusal, refusalFrom } from "./refusal";
 import { type Api, ApiError } from "./api";
 import { isReaction, type ReactionChange } from "./reactions";
 import {
@@ -45,6 +46,8 @@ type Ack = {
     data?: unknown;
     /** On a 403 or 404: whether genos-api wrote the answer. An older genos-sockets does not say. */
     api_refusal?: boolean;
+    /** Why the content filter did not take the text. */
+    refusal?: unknown;
 };
 
 /** genos-sockets answers an API refusal as `BACKEND_ERROR` with "<status>: <why>". */
@@ -87,6 +90,8 @@ export interface SyncOptions {
     first?: () => string[];
     /** A message of this person is on the server and in the store. */
     onOwn?: (message: Message) => void;
+    /** The content filter did not take a waiting message or one of its files. It stays, as failed. */
+    onRefused?: (message: Unsent, refusal: Refusal) => void;
     /** The device has everything of this chat, as far as it goes back. */
     onCaughtUp?: (channelId: string) => void;
     /** A message that was just sent names people who cannot read it, so they were not told. */
@@ -116,7 +121,7 @@ function inOrder(channels: string[], first: string[]): string[] {
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
     const { onOwn = () => {}, onCaughtUp = () => {}, upload, first = () => [] } = options;
-    const { onNotNotified = () => {} } = options;
+    const { onNotNotified = () => {}, onRefused = () => {} } = options;
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -271,6 +276,7 @@ export function createSync(options: SyncOptions) {
             if (problem === "cancelled") return false;
             if (problem === "offline" || problem === "server") return "later";
             await store.failUnsent(message.correlationId, problem);
+            if (result.refusal) onRefused(message, result.refusal);
             return false;
         }
         return true;
@@ -369,8 +375,10 @@ export function createSync(options: SyncOptions) {
                 await store.confirm(message as typeof ack.data, next.correlationId);
                 onOwn(message as typeof ack.data);
                 if (nonMemberMentions) onNotNotified(nonMemberMentions);
-            } else if (ack && isFinal(ack)) {
+            } else if (ack && (isFinal(ack) || refusalFrom(ack.refusal))) {
                 await store.failUnsent(next.correlationId);
+                const refusal = refusalFrom(ack.refusal);
+                if (refusal) onRefused(next, refusal);
             } else if (!ack || isAboutConnection(ack)) {
                 // One held back now or by an earlier pass still has to be tried again.
                 if (held.size || pause > FIRST_PAUSE_MS) retryLater();

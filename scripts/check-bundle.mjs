@@ -16,7 +16,15 @@ if (!has("Quick capture")) {
     process.exit(1);
 }
 if (
-    ["test-ask-", "test-chat-", "test-inbox-", "test-note-", "test-task-", "test-team-"].some(has)
+    [
+        "test-ask-",
+        "test-chat-",
+        "test-inbox-",
+        "test-note-",
+        "test-safety-",
+        "test-task-",
+        "test-team-",
+    ].some(has)
 ) {
     console.error(
         "Bundle check failed: the invented answers, chats, files, inbox, notes, tasks or teams are in the bundle."

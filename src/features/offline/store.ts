@@ -680,7 +680,7 @@ export function createStore(db: Database): {
             return row?.id ?? null;
         },
 
-        async unreadAfter(channelId, messageId, userId, latest) {
+        async unreadAfter(channelId, messageId, userId, latest, blocked = []) {
             // Every message of a chat takes the next number, replies too, so a missing one shows.
             const [row] = await db.all<{ place: number; later: number; unread: number }>(
                 `SELECT json_extract(seen.json, '$.seq') AS place,
@@ -688,14 +688,16 @@ export function createStore(db: Database): {
                     total(later.id IS NOT NULL
                         AND (later.thread = 0 OR json_extract(later.json, '$.alsoInChannel') = 1)
                         AND json_extract(later.json, '$.deletedAt') IS NULL
-                        AND json_extract(later.json, '$.sender.userId') IS NOT ?) AS unread
+                        AND json_extract(later.json, '$.sender.userId') IS NOT ?
+                        AND NOT EXISTS (SELECT 1 FROM json_each(?)
+                            WHERE value = json_extract(later.json, '$.sender.userId'))) AS unread
                  FROM message AS seen
                  LEFT JOIN message AS later ON later.channel_id = seen.channel_id
                     AND json_extract(later.json, '$.seq') > json_extract(seen.json, '$.seq')
                     AND json_extract(later.json, '$.seq') <= ?
                     AND later.ts_sent >= seen.ts_sent
                  WHERE seen.channel_id = ? AND seen.id = ? GROUP BY seen.id`,
-                [userId, latest, channelId, messageId]
+                [userId, JSON.stringify(blocked), latest, channelId, messageId]
             );
             if (!row || row.later < latest - row.place) return null;
             return { place: row.place, unread: row.unread };

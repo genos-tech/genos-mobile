@@ -14,9 +14,12 @@ export function toRoute(link: AppLink): string {
         case "chats":
             return "/";
         case "inbox":
-        case "tasks":
         case "notes":
             return `/${link.screen}`;
+        case "tasks":
+            return withQuery("/tasks", { part: link.part });
+        case "todo":
+            return withQuery("/todo", { id: link.id });
         case "settings":
             return withQuery("/settings", { tab: link.tab });
         case "chat": {
