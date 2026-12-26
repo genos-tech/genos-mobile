@@ -497,8 +497,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-app-drafts")
             : null;
+    /** The list of chats, once it is there. */
+    let chatList: Chats | null = null;
     const appDrafts = createAppDrafts({
         store,
+        isHere: (id) => !!chatList?.get().chats.some((chat) => chat.id === id),
         api: testDrafts?.testDraftsApi() ?? switched,
         undoMs: noticeMs,
         onError,
@@ -525,6 +528,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             locale: () => getLocales()[0]?.languageCode ?? "en",
             draft: chats.get().drafts[ASK_DRAFT],
             keepDraft: (text) => chats.saveDraft(ASK_DRAFT, text),
+            newId: () => Crypto.randomUUID(),
             onError,
         });
     const notes = createNotes({
@@ -545,6 +549,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-calendar")
             : null;
+    // Before the calendar is made: its copy is read once, at once.
+    await testCalendar?.fillWithTestCalendar(store);
     const calendar = createCalendar({
         store,
         load:
@@ -606,7 +612,6 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestTodos(store);
-            await testCalendar?.fillWithTestCalendar(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
@@ -631,6 +636,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         }
         if (testDrafts) await appDrafts.onConnected();
         const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
+        chatList = chats;
         await chats.open();
         const flags = createFlags({
             store,
@@ -905,6 +911,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         blocked,
         onError,
     });
+    chatList = chats;
     const stopWatchingBlocks = watchBlocks(safety, () => {
         void chats.refresh();
         void inbox.refresh();

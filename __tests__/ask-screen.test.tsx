@@ -63,6 +63,7 @@ async function open({ offline = false, get = jest.fn(), put = jest.fn(), post = 
         teamId: "team",
         locale: () => "en",
         keepDraft: () => {},
+        newId: () => "key",
     });
     const list = { chats: [], offline, asOf: 0, drafts: {}, status: "ready" };
     const chats = { subscribe: () => () => {}, get: () => list };

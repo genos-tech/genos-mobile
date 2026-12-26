@@ -141,13 +141,17 @@ export function noteBlocks(
     return top;
 }
 
-/** Saves the answer in My Notes, and gives the note's id. */
+/**
+ * Saves the answer in My Notes, and gives the note's id. `key` is a UUID: sent again with the same
+ * one, the server gives the note that the first request made.
+ */
 export async function saveNote(
     api: Api,
     { teamId, userId }: { teamId: string; userId: string },
-    { title, body }: { title: string; body: object[] }
+    { key, title, body }: { key: string; title: string; body: object[] }
 ): Promise<string> {
     const made = await api.post<{ noteId?: unknown } | null>("/api/v2/note/personal/", {
+        correlation_id: key,
         team_id: teamId,
         user_id: userId,
         parent_note_id: null,
