@@ -69,6 +69,9 @@ export class FakeTaskServer {
     notes: Row[] = [];
     history: Row[] = [];
 
+    milestones: Row[] = [];
+    sprints: Row[] = [];
+
     /** What this person muted. */
     mutes: Row[] = [];
 
@@ -92,6 +95,25 @@ export class FakeTaskServer {
         if (no) throw no;
         if (path.endsWith("notification-preferences/")) return;
         if (path.endsWith("/reminder/")) return;
+        if (path === "/api/v2/milestone/") {
+            const made = 900 + this.milestones.length;
+            const row = {
+                project_id: String(body.project_id),
+                projectId: body.project_id,
+                milestoneId: made,
+                taskId: made,
+                title: body.title,
+                status: "Open",
+                dueDate: body.due_date,
+                sprintId: body.sprint_id,
+                tasksTotal: 0,
+                tasksClosed: 0,
+            };
+            this.milestones.push(row);
+            // It does its work, but its answer is lost on the way.
+            if (this.lose) throw new ApiError("server", 502);
+            return { milestone: row };
+        }
         const { task_id: id, ...fields } = body;
         if (this.off !== null && fields.custom_status === this.off)
             throw new ApiError("rejected", 400, true);
@@ -268,6 +290,10 @@ export class FakeTaskServer {
                 return { reminders: this.reminders };
             case "/api/v2/note/task/":
                 return this.notes;
+            case "/api/v2/milestone/list/":
+                return { milestones: this.milestones.filter(inProject) };
+            case "/api/v2/sprint/list/":
+                return { sprints: this.sprints.filter(inProject) };
             case "/api/v2/task/activity/":
                 return this.history;
             case "/api/v2/project/custom-fields/":

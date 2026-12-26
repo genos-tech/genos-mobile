@@ -120,6 +120,9 @@ export function createAhead(options: AheadOptions) {
             ...listed.projects
                 .slice(0, MOST_PROJECTS)
                 .map(({ id }) => ({ key: `project:${id}`, ask: () => from.project(id) })),
+            ...listed.projects
+                .slice(0, MOST_PROJECTS)
+                .map(({ id }) => ({ key: `plan:${id}`, ask: () => from.plan(id) })),
             ...listed.mine
                 .slice(0, MOST_TASKS)
                 .map(({ id }) => ({ key: `task:${id}`, ask: () => from.task(id) })),
