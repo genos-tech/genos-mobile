@@ -46,6 +46,7 @@ const SCREENS = [
     "/person/Ben%20Okafor",
     "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
     "/group/7?name=design",
+    "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
 ] as const;

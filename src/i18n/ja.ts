@@ -1048,6 +1048,14 @@ export const ja: Messages = {
             body: "Genosから応答がありません。",
         },
     },
+    team: {
+        title: "チーム",
+        guest: "このチームにはゲストとして参加しています",
+        failed: {
+            title: "チームを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
     mentionGroup: {
         title: "メンショングループ",
         gone: {

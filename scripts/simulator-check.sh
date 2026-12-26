@@ -371,6 +371,11 @@ check person-japanese light person -genosTestSession 1 \
 largest person-large-text light person "${person[@]}"
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
+team_page=(-genosTestSession 1 -genosTestPath /team)
+check team-light light team "${team_page[@]}"
+check team-dark dark team "${team_page[@]}"
+check team-japanese light team "${team_page[@]}" "${japanese[@]}"
+largest team-large-text light team "${team_page[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
 check search-light light search "${search[@]}"

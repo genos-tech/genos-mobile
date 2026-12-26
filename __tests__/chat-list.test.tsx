@@ -238,12 +238,12 @@ test("a chat is read, muted or pinned from its row, which offers the way back", 
     const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}\\.`) });
     const labels = (name: string) =>
         row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
-    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin"]);
-    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin", "About this chat"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin", "About this chat"]);
     const say = (name: string, actionName: string) =>
         fireEvent(row(name), "accessibilityAction", { nativeEvent: { actionName } });
     await say("Chat a", "read");
-    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin", "About this chat"]);
     await say("Chat a", "pin");
     expect(pin).toHaveBeenCalledWith("a", true);
     await say("Chat b", "mute");

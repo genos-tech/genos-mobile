@@ -8,6 +8,7 @@ import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { Peekable } from "@/features/peek/peekable";
 import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -86,6 +87,10 @@ export const ActivityCard = memo(function ActivityCard({
               },
           ]
         : [];
+    const who =
+        typeof row.picture === "object" && row.picture.userId
+            ? { id: row.picture.userId, name: row.picture.person }
+            : null;
     const justDone = useChanged(read);
     const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, row.text, time];
     return (
@@ -133,7 +138,16 @@ export const ActivityCard = memo(function ActivityCard({
                                           ]
                                         : []),
                                     ...leading,
-                                    ...trailing
+                                    ...trailing,
+                                    ...(who
+                                        ? [
+                                              {
+                                                  key: "person",
+                                                  title: t.person.title,
+                                                  run: () => openPerson(who.id, who.name),
+                                              },
+                                          ]
+                                        : [])
                                 )}
                                 disabled={!row.target && read}
                                 onPressIn={() => setPressed(true)}

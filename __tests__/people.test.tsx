@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 
+import { Face } from "@/features/people/face";
 import { GroupScreen } from "@/features/people/group-screen";
 import { PersonScreen } from "@/features/people/person-screen";
+import { TeamScreen } from "@/features/people/team-screen";
 import { type Api, ApiError } from "@shared/api";
 import { createMentionGroups } from "@shared/mention-group";
 import { createProfilePictures } from "@shared/profile-pictures";
+import { createTeamProfiles } from "@shared/team-profile";
 
 const mockData: Record<string, unknown> = {};
 const mockPush = jest.fn();
@@ -62,6 +65,7 @@ function serve(answers: Record<string, unknown>) {
     const groups = createMentionGroups({ store, api });
     mockData.profilePictures = people;
     mockData.mentionGroups = groups;
+    mockData.teamProfiles = createTeamProfiles({ store, api, teamId: "t1" });
     mockData.starter = { direct: jest.fn(async () => "c9") };
     return { get, people, groups, kept, answers };
 }
@@ -176,4 +180,50 @@ test("a mention group that is gone says so, and nothing of it is kept", async ()
     await settle();
     expect(screen.getByText("This group isn’t available")).toBeOnTheScreen();
     expect(kept.get("mention-group:7")).toBe("null");
+});
+
+test("the team's page shows its own people, who owns it, and leads to each", async () => {
+    const team = {
+        teamId: "t1",
+        teamName: "Kiosk Works",
+        teamImgPath: "",
+        teamOwnerId: "ben",
+        tsCreatedAt: "2024-09-02T10:00:00Z",
+    };
+    const { answers, get } = serve({
+        getMyTeams: [team, { ...team, teamId: "t2", teamName: "Other" }],
+        getTeamMembers: list(ben, mika, clara),
+    });
+    await render(<TeamScreen />);
+    await settle();
+    expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ben Okafor, Owner, Designer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    // She works with the team and is in another one.
+    expect(screen.queryByText("Clara")).toBeNull();
+    expect(screen.getByLabelText("Created, Sep 2, 2024")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText("Mika Lund (you)"));
+    expect(router.push).toHaveBeenCalledWith("/person/me?name=Mika%20Lund");
+    // The next time without a network it is there from the phone's copy.
+    await screen.unmount();
+    answers.getMyTeams = answers.getTeamMembers = new ApiError("offline");
+    get.mockClear();
+    await render(<TeamScreen />);
+    await settle();
+    expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+});
+
+test("a face opens its person, and one of nobody known does nothing", async () => {
+    await render(
+        <>
+            <Face alone name="Ben" size={32} userId="ben" />
+            <Face alone name="Someone" size={32} />
+        </>
+    );
+    const [face, ...more] = screen.getAllByRole("button");
+    expect(more).toEqual([]);
+    expect(face).toHaveProp("hitSlop", 6);
+    await fireEvent.press(face!);
+    expect(router.push).toHaveBeenCalledWith("/person/ben?name=Ben");
 });

@@ -31,7 +31,7 @@ export function toRoute(link: AppLink): string {
         case "person":
         case "group": {
             const name = link.name && encodeURIComponent(link.name);
-            return withQuery(`/${link.screen}/${link.id}`, { name });
+            return withQuery(`/${link.screen}/${encodeURIComponent(link.id)}`, { name });
         }
     }
 }

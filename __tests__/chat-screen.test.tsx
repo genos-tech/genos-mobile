@@ -499,8 +499,9 @@ test("only a safe address in a message can be tapped", async () => {
         { name: "activate" },
         { name: "open-0", label: "Open site" },
         { name: "open-1", label: "Open task" },
-        { name: "open-2", label: "Reply in thread" },
-        { name: "open-3", label: "Message actions" },
+        { name: "open-2", label: "Profile" },
+        { name: "open-3", label: "Reply in thread" },
+        { name: "open-4", label: "Message actions" },
     ]);
 });
 

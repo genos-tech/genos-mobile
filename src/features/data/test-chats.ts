@@ -16,6 +16,7 @@ import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
+import type { Team } from "@shared/teams";
 
 import { NAMES, namesWanted } from "./test-names";
 
@@ -205,6 +206,17 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         joined: Date.UTC(2025, 2, 4),
     } satisfies Partial<TeamPerson>);
     await store.setMark("team:people", JSON.stringify(people));
+    await store.setMark(
+        "team-profile:test-team-1",
+        JSON.stringify({
+            id: "test-team-1",
+            name: "Kiosk Works",
+            guest: false,
+            picture: "channel_profiles/test-group.png",
+            ownerId: "Clara Lind",
+            created: Date.UTC(2024, 8, 2),
+        } satisfies Team)
+    );
     await store.setMark(
         "mention-group:7",
         JSON.stringify(people.slice(0, 5).map((p) => p.userId))

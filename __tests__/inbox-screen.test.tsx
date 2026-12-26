@@ -178,11 +178,11 @@ test("a swipe ticks a row off, or asks when to be reminded of its message", asyn
     const { server } = await setup();
     const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
     const names = () => row().props.accessibilityActions.map(({ name }: { name: string }) => name);
-    expect(names()).toEqual(["peek", "done", "remind"]);
+    expect(names()).toEqual(["peek", "done", "remind", "person"]);
     await swipe(0, 20, 700);
     await after(() => server.activities[0]!.isRead === true);
     // It stays in its place, and there is nothing more to tick off.
-    expect(names()).toEqual(["peek", "remind"]);
+    expect(names()).toEqual(["peek", "remind", "person"]);
     await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "remind" } });
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/remind\?messageId=.+/));
     // A to-do has no message.

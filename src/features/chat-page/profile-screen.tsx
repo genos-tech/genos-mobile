@@ -13,6 +13,7 @@ import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useChatAct } from "@/features/chats/use-chat-swipe";
 import { useChat, useChats, useIsOffline, useOnline } from "@/features/chats/use-chats";
+import { openPerson } from "@/features/people/open-person";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
@@ -172,6 +173,15 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 </View>
             )}
+            {partner ? (
+                <ActionRow
+                    place={ONLY}
+                    icon="person.crop.circle"
+                    text={t.person.title}
+                    opens
+                    onPress={() => openPerson(partner.userId, name)}
+                />
+            ) : null}
             {projectId === null ? null : (
                 <ActionRow
                     place={ONLY}
@@ -248,6 +258,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                         role={roleOf(item)}
                         userId={item.userId}
                         picture={item.picture}
+                        onPress={() => openPerson(item.userId, item.name)}
                     />
                 )}
             />

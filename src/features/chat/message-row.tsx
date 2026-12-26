@@ -24,6 +24,8 @@ import {
 } from "@/features/files/use-files";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
@@ -278,6 +280,7 @@ function Content(props: RowProps) {
             name: format(t.chat.openLink, { name: label }),
             open,
         })),
+        ...(userId ? [{ name: t.person.title, open: () => openPerson(userId, sender) }] : []),
         ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
         ...(message && on && groups.length
             ? [
@@ -335,7 +338,17 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            {bare ? (
+                <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            ) : (
+                <Face
+                    name={sender}
+                    size={AVATAR}
+                    userId={userId}
+                    path={picture}
+                    onLongPress={openMenu}
+                />
+            )}
             <View style={{ flex: large ? undefined : 1 }}>
                 <View
                     style={{

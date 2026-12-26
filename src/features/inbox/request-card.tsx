@@ -2,13 +2,15 @@ import type { SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
 import { TextInput, View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
+import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
@@ -162,7 +164,8 @@ function ItemCard({ item, request, names, offline, actions }: Props & { item: It
     const { target } = row;
     return (
         <Card
-            picture={<Avatar name={row.person} size={AVATAR} userId={row.userId} />}
+            picture={<Face name={row.person} size={AVATAR} userId={row.userId} />}
+            who={row.userId ? { id: row.userId, name: row.person } : null}
             sentence={row.sentence}
             meta={
                 row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []
@@ -209,9 +212,12 @@ function Card({
     meta,
     opens,
     onOpen,
+    who,
     children,
 }: {
     picture: ReactNode;
+    /** Whose page the picture opens. */
+    who?: { id: string; name: string } | null;
     sentence: Sentence;
     /** Lines of small facts. */
     meta: Fact[][];
@@ -245,6 +251,12 @@ function Card({
                 accessibilityHint={
                     onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
                 }
+                {...(who &&
+                    spokenActions({
+                        key: "person",
+                        title: t.person.title,
+                        run: () => openPerson(who.id, who.name),
+                    }))}
                 disabled={!onOpen}
                 onPress={onOpen}
                 style={{

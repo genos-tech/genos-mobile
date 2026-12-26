@@ -18,6 +18,7 @@ import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useChatProfile, useHiddenAfter } from "@/features/chat-page/use-chat-profile";
 import { useChat, useChats, useOfflineSince } from "@/features/chats/use-chats";
+import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
@@ -515,7 +516,11 @@ function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) 
                 padding: spacing.lg,
             }}
         >
-            <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            {direct ? (
+                <Face alone name={name} size={84} {...chatPicture(chat)} />
+            ) : (
+                <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            )}
             <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                 {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
             </ThemedText>

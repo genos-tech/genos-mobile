@@ -36,11 +36,13 @@ export const testGrant = (): Grant => ({
 /** What the person can choose from, for the pictures of the simulator check. */
 export const testTeams = (): Promise<Team[]> | null =>
     process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
-        ? Promise.resolve([
-              { id: "test-team-1", name: "Kiosk Works", guest: false },
-              { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
-              { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
-          ])
+        ? Promise.resolve(
+              [
+                  { id: "test-team-1", name: "Kiosk Works", guest: false },
+                  { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
+                  { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
+              ].map((team) => ({ ...team, picture: "", ownerId: "", created: null }))
+          )
         : null;
 
 /** The step of signing in that the simulator job wants a picture of. */

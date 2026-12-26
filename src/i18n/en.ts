@@ -1019,6 +1019,12 @@ export const en = {
         },
         failed: { title: "Couldn’t load the profile", body: "Genos didn’t answer." },
     },
+    /** The page of the team that is open. */
+    team: {
+        title: "Team",
+        guest: "You are a guest in this team",
+        failed: { title: "Couldn’t load the team", body: "Genos didn’t answer." },
+    },
     /** The people that a name such as "@design" stands for. */
     mentionGroup: {
         title: "Mention group",

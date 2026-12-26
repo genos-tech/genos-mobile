@@ -44,6 +44,7 @@ import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -76,6 +77,7 @@ export interface Data {
     profilePictures: ProfilePictures;
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
+    teamProfiles: TeamProfiles;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** What a chat is and who is in it, as it was last read. */
@@ -240,6 +242,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     await profilePictures.open();
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
+    const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const chatProfiles = createChatProfiles({ store, api: liveBase ? api : null });
     const presence = createPresence();
@@ -396,6 +399,7 @@ async function start(account: OpenAccount): Promise<Running> {
             presence,
             profilePictures,
             mentionGroups,
+            teamProfiles,
             projectProfiles,
             chatProfiles,
             starter,
@@ -668,6 +672,7 @@ async function start(account: OpenAccount): Promise<Running> {
         presence,
         profilePictures,
         mentionGroups,
+        teamProfiles,
         projectProfiles,
         chatProfiles,
         starter,
