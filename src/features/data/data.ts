@@ -371,7 +371,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             const uri = outgoing.uri(file.id);
             // Another try would not bring it back.
             if (!uri) throw new ApiError("rejected");
-            await attachToTask(taskId, { uri, name: file.name, mime: file.mime });
+            await attachToTask(taskId, { uri, name: file.name, mime: file.mime }, file.id);
         },
         // Also of a team that is not open: nothing else would ever say it.
         onFilesMissed: tellFilesMissed,
