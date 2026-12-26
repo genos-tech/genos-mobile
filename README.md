@@ -119,8 +119,9 @@ screen has no Update button.
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
 - Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
-  the server, by words only, without AI. What the server adds comes after. The server has no
-  search inside one chat, so there the app fetches older messages page by page and reads those.
+  the server, by words only, without AI, for one result for each message, inside one chat or in all.
+  What the server adds comes after. With a server that cannot do that, the app searches inside one
+  chat by fetching older messages page by page and reading those.
 - An answer of Genos arrives in pieces, one JSON object in each line
   ([`shared/ask.ts`](shared/ask.ts)). Nothing is asked before the person sends it. Stopping closes
   the connection, which also ends it on the server; one that breaks off cannot be picked up again,

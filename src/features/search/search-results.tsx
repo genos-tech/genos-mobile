@@ -54,7 +54,7 @@ export function SearchResults({
 }) {
     const t = useMessages();
     const [all, setAll] = useState("");
-    const { hits, read, broken, server, older, back } = state;
+    const { hits, read, broken, server, more, older, back } = state;
 
     const named = useMemo(
         () => (renderChat ? findChats(chats, typed, userId, t.chats.row) : []),
@@ -213,9 +213,9 @@ export function SearchResults({
                         {rows.length && !settled ? (
                             <ActivityIndicator accessibilityLabel={t.loading} />
                         ) : null}
-                        {settled && hits.length >= MOST_HITS ? (
+                        {settled && hits.length && (more || hits.length >= MOST_HITS) ? (
                             <ThemedText variant="footnote" style={{ textAlign: "center" }}>
-                                {format(t.search.first, { count: MOST_HITS })}
+                                {format(t.search.first, { count: hits.length })}
                             </ThemedText>
                         ) : settled && older !== "end" ? (
                             <>
