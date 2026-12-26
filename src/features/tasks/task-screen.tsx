@@ -45,7 +45,7 @@ import { taskAddress } from "@shared/links";
 import type { Message as ChatMessage } from "@shared/messages";
 import { groupReactions } from "@shared/reactions";
 import { dayOf, statusName, statusRow } from "@shared/task-list";
-import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
+import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
 import { openProject } from "./project-line";
@@ -62,6 +62,7 @@ import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { AddSubTask } from "./add-sub-task";
+import { type Relation, useRelations } from "./use-relations";
 import { TagChips } from "./tag-chip";
 import { TitleRow } from "./title-row";
 import { useCommentActions } from "./use-comment-actions";
@@ -80,6 +81,12 @@ type Row =
 
 const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
+const RELATION_ICON: Record<Relation, SymbolViewProps["name"]> = {
+    milestone: "flag",
+    parent: "arrow.turn.left.up",
+    blockedBy: "nosign",
+    blocking: "hand.raised",
+};
 /** How long the title says that the link was copied. */
 const COPIED_MS = 1_600;
 /** The rows above a comment must be measured before the list can go there, a few at a time. */
@@ -419,17 +426,10 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
           : [];
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
-    const refs = (name: string, icon: SymbolViewProps["name"], list: (TaskRef | null)[]) =>
-        list.flatMap((one) =>
-            one
-                ? {
-                      name,
-                      value: one.title,
-                      mark: <Mark icon={icon} />,
-                      open: () => openTask(one.id),
-                  }
-                : []
-        );
+    const relations = useRelations(task);
+    /** The rows with nothing in them wait until they are asked for. */
+    const [more, setMore] = useState(false);
+    useTestPress("task-more", () => setMore(true));
     const fields: Field[] = [
         {
             name: t.tasks.assignee,
@@ -517,9 +517,23 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                   },
               ]
             : []),
-        ...refs(t.tasks.milestone, "flag", [task.milestone]),
-        ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
-        ...refs(t.tasks.blockedBy, "nosign", task.blockedBy),
+        ...relations.flatMap(({ kind, name, refs, items, add }) =>
+            refs.length || more
+                ? {
+                      name,
+                      value: refs.map((one) => one.title).join(", ") || t.tasks.nothing,
+                      quiet: !refs.length,
+                      mark: refs.length ? <Mark icon={RELATION_ICON[kind]} /> : null,
+                      choose: refs.length ? undefined : edit.offline ? edit.sayOffline : add,
+                      menu:
+                          refs.length && !edit.offline
+                              ? { items, testPress: `task-${kind}` }
+                              : undefined,
+                      // Without a connection a tap still leads to what is named.
+                      open: refs.length && edit.offline ? () => openTask(refs[0]!.id) : undefined,
+                  }
+                : []
+        ),
         ...(task.projectName
             ? [
                   {
@@ -566,6 +580,9 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {...placeOf(index, fields.length)}
                 />
             ))}
+            {relations.some(({ refs }) => !refs.length) ? (
+                <FoldRow text={t.tasks.moreFields} open={more} onToggle={() => setMore(!more)} />
+            ) : null}
             <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>
                 <View style={{ flex: 1 }}>
                     <Heading text={t.tasks.description} count={0} />

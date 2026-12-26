@@ -415,7 +415,7 @@ describe("one task", () => {
         const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
         await show(detailed(), <TaskScreen id="5" />);
         await screen.findByText("Paper for guests");
-        await fireEvent.press(button("Milestone, Opening day"));
+        await chooseFrom("Milestone", "Open “Opening day”");
         await fireEvent.press(button("Project, Kiosk launch"));
         await fireEvent.press(button(/^Cut the paper/));
         expect(mockPush.mock.calls.flat()).toEqual(["/task/90", "/project/1", "/task/6"]);
@@ -516,7 +516,10 @@ describe("what a task leaves out until it is asked for", () => {
         talk(server, 5);
         await show(server, <TaskScreen id="1" />);
         await screen.findByText("Open part");
-        expect(screen.queryByRole("button", { name: /\. (Show|Hide)$/ })).toBeNull();
+        // The line for the empty fields is there all the same.
+        expect(
+            screen.queryByRole("button", { name: /(finished|earlier).*(Show|Hide)$/ })
+        ).toBeNull();
         expect(shown()).toEqual(from(31, 35));
     });
 
@@ -1064,5 +1067,24 @@ describe("who helps with a task, and when it starts", () => {
         expect(server.written.at(-1)).toMatchObject({
             body: { task_id: 1, collaborators: ["ben", "clara"] },
         });
+    });
+});
+
+describe("where a task hangs and what it waits for", () => {
+    test("empty ones wait behind a row, and one can be chosen", async () => {
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByRole("button", { name: "More fields. Show" });
+        expect(screen.queryByRole("button", { name: "Part of, None" })).toBeNull();
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Part of, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const chosen = currentPick()!.options[0]!;
+        await act(async () => currentPick()!.onPick(chosen.key));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toMatchObject({
+                body: { task_id: 1, parent_task_id: Number(chosen.key) },
+            })
+        );
     });
 });

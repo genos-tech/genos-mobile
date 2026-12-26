@@ -307,7 +307,10 @@ export class FakeTaskServer {
             path.endsWith("comment/") ? this.amend("put", path, body) : this.write(path, body),
         post: (path: string, body: Row) =>
             path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
-        delete: (path: string, query: Query) => this.amend("delete", path, query),
+        delete: (path: string, query: Query) =>
+            path.includes("dependency/")
+                ? this.write(`delete ${path}`, { task_id: 0 })
+                : this.amend("delete", path, query),
     } as unknown as Api;
 }
 

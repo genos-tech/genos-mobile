@@ -662,6 +662,7 @@ check task-tags-dark dark task-tags "${task[@]}" -genosTestPress task-tags
 check task-add-light light task-add "${task[@]}" -genosTestPress task-end -genosTestPress task-add
 check task-collaborators-light light task-collaborators "${task[@]}" \
     -genosTestPress task-collaborators
+check task-more-light light task-more "${task[@]}" -genosTestPress task-more
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
 # The other lists to pick from, and the status one again in the dark, in Japanese and large.
 for one in priority effort assignee; do

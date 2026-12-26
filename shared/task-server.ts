@@ -126,6 +126,10 @@ export interface TaskPage {
         milestone: TaskRef | null;
         parent: TaskRef | null;
         blockedBy: TaskRef[];
+        /** Missing, as `edges` is, in a page kept by an older version of the app. */
+        blocking?: TaskRef[];
+        /** By the other task's id: what takes that "blocks" away. */
+        edges?: Record<string, number>;
         links: { title: string; url: string }[];
         files: { name: string; url: string; kind: MediaKind }[];
     };
@@ -398,16 +402,23 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         return [...direct, ...others.filter((row) => !ids.has(row.id))];
     }
 
-    /** The card names the first two only. */
-    async function blockersOf(id: string, card: Raw): Promise<TaskRef[]> {
-        const first = rowsOf(card.blockedBy).flatMap((one) => toRef(one) ?? []);
-        if ((numberOf(card.blockedByCount) ?? 0) <= first.length) return first;
-        const answer = await api.get<{ blockedBy?: unknown } | null>("/api/v2/task/dependency/", {
-            task_id: id,
-        });
-        return rowsOf(answer?.blockedBy)
-            .filter((row) => ACTIVE.includes(statusOf(row.effectiveStatus)))
-            .flatMap((row) => toRef({ ...row, taskId: row.otherTaskId }) ?? []);
+    /** Both sides of what blocks what. Only the unfinished ones count. */
+    async function dependenciesOf(id: string) {
+        const answer = await api.get<{ blockedBy?: unknown; blocking?: unknown } | null>(
+            "/api/v2/task/dependency/",
+            { task_id: id }
+        );
+        const edges: Record<string, number> = {};
+        const side = (value: unknown): TaskRef[] =>
+            rowsOf(value)
+                .filter((row) => ACTIVE.includes(statusOf(row.effectiveStatus)))
+                .flatMap((row) => {
+                    const ref = toRef({ ...row, taskId: row.otherTaskId });
+                    const edge = numberOf(row.dependencyId);
+                    if (ref && edge !== null) edges[ref.id] = edge;
+                    return ref ?? [];
+                });
+        return { blockedBy: side(answer?.blockedBy), blocking: side(answer?.blocking), edges };
     }
 
     async function comments(id: string): Promise<TaskComment[]> {
@@ -505,6 +516,30 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 tags: [],
                 parent_task_id: Number(parent),
                 is_init_task: false,
+            });
+        },
+
+        /** Where a task hangs. Null takes it out. */
+        async move(id: string, to: { parent: string | null } | { milestone: number | null }) {
+            await api.put("/api/v2/task/", {
+                task_id: Number(id),
+                ...("parent" in to
+                    ? { parent_task_id: to.parent === null ? null : Number(to.parent) }
+                    : { milestone: to.milestone }),
+            });
+        },
+
+        /** `blocker` has to be done before `blocked`. */
+        async block(blocker: string, blocked: string) {
+            await api.post("/api/v2/task/dependency/", {
+                blocker_task_id: Number(blocker),
+                blocked_task_id: Number(blocked),
+            });
+        },
+
+        async unblock(edge: number) {
+            await api.delete(`/api/v2/task/dependency/${edge}/`).catch((error: unknown) => {
+                if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
             });
         },
 
@@ -619,10 +654,10 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 parentTaskId: whole?.parentTaskId,
                 milestoneId: whole?.milestoneId ?? card.milestoneId,
             })!;
-            const [children, names, blockedBy] = await Promise.all([
+            const [children, names, dependencies] = await Promise.all([
                 projectId === null ? [] : childrenOf(row, projectId),
                 projectId === null ? [] : statuses(projectId),
-                blockersOf(id, card),
+                dependenciesOf(id),
             ]);
             const assignees = rowsOf(card.assignees).map((one) => text(one.userName));
             const progress = isRow(card.progress) ? card.progress : null;
@@ -650,7 +685,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                         : [{ type: "paragraph", content: text(card.excerpt) }],
                     milestone: toRef(card.milestone),
                     parent: toRef(card.parent),
-                    blockedBy,
+                    ...dependencies,
                     links: rowsOf(whole?.links).flatMap(({ url, title }) =>
                         text(url) ? { url: text(url), title: text(title) } : []
                     ),

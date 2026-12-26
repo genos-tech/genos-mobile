@@ -651,6 +651,13 @@ export function createTasks(options: TasksOptions) {
             void commented(`task:${id}`);
         },
 
+        /** Moves a task or changes what blocks it, and reads the page of `id` again. */
+        async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
+            await work(online());
+            await refresh(`task:${id}`);
+            void refreshShown();
+        },
+
         /** Returns when the new task is on the page. Rejects when it was not added. */
         async addSubTask(
             id: string,
