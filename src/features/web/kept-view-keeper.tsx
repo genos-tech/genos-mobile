@@ -7,14 +7,7 @@
  * sign-in: a new person, team or language gets a new view. Between screens it waits, unseen, on a
  * page with nothing of anybody on it.
  */
-import {
-    type RefObject,
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Portal } from "react-native-teleport";
 

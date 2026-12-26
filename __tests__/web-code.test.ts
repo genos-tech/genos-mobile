@@ -57,13 +57,18 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 test("keeps the named files of the release, asked for with nothing of the person", async () => {
+    // No cookie, no token, and no other address by way of a redirect.
     await keepCode(["/assets/a-1.js", "/assets/b-1.css"]);
     expect(await storedCode()).toEqual([
         ["/assets/a-1.js", sha("a();"), "a();"],
         ["/assets/b-1.css", sha("b{}"), "b{}"],
     ]);
     for (const { init } of asked) {
-        expect(init).toEqual({ credentials: "omit", redirect: "error" });
+        expect(init).toEqual({
+            credentials: "omit",
+            redirect: "error",
+            signal: expect.any(AbortSignal),
+        });
     }
 });
 

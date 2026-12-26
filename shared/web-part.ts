@@ -5,7 +5,7 @@
  * A web part gets the short-lived access token at most. The renewal token never leaves the app.
  */
 import { GENOS_WEB_HOST } from "./links";
-import { CODE_PATH, type ToBootWeb } from "./web-code";
+import { CODE_PATH } from "./web-code";
 
 export type WebPartSource =
     /** A page of the Genos web app, by path; see `web-address.ts`. */

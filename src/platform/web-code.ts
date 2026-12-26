@@ -13,6 +13,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { type CodeFile, codeLine, readCodeLine, readHashes } from "@shared/web-code";
 import { pageUrl } from "@shared/web-part";
 
+import { fetchText } from "./http";
 import { log } from "./log";
 
 /** Of all the files together, in characters. The web screens take about a third of it. */
@@ -27,13 +28,6 @@ async function hashOf(text: string): Promise<string> {
     const bytes = new TextEncoder().encode(text);
     const hash = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes));
     return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** A redirect is refused, so what comes is what this address of ours holds. */
-async function fetchText(path: string): Promise<string> {
-    const reply = await fetch(pageUrl(path), { credentials: "omit", redirect: "error" });
-    if (!reply.ok) throw new Error(`web code: ${reply.status}`);
-    return reply.text();
 }
 
 export async function storedCode(): Promise<CodeFile[]> {
@@ -52,7 +46,7 @@ async function keep(paths: string[]): Promise<void> {
     const have = new Map((await storedCode()).map((file) => [file[0], file]));
     // A file is named by its content: with every named one here, there is nothing to ask for.
     if (paths.every((path) => have.has(path))) return;
-    const hashes = readHashes(JSON.parse(await fetchText("/build-hashes.json")));
+    const hashes = readHashes(JSON.parse(await fetchText(pageUrl("/build-hashes.json"))));
     if (!hashes) return;
     const wanted = [...new Set(paths)].filter((path) => hashes.has(path));
     const found = new Map<string, CodeFile>();
@@ -69,7 +63,8 @@ async function keep(paths: string[]): Promise<void> {
         for (let path = missing.pop(); path !== undefined; path = missing.pop()) {
             // A file that did not come, or came changed or cut short, is left out.
             try {
-                const text = await fetchText(path);
+                // A redirect is refused: what comes is what this address of ours holds.
+                const text = await fetchText(pageUrl(path));
                 const hash = await hashOf(text);
                 if (hash === hashes.get(path)) found.set(path, [path, hash, text]);
                 else log.warn("web_code.refused", {});
