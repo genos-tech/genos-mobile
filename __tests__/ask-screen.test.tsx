@@ -49,11 +49,11 @@ const task = (id: number, title: string) => ({
     title,
 });
 
-async function open({ offline = false, get = jest.fn() } = {}) {
+async function open({ offline = false, get = jest.fn(), put = jest.fn() } = {}) {
     const server = askServer();
     const ask = createAsk({
         server: {
-            api: { get } as unknown as Api,
+            api: { get, put } as unknown as Api,
             open: createStreams({
                 base: "https://api.example.com",
                 open: server.open,
@@ -370,4 +370,53 @@ test.each([
     await send("Hard one");
     await say({ type: "error", message });
     expect(screen.getAllByRole("button", { name: offered })).toHaveLength(count);
+});
+
+describe("before the first question goes to an AI", () => {
+    const held = { error: "Allow AI in the Genos app to use this.", code: "ai_consent_required" };
+    const asksFirst = async (put = jest.fn(async () => ({}))) => {
+        const screenOf = await open({ put });
+        const asked = await screenOf.send("What needs me today?");
+        await act(() => asked.take(403, held));
+        expect(screen.getByRole("header", { name: "Allow AI in Genos?" })).toBeTruthy();
+        expect(field().props.value).toBe("What needs me today?");
+        return { ...screenOf, put };
+    };
+
+    test("Not now keeps the question and sends nothing", async () => {
+        const { server, put } = await asksFirst();
+        await fireEvent.press(button("Not now"));
+        expect(screen.queryByText("Allow AI in Genos?")).toBeNull();
+        expect(field().props.value).toBe("What needs me today?");
+        expect(put).not.toHaveBeenCalled();
+        expect(server.asked).toHaveLength(1);
+    });
+
+    test("Allow saves the yes to this wording and asks the question", async () => {
+        const { server, put } = await asksFirst();
+        await fireEvent.press(button("Allow"));
+        await act(server.settle);
+        expect(put).toHaveBeenCalledWith("/api/v2/ai-consent/", {
+            agreed: true,
+            version: "2026-12-draft-1",
+        });
+        expect(server.asked).toHaveLength(2);
+        expect(server.last().body.query).toBe("What needs me today?");
+    });
+
+    test.each<[number, string]>([
+        [503, "Your choice wasn’t saved. Try again."],
+        [409, "Update Genos to allow AI."],
+    ])("a yes that was not saved (%i) says so and asks nothing", async (status, words) => {
+        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+        const put = jest.fn(async () => {
+            throw new ApiError("rejected", status);
+        });
+        const { server } = await asksFirst(put);
+        await fireEvent.press(button("Allow"));
+        await act(server.settle);
+        expect(screen.getByText(words)).toBeTruthy();
+        expect(server.asked).toHaveLength(1);
+        spy.mockRestore();
+    });
 });

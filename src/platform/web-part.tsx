@@ -19,6 +19,7 @@ import {
     type Bar,
     type FromWeb,
     isAllowedAddress,
+    isBootPage,
     isInlineFrame,
     isNoteFrame,
     pageUrl,
@@ -28,6 +29,7 @@ import {
     WORKSPACE_PATH,
 } from "@shared/web-part";
 import type { ToKeptWeb } from "@shared/kept-web";
+import { BOOT_PATH, type ToBootWeb } from "@shared/web-code";
 
 import { log } from "./log";
 import { servers } from "./servers";
@@ -55,7 +57,7 @@ type Props = {
     onLost?: (how: "failed" | "ended") => void;
 };
 
-export type WebPartHandle = { tell: (message: ToWeb | ToKeptWeb) => void };
+export type WebPartHandle = { tell: (message: ToWeb | ToKeptWeb | ToBootWeb) => void };
 
 export function WebPart({
     source,
@@ -92,13 +94,17 @@ export function WebPart({
         return () => clearTimeout(timer);
     }, [waiting, life]);
 
-    const tell = (message: ToWeb | ToKeptWeb) => {
+    const tell = (message: ToWeb | ToKeptWeb | ToBootWeb) => {
         const data = JSON.stringify(JSON.stringify(message));
         // Asked again at the moment of handing over: the page may have changed meanwhile.
+        // The code goes to the start page alone, everything else to a page of the workspace.
+        const at =
+            message.type === "code" || message.type === "code-done"
+                ? `location.pathname===${JSON.stringify(BOOT_PATH)}`
+                : `${WORKSPACE_PATH}.test(location.pathname)`;
         const here =
             source.kind === "page"
-                ? `location.origin===${JSON.stringify(new URL(pageUrl("/")).origin)}&&` +
-                  `${WORKSPACE_PATH}.test(location.pathname)`
+                ? `location.origin===${JSON.stringify(new URL(pageUrl("/")).origin)}&&${at}`
                 : `location.href==="about:blank"`;
         view.current?.injectJavaScript(
             `if(${here})window.dispatchEvent(new MessageEvent("genos-native",{data:${data}}));true;`
@@ -176,6 +182,7 @@ export function WebPart({
                 // The address of the frame that sent it.
                 if (!isAllowedAddress(nativeEvent.url, source)) return;
                 const message = parseFromWeb(nativeEvent.data);
+                if (message?.type === "code-wanted" && !isBootPage(nativeEvent.url)) return;
                 if (message && (accept?.(message, nativeEvent.data) ?? true))
                     void receive(message);
             }}
@@ -185,6 +192,9 @@ export function WebPart({
             onContentProcessDidTerminate={onLost ? () => onLost("ended") : rebuild}
             onRenderProcessGone={onLost ? () => onLost("ended") : rebuild}
             incognito
+            // Only genosai.dev and pages of the app's own (`WKAppBoundDomains` in app.config.ts).
+            // It is also what lets the web app's worker run, which serves the kept code.
+            limitsNavigationsToAppBoundDomains
             allowFileAccess={false}
             allowsLinkPreview={false}
             javaScriptCanOpenWindowsAutomatically={false}
