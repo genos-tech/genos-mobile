@@ -274,7 +274,9 @@ describe("a change that waits for a yes", () => {
     test.each([
         [410, "expired", null],
         [409, "settled", null],
-        [503, "waiting", "away"],
+        [429, "waiting", "busy"],
+        // Perhaps it was heard. The conversation has no id here, so nobody can be asked.
+        [503, "lost", null],
     ])("an answer of %s to the yes: %s", async (status, state, problem) => {
         const { ask, server, turn } = await waiting();
         void ask.decide("approve");
@@ -292,6 +294,26 @@ describe("a change that waits for a yes", () => {
         await server.last().drop();
         expect(turn()).toMatchObject({ state: "lost", decision: "approve" });
     });
+
+    test.each([
+        ["awaiting_approval", { pending_approval: CARD }, "waiting", "away"],
+        ["done", { answer: "Made it." }, "done", null],
+    ])(
+        "after a yes without an answer the server is asked: %s",
+        async (status, more, is, problem) => {
+            const row = { run_id: "run-1", query: "Make a task", answer: "", status, ...more };
+            const get = (async () => ({ turns: [row] })) as unknown as Api["get"];
+            const { ask, server, send, turn } = conversation({ get });
+            const asked = await send("Make a task");
+            await asked.take(200, {}, "s1");
+            await asked.say(CARD);
+            void ask.decide("approve");
+            await server.settle();
+            await server.last().take(503);
+            expect(turn().state).toBe(is);
+            expect(ask.get().problem).toBe(problem);
+        }
+    );
 
     test("another question leaves it behind, and comes back when it is refused", async () => {
         const { ask, send } = await waiting();
@@ -353,7 +375,9 @@ describe("earlier conversations", () => {
     });
 
     test.each([
-        [new ApiError("not-found", 404), "gone"],
+        [new ApiError("not-found", 404, true), "gone"],
+        // Not from Genos, so it says nothing about the conversation.
+        [new ApiError("not-found", 404), "failed"],
         [new ApiError("offline"), "failed"],
     ])("%s", async (error, status) => {
         const { ask } = conversation({ get: () => Promise.reject(error) });
@@ -361,6 +385,29 @@ describe("earlier conversations", () => {
         expect(ask.get().opening).toEqual({ id: "s1", status });
         ask.startNew();
         expect(ask.get().opening).toBeNull();
+    });
+
+    test("one that is still being answered is not an empty conversation", async () => {
+        const get = (async () => ({ turns: [] })) as unknown as Api["get"];
+        const { ask, send } = conversation({ get });
+        await ask.open("s1");
+        expect(ask.get()).toMatchObject({ opening: { status: "unanswered" }, sessionId: null });
+        // A new question does not go into what the person cannot see.
+        expect((await send("Else")).body).toMatchObject({ new_conversation: true });
+    });
+
+    test("a question that ran a skill runs it again", async () => {
+        const skill = { id: "skill-1", version_no: 3, slug: "weekly" };
+        const row = { run_id: "1", query: "/weekly go", answer: "", status: "cancelled", skill };
+        const get = (async () => ({ turns: [row] })) as unknown as Api["get"];
+        const { ask, server } = conversation({ get });
+        await ask.open("s1");
+        ask.again();
+        await server.settle();
+        expect(server.last().body).toMatchObject({
+            query: "/weekly go",
+            skill: { id: "skill-1", version_no: 3 },
+        });
     });
 
     test("the one opened last is shown, whichever comes first", async () => {
@@ -389,15 +436,16 @@ describe("earlier conversations", () => {
                     first_query: "B",
                     last_active_at: "2026-12-25T10:00:00Z",
                     turn_count: 2,
+                    is_pinned: true,
                 },
                 { first_query: "none" },
             ],
         })) as unknown as Api["get"];
         const { ask } = conversation({ get });
         const found = await ask.sessions(" B ");
-        expect(found.map((one) => [one.id, one.turns])).toEqual([
-            ["b", 2],
-            ["a", 1],
+        expect(found.map((one) => [one.id, one.turns, one.pinned])).toEqual([
+            ["b", 2, true],
+            ["a", 1, false],
         ]);
         expect(get).toHaveBeenCalledWith("/api/v2/agent/sessions/", {
             team_id: "team",
