@@ -24,6 +24,7 @@ import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
 import { servers } from "@/platform/servers";
+import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -125,6 +126,15 @@ function Push({ account }: { account: OpenAccount }) {
     useEffect(() => {
         if (servers.api) pushReplies.offer(servers.api, words);
     }, [words]);
+    useTestPress(
+        "notification",
+        TEST_PRESSES
+            ? async () => {
+                  const { sendTestNotification } = await import("./test-notification");
+                  await sendTestNotification(words);
+              }
+            : null
+    );
     const data = useDataState();
     const sync = data.status === "ready" ? data.data.sync : null;
     useEffect(() => {

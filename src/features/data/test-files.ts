@@ -7,6 +7,7 @@ import { File, Paths } from "expo-file-system";
 
 import type { PicturesOptions } from "@shared/emoji-pictures";
 import type { Downloader } from "@shared/files";
+import type { SharedIn } from "@/platform/shared-in";
 import type { Outgoing } from "@shared/outgoing";
 
 const CONTENT: Record<string, string> = {
@@ -286,15 +287,41 @@ export const TEST_PICTURES: Pick<PicturesOptions, "base" | "token" | "download">
     },
 };
 
+const copy = (name: string, as = name) => {
+    const file = new File(Paths.cache, as);
+    file.writeSync(CONTENT[name]!, { encoding: "base64" });
+    return file.uri;
+};
+
+/** What another app shared, for the pictures of that sheet: a page, pictures or a document. */
+export function testShare(kind: unknown): SharedIn {
+    const picture = (name: string) => ({
+        uri: copy("test-chat-kiosks.png", name),
+        name,
+        mime: "image/png",
+    });
+    const nothing = { text: "", link: "", files: [], missed: 0 };
+    if (kind === "pictures") {
+        return { ...nothing, files: ["IMG_0412.png", "IMG_0413.png"].map(picture) };
+    }
+    if (kind === "document") {
+        const uri = copy("test-chat-hours.pdf");
+        return {
+            ...nothing,
+            files: [{ uri, name: "opening-hours.pdf", mime: "application/pdf" }],
+        };
+    }
+    return {
+        ...nothing,
+        text: "Opening hours and prices for the summer season",
+        link: "https://www.example.com/visit/hours?season=summer",
+    };
+}
+
 /** Chosen for the third chat, and not sent. */
 export async function chooseTestFiles(outgoing: Outgoing): Promise<void> {
     const key = "test-chat-3";
     if (outgoing.chosen(key).length) return;
-    const copy = (name: string) => {
-        const file = new File(Paths.cache, name);
-        file.writeSync(CONTENT[name]!, { encoding: "base64" });
-        return file.uri;
-    };
     await outgoing.add(key, [
         { uri: copy("test-chat-kiosks.png"), name: "kiosk-versions.png", mime: "image/png" },
         { uri: copy("test-chat-hours.pdf"), name: "opening-hours.pdf", mime: "application/pdf" },

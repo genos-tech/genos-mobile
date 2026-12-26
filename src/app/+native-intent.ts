@@ -9,6 +9,9 @@ import { session } from "@/features/session/session";
 /** The app's own address with nothing after it: it was started from its icon. */
 const PLAIN = /^(genos(-dev)?:\/*|\/?)$/i;
 
+/** The share extension brings the app up with it. What was shared opens its own sheet. */
+const SHARE = /^genos(-dev)?:\/\/share\/?$/i;
+
 /**
  * Every link from outside passes here first. An unknown one opens the home screen. While the app is
  * not open for anyone, the link is kept for after the sign-in. One of another team of this person
@@ -23,6 +26,7 @@ export function redirectSystemPath({
 }): string | null {
     try {
         if (!initial || !PLAIN.test(path)) arrived();
+        if (SHARE.test(path)) return initial ? "/" : null;
         const link = parseLink(path);
         const route = link ? toRoute(link) : "/";
         const { state } = session;

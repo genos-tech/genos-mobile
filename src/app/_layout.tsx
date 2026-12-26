@@ -17,6 +17,7 @@ import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
+import { ShareHost } from "@/features/share/share-host";
 import { useOutdated } from "@/features/update/update";
 import { PictureCheck } from "@/features/web-check/picture-check";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
@@ -155,6 +156,10 @@ function Root() {
                                 sheetInitialDetentIndex: "last",
                                 title: t.capture.title,
                             }}
+                        />
+                        <Stack.Screen
+                            name="share"
+                            options={{ presentation: "modal", title: t.share.title }}
                         />
                         <Stack.Screen
                             name="move-folder"
@@ -322,6 +327,7 @@ function Root() {
                 {/* What report and block say afterwards, over whatever screen is up. */}
                 {open && !outdated ? <SafetyToast /> : null}
                 {inTeam ? <KeptPlace placedRef={placedRef} /> : null}
+                {inTeam ? <ShareHost /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );

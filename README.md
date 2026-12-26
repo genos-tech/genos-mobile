@@ -88,9 +88,9 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 
 - A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
   them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
-  Notifications, Communication Notifications and App Groups for the app, and App Groups for its
-  extension. Choose the team in
-  Xcode for both targets, `Genos…` and `GenosNotifications`.
+  Notifications, Communication Notifications and App Groups for the app, and App Groups for each
+  of its extensions. Choose the team in Xcode for all three targets: `Genos…`, `GenosNotifications`
+  and `GenosShare` (see [Sharing into Genos](#sharing-into-genos)).
 - The permission is asked at the first chat the person opens, and only when the server sends
   notifications at all.
 - A notification's words are sealed by the server with a key this phone made
@@ -106,6 +106,31 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 - Sign-out removes the key, the copies of faces and what is in the notification centre, and the
   server's registration ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
+- A message has a Reply. The server seals a pass with the message that is good for one answer to it,
+  so the native part can send the answer while the app is closed
+  ([`PushReplyHost.swift`](modules/genos-push/ios/PushReplyHost.swift)). On a locked phone iOS asks
+  for the unlock first. An answer that does not get through stays on the phone, a notification says
+  so, and the app sends it with its own messages
+  ([`replies.ts`](src/features/push/replies.ts)). A server that sends no pass: no Reply.
+
+## Sharing into Genos
+
+Text, the address of a page, pictures and files of another app go into a chat or a new task.
+
+- The share extension ([`modules/genos-share`](modules/genos-share)) copies what is shared into the
+  folder it has together with the app, its app group, and opens the app. It has no sign-in and
+  sends nothing. An app group needs a paid Apple developer team, so it is in the builds with
+  notifications.
+- The app takes it out of that folder and asks where to
+  ([`src/features/share`](src/features/share)). It goes into the field of the chat, after what was
+  typed there, or into a new task in quick capture. Nothing is sent before the person sends it.
+- iOS gives a share extension no way of its own to open its app. This one asks the application it
+  finds behind its views, as many apps do. Where that does not work it says "Saved. Open Genos to
+  finish", and the app asks when it is opened.
+- What waits in the folder for more than a day is deleted, and so is everything at a sign-out and at
+  a sign-in: what was shared while nobody was signed in has to be shared again.
+- `scripts/test-share.sh` tries the folder. Both extensions are put into the Xcode project by
+  [`plugins/extension.js`](plugins/extension.js).
 
 ## Links that open the app
 

@@ -31,8 +31,10 @@ export function outgoingFiles(team: TeamPlace): OutgoingFolder {
     function fileOf(id: string): File | null {
         const directory = place(id);
         if (!directory.exists) return null;
-        const [file] = directory.list().filter((one) => one instanceof File && one.name !== FORM);
-        return (file as File | undefined) ?? null;
+        const files = directory.list().filter((one): one is File => one instanceof File);
+        // The form of a file for a task has the file's name before it.
+        const forms = [FORM, ...files.map(({ name }) => `${name}.${FORM}`)];
+        return files.find(({ name }) => !forms.includes(name)) ?? null;
     }
 
     return {
