@@ -20,6 +20,7 @@ import type { Presence } from "@shared/presence";
 import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
 import type { Team } from "@shared/teams";
+import type { ViaApp } from "@shared/via-app";
 
 import { NAMES, namesWanted, testId } from "./test-names";
 
@@ -258,6 +259,8 @@ interface TestChat {
     mention?: boolean;
     /** Marked unread by hand. */
     marked?: boolean;
+    /** The AI app the last line was written through. */
+    app?: ViaApp;
 }
 
 const { direct, group, project } = ChatKind;
@@ -286,6 +289,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "Thanks, I’ll read it tonight",
         },
@@ -342,6 +346,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "ありがとうございます。今夜読みます",
         },
@@ -394,6 +399,8 @@ type Talk = {
     /** Each emoji with the people who chose it. */
     reactions?: Record<string, string[]>;
     replies?: Talk[];
+    /** The AI app it was written through. */
+    app?: ViaApp;
 };
 
 const words = (text: string, styles = {}) => ({ type: "text", text, styles });
@@ -444,6 +451,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["Clara Lind", "me"], "🎉": ["Ben Okafor"] },
             replies: [
                 {
@@ -502,6 +510,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("Looking at it now, on the train. "), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["Ben Okafor", "Clara Lind"] },
         },
@@ -528,6 +537,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["森 愛子", "me"], "🎉": ["高橋 健一"] },
             replies: [
                 {
@@ -582,6 +592,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("いま電車の中で見ています。"), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["高橋 健一", "Clara Lind"] },
         },
@@ -696,7 +707,10 @@ export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onO
 
 const toMessage =
     (channelId: string, now: number, userId: string, root?: string) =>
-    ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
+    (
+        { by, ago, blocks, task, reactions = {}, replies = [], app }: Talk,
+        index: number
+    ): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
             name === "me"
@@ -711,6 +725,7 @@ const toMessage =
             threadRootId: root ?? null,
             replyCount: replies.length,
             sender: person(by),
+            ...(app && { metadata: { via: { kind: "oauth", app } } }),
             body: blocks ?? [],
             bodyText: task?.title ?? "",
             ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
@@ -860,6 +875,7 @@ export async function fillWithTestChats(
                 },
             ],
             bodyText: [text, ...names.map((name) => `:${name}:`)].join(" ").trim(),
+            ...(chat.app && { metadata: { via: { kind: "oauth", app: chat.app } } }),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,

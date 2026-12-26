@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ChatSkeleton } from "@/features/chat/chat-skeleton";
 import { joins } from "@/features/chat/message-groups";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
@@ -398,9 +399,17 @@ function TaskPeek({ id }: { id: string }) {
                             gap: 2,
                         }}
                     >
-                        <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
-                            {[comment.by.name, times.short(comment.at, now)].join(" · ")}
-                        </ThemedText>
+                        <View
+                            style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
+                        >
+                            <ThemedText
+                                variant="footnote"
+                                style={{ flexShrink: 1, fontWeight: "600" }}
+                            >
+                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                            </ThemedText>
+                            {comment.app ? <ViaAppMark app={comment.app} /> : null}
+                        </View>
                         <EmojiText
                             variant="secondary"
                             numberOfLines={3}

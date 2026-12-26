@@ -8,6 +8,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { openPerson } from "@/features/people/open-person";
@@ -18,6 +19,7 @@ import { colors, radius, spacing, useLargeText } from "@/theme";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
+import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { type ChatAct, chatSwipe } from "./use-chat-swipe";
 
@@ -101,6 +103,7 @@ export const ChatListRow = memo(function ChatListRow({
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
+        row.viaApp && format(t.inbox.words.said.via, { app: VIA_APP_NAMES[row.viaApp] }),
         row.text && said(line),
         time,
     ];
@@ -213,6 +216,16 @@ export const ChatListRow = memo(function ChatListRow({
                                 gap: large ? spacing.xs : GAP,
                             }}
                         >
+                            {row.viaApp ? (
+                                <View
+                                    style={{
+                                        marginTop: 2,
+                                        marginEnd: large ? 0 : spacing.xs - GAP,
+                                    }}
+                                >
+                                    <ViaAppMark app={row.viaApp} spoken />
+                                </View>
+                            ) : null}
                             {row.media || row.draft ? (
                                 <LineSymbol
                                     name={row.media ? MEDIA_ICON[row.media] : "pencil"}
