@@ -31,6 +31,7 @@ const ReadingSize = createContext<Reading | undefined>(undefined);
 
 /** A link takes the touch from its message, so it passes on a long one. */
 const LongPress = createContext<(() => void) | undefined>(undefined);
+const Selectable = createContext(false);
 
 const MONO = "Menlo";
 /** A note's heading grows with the text size of the phone to about here: body text ends near 50. */
@@ -98,10 +99,12 @@ function Runs({
     const onLongPress = use(LongPress);
     const reading = use(ReadingSize);
     const sized = variant === "body" ? [reading?.text, style] : style;
+    const selectable = use(Selectable);
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
         <ThemedText
             variant={variant}
+            selectable={selectable}
             maxFontSizeMultiplier={most}
             style={[{ writingDirection: "auto", flexShrink: 1 }, sized]}
         >
@@ -347,12 +350,15 @@ const indent = ({ depth }: Block, step: number) => Math.min(depth, MOST_INDENT) 
 export function MessageBody({
     blocks,
     gap = 0,
+    selectable = false,
     onLongPress,
     reading,
 }: {
     blocks: Block[];
     /** Between paragraphs. A person puts empty lines there; Markdown does not. */
     gap?: number;
+    /** Its words can be chosen and copied. */
+    selectable?: boolean;
     onLongPress?: () => void;
     /** Left out: the sizes of a message. */
     reading?: Reading;
@@ -360,28 +366,30 @@ export function MessageBody({
     return (
         <ReadingSize value={reading}>
             <LongPress value={onLongPress}>
-                {blocks.map((block, index) => (
-                    <View
-                        key={block.key}
-                        style={
-                            reading
-                                ? { ...EDITOR_BLOCK, paddingStart: indent(block, 24) }
-                                : {
-                                      paddingStart: indent(block, 20),
-                                      marginTop:
-                                          index && gap
-                                              ? isListed(block) && isListed(blocks[index - 1]!)
-                                                  ? gap / 2
-                                                  : gap
-                                              : block.kind === "text" && block.role !== "alert"
-                                                ? 0
-                                                : spacing.xs,
-                                  }
-                        }
-                    >
-                        <Content block={block} />
-                    </View>
-                ))}
+                <Selectable value={selectable}>
+                    {blocks.map((block, index) => (
+                        <View
+                            key={block.key}
+                            style={
+                                reading
+                                    ? { ...EDITOR_BLOCK, paddingStart: indent(block, 24) }
+                                    : {
+                                          paddingStart: indent(block, 20),
+                                          marginTop:
+                                              index && gap
+                                                  ? isListed(block) && isListed(blocks[index - 1]!)
+                                                      ? gap / 2
+                                                      : gap
+                                                  : block.kind === "text" && block.role !== "alert"
+                                                    ? 0
+                                                    : spacing.xs,
+                                      }
+                            }
+                        >
+                            <Content block={block} />
+                        </View>
+                    ))}
+                </Selectable>
             </LongPress>
         </ReadingSize>
     );

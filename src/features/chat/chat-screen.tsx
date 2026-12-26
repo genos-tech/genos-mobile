@@ -42,6 +42,7 @@ import type { Message } from "@shared/messages";
 import { ChatSkeleton } from "./chat-skeleton";
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
@@ -197,13 +198,17 @@ export function ChatScreen({
             ? daysBetween(sentAt(before), at) !== 0
             : older === "end" || isUnsent(item);
         const thread = isUnsent(item) ? undefined : threads[item.id];
+        const isNew = !isUnsent(item) && item.id === newFrom;
         return (
             <MessageRow
                 item={item}
                 me={me}
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
-                isNew={!isUnsent(item) && item.id === newFrom}
+                isNew={isNew}
+                joined={
+                    !startsDay && !isNew && joins(before, item, { me: userId, kind: chat?.kind })
+                }
                 found={index === found}
                 onFound={place.measured}
                 mark={place.mark}

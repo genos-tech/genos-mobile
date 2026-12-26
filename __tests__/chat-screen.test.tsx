@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -1624,6 +1624,31 @@ test("a held message leaves its row empty until it is back, and is felt once", a
     expect(felt).toHaveBeenCalledTimes(1);
 });
 
+test("a message without a name of its own waits for the place of its words in the menu", async () => {
+    await setup([message(1), message(2)]);
+    await show();
+    const empty = () =>
+        screen
+            .getAllByLabelText(/Text 2$/, { includeHiddenElements: true })
+            .some(
+                (one) =>
+                    one.props.accessibilityActions &&
+                    StyleSheet.flatten(one.props.style).opacity === 0
+            );
+    await openMenu("Text 2");
+    const height = (of: Parameters<typeof fireEvent>[0], points: number) =>
+        fireEvent(of, "layout", { nativeEvent: { layout: { height: points } } });
+    const held = screen
+        .getAllByLabelText(/Text 2$/)
+        .find((one) => !one.props.accessibilityActions)!;
+    await height(screen.getByRole("button", { name: "More reactions" }), 52);
+    await height(held, 80);
+    await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    // Only the one in the menu has a name here: Text 2 goes on with Text 1.
+    await height(within(held).getByText("Ben Okafor"), 20);
+    expect(empty()).toBe(true);
+});
+
 test("a second tap while the menu goes away gives no second reaction", async () => {
     const { did } = await setup([message(1)]);
     await show();
@@ -1703,4 +1728,42 @@ test("opening a chat takes the person's unread mark off it", async () => {
     expect(opened).toHaveBeenCalledWith("c1");
     await view.unmount();
     expect(leave).toHaveBeenCalled();
+});
+
+test("messages of one person in a row show their name and face once", async () => {
+    const at = (minutes: number, over: Partial<Message> = {}) => ({
+        tsSent: new Date(START + minutes * 60_000).toISOString(),
+        ...over,
+    });
+    const clara = { userId: "clara", userName: "Clara Lind" };
+    const named = () =>
+        screen
+            .getAllByText(/^(Ben Okafor|Clara Lind|Mika Lund)$/, { includeHiddenElements: true })
+            .map((one) => one.props.children);
+    const { store } = await setup([
+        message(1, at(0)),
+        message(2, at(1)),
+        message(3, at(2, { editedAt: "x" })),
+        message(4, at(3, { sender: clara })),
+        // Ten minutes later it begins again.
+        message(5, at(13, { sender: clara })),
+        message(6, at(14, { sender: clara, metadata: { via: { kind: "oauth", app: "claude" } } })),
+        message(7, at(15, { sender: clara })),
+        // A reply that is also shown in the chat says who wrote it.
+        message(8, at(16, { sender: clara, isThreadReply: true, alsoInChannel: true })),
+    ]);
+    await show();
+    const shown = named().filter((name) => name === "Clara Lind");
+    expect(shown).toHaveLength(5);
+    // Each is still read out with its writer and its time.
+    expect(screen.getAllByLabelText(/^Ben Okafor, .+\. Text \d$/)).toHaveLength(3);
+    // Without a line of its own the time is with "edited".
+    expect(screen.getByText(/, edited$/)).toBeOnTheScreen();
+    const ben = () => screen.queryAllByText("Ben Okafor").length;
+    const before = ben();
+    // The first one goes, and the next one says who it is.
+    await act(() => store.save({ ...message(1, at(0)), deletedAt: new Date().toISOString() }));
+    await settle();
+    expect(screen.queryByText("Text 1")).toBeNull();
+    expect(ben()).toBe(before);
 });
