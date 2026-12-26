@@ -33,6 +33,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
+import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
@@ -242,6 +243,12 @@ export function TaskScreen({
     };
 
     const actions = useTaskActions(task);
+    const milestone = task?.isMilestone && task.milestoneId !== null ? task : null;
+    useFreshFavorites(!!milestone);
+    const star = useStar(
+        milestone ? { kind: "milestone", id: milestone.milestoneId!, taskId: milestone.id } : null
+    );
+    useTestPress("milestone-star", star && !star.on ? star.toggle : null);
     const { ask } = useAsk();
     const askGenos =
         ask && task
@@ -262,6 +269,15 @@ export function TaskScreen({
             />
             {address ? (
                 <Stack.Toolbar placement="right">
+                    {star ? (
+                        <Stack.Toolbar.Button
+                            icon={star.on ? "star.fill" : "star"}
+                            accessibilityLabel={
+                                star.on ? t.notes.folder.unstar : t.notes.folder.star
+                            }
+                            onPress={star.toggle}
+                        />
+                    ) : null}
                     <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
                         {askGenos ? (
                             <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>
@@ -722,40 +738,51 @@ function Attached({ task }: { task: TaskPage["task"] }) {
         <View>
             {task.links.length || editable ? <Heading text={t.tasks.links} count={0} /> : null}
             {task.links.map((link, index) => (
-                <View key={link.url} style={{ flexDirection: "row", alignItems: "center" }}>
-                    <View style={{ flex: 1 }}>
-                        <CardRow
-                            {...placeOf(index, task.links.length)}
-                            indent={22 * scale + 12}
-                            label={link.title || link.url}
-                            onPress={() => openAddress(link.url)}
+                <View key={link.url}>
+                    <CardRow
+                        {...placeOf(index, task.links.length)}
+                        indent={22 * scale + 12}
+                        label={link.title || link.url}
+                        onPress={() => openAddress(link.url)}
+                        style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 12,
+                            minHeight: 48,
+                            paddingVertical: 10,
+                            ...(editable && { paddingEnd: MIN_TOUCH }),
+                        }}
+                    >
+                        <SymbolView
+                            name="link"
+                            tintColor={colors.textSecondary}
+                            size={22 * scale}
+                        />
+                        <ThemedText
+                            numberOfLines={2}
+                            style={{ flex: 1, color: colors.accentText }}
+                        >
+                            {link.title || link.url}
+                        </ThemedText>
+                    </CardRow>
+                    {/* On the row, but not in it: a screen reader stops at both. */}
+                    {editable ? (
+                        <View
+                            pointerEvents="box-none"
                             style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                gap: 12,
-                                minHeight: 48,
-                                paddingVertical: 10,
+                                position: "absolute",
+                                top: 0,
+                                bottom: 0,
+                                end: spacing.md,
+                                justifyContent: "center",
                             }}
                         >
-                            <SymbolView
-                                name="link"
-                                tintColor={colors.textSecondary}
-                                size={22 * scale}
-                            />
-                            <ThemedText
-                                numberOfLines={2}
-                                style={{ flex: 1, color: colors.accentText }}
-                            >
-                                {link.title || link.url}
-                            </ThemedText>
-                        </CardRow>
-                    </View>
-                    {editable
-                        ? more(
-                              link.title || link.url,
-                              attach.linkItems(link.url, link.title || link.url)
-                          )
-                        : null}
+                            {more(
+                                link.title || link.url,
+                                attach.linkItems(link.url, link.title || link.url)
+                            )}
+                        </View>
+                    ) : null}
                 </View>
             ))}
             {editable ? (
@@ -1022,7 +1049,7 @@ function Comment({
                         >
                             <SymbolView
                                 name="flag.fill"
-                                tintColor={colors.warn}
+                                tintColor={colors.flag}
                                 size={13 * scale}
                             />
                         </View>

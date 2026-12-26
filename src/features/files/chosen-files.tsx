@@ -16,7 +16,13 @@ import type { ChosenFiles } from "./use-chosen";
 const TILE = 76;
 
 /** What will go with the message, in the field over its text. */
-export function ChosenTray({ chosen, uriOf }: { chosen: ChosenFiles; uriOf: Outgoing["uri"] }) {
+export function ChosenTray({
+    chosen,
+    uriOf,
+}: {
+    chosen: Pick<ChosenFiles, "files" | "arriving" | "remove">;
+    uriOf: Outgoing["uri"];
+}) {
     const t = useMessages();
     const { files, arriving, remove } = chosen;
     if (!files.length && !arriving) return null;

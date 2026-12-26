@@ -69,6 +69,8 @@ export interface OutgoingOptions {
         unsent(): Promise<Unsent[]>;
     };
     newId: () => string;
+    /** The ids of files that something else than a message still needs. */
+    held?: () => Promise<string[]>;
     /** The largest file in MB that this person's plan takes, or null when the server did not say. */
     limitMb: () => Promise<number | null>;
     /** It is on the server under this address, and still here. */
@@ -111,7 +113,7 @@ export type Outgoing = ReturnType<typeof createOutgoing>;
 
 export function createOutgoing(options: OutgoingOptions) {
     const { base, token, upload, folder, store, newId, limitMb } = options;
-    const { onUploaded = () => {}, onError = () => {} } = options;
+    const { onUploaded = () => {}, onError = () => {}, held = async () => [] } = options;
     let chosen: Chosen = {};
     /** In the folder, and not yet in any message or field. */
     const arriving = new Set<string>();
@@ -149,6 +151,7 @@ export function createOutgoing(options: OutgoingOptions) {
         for (const { attachments = [] } of await store.unsent()) {
             attachments.forEach(({ id }) => used.add(id));
         }
+        (await held()).forEach((id) => used.add(id));
         if (stopped) return;
         for (const id of folder.ids()) {
             if (used.has(id) || arriving.has(id)) continue;

@@ -29,9 +29,15 @@ const light = {
     textSecondary: "#5e5a66",
     textTertiary: "#6b6772",
     separator: "rgba(32,28,38,0.12)",
+    /** Around a card to write in. Its ground says enough, but not with Increase Contrast on. */
+    fieldLine: "rgba(32,28,38,0)",
     accent: "#7c3aed",
     onAccent: "#ffffff",
     accentText: "#7c3aed",
+    /** The ground of what is chosen in a control of the system, which writes on it in white. */
+    pick: "#7c3aed",
+    /** The words of the main button of a bar while it cannot be used. */
+    disabledTitle: "#ffffff",
     selectedTab: "#7c3aed",
     accentSubtle: "rgba(124,58,237,0.1)",
     danger: "#b91c1c",
@@ -39,6 +45,8 @@ const light = {
     dangerFill: "#dc2626",
     ok: "#166534",
     warn: "#92400e",
+    /** The flag of a message, which is a symbol: too light for words. */
+    flag: "#c96a04",
     info: "#1d4ed8",
     online: "#15803d",
     /** Finished, but not done: the brown of the web app's "Rejected". */
@@ -80,15 +88,19 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         textSecondary: "#b4b1b9",
         textTertiary: "#a09da6",
         separator: "rgba(250,249,252,0.13)",
+        fieldLine: "rgba(250,249,252,0)",
         accent: "#7c3aed",
         onAccent: "#ffffff",
         accentText: "#a78bfa",
+        pick: "#8b5cf6",
+        disabledTitle: "#8f8b97",
         selectedTab: "#c4b5fd",
         accentSubtle: "rgba(124,58,237,0.24)",
         danger: "#f87171",
         dangerFill: "#dc2626",
         ok: "#4ade80",
         warn: "#fbbf24",
+        flag: "#fbbf24",
         info: "#60a5fa",
         online: "#22c55e",
         rejected: "#bcaaa4",
@@ -202,15 +214,19 @@ const android = (): Record<ColorName, ColorValue> => {
         textSecondary: c.onSurfaceVariant,
         textTertiary: c.onSurfaceVariant,
         separator: c.outlineVariant,
+        fieldLine: c.outlineVariant,
         accent: c.primary,
         onAccent: c.onPrimary,
         accentText: c.primary,
+        pick: c.primary,
+        disabledTitle: c.onSurfaceVariant,
         selectedTab: c.primary,
         accentSubtle: c.primaryContainer,
         danger: c.error,
         dangerFill: c.error,
         ok: c.tertiary,
         warn: c.tertiary,
+        flag: c.tertiary,
         info: c.primary,
         online: c.tertiary,
         rejected: c.onSurfaceVariant,
@@ -227,6 +243,8 @@ const stronger: Partial<Record<ColorName, ColorName>> = {
     textSecondary: "text",
     textTertiary: "textSecondary",
     separator: "textTertiary",
+    fieldLine: "textTertiary",
+    flag: "warn",
 };
 
 const ios = (name: ColorName): ColorValue =>
@@ -258,6 +276,9 @@ export const EFFORT_DOTS = {
 
 /** Some of the colors that people give their tags, for the invented ones in the pictures. */
 export const TEST_TAGS = ["#3b82f6", "#f59e0b", "#22c55e"] as const;
+
+/** A tick on a tag color, by the text color the tag is kept with. */
+export const TICK = { black: "#000000", white: "#ffffff" } as const;
 
 /** The web app's "Ready" status, which a project gets without a color of its own. */
 export const READY_STATUS = "#8b5cf6";

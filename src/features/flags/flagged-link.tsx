@@ -36,7 +36,7 @@ export function FlaggedLink() {
             })}
         >
             <View style={{ minWidth: PICTURE, alignItems: "center" }}>
-                <SymbolView name="flag.fill" tintColor={colors.warn} size={19 * scale} />
+                <SymbolView name="flag.fill" tintColor={colors.flag} size={19 * scale} />
             </View>
             <ThemedText style={{ flex: 1, fontWeight: "500" }}>{t.title}</ThemedText>
             <ThemedText

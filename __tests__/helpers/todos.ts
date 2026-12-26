@@ -74,8 +74,47 @@ export class FakeTodoServer {
                 })),
             };
         }
-        if (path === "/api/v2/todo/categories/") return this.tags;
-        if (path === "/api/v2/todo/schedules/") return this.schedules;
+        if (path === "/api/v2/todo/categories/") {
+            if (method === "GET") return this.tags;
+            const { name, color } = body;
+            const known = this.tags.find((one) => one.name === name);
+            if (known) return known;
+            const tag = { categoryId: (this.ids += 1), name, color };
+            this.tags.push(tag);
+            return tag;
+        }
+        const tagged = /categories\/(\d+)\/$/.exec(path);
+        if (tagged) {
+            const tag = this.tags.find((one) => one.categoryId === Number(tagged[1]));
+            if (!tag) throw this.no(404);
+            if (method !== "DELETE") return Object.assign(tag, body);
+            this.tags = this.tags.filter((one) => one !== tag);
+            for (const one of [...this.rows, ...this.schedules]) {
+                if (one.categoryId === tag.categoryId) one.categoryId = null;
+            }
+            return undefined;
+        }
+        const fields = () => ({
+            ...("title" in body && { title: body.title }),
+            ...("rrule" in body && { rrule: body.rrule }),
+            ...("start_date" in body && { startDate: body.start_date }),
+            ...("category_id" in body && { categoryId: body.category_id }),
+            ...("is_active" in body && { isActive: body.is_active }),
+        });
+        if (path === "/api/v2/todo/schedules/") {
+            if (method === "GET") return this.schedules;
+            const made = { scheduleId: (this.ids += 1), lastMaterializedDate: null, ...fields() };
+            this.schedules.push(made);
+            return made;
+        }
+        const scheduled = /schedules\/(\d+)\/$/.exec(path);
+        if (scheduled) {
+            const one = this.schedules.find((s) => s.scheduleId === Number(scheduled[1]));
+            if (!one) throw this.no(404);
+            if (method !== "DELETE") return Object.assign(one, fields());
+            this.schedules = this.schedules.filter((s) => s !== one);
+            return undefined;
+        }
         const claimed = /schedules\/(\d+)\/claim\/$/.exec(path);
         if (claimed) {
             const one = this.schedules.find(({ scheduleId }) => scheduleId === Number(claimed[1]));

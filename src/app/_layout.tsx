@@ -9,6 +9,8 @@ import { PortalProvider } from "react-native-teleport";
 import { ErrorScreen } from "@/components/error-screen";
 import { useChoicesReady } from "@/features/choices/choices";
 import { pauseData, startData } from "@/features/data/data";
+import { CallMark } from "@/features/huddle/call-mark";
+import { RingCard } from "@/features/huddle/ring-card";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { KeptPlace } from "@/features/navigation/kept-place";
 import { useTestPath } from "@/features/navigation/test-path";
@@ -17,6 +19,7 @@ import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
+import { ShareHost } from "@/features/share/share-host";
 import { useOutdated } from "@/features/update/update";
 import { PictureCheck } from "@/features/web-check/picture-check";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
@@ -138,7 +141,7 @@ function Root() {
                             name="new-milestone"
                             options={{
                                 ...sheet,
-                                ...solidBar,
+                                ...sheetBar,
                                 sheetAllowedDetents: [1],
                                 title: t.tasks.plan.new,
                             }}
@@ -155,6 +158,10 @@ function Root() {
                                 sheetInitialDetentIndex: "last",
                                 title: t.capture.title,
                             }}
+                        />
+                        <Stack.Screen
+                            name="share"
+                            options={{ presentation: "modal", title: t.share.title }}
                         />
                         <Stack.Screen
                             name="move-folder"
@@ -212,6 +219,30 @@ function Root() {
                                 sheetAllowedDetents: [0.6, 1],
                                 title: t.todos.title,
                             }}
+                        />
+                        <Stack.Screen
+                            name="todo-tags"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todoSetup.tags.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="todo-repeats"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todoSetup.repeats.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="todo-tag"
+                            options={{ presentation: "modal", title: t.todoSetup.tags.new }}
+                        />
+                        <Stack.Screen
+                            name="todo-repeat"
+                            options={{ presentation: "modal", title: t.todoSetup.repeats.new }}
                         />
                         <Stack.Screen
                             name="new-todo"
@@ -284,6 +315,25 @@ function Root() {
                                 title: t.safety.people.title,
                             }}
                         />
+                        {/* Huddles. Nothing opens them while the server has them off. */}
+                        <Stack.Screen
+                            name="huddle"
+                            options={{
+                                ...sheet,
+                                // As high as the picture and its buttons.
+                                sheetAllowedDetents: "fitToContents",
+                                title: t.huddle.preview.startTitle,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="call"
+                            options={{
+                                presentation: "fullScreenModal",
+                                title: t.huddle.openCall,
+                                headerShown: false,
+                            }}
+                        />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
@@ -321,7 +371,11 @@ function Root() {
                 {open && !outdated ? <PushHost account={open} /> : null}
                 {/* What report and block say afterwards, over whatever screen is up. */}
                 {open && !outdated ? <SafetyToast /> : null}
+                {/* The call that runs, and who calls. */}
+                {inTeam ? <CallMark /> : null}
+                {inTeam ? <RingCard /> : null}
                 {inTeam ? <KeptPlace placedRef={placedRef} /> : null}
+                {inTeam ? <ShareHost /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );

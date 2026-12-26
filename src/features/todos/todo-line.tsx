@@ -196,15 +196,22 @@ export const TodoLine = memo(function TodoLine({
     );
 });
 
-/** One that comes again: shown, and changed on the web. */
+/** One that comes again. A tap changes it. */
 export function RepeatLine({
     repeat,
     next,
     today,
     times,
+    onPress,
     first,
     last,
-}: Place & { repeat: TodoRepeat; next: string; today: number; times: Times }) {
+}: Place & {
+    repeat: TodoRepeat;
+    next: string;
+    today: number;
+    times: Times;
+    onPress: () => void;
+}) {
     const t = useMessages().todos;
     const scale = useIconScale();
     const title = titleText(repeat.title) || t.untitled;
@@ -215,6 +222,7 @@ export function RepeatLine({
             last={last}
             indent={ICON * scale + GAP}
             label={`${title}. ${text}`}
+            onPress={onPress}
             style={{ flexDirection: "row", gap: GAP, paddingVertical: ABOVE }}
         >
             <View style={{ width: ICON * scale, alignItems: "center", paddingTop: 2 }}>

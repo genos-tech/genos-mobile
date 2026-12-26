@@ -4,11 +4,14 @@
  */
 import { type Refusal, refusalFrom } from "./refusal";
 import { type Api, ApiError } from "./api";
+import { chatMarks } from "./chat-profile";
+import { createTurns } from "./in-turn";
 import { isReaction, type ReactionChange } from "./reactions";
 import {
     type Attachment,
     type ChatStore,
     type Delta,
+    inMainTimeline,
     isMessage,
     type Message,
     type Timeline,
@@ -131,6 +134,9 @@ export function createSync(options: SyncOptions) {
     const passed = new Set<string>();
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
+    /** Chats whose copy has everything, as far as was heard since the last connection. */
+    const current = new Set<string>();
+    const arrivals = createTurns();
     let flushing: Promise<void> | null = null;
     let retry: number | undefined;
     let pause = FIRST_PAUSE_MS;
@@ -161,7 +167,11 @@ export function createSync(options: SyncOptions) {
         try {
             do {
                 again.delete(channelId);
-                await fetchTimeline(channelId, "main");
+                await fetchTimeline(channelId, "main").catch((error: unknown) => {
+                    current.delete(channelId);
+                    throw error;
+                });
+                current.add(channelId);
                 await fetchTimeline(channelId, "threads");
                 // A change that came in while fetching may not be in the answer.
             } while (again.has(channelId));
@@ -223,7 +233,10 @@ export function createSync(options: SyncOptions) {
                 if (stopped) return;
                 const unchanged = !full && known?.has(channelId) && !changed.has(channelId);
                 // One that was never fetched has a gap, whatever the server says.
-                if (unchanged && (await store.cursor(channelId, "threads"))) continue;
+                if (unchanged && (await store.cursor(channelId, "threads"))) {
+                    current.add(channelId);
+                    continue;
+                }
                 complete = (await catchUp(channelId)) && complete;
             }
             if (!complete) throw new Error("some chats are not up to date");
@@ -253,6 +266,31 @@ export function createSync(options: SyncOptions) {
                 round = null;
             });
         return round;
+    }
+
+    /**
+     * A message that arrives live can have others missing before it: it was not caught up since
+     * the last connection, or that failed. The chat as usually opened then ends before it (the gap
+     * mark, as after a look-up), and what is missing is asked for. One's own is not held back: it
+     * would look as if it was never sent.
+     */
+    async function takeIn(message: Message) {
+        const { channelId } = message;
+        const own = (message.sender as { userId?: string } | null)?.userId === userId;
+        const behind = !current.has(channelId) && inMainTimeline(message) && !own;
+        const cursor = behind ? ((await store.cursor(channelId, "main")) ?? "") : "";
+        const marked = behind ? await store.mark(chatMarks.gap(channelId)) : null;
+        // An earlier mark that still stands is nearer to what is complete.
+        let end = marked !== null && marked >= cursor ? marked : null;
+        if (behind && end === null) {
+            const [newest] = await store.page(channelId, null, 1);
+            end = newest && newest.tsSent > cursor ? newest.tsSent : cursor;
+            // Nothing is on the device before it.
+            if (!end || message.tsSent <= end) end = null;
+            else await store.setMark(chatMarks.gap(channelId), end);
+        }
+        await store.save(message);
+        if (end !== null && message.tsSent > end) void catchUp(channelId);
     }
 
     function retryLater() {
@@ -457,6 +495,17 @@ export function createSync(options: SyncOptions) {
             await flush();
         },
 
+        /**
+         * One that was written outside of the app's screens, under an id it was maybe sent with
+         * already. Taken in once, however often it is handed over.
+         */
+        async adopt(message: Omit<Unsent, "failed">) {
+            const there = await store.unsent();
+            if (!there.some((one) => one.correlationId === message.correlationId)) {
+                await store.addUnsent({ ...message, failed: false });
+            }
+        },
+
         /** The person wants a failed message sent after all. */
         async retry(correlationId: string) {
             await store.retryUnsent(correlationId);
@@ -466,6 +515,8 @@ export function createSync(options: SyncOptions) {
 
         /** What waits goes first: a fetched copy does not say which waiting message it was. */
         async onConnected() {
+            // What was sent while there was no connection did not arrive.
+            current.clear();
             wakeUploads();
             await flush();
             await startRound();
@@ -489,7 +540,8 @@ export function createSync(options: SyncOptions) {
                 if (typeof correlationId === "string") {
                     await store.confirm(message as typeof event, correlationId);
                 } else {
-                    await store.save(message as typeof event);
+                    // One at a time for a chat: the next one's place depends on this one.
+                    await arrivals(event.channelId, () => takeIn(message as typeof event));
                 }
                 // The answer to the send may be lost, and this is all that is heard of it.
                 const sender = event.sender as { userId?: string } | null | undefined;

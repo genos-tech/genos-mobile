@@ -34,7 +34,7 @@ export interface TodoTag {
 /** What a person changes of a to-do: only the fields that are there. */
 export type TodoFields = Partial<Pick<Todo, "title" | "notes" | "done" | "day" | "tagId">>;
 
-/** A to-do that comes again. It is made and changed on the web. */
+/** A to-do that comes again. */
 export interface TodoRepeat {
     id: number;
     title: string;
@@ -44,6 +44,26 @@ export interface TodoRepeat {
     start: string;
     /** The last day whose to-do was made. */
     made: string | null;
+    /** Nothing is made of it until it is resumed. */
+    paused?: boolean;
+}
+
+/** As many letters as the server takes in a tag's name. */
+export const TAG_NAME_LENGTH = 64;
+
+export interface TagFields {
+    name: string;
+    /** "#3b82f6" */
+    color: string;
+}
+
+export interface RepeatFields {
+    title: string;
+    tagId: number | null;
+    rule: string;
+    /** The first day. It is set when it is made, and stays. */
+    start: string;
+    paused: boolean;
 }
 
 /** Everything of the list, as the server gave it. */
@@ -121,7 +141,7 @@ function readReminders(value: unknown): Record<string, number> {
 
 function readRepeat(value: unknown): TodoRepeat | null {
     const from = record(value);
-    if (typeof from.scheduleId !== "number" || from.isActive !== true) return null;
+    if (typeof from.scheduleId !== "number") return null;
     return {
         id: from.scheduleId,
         title: text(from.title),
@@ -129,8 +149,15 @@ function readRepeat(value: unknown): TodoRepeat | null {
         rule: text(from.rrule),
         start: text(from.startDate),
         made: text(from.lastMaterializedDate) || null,
+        paused: from.isActive !== true,
     };
 }
+
+/** Black or white, whichever reads on the color: the web app's rule, kept with a tag. */
+export const textColorOn = (color: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "black" : "white";
+};
 
 export function createTodoServer(api: PatchApi, teamId: string) {
     const path = (id: string, rest = "") => `/api/v2/todo/items/${encodeURIComponent(id)}/${rest}`;
@@ -170,7 +197,7 @@ export function createTodoServer(api: PatchApi, teamId: string) {
             }
         },
 
-        /** Those that come again and are not paused. */
+        /** Those that come again, also the paused ones. */
         async repeats(): Promise<TodoRepeat[]> {
             const answer = await api.get<unknown>("/api/v2/todo/schedules/", { team_id: teamId });
             return listOf(answer).flatMap((one) => readRepeat(one) ?? []);
@@ -221,6 +248,61 @@ export function createTodoServer(api: PatchApi, teamId: string) {
         },
 
         remove: (id: string) => api.delete(path(id)),
+
+        /** A tag with a name that is there already is answered as it is, not made twice. */
+        async createTag({ name, color }: TagFields): Promise<TodoTag> {
+            const answer = await api.post<unknown>("/api/v2/todo/categories/", {
+                team_id: teamId,
+                name,
+                color,
+                text_color: textColorOn(color),
+            });
+            const [made] = readTags([answer]);
+            if (!made) throw new Error("not a tag");
+            return made;
+        },
+
+        async changeTag(id: number, { name, color }: Partial<TagFields>): Promise<TodoTag> {
+            const answer = await api.patch<unknown>(`/api/v2/todo/categories/${id}/`, {
+                ...(name !== undefined && { name }),
+                ...(color !== undefined && { color, text_color: textColorOn(color) }),
+            });
+            const [changed] = readTags([answer]);
+            if (!changed) throw new Error("not a tag");
+            return changed;
+        },
+
+        removeTag: (id: number) => api.delete(`/api/v2/todo/categories/${id}/`),
+
+        async createRepeat(fields: RepeatFields): Promise<TodoRepeat> {
+            const answer = await api.post<unknown>("/api/v2/todo/schedules/", {
+                team_id: teamId,
+                title: fields.title,
+                rrule: fields.rule,
+                start_date: fields.start,
+                category_id: fields.tagId,
+                is_active: !fields.paused,
+            });
+            const made = readRepeat(answer);
+            if (!made) throw new Error("not a repeating to-do");
+            return made;
+        },
+
+        /** Only what is given changes. The first day and the days already made stay. */
+        async changeRepeat(id: number, fields: Partial<RepeatFields>): Promise<TodoRepeat> {
+            const { title, tagId, rule, paused } = fields;
+            const answer = await api.patch<unknown>(`/api/v2/todo/schedules/${id}/`, {
+                ...(title !== undefined && { title }),
+                ...(rule !== undefined && { rrule: rule }),
+                ...(tagId !== undefined && { category_id: tagId }),
+                ...(paused !== undefined && { is_active: !paused }),
+            });
+            const changed = readRepeat(answer);
+            if (!changed) throw new Error("not a repeating to-do");
+            return changed;
+        },
+
+        removeRepeat: (id: number) => api.delete(`/api/v2/todo/schedules/${id}/`),
 
         /** A new reminder takes the place of the one before. */
         remind: (id: string, at: number) =>

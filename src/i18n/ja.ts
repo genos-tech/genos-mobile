@@ -1,8 +1,12 @@
+import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
+import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    huddle: huddleJa,
     safety: safetyJa,
+    todoSetup: todoSetupJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",
@@ -1014,6 +1018,8 @@ export const ja: Messages = {
             reading: "フォルダを確認しています…",
             star: "お気に入りに追加",
             unstar: "お気に入りから削除",
+            starred: "お気に入りに追加しました",
+            unstarred: "お気に入りから削除しました",
             problem: {
                 offline: "オフラインです。接続してからもう一度お試しください。",
                 held: "ほかの人のノートやフォルダがあるため、削除できません。",
@@ -1383,6 +1389,8 @@ export const ja: Messages = {
         device: "このスマートフォンにサインイン情報を保存できませんでした。再起動して、もう一度お試しください。",
         appleFailed: "Appleでのサインインが完了しませんでした。もう一度お試しください。",
         appleUnavailable: "Appleから応答がありません。少し待ってからお試しください。",
+        appleNoAddress:
+            "Appleからメールアドレスが届きませんでした。もう一度試すか、メール、Google、GitHubで登録してください。",
         passkeyRefused:
             "このパスキーは使えませんでした。もう一度試すか、別の方法でサインインしてください。",
         emailInUse:
@@ -1456,6 +1464,12 @@ export const ja: Messages = {
         settings: "設定",
         signOut: "サインアウト",
         team: "チーム",
+        support: {
+            row: "サポートに連絡",
+            noMail: "この iPhone にはメールアプリが設定されていません。このアドレスに送ってください。",
+            copy: "アドレスをコピー",
+            close: "閉じる",
+        },
         leave: {
             title: "サインアウトしますか？",
             body: "まだ送信されていないメッセージやメモは、この端末から削除されます。",
@@ -1885,6 +1899,27 @@ export const ja: Messages = {
         gone: {
             title: "予定が見つかりません",
             body: "移動または削除された可能性があります。",
+        },
+    },
+    push: {
+        reply: "返信",
+        send: "送信",
+        placeholder: "メッセージ",
+        notSentTitle: "返信はまだ送信されていません",
+        notSentBody: "Genosを開くと送信されます。",
+    },
+    share: {
+        title: "共有先",
+        titleIn: "{team}に共有",
+        search: "チャットを検索",
+        newTask: "新しいタスク",
+        noMatch: "チャットが見つかりません",
+        link: "リンク",
+        files: "{count, plural, other {#件のファイル}}",
+        pictures: "{count, plural, other {#枚の写真}}",
+        gone: {
+            title: "共有する項目がありません",
+            body: "元のアプリからもう一度共有してください。",
         },
     },
     error: {

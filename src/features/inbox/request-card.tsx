@@ -84,7 +84,7 @@ function QuestionCard({
     const { key, askedBy, options } = question;
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
-    const day = question.due && times.coming(noonOf(question.due), now);
+    const day = question.due && times.coming(noonOf(question.due), now, "inside");
     const recommended = options.find((option) => isRecommended(question, option));
     // Somebody else is named. This person's own question names the app it came from.
     const from =
@@ -187,7 +187,7 @@ function ItemCard({ item, request, names, times, now, offline, actions }: Props 
     const note: Fact | null = until
         ? {
               icon: "clock",
-              text: format(t.inbox.until, { day: times.coming(until, now) }),
+              text: format(t.inbox.until, { day: times.coming(until, now, "inside") }),
           }
         : item.type === ItemType.connection
           ? { icon: "info.circle", text: t.inbox.connectionNote }

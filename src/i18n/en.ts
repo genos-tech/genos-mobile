@@ -1,8 +1,12 @@
+import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
+import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    huddle: huddleEn,
     safety: safetyEn,
+    todoSetup: todoSetupEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",
@@ -1010,6 +1014,8 @@ export const en = {
             reading: "Checking the folder…",
             star: "Add to Favorites",
             unstar: "Remove from Favorites",
+            starred: "Added to Favorites",
+            unstarred: "Removed from Favorites",
             problem: {
                 offline: "You’re offline. Try again when you’re connected.",
                 held: "It holds other people’s notes or folders, so it can’t be deleted.",
@@ -1385,6 +1391,8 @@ export const en = {
         device: "This phone could not save the sign-in. Restart it and try again.",
         appleFailed: "Sign in with Apple did not finish. Try again.",
         appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        appleNoAddress:
+            "Apple gave no email address. Try once more, or sign up with email, Google or GitHub.",
         passkeyRefused: "That passkey didn’t work. Try again, or sign in another way.",
         emailInUse:
             "There is already a Genos account with this email. Sign in the way you did before.",
@@ -1458,6 +1466,12 @@ export const en = {
         settings: "Settings",
         signOut: "Sign out",
         team: "Team",
+        support: {
+            row: "Contact support",
+            noMail: "This iPhone has no mail app set up. Write to this address.",
+            copy: "Copy address",
+            close: "Close",
+        },
         leave: {
             title: "Sign out of Genos?",
             body: "Messages and notes that were not sent yet are deleted from this phone.",
@@ -1889,6 +1903,24 @@ export const en = {
             title: "Event not found",
             body: "It may have moved or been deleted.",
         },
+    },
+    push: {
+        reply: "Reply",
+        send: "Send",
+        placeholder: "Message",
+        notSentTitle: "Reply not sent yet",
+        notSentBody: "Open Genos to send it.",
+    },
+    share: {
+        title: "Share to",
+        titleIn: "Share to {team}",
+        search: "Search chats",
+        newTask: "New task",
+        noMatch: "No chats found",
+        link: "Link",
+        files: "{count, plural, one {# file} other {# files}}",
+        pictures: "{count, plural, one {# photo} other {# photos}}",
+        gone: { title: "Nothing to share", body: "Share it again from the other app." },
     },
     error: {
         title: "Something went wrong",

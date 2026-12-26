@@ -312,6 +312,11 @@ check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-japanese light sign-in -genosTestPath /sign-in-apple "${japanese[@]}"
 more largest sign-in-apple-large-text light sign-in -genosTestPath /sign-in-apple
+no_address=(-genosTestPath /apple-no-address)
+check sign-in-apple-no-address-light light sign-in "${no_address[@]}"
+more check sign-in-apple-no-address-dark dark sign-in "${no_address[@]}"
+more check sign-in-apple-no-address-japanese light sign-in "${no_address[@]}" "${japanese[@]}"
+more largest sign-in-apple-no-address-large-text light sign-in "${no_address[@]}"
 new_account=(-genosTestPath /apple-account)
 check apple-account-light light apple-account "${new_account[@]}"
 more check apple-account-dark dark apple-account "${new_account[@]}"
@@ -391,6 +396,20 @@ check find-groups-light light find-groups "${find_groups[@]}"
 check find-groups-dark dark find-groups "${find_groups[@]}"
 check find-groups-japanese light find-groups "${find_groups[@]}" "${japanese[@]}"
 largest find-groups-large-text light find-groups "${find_groups[@]}"
+# What another app shared, and where to: a page, pictures, a document. And as a new task.
+share_page=(-genosTestSession 1 -genosTestShare page)
+share_pictures=(-genosTestSession 1 -genosTestShare pictures)
+share_document=(-genosTestSession 1 -genosTestShare document)
+check share-page-light light share "${share_page[@]}"
+check share-page-dark dark share "${share_page[@]}"
+check share-page-japanese light share "${share_page[@]}" "${japanese[@]}"
+largest share-page-large-text light share "${share_page[@]}"
+check share-pictures-light light share "${share_pictures[@]}"
+more check share-pictures-dark dark share "${share_pictures[@]}"
+check share-document-light light share "${share_document[@]}"
+check share-task-light light share-task "${share_pictures[@]}" -genosTestPress share-task
+check share-task-dark dark share-task "${share_page[@]}" -genosTestPress share-task
+more largest share-task-large-text light share-task "${share_document[@]}" -genosTestPress share-task
 # What a link to a private group one is not in leads to.
 not_in=(-genosTestSession 1 -genosTestPath /chat/test-chat-2 -genosTestPress chat-left)
 check not-in-chat-light light chat-left "${not_in[@]}"
@@ -539,6 +558,43 @@ largest gif-large-text light gif "${gif[@]}"
 check gif-query-light light gif "${gif[@]}" -genosTestQuery demo
 check gif-chosen-light light chat "${chat[@]}" -genosTestPress gif-chosen
 check gif-chosen-dark dark chat "${chat[@]}" -genosTestPress gif-chosen
+
+# Huddles, with invented people and no media server: a chat where one runs, the window before it,
+# the call itself, and somebody who calls. `huddle_in` <scene> names what happens in it.
+huddle_in() { huddle=(-genosTestSession 1 -genosTestHuddle "$1"); }
+huddle_in live
+check huddle-list-light light chats "${huddle[@]}"
+more check huddle-list-japanese dark chats "${huddle[@]}" "${japanese[@]}"
+more largest huddle-list-large-text light chats "${huddle[@]}"
+group=(-genosTestPath /chat/test-chat-4)
+check huddle-chat-light light chat "${huddle[@]}" "${group[@]}"
+more check huddle-chat-japanese dark chat "${huddle[@]}" "${group[@]}" "${japanese[@]}"
+more largest huddle-chat-large-text light chat "${huddle[@]}" "${group[@]}"
+window=(-genosTestPath "/huddle?chat=test-chat-4&join=1")
+check huddle-join-light light huddle "${huddle[@]}" "${window[@]}"
+more check huddle-join-dark dark huddle "${huddle[@]}" "${window[@]}"
+more check huddle-join-japanese light huddle "${huddle[@]}" "${window[@]}" "${japanese[@]}"
+largest huddle-join-large-text light huddle "${huddle[@]}" "${window[@]}"
+more check huddle-start-light light huddle "${huddle[@]}" -genosTestPath "/huddle?chat=test-chat-1"
+for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
+    huddle_in "$scene"
+    lead=more
+    if [ "$scene" = call-5 ]; then lead=; fi
+    $lead check "huddle-$scene-light" light call "${huddle[@]}" -genosTestPath /call
+    more check "huddle-$scene-japanese" dark call "${huddle[@]}" -genosTestPath /call "${japanese[@]}"
+    more largest "huddle-$scene-large-text" light call "${huddle[@]}" -genosTestPath /call
+done
+# The call goes on behind the other screens.
+huddle_in call-2
+check huddle-mark-light light chat "${huddle[@]}" "${group[@]}"
+more check huddle-mark-dark dark chats "${huddle[@]}"
+more largest huddle-mark-large-text light chat "${huddle[@]}" "${group[@]}"
+for scene in ring missed; do
+    huddle_in "$scene"
+    check "huddle-$scene-light" light chats "${huddle[@]}"
+    more check "huddle-$scene-dark" dark chats "${huddle[@]}" "${japanese[@]}"
+    more largest "huddle-$scene-large-text" light chats "${huddle[@]}"
+done
 
 reactions=("${chat[@]}" -genosTestPress reactions)
 check reactions-light light reactions "${reactions[@]}"
@@ -742,6 +798,40 @@ check new-todo-light light new-todo "${new_todo[@]}"
 check new-todo-dark dark new-todo "${new_todo[@]}"
 check new-todo-japanese light new-todo "${new_todo[@]}" "${japanese[@]}"
 largest new-todo-large-text light new-todo "${new_todo[@]}"
+# The tags and the repeating to-dos (MIP-4002), reached from the menu of the list.
+tags=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-tags)
+check todo-tags-light light todo-tags "${tags[@]}"
+check todo-tags-dark dark todo-tags "${tags[@]}"
+check todo-tags-japanese light todo-tags "${tags[@]}" "${japanese[@]}"
+largest todo-tags-large-text light todo-tags "${tags[@]}"
+check todo-tags-empty-light light todo-tags "${tags[@]}" -genosTestTodos empty
+tag=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo-tag?id=2")
+check todo-tag-light light todo-tag "${tag[@]}"
+check todo-tag-dark dark todo-tag "${tag[@]}"
+check todo-tag-japanese light todo-tag "${tag[@]}" "${japanese[@]}"
+largest todo-tag-large-text light todo-tag "${tag[@]}"
+repeats=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-repeats)
+check todo-repeats-light light todo-repeats "${repeats[@]}"
+check todo-repeats-dark dark todo-repeats "${repeats[@]}"
+check todo-repeats-japanese light todo-repeats "${repeats[@]}" "${japanese[@]}"
+largest todo-repeats-large-text light todo-repeats "${repeats[@]}"
+check todo-repeats-empty-light light todo-repeats "${repeats[@]}" -genosTestTodos empty
+# A paused one that ends, a weekly one with its days, and a new one.
+repeat=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo-repeat?id=2")
+check todo-repeat-light light todo-repeat "${repeat[@]}"
+check todo-repeat-dark dark todo-repeat "${repeat[@]}"
+check todo-repeat-japanese light todo-repeat "${repeat[@]}" "${japanese[@]}"
+largest todo-repeat-large-text light todo-repeat "${repeat[@]}"
+check todo-repeat-weekly-light light todo-repeat -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/todo-repeat?id=1"
+check todo-repeat-new-light light todo-repeat -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath /todo-repeat
+# The star of a milestone, filled (MIP-4018). The pictures of the project show a project's.
+starred=(-genosTestSession 1 -genosTestPath /task/test-task-180 -genosTestStar milestone)
+check milestone-star-light light task "${starred[@]}"
+check milestone-star-dark dark task "${starred[@]}"
+largest milestone-star-large-text light task "${starred[@]}"
+largest project-large-text light project -genosTestSession 1 -genosTestPath /project/1
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"

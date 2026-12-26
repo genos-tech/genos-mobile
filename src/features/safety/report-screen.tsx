@@ -4,7 +4,9 @@ import { Alert, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { confirmButton } from "@/components/confirm-button";
 import { Message } from "@/components/message-view";
+import { ROW_START } from "@/components/rows";
 import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
@@ -98,10 +100,8 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
             <SheetClose />
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
+                    {...confirmButton(!reason || busy)}
                     accessibilityLabel={t.sendLabel}
-                    disabled={!reason || busy}
                     onPress={() => void send()}
                 >
                     {busy ? t.sending : t.send}
@@ -129,8 +129,8 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                         accessible
                         style={{
                             gap: spacing.xs,
-                            padding: spacing.md,
-                            borderRadius: radius.card,
+                            padding: ROW_START,
+                            borderRadius: radius.rows,
                             borderCurve: "continuous",
                             backgroundColor: colors.sheetFill,
                         }}
@@ -178,13 +178,17 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                         maxLength={1_000}
                         style={[
                             type.body.style,
-                            { minHeight: MIN_TOUCH + spacing.xs, padding: spacing.md },
+                            {
+                                minHeight: MIN_TOUCH + spacing.xs,
+                                paddingHorizontal: ROW_START,
+                                paddingVertical: ROW_START,
+                            },
                         ]}
                     />
                 </Card>
 
                 <View style={{ gap: spacing.xs }}>
-                    <ThemedText variant="footnote" style={{ marginStart: spacing.md }}>
+                    <ThemedText variant="footnote" style={{ marginStart: ROW_START }}>
                         {t.sendTo}
                     </ThemedText>
                     <View accessibilityRole="radiogroup" accessibilityLabel={t.sendTo}>
@@ -203,7 +207,7 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                             />
                         </Card>
                     </View>
-                    <ThemedText variant="footnote" style={{ marginHorizontal: spacing.md }}>
+                    <ThemedText variant="footnote" style={{ marginHorizontal: ROW_START }}>
                         {help}
                     </ThemedText>
                 </View>

@@ -30,6 +30,8 @@ export type SignInProblem =
     | "apple-failed"
     /** The server could not reach Apple. */
     | "apple-unavailable"
+    /** Apple gave no email address, so no account was made. */
+    | "apple-no-address"
     /** Another account has this email. It is never joined to it by the address alone. */
     | "email-in-use"
     /** The passkey was not accepted. The server does not say why. */
@@ -297,6 +299,8 @@ function refusal(reply: Reply, body: Body): Refused {
         const way = typeof body.primary === "string" ? body.primary : undefined;
         return { ...refused("email-in-use"), ...(way && { way }) };
     }
+    // Before "invalid_grant", which the same answer carries for older apps.
+    if (says("email_missing")) return refused("apple-no-address");
     if (says("invalid_grant")) return refused("not-finished");
     if (status === 401) return refused("credentials");
     if (status === 404) return refused("not-ready");

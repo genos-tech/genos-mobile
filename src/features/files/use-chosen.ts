@@ -6,18 +6,13 @@ import type { Data } from "@/features/data/data";
 import { pickGif } from "@/features/gif/pick";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
-import {
-    discard,
-    type Original,
-    pickFiles,
-    pickPhotos,
-    prepare,
-    takePhoto,
-} from "@/platform/pick";
+import { type Original, pickFiles, pickPhotos, takePhoto } from "@/platform/pick";
 import { format } from "@shared/format";
 import { type Gif, gifAddress } from "@shared/gif";
 import type { Attachment } from "@shared/messages";
-import { MOST_FILES, type Picked } from "@shared/outgoing";
+import { MOST_FILES } from "@shared/outgoing";
+
+import { addOriginals } from "./add-originals";
 
 export interface ChosenFiles {
     files: Attachment[];
@@ -41,40 +36,10 @@ export function useChosenFiles(data: Data, key: string): ChosenFiles {
     const files = useSyncExternalStore(outgoing.subscribe, () => outgoing.chosen(key));
     const arriving = useSyncExternalStore(outgoing.subscribe, () => outgoing.coming(key));
 
-    const addAll = async (originals: Original[]) => {
-        if (!originals.length) return;
-        const oneDone = outgoing.expect(key, originals.length);
-        const large: string[] = [];
-        let [failed, tooMany, most] = [false, false, 0];
-        // One after the other: a photo needs much memory while it is written anew.
-        for (const original of originals) {
-            let picked: Picked | undefined;
-            try {
-                picked = await prepare(original);
-                const { tooLarge, tooMany: full, limit } = await outgoing.add(key, [picked]);
-                large.push(...tooLarge);
-                tooMany ||= full;
-                most = limit;
-            } catch (error) {
-                log.warn("file.add_failed", { name: (error as Error).name });
-                failed = true;
-            }
-            // What was added has moved away.
-            discard(original.uri);
-            if (picked) discard(picked.uri);
-            oneDone();
-        }
-        const { tooLarge, tooMany: full, notAdded } = t.file.add;
-        if (large.length) {
-            const names = large.join(", ");
-            Alert.alert(tooLarge.title, format(tooLarge.body, { names, limit: most }));
-        } else if (tooMany) Alert.alert(format(full, { count: MOST_FILES }));
-        else if (failed) Alert.alert(notAdded.title, notAdded.body);
-    };
     const from = (pick: () => Promise<Original[] | null>) => () =>
         void pick()
             .then((originals) => {
-                if (originals) return addAll(originals);
+                if (originals) return addOriginals(outgoing, key, originals);
                 const { title, body, settings } = t.file.add.noCamera;
                 Alert.alert(title, body, [
                     { text: t.chat.cancel, style: "cancel" },

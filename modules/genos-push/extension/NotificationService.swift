@@ -16,8 +16,15 @@ class NotificationService: UNNotificationServiceExtension {
         content.subtitle = words.subtitle
         content.body = words.body
         // Where expo-notifications reads the data of a notification from a server.
-        var data = ["url": words.url, "category": words.category]
+        var data: [String: Any] = ["url": words.url, "category": words.category]
         data["team"] = words.team
+        if let reply = words.reply {
+            // With this name iOS offers the Reply, once the app has said what that looks like.
+            content.categoryIdentifier = PushReply.category
+            var given = ["id": reply.id, "pass": reply.pass, "chat": reply.chat]
+            given["thread"] = reply.thread
+            data["reply"] = given
+        }
         content.userInfo["body"] = data
         contentHandler(PushLook.applied(to: content, for: words))
     }

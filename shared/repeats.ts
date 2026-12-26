@@ -83,6 +83,45 @@ function isDue(rule: Rule, start: number, day: number): boolean {
     return rule.count === null || before < rule.count;
 }
 
+/** A rule as the person sets it. Weekdays: 0 is Sunday. */
+export interface RepeatSpec {
+    every: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+    interval: number;
+    /** Of a weekly one. None: the weekday of the first day. */
+    weekdays: number[];
+    ends: { kind: "never" } | { kind: "on"; day: string } | { kind: "after"; count: number };
+}
+
+/** Null for a rule that neither app writes. */
+export function specOf(rrule: string): RepeatSpec | null {
+    const rule = read(rrule);
+    if (!rule) return null;
+    return {
+        every: rule.every as RepeatSpec["every"],
+        interval: rule.interval,
+        weekdays: rule.weekdays,
+        ends: rule.count
+            ? { kind: "after", count: rule.count }
+            : rule.until !== null
+              ? { kind: "on", day: dayAt(rule.until) }
+              : { kind: "never" },
+    };
+}
+
+/** Written as the web app writes it. */
+export function ruleOf({ every, interval, weekdays, ends }: RepeatSpec): string {
+    const days = every === "WEEKLY" ? [...new Set(weekdays)].sort((a, b) => a - b) : [];
+    return `RRULE:${[
+        `FREQ=${every}`,
+        ...(interval > 1 ? [`INTERVAL=${interval}`] : []),
+        ...(days.length ? [`BYDAY=${days.map((day) => WEEKDAYS[day]).join(",")}`] : []),
+        ...(ends.kind === "after" ? [`COUNT=${ends.count}`] : []),
+        ...(ends.kind === "on" ? [`UNTIL=${ends.day.replaceAll("-", "")}`] : []),
+    ].join(";")}`;
+}
+
+export const weekdayOfDay = (day: string): number => weekdayOf(numberOf(day) ?? 0);
+
 export function isDueOn(rrule: string, start: string, day: string): boolean {
     const [rule, from, at] = [read(rrule), numberOf(start), numberOf(day)];
     return rule !== null && from !== null && at !== null && isDue(rule, from, at);

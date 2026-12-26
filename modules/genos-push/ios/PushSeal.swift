@@ -6,6 +6,20 @@ import Foundation
     import Crypto  // swift-crypto, for the test on Linux
 #endif
 
+/// What a notification that can be answered brings for the answer (`push_replies.py` in genos-api).
+struct PushReply: Codable, Equatable {
+    /// The notification's category, by which iOS shows the Reply (`PushReplyHost.swift`).
+    static let category = "genos.message"
+
+    /// The id the message will have. Sent again under it, it is not written a second time.
+    let id: String
+    /// Lets the phone write this one message.
+    let pass: String
+    /// Where it goes: the chat, and the first message of the thread when it goes into one.
+    let chat: String
+    var thread: String?
+}
+
 /// The words of a notification, as genos-api sealed them for this phone (`app_push_message.py`).
 struct PushWords: Decodable, Equatable {
     let title: String
@@ -22,6 +36,8 @@ struct PushWords: Decodable, Equatable {
     var app: String?
     /// 1 for what was written to people: a message, a comment, a mention.
     var direct: Int?
+    /// Only for what this person can answer. A server from before says nothing of it.
+    var reply: PushReply?
 }
 
 /// Opens the sealed part of a notification. Apple carries it and cannot read it.

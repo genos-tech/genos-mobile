@@ -7,9 +7,10 @@ import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
 import { Notice } from "@/components/notice";
 import { Segments } from "@/components/segments";
+import { ROW_START } from "@/components/rows";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
-import { SwitchRow } from "@/features/safety/sheet-parts";
+import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { type Messages, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { log } from "@/platform/log";
@@ -213,7 +214,14 @@ export function TeamEntry({
                             clearButtonMode="while-editing"
                             returnKeyType="search"
                         />
-                        {found ? null : <ThemedText variant="footnote">{t.entryHint}</ThemedText>}
+                        {found ? null : (
+                            <ThemedText
+                                variant="footnote"
+                                style={{ paddingHorizontal: ROW_START }}
+                            >
+                                {t.entryHint}
+                            </ThemedText>
+                        )}
                     </View>
                     {found ? <FoundCard found={found} /> : null}
                     {notice}
@@ -243,13 +251,7 @@ export function TeamEntry({
                         autoCapitalize="words"
                         returnKeyType="done"
                     />
-                    <View
-                        style={{
-                            borderRadius: radius.card,
-                            borderCurve: "continuous",
-                            backgroundColor: colors.fill,
-                        }}
-                    >
+                    <Card>
                         <SwitchRow
                             title={t.sample}
                             hint={t.sampleHint}
@@ -259,7 +261,7 @@ export function TeamEntry({
                                 if (!running.current) setSample(on);
                             }}
                         />
-                    </View>
+                    </Card>
                     {notice}
                     <Button
                         variant="primary"
@@ -327,9 +329,9 @@ function TeamRow({
                 alignItems: "center",
                 gap: 12,
                 padding: spacing.md,
-                borderRadius: radius.card,
+                borderRadius: radius.rows,
                 borderCurve: "continuous",
-                backgroundColor: colors.fill,
+                backgroundColor: colors.sheetFill,
             }}
         >
             <Avatar kind="team" name={name} path={picture} size={MARK} onSheet />

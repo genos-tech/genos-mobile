@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { retryData, useDataState } from "@/features/data/data";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 import type { Colleague } from "@shared/start-chat";
 
 /** The people of the team, or null when they could not be read; undefined while on their way. */
@@ -47,6 +47,7 @@ export function ChoiceRow({
     busy,
     disabled,
     faint,
+    endBelow,
     onPress,
 }: {
     spoken: string;
@@ -59,8 +60,11 @@ export function ChoiceRow({
     disabled?: boolean;
     /** It cannot be chosen now, and looks so. */
     faint?: boolean;
+    /** What stands at its end is words: at a large text size they go under the others. */
+    endBelow?: boolean;
     onPress: () => void;
 }) {
+    const below = useLargeText() && endBelow;
     return (
         <Pressable
             accessibilityRole={checked === undefined ? "button" : "checkbox"}
@@ -81,8 +85,8 @@ export function ChoiceRow({
             <View
                 style={{
                     flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
+                    flexDirection: below ? "column" : "row",
+                    alignItems: below ? "stretch" : "center",
                     gap: spacing.sm,
                     minHeight: 56,
                     paddingVertical: spacing.sm,
@@ -91,7 +95,7 @@ export function ChoiceRow({
                     borderBottomColor: colors.separator,
                 }}
             >
-                <View style={{ flex: 1 }}>
+                <View style={below ? undefined : { flex: 1 }}>
                     {/* A name written right to left stays beside its picture. */}
                     <ThemedText style={{ alignSelf: "flex-start" }}>{title}</ThemedText>
                     {detail ? (

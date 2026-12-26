@@ -89,7 +89,7 @@ export const Turn = memo(function Turn({
                         flexDirection: "row",
                         flexWrap: "wrap",
                         alignItems: "center",
-                        columnGap: spacing.md,
+                        // The room to touch around each of them is the gap.
                         rowGap: spacing.lg,
                     }}
                 >
@@ -182,7 +182,6 @@ function Copy({ answer, sources }: { answer: string; sources: AskSource[] }) {
             accessibilityLabel={copied ? t.copied : t.copy}
             onPress={() => void copy()}
             style={({ pressed }) => ({
-                alignSelf: "flex-start",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,

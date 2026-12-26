@@ -4,6 +4,7 @@ import { Alert, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { confirmButton } from "@/components/confirm-button";
 import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -160,9 +161,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
             {group ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
-                        variant="done"
-                        tintColor={colors.accent}
-                        disabled={!name.trim() || !loaded || busy !== null}
+                        {...confirmButton(!name.trim() || !loaded || busy !== null)}
                         onPress={create}
                     >
                         {busy === "group" ? words.creating : words.create}

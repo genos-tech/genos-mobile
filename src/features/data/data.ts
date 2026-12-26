@@ -4,7 +4,7 @@
  * and its own connection. Sign-out stops all of it and deletes the databases of every team.
  */
 import * as Crypto from "expo-crypto";
-import { getLocales } from "expo-localization";
+import { getCalendars, getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
@@ -30,9 +30,18 @@ import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { placeOf } from "@/platform/team-place";
 import { download } from "@/platform/transfer";
+import {
+    afterCall,
+    onHuddleEvent,
+    refreshHuddles,
+    startHuddles,
+    stopHuddles,
+} from "@/features/huddle/huddle";
 import { filtered } from "@/features/safety/filtered";
+import { attachToTask } from "@/features/tasks/attach";
+import { tellFilesMissed } from "@/features/capture/files-missed";
 import { createAhead } from "@shared/ahead";
-import { apiUntil, createStreams } from "@shared/api";
+import { ApiError, apiUntil, createStreams } from "@shared/api";
 import { type AppDrafts, createAppDrafts } from "@shared/app-drafts";
 import { askOnce } from "@shared/ask-once";
 import { type Calendar, createCalendar, loadCalendar } from "@shared/calendar";
@@ -96,6 +105,7 @@ import { createRefusals, type Refusals } from "@shared/refusal";
 import { createSafety, type Safety, type SafetyState, watchBlocks } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
+import { createZoneReport } from "@shared/time-zone";
 
 import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-files";
 import { createOtherTeams } from "./other-teams";
@@ -257,6 +267,8 @@ let knownTeams: Team[] | null = null;
 /** And whom the person blocked: that holds in all of their teams. */
 let knownSafety: SafetyState | null = null;
 
+const reportZone = createZoneReport(() => getCalendars()[0]?.timeZone ?? null);
+
 /** `unseen`: only to send what waits in this team, while another one is open. */
 async function start(account: OpenAccount, unseen = false): Promise<Running> {
     const place = placeOf(account);
@@ -355,6 +367,15 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                   get: () => choices.get().project,
                   set: (project) => choices.set({ project }),
               },
+        async attach(taskId, file) {
+            const uri = outgoing.uri(file.id);
+            // Another try would not bring it back.
+            if (!uri) throw new ApiError("rejected");
+            await attachToTask(taskId, { uri, name: file.name, mime: file.mime });
+        },
+        // Also of a team that is not open: nothing else would ever say it.
+        onFilesMissed: tellFilesMissed,
+        onFilesDone: () => void outgoing.tidy(),
         onSaved: (item, id) => todos.captureSaved(item, id),
         onTaken: (item) => todos.captureTaken(item),
         onError,
@@ -534,8 +555,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         userId,
         changed: () => notes.changed(),
-        shown: () => notes.get().value,
         anew: () => notes.anew(),
+        newId: () => Crypto.randomUUID(),
     });
     // Kept out of a release: `app.config.ts` refuses the switch there.
     const testCalendar =
@@ -564,6 +585,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     const pagePictures = createPagePictures({ store, onError });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
+    const inTeam = {
+        blocked,
+        name: (id: string) => profilePictures.person(id)?.name,
+    };
     if (!api || !liveBase) {
         // Kept out of a release: `app.config.ts` refuses the switch there.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
@@ -590,6 +615,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             if (Settings.get("genosTestPictures") !== "none") {
                 await pictures.catalog([], TEST_PICTURES_VERSION);
             }
+            if (Settings.get("genosTestHuddle") && !unseen) {
+                const { testHuddles } = await import("./test-huddles");
+                startHuddles(userId, inTeam, await testHuddles(userId));
+                refreshHuddles();
+            }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await testSafety?.fillWithTestReport(store);
@@ -605,8 +635,13 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             const { fillWithTestFind } = await import("./test-find");
             await fillWithTestFind(store);
             await profilePictures.open();
-            const { chooseTestFiles } = await import("./test-files");
+            const { chooseTestFiles, testShare } = await import("./test-files");
             await chooseTestFiles(outgoing);
+            const shared: unknown = Settings.get("genosTestShare");
+            if (shared) {
+                const { setTestShare } = await import("@/features/share/share");
+                setTestShare(testShare(shared));
+            }
         }
         // For the pictures with several teams. The others are of a person with one.
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && Settings.get("genosTestTeams")) {
@@ -814,6 +849,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         await tidy();
     };
 
+    if (!unseen) startHuddles(userId, inTeam);
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
@@ -841,6 +877,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                 .finally(() => emoji.refresh());
             void tasks.onConnected();
             void notes.onConnected();
+            if (api) void reportZone(userId, api).catch(onError);
+            // After the chats: a phone sends only a few requests to one server at once.
+            void listed.catch(() => {}).then(refreshHuddles);
             rooms.forEach((room) => void room.onConnected());
             chatPins.onConnected();
             chatProfiles.onConnected();
@@ -871,6 +910,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             todos.onEvent(name, payload);
             presence.onEvent(name, payload);
             safety.onEvent(name);
+            if (!unseen) onHuddleEvent(name, payload);
         },
     });
     const reads = createReads({
@@ -987,7 +1027,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         } else if (state === "background") {
             // Kept on the device at least: the app may not wake up again.
             void reads.flush();
-            live.stop();
+            // During a call the app stays awake, and hears who comes and goes.
+            afterCall(() => {
+                if (AppState.currentState === "background") live.stop();
+            });
         }
     });
     const stop = () =>
@@ -1308,6 +1351,7 @@ export function whenStarted(): Promise<void> {
 }
 
 async function removeData(): Promise<void> {
+    stopHuddles();
     await paused;
     const current = running;
     running = null;

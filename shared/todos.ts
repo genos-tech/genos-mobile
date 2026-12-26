@@ -10,7 +10,16 @@ import { ApiError } from "./api";
 import type { Captured } from "./capture";
 import { bodyOf, titleOf } from "./capture-server";
 import { isDueOn } from "./repeats";
-import type { Todo, TodoFields, TodoList, TodoRepeat, TodoServer, TodoTag } from "./todo-server";
+import type {
+    RepeatFields,
+    TagFields,
+    Todo,
+    TodoFields,
+    TodoList,
+    TodoRepeat,
+    TodoServer,
+    TodoTag,
+} from "./todo-server";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -100,6 +109,10 @@ const SOONEST_REMINDER_MS = 60_000;
 const GONE = "correlation_item_unavailable";
 /** The person typed these. */
 const TEXT = ["title", "notes"] as const;
+
+/** Deleted somewhere else: what was asked for is so. */
+const isGoneAlready = (error: unknown) =>
+    error instanceof ApiError && error.fromApi && error.kind === "not-found";
 
 const isSame = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -646,18 +659,24 @@ export function createTodos(options: TodosOptions) {
     async function makeRepeats(from: TodoServer) {
         const day = today();
         try {
+            const before = taken;
             // After the list is shown: that need not wait for this.
             const repeats = await from.repeats();
             if (stopped) return;
+            // One was changed here meanwhile: this answer may be from before that.
+            if (taken !== before) {
+                loadAgain = true;
+                return;
+            }
             truth = { ...truth, repeats };
             publish();
             await keepList();
         } catch (error) {
             return onError(error);
         }
-        for (const { id, rule, start, made } of truth.repeats) {
+        for (const { id, rule, start, made, paused } of truth.repeats) {
             // Another device can be in tomorrow already.
-            if ((made !== null && made >= day) || !isDueOn(rule, start, day)) continue;
+            if (paused || (made !== null && made >= day) || !isDueOn(rule, start, day)) continue;
             if (refusedRepeats.has(`${id} ${day}`)) continue;
             try {
                 const item = await from.makeRepeat(id, day);
@@ -721,6 +740,44 @@ export function createTodos(options: TodosOptions) {
     }
 
     const find = (id: string) => state.todos.find((todo) => todo.id === idOf(id));
+
+    /**
+     * Tags and repeating ones are changed on the server at once, not written down to be sent
+     * later: they need a connection, and nothing looks saved that was not.
+     */
+    function online(): TodoServer {
+        if (!server || stopped) throw new ApiError("offline");
+        return server;
+    }
+
+    /** Shown and kept, once the server has it. */
+    async function has(change: Partial<TodoList>) {
+        await took(change);
+        publish();
+    }
+
+    /** A to-do, or one that still waits, can have the tag that is gone. */
+    async function forgetTag(id: number) {
+        const without = <T extends { tagId?: number | null }>(one: T): T =>
+            one.tagId === id ? { ...one, tagId: null } : one;
+        changes = new Map(
+            [...changes].map(([key, change]) => [
+                key,
+                {
+                    ...change,
+                    set: without(change.set),
+                    ...(change.make && { make: without(change.make) }),
+                    ...(change.was && { was: without(change.was) }),
+                },
+            ])
+        );
+        await has({
+            tags: truth.tags.filter((tag) => tag.id !== id),
+            items: truth.items.map(without),
+            repeats: truth.repeats.map(without),
+        });
+        await keepChanges();
+    }
 
     return {
         get: (): TodosState => state,
@@ -855,6 +912,54 @@ export function createTodos(options: TodosOptions) {
         /** The server did not take its text: once more. */
         async retry(id: string) {
             await act(() => put(changeOf(idOf(id))));
+        },
+
+        /** Makes a tag (`id` null) or changes one. */
+        async saveTag(id: number | null, fields: Partial<TagFields>): Promise<TodoTag> {
+            const from = online();
+            const tag =
+                id === null
+                    ? await from.createTag(fields as TagFields)
+                    : await from.changeTag(id, fields);
+            const tags = truth.tags.some((one) => one.id === tag.id)
+                ? truth.tags.map((one) => (one.id === tag.id ? tag : one))
+                : [...truth.tags, tag];
+            await has({ tags });
+            return tag;
+        },
+
+        /** Its to-dos stay, without a tag. */
+        async removeTag(id: number): Promise<void> {
+            await online()
+                .removeTag(id)
+                .catch((error: unknown) => {
+                    if (!isGoneAlready(error)) throw error;
+                });
+            await forgetTag(id);
+        },
+
+        /** Makes a repeating one (`id` null) or changes one. Due today, its to-do is made. */
+        async saveRepeat(id: number | null, fields: Partial<RepeatFields>): Promise<void> {
+            const from = online();
+            const repeat =
+                id === null
+                    ? await from.createRepeat(fields as RepeatFields)
+                    : await from.changeRepeat(id, fields);
+            const repeats = truth.repeats.some((one) => one.id === repeat.id)
+                ? truth.repeats.map((one) => (one.id === repeat.id ? repeat : one))
+                : [repeat, ...truth.repeats];
+            await has({ repeats });
+            void refresh();
+        },
+
+        /** No more of them are made. The to-dos that were made stay. */
+        async removeRepeat(id: number): Promise<void> {
+            await online()
+                .removeRepeat(id)
+                .catch((error: unknown) => {
+                    if (!isGoneAlready(error)) throw error;
+                });
+            await has({ repeats: truth.repeats.filter((one) => one.id !== id) });
         },
 
         /** The person has read it. */

@@ -109,8 +109,8 @@ test("each change is sent to its route, and the lists are asked for again", asyn
         teamId: "t",
         userId: "u",
         changed,
-        shown: () => lists,
         anew: async () => lists,
+        newId: () => "key-1",
     });
     const who = { team_id: "t", user_id: "u" };
     await does.create("mine", "A", null);
@@ -136,6 +136,7 @@ test("each change is sent to its route, and the lists are asked for again", asyn
             "/api/v2/note/personal/",
             {
                 ...who,
+                correlation_id: "key-1",
                 title: "Untitled",
                 folder_id: 2,
                 body: [{ type: "paragraph", content: [], children: [] }],
@@ -148,7 +149,7 @@ test("each change is sent to its route, and the lists are asked for again", asyn
 });
 
 test("with no server it says offline; a folder with others' things says so", async () => {
-    const nothing = { shown: () => null, anew: async () => null };
+    const nothing = { anew: async () => null, newId: () => "key" };
     const does = createNoteFolders({
         api: null,
         teamId: "t",
@@ -171,24 +172,45 @@ test("what goes with a folder counts the notes that belong to its notes, too", (
 
 describe("an answer that was lost", () => {
     const lost = () => new ApiError("offline");
-    /** A server that does what is asked, and may then not say so. */
+    /** A server that does what is asked, and may then not say so. A note's client id counts. */
     function serve() {
-        const server = { lists: { ...lists } as NoteLists, up: true, silent: false, posts: 0 };
+        const server = {
+            lists: { ...lists } as NoteLists,
+            up: true,
+            silent: false,
+            /** The request does not get there, and nothing is made. */
+            cut: false,
+            /** What the server or the phone says instead of doing it. */
+            no: null as ApiError | null,
+            made: 0,
+            keys: new Map<string, number>(),
+        };
         const changed = jest.fn(async () => {});
+        let ids = 0;
         const does = createNoteFolders({
             api: {
                 post: async (path: string, body: Record<string, unknown>) => {
-                    server.posts += 1;
-                    const id = 40 + server.posts;
-                    if (path.endsWith("/folder/")) {
-                        const made = folder(id, null, { name: String(body.name) });
-                        server.lists = {
-                            ...server.lists,
-                            folders: [...server.lists.folders, made],
-                        };
-                    } else {
-                        const made = { ...note(String(id), 2), title: String(body.title) };
-                        server.lists = { ...server.lists, notes: [...server.lists.notes, made] };
+                    if (server.no) throw server.no;
+                    if (server.cut || !server.up) throw lost();
+                    const key = body.correlation_id as string | undefined;
+                    let id = key === undefined ? undefined : server.keys.get(key);
+                    if (id === undefined) {
+                        server.made += 1;
+                        id = 40 + server.made;
+                        if (key !== undefined) server.keys.set(key, id);
+                        if (path.endsWith("/folder/")) {
+                            const one = folder(id, null, { name: String(body.name) });
+                            server.lists = {
+                                ...server.lists,
+                                folders: [...server.lists.folders, one],
+                            };
+                        } else {
+                            const one = { ...note(String(id), 2), title: String(body.title) };
+                            server.lists = {
+                                ...server.lists,
+                                notes: [...server.lists.notes, one],
+                            };
+                        }
                     }
                     if (server.silent) throw lost();
                     return { noteId: id };
@@ -201,8 +223,8 @@ describe("an answer that was lost", () => {
             teamId: "t",
             userId: "u",
             changed,
-            shown: () => lists,
             anew: async () => (server.up ? server.lists : null),
+            newId: () => `key-${(ids += 1)}`,
         });
         return { server, does, changed };
     }
@@ -210,19 +232,67 @@ describe("an answer that was lost", () => {
     test("trying again does not make a second note", async () => {
         const { server, does } = serve();
         server.silent = true;
-        server.up = false;
         await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
         await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
-        server.up = true;
+        server.silent = false;
         expect(await does.newNote("Untitled", 2)).toBe("41");
-        expect(server.posts).toBe(1);
+        expect(server.made).toBe(1);
+        // That one is answered for: the next is a note of its own.
+        expect(await does.newNote("Untitled", 2)).toBe("42");
+    });
+
+    test("an older note of the same title is not taken for one that was never made", async () => {
+        const { server, does } = serve();
+        // Made on the web since the phone last read its lists.
+        const older = { ...note("7", 2), title: "Untitled" };
+        server.lists = { ...server.lists, notes: [...server.lists.notes, older] };
+        server.cut = true;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.cut = false;
+        expect(await does.newNote("Untitled", 2)).toBe("41");
+    });
+
+    test("a try that never left the phone does not forget the note's id", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.silent = false;
+        server.no = new ApiError("signed-out", undefined, false, true);
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "signed-out" });
+        server.no = null;
+        expect(await does.newNote("Untitled", 2)).toBe("41");
+        expect(server.made).toBe(1);
+    });
+
+    test("once the server says that note is gone, the next one is new", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.silent = false;
+        server.no = new ApiError("rejected", 410);
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ status: 410 });
+        server.no = null;
+        expect(await does.newNote("Untitled", 2)).toBe("42");
+    });
+
+    test("nor an older folder of the same name", async () => {
+        const { server, does } = serve();
+        const older = folder(7, null, { name: "Trips" });
+        server.lists = { ...server.lists, folders: [...server.lists.folders, older] };
+        server.cut = true;
+        await expect(does.create("mine", "Trips", null)).rejects.toMatchObject({
+            kind: "offline",
+        });
+        server.cut = false;
+        await does.create("mine", "Trips", null);
+        expect(server.made).toBe(1);
     });
 
     test("nor a second folder, and the one that arrived is not reported as failed", async () => {
         const { server, does } = serve();
         server.silent = true;
         await does.create("mine", "Trips", null);
-        expect(server.posts).toBe(1);
+        expect(server.made).toBe(1);
     });
 
     test("a deleted folder does not stay listed", async () => {
@@ -248,8 +318,8 @@ test("a star and then none: the second waits for the first", async () => {
         teamId: "t",
         userId: "u",
         changed: async () => {},
-        shown: () => null,
         anew: async () => null,
+        newId: () => "key",
     });
     const one = { kind: "folder", id: "2" } as const;
     const both = [does.star(one, true), does.star(one, false)];

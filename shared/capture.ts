@@ -9,6 +9,7 @@
 import { ApiError } from "./api";
 import type { CaptureServer } from "./capture-server";
 import type { Person } from "./mentions";
+import type { Attachment } from "./messages";
 import type { Project } from "./projects";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
@@ -49,6 +50,8 @@ export interface CaptureDraft {
     source?: CaptureSource | null;
     /** Only a task is tied to it. */
     thread?: CaptureThread;
+    /** Pictures and files that go with it, each a copy of our own. Only a task has them. */
+    files?: Attachment[];
     /** Its words came from somewhere else: they are never joined with what someone typed. */
     apart?: boolean;
     /** What was half written before a message was taken. It comes back after that. */
@@ -68,8 +71,24 @@ export interface Captured extends Omit<CaptureDraft, "aside" | "untouched"> {
     refusals: number;
     /** It is not sent any more until the person says so. */
     stopped: null | "refused";
-    /** It is saved, and only its reminder is missing. */
+    /** It is saved, and only its reminder or some of its files are missing. */
     savedAs?: string;
+}
+
+/** What quick capture keeps in the folder for files on their way. */
+export async function captureFiles(
+    store: Pick<CaptureStore, "captureDraft" | "captured">
+): Promise<string[]> {
+    // The draft before and after: a file can go from there into an item and back meanwhile.
+    const before = await store.captureDraft();
+    const items: CaptureDraft[] = await store.captured();
+    const after = await store.captureDraft();
+    const all = [...items];
+    for (const draft of [before, after]) {
+        // Each can have another one waiting behind it.
+        for (let one = draft; one; one = one.aside ?? null) all.push(one);
+    }
+    return [...new Set(all.flatMap(({ files }) => files ?? []).map(({ id }) => id))];
 }
 
 export interface CaptureStore {
@@ -97,7 +116,7 @@ export interface CaptureNotice {
 
 export interface CaptureState {
     draft: CaptureDraft;
-    /** Saved by the person, oldest first, without those whose reminder only is missing. */
+    /** Saved by the person, oldest first, without those the server has already. */
     items: Captured[];
     notice: CaptureNotice | null;
     projects: CaptureProject[];
@@ -123,6 +142,12 @@ export interface CaptureOptions {
     noticeMs?: () => number;
     /** The last project a person chose or opened, on this device. */
     lastProject?: { get(): number | null; set(id: number): void };
+    /** Puts one file on a task that is on the server. Rejects as every request does. */
+    attach?: (taskId: string, file: Attachment) => Promise<void>;
+    /** The task is saved, and the server did not take so many of its files. */
+    onFilesMissed?: (item: Captured, missed: number) => void;
+    /** Some files are not needed here any more. */
+    onFilesDone?: () => void;
     /** The server has it, by this id. */
     onSaved?: (item: Captured, serverId: string) => void;
     /** It is in the sheet again or thrown away, and not on the server any more. */
@@ -178,9 +203,9 @@ function parse<T>(text: string | null, fallback: T): T {
     }
 }
 
-/** The draft, or what waits behind it. Null when there is no text at all. */
+/** The draft, or what waits behind it. Null when there is nothing in it at all. */
 function worthKeeping(draft: CaptureDraft): CaptureDraft | null {
-    return draft.text.trim() ? draft : (draft.aside ?? null);
+    return draft.text.trim() || draft.files?.length ? draft : (draft.aside ?? null);
 }
 
 type Step =
@@ -195,7 +220,8 @@ type Step =
 export function createCapture(options: CaptureOptions) {
     const { store, server, me, newId, today, now = Date.now, onError = () => {} } = options;
     const { noticeMs = () => 4_000, onSaved = () => {}, onTaken = () => {} } = options;
-    const { lastProject = inMemory() } = options;
+    const { lastProject = inMemory(), attach, onFilesMissed = () => {} } = options;
+    const { onFilesDone = () => {} } = options;
     const empty = (): CaptureDraft => ({
         kind: "todo",
         text: "",
@@ -282,11 +308,49 @@ export function createCapture(options: CaptureOptions) {
     async function done(from: CaptureServer, item: Captured, serverId: string): Promise<Step> {
         const next = { ...item, savedAs: serverId, triedAt: null };
         const reminds = item.kind === "todo" && item.remindAt !== null && serverId !== "";
+        const brings = item.kind === "task" && !!item.files?.length && serverId !== "";
         // Were this to fail, it is sent again, and the answer is the same item.
-        await (reminds ? put(next) : remove(item.id));
+        await (reminds || brings ? put(next) : remove(item.id));
         made.set(item.id, serverId);
         if (serverId) onSaved(item, serverId);
+        // Its files follow by themselves: nobody waits for them to see that the task is there.
         if (reminds) await setReminder(from, next);
+        return "saved";
+    }
+
+    /** What is still missing on one that the server has. */
+    const finish = (from: CaptureServer, item: Captured): Promise<Step> =>
+        item.kind === "task" ? sendFiles(item) : setReminder(from, item);
+
+    async function sendFiles(item: Captured): Promise<Step> {
+        let left = item.files ?? [];
+        let missed = 0;
+        const say = () => {
+            if (missed) onFilesMissed(item, missed);
+        };
+        for (const file of left) {
+            try {
+                if (!attach) throw new Error("no way to send a file");
+                await attach(item.savedAs!, file);
+            } catch (error) {
+                onError(error);
+                const problem = kindOf(error);
+                const passes =
+                    problem &&
+                    (["offline", "server", "signed-out"].includes(problem.kind) ||
+                        [401, 408, 429].includes(problem.status ?? 0));
+                if (passes) {
+                    say();
+                    return "later";
+                }
+                missed += 1;
+            }
+            left = left.filter((one) => one !== file);
+            await put({ ...item, files: left });
+        }
+        await remove(item.id);
+        onFilesDone();
+        say();
         return "saved";
     }
 
@@ -316,7 +380,7 @@ export function createCapture(options: CaptureOptions) {
     }
 
     async function send(from: CaptureServer, item: Captured): Promise<Step> {
-        if (item.savedAs) return setReminder(from, item);
+        if (item.savedAs) return finish(from, item);
         /** A try with no clear answer was made, so it may be on the server. */
         let mayBeThere = item.triedAt !== null;
         if (!mayBeThere && (reachedAt === null || now() - reachedAt > REACHED_MS)) {
@@ -396,6 +460,8 @@ export function createCapture(options: CaptureOptions) {
             tried.add(next.id);
             const step = await attempt(from, next.id);
             if (step === "saved" && state.notice?.item.id === next.id) told(next, "saved");
+            // The task is there. Now its files, in the same go.
+            if (step === "saved" && itemOf(next.id)?.files?.length) tried.delete(next.id);
         }
         if (all.some((item) => !item.stopped)) later();
         else pause = FIRST_PAUSE_MS;
@@ -431,7 +497,7 @@ export function createCapture(options: CaptureOptions) {
 
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
-        const { kind, day, remindAt, project, person, due, source, thread, apart } = item;
+        const { kind, day, remindAt, project, person, due, source, thread, apart, files } = item;
         const own = { kind, day, remindAt, project, person, due };
         const { draft } = state;
         // A link belongs to one text only, so these do not become one.
@@ -441,6 +507,7 @@ export function createCapture(options: CaptureOptions) {
                 text: item.text,
                 source,
                 ...(thread && { thread }),
+                ...(files && { files }),
                 apart,
                 aside: worthKeeping(draft),
             };
@@ -488,7 +555,9 @@ export function createCapture(options: CaptureOptions) {
     function left(draft: CaptureDraft): CaptureDraft {
         const over =
             draft.untouched ||
-            (!draft.text.trim() && (draft.source || draft.apart || draft.aside));
+            (!draft.text.trim() &&
+                !draft.files?.length &&
+                (draft.source || draft.apart || draft.aside));
         return over ? upToDate(draft.aside ?? empty()) : draft;
     }
 
@@ -538,7 +607,7 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "text" | "project" | "thread"> & {
+            fields: Pick<CaptureDraft, "kind" | "text" | "project" | "thread" | "files"> & {
                 source: CaptureSource | null;
             }
         ): Promise<void> {
@@ -552,7 +621,7 @@ export function createCapture(options: CaptureOptions) {
             const draft = left(state.draft);
             if (draft === state.draft) return;
             publish({ draft });
-            void writeDraft().catch(onError);
+            void writeDraft().then(onFilesDone, onError);
         },
 
         /** Every change of the sheet. Rejects when the device could not keep it. */
@@ -605,14 +674,16 @@ export function createCapture(options: CaptureOptions) {
             if (step === "enough") {
                 told(item, "kept");
                 void sending.then((late) => {
-                    if (late === "saved" && state.notice?.item.id === item.id) told(item, "saved");
-                    else void flush();
+                    const tell = late === "saved" && state.notice?.item.id === item.id;
+                    if (tell) told(item, "saved");
+                    if (!tell || item.files?.length) void flush();
                 });
                 return "kept";
             }
             if (step === "saved") {
                 told(item, "saved");
-                if (itemOf(item.id)) later();
+                if (item.files?.length) void flush();
+                else if (itemOf(item.id)) later();
                 return "saved";
             }
             const unsaved = itemOf(item.id);
@@ -697,6 +768,7 @@ export function createCapture(options: CaptureOptions) {
             const item = itemOf(id);
             await remove(id);
             if (item) onTaken(item);
+            if (item?.files?.length) onFilesDone();
         },
 
         async refreshProjects() {

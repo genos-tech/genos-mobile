@@ -901,6 +901,80 @@ describe("opened at a message the device does not have", () => {
         expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
     });
 
+    /**
+     * The copy has everything up to 100, the chat could not catch up since the connection came
+     * back, and one message arrives live.
+     */
+    async function behindAndLive() {
+        const chat = await setup(range(1, 100));
+        chat.server.time = message(100).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 105);
+        chat.server.time = message(105).tsSent;
+        chat.server.down = true;
+        await chat.sync.onConnected();
+        return chat;
+    }
+
+    test("a live message is not put after a gap while the chat cannot catch up", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        await sync.onEvent("message.created", message(105));
+        await sync.onEvent("message.created", message(106));
+        await settle();
+        const room = make();
+        await room.open();
+        expect(numbers(room)).toEqual(down(100, 61));
+        // Once it can, everything is there.
+        server.history = range(1, 106);
+        server.time = message(106).tsSent;
+        server.down = false;
+        await room.onConnected();
+        await settle();
+        expect(numbers(room)).toEqual(down(106, Number(numbers(room).at(-1))));
+    });
+
+    test("nor in a chat that is open, and two that arrive together are both held", async () => {
+        const { make, sync, numbers } = await behindAndLive();
+        const room = make();
+        await room.open();
+        await Promise.all([
+            sync.onEvent("message.created", message(104)),
+            sync.onEvent("message.created", message(105)),
+        ]);
+        await settle();
+        expect(numbers(room)).toEqual(down(100, 61));
+    });
+
+    test("a chat that was not caught up yet is asked for when a message arrives", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        server.down = false;
+        await sync.onEvent("message.created", message(105));
+        await settle();
+        const room = make();
+        await room.open();
+        expect(numbers(room)).toEqual(down(105, 66));
+    });
+
+    test("caught up, a live message stands right after the others, also later offline", async () => {
+        const { make, sync, server, numbers } = await behindAndLive();
+        server.down = false;
+        await sync.catchUp("c1");
+        await sync.onEvent("message.created", message(106));
+        server.down = true;
+        const room = make();
+        await room.open();
+        expect(numbers(room).slice(0, 2)).toEqual([106, 105]);
+    });
+
+    test("one's own, sent meanwhile, is not held back", async () => {
+        const { make, sync, numbers } = await behindAndLive();
+        await sync.onEvent("message.created", message(105, { sender: { userId: "me" } }));
+        const room = make();
+        await room.open();
+        expect(numbers(room)[0]).toBe(105);
+    });
+
     /** The copy has everything up to 100, and one that arrived live after a gap. */
     async function liveAfterGap() {
         const chat = await setup(range(1, 100));
@@ -988,5 +1062,73 @@ describe("opened at a message the device does not have", () => {
         await room.loadOlder();
         expect(numbers(room)).toEqual(down(140, 1));
         expect(room.get().older).toBe("end");
+    });
+});
+
+describe("a look-up that left a gap, then the chat opened as usual", () => {
+    /** The copy has everything up to 300. 600 more came, and one of them was opened from a search. */
+    async function lookedUp() {
+        const chat = await setup(range(1, 300));
+        chat.server.time = message(300).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 900);
+        chat.server.time = message(900).tsSent;
+        chat.server.newDown = true;
+        const found = chat.make({ at: message(800).id });
+        await found.open();
+        found.close();
+        chat.server.down = true;
+        return chat;
+    }
+
+    test("offline it ends where the copy is complete", async () => {
+        const { make, numbers } = await lookedUp();
+        const room = make();
+        await room.open();
+        expect(room.get().status).toBe("ready");
+        expect(numbers(room)).toEqual(down(300, 261));
+    });
+
+    test("one that arrives meanwhile is not put right after the old ones", async () => {
+        const { make, numbers, store } = await lookedUp();
+        const room = make();
+        await room.open();
+        await store.save(message(901));
+        await settle();
+        expect(numbers(room)).toEqual(down(300, 261));
+    });
+
+    test("what was looked up is there again once the chat caught up", async () => {
+        const { make, server, numbers } = await lookedUp();
+        const room = make();
+        await room.open();
+        server.down = false;
+        server.newDown = false;
+        await room.onConnected();
+        await settle();
+        expect(numbers(room)[0]).toBe(900);
+        expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
+        server.down = true;
+        const again = make();
+        await again.open();
+        expect(numbers(again)[0]).toBe(900);
+    });
+
+    test("a look-up that reaches the copy hides nothing", async () => {
+        const chat = await setup(range(1, 300));
+        chat.server.time = message(300).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 320);
+        chat.server.time = message(320).tsSent;
+        chat.server.newDown = true;
+        const found = chat.make({ at: message(310).id });
+        await found.open();
+        found.close();
+        chat.server.down = true;
+        const room = chat.make();
+        await room.open();
+        expect(chat.numbers(room)).toEqual(down(320, 281));
     });
 });

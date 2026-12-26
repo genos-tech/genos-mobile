@@ -20,6 +20,9 @@ import { useHiddenAfter, useUnlisted } from "@/features/chat-page/use-chat-profi
 import { usePins } from "@/features/chat-page/use-pins";
 import { NotInChat } from "@/features/chats/not-in-chat";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { useHuddlesOn } from "@/features/huddle/huddle";
+import { HuddleButton } from "@/features/huddle/huddle-button";
+import { LiveBar } from "@/features/huddle/live-bar";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
@@ -35,7 +38,7 @@ import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
-import { chatName } from "@shared/chat-row";
+import { chatName, partnerId } from "@shared/chat-row";
 import { profileName } from "@shared/chat-profile";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
@@ -267,6 +270,9 @@ export function ChatScreen({
     const keyOf = (item: Item) =>
         isUnsent(item) ? item.correlationId : (room?.keyOf(item) ?? item.id);
 
+    // Not alone with oneself, nor where nothing can be written any more.
+    const alone = chat?.kind === ChatKind.direct && [null, userId].includes(partnerId(chat));
+    const huddles = useHuddlesOn() && chat !== null && !archived && !alone && !partner?.blocked;
     const detail = members > 1 ? format(t.chat.members, { count: members }) : undefined;
     const title = (
         <Stack.Screen
@@ -280,6 +286,7 @@ export function ChatScreen({
                                   to={`/chat/${id}/profile`}
                                   name={[name, detail].filter(Boolean).join(", ")}
                                   hint={t.chatPage.about}
+                                  buttons={huddles ? TWO_BUTTONS : undefined}
                               >
                                   <BarTitle
                                       name={name}
@@ -302,6 +309,10 @@ export function ChatScreen({
                                   />
                               </BarLink>
                           )
+                        : undefined,
+                headerRight:
+                    huddles && status !== "gone"
+                        ? () => <HuddleButton channelId={id} />
                         : undefined,
             }}
         />
@@ -352,6 +363,7 @@ export function ChatScreen({
                 onFieldGrew={onFieldGrew}
                 notice={copied ?? missing}
                 noticeIcon={copied ? "link" : undefined}
+                above={huddles ? <LiveBar channelId={id} userId={userId} /> : null}
                 hidden={search.typed !== ""}
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}
@@ -514,6 +526,9 @@ function ToNewest({ bottom, onPress }: { bottom: number; onPress: () => void }) 
         </Pressable>
     );
 }
+
+/** The room a bar needs with the headset next to the search. */
+const TWO_BUTTONS = 232;
 
 /** In the bar, which has a fixed height. */
 const BAR_PICTURE = 30;

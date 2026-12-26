@@ -52,12 +52,13 @@ const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 // Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
 // build has them only when asked for, and a release always. The link between the website and the app
-// needs the paid team too, so it is in the same builds.
+// needs the paid team too, and so does the folder of the share extension: they are in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
 const USES = {
-    NSCameraUsageDescription: "To take a photo for a message.",
+    NSCameraUsageDescription: "To take a photo for a message, and to be seen in a huddle.",
+    NSMicrophoneUsageDescription: "To be heard in a huddle.",
     NSPhotoLibraryUsageDescription: "To add photos you choose to a message.",
 };
 
@@ -85,6 +86,9 @@ const config: ExpoConfig = {
             // With it, every web view of the app must set `limitsNavigationsToAppBoundDomains`
             // (`__tests__/web-views.test.ts`): it stays on genosai.dev or pages of the app's own.
             WKAppBoundDomains: [site],
+            // A huddle goes on while the phone is locked or another app is in front (MIP-4003).
+            // Needs no entitlement, so a free team can sign it.
+            UIBackgroundModes: ["audio"],
             // Read by `modules/genos-passkey`: without it the app has no passkey button.
             ...(push ? { GenosPasskeySite: site } : {}),
             NSAppTransportSecurity: {
@@ -96,7 +100,9 @@ const config: ExpoConfig = {
     locales: {
         ja: {
             ios: {
-                NSCameraUsageDescription: "メッセージに添付する写真を撮影するために使用します。",
+                NSCameraUsageDescription:
+                    "メッセージに添付する写真の撮影と、ハドルで映像を届けるために使用します。",
+                NSMicrophoneUsageDescription: "ハドルで声を届けるために使用します。",
                 NSPhotoLibraryUsageDescription:
                     "選択した写真をメッセージに添付するために使用します。",
             },
@@ -111,6 +117,16 @@ const config: ExpoConfig = {
         ["expo-secure-store", { faceIDPermission: false }],
         // The database on the device is encrypted.
         ["expo-sqlite", { useSQLCipher: true }],
+        // The calls of a chat (LiveKit). Before the picker: the one
+        // named last works first, and the picker takes the microphone's text out.
+        "@livekit/react-native-expo-plugin",
+        [
+            "@config-plugins/react-native-webrtc",
+            {
+                cameraPermission: USES.NSCameraUsageDescription,
+                microphonePermission: USES.NSMicrophoneUsageDescription,
+            },
+        ],
         [
             "expo-image-picker",
             {
@@ -129,7 +145,7 @@ const config: ExpoConfig = {
         // Named also without push: left out, it would still be applied, with the Apple push
         // entitlement in every build.
         ["expo-notifications", { enableRemoteNotifications: push }],
-        ...(push ? ["./plugins/with-push"] : []),
+        ...(push ? ["./plugins/with-push", "./plugins/with-share"] : []),
         // Sign in with Apple needs a paid team too, so it is in the builds that have push. The
         // package's own plugin would otherwise put its entitlement into every build.
         ...(push ? [] : ["./plugins/without-apple-sign-in"]),

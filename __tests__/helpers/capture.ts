@@ -1,13 +1,12 @@
 /** Quick capture with the real store and a server that takes everything. */
 import { createStore, migrate } from "@/features/offline/store";
 import { ApiError } from "@shared/api";
-import { type Captured, createCapture } from "@shared/capture";
+import { type Captured, type CaptureOptions, createCapture } from "@shared/capture";
 import type { CaptureServer } from "@shared/capture-server";
 
 import { nodeDatabase } from "./node-database";
 
-export async function testCapture() {
-    const db = nodeDatabase();
+export async function testCapture(more: Partial<CaptureOptions> = {}, db = nodeDatabase()) {
     await migrate(db);
     const sent: Captured[] = [];
     const link = { up: true, refuse: null as ApiError | null, wait: null as Promise<void> | null };
@@ -40,7 +39,8 @@ export async function testCapture() {
         me: { userId: "me", name: "Mika Lund" },
         newId: () => `c${(ids += 1)}`,
         today: () => "2026-12-24",
+        ...more,
     });
     await capture.open();
-    return { capture, sent, link };
+    return { capture, sent, link, db };
 }

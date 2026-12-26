@@ -2,6 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 
+import { huddleProblems } from "./check-ios-huddle.mjs";
+
 const app = readdirSync("ios").find((name) => existsSync(`ios/${name}/Info.plist`));
 if (!app) throw new Error("No ios/<app>/Info.plist. Run `npm run prebuild:ios` first.");
 const plist = readFileSync(`ios/${app}/Info.plist`, "utf8");
@@ -69,6 +71,36 @@ for (const mark of ["mark-claude.png", "mark-chatgpt.png"]) {
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPush"))) {
     problems.push("the key of the notifications must be linked");
 }
+// Without it a notification has a Reply, and what is typed there goes nowhere.
+if (!linked.some((one) => one.appDelegateSubscribers.includes("PushReplyHost"))) {
+    problems.push("an answer to a notification must be listened for from the start");
+}
+// Without one of these Genos is not in the share sheet, or what is shared never gets to the app.
+if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.share"?;/.test(project)) {
+    problems.push("the share extension must be in the project");
+}
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosSharedIn"))) {
+    problems.push("what is shared must be linked");
+}
+// The app would import the extension in place of its own part, and not compile.
+for (const extension of ["GenosNotifications", "GenosShare"]) {
+    if (linked.some(({ pods }) => pods.some(({ podName }) => podName === extension))) {
+        problems.push(`no part of the app may be called ${extension} as well`);
+    }
+}
+const shareInfo = readFileSync("ios/GenosShare/Info.plist", "utf8");
+for (const [name, text] of [
+    ["ios/GenosShare/Info.plist", shareInfo],
+    [`ios/${app}/Info.plist`, plist],
+]) {
+    if (!/<key>GenosShareGroup<\/key>\s*<string>group\.dev\.genosai\.app<\/string>/.test(text)) {
+        problems.push(`${name} must name the folder of what is shared`);
+    }
+}
+if (!shareInfo.includes("<string>genos://share</string>")) {
+    problems.push("the share extension must open the release");
+}
+problems.push(...huddleProblems());
 if (problems.length) {
     console.error(`Release project check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);

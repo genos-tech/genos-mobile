@@ -143,13 +143,16 @@ export async function pickFiles(): Promise<Original[]> {
 const own = () => new Directory(Paths.cache, "picked");
 let count = 0;
 
+/** A folder for something that comes in, not made yet. `discardAll` knows it. */
+export const newPlace = () => new Directory(own(), `${Date.now()}-${++count}`);
+
 /**
  * The library asks the system for a copy, and Apple says only that it is temporary, not where it
  * is. So it moves at once to a place that `discardAll` knows.
  */
 function toOwnFolder(uri: string): string {
     try {
-        const place = new Directory(own(), `${Date.now()}-${++count}`);
+        const place = newPlace();
         place.create({ intermediates: true });
         const copy = isFolder(uri) ? new Directory(uri) : new File(uri);
         copy.moveSync(place);

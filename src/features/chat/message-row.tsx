@@ -576,7 +576,7 @@ function FlagMark({ remind, large }: { remind: string | null; large: boolean }) 
             <SymbolView
                 testID="mark-flagged"
                 name="flag.fill"
-                tintColor={colors.warn}
+                tintColor={colors.flag}
                 size={size}
             />
             {remind ? (

@@ -1,0 +1,214 @@
+/**
+ * LiveKit, behind the few words the call needs. The only file that imports its libraries.
+ * `src/features/huddle/huddle.ts` loads it when a huddle opens and never before: it is large, and it
+ * changes globals.
+ */
+import {
+    AudioSession,
+    registerGlobals,
+    VideoTrack,
+    type VideoTrackProps,
+} from "@livekit/react-native";
+import {
+    createLocalVideoTrack,
+    DisconnectReason,
+    type LocalVideoTrack,
+    LogLevel,
+    type Participant,
+    Room,
+    RoomEvent,
+    setLogLevel,
+    Track,
+    VideoPresets,
+} from "livekit-client";
+
+import {
+    type CloseReason,
+    DeviceFailed,
+    type HuddleRoom,
+    type RoomEvents,
+    type Trouble,
+} from "@shared/huddle-call";
+
+// Sets up the sound too: iOS plays and records with its cancelling of echo while a call runs, over
+// the speaker unless something is plugged in or connected, and gives the sound back after it.
+registerGlobals();
+// Its lines can name addresses of the media server. The app logs what it needs to know itself.
+setLogLevel(LogLevel.silent);
+
+/** A picture of somebody's camera or screen, for `HuddleVideo` to draw. */
+export interface Picture {
+    /** Another one when the camera is opened anew. */
+    key: string;
+    /** All of a screen matters. Of a person, the face does. */
+    isScreen: boolean;
+    /** One's own face, as in a mirror. */
+    mirrored: boolean;
+    ref: VideoTrackProps["trackRef"];
+}
+
+type Facing = "user" | "environment";
+
+export function closeReasonOf(reason: DisconnectReason | undefined): CloseReason {
+    switch (reason) {
+        case DisconnectReason.DUPLICATE_IDENTITY:
+            return "moved";
+        case DisconnectReason.PARTICIPANT_REMOVED:
+            return "removed";
+        case DisconnectReason.ROOM_DELETED:
+        case DisconnectReason.ROOM_CLOSED:
+            return "ended";
+        default:
+            return "lost";
+    }
+}
+
+export function troubleOf(error: unknown): Trouble {
+    switch ((error as { name?: unknown } | null)?.name) {
+        // The library's own name for a "no" to the permission.
+        case "SecurityError":
+        case "NotAllowedError":
+        case "PermissionDeniedError":
+            return "blocked";
+        case "NotFoundError":
+        case "DevicesNotFoundError":
+        case "OverconstrainedError":
+            return "missing";
+        case "NotReadableError":
+        case "TrackStartError":
+            return "busy";
+        default:
+            return "other";
+    }
+}
+
+async function device(change: Promise<unknown>): Promise<void> {
+    try {
+        await change;
+    } catch (error) {
+        throw new DeviceFailed(troubleOf(error));
+    }
+}
+
+/** A blip that mends itself this fast is not worth a word. */
+const BLIP_MS = 1500;
+const CAMERA = { resolution: VideoPresets.h720.resolution };
+
+/** The system's own list of where the sound goes: the phone, its speaker, headphones, a car. */
+export const chooseSpeaker = (): Promise<void> => AudioSession.showAudioRoutePicker();
+
+export const HuddleVideo = ({ picture }: { picture: Picture }) => (
+    <VideoTrack
+        key={picture.key}
+        trackRef={picture.ref}
+        mirror={picture.mirrored}
+        objectFit={picture.isScreen ? "contain" : "cover"}
+        style={{ flex: 1 }}
+    />
+);
+
+/** One's own picture before the call. `stop` lets the camera go. */
+export async function openCamera(): Promise<{ picture: Picture; stop: () => void }> {
+    try {
+        const track = await createLocalVideoTrack({ ...CAMERA, facingMode: "user" });
+        // It is in no room yet, so there is only as much of a reference as is drawn from.
+        const ref = { publication: { track } } as unknown as Picture["ref"];
+        const picture = { key: "preview", isScreen: false, mirrored: true, ref };
+        return { picture, stop: () => track.stop() };
+    } catch (error) {
+        throw new DeviceFailed(troubleOf(error));
+    }
+}
+
+export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
+    const room = new Room({
+        // A picture that nobody looks at is not sent, nor made.
+        adaptiveStream: true,
+        dynacast: true,
+        audioCaptureDefaults: {
+            echoCancellation: true,
+            autoGainControl: true,
+            noiseSuppression: true,
+        },
+        videoCaptureDefaults: CAMERA,
+    });
+    let left = false;
+    let blip: ReturnType<typeof setTimeout> | undefined;
+    let facing: Facing = "user";
+
+    const pictureOf = (participant: Participant, source: Track.Source): Picture | null => {
+        const publication = participant.getTrackPublication(source);
+        if (!publication?.videoTrack || publication.isMuted) return null;
+        const isScreen = source === Track.Source.ScreenShare;
+        return {
+            key: `${participant.identity} ${publication.trackSid}`,
+            isScreen,
+            mirrored: participant.isLocal && !isScreen && facing === "user",
+            ref: { participant, source, publication },
+        };
+    };
+    const changed = () => {
+        if (!left) events.onPeople();
+    };
+    for (const event of [
+        RoomEvent.ParticipantConnected,
+        RoomEvent.ParticipantDisconnected,
+        RoomEvent.ActiveSpeakersChanged,
+        RoomEvent.TrackMuted,
+        RoomEvent.TrackUnmuted,
+        RoomEvent.TrackSubscribed,
+        RoomEvent.TrackUnsubscribed,
+        RoomEvent.TrackUnpublished,
+        RoomEvent.LocalTrackPublished,
+        RoomEvent.LocalTrackUnpublished,
+    ] as const) {
+        room.on(event, changed);
+    }
+    room.on(RoomEvent.SignalReconnecting, () => {
+        clearTimeout(blip);
+        blip = setTimeout(events.onReconnecting, BLIP_MS);
+    });
+    room.on(RoomEvent.Reconnecting, () => {
+        clearTimeout(blip);
+        events.onReconnecting();
+    });
+    room.on(RoomEvent.Reconnected, () => {
+        clearTimeout(blip);
+        events.onReconnected();
+    });
+    room.on(RoomEvent.Disconnected, (reason) => {
+        clearTimeout(blip);
+        if (!left) events.onClosed(closeReasonOf(reason));
+    });
+
+    return {
+        connect: (url, token) => room.connect(url, token),
+        people: () =>
+            [...room.remoteParticipants.values(), room.localParticipant].map((participant) => ({
+                id: participant.identity,
+                isMe: participant.isLocal,
+                speaking: participant.isSpeaking,
+                micOn: participant.isMicrophoneEnabled,
+                camera: pictureOf(participant, Track.Source.Camera),
+                screen: pictureOf(participant, Track.Source.ScreenShare),
+            })),
+        setMicrophone: (on) => device(room.localParticipant.setMicrophoneEnabled(on)),
+        setCamera: (on) =>
+            device(
+                room.localParticipant.setCameraEnabled(on, on ? { facingMode: facing } : undefined)
+            ),
+        async turnCamera() {
+            const track = room.localParticipant.getTrackPublication(Track.Source.Camera)
+                ?.videoTrack as LocalVideoTrack | undefined;
+            if (!track) return;
+            const other: Facing = facing === "user" ? "environment" : "user";
+            await device(track.restartTrack({ ...CAMERA, facingMode: other }));
+            facing = other;
+        },
+        leave() {
+            left = true;
+            clearTimeout(blip);
+            void room.disconnect().catch(() => {});
+        },
+    };
+}

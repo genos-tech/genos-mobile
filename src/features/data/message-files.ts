@@ -8,6 +8,7 @@ import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
 import { discardAll, pickedInUse } from "@/platform/pick";
 import type { TeamPlace } from "@/platform/team-place";
 import { download, upload } from "@/platform/transfer";
+import { captureFiles, type CaptureStore } from "@shared/capture";
 import { createFiles, type Files } from "@shared/files";
 import { createOutgoing, type OutgoingOptions } from "@shared/outgoing";
 
@@ -34,7 +35,7 @@ export async function openMessageFiles(onError: (error: unknown) => void): Promi
 }
 
 export function openOutgoing(
-    store: OutgoingOptions["store"],
+    store: OutgoingOptions["store"] & Pick<CaptureStore, "captureDraft" | "captured">,
     files: Files,
     place: TeamPlace,
     /** Another team is open, where something may be being picked right now. */
@@ -54,6 +55,7 @@ export function openOutgoing(
         folder: outgoingFiles(place),
         store,
         newId: () => Crypto.randomUUID(),
+        held: () => captureFiles(store),
         async limitMb() {
             const plan = await api?.get<{ upload_max_mb?: unknown }>("/api/v2/agent/features/");
             return typeof plan?.upload_max_mb === "number" ? plan.upload_max_mb : null;

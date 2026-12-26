@@ -1,0 +1,194 @@
+/**
+ * The person's huddles and the one call this phone is in. They belong to the person and not to the
+ * team that is open: a call goes on while another team opens, and ends with the sign-out.
+ *
+ * `data.ts` hands on the live events. The media library is loaded at the first call, not before.
+ */
+import { useMemo, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+
+import { showToast } from "@/features/safety/toast";
+import { api } from "@/features/session/session";
+import { getMessages } from "@/i18n";
+import { deviceId } from "@/platform/device-id";
+import { haptics } from "@/platform/haptics";
+import type { Picture } from "@/platform/huddle-room";
+import { log } from "@/platform/log";
+import { servers } from "@/platform/servers";
+import {
+    type Call,
+    createHuddleCall,
+    type EndReason,
+    type HuddleCall,
+    type Wants,
+} from "@shared/huddle-call";
+import {
+    createHuddles,
+    createHuddleServer,
+    type Huddles,
+    type HuddleServer,
+    type HuddlesState,
+    type LiveHuddle,
+} from "@shared/huddles";
+
+export type { Picture };
+type Media = Pick<
+    typeof import("@/platform/huddle-room"),
+    "createHuddleRoom" | "openCamera" | "chooseSpeaker" | "HuddleVideo"
+>;
+
+/** Only in a build with the simulator check, and in tests: invented people, no server. */
+interface Invented {
+    server: HuddleServer;
+    media: Media;
+    names: Map<string, string>;
+}
+
+interface Parts {
+    userId: string;
+    huddles: Huddles;
+    call: HuddleCall<Picture>;
+}
+
+const onError = (error: unknown) => log.warn("huddle.failed", { name: (error as Error).name });
+
+let parts: Parts | null = null;
+let media: Media | null = null;
+const listeners = new Set<() => void>();
+const NOTHING: HuddlesState = { on: false, byChannel: new Map(), rings: [] };
+
+export async function loadMedia(): Promise<Media> {
+    media ??= await import("@/platform/huddle-room");
+    return media;
+}
+/** What was loaded with the first picture. Null before there was one. */
+export const loadedMedia = (): Media | null => media;
+
+const tell = () => listeners.forEach((listener) => listener());
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+};
+
+function onEnd(reason: EndReason) {
+    const t = getMessages().huddle;
+    const text =
+        reason === "ended" ||
+        reason === "alone" ||
+        reason === "removed" ||
+        reason === "notConnected"
+            ? t.over[reason]
+            : t.refused[reason];
+    if (reason !== "ended") haptics.error();
+    showToast({ text, tone: reason === "ended" || reason === "alone" ? "done" : "problem" });
+}
+
+/** What the open team knows of people. Another one takes its place when the team changes. */
+interface Team {
+    blocked: () => ReadonlySet<string>;
+    name: (userId: string) => string | undefined;
+}
+let team: Team | null = null;
+/** Who was in a call, or rang, may not be in the team that opened meanwhile. */
+const names = new Map<string, string>();
+
+export function nameOf(userId: string | null): string | null {
+    if (!userId) return null;
+    const name = team?.name(userId);
+    if (name) names.set(userId, name);
+    return name || (names.get(userId) ?? null);
+}
+
+/** For the person who is signed in, at each team that opens. A call of theirs goes on. */
+export function startHuddles(userId: string, now: Team, test?: Invented): void {
+    team = now;
+    if (parts?.userId === userId) return;
+    stopHuddles();
+    team = now;
+    if (test) {
+        media = test.media;
+        test.names.forEach((name, id) => names.set(id, name));
+    }
+    const server =
+        test?.server ?? (api && servers.live ? createHuddleServer(api, deviceId) : null);
+    if (!server) return;
+    const blocked = () => team?.blocked() ?? new Set<string>();
+    const huddles = createHuddles({ server, userId, blocked, onError });
+    const call = createHuddleCall<Picture>({
+        server,
+        huddles,
+        userId,
+        createRoom: async (events) => (await loadMedia()).createHuddleRoom(events),
+        onEnd,
+        onStayFailed: () =>
+            showToast({ text: getMessages().huddle.messages.stayFailed, tone: "problem" }),
+        onError,
+    });
+    huddles.subscribe(tell);
+    call.subscribe(tell);
+    parts = { userId, huddles, call };
+    tell();
+}
+
+/** Hangs up too: at a sign-out. */
+export function stopHuddles(): void {
+    const was = parts;
+    parts = null;
+    team = null;
+    names.clear();
+    was?.call.stop();
+    was?.huddles.stop();
+    tell();
+}
+export const refreshHuddles = (): void => void parts?.huddles.refresh();
+export const onHuddleEvent = (name: string, payload: unknown): void =>
+    parts?.huddles.onEvent(name, payload);
+/** By a notification: the live connection may have missed it. */
+export const heardOfCall = refreshHuddles;
+
+/** Once no call is left, or at once. A call goes on while the app is not in front. */
+export function afterCall(run: () => void): void {
+    if (!parts?.call.get()) return run();
+    const stop = subscribe(() => {
+        if (parts?.call.get()) return;
+        stop();
+        run();
+    });
+}
+
+AppState.addEventListener("change", (state) => {
+    // "inactive" is the app under a system alert or the control centre: still in front.
+    if (state !== "inactive") void parts?.call.setFront(state === "active").catch(onError);
+});
+
+export const openCall = (): HuddleCall<Picture> | null => parts?.call ?? null;
+export const openHuddles = (): Huddles | null => parts?.huddles ?? null;
+
+/** As they were last chosen before a huddle, while the app is open. */
+let lastWants: Wants = { microphone: true, camera: false };
+export const wantsBefore = (): Wants => lastWants;
+export const keepWants = (wants: Wants): void => {
+    lastWants = wants;
+};
+
+export const useCall = (): Call<Picture> | null =>
+    useSyncExternalStore(subscribe, () => parts?.call.get() ?? null);
+
+/** One value of the list. The component is drawn again only when that value changes. */
+const useHuddles = <T>(select: (state: HuddlesState) => T): T =>
+    useSyncExternalStore(subscribe, () => select(parts?.huddles.get() ?? NOTHING));
+
+/** Whether there are huddles at all. Without them nothing of this is shown. */
+export const useHuddlesOn = (): boolean => useHuddles((state) => state.on);
+export const useLiveHuddle = (channelId: string): LiveHuddle | null =>
+    useHuddles((state) => state.byChannel.get(channelId) ?? null);
+export const useRings = () => useHuddles((state) => state.rings);
+
+/** How many people are in the huddle of each chat. */
+export function useHuddleSizes(): ReadonlyMap<string, number> {
+    const byChannel = useHuddles((state) => state.byChannel);
+    return useMemo(
+        () => new Map([...byChannel].map(([id, { participants }]) => [id, participants.length])),
+        [byChannel]
+    );
+}

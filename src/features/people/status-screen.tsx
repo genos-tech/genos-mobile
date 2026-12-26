@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { confirmButton } from "@/components/confirm-button";
 import type { MenuItem } from "@/components/menu";
 import { MenuRow } from "@/components/menu-row";
 import { Press } from "@/components/press";
@@ -131,9 +132,7 @@ export function StatusScreen() {
         <>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
-                    disabled={!status || same || busy || !ready}
+                    {...confirmButton(!status || same || busy || !ready)}
                     onPress={() => save(status, end)}
                 >
                     {busy ? words.saving : words.save}
@@ -166,6 +165,8 @@ export function StatusScreen() {
                             style={{
                                 minWidth: MIN_TOUCH,
                                 minHeight: 52,
+                                // The words begin where those of the rows below do.
+                                marginEnd: Math.min(0, EMOJI * scale - MIN_TOUCH),
                                 // The picture stands at the edge where every row begins.
                                 alignItems: "flex-start",
                                 justifyContent: "center",
@@ -174,14 +175,17 @@ export function StatusScreen() {
                             {emoji ? (
                                 <ThemedText
                                     allowFontScaling={false}
-                                    style={{ fontSize: EMOJI, lineHeight: EMOJI * 1.3 }}
+                                    style={{
+                                        fontSize: EMOJI * scale,
+                                        lineHeight: EMOJI * scale * 1.3,
+                                    }}
                                 >
                                     {emoji}
                                 </ThemedText>
                             ) : (
                                 <SymbolView
                                     name="face.smiling"
-                                    size={EMOJI}
+                                    size={EMOJI * scale}
                                     tintColor={colors.textSecondary}
                                 />
                             )}
@@ -280,7 +284,11 @@ export function StatusScreen() {
                             >
                                 <ThemedText
                                     allowFontScaling={false}
-                                    style={{ width: EMOJI, fontSize: 20, lineHeight: 26 }}
+                                    style={{
+                                        width: EMOJI * scale,
+                                        fontSize: 20 * scale,
+                                        lineHeight: 26 * scale,
+                                    }}
                                 >
                                     {sign}
                                 </ThemedText>

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { Settings } from "react-native";
 
 import { useOpenFile } from "@/features/files/use-files";
+import { openCall } from "@/features/huddle/huddle";
 import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
@@ -36,6 +37,11 @@ const SCREENS = [
     "/add-people?chat=test-chat-4",
     "/add-people?chat=test-chat-people",
     "/chat/test-chat-4/pinned",
+    // A huddle: the window before it, and the call itself.
+    "/huddle?chat=test-chat-1",
+    "/huddle?chat=test-chat-4&join=1",
+    "/call",
+    "/chat/test-chat-4",
     "/flagged",
     "/inbox",
     "/genos-report/test-inbox-6",
@@ -67,6 +73,15 @@ const SCREENS = [
     "/todo?id=2",
     "/todo?id=6",
     "/remind?todoId=1",
+    "/todo-tags",
+    "/todo-tag?id=2",
+    "/todo-repeats",
+    // A new repeating to-do, a weekly one, and a paused one that ends.
+    "/todo-repeat",
+    "/todo-repeat?id=1",
+    "/todo-repeat?id=2",
+    // A milestone, for its star.
+    "/task/test-task-180",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
@@ -110,7 +125,14 @@ export function useTestPath(signedIn: boolean) {
         const screen = file ? "/chat/test-chat-2" : SCREENS.find((one) => one === path);
         if (!screen) return;
         // After the tabs are up, as if the person had opened it from there.
-        const timers = [setTimeout(() => router.push(screen), 1000)];
+        const timers = [setTimeout(go, 1000)];
+        function go() {
+            // The call's screen closes when there is no call yet. It covers everything, and the web
+            // part does not go on loading while it is covered, so the job would wait in vain.
+            const early = !openCall()?.get() || Settings.get("genosWebPart") !== "ready";
+            if (screen === "/call" && early) timers.push(setTimeout(go, 250));
+            else router.push(screen!);
+        }
         if (file) {
             const [address, name] = FILES[file];
             const open = () =>

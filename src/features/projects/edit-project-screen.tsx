@@ -8,7 +8,8 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { HEAD_PICTURE } from "@/components/profile";
-import { TextField } from "@/components/text-field";
+import { ROW_START } from "@/components/rows";
+import { FieldCard, TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { EditForm, PictureField } from "@/features/people/edit-form";
@@ -137,24 +138,26 @@ export function EditProjectScreen({ id }: { id: number }) {
                     path={project?.picture}
                 />
             </PictureField>
-            <TextField
-                label={words.name}
-                value={shown.name}
-                maxLength={LONGEST_NAME}
-                editable={!busy && !!project}
-                onChangeText={(name) => set({ name })}
-            />
             <View style={{ gap: spacing.xs }}>
-                <TextField
-                    label={t.project.code}
-                    value={shown.code}
-                    maxLength={LONGEST_CODE}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    editable={!busy && !!project}
-                    onChangeText={(code) => set({ code })}
-                />
-                <ThemedText variant="footnote">
+                <FieldCard>
+                    <TextField
+                        label={words.name}
+                        value={shown.name}
+                        maxLength={LONGEST_NAME}
+                        editable={!busy && !!project}
+                        onChangeText={(name) => set({ name })}
+                    />
+                    <TextField
+                        label={t.project.code}
+                        value={shown.code}
+                        maxLength={LONGEST_CODE}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        editable={!busy && !!project}
+                        onChangeText={(code) => set({ code })}
+                    />
+                </FieldCard>
+                <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
                     {readCode(wanted.code)
                         ? format(words.codeHint, { code: wanted.code })
                         : words.codeWrong}

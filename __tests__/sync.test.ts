@@ -260,7 +260,7 @@ test("also when only the live event tells of it, and not for others' messages", 
     await sync.onEvent("message.created", { ...event("m1", "me"), correlation_id: "id-1" });
     await sync.onEvent("message.created", event("m2", "ben"));
     await sync.onEvent("message.updated", event("m1", "me"));
-    expect(log).toEqual(["own m1"]);
+    expect(log.filter((line) => line.startsWith("own "))).toEqual(["own m1"]);
 });
 
 test("a chat is reported as complete after its main timeline and its threads", async () => {
@@ -362,6 +362,26 @@ test("a lost answer does not make a second message", async () => {
     await sync.flush();
     expect(server.size).toBe(1);
     expect(await shown()).toEqual(["one"]);
+    expect(await store.unsent()).toEqual([]);
+});
+
+test("an answer from a notification is taken in once, under its own id", async () => {
+    const { sync, store, server, link } = await setup();
+    const answer = {
+        channelId: "c1",
+        parentId: "root",
+        body: [],
+        bodyText: "Yes",
+        correlationId: "from-notification",
+        createdAt: 5,
+    };
+    link.up = false;
+    await sync.adopt(answer);
+    await sync.adopt(answer);
+    expect(await store.unsent()).toEqual([{ ...answer, failed: false }]);
+    link.up = true;
+    await sync.flush();
+    expect([...server.keys()]).toEqual(["from-notification"]);
     expect(await store.unsent()).toEqual([]);
 });
 

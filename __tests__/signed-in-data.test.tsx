@@ -535,6 +535,7 @@ test("what the parts ask for at once, at the first connection and at the next on
         "/api/v3/channels/",
         "/api/v3/channels/changed/",
         "/api/v3/flags/",
+        "/api/v3/huddles/live/",
         "/api/v3/pins/",
         "/api/v3/reminders/",
     ];
