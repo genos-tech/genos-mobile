@@ -1,13 +1,61 @@
-import { type ComponentRef, type ReactNode, type Ref, useState } from "react";
-import { TextInput, type TextInputProps, View } from "react-native";
+import {
+    Children,
+    type ComponentRef,
+    createContext,
+    type ReactNode,
+    type Ref,
+    use,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from "react";
+import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 
-import { colors, MIN_TOUCH, radius, spacing, type } from "@/theme";
+import { colors, radius, spacing, type } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
 export type TextFieldRef = ComponentRef<typeof TextInput>;
 
-/** One line of input under its label. `children` is a control inside the field, at its end. */
+const InFields = createContext(false);
+
+/** Fields that belong together, as the rows of one card. */
+export function FieldCard({ children }: { children: ReactNode }) {
+    return (
+        <InFields value={true}>
+            <View
+                style={{
+                    borderRadius: radius.rows,
+                    borderCurve: "continuous",
+                    borderWidth: 1,
+                    borderColor: colors.fieldLine,
+                    overflow: "hidden",
+                    backgroundColor: colors.sheetFill,
+                }}
+            >
+                {Children.toArray(children).map((field, index) => (
+                    <View key={index}>
+                        {index ? (
+                            <View
+                                style={{
+                                    height: StyleSheet.hairlineWidth,
+                                    marginStart: spacing.md,
+                                    backgroundColor: colors.separator,
+                                }}
+                            />
+                        ) : null}
+                        {field}
+                    </View>
+                ))}
+            </View>
+        </InFields>
+    );
+}
+
+/**
+ * One line of input under its label, on a card of its own or as a row of `FieldCard`. `children` is
+ * a control inside the field, at its end.
+ */
 export function TextField({
     label,
     children,
@@ -22,25 +70,31 @@ export function TextField({
     ref?: Ref<TextFieldRef>;
 }) {
     const [focused, setFocused] = useState(false);
-    return (
-        <View style={{ gap: spacing.xs }}>
-            {/* VoiceOver reads it as the field's name. */}
-            <ThemedText variant="secondary" accessible={false}>
-                {label}
-            </ThemedText>
-            <View
+    const input = useRef<TextFieldRef>(null);
+    useImperativeHandle(ref, () => input.current!, []);
+    const row = (
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {/* The whole row takes the tap, not only the line that is written on. */}
+            <Pressable
+                accessible={false}
+                onPress={() => input.current?.focus()}
                 style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    borderRadius: radius.card,
-                    borderCurve: "continuous",
-                    borderWidth: 1,
-                    borderColor: focused ? colors.accentText : colors.textTertiary,
-                    backgroundColor: colors.surface,
+                    flex: 1,
+                    gap: 2,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: 10,
                 }}
             >
+                {/* VoiceOver reads it as the field's name. */}
+                <ThemedText
+                    variant="footnote"
+                    accessible={false}
+                    style={focused && { color: colors.accentText }}
+                >
+                    {label}
+                </ThemedText>
                 <TextInput
-                    ref={ref}
+                    ref={input}
                     accessibilityLabel={label}
                     selectionColor={colors.accent}
                     onFocus={(event) => {
@@ -51,20 +105,12 @@ export function TextField({
                         setFocused(false);
                         onBlur?.(event);
                     }}
-                    style={[
-                        type.body.style,
-                        {
-                            flex: 1,
-                            minHeight: MIN_TOUCH,
-                            paddingHorizontal: spacing.md,
-                            paddingVertical: spacing.sm,
-                        },
-                        style,
-                    ]}
+                    style={[type.body.style, { minHeight: 24, paddingVertical: 0 }, style]}
                     {...props}
                 />
-                {children}
-            </View>
+            </Pressable>
+            {children}
         </View>
     );
+    return use(InFields) ? row : <FieldCard>{row}</FieldCard>;
 }

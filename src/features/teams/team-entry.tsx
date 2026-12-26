@@ -213,7 +213,14 @@ export function TeamEntry({
                             clearButtonMode="while-editing"
                             returnKeyType="search"
                         />
-                        {found ? null : <ThemedText variant="footnote">{t.entryHint}</ThemedText>}
+                        {found ? null : (
+                            <ThemedText
+                                variant="footnote"
+                                style={{ paddingHorizontal: spacing.md }}
+                            >
+                                {t.entryHint}
+                            </ThemedText>
+                        )}
                     </View>
                     {found ? <FoundCard found={found} /> : null}
                     {notice}

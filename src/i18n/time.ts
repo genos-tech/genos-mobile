@@ -35,6 +35,9 @@ export function dateOf(at: number): string {
     return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
 }
 
+/** In the middle of a sentence "Tomorrow" is written "tomorrow". */
+type Inside = "inside";
+
 export interface Times {
     /** 9:38 */
     clock(at: number): string;
@@ -49,9 +52,9 @@ export interface Times {
     /** A day of the calendar, "2027-01-01", in full. It is the same day in every time zone. */
     date(day: string): string;
     /** A day to come: "Today", "Tomorrow", "Fri", and the date when it is a week away or more. */
-    coming(at: number, now: number): string;
+    coming(at: number, now: number, inside?: Inside): string;
     /** A moment to come, with its day: "Tomorrow 9:00". */
-    ahead(at: number, now: number): string;
+    ahead(at: number, now: number, inside?: Inside): string;
 }
 
 export function createTimes(
@@ -102,17 +105,19 @@ export function createTimes(
                 year: "numeric",
                 timeZone: "UTC",
             }).format(Date.parse(`${day}T00:00:00Z`)),
-        coming(at, now) {
+        coming(at, now, inside) {
             const days = daysBetween(now, at);
-            if (days === 0) return words.today;
-            if (days === 1) return words.tomorrow;
+            if (days === 0 || days === 1) {
+                const word = days ? words.tomorrow : words.today;
+                return inside ? word.toLowerCase() : word;
+            }
             // One letter, as Japanese writes it, does not read as a day in a sentence.
             const weekday = locale.startsWith("ja") ? "long" : "short";
             if (days > 1 && days < 7) return written(at, { weekday });
             return written(at, { day: "numeric", month: "short" });
         },
-        ahead(at, now) {
-            return `${this.coming(at, now)} ${clock(at)}`;
+        ahead(at, now, inside) {
+            return `${this.coming(at, now, inside)} ${clock(at)}`;
         },
         short(at, now) {
             const days = daysBetween(at, now);

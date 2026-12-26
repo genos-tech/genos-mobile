@@ -108,7 +108,11 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                             setTyped(text);
                         }}
                     />
-                    <ThemedText variant="footnote" selectable>
+                    <ThemedText
+                        variant="footnote"
+                        selectable
+                        style={{ paddingHorizontal: spacing.md }}
+                    >
                         {last?.title}
                     </ThemedText>
                 </View>
@@ -116,8 +120,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
             <Problem text={problem} />
             <Button
                 title={said[mode]}
-                variant="danger"
-                onSheet
+                variant="destroy"
                 busy={busy}
                 disabled={!admin || !last || (mode === "hard" && !named)}
                 onPress={() =>

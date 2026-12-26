@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { Alert, Image, View } from "react-native";
 
+import { confirmButton } from "@/components/confirm-button";
 import { FormScreen } from "@/components/form-screen";
 import { Menu } from "@/components/menu";
 import { HEAD_PICTURE } from "@/components/profile";
@@ -64,9 +65,7 @@ export function EditForm({
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
-                    disabled={!changed || !ready || busy}
+                    {...confirmButton(!changed || !ready || busy)}
                     onPress={onSave}
                 >
                     {busy ? (saving ?? words.saving) : (save ?? words.save)}

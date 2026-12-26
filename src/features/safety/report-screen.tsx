@@ -1,6 +1,7 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, TextInput, View } from "react-native";
+import { confirmButton } from "@/components/confirm-button";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -98,10 +99,8 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
             <SheetClose />
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
+                    {...confirmButton(!reason || busy)}
                     accessibilityLabel={t.sendLabel}
-                    disabled={!reason || busy}
                     onPress={() => void send()}
                 >
                     {busy ? t.sending : t.send}

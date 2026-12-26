@@ -1,14 +1,18 @@
 import { type SymbolViewProps } from "expo-symbols";
-import { Image, Pressable, View } from "react-native";
+import { Image, View } from "react-native";
 
 import { LineSymbol } from "@/components/line-symbol";
+import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
-import { colors, radius, spacing } from "@/theme";
+import { colors, spacing, useIconScale } from "@/theme";
 import type { AskAbout } from "@shared/ask-refs";
 import { format } from "@shared/format";
 
 import genosMark from "../../../assets/genos-mark.png";
+
+const ICON = 22;
+const GAP = 12;
 
 type Idea = { text: string; icon: SymbolViewProps["name"] };
 
@@ -27,6 +31,7 @@ export function FirstQuestion({
 }) {
     const t = useMessages().ask;
     const { task, thread } = t.about;
+    const scale = useIconScale();
     const [title, ideas]: [string, Idea[]] =
         about?.kind === "task"
             ? [
@@ -77,28 +82,27 @@ export function FirstQuestion({
                     </ThemedText>
                 )}
             </View>
-            <View style={{ gap: spacing.sm }}>
-                {(own ? [] : ideas).map(({ text, icon }) => (
-                    <Pressable
+            {/* The card has the screen's margin of its own. */}
+            <View style={{ marginHorizontal: -spacing.md }}>
+                {(own ? [] : ideas).map(({ text, icon }, index) => (
+                    <CardRow
                         key={text}
-                        accessibilityRole="button"
-                        accessibilityLabel={text}
+                        {...placeOf(index, ideas.length)}
+                        onSheet
+                        indent={ICON * scale + GAP}
+                        label={text}
                         onPress={() => onIdea(text)}
-                        style={({ pressed }) => ({
+                        style={{
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: 12,
+                            gap: GAP,
                             minHeight: 52,
-                            paddingHorizontal: spacing.md,
                             paddingVertical: spacing.sm,
-                            borderRadius: radius.rows,
-                            borderCurve: "continuous",
-                            backgroundColor: pressed ? colors.fill2 : colors.fill,
-                        })}
+                        }}
                     >
-                        <LineSymbol name={icon} tintColor={colors.accentText} size={22} />
+                        <LineSymbol name={icon} tintColor={colors.accentText} size={ICON} />
                         <ThemedText style={{ flex: 1 }}>{text}</ThemedText>
-                    </Pressable>
+                    </CardRow>
                 ))}
             </View>
             <ThemedText

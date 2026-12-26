@@ -4,6 +4,7 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useState } from "react";
 import { type ColorValue, View } from "react-native";
 
+import { confirmButton } from "@/components/confirm-button";
 import { FormScreen } from "@/components/form-screen";
 import { CardRow, placeOf } from "@/components/rows";
 import { TextField } from "@/components/text-field";
@@ -92,9 +93,11 @@ export function InviteScreen() {
                         clear();
                         setText(next);
                     }}
-                    style={{ minHeight: 96, textAlignVertical: "top" }}
+                    style={{ minHeight: 72, textAlignVertical: "top" }}
                 />
-                <ThemedText variant="footnote">{words.hint}</ThemedText>
+                <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+                    {words.hint}
+                </ThemedText>
             </View>
         </EditForm>
     );
@@ -109,11 +112,7 @@ function Results({ results }: { results: Invited[] }) {
             {/* Nothing is lost any more. */}
             <Stack.Screen options={{ gestureEnabled: true }} />
             <Stack.Toolbar placement="right">
-                <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
-                    onPress={() => router.back()}
-                >
+                <Stack.Toolbar.Button {...confirmButton()} onPress={() => router.back()}>
                     {words.done}
                 </Stack.Toolbar.Button>
             </Stack.Toolbar>

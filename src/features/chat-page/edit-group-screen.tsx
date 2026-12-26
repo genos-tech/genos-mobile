@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { HEAD_PICTURE } from "@/components/profile";
-import { TextField } from "@/components/text-field";
+import { FieldCard, TextField } from "@/components/text-field";
 import { useDataState } from "@/features/data/data";
 import { EditForm, PictureField } from "@/features/people/edit-form";
 import { PrivacyCard } from "@/features/people/privacy-card";
@@ -106,22 +106,24 @@ export function EditGroupScreen({ id }: { id: string }) {
             >
                 <Avatar name={now.title} kind="group" size={HEAD_PICTURE} path={group?.picture} />
             </PictureField>
-            <TextField
-                label={words.name}
-                value={shown.title}
-                maxLength={LONGEST_NAME}
-                editable={!busy && !!group}
-                onChangeText={(title) => set({ title })}
-            />
-            <TextField
-                label={words.description}
-                value={shown.description}
-                maxLength={LONGEST_DESCRIPTION}
-                multiline
-                editable={!busy && !!group}
-                onChangeText={(description) => set({ description })}
-                style={{ minHeight: 88, textAlignVertical: "top" }}
-            />
+            <FieldCard>
+                <TextField
+                    label={words.name}
+                    value={shown.title}
+                    maxLength={LONGEST_NAME}
+                    editable={!busy && !!group}
+                    onChangeText={(title) => set({ title })}
+                />
+                <TextField
+                    label={words.description}
+                    value={shown.description}
+                    maxLength={LONGEST_DESCRIPTION}
+                    multiline
+                    editable={!busy && !!group}
+                    onChangeText={(description) => set({ description })}
+                    style={{ minHeight: 72, textAlignVertical: "top" }}
+                />
+            </FieldCard>
             {group ? (
                 <PrivacyCard
                     isPrivate={shown.isPrivate}

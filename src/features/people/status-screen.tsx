@@ -4,6 +4,7 @@ import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, TextInput, View } from "react-native";
+import { confirmButton } from "@/components/confirm-button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { MenuItem } from "@/components/menu";
@@ -131,9 +132,7 @@ export function StatusScreen() {
         <>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
-                    disabled={!status || same || busy || !ready}
+                    {...confirmButton(!status || same || busy || !ready)}
                     onPress={() => save(status, end)}
                 >
                     {busy ? words.saving : words.save}
@@ -174,14 +173,17 @@ export function StatusScreen() {
                             {emoji ? (
                                 <ThemedText
                                     allowFontScaling={false}
-                                    style={{ fontSize: EMOJI, lineHeight: EMOJI * 1.3 }}
+                                    style={{
+                                        fontSize: EMOJI * scale,
+                                        lineHeight: EMOJI * scale * 1.3,
+                                    }}
                                 >
                                     {emoji}
                                 </ThemedText>
                             ) : (
                                 <SymbolView
                                     name="face.smiling"
-                                    size={EMOJI}
+                                    size={EMOJI * scale}
                                     tintColor={colors.textSecondary}
                                 />
                             )}
@@ -280,7 +282,11 @@ export function StatusScreen() {
                             >
                                 <ThemedText
                                     allowFontScaling={false}
-                                    style={{ width: EMOJI, fontSize: 20, lineHeight: 26 }}
+                                    style={{
+                                        width: EMOJI * scale,
+                                        fontSize: 20 * scale,
+                                        lineHeight: 26 * scale,
+                                    }}
                                 >
                                     {sign}
                                 </ThemedText>

@@ -93,8 +93,7 @@ export function BlockScreen() {
             ) : null}
             <Button
                 title={t.action}
-                variant="danger"
-                onSheet
+                variant="destroy"
                 busy={busy}
                 disabled={!safety || !person}
                 onPress={() => void block()}

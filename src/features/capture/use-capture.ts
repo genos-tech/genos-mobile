@@ -45,6 +45,6 @@ export function useNoticeText(): (notice: CaptureNotice) => string {
         const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
         if (day === dateOf(tomorrow.getTime())) return t.saved.todoTomorrow;
-        return format(t.saved.todoLater, { day: times.coming(at, now) });
+        return format(t.saved.todoLater, { day: times.coming(at, now, "inside") });
     };
 }

@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, FlatList, View } from "react-native";
 
+import { confirmButton } from "@/components/confirm-button";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
@@ -160,9 +161,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
             {group ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
-                        variant="done"
-                        tintColor={colors.accent}
-                        disabled={!name.trim() || !loaded || busy !== null}
+                        {...confirmButton(!name.trim() || !loaded || busy !== null)}
                         onPress={create}
                     >
                         {busy === "group" ? words.creating : words.create}

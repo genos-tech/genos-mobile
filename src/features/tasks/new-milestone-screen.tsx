@@ -1,11 +1,11 @@
 /** A new milestone of a project: its name, and if wanted a due date and a sprint. */
 import { Stack, useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useRef, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 
-import { Menu } from "@/components/menu";
-import { Press } from "@/components/press";
+import { confirmButton } from "@/components/confirm-button";
+import { MenuRow } from "@/components/menu-row";
+import { CardRow } from "@/components/rows";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { openScreen } from "@/features/links/open-address";
@@ -15,7 +15,7 @@ import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { colors, MIN_TOUCH, radius, spacing, useIconScale } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 import { ApiError } from "@shared/api";
 import { dayOf, sprintsAhead } from "@shared/task-list";
 
@@ -44,6 +44,7 @@ export function NewMilestoneScreen({
     const [chosen, setChosen] = useState(sprintId);
     const [busy, setBusy] = useState(false);
     const sending = useRef(false);
+    const large = useLargeText();
     const name = title.trim();
     const sprint = sprints.find((one) => one.id === chosen) ?? null;
 
@@ -81,9 +82,8 @@ export function NewMilestoneScreen({
         <>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="prominent"
+                    {...confirmButton(!ready)}
                     accessibilityLabel={words.create}
-                    disabled={!ready}
                     onPress={() => void create()}
                 >
                     {words.create}
@@ -104,11 +104,13 @@ export function NewMilestoneScreen({
                     editable={!busy}
                     maxLength={200}
                 />
-                <View>
-                    <Press
-                        accessibilityRole="button"
-                        accessibilityLabel={words.due}
-                        accessibilityValue={{ text: due ? times.date(due) : words.none }}
+                {/* The card has the screen's margin of its own. */}
+                <View style={{ marginHorizontal: -spacing.md }}>
+                    <CardRow
+                        first
+                        last={false}
+                        onSheet
+                        label={`${words.due}, ${due ? times.date(due) : words.none}`}
                         onPress={() =>
                             openDay(router, {
                                 title: words.due,
@@ -118,15 +120,24 @@ export function NewMilestoneScreen({
                                 onPick: setDue,
                             })
                         }
+                        style={{
+                            flexDirection: large ? "column" : "row",
+                            alignItems: large ? "flex-start" : "center",
+                            justifyContent: "space-between",
+                            columnGap: spacing.md,
+                            minHeight: 52,
+                            paddingVertical: spacing.sm,
+                        }}
                     >
-                        <Field
-                            icon="calendar"
-                            label={words.due}
-                            value={due ? times.coming(dayOf(due), today) : words.none}
-                        />
-                    </Press>
-                    <Menu
-                        label={words.sprint}
+                        <ThemedText>{words.due}</ThemedText>
+                        <ThemedText style={{ color: colors.textSecondary }}>
+                            {due ? times.coming(dayOf(due), today) : words.none}
+                        </ThemedText>
+                    </CardRow>
+                    <MenuRow
+                        place={{ first: false, last: true }}
+                        onSheet
+                        name={words.sprint}
                         value={sprint?.name ?? words.none}
                         items={[
                             {
@@ -140,47 +151,9 @@ export function NewMilestoneScreen({
                                 run: () => setChosen(one.id),
                             })),
                         ]}
-                    >
-                        <Field
-                            icon="arrow.triangle.2.circlepath"
-                            label={words.sprint}
-                            value={sprint?.name ?? words.none}
-                        />
-                    </Menu>
+                    />
                 </View>
             </ScrollView>
         </>
-    );
-}
-
-function Field({
-    icon,
-    label,
-    value,
-}: {
-    icon: SymbolViewProps["name"];
-    label: string;
-    value: string;
-}) {
-    const scale = useIconScale();
-    return (
-        <View
-            style={{
-                minHeight: MIN_TOUCH + spacing.xs,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: spacing.sm,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-                marginBottom: spacing.xs,
-                borderRadius: radius.rows,
-                backgroundColor: colors.surface,
-            }}
-        >
-            <SymbolView name={icon} tintColor={colors.textSecondary} size={18 * scale} />
-            <ThemedText style={{ flexGrow: 1 }}>{label}</ThemedText>
-            <ThemedText style={{ color: colors.accentText }}>{value}</ThemedText>
-        </View>
     );
 }

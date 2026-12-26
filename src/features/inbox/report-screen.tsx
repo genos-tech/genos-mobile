@@ -127,7 +127,7 @@ function LineRow({
 }: Place & { line: ReportLine; times: ReturnType<typeof useTimes>; now: number }) {
     const t = useMessages();
     const due = task?.due
-        ? format(t.inbox.question.due, { day: times.coming(noonOf(task.due), now) })
+        ? format(t.inbox.question.due, { day: times.coming(noonOf(task.due), now, "inside") })
         : "";
     const facts = task ? [task.displayId, task.late ? t.inbox.read.late : "", due] : [];
     const said = task ? [task.title, task.status, ...facts, task.detail] : [text];
