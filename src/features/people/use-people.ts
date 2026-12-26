@@ -1,0 +1,84 @@
+/** The people of the team, from the phone's own copy first and then as the server has them now. */
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+
+import { retryData, useDataState } from "@/features/data/data";
+import { log } from "@/platform/log";
+import type { TeamPerson } from "@shared/profile-pictures";
+
+const never = () => () => {};
+const NOBODY: ReadonlyMap<string, TeamPerson> = new Map();
+
+/** "failed": the server could not be asked, so what is shown is what was kept. */
+export type Asked = "asking" | "ready" | "gone" | "failed";
+
+const failed = (error: unknown): Asked => {
+    log.warn("people.failed", { name: (error as Error).name });
+    return "failed";
+};
+
+/** Asks once when the page opens, and again with `retry`. */
+function useAsk(ask: (() => Promise<Asked>) | null) {
+    const [state, setState] = useState<Asked>("asking");
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        if (!ask) return;
+        let over = false;
+        ask()
+            .catch(failed)
+            .then((next) => {
+                if (!over) setState(next);
+            });
+        return () => void (over = true);
+    }, [ask, attempt]);
+    const retry = useCallback(() => {
+        if (!ask) return retryData();
+        setState("asking");
+        setAttempt((n) => n + 1);
+    }, [ask]);
+    return { state, retry };
+}
+
+const usePeople = () => {
+    const state = useDataState();
+    return {
+        people: state.status === "ready" ? state.data.profilePictures : null,
+        groups: state.status === "ready" ? state.data.mentionGroups : null,
+        broken: state.status === "failed",
+    };
+};
+
+export function usePerson(userId: string) {
+    const { people, broken } = usePeople();
+    const person = useSyncExternalStore(
+        people?.subscribe ?? never,
+        () => people?.person(userId) ?? null
+    );
+    const ask = useCallback(() => people!.loadPerson(userId), [people, userId]);
+    const { state, retry } = useAsk(people && ask);
+    return { person, state: broken ? "failed" : state, retry };
+}
+
+/** Everyone of the team, by their id. */
+export function useTeamPeople(): ReadonlyMap<string, TeamPerson> {
+    const { people } = usePeople();
+    return useSyncExternalStore(people?.subscribe ?? never, () => people?.all() ?? NOBODY);
+}
+
+/** The ids of a mention group's people, or null while they are not known. */
+export function useGroupPeople(id: string) {
+    const { groups, people, broken } = usePeople();
+    const [ids, setIds] = useState<string[] | null>(null);
+    const ask = useCallback(async (): Promise<Asked> => {
+        const kept = await groups!.kept(id).catch(() => null);
+        if (kept) setIds(kept);
+        const answer = await groups!.load(id);
+        if (answer === "gone") return "gone";
+        // Somebody new is in the group and not in the kept list of the team.
+        const all = people!.all();
+        if (answer?.some((one) => !all.has(one))) await people!.load();
+        if (answer) setIds(answer);
+        return "ready";
+    }, [groups, people, id]);
+    const { state, retry } = useAsk(groups && people && ask);
+    return { ids, state: broken ? "failed" : state, retry };
+}

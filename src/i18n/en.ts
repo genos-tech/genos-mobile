@@ -1004,6 +1004,30 @@ export const en = {
         /** Between the days, and between the tags. */
         between: ", ",
     },
+    /** The page of one person of the team. */
+    person: {
+        title: "Profile",
+        message: "Message",
+        noChat: "The chat could not be opened. Try again.",
+        status: "Status",
+        time: "Local time",
+        place: "Location",
+        joined: "Joined",
+        gone: {
+            title: "Not in your team",
+            body: "They left the team, or you can’t see their profile.",
+        },
+        failed: { title: "Couldn’t load the profile", body: "Genos didn’t answer." },
+    },
+    /** The people that a name such as "@design" stands for. */
+    mentionGroup: {
+        title: "Mention group",
+        gone: {
+            title: "This group isn’t available",
+            body: "It was deleted, or you can’t see it.",
+        },
+        failed: { title: "Couldn’t load the group", body: "Genos didn’t answer." },
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

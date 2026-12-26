@@ -117,7 +117,14 @@ function files(status = 200) {
 
 async function listOf(...people: [string, string][]) {
     const pictures = createProfilePictures({
-        store: keeping(new Map([["pictures:people", JSON.stringify(people)]])),
+        store: keeping(
+            new Map([
+                [
+                    "team:people",
+                    JSON.stringify(people.map(([userId, picture]) => ({ userId, picture }))),
+                ],
+            ])
+        ),
         api: null,
         teamId: "t1",
     });

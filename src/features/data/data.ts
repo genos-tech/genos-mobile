@@ -42,6 +42,7 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
+import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -72,6 +73,8 @@ export interface Data {
     presence: Presence;
     /** Whose picture is where. */
     profilePictures: ProfilePictures;
+    /** Who a group such as "@design" stands for. */
+    mentionGroups: MentionGroups;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** For starting a chat. Absent in a build with no servers. */
@@ -233,6 +236,7 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await profilePictures.open();
+    const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const presence = createPresence();
     const asked = api;
@@ -385,6 +389,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats,
             presence,
             profilePictures,
+            mentionGroups,
             projectProfiles,
             starter,
             team: teamOf(starter),
@@ -654,6 +659,7 @@ async function start(account: OpenAccount): Promise<Running> {
         chats,
         presence,
         profilePictures,
+        mentionGroups,
         projectProfiles,
         starter,
         team: teamOf(starter),
