@@ -15,6 +15,7 @@ import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentPick } from "@/features/pick/pick";
+import { setWaitingComments } from "@/features/push/waiting-comments";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
@@ -886,6 +887,19 @@ describe("writing a comment", () => {
         await act(async () => new Promise((done) => setTimeout(done, 10)));
         expect(server.written).toHaveLength(1);
         expect(chats.get().drafts["task:1"]).toBe("");
+    });
+
+    test("one typed in a notification that still waits stands over the field", async () => {
+        const waits = (task: string, text: string) => ({ id: text, task, text, at: 1 });
+        await setup();
+        await act(async () =>
+            setWaitingComments([waits("1", "From the lock screen"), waits("2", "Another task")])
+        );
+        expect(screen.getByText("From the lock screen")).toBeOnTheScreen();
+        expect(screen.getByText("Not sent yet")).toBeOnTheScreen();
+        expect(screen.queryByText("Another task")).toBeNull();
+        await act(async () => setWaitingComments([]));
+        expect(screen.queryByText("From the lock screen")).toBeNull();
     });
 
     test("a person of the project can be named", async () => {

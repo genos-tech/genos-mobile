@@ -10,16 +10,21 @@ export interface ReplyWords {
     reply: string;
     send: string;
     placeholder: string;
+    /** The same for what becomes a comment on a task. */
+    commentPlaceholder: string;
     notSentTitle: string;
     notSentBody: string;
 }
 
 export interface WaitingReply {
-    /** The id its message has, or will have. */
+    /** The id its message or comment has, or will have. */
     id: string;
-    chat: string;
+    /** Where it goes: a chat, or else a task. */
+    chat?: string;
     /** The first message of the thread it goes into. */
     thread?: string;
+    /** The task it is a comment on. */
+    task?: string;
     team?: string;
     text: string;
     at: number;

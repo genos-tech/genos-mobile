@@ -1,9 +1,14 @@
+import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 
+import { ThemedText } from "@/components/themed-text";
 import { Composer, countSigns } from "@/features/chat/composer";
 import { useDraft } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
+import { useWaitingComments } from "@/features/push/waiting-comments";
 import { useMessages } from "@/i18n";
+import { colors, spacing } from "@/theme";
 import { compose, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import type { TaskPage } from "@shared/task-server";
@@ -60,6 +65,7 @@ export function CommentField({
     const draft = useDraft(key);
     const [signs, setSigns] = useState(() => countSigns(draft));
     const people = useNameable(page, signs);
+    const waiting = useWaitingComments(id);
     if (state.status !== "ready" || !tasks) return null;
     const { chats } = state.data;
     if (editing) {
@@ -79,7 +85,7 @@ export function CommentField({
             />
         );
     }
-    return (
+    const composer = (
         <Composer
             key="new"
             draft={draft}
@@ -101,5 +107,30 @@ export function CommentField({
             }}
             refused={(error) => ({ title: t.notSent.title, body: t.notSent[whyNot(error)] })}
         />
+    );
+    return (
+        <View style={{ gap: spacing.sm }}>
+            {waiting.map((one) => (
+                <Waiting key={one.id} text={one.text} label={words.file.waiting} />
+            ))}
+            {composer}
+        </View>
+    );
+}
+
+/** One that was typed in a notification and waits for a connection: as a chat shows one. */
+function Waiting({ text, label }: { text: string; label: string }) {
+    return (
+        <View accessible style={{ paddingHorizontal: spacing.md, gap: spacing.xs }}>
+            <ThemedText numberOfLines={2} style={{ color: colors.textSecondary }}>
+                {text}
+            </ThemedText>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <SymbolView name="clock" size={14} tintColor={colors.textSecondary} />
+                <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                    {label}
+                </ThemedText>
+            </View>
+        </View>
     );
 }

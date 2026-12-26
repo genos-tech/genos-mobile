@@ -32,6 +32,14 @@ let replySample =
     + "/754oySzx/WsuXtfWu0UN9MADmvvg+f05LjkgkdJXDI4loMqOWfveJjp7GP6Tl87brea8a6vYz959/1ytQV7IKYQ"
     + "cYvxplIT7wFNxMDXHhk74n9R9y+2s75p+DQmdt/1PXslt0KZoX2y0tY="
 
+// The same for one whose answer is a comment on a task (`COMMENT_SAMPLE` there).
+let commentSample =
+    "AAECAwQFBgcICQoLPCCicrGJpzm3Y9bk2MtUT/Cj5UCZDzMZGl3HpzFLYt1laYzGjfAnfu0mnGwDZKqxDdjHbttS" +
+    "QFu7dKu++2JsDXG3KcZM8wpDaSbGTNWtIZ9X+KIRBgIwDdKe9q0M38ng5Mg708Fwqyn/MQzUeBEMS9tSVYbaoRb/" +
+    "YMkx/OHUDDfaamT3hPXncWuAPMRatT67FM7BQVRi+BXvMIUan7ydnbG7vHaGkqEbyRePn6/s/5mntehL74lJngbu" +
+    "pvQQ8NLEPnzoyGnw4qoBM/7e23jpqdAcyxIIZo2QSPKqomNkrYoiUKeN3AJmXBgs8WLaeDEC4qqDROto8P8nUQYR" +
+    "6MMGxFL8w6Ku+GQcA74BbJUXGD7olrewq5G4gb8HVj8sfqTOqrR4mQ=="
+
 var failed = 0
 func check(_ name: String, _ holds: Bool) {
     print("\(holds ? "ok  " : "FAIL") \(name)")
@@ -67,6 +75,14 @@ let place = PushReply(
     id: "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e", pass: "eyJkIjoiMSJ9:1vXyZ0:abc_DEF-123",
     chat: "0b5e1c3a-2f0d-4a57-9d3e-6f1c2b9a8d10", thread: "6e8a0c2e-4f61-4b83-9da5-c7e9f1b3d5a7")
 check("opens what an answer needs", answerable?.reply == place)
+check("a message is answered as a message", place.category == PushReply.messageCategory)
+let commented = PushSeal.open(part(commentSample), key: key)
+let onTask = PushReply(
+    id: "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e", pass: "eyJkIjoiMSJ9:1vXyZ0:abc_DEF-123", chat: nil,
+    task: "42")
+check("opens what an answer about a task needs", commented?.commentReply == onTask)
+check("that is not under the name an app from before reads", commented?.reply == nil)
+check("a comment is answered as a comment", onTask.category == PushReply.commentCategory)
 check("not with another key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 32)) == nil)
 check("not with a short key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 16)) == nil)
 var changed = Data(base64Encoded: sample)!

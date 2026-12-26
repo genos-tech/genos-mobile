@@ -9,13 +9,15 @@
 import * as Notifications from "expo-notifications";
 import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Settings } from "react-native";
+import { Alert, AppState, Settings } from "react-native";
 
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { heardOfCall } from "@/features/huddle/huddle";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { arrived } from "@/features/links/arrival";
+import { openScreen } from "@/features/links/open-screen";
 import { api, session } from "@/features/session/session";
+import { useOffline } from "@/features/tasks/use-tasks";
 import { openInItsTeam } from "@/features/teams/open-in-team";
 import { useDataState } from "@/features/data/data";
 import { useLanguage, useMessages } from "@/i18n";
@@ -25,6 +27,7 @@ import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
 import { servers } from "@/platform/servers";
 import { useTestPress } from "@/platform/test-press";
+import { draftPlain } from "@shared/rich";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -38,9 +41,12 @@ import {
     teamOf,
 } from "./push";
 import { takeReplies, tookUnsent } from "./replies";
+import { setWaitingComments } from "./waiting-comments";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
+// Nothing of one person is shown to the next.
+session.addWiper(async () => setWaitingComments([]));
 
 const failed = (event: string) => (error: unknown) =>
     log.warn(event, { name: (error as Error).name });
@@ -112,7 +118,8 @@ function Push({ account }: { account: OpenAccount }) {
     }, []);
 
     // An answer typed in a notification. The native part sends it, also with the app closed.
-    const { push: words } = useMessages();
+    const t = useMessages();
+    const words = t.push;
     useEffect(() => {
         if (servers.api) pushReplies.offer(servers.api, words);
     }, [words]);
@@ -127,16 +134,40 @@ function Push({ account }: { account: OpenAccount }) {
             : null
     );
     const data = useDataState();
-    const sync = data.status === "ready" ? data.data.sync : null;
+    const ready = data.status === "ready" ? data.data : null;
+    const sync = ready?.sync ?? null;
+    const tasks = ready?.tasks;
+    const chats = ready?.chats;
+    // A comment that waits is tried again when the connection is back.
+    const offline = useOffline();
     useEffect(() => {
-        if (!sync) return;
-        const take = () => takeReplies({ from: pushReplies, sync, teamId });
+        if (!sync || !tasks || !chats) return;
+        const comments = {
+            post: (id: string, body: unknown[], correlationId: string) =>
+                tasks.commentOnce(id, body, correlationId),
+            refused: async (id: string, text: string) => {
+                const key = `task:${id}`;
+                // After what is half written there, not in its place.
+                const written = draftPlain(chats.get().drafts[key] ?? "");
+                await chats.saveDraft(key, [written, text].filter(Boolean).join("\n"));
+                const { title, refused } = t.tasks.notSent;
+                Alert.alert(title, `${refused}\n\n${text}`, [
+                    { text: t.chat.cancel, style: "cancel" },
+                    {
+                        text: t.chat.thread.openTask,
+                        onPress: () => openScreen({ screen: "task", id }),
+                    },
+                ]);
+            },
+            waits: setWaitingComments,
+        };
+        const take = () => takeReplies({ from: pushReplies, sync, comments, teamId });
         taking.current = take;
         if (front) take().catch(failed("push.replies_failed"));
         return () => {
             taking.current = async () => [];
         };
-    }, [front, sync, teamId]);
+    }, [front, offline, sync, tasks, chats, teamId, t]);
 
     // A tap, also the one that started the app.
     const response = Notifications.useLastNotificationResponse();
