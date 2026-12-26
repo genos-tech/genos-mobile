@@ -327,7 +327,7 @@ export function useMessageActions(
                 ? [
                       {
                           title: t.chat.thread.reply,
-                          icon: "arrowshape.turn.up.left" as const,
+                          icon: "arrowshape.turn.up.backward" as const,
                           run: () => onReply(message),
                       },
                   ]
