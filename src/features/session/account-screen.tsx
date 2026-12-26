@@ -31,7 +31,7 @@ const ONLY: Place = { first: true, last: true };
 
 /** Who is signed in and for which team, the settings, and signing out. */
 /** The published way to reach Genos, which the App Store asks of an app with people's content. */
-export const SUPPORT_ADDRESS = "genos.support@genosai.dev";
+const SUPPORT_ADDRESS = "genos.support@genosai.dev";
 
 export function AccountScreen() {
     const t = useMessages();
