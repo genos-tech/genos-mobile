@@ -4,6 +4,7 @@
  * the server does not offer it, nothing of it shows and no request for it is made.
  */
 import { type Api, ApiError } from "./api";
+import { createReportAnswers } from "./report-answers";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -237,6 +238,8 @@ export function createSafety(options: {
     return {
         userId: me,
         teamId,
+        /** Reading and answering reports, for those who do. */
+        answers: createReportAnswers(api, onError),
         get: () => state,
 
         subscribe(listener: () => void) {
