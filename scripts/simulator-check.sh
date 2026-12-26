@@ -132,15 +132,52 @@ drawn() {
     return 1
 }
 
+# remove <name>: uninstalls the app and waits until the system does not know it any more. An
+# uninstall that is still at work can take away what is installed next, and end it.
+remove() {
+    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    local try
+    for try in $(seq 60); do
+        xcrun simctl get_app_container "$device" "$bundle" >/dev/null 2>&1 || return 0
+        sleep 0.5
+    done
+    echo "NOTE $1: the last app is still there, installing over it."
+}
+
+# removed: the app is not running, and the system says that an uninstall ended it after `since`.
+removed() {
+    local running said
+    running="$(xcrun simctl spawn "$device" launchctl list || true)"
+    if grep -q "UIKitApplication:$bundle" <<<"$running"; then return 1; fi
+    said="$(limited 100 xcrun simctl spawn "$device" log show --start "$since" --style compact \
+        --predicate "process != \"$program\" AND eventMessage CONTAINS \"$bundle\" AND eventMessage CONTAINS \"uninstalling app\"" \
+        2>/dev/null || true)"
+    # The log repeats what was asked of it, which has the same words.
+    said="$(grep -v 'Filtering the log data' <<<"$said" | grep -F 'uninstalling app' || true)"
+    [ -n "$said" ] || return 1
+    tail -3 <<<"$said"
+}
+
 # shoot <name> <light|dark> <expected screen> [launch arguments...]
+# A shot that failed because an uninstall ended the app says nothing about the screen: it is taken
+# once more. Every other failure stays one.
 shoot() {
+    local since=""
+    shot "$@" && return 0
+    [ -n "$since" ] && removed || return 1
+    echo "NOTE $1: an uninstall ended the app, so that try does not count. Starting once more."
+    shot "$@"
+}
+
+# shot <the arguments of shoot>: one try.
+shot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
-    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    remove "$name"
     if ! xcrun simctl install "$device" "$app" ||
         ! xcrun simctl ui "$device" appearance "$appearance" ||
-        ! start "$name" -genosExpectedScreen "$screen" "$@"; then
+        ! { since="$(date '+%Y-%m-%d %H:%M:%S')" && start "$name" -genosExpectedScreen "$screen" "$@"; }; then
         echo "FAIL $name: the app did not start." >&2
         return 1
     fi
@@ -186,7 +223,7 @@ shoot() {
             echo "NOTE $name: the system was slow to start the web part, asking once more."
             echo "$slow"
             local asked_again=1
-            shoot "$name" "$appearance" "$screen" "$@"
+            shot "$name" "$appearance" "$screen" "$@"
             return
         fi
         echo "FAIL $name: the web part did not answer." >&2
@@ -239,6 +276,12 @@ check() {
         explain "$1"
     fi
     [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
+}
+
+# Every state of a screen, for a person to look at: run with ALL=1. The run of each change has a
+# time limit, so it takes only the pictures that would show a break.
+more() {
+    if [[ -n "${ALL:-}" ]]; then "$@"; fi
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
@@ -487,11 +530,66 @@ folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
 check notes-folder-light light notes-section "${folder[@]}"
 check notes-folder-dark dark notes-section "${folder[@]}"
 largest notes-folder-large-text light notes-section "${folder[@]}"
-check ask-light light ask -genosTestSession 1 -genosTestPath /ask
+# Ask Genos: before the first question, while it is typed, and each way an answer can go. The app
+# plays the server itself here, and no model is asked.
+genos=(-genosTestSession 1 -genosTestPath /ask)
+check ask-light light ask "${genos[@]}"
+more check ask-dark dark ask "${genos[@]}"
+more check ask-japanese light ask "${genos[@]}" "${japanese[@]}"
+largest ask-large-text light ask "${genos[@]}"
+more check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosTestOffline 1
+more check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
+check ask-write-japanese dark ask-write "${genos[@]}" -genosTestAsk typed \
+    -genosTestPress ask-write "${japanese[@]}"
+more check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
+more check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
+more check ask-come-light light ask "${genos[@]}" -genosTestAsk come
+more check ask-done-light light ask "${genos[@]}" -genosTestAsk done
+check ask-done-dark dark ask "${genos[@]}" -genosTestAsk done
+more check ask-done-japanese light ask "${genos[@]}" -genosTestAsk done "${japanese[@]}"
+more largest ask-done-large-text light ask "${genos[@]}" -genosTestAsk done
+more check ask-stopped-light light ask "${genos[@]}" -genosTestAsk stopped
+more check ask-failed-light light ask "${genos[@]}" -genosTestAsk failed
+more check ask-lost-dark dark ask "${genos[@]}" -genosTestAsk lost
+more check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
+check ask-limit-japanese dark ask "${genos[@]}" -genosTestAsk limit "${japanese[@]}"
+check ask-change-light light ask "${genos[@]}" -genosTestAsk change
+more check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
+largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
+more check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
+more check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
+more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
+earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
+check ask-earlier-light light ask-earlier "${earlier[@]}"
+more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
+more check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
+more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
+more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
+
+# The same over a real connection, to a small server on this machine: the first half of an answer is
+# on the screen before the second is sent, an answer may be silent for longer than the system's usual
+# minute, and stopping it ends it on the server too.
+heard="$(mktemp)"
+node "$(dirname "$0")/ask-server.mjs" 0 75 >"$heard" &
+stand_in=$!
+trap 'kill "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+for _ in $(seq 50); do [ -s "$heard" ] && break || sleep 0.2; done
+stream=("${genos[@]}" -genosTestAskServer "http://localhost:$(head -1 "$heard")")
+check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
+check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
+stopped_before="$(grep -c "closed by the app" "$heard" || true)"
+check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
+if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
+    echo "PASS ask-live-stop: the server heard of it."
+else
+    echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
+    cat "$heard"
+    failed=$((failed + 1))
+fi
 
 # web_cache: the system must not keep an answer of the server in its web cache. A small server gives
 # one that may be kept for an hour. First with the cache left on, as an older version of the app
@@ -506,7 +604,7 @@ node -e '
     }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
 ' "$words" >"$served" &
 server=$!
-trap 'kill "$server" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
+trap 'kill "$server" "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 50); do [ -s "$served" ] && break || sleep 0.2; done
 
 # ask <answers so far> [launch arguments...]: starts the app, which asks the server once.
@@ -537,7 +635,7 @@ kept() {
     return 1
 }
 web_cache() {
-    xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true
+    remove web-cache
     if ! xcrun simctl install "$device" "$app"; then
         echo "FAIL web-cache: the app was not installed." >&2
         return 1

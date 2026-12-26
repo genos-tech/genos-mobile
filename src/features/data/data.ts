@@ -3,6 +3,7 @@
  * servers, the API and the live connection. Sign-out stops all of it and deletes the database.
  */
 import * as Crypto from "expo-crypto";
+import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
@@ -10,12 +11,14 @@ import { api as anyones, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
+import { openStream } from "@/platform/http";
 import { log } from "@/platform/log";
 import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
-import { apiUntil } from "@shared/api";
+import { apiUntil, createStreams } from "@shared/api";
+import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
@@ -44,6 +47,9 @@ import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
 import { deleteMessageFiles, openMessageFiles, openOutgoing } from "./message-files";
+
+/** The key of what was typed for Genos, next to what was typed in chats. */
+const ASK_DRAFT = "ask";
 
 export interface Data {
     store: ReturnType<typeof createStore>;
@@ -77,6 +83,8 @@ export interface Data {
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
+    /** The conversation with Genos. */
+    ask: Ask;
     /** The pictures and files of messages. */
     files: Files;
     /** Those on their way to the server. */
@@ -196,6 +204,17 @@ async function start(account: OpenAccount): Promise<Running> {
         server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
         onError,
     });
+    /** Not before the chats are open: they hold what was typed. */
+    const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
+        createAsk({
+            server,
+            teamId,
+            // Only the language: the server does not know "ja-JP".
+            locale: () => getLocales()[0]?.languageCode ?? "en",
+            draft: chats.get().drafts[ASK_DRAFT],
+            keepDraft: (text) => chats.saveDraft(ASK_DRAFT, text),
+            onError,
+        });
     const notes = createNotes({
         store,
         load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
@@ -241,6 +260,7 @@ async function start(account: OpenAccount): Promise<Running> {
         });
         await flags.open();
         let starter: Starter | null = null;
+        let ask: Ask | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
                 "./test-chats"
@@ -249,7 +269,11 @@ async function start(account: OpenAccount): Promise<Running> {
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
+            const { startTestAsk } = await import("./test-ask");
+            ask = startTestAsk((server) => createAskWith(chats, server));
         }
+        ask ??= createAskWith(chats, null);
+        const askEnds = ask.end;
         const room = (channelId: string, at?: string) =>
             createRoom({
                 channelId,
@@ -292,12 +316,14 @@ async function start(account: OpenAccount): Promise<Running> {
             search,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
+            ask,
             people: nothing,
             files,
             outgoing,
             userId,
             stop: () =>
                 stopAll([
+                    askEnds,
                     end,
                     () => presence.stop(),
                     () => emoji.stop(),
@@ -399,10 +425,21 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
+    const ask = createAskWith(chats, {
+        api,
+        open: createStreams({
+            base: servers.api!,
+            open: openStream,
+            token: (options) => session.accessToken(options),
+        }),
+    });
     // The system stops a sleeping app's connection without telling it.
     const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") live.start();
-        else if (state === "background") {
+        if (state === "active") {
+            live.start();
+            // A change may have been allowed on the web meanwhile.
+            void ask.check();
+        } else if (state === "background") {
             // Kept on the device at least: the app may not wake up again.
             void reads.flush();
             live.stop();
@@ -410,6 +447,7 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const stop = () =>
         stopAll([
+            () => ask.end(),
             end,
             () => sync.stop(),
             () => chats.stop(),
@@ -474,6 +512,7 @@ async function start(account: OpenAccount): Promise<Running> {
         search,
         rooms,
         actions,
+        ask,
         people,
         files,
         outgoing,
