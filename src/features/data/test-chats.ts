@@ -318,6 +318,32 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ],
         },
         {
+            by: "Clara Lind",
+            ago: 19,
+            blocks: [
+                line({
+                    type: "hashTask",
+                    props: {
+                        projectId: "1",
+                        taskId: "test-task-214",
+                        displayId: "KSK-214",
+                        title: "Opening hours",
+                        labelMode: "",
+                    },
+                }),
+                line({
+                    type: "hashNote",
+                    props: { noteKind: "my", noteId: "test-note-1", title: "Visitors note" },
+                }),
+                line({ type: "mention", props: { userId: "Ben Okafor", userName: "Ben Okafor" } }),
+                line({
+                    type: "link",
+                    href: "https://genosai.dev/workspace/tasks/project/1/task/test-task-214",
+                    content: [words("a link to a task")],
+                }),
+            ],
+        },
+        {
             by: "me",
             ago: 17,
             blocks: [line(words("Looking at it now, on the train. "), GENOS_EMOJI)],
