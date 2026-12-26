@@ -11,7 +11,10 @@ jest.mock("expo-router", () => ({
         return mockRouter;
     },
 }));
-jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
+jest.mock("@/features/data/data", () => ({
+    useDataState: () => ({ status: "loading" }),
+    useNotSent: () => new Map(),
+}));
 jest.mock("@/features/session/session", () => ({
     api: { get: (path: string) => mockGet(path) },
     session: { signOut: jest.fn() },
