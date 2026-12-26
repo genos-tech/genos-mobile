@@ -124,6 +124,16 @@ export interface CustomField {
 /** By the field's id. A tag field holds the ids of its options, the others one string. */
 export type FieldValues = Record<string, string | string[]>;
 
+/** One entry of a task's history. */
+export interface Change {
+    id: number;
+    action: string;
+    /** What it became, where that is a word, a day or a name. */
+    value: string;
+    by: string;
+    at: number;
+}
+
 export interface TaskPage {
     task: TaskRow & {
         /** How much work it is. Missing in a page kept by an older version of the app. */
@@ -144,6 +154,8 @@ export interface TaskPage {
         blocking?: TaskRef[];
         /** Missing where they are not known, as `tags` is: none must not be written over them. */
         values?: FieldValues;
+        /** The chat thread that talks about it, when there is one. */
+        thread?: { chatId: string; threadId: string } | null;
         /** By the other task's id: what takes that "blocks" away. */
         edges?: Record<string, number>;
         links: { title: string; url: string }[];
@@ -266,6 +278,9 @@ function wanted(rows: TaskRow[]): TaskRow[] {
 /** How many a search gives at once, and how often it is asked for more of one milestone. */
 const PAGE = 50;
 const MOST_PAGES = 6;
+
+/** An id of a chat or a message: the server writes -1 for none. */
+const isId = (value: unknown) => typeof value === "string" && !!value && value !== "-1";
 
 const PREFERENCES = "/api/v2/user/notification-preferences/";
 
@@ -613,6 +628,43 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             await api.delete(`/api/v2/task/${id}/reminder/`);
         },
 
+        /** The task's own note, the first one that is no page under another. */
+        async note(id: string, projectId: number): Promise<string | null> {
+            const rows = rowsOf(
+                await api.get<unknown>("/api/v2/note/task/", {
+                    team_id: await teamOf(projectId),
+                    project_id: String(projectId),
+                    task_id: id,
+                })
+            );
+            const note = rows.find((row) => !row.parentNoteId) ?? rows[0];
+            const noteId = numberOf(note?.noteId);
+            return noteId === null ? null : String(noteId);
+        },
+
+        async history(id: string, projectId: number): Promise<Change[]> {
+            const answer = await api.get<unknown>("/api/v2/task/activity/", {
+                team_id: await teamOf(projectId),
+                task_id: id,
+                limit: "100",
+            });
+            return rowsOf(answer).flatMap((row) => {
+                const changeId = numberOf(row.activityId);
+                if (changeId === null) return [];
+                const more = isRow(row.metadata) ? row.metadata : {};
+                // An id would say nothing: a name, where the server sends one.
+                const action = text(row.actionType);
+                const plain = /^(title|status|priority|effort|due_date|start_date)_changed$/;
+                return {
+                    id: changeId,
+                    action,
+                    value: text(more.newLabel) || (plain.test(action) ? text(row.newValue) : ""),
+                    by: isRow(row.actor) ? text(row.actor.userName) : "",
+                    at: timeOf(row.tsCreatedAt),
+                };
+            });
+        },
+
         /** All the links of a task at once. */
         async setLinks(id: string, links: { url: string; title: string }[]) {
             await api.put("/api/v2/task/", { task_id: Number(id), links });
@@ -774,6 +826,13 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     // Left out when they are not known: none must not be written over them.
                     ...(whole && {
                         tags: toTags(whole.tags),
+                        thread:
+                            isId(whole.chatId) && isId(whole.threadId)
+                                ? {
+                                      chatId: String(whole.chatId),
+                                      threadId: String(whole.threadId),
+                                  }
+                                : null,
                         values: (isRow(whole.customFieldValues)
                             ? whole.customFieldValues
                             : {}) as FieldValues,

@@ -66,6 +66,9 @@ export class FakeTaskServer {
     /** What this person asked to be reminded of. */
     reminders: Row[] = [];
 
+    notes: Row[] = [];
+    history: Row[] = [];
+
     /** What this person muted. */
     mutes: Row[] = [];
 
@@ -263,6 +266,10 @@ export class FakeTaskServer {
                 return { muted_targets: this.mutes };
             case "/api/v2/task/reminders/":
                 return { reminders: this.reminders };
+            case "/api/v2/note/task/":
+                return this.notes;
+            case "/api/v2/task/activity/":
+                return this.history;
             case "/api/v2/project/custom-fields/":
                 return { fields: this.fields };
             case "/api/v2/project/members/":

@@ -19,6 +19,7 @@ import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
 import { attachToTask } from "@/features/tasks/attach";
 import { TaskRemindScreen } from "@/features/tasks/task-remind-screen";
+import { HistoryScreen } from "@/features/tasks/history-screen";
 import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
@@ -1523,6 +1524,52 @@ describe("what is done with a task as a whole", () => {
         await fireEvent.press(await screen.findByRole("button", { name: /^In 1 hour/ }));
         await waitFor(() => expect(server.written.at(-1)!.path).toBe("/api/v2/task/1/reminder/"));
         expect(server.written.at(-1)!.body.remindAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    });
+
+    test("its note and its thread are offered only where there are any", async () => {
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("History")).toBeOnTheScreen());
+        expect(item("Open note")).toBeNull();
+        expect(item("Open thread")).toBeNull();
+        await fireEvent.press(item("History")!);
+        expect(mockPush).toHaveBeenLastCalledWith("/history?taskId=1");
+    });
+
+    test("the note and the thread open", async () => {
+        const server = full();
+        server.notes = [
+            { noteId: 8, parentNoteId: 7 },
+            { noteId: 7, parentNoteId: null },
+        ];
+        server.details["1"] = { task: { chatId: "c-1", threadId: "m-1" } };
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Open note")).toBeOnTheScreen());
+        await fireEvent.press(item("Open note")!);
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/7"));
+        await fireEvent.press(item("Open thread")!);
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("c-1"));
+    });
+
+    test("the history says who did what", async () => {
+        const server = full();
+        server.history = [
+            {
+                activityId: 2,
+                actionType: "status_changed",
+                newValue: "WIP",
+                actor: { userName: "Ben" },
+                tsCreatedAt: "2026-12-24T08:30:00Z",
+            },
+            { activityId: 1, actionType: "something_new", newValue: "12" },
+        ];
+        const made = await show(server, <Text>x</Text>);
+        await made.tasks.refresh("task:1");
+        await screen.rerender(<HistoryScreen id="1" />);
+        expect(await screen.findByText("Status: WIP")).toBeOnTheScreen();
+        expect(screen.getByText(/^Ben · /)).toBeOnTheScreen();
+        // What the app does not know is still a line, and an id is not shown.
+        expect(screen.getByText("Changed")).toBeOnTheScreen();
     });
 
     test("a finished task stays", async () => {

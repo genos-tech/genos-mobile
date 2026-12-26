@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
 import type { MenuItem } from "@/components/menu";
+import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { choose } from "@/platform/choose";
@@ -26,6 +27,8 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const [muted, setMuted] = useState<boolean>();
     const [reminder, setReminder] = useState<number | null>();
     const times = useTimes();
+    const [note, setNote] = useState<string | null>(null);
+    const projectId = task?.projectId ?? null;
     const now = useToday();
     // Asked again when the page is back in front.
     useEffect(() => {
@@ -39,10 +42,16 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
             .ask((server) => server.reminder(id))
             .then((at) => here && setReminder(at))
             .catch(() => {});
+        if (projectId !== null) {
+            void tasks
+                .ask((server) => server.note(id, projectId))
+                .then((found) => here && setNote(found))
+                .catch(() => {});
+        }
         return () => {
             here = false;
         };
-    }, [tasks, offline, focused, id]);
+    }, [tasks, offline, focused, id, projectId]);
 
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
@@ -111,6 +120,34 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
         : [];
     const rows = [...reminded, ...bell];
     const items: MenuItem[] = [
+        ...(note
+            ? [
+                  {
+                      title: t.tasks.openNote,
+                      icon: "doc.text",
+                      run: () => openScreen({ screen: "note", id: note, kind: "task" }),
+                  },
+              ]
+            : []),
+        ...(task.thread
+            ? [
+                  {
+                      title: t.tasks.openThread,
+                      icon: "bubble.left.and.bubble.right",
+                      run: () =>
+                          openScreen({
+                              screen: "chat",
+                              id: task.thread!.chatId,
+                              threadId: task.thread!.threadId,
+                          }),
+                  },
+              ]
+            : []),
+        {
+            title: t.tasks.history,
+            icon: "clock",
+            run: () => router.push(`/history?taskId=${task.id}`),
+        },
         { title: t.chat.remind, icon: "bell", run: remind },
         ...(muted === undefined
             ? []

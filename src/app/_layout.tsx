@@ -156,6 +156,10 @@ function Root() {
                             options={{ ...sheet, title: t.reactions.title, headerShown: false }}
                         />
                         <Stack.Screen
+                            name="history"
+                            options={{ ...sheet, ...solidBar, title: t.tasks.history }}
+                        />
+                        <Stack.Screen
                             name="gif"
                             options={{
                                 ...sheet,
