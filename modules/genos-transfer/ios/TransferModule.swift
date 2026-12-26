@@ -12,8 +12,12 @@ public final class TransferModule: Module {
         Events("progress")
 
         AsyncFunction("download") {
-            (id: String, url: URL, headers: [String: String], to: URL, most: Double, promise: Promise) in
-            let request = self.request(url, headers)
+            (id: String, url: URL, headers: [String: String], to: URL, most: Double, spare: Bool,
+                promise: Promise) in
+            var request = self.request(url, headers)
+            // Fetched ahead of any screen: not over mobile data, a hotspot or in Low Data Mode.
+            request.allowsExpensiveNetworkAccess = !spare
+            request.allowsConstrainedNetworkAccess = !spare
             self.transfer(id, promise).download(request, to: to, most: Int64(most))
         }
 

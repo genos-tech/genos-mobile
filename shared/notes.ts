@@ -25,6 +25,8 @@ export interface NoteRow {
     place: string;
     /** When it was last changed, or last opened for a recent one. */
     at: number;
+    /** Where it belongs, as a link to it needs it: of a task's or a chat's note. */
+    link?: Record<string, string>;
 }
 
 export interface Folder {
@@ -49,6 +51,23 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const numberOf = (value: unknown): number | null => (typeof value === "number" ? value : null);
 const time = (value: unknown): number => Date.parse(text(value)) || 0;
 export const keyOf = ({ kind, id }: Pick<NoteRow, "kind" | "id">) => `${kind}:${id}`;
+
+/** The web's address of a note of a task or a chat needs more than the note's id. */
+function linkOf(row: Raw, section: Section): { link?: Record<string, string> } {
+    const chat = { 1: "dm", 2: "gm", 3: "pm", 4: "mdm" }[numberOf(row.chatType) ?? 0] ?? "gm";
+    const link: Record<string, unknown> =
+        section === "task"
+            ? { projectId: row.projectId, taskId: row.taskId }
+            : section === "chat"
+              ? { chatType: chat, chatId: row.chatId, threadId: row.threadId ?? "0" }
+              : {};
+    const found = Object.entries(link).filter(
+        ([, value]) => value !== undefined && value !== null
+    );
+    return found.length
+        ? { link: Object.fromEntries(found.map(([name, value]) => [name, String(value)])) }
+        : {};
+}
 
 function listOf(value: unknown): Raw[] {
     if (!Array.isArray(value)) throw new Error("not a list of notes");
@@ -110,6 +129,7 @@ export async function loadNotes(api: Api, teamId: string, userId: string): Promi
                 parent: parent === null ? null : String(parent),
                 place: placeIn(row, section, byId),
                 at: time(row.tsUpdated),
+                ...linkOf(row, section),
             },
         ];
     };

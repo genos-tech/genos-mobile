@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { SymbolView } from "expo-symbols";
+import { LineSymbol } from "@/components/line-symbol";
 
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
@@ -171,7 +171,7 @@ function TeamList({ teams, onChoose }: { teams: Team[]; onChoose: (id: string) =
                         {team.guest ? (
                             <ThemedText variant="secondary">{t.welcome.guest}</ThemedText>
                         ) : null}
-                        <SymbolView
+                        <LineSymbol
                             name="chevron.forward"
                             size={14}
                             tintColor={colors.textTertiary}

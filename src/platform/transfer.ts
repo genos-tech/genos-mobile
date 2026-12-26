@@ -20,7 +20,8 @@ declare class TransferModule extends NativeModule<{
         url: string,
         headers: Record<string, string>,
         to: string,
-        most: number
+        most: number,
+        spare: boolean
     ): Promise<Answer>;
     upload(
         id: string,
@@ -61,8 +62,8 @@ function transfer(
     };
 }
 
-export const download: Downloader = ({ url, headers, to, most, onProgress }) =>
-    transfer(onProgress, (part, id) => part.download(id, url, headers, to, most));
+export const download: Downloader = ({ url, headers, to, most, spare = false, onProgress }) =>
+    transfer(onProgress, (part, id) => part.download(id, url, headers, to, most, spare));
 
 export const upload: Uploader = ({ url, headers, from, name, mime, onProgress }) =>
     transfer(onProgress, (part, id) =>

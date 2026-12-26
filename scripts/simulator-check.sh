@@ -285,6 +285,9 @@ more() {
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
+# Arabic is not one of the app's languages yet. This turns the layout around, for the parts that move.
+turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection YES \
+    -NSForceRightToLeftWritingDirection YES)
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
@@ -334,6 +337,17 @@ largest chats-large-text light chats "${chats[@]}"
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
+# What a swipe shows behind a row.
+swiped=("${chats[@]}" -genosTestPress chat-swipe)
+check chat-swipe-light light chat-swipe "${swiped[@]}"
+check chat-swipe-dark dark chat-swipe "${swiped[@]}"
+check chat-swipe-japanese light chat-swipe "${swiped[@]}" "${japanese[@]}"
+check chat-swipe-turned light chat-swipe "${swiped[@]}" "${turned[@]}"
+largest chat-swipe-large-text light chat-swipe "${swiped[@]}"
+# What a held chat shows, as a sheet: the system's own preview needs a finger.
+check chat-peek-light light chat-peek "${chats[@]}" -genosTestPress chat-peek
+check chat-peek-dark dark chat-peek "${chats[@]}" -genosTestPress chat-peek
+largest chat-peek-large-text light chat-peek "${chats[@]}" -genosTestPress chat-peek
 # Starting a chat, over the list: the people, and what a group asks for.
 new_chat=(-genosTestSession 1 -genosTestPath /new-chat)
 check new-chat-light light new-chat "${new_chat[@]}"
@@ -397,6 +411,9 @@ check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-m
 largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
 
 emoji=("${chat[@]}" -genosTestPress emoji)
+# Before the pictures of the built-in emoji are there, and without a connection once they are.
+check emoji-first-light light emoji "${emoji[@]}" -genosTestPictures none
+check emoji-offline-light light emoji "${emoji[@]}" -genosTestOffline 1
 check emoji-light light emoji "${emoji[@]}"
 check emoji-dark dark emoji "${emoji[@]}"
 check emoji-japanese light emoji "${emoji[@]}" "${japanese[@]}"
@@ -424,6 +441,10 @@ check flagged-japanese light flagged "${flagged[@]}" "${japanese[@]}"
 largest flagged-large-text light flagged "${flagged[@]}"
 check flagged-offline-light light flagged "${flagged[@]}" -genosTestOffline 1
 check flagged-empty-light light flagged "${flagged[@]}" -genosTestFlags empty
+swiped=("${flagged[@]}" -genosTestPress flagged-swipe)
+check flagged-swipe-light light flagged-swipe "${swiped[@]}"
+check flagged-swipe-dark dark flagged-swipe "${swiped[@]}"
+check flagged-swipe-japanese light flagged-swipe "${swiped[@]}" "${japanese[@]}"
 # When to be reminded of a message: none is set, and one is.
 remind=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-0")
 remind_set=(-genosTestSession 1 -genosTestPath "/remind?messageId=test-chat-2-2")
@@ -433,6 +454,38 @@ check remind-japanese light remind "${remind_set[@]}" "${japanese[@]}"
 largest remind-large-text light remind "${remind_set[@]}"
 check write-light light write "${chat[@]}" -genosTestPress write
 check write-dark dark write "${chat[@]}" -genosTestPress write
+# The field with formatting: a text that has some, and its colors.
+rich=("${chat[@]}" -genosTestPress write-rich)
+check rich-light light write-rich "${rich[@]}"
+check rich-dark dark write-rich "${rich[@]}"
+check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
+largest rich-large-text light write-rich "${rich[@]}"
+# The same text sent and in the field: the two must look alike.
+check rich-as-sent dark formats "${chat[@]}" -genosTestPress formats -genosTestQuery mix
+# Every format in the field, a few at a time.
+for one in marks lists blocks; do
+    formats=("${chat[@]}" -genosTestPress formats -genosTestQuery "$one")
+    check "rich-$one-light" light formats "${formats[@]}"
+    check "rich-$one-dark" dark formats "${formats[@]}"
+    check "rich-$one-japanese" light formats "${formats[@]}" "${japanese[@]}"
+    largest "rich-$one-large-text" light formats "${formats[@]}"
+done
+check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
+check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
+# Who and what can be named after "@" and "#".
+check name-at-light light write-at "${chat[@]}" -genosTestPress write-at
+check name-at-japanese light write-at "${chat[@]}" "${japanese[@]}" -genosTestPress write-at
+check name-hash-light light write-hash "${chat[@]}" -genosTestPress write-hash
+check name-hash-dark dark write-hash "${chat[@]}" -genosTestPress write-hash
+# Every kind of formatting goes into the native field and must come back the same.
+check rich-round-trip light round-trip "${chat[@]}" -genosTestPress round-trip
+if [ "$taken" ]; then
+    echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
+fi
+# One that was not sent: what can be done about it.
+check unsent-menu-light light unsent-menu "${chat[@]}" -genosTestPress unsent-menu
+check unsent-menu-dark dark unsent-menu "${chat[@]}" -genosTestPress unsent-menu
+largest unsent-menu-large-text light unsent-menu "${chat[@]}" -genosTestPress unsent-menu
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"
@@ -450,6 +503,10 @@ check chosen-japanese light chat "${chosen[@]}" "${japanese[@]}"
 # The answers to one of its messages.
 thread=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/thread/test-chat-2-2)
 check thread-light light thread "${thread[@]}"
+# Writing a reply outside a project: the box that sends it to the chat as well.
+reply=(-genosTestSession 1 -genosTestPath /chat/test-chat-1/thread/test-chat-1-last)
+check thread-write-light light write "${reply[@]}" -genosTestPress write
+check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTestPress write
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
@@ -460,6 +517,9 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+# The reminder of a to-do, a menu at its chip.
+check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
+check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder
 check capture-message-light light capture "${capture[@]}" -genosTestCapture message
 check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
     "${japanese[@]}"
@@ -468,6 +528,9 @@ check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 inbox=(-genosTestSession 1 -genosTestPath /inbox)
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
+check inbox-peek-light light inbox-peek "${inbox[@]}" -genosTestPress inbox-peek
+check inbox-peek-japanese dark inbox-peek "${inbox[@]}" -genosTestPress inbox-peek \
+    "${japanese[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
 # The activities alone: a close that no person made, and a row written through an AI app.
 rows=(-genosTestInbox activities)
@@ -483,6 +546,10 @@ check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-japanese light inbox "${inbox[@]}" -genosTestInbox empty "${japanese[@]}"
+swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
+check inbox-swipe-light light inbox-swipe "${swiped[@]}"
+check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
+check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
 tasks=(-genosTestSession 1 -genosTestPath /tasks)
 check tasks-light light tasks "${tasks[@]}"
 check tasks-dark dark tasks "${tasks[@]}"
@@ -490,12 +557,22 @@ check tasks-japanese light tasks "${tasks[@]}" "${japanese[@]}"
 largest tasks-large-text light tasks "${tasks[@]}"
 check tasks-offline-light light tasks "${tasks[@]}" -genosTestOffline 1
 check tasks-empty-light light tasks "${tasks[@]}" -genosTestTasks empty
+swiped=("${tasks[@]}" -genosTestPress task-swipe)
+check task-swipe-light light task-swipe "${swiped[@]}"
+check task-swipe-dark dark task-swipe "${swiped[@]}"
+check task-swipe-japanese light task-swipe "${swiped[@]}" "${japanese[@]}"
+largest task-swipe-large-text light task-swipe "${swiped[@]}"
 check projects-light light projects "${tasks[@]}" -genosTestPress projects
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
 check project-japanese light project "${project[@]}" "${japanese[@]}"
 check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+profile=(-genosTestSession 1 -genosTestPath /project/1/profile)
+check project-profile-light light project-profile "${profile[@]}"
+check project-profile-dark dark project-profile "${profile[@]}"
+check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
+largest project-profile-large-text light project-profile "${profile[@]}"
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"
@@ -503,8 +580,19 @@ check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
+# The other lists to pick from, and the status one again in the dark, in Japanese and large.
+for one in priority effort assignee; do
+    check "task-$one-light" light "task-$one" "${task[@]}" -genosTestPress "task-$one"
+    check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
+done
+check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+check task-status-japanese light task-status "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-status
+largest task-status-large-text light task-status "${task[@]}" -genosTestPress task-status
 check task-due-light light task-due "${task[@]}" -genosTestPress task-due
 check task-due-dark dark task-due "${task[@]}" -genosTestPress task-due
+check task-due-japanese light task-due "${task[@]}" "${japanese[@]}" -genosTestPress task-due
+largest task-due-large-text light task-due "${task[@]}" -genosTestPress task-due
 check task-write-light light write "${task[@]}" -genosTestPress write
 check task-write-japanese light write "${task[@]}" "${japanese[@]}" -genosTestPress write
 # The editor of its description, behind the button. The simulator cannot load the editor itself:
@@ -565,6 +653,7 @@ account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
+largest account-large-text light account "${account[@]}"
 
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual

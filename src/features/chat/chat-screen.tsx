@@ -16,6 +16,8 @@ import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { chatPicture } from "@/features/pictures/use-picture";
+import { OpensProject } from "@/features/projects/project-title";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -215,15 +217,28 @@ export function ChatScreen({
             options={{
                 title: name,
                 // Always named: options are laid over the earlier ones, so a key left out stays.
-                headerTitle:
-                    members > 1
-                        ? () => (
+                headerTitle: chat
+                    ? () => (
+                          <OpensProject id={projectOf(chat)} name={name}>
                               <BarTitle
                                   name={name}
-                                  detail={format(t.chat.members, { count: members })}
+                                  detail={
+                                      members > 1
+                                          ? format(t.chat.members, { count: members })
+                                          : undefined
+                                  }
+                                  picture={
+                                      <Avatar
+                                          name={name}
+                                          kind={kindOf(chat)}
+                                          size={BAR_PICTURE}
+                                          {...chatPicture(chat)}
+                                      />
+                                  }
                               />
-                          )
-                        : undefined,
+                          </OpensProject>
+                      )
+                    : undefined,
             }}
         />
     );
@@ -377,7 +392,7 @@ export function ChatScreen({
                             {failed || target === "far" || target === "failed" ? (
                                 failure
                             ) : ready ? (
-                                <Start name={name} direct={chat?.kind === ChatKind.direct} />
+                                <Start name={name} chat={chat} />
                             ) : (
                                 <ChatSkeleton />
                             )}
@@ -428,9 +443,25 @@ function ToNewest({ bottom, onPress }: { bottom: number; onPress: () => void }) 
     );
 }
 
+/** In the bar, which has a fixed height. */
+const BAR_PICTURE = 30;
+
+/** What stands in for the chat where it has no picture. */
+const kindOf = (chat: Chat | null | undefined) =>
+    chat?.kind === ChatKind.direct
+        ? "person"
+        : chat?.kind === ChatKind.project
+          ? "project"
+          : "group";
+
+/** The project that a project's chat belongs to. */
+const projectOf = (chat: Chat) =>
+    chat.kind === ChatKind.project && typeof chat.projectId === "number" ? chat.projectId : null;
+
 /** A chat in which nothing was written yet. */
-function Start({ name, direct }: { name: string; direct: boolean }) {
+function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) {
     const t = useMessages();
+    const direct = chat?.kind === ChatKind.direct;
     return (
         <View
             style={{
@@ -441,7 +472,7 @@ function Start({ name, direct }: { name: string; direct: boolean }) {
                 padding: spacing.lg,
             }}
         >
-            <Avatar name={name} kind={direct ? "person" : "group"} size={84} />
+            <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
             <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                 {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
             </ThemedText>

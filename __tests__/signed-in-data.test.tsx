@@ -44,6 +44,11 @@ const mockSent: string[] = [];
 /** What was sent with no answer asked for. */
 const mockTold: string[] = [];
 
+// The link with a preview draws nothing without the device's own views.
+jest.mock("expo-router", () => ({
+    ...jest.requireActual("expo-router"),
+    Link: jest.requireActual("./helpers/link").Link,
+}));
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
     getRandomBytes: (length: number) => new Uint8Array(length),
@@ -125,6 +130,7 @@ const answers: Record<string, unknown> = {
     "/api/v2/task/questions/open/": { questions: [], answered: [] },
     "/api/v2/inbox/": { server_time: TIME, data: { items: [] } },
     "/api/v3/activities/": { server_time: TIME, activities: [] },
+    "/api/v2/team/getTeamMembers/": { data: { members: [] }, has_more: false },
 };
 const mockFetch = jest.fn(async (url: string, _init: RequestInit) => ({
     status: 200,
@@ -267,6 +273,15 @@ test("an open chat goes with the sign-out, with what was typed and written in it
     expect(await next.store.unsent()).toEqual([]);
     await act(async () => data.reads!.flush());
     expect(mockSent).toEqual([]);
+});
+
+test("a chat is on the device before it is first opened, and goes with the sign-out", async () => {
+    await openChats();
+    const data = (await startData(account))!;
+    // Nobody opened it: it is fetched once the list is there.
+    await waitFor(async () => expect(await data.store.messages("c1")).toHaveLength(2));
+    await act(async () => session.signOut());
+    expect(files.size).toBe(0);
 });
 
 test("after a break the chats on the screen are brought up to date first", async () => {
@@ -524,13 +539,22 @@ test("what the parts ask for at once, at the first connection and at the next on
         "/api/v3/reminders/",
     ];
     const paths = () => asked().map((path) => path.split("?")[0]);
+    // As the server answers when nothing is new: without this, every chat here is asked for.
+    const changed = "/api/v3/channels/changed/";
+    answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
+    const tasks = ["/api/v2/task/getMyAssignedTasks/", "/api/v2/project/projects/"];
+    tasks.forEach((path) => (answers[path] = []));
     try {
         await openChats();
         const data = (await startData(account))!;
         await waitFor(() => expect(data.inbox.get().status).toBe("ready"));
         // Also the team's emoji and the account's quick reactions.
         const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
-        await waitFor(() => expect(paths().sort()).toEqual([...lists, ...emoji].sort()));
+        // And whose picture is where: after that not for half an hour. And then, one at a time, the
+        // chat that is not on the device yet, and the tasks.
+        const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/", ...tasks];
+        const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/", ...ahead].sort();
+        await waitFor(() => expect(paths().sort()).toEqual(first));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
         await act(async () => mockSockets[0]!.connect());
@@ -540,6 +564,7 @@ test("what the parts ask for at once, at the first connection and at the next on
         await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
+        [changed, ...tasks].forEach((path) => delete answers[path]);
         mockFetch.mockImplementation(answer);
     }
 });

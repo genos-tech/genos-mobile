@@ -30,6 +30,12 @@ export function useInboxCount(): number {
     });
 }
 
+/** When the server last answered the inbox, or when the connection was lost after that. */
+export function useInboxAsOf(): number | null {
+    const inbox = inboxOf(useDataState());
+    return useSyncExternalStore(inbox?.subscribe ?? never, () => inbox?.get().asOf ?? null);
+}
+
 /** What the person's chats are called. */
 export function useChatNames(userId: string): ChatNames {
     const data = useDataState();

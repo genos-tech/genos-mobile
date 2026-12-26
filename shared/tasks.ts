@@ -69,8 +69,8 @@ const LOADING: Page<never> = { status: "loading", value: null, asOf: null };
 const SOON_MS = 1_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
-/** Opened tasks that stay on the device. */
-const KEEP_TASKS = 200;
+/** Pages of single tasks that stay on the device. */
+export const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
 /** This connection does not tell about comments, so an open task asks for them. */
 const TALK_MS = 20_000;
@@ -113,10 +113,8 @@ function keepSame(before: unknown, after: unknown): unknown {
 
 /** The page as it is after a change of one task. The same page when it does not have the task. */
 function changed(key: PageKey, value: unknown, id: string, change: TaskChange): unknown {
-    const { status, ...others } = change;
-    const row = <T extends TaskRow>(one: T): T =>
-        one.id === id ? { ...one, ...others, ...status } : one;
-    const rows = (list: TaskRow[]) => (list.some((one) => one.id === id) ? list.map(row) : list);
+    const row = <T extends TaskRow>(one: T): T => (one.id === id ? changedRow(one, change) : one);
+    const rows = (list: TaskRow[]) => changedRows(list, id, change);
     if (value === null || key === "projects") return value;
     if (key === "mine") {
         const list = value as TaskRow[];
@@ -158,6 +156,21 @@ const isUnclear = (error: unknown): boolean =>
     !(error instanceof ApiError) ||
     (!error.unsent && (error.kind === "offline" || error.kind === "server"));
 
+/** Is told of each change made here, and with null when it was not saved after all. */
+export type Follower = (id: string, change: TaskChange | null) => void;
+
+const changedRow = <T extends TaskRow>(one: T, { status, ...others }: TaskChange): T => ({
+    ...one,
+    ...others,
+    ...status,
+});
+
+/** The rows of a search after a change of one of them. The same list when it is not in it. */
+export const changedRows = (rows: TaskRow[], id: string, change: TaskChange): TaskRow[] =>
+    rows.some((one) => one.id === id)
+        ? rows.map((one) => (one.id === id ? changedRow(one, change) : one))
+        : rows;
+
 export function createTasks(options: TasksOptions) {
     const { store, server, now = Date.now, onError = () => {} } = options;
     const pages = new Map<PageKey, Page<unknown>>();
@@ -174,6 +187,9 @@ export function createTasks(options: TasksOptions) {
     /** What was changed here, and when it was saved, by a count. Not yet: null. */
     let changes: { id: string; change: TaskChange; saved: number | null }[] = [];
     let count = 0;
+    /** Answers to searches that are on their way. */
+    let searching = 0;
+    const followers = new Set<Follower>();
     /** The last change of each task: the next one waits for it. */
     const lastOf = new Map<string, Promise<unknown>>();
     /** Comments nobody knows about whether they arrived, with those that were there before. */
@@ -460,6 +476,7 @@ export function createTasks(options: TasksOptions) {
             const mine: (typeof changes)[number] = { id, change, saved: null };
             changes.push(mine);
             show();
+            followers.forEach((follower) => follower(id, change));
             // One after the other: the last choice must be the one that stays.
             const saved = (lastOf.get(id) ?? Promise.resolve()).then(() =>
                 server.change(id, change)
@@ -477,11 +494,13 @@ export function createTasks(options: TasksOptions) {
                 }
             } catch (error) {
                 changes = changes.filter((one) => one !== mine);
+                followers.forEach((follower) => follower(id, null));
                 onError(error);
                 throw error;
             } finally {
                 // Only an answer that is still on its way can need the saved ones.
-                if (!running.size) changes = changes.filter((one) => one.saved === null);
+                if (!running.size && !searching)
+                    changes = changes.filter((one) => one.saved === null);
                 show();
                 if (lastOf.get(id) === settled) lastOf.delete(id);
                 void refreshShown();
@@ -517,7 +536,26 @@ export function createTasks(options: TasksOptions) {
         /** Rejects without a connection. */
         async search(query: string, where?: SearchOptions): Promise<Found> {
             if (!server) throw new ApiError("offline");
-            return server.search(query, where);
+            const asked = ++count;
+            searching += 1;
+            try {
+                const found = await server.search(query, where);
+                // Not saved yet, or after this was asked for: the answer may not have it.
+                const rows = changes.reduce(
+                    (now, { id, change, saved }) =>
+                        saved === null || saved > asked ? changedRows(now, id, change) : now,
+                    found.rows
+                );
+                return { ...found, rows };
+            } finally {
+                searching -= 1;
+            }
+        },
+
+        /** For an answer to a search, which is not one of the pages here. */
+        follow(follower: Follower): () => void {
+            followers.add(follower);
+            return () => void followers.delete(follower);
         },
 
         /**

@@ -3,7 +3,9 @@
  * replaces it, and live events keep it right in between. The rules are the web client's: the last
  * line and the unread count follow the main timeline only, and one's own message is never unread.
  */
-import type { Api } from "./api";
+import { type Outcome, outcomeOf } from "./actions";
+import { type Api, ApiError } from "./api";
+import { createTurns } from "./in-turn";
 import { inMainTimeline, isMessage, type Message } from "./messages";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
@@ -86,6 +88,8 @@ export interface ChatsOptions {
     teamId: string;
     /** Asks for the live events of a chat that appeared while connected. */
     subscribe?: (channelId: string) => void;
+    /** Pins go over the live connection, so that the person's other devices hear of them. */
+    send?: (name: string, payload: unknown) => Promise<unknown>;
     /** What was read here reaches the server before it is asked for its counts. */
     sendReads?: () => Promise<void>;
     now?: () => number;
@@ -95,6 +99,7 @@ export interface ChatsOptions {
 const AS_OF = "chats.as_of";
 const PINNED = "chats.pinned";
 const MUTED = "chats.muted";
+const PREFERENCES = "/api/v2/user/notification-preferences/";
 /** Several events often come together; one new list answers them all. */
 const REFRESH_SOON_MS = 1_000;
 const FIRST_PAUSE_MS = 5_000;
@@ -136,7 +141,8 @@ function answeredIds(rows: unknown, field: string): Set<string> {
 
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
-    const { sendReads, now = Date.now, onError = () => {} } = options;
+    const { sendReads, send = async () => null, now = Date.now, onError = () => {} } = options;
+    const inTurn = createTurns();
     const rows = new Map<string, Chat>();
     /** The messages counted as unread since the row came from the server, so none counts twice. */
     const counted = new Map<string, { upTo: number; ids: Set<string> }>();
@@ -171,6 +177,8 @@ export function createChats(options: ChatsOptions) {
     /** Pinned or unpinned while the list of pins was on its way: it may be from before. */
     let pinnedMeanwhile: Map<string, boolean> | null = null;
     let marksRead = 0;
+    /** Counts the mutes made here: a list that was asked for before one is from before it. */
+    let mutesMade = 0;
     let marksTimer: number | undefined;
     let marksPause = FIRST_PAUSE_MS;
 
@@ -231,10 +239,12 @@ export function createChats(options: ChatsOptions) {
             .catch(fail);
         if (!current()) return;
         // Changes of the mutes are not announced: they are read with each connection.
+        const made = mutesMade;
         await api
-            .get<{ muted_chats?: unknown }>("/api/v2/user/notification-preferences/")
+            .get<{ muted_chats?: unknown }>(PREFERENCES)
             .then((answer) => {
-                if (current()) setMarks("muted", answeredIds(answer?.muted_chats, "chat_id"));
+                if (current() && made === mutesMade)
+                    setMarks("muted", answeredIds(answer?.muted_chats, "chat_id"));
             })
             .catch(fail);
         if (!current()) return;
@@ -613,6 +623,55 @@ export function createChats(options: ChatsOptions) {
             await refresh();
             if (rows.has(channelId)) return "listed";
             return state.asOf === before ? "unread" : "elsewhere";
+        },
+
+        /** Shown at once, and taken back when the server did not do it. */
+        pin(channelId: string, on: boolean): Promise<Outcome> {
+            return inTurn("pins", async () => {
+                const before = state.pinned.has(channelId);
+                pinned(channelId, on);
+                const ack = await send(on ? "pin.add" : "pin.remove", { channel_id: channelId });
+                const outcome = outcomeOf(ack);
+                if (outcome !== "done") pinned(channelId, before);
+                return outcome;
+            });
+        },
+
+        /**
+         * The server keeps the muted chats as one list, so it is read right before it is changed:
+         * the web may have added one. What it says of the others goes back as it came.
+         */
+        mute(chat: Pick<Chat, "id" | "kind">, name: string, on: boolean): Promise<Outcome> {
+            return inTurn("mutes", async () => {
+                const show = (value: boolean) => {
+                    mutesMade += 1;
+                    const ids = new Set(state.muted);
+                    if (value) ids.add(chat.id);
+                    else ids.delete(chat.id);
+                    setMarks("muted", ids);
+                };
+                const before = state.muted.has(chat.id);
+                show(on);
+                try {
+                    if (!api) throw new ApiError("offline");
+                    const now = await api.get<{ muted_chats?: unknown }>(PREFERENCES);
+                    // Never written over when it cannot be understood.
+                    if (!Array.isArray(now?.muted_chats)) throw new Error("not a list");
+                    const list = now.muted_chats as ({ chat_id?: unknown } | null)[];
+                    const others = list.filter((row) => row?.chat_id !== chat.id);
+                    const mine = { chat_type: chat.kind, chat_id: chat.id, chat_name: name };
+                    await api.put(PREFERENCES, { muted_chats: on ? [...others, mine] : others });
+                    // A list that was asked for meanwhile is from before it, too.
+                    show(on);
+                    return "done";
+                } catch (error) {
+                    show(before);
+                    onError(error);
+                    return error instanceof ApiError && error.kind === "offline"
+                        ? "offline"
+                        : "refused";
+                }
+            });
         },
 
         /** The person has seen the chat up to this message, on this device. */

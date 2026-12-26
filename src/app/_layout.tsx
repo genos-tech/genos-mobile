@@ -2,6 +2,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PortalProvider } from "react-native-teleport";
 
@@ -12,6 +13,7 @@ import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
+import { NotNotified } from "@/features/chat/not-notified";
 import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
@@ -72,6 +74,7 @@ function Root() {
             <KeyboardProvider>
                 {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
                 {!outdated && open ? <KeptViewKeeper /> : null}
+                {!outdated && open ? <NotNotified /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
@@ -102,8 +105,10 @@ function Root() {
                             name="capture"
                             options={{
                                 ...sheet,
+                                // Where the keyboard takes it anyway. From the half, a chip tapped
+                                // before the keyboard is up leaves the text under the keyboard.
+                                sheetInitialDetentIndex: "last",
                                 title: t.capture.title,
-                                headerShown: false,
                             }}
                         />
                         <Stack.Screen
@@ -112,9 +117,16 @@ function Root() {
                                 ...sheet,
                                 sheetAllowedDetents: [0.7, 1],
                                 title: t.remind.title,
-                                headerShown: false,
                             }}
                         />
+                        {/* One of a list: a status, a priority, a person. */}
+                        <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
+                        <Stack.Screen
+                            name="day"
+                            options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
+                        />
+                        {/* What a row leads to, for who cannot hold it. */}
+                        <Stack.Screen name="peek" options={{ ...sheet, ...solidBar, title: "" }} />
                         <Stack.Screen
                             name="emoji"
                             options={{
@@ -171,8 +183,11 @@ function Root() {
 /** Around everything: the screens hold the places that the kept web view is moved to. */
 export default function RootLayout() {
     return (
-        <PortalProvider>
-            <Root />
-        </PortalProvider>
+        // Rows can be swiped only inside this.
+        <GestureHandlerRootView style={{ flex: 1 }}>
+            <PortalProvider>
+                <Root />
+            </PortalProvider>
+        </GestureHandlerRootView>
     );
 }

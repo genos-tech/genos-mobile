@@ -1,24 +1,26 @@
-import { useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { Stack, useRouter } from "expo-router";
+import type { SymbolViewProps } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { TextInput, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
+import { LineSymbol } from "@/components/line-symbol";
+import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
+import { SendButton } from "@/components/send-button";
 import { Segments } from "@/components/segments";
 import { ThemedText } from "@/components/themed-text";
 import { useIsOffline } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { hasTabBarAccessory } from "@/platform/system";
-import { colors, MIN_TOUCH, spacing, type } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, type } from "@/theme";
 import {
     type Capture,
     CAPTURE_KINDS,
@@ -35,9 +37,13 @@ import { useCapture, useCaptureActions, useNoticeText } from "./use-capture";
 
 const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
     todo: "checklist",
-    task: "list.bullet.rectangle",
+    task: icons.task,
     note: "doc.text",
 };
+
+/** The room of the bar's button, on both sides: the title stands in the middle. */
+const SIDES = 152;
+const WIDEST = 320;
 
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
 export function CaptureScreen() {
@@ -70,6 +76,7 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
     const t = useMessages().capture;
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
     const noticeText = useNoticeText();
     const field = useRef<ComponentRef<typeof TextInput>>(null);
     const open = useRef(true);
@@ -126,41 +133,30 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
             behavior="padding"
             automaticOffset
             keyboardVerticalOffset={spacing.sm - insets.bottom}
-            style={{ flex: 1, paddingTop: 18 }}
+            style={{ flex: 1 }}
         >
-            <View
-                style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    paddingHorizontal: spacing.md,
+            <Stack.Screen
+                options={{
+                    // In the bar, so that the field starts high above the keyboard.
+                    headerTitle: () => (
+                        <View style={{ width: Math.min(width - SIDES, WIDEST) }}>
+                            <Segments
+                                options={CAPTURE_KINDS.map((kind) => ({
+                                    value: kind,
+                                    label: t.kinds[kind],
+                                    icon: ICONS[kind],
+                                }))}
+                                value={draft.kind}
+                                onChange={(kind) => {
+                                    if (sending) return;
+                                    haptics.selection();
+                                    change({ kind });
+                                }}
+                            />
+                        </View>
+                    ),
                 }}
-            >
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.close}
-                    onPress={() => router.back()}
-                    style={({ pressed }) => [
-                        round,
-                        { backgroundColor: colors.sheetFill, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                >
-                    <SymbolView name="xmark" weight="semibold" tintColor={colors.text} size={16} />
-                </Pressable>
-                <Segments
-                    options={CAPTURE_KINDS.map((kind) => ({
-                        value: kind,
-                        label: t.kinds[kind],
-                        icon: ICONS[kind],
-                    }))}
-                    value={draft.kind}
-                    onChange={(kind) => {
-                        if (sending) return;
-                        haptics.selection();
-                        change({ kind });
-                    }}
-                />
-            </View>
+            />
             <TextInput
                 ref={field}
                 value={draft.text}
@@ -205,46 +201,20 @@ function CaptureSheet({ capture, state }: { capture: Capture; state: CaptureStat
                             onChange={change}
                         />
                     </View>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={sending ? t.saving : problem ? t.sendAgain : t.save}
-                        accessibilityState={{ disabled: !canSave, busy: !!sending }}
-                        disabled={!canSave}
+                    <SendButton
+                        label={sending ? t.saving : problem ? t.sendAgain : t.save}
+                        icon={problem && canSave ? "arrow.clockwise" : "arrow.up"}
+                        ready={canSave}
+                        busy={!!sending}
+                        onSheet
                         onPress={() => void save()}
-                        style={({ pressed }) => [
-                            round,
-                            {
-                                marginEnd: spacing.md,
-                                backgroundColor:
-                                    canSave || sending ? colors.accent : colors.sheetFill,
-                                opacity: pressed ? 0.7 : 1,
-                            },
-                        ]}
-                    >
-                        {sending ? (
-                            <ActivityIndicator color={colors.onAccent} />
-                        ) : (
-                            <SymbolView
-                                name={problem && canSave ? "arrow.clockwise" : "arrow.up"}
-                                weight="semibold"
-                                tintColor={canSave ? colors.onAccent : colors.textTertiary}
-                                size={21}
-                            />
-                        )}
-                    </Pressable>
+                        style={{ marginEnd: spacing.md }}
+                    />
                 </View>
             </View>
         </KeyboardAvoidingView>
     );
 }
-
-const round = {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    borderRadius: MIN_TOUCH / 2,
-    alignItems: "center",
-    justifyContent: "center",
-} as const;
 
 /** One line over the chips, for the one thing that matters most at the moment. */
 function Slot({
@@ -283,21 +253,24 @@ function Slot({
                 icon="exclamationmark.circle.fill"
                 danger
                 text={text}
-                onPress={() =>
-                    choose(
-                        text,
-                        [
-                            { title: t.sendAgain, run: () => void capture.retry(stopped.id) },
-                            { title: t.edit, run: () => void capture.edit(stopped.id) },
-                            {
-                                title: t.delete,
-                                destructive: true,
-                                run: () => void capture.discard(stopped.id),
-                            },
-                        ],
-                        t.cancel
-                    )
-                }
+                choices={[
+                    {
+                        title: t.sendAgain,
+                        icon: "arrow.clockwise",
+                        run: () => void capture.retry(stopped.id),
+                    },
+                    {
+                        title: t.edit,
+                        icon: "pencil",
+                        run: () => void capture.edit(stopped.id),
+                    },
+                    {
+                        title: t.delete,
+                        icon: "trash",
+                        destructive: true,
+                        run: () => void capture.discard(stopped.id),
+                    },
+                ]}
             />
         );
     }
@@ -308,17 +281,39 @@ function Line({
     icon,
     text,
     danger = false,
-    onPress,
+    choices,
     action,
 }: {
     icon: SymbolViewProps["name"];
     text: string;
     danger?: boolean;
-    /** The whole line is a button. */
-    onPress?: () => void;
+    /** What can be done about it: the whole line opens them. */
+    choices?: MenuItem[];
     action?: { title: string; run: () => void };
 }) {
     const color = danger ? colors.danger : colors.textSecondary;
+    const line = (
+        <View
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                minHeight: choices || action ? MIN_TOUCH : undefined,
+            }}
+        >
+            <LineSymbol name={icon} tintColor={color} size={16} />
+            <ThemedText
+                variant="footnote"
+                numberOfLines={3}
+                style={{ flexShrink: 1, fontWeight: "500", color }}
+            >
+                {text}
+            </ThemedText>
+            {choices ? (
+                <LineSymbol name="chevron.up.chevron.down" tintColor={color} size={11} />
+            ) : null}
+        </View>
+    );
     return (
         <View
             style={{
@@ -328,31 +323,20 @@ function Line({
                 paddingHorizontal: 20,
             }}
         >
-            <Pressable
-                accessible
-                accessibilityRole={onPress ? "button" : "text"}
-                accessibilityLiveRegion="polite"
-                disabled={!onPress}
-                onPress={onPress}
-                style={({ pressed }) => ({
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    minHeight: onPress || action ? MIN_TOUCH : undefined,
-                    opacity: pressed ? 0.6 : 1,
-                })}
-            >
-                <SymbolView name={icon} tintColor={color} size={16} />
-                <ThemedText
-                    variant="footnote"
-                    numberOfLines={3}
-                    style={{ flexShrink: 1, fontWeight: "500", color }}
+            {choices ? (
+                <Menu label={text} items={choices} style={{ flex: 1 }}>
+                    {(pressed) => <View style={{ opacity: pressed ? 0.6 : 1 }}>{line}</View>}
+                </Menu>
+            ) : (
+                <View
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLiveRegion="polite"
+                    style={{ flex: 1 }}
                 >
-                    {text}
-                </ThemedText>
-                {onPress ? <SymbolView name="chevron.right" tintColor={color} size={11} /> : null}
-            </Pressable>
+                    {line}
+                </View>
+            )}
             {action ? <UndoButton title={action.title} onPress={action.run} /> : null}
         </View>
     );

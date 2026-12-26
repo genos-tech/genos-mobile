@@ -6,13 +6,13 @@ import {
     FlatList,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
-    Pressable,
     StyleSheet,
     View,
 } from "react-native";
 
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
@@ -24,6 +24,7 @@ import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
+import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
@@ -130,9 +131,19 @@ export function ThreadScreen({
         list.current?.scrollToEnd({ animated: true });
     };
 
-    const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {
+    const send = async (
+        text: string,
+        people: Person[],
+        emoji: NamedPicture[],
+        alsoInChannel?: boolean
+    ) => {
         place.current.sent = true;
-        const field = { key: rootId, channelId: chatId, parentId: rootId };
+        const field = {
+            key: rootId,
+            channelId: chatId,
+            parentId: rootId,
+            ...(alsoInChannel && { alsoInChannel }),
+        };
         await writeMessage(data, field, text, people, emoji);
     };
     const onViewable = useCallback(
@@ -172,20 +183,19 @@ export function ThreadScreen({
                 headerRight:
                     root && status !== "gone"
                         ? () => (
-                              <Pressable
+                              <Press
                                   accessibilityRole="button"
                                   accessibilityLabel={t.chat.menu}
                                   onPress={() => rows.menu(root)}
-                                  style={({ pressed }) => ({
+                                  style={{
                                       width: MIN_TOUCH,
                                       height: MIN_TOUCH,
                                       alignItems: "center",
                                       justifyContent: "center",
-                                      opacity: pressed ? 0.5 : 1,
-                                  })}
+                                  }}
                               >
                                   <SymbolView name="ellipsis" tintColor={colors.text} size={22} />
-                              </Pressable>
+                              </Press>
                           )
                         : undefined,
             }}
@@ -240,6 +250,8 @@ export function ThreadScreen({
                             messages={written}
                             placeholder={t.chat.thread.reply}
                             onSend={send}
+                            // A project's chat takes replies only in their threads.
+                            reply={!!chat && chat.kind !== ChatKind.project}
                             editing={editing}
                             onSave={save}
                             onStopEditing={stopEditing}

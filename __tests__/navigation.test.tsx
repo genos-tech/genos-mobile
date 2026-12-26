@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { Alert } from "react-native";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { TABS } from "@/features/navigation/tabs";
@@ -104,8 +105,14 @@ test("the test session signs in, and signing out leads back", async () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Use a test session" }));
     expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
     await act(async () => router.push("/account"));
-    expect(screen.getByText("Signed in as Mika Lund")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Signed in as Mika Lund, mika@example.com")).toBeOnTheScreen();
+    const asked = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    // Nothing is lost by one tap in the wrong place.
+    expect(screen).toHavePathname("/account");
+    const [title, , buttons] = asked.mock.calls.at(-1)!;
+    expect(title).toBe("Sign out of Genos?");
+    await act(async () => buttons!.find(({ text }) => text === "Sign out")!.onPress!());
     expect(screen).toHavePathname("/sign-in");
 });
 

@@ -3,15 +3,18 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { Message } from "@/components/message-view";
+import { ProjectTitle } from "@/features/projects/project-title";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
+import { icons } from "@/theme";
 import {
     byStatus,
     finds,
     matches,
     statusesOf,
     statusName,
+    statusRow,
     stillOpen,
     type TaskFilter,
     topLevel,
@@ -29,6 +32,7 @@ import {
     TaskList,
     useRetry,
 } from "./task-list";
+import { tintOf } from "./status";
 import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
@@ -76,7 +80,9 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const { rows: top, under } = topLevel(open);
         const more = (row: TaskRow) => ({
             status: statusName(row, names),
+            tint: tintOf(statusRow(row, names)),
             detail: row.assignee?.name,
+            personId: row.assignee?.userId,
             under: asking ? 0 : under.get(row.id),
         });
         if (asking) return group("found", null, found ?? [], more);
@@ -120,7 +126,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     rows={[]}
                     empty={
                         <Message
-                            icon="list.bullet.rectangle"
+                            icon={icons.task}
                             title={t.tasks.projectGone.title}
                             body={t.tasks.projectGone.body}
                         />
@@ -131,10 +137,24 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     }
     return (
         <>
-            <Stack.Screen options={{ title: page.value?.name || t.tasks.project }} />
+            <Stack.Screen
+                options={{
+                    title: page.value?.name || t.tasks.project,
+                    // Always named: options are laid over the earlier ones.
+                    headerTitle: page.value?.name
+                        ? () => <ProjectTitle id={id} name={page.value!.name} />
+                        : undefined,
+                }}
+            />
             <Stack.Toolbar placement="right">
                 {filterMenu(PROJECT_FILTERS, filter, setFilter, t)}
                 <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                    <Stack.Toolbar.MenuAction
+                        icon="info.circle"
+                        onPress={() => router.push(`/project/${id}/profile`)}
+                    >
+                        {t.project.about}
+                    </Stack.Toolbar.MenuAction>
                     <Stack.Toolbar.MenuAction
                         icon="rectangle.split.3x1"
                         onPress={() => router.push(`/project/${id}/board`)}

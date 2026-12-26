@@ -7,6 +7,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 /** Database files that exist, by name. */
 export const files = new Map<string, { db: DatabaseSync; open: number }>();
+export const defaultDatabaseDirectory = "/var/mobile/My App/Documents/SQLite";
 /** Statements that fail, as on a full device. */
 export const trouble: { with: RegExp | null } = { with: null };
 

@@ -33,32 +33,50 @@ export function dueTone(row: Pick<TaskRow, "due" | "status">, today: number): Du
     return days < 0 ? "late" : days === 0 ? "today" : "plain";
 }
 
+/** The project's own status that this task reads as, where it has names of its own. */
+export function statusRow(row: TaskRow, names: CustomStatus[] = []): CustomStatus | undefined {
+    const own = names.find(({ id, status }) => id === row.customStatus && status === row.status);
+    return own ?? names.find(({ status, isDefault }) => isDefault && status === row.status);
+}
+
 /** What the project calls the status of this task. */
 export function statusName(row: TaskRow, names: CustomStatus[] = []): string {
-    const own = names.find(({ id, status }) => id === row.customStatus && status === row.status);
-    const usual = names.find(({ status, isDefault }) => isDefault && status === row.status);
-    return (own ?? usual)?.name ?? row.status;
+    return statusRow(row, names)?.name ?? row.status;
 }
 
 export interface StatusChoice {
     name: string;
     status: Status;
     customStatus: number | null;
+    /** The one the task has. */
+    current: boolean;
+    /** The project's own status, where it has names of its own. */
+    own?: CustomStatus;
 }
 
-/** What the status of this task can be changed to, in the project's own words and order. */
+/**
+ * What the status of this task can be, in the project's own words and order. The one it has is
+ * among them, also when the project has turned it off.
+ */
 export function statusChoices(row: TaskRow, names: CustomStatus[] = []): StatusChoice[] {
-    const now = statusName(row, names);
-    const offered = names.length
-        ? names
-              .filter(({ isOff, status }) => !isOff && status !== "Deleted")
-              .map(({ id, name, status }) => ({ name, status, customStatus: id }))
-        : STATUSES.filter((status) => status !== "Deleted").map((status) => ({
-              name: status,
-              status,
-              customStatus: null,
-          }));
-    return offered.filter(({ name, status }) => name !== now || status !== row.status);
+    const now = statusRow(row, names);
+    if (names.length) {
+        return names
+            .filter(({ id, isOff, status }) => (!isOff || id === now?.id) && status !== "Deleted")
+            .map((own) => ({
+                name: own.name,
+                status: own.status,
+                customStatus: own.id,
+                current: own.id === now?.id,
+                own,
+            }));
+    }
+    return STATUSES.filter((status) => status !== "Deleted").map((status) => ({
+        name: status,
+        status,
+        customStatus: null,
+        current: status === row.status,
+    }));
 }
 
 const byNumber = (a: TaskRow, b: TaskRow) => Number(b.id) - Number(a.id);

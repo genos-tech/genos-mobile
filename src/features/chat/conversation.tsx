@@ -1,6 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ColorValue, View } from "react-native";
+import { StyleSheet, useColorScheme, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,7 +12,7 @@ import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useSize } from "@/platform/size";
 import { useToday } from "@/platform/use-today";
-import { colors, spacing } from "@/theme";
+import { colors, palette, spacing } from "@/theme";
 import { format } from "@shared/format";
 
 /** A list with the field to write over its end. Both move up with the keyboard. */
@@ -30,7 +30,7 @@ export function ListWithField({
     hidden?: boolean;
     /** The field is not seen for a while, and keeps its place and its text. */
     fieldHidden?: boolean;
-    ground: ColorValue;
+    ground: "background" | "grouped";
     /** Above the list. */
     top?: ReactNode;
     /** Once the messages were given the new height of it. */
@@ -54,7 +54,7 @@ export function ListWithField({
             automaticOffset
             // The room under the field for the home indicator is not needed with a keyboard.
             keyboardVerticalOffset={spacing.sm - insets.bottom}
-            style={{ flex: 1, backgroundColor: ground }}
+            style={{ flex: 1, backgroundColor: colors[ground] }}
         >
             {top}
             <View style={{ flex: 1 }}>
@@ -76,11 +76,31 @@ export function ListWithField({
                             paddingBottom: Math.max(insets.bottom, spacing.sm),
                         }}
                     >
+                        <Fade ground={ground} />
                         {field}
                     </View>
                 ) : null}
             </View>
         </KeyboardAvoidingView>
+    );
+}
+
+/**
+ * What scrolls under the field fades into the ground there. Seen through the glass of the field and
+ * in the gaps around it, it made the words of both hard to read.
+ */
+function Fade({ ground }: { ground: "background" | "grouped" }) {
+    const color = palette[useColorScheme() === "dark" ? "dark" : "light"][ground];
+    return (
+        <View
+            pointerEvents="none"
+            style={[
+                StyleSheet.absoluteFill,
+                {
+                    backgroundImage: `linear-gradient(to bottom, ${color}00 0px, ${color}e6 24px, ${color} 40px)`,
+                },
+            ]}
+        />
     );
 }
 
@@ -102,7 +122,7 @@ export function Conversation({
     return (
         <ListWithField
             {...field}
-            ground={colors.background}
+            ground="background"
             top={
                 <>
                     {offlineSince === null ? null : (
@@ -143,21 +163,35 @@ export function Conversation({
 }
 
 /** A small title with a second line, for the bar at the top. */
-export function BarTitle({ name, detail }: { name: string; detail: string }) {
+export function BarTitle({
+    name,
+    detail,
+    picture,
+}: {
+    name: string;
+    detail?: string;
+    /** Before the words: whose chat it is. */
+    picture?: ReactNode;
+}) {
     return (
         <View
             accessible
             accessibilityRole="header"
-            accessibilityLabel={`${name}, ${detail}`}
-            style={{ alignItems: "center" }}
+            accessibilityLabel={detail ? `${name}, ${detail}` : name}
+            style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
         >
-            {/* The bar has a fixed height, as the system's own title has. */}
-            <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {name}
-            </ThemedText>
-            <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {detail}
-            </ThemedText>
+            {picture}
+            <View style={{ flexShrink: 1, alignItems: picture ? "flex-start" : "center" }}>
+                {/* The bar has a fixed height, as the system's own title has. */}
+                <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                    {name}
+                </ThemedText>
+                {detail ? (
+                    <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                        {detail}
+                    </ThemedText>
+                ) : null}
+            </View>
         </View>
     );
 }

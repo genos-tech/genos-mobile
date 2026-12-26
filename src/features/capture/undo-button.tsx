@@ -1,19 +1,17 @@
-import { Pressable } from "react-native";
-
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { colors, MIN_TOUCH } from "@/theme";
 
 export function UndoButton({ title, onPress }: { title: string; onPress: () => void }) {
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             onPress={onPress}
-            style={({ pressed }) => ({
+            style={{
                 minHeight: MIN_TOUCH,
                 justifyContent: "center",
                 paddingHorizontal: 12,
-                opacity: pressed ? 0.6 : 1,
-            })}
+            }}
         >
             <ThemedText
                 variant="callout"
@@ -22,6 +20,6 @@ export function UndoButton({ title, onPress }: { title: string; onPress: () => v
             >
                 {title}
             </ThemedText>
-        </Pressable>
+        </Press>
     );
 }

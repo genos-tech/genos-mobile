@@ -1,7 +1,10 @@
-import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { useState } from "react";
+import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
+import { Comes, useChanged } from "@/components/moves";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { useMessages } from "@/i18n";
@@ -33,48 +36,26 @@ export function Reactions({
     onAdd: () => void;
 }) {
     const t = useMessages();
+    /** Those that were there when the message came on the screen do not move. */
+    const [before] = useState(() => new Set(groups.map(({ emoji }) => emoji)));
+    if (!groups.length) return null;
     return (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-            {groups.map(({ emoji, count, mine }) => (
-                <Pressable
-                    key={emoji}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${emoji} ${count}`}
-                    accessibilityState={{ selected: mine }}
-                    hitSlop={AROUND}
-                    onPress={() => onPress(emoji)}
-                    onLongPress={() => onLongPress(emoji)}
-                    style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 5,
-                        minHeight: CHIP,
-                        paddingHorizontal: 10,
-                        borderRadius: CHIP / 2,
-                        borderCurve: "continuous",
-                        backgroundColor: mine ? colors.accentSubtle : colors.fill,
-                        opacity: pressed ? 0.6 : 1,
-                    })}
-                >
-                    <EmojiGlyph value={emoji} size={13} />
-                    <ThemedText
-                        variant="footnote"
-                        style={{
-                            fontWeight: "500",
-                            fontVariant: ["tabular-nums"],
-                            color: mine ? colors.accentText : colors.textSecondary,
-                        }}
-                    >
-                        {count}
-                    </ThemedText>
-                </Pressable>
+            {groups.map((group) => (
+                <Comes key={group.emoji} how="pop" on={!before.has(group.emoji)}>
+                    <Chip
+                        {...group}
+                        onPress={() => onPress(group.emoji)}
+                        onLongPress={() => onLongPress(group.emoji)}
+                    />
+                </Comes>
             ))}
-            <Pressable
+            <Press
                 accessibilityRole="button"
                 accessibilityLabel={t.reactions.add}
                 hitSlop={AROUND}
                 onPress={onAdd}
-                style={({ pressed }) => ({
+                style={{
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
@@ -85,13 +66,56 @@ export function Reactions({
                     borderRadius: CHIP / 2,
                     borderCurve: "continuous",
                     backgroundColor: colors.fill,
-                    opacity: pressed ? 0.6 : 1,
-                })}
+                }}
             >
-                <SymbolView name="face.smiling" tintColor={colors.textSecondary} size={17} />
-                <SymbolView name="plus" tintColor={colors.textSecondary} size={10} />
-            </Pressable>
+                <LineSymbol name="face.smiling" tintColor={colors.textSecondary} size={17} />
+                <LineSymbol name="plus" tintColor={colors.textSecondary} size={10} />
+            </Press>
         </View>
+    );
+}
+
+function Chip({
+    emoji,
+    count,
+    mine,
+    onPress,
+    onLongPress,
+}: ReactionGroup & { onPress: () => void; onLongPress: () => void }) {
+    const counted = useChanged(count);
+    return (
+        <Press
+            accessibilityRole="button"
+            accessibilityLabel={`${emoji} ${count}`}
+            accessibilityState={{ selected: mine }}
+            hitSlop={AROUND}
+            onPress={onPress}
+            onLongPress={onLongPress}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                minHeight: CHIP,
+                paddingHorizontal: 10,
+                borderRadius: CHIP / 2,
+                borderCurve: "continuous",
+                backgroundColor: mine ? colors.accentSubtle : colors.fill,
+            }}
+        >
+            <EmojiGlyph value={emoji} size={13} />
+            <Comes key={count} how="tick" on={counted}>
+                <ThemedText
+                    variant="footnote"
+                    style={{
+                        fontWeight: "500",
+                        fontVariant: ["tabular-nums"],
+                        color: mine ? colors.accentText : colors.textSecondary,
+                    }}
+                >
+                    {count}
+                </ThemedText>
+            </Comes>
+        </Press>
     );
 }
 
@@ -111,20 +135,19 @@ export function Replies({
 }) {
     const t = useMessages();
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             hitSlop={{ top: 7, bottom: 7 }}
             onPress={onPress}
             onLongPress={onLongPress}
-            style={({ pressed }) => ({
+            style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
                 alignItems: "center",
                 columnGap: spacing.sm,
                 minHeight: CHIP,
                 marginTop: spacing.xs,
-                opacity: pressed ? 0.6 : 1,
-            })}
+            }}
         >
             {thread?.people.length ? (
                 <View style={{ flexDirection: "row" }}>
@@ -146,6 +169,6 @@ export function Replies({
                     {format(t.chat.thread.last, { time: last })}
                 </ThemedText>
             ) : null}
-        </Pressable>
+        </Press>
     );
 }

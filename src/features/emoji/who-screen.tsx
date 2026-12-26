@@ -62,11 +62,15 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
     for (const one of reactions ?? []) counts.set(one.emoji, (counts.get(one.emoji) ?? 0) + 1);
     // The last one of the chosen kind can be taken back while the sheet is open.
     const shown = wanted !== null && counts.has(wanted) ? wanted : null;
-    const people = new Map<string, { name: string; mine: boolean; emoji: string[] }>();
+    const people = new Map<
+        string,
+        { userId?: string; name: string; mine: boolean; emoji: string[] }
+    >();
     for (const { id, emoji: kind, user } of reactions ?? []) {
         if (shown !== null && kind !== shown) continue;
         const key = user?.userId ?? id;
         const person = people.get(key) ?? {
+            userId: user?.userId,
             name: user?.userName || t.chat.someone,
             mine: !!me && user?.userId === me,
             emoji: [],
@@ -222,7 +226,7 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
                                 paddingVertical: spacing.sm,
                             }}
                         >
-                            <Avatar name={person.name} size={32} />
+                            <Avatar name={person.name} size={32} userId={person.userId} />
                             <View style={{ flex: 1 }}>
                                 <ThemedText>{person.name}</ThemedText>
                                 {person.mine ? (

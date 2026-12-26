@@ -1,13 +1,23 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { createContext, type ReactNode, use } from "react";
 import { ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { openTarget } from "@/features/links/open-target";
-import { colors, radius, spacing, type, type TypeVariant } from "@/theme";
+import {
+    colors,
+    editorColor,
+    highlightColors,
+    radius,
+    spacing,
+    type,
+    type TypeVariant,
+    wordColors,
+} from "@/theme";
 import type { Block, Inline } from "@shared/body";
 import { openable } from "@shared/safe-link";
 
@@ -43,6 +53,12 @@ function styleOf(run: Inline, opens: boolean, onFill: boolean): TextStyle {
         ...(run.bold && { fontWeight: "700" }),
         ...(run.italic && { fontStyle: "italic" }),
         ...(run.code && { fontFamily: MONO, backgroundColor: colors.fill }),
+        ...(editorColor(wordColors, run.textColor) && {
+            color: editorColor(wordColors, run.textColor),
+        }),
+        ...(editorColor(highlightColors, run.backgroundColor) && {
+            backgroundColor: editorColor(highlightColors, run.backgroundColor),
+        }),
         ...(opens && { color: colors.accentText }),
         ...(run.mention && {
             fontWeight: "600",
@@ -134,7 +150,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
             return (
                 <Marked
                     mark={
-                        <SymbolView
+                        <LineSymbol
                             name={block.checked ? "checkmark.square.fill" : "square"}
                             tintColor={block.checked ? colors.accentText : colors.textSecondary}
                             size={20}
@@ -163,7 +179,7 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
                 <View style={box}>
                     <Marked
                         mark={
-                            <SymbolView
+                            <LineSymbol
                                 name={tone.icon}
                                 tintColor={colors[tone.color]}
                                 size={20}

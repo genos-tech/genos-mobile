@@ -1,8 +1,8 @@
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { LineSymbol } from "@/components/line-symbol";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { colors } from "@/theme";
@@ -23,11 +23,11 @@ export function ProjectLine({ project, first, last }: Place & { project: Project
             onPress={() => openProject(project.id)}
             style={{ flexDirection: "row", alignItems: "center", gap: GAP, paddingVertical: 11 }}
         >
-            <Avatar name={project.name} kind="project" size={SIZE} />
+            <Avatar name={project.name} kind="project" size={SIZE} projectId={project.id} />
             <View style={{ flex: 1 }}>
                 <ThemedText style={{ fontWeight: "500" }}>{project.name}</ThemedText>
             </View>
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={14} />
+            <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={14} />
         </CardRow>
     );
 }

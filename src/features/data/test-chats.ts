@@ -18,9 +18,67 @@ import type { Starter } from "@shared/start-chat";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
-export { fillWithTestTasks } from "./test-tasks";
+export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
 
 const MINUTE = 60_000;
+
+/** Some people have a picture and some have none, so that both are seen. */
+const testPicture = (name: string): string | null => {
+    const sum = [...name].reduce((total, letter) => total + letter.codePointAt(0)!, 0);
+    const file = ["test-person-a", "test-person-b"][sum % 3];
+    return file ? `user_profiles/${file}.png` : null;
+};
+
+/** What a project's page shows, as it is kept on the device. */
+export async function fillWithTestProject(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
+    const ja = testLanguage() === "ja";
+    const member = (id: string, name: string, role: string, team = "") => ({
+        userId: id,
+        name,
+        picture: testPicture(name) ?? "",
+        role,
+        team,
+    });
+    await store.setMark(
+        "project-profile:1",
+        JSON.stringify({
+            name: ja ? "キオスク公開準備" : "Kiosk launch",
+            code: "KSK",
+            isPrivate: true,
+            workingDays: [1, 2, 3, 4, 5],
+            created: Date.now() - 90 * DAY,
+            members: [
+                member(userId, "Mika Lund", "owner"),
+                member("daniel", "Daniel Reyes", "editor"),
+                member("ben", "Ben Okafor", "editor"),
+                member("clara", "Clara Lind", "viewer", ja ? "印刷パートナー" : "Print partner"),
+            ],
+            labels: [
+                { id: 1, name: ja ? "ハードウェア" : "Hardware" },
+                { id: 2, name: ja ? "文面" : "Copy" },
+            ],
+        })
+    );
+}
+
+/** The team's list of pictures, as it is kept on the device. */
+export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
+    const language = testLanguage();
+    const names = [
+        ...CHATS[language].flatMap(({ name, by }) => [name, by]),
+        ...TALK[language].map(({ by }) => by),
+    ];
+    const people = [...new Set(names)].flatMap((name) => {
+        const path = testPicture(name);
+        return path ? [[name, path]] : [];
+    });
+    // Who does the test tasks.
+    people.push(["daniel", "user_profiles/test-person-a.png"]);
+    await store.setMark("pictures:people", JSON.stringify(people));
+}
 const DAY = 24 * 60 * MINUTE;
 
 interface TestChat {
@@ -385,6 +443,8 @@ export function hearTestPeople(presence: Pick<Presence, "onEvent">): void {
     HERE.forEach((userId) => presence.onEvent("presence.changed", { userId, status: "online" }));
 }
 
+export const TEST_GROUPS = [{ id: "1", name: "design", members: 3 }];
+
 export function testStarter(): Starter {
     const language = testLanguage();
     const [guest, team] = GUEST[language];
@@ -427,7 +487,9 @@ const toMessage =
     ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
-            name === "me" ? { userId, userName: "Mika Lund" } : { userId: name, userName: name };
+            name === "me"
+                ? { userId, userName: "Mika Lund" }
+                : { userId: name, userName: name, avatarImgPath: testPicture(name) };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -511,13 +573,20 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
     });
 }
 
-/** Emoji of the invented team, and some used of late. */
-export async function fillWithTestEmoji(store: Pick<ChatStore, "setMark">): Promise<void> {
+/** Emoji of the invented team, built-in ones, and some used of late. */
+export async function fillWithTestEmoji(
+    store: Pick<ChatStore, "setMark">,
+    builtIn: string[]
+): Promise<void> {
     const team = ["party", "genos"].map((name) => ({
         name,
         url: `/media/test-emoji-${name}.png`,
         builtIn: false,
     }));
+    for (const path of builtIn) {
+        const name = path.slice(path.lastIndexOf("/") + 1, -".png".length);
+        team.push({ name, url: `/media/${path}`, builtIn: true });
+    }
     await store.setMark("emoji.team", JSON.stringify(team));
     await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
@@ -565,7 +634,20 @@ export async function fillWithTestChats(
             id,
             kind: chat.kind,
             title: chat.kind === direct ? "" : chat.name,
-            dmPartner: chat.kind === direct ? { userId: chat.name, userName: chat.name } : null,
+            dmPartner:
+                chat.kind === direct
+                    ? {
+                          userId: chat.name,
+                          userName: chat.name,
+                          avatarImgPath: testPicture(chat.name),
+                      }
+                    : null,
+            // A group and the project have pictures of their own.
+            ...(index === 3 && { profileImageUrl: "channel_profiles/test-group.png" }),
+            ...(chat.kind === ChatKind.project && {
+                projectId: 1,
+                profileImageUrl: "project_profiles/test-project.png",
+            }),
             unreadCount: chat.unread ?? 0,
             mentionedAt: chat.mention ? 1 : null,
             memberCount: chat.kind === direct ? null : 8,

@@ -10,6 +10,8 @@ const feel = (what: () => Promise<void>) => () => {
 export const haptics = {
     /** Another one of several was chosen. */
     selection: feel(() => Haptics.selectionAsync()),
+    /** A swipe went far enough: it happens when the finger lets go. */
+    caught: feel(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
     success: feel(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
     error: feel(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };

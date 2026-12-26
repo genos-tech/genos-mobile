@@ -48,16 +48,24 @@ export interface CustomStatus {
     isDefault: boolean;
     /** Turned off: tasks that have it keep it, and no other gets it. */
     isOff: boolean;
+    /** "#rrggbb" where the project gave it one, else "". */
+    color?: string;
+    /** Set on a status that every project is set up with. */
+    builtinKey?: string;
 }
 
 /** From the most urgent one, as in the web app. */
 export const PRIORITIES = ["Critical", "High", "Normal", "Low", "Minimal"] as const;
+
+/** From the smallest, as in the web app. */
+export const EFFORTS = ["Minimal", "Low", "Moderate", "High", "Extensive"] as const;
 
 /** What a person changes of a task: only the fields that are there. */
 export interface TaskChange {
     /** With the project's own name for it, where it has names. */
     status?: { status: Status; customStatus: number | null };
     priority?: string;
+    effort?: string;
     assignee?: Person;
     /** Null takes the date away. */
     due?: string | null;
@@ -79,6 +87,8 @@ export interface TaskComment {
 
 export interface TaskPage {
     task: TaskRow & {
+        /** How much work it is. Missing in a page kept by an older version of the app. */
+        effort?: string | null;
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
@@ -247,6 +257,8 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 status: statusOf(row.category),
                 isDefault: row.isDefault === true && row.isArchived !== true,
                 isOff: row.isArchived === true,
+                color: /^#[0-9a-f]{6}$/i.test(text(row.color)) ? text(row.color) : "",
+                builtinKey: text(row.builtinKey),
             }));
     }
 
@@ -393,7 +405,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         people: (projectId: number) => projectPeople(api, projectId),
 
         /** Safe to repeat. A milestone is changed the same way, by its task. */
-        async change(id: string, { status, priority, assignee, due }: TaskChange) {
+        async change(id: string, { status, priority, effort, assignee, due }: TaskChange) {
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
                 ...(status && {
@@ -401,6 +413,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     ...(status.customStatus !== null && { custom_status: status.customStatus }),
                 }),
                 ...(priority !== undefined && { priority }),
+                ...(effort !== undefined && { effort_level: effort }),
                 ...(assignee && { assignee: assignee.userId }),
                 ...(due !== undefined && { due_date: due }),
             });
@@ -483,6 +496,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             return {
                 task: {
                     ...row,
+                    effort: named(card.effortLevel ?? whole?.effortLevel, "level") || null,
                     assignees,
                     moreAssignees: Math.max(
                         0,
