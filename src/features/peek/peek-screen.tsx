@@ -24,13 +24,14 @@ export function PeekScreen() {
     const window = useWindowDimensions();
     // A chat with one message is a low sheet, not half a screen of nothing.
     const needs = height === null ? 1 : (height + SHEET_BAR) / (window.height - EDGES);
+    const low = needs < HALF;
     useEffect(() => {
         if (!request) router.back();
     }, [request, router]);
     if (!request) return null;
     return (
         <>
-            <Stack.Screen options={{ sheetAllowedDetents: needs < HALF ? [needs] : [HALF, 1] }} />
+            <Stack.Screen options={{ sheetAllowedDetents: low ? [needs] : [HALF, 1] }} />
             <SheetClose />
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
@@ -42,7 +43,7 @@ export function PeekScreen() {
                     }}
                 />
             </Stack.Toolbar>
-            <PeekContent peek={request.peek} onHeight={setHeight} />
+            <PeekContent peek={request.peek} low={low} onHeight={setHeight} />
         </>
     );
 }

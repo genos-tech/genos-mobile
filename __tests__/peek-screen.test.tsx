@@ -125,8 +125,12 @@ test("the sheet is as high as what is in it, and a long one can be pulled up", a
     await fireEvent(screen.getByTestId("looked-into"), "layout", measured(100));
     expect(detents()).toHaveLength(1);
     expect(detents()[0]).toBeLessThan(0.3);
+    // Also when the view is told a smaller height than the sheet has, nothing of it is cut off.
+    const room = () => screen.getByTestId("looked-into-room").props.style;
+    expect(room()).toMatchObject({ overflow: "visible", justifyContent: "flex-start" });
     await fireEvent(screen.getByTestId("looked-into"), "layout", measured(2000));
     expect(detents()).toEqual([0.5, 1]);
+    expect(room()).toMatchObject({ overflow: "hidden" });
 });
 
 test.each(["chat", "thread"] as const)(
