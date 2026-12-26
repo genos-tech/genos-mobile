@@ -204,7 +204,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         openDay(router, {
             title: t.tasks.start,
             day: task.start ?? null,
-            none: t.tasks.groups.none,
+            none: t.tasks.nothing,
             onPick: (start) => save({ start }),
         });
 

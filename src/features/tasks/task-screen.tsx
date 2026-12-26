@@ -508,7 +508,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             ? [
                   {
                       name: t.tasks.tags,
-                      value: task.tags.map((tag) => tag.name).join(", ") || t.tasks.groups.none,
+                      value: task.tags.map((tag) => tag.name).join(", ") || t.tasks.nothing,
                       quiet: !task.tags.length,
                       mark: null,
                       shown: task.tags.length ? <TagChips tags={task.tags} /> : undefined,
