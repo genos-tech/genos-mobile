@@ -28,7 +28,6 @@ import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
-import type { Message } from "@shared/messages";
 
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
@@ -51,7 +50,7 @@ export function ThreadScreen({
 }: {
     chatId: string;
     rootId: string;
-    /** Opens the thread at this message, and marks it: its id, or its number in the chat. */
+    /** Opens the thread at this message, and marks it. */
     messageId?: string;
     onReady?: () => void;
 }) {
@@ -77,17 +76,17 @@ export function ThreadScreen({
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
     const ready = status === "ready";
     const list = useRef<FlatList<Item>>(null);
-    const isIt = (one: Message) => one.id === messageId || String(one.seq) === messageId;
-    const found = items.findIndex((item) => !isUnsent(item) && isIt(item));
-    const isRoot = messageId === rootId || (root !== null && isIt(root));
+    const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
     // Older replies that are still on their way would move it again.
     const here = ready && found >= 0 && older !== "loading";
     const placing = usePlace(list, here ? found : null);
     const { placed, scrolled, drawn, mark } = placing;
-    const atRoot = ready && isRoot;
+    const atRoot = ready && messageId === rootId;
     useEffect(() => (atRoot ? readFrom(() => mark.current) : undefined), [atRoot, mark]);
     const lost =
-        messageId && complete && ready && found < 0 && !isRoot ? t.chat.target.missing : null;
+        messageId && complete && ready && found < 0 && messageId !== rootId
+            ? t.chat.target.missing
+            : null;
     useEffect(() => {
         if (lost) announce(lost);
     }, [lost]);
@@ -300,7 +299,7 @@ export function ThreadScreen({
                                                 : null
                                         }
                                         isNew={false}
-                                        found={isRoot}
+                                        found={messageId === rootId}
                                         mark={placing.mark}
                                         offline={offline}
                                         on={rows}

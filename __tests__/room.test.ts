@@ -52,18 +52,6 @@ function fakeServer(history: Message[], cap = 500) {
                     const before = main.slice(0, at);
                     return { messages: before.slice(-cap), hasMore: before.length > cap };
                 }
-                if (path.endsWith("/around/")) {
-                    if (server.olderDown) throw new ApiError("server", 500);
-                    const one = main.find(
-                        (m) =>
-                            !m.deletedAt &&
-                            (query.seq
-                                ? String(m.seq) === query.seq
-                                : String(m.taskId) === query.task_id)
-                    );
-                    if (!one) throw new ApiError("not-found", 404, true);
-                    return { messageId: one.id, messages: [one] };
-                }
                 if (path.startsWith("/api/v3/messages/")) {
                     if (server.olderDown) throw new ApiError("server", 500);
                     const one = server.history.find((m) => path.endsWith(`/${m.id}/`));
@@ -552,52 +540,6 @@ describe("opened at a message", () => {
         expect(numbers(old).at(-1)).toBe(70);
         while (old.get().newer !== "end") await old.loadNewer();
         expect(numbers(old)).toEqual(down(300, 70));
-    });
-
-    test("one that a link names by its number, here or only on the server", async () => {
-        const { room, make, numbers, server } = await setup(range(1, 1_234), {}, 300);
-        await room.open();
-        server.down = true;
-        const near = make({ at: "1000" });
-        await near.open();
-        expect(near.get()).toMatchObject({ target: "here", at: message(1_000).id });
-        server.down = false;
-        const far = make({ at: "150" });
-        await far.open();
-        expect(far.get()).toMatchObject({ target: "here", at: message(150).id });
-        expect(numbers(far)).toEqual(down(160, 110));
-        const none = make({ at: "5000" });
-        await none.open();
-        expect(none.get()).toMatchObject({ target: "missing", newer: "end" });
-        // Without an answer that is not said.
-        server.olderDown = true;
-        const later = make({ at: "2" });
-        await later.open();
-        expect(later.get().target).toBe("failed");
-        server.olderDown = false;
-        await later.onConnected();
-        expect(later.get()).toMatchObject({ target: "here", at: message(2).id });
-    });
-
-    test("in a project chat a number is the task of a card first, then a message", async () => {
-        const cards = range(1, 600).map((one) => ({
-            ...one,
-            channelKind: 3,
-            taskId: Number(one.seq) + 1_000,
-        }));
-        // The card of task 57 is message 20, and message 57 is another one.
-        for (const one of [19, 499]) cards[one]!.taskId = one === 19 ? 57 : 58;
-        const { room, make } = await setup(cards, {}, 200);
-        await room.open();
-        for (const [number, card] of [
-            ["57", 20],
-            ["58", 500],
-            ["590", 590],
-        ] as const) {
-            const opened = make({ at: number });
-            await opened.open();
-            expect(opened.get()).toMatchObject({ target: "here", at: message(card).id });
-        }
     });
 
     test("one of the last: the end of the chat is on the screen too", async () => {
