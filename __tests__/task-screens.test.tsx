@@ -942,3 +942,41 @@ describe("what a person does with a comment", () => {
         });
     });
 });
+
+describe("changing the title", () => {
+    const setup = async (server = full()) => {
+        const made = await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Edit title" }));
+        return { server, field: screen.getByLabelText("Edit title"), ...made };
+    };
+
+    test("the new one stands where the old one did, and is saved once", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "  A shorter title\n");
+        await fireEvent(field, "blur");
+        expect(await screen.findByText("A shorter title")).toBeOnTheScreen();
+        expect(server.written).toHaveLength(1);
+        expect(server.written[0]).toMatchObject({
+            body: { task_id: 1, title: "A shorter title" },
+        });
+    });
+
+    test("an empty field changes nothing", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "   ");
+        await fireEvent(field, "blur");
+        expect(screen.getByRole("button", { name: "Edit title" })).toBeOnTheScreen();
+        expect(server.written).toEqual([]);
+    });
+
+    test("one that is refused stays in the field, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden"));
+        const { field } = await setup(server);
+        await fireEvent.changeText(field, "A shorter title");
+        await fireEvent(field, "blur");
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByDisplayValue("A shorter title")).toBeOnTheScreen();
+    });
+});

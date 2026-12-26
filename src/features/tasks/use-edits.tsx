@@ -148,6 +148,16 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 ? undefined
                 : () => void (isOnline() && assignee()),
         asking,
+        canEdit: isOnline,
+        title: async (title: string) => {
+            haptics.selection();
+            try {
+                await tasks?.change(task.id, { title });
+            } catch (error) {
+                say(whyNot(error));
+                throw error;
+            }
+        },
         due: () => isOnline() && due(),
     };
 }

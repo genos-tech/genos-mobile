@@ -63,6 +63,7 @@ export const EFFORTS = ["Minimal", "Low", "Moderate", "High", "Extensive"] as co
 
 /** What a person changes of a task: only the fields that are there. */
 export interface TaskChange {
+    title?: string;
     /** With the project's own name for it, where it has names. */
     status?: { status: Status; customStatus: number | null };
     priority?: string;
@@ -423,9 +424,10 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         people: (projectId: number) => projectPeople(api, projectId),
 
         /** Safe to repeat. A milestone is changed the same way, by its task. */
-        async change(id: string, { status, priority, effort, assignee, due }: TaskChange) {
+        async change(id: string, { title, status, priority, effort, assignee, due }: TaskChange) {
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
+                ...(title !== undefined && { title }),
                 ...(status && {
                     status: status.status,
                     ...(status.customStatus !== null && { custom_status: status.customStatus }),

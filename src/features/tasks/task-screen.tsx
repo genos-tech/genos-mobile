@@ -27,7 +27,6 @@ import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { Media } from "@/features/files/media";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
@@ -62,6 +61,7 @@ import {
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { TitleRow } from "./title-row";
 import { useCommentActions } from "./use-comment-actions";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
@@ -493,12 +493,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
-                <EmojiText
-                    variant="title"
-                    accessibilityRole="header"
-                    selectable
-                    text={task.title}
-                />
+                <TitleRow title={task.title} canEdit={edit.canEdit} onSave={edit.title} />
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
                     {edit.offline ? (
                         <StatusPill {...pill} onPress={edit.sayOffline} />
