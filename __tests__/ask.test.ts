@@ -471,3 +471,225 @@ test("nothing goes on after a sign-out", async () => {
     expect(server.asked).toHaveLength(1);
     expect(heard).not.toHaveBeenCalled();
 });
+
+describe("about one thing", () => {
+    const thread = { kind: "thread", chatType: 2, chatId: "c-1", rootId: "m-1" } as const;
+    const task = { kind: "task", taskId: 12, label: "KSK-1" } as const;
+
+    test("a thread goes with every question, and nothing is asked before it is sent", async () => {
+        const { ask, server, send } = conversation();
+        await ask.about(thread);
+        expect(server.asked).toHaveLength(0);
+        const first = await send("What was decided?");
+        expect(first.body).toMatchObject({
+            thread_context: { chat_type: 2, chat_id: "c-1", thread_id: "m-1" },
+            new_conversation: true,
+        });
+        await first.take();
+        await first.say(DONE);
+        await first.end();
+        expect((await send("And who?")).body).toMatchObject({
+            session_id: "s1",
+            thread_context: { thread_id: "m-1" },
+        });
+    });
+
+    test("a task's conversation comes back as it was, and goes on", async () => {
+        const get = jest.fn(async (path: string) =>
+            path.endsWith("/task-session/")
+                ? {
+                      agent_session_id: "s9",
+                      turns: [{ run_id: "r1", query: "Status?", answer: "Late", status: "ok" }],
+                  }
+                : { sessions: [{ session_id: "s9", is_pinned: true }] }
+        );
+        const { ask, send } = conversation({ get: get as unknown as Api["get"] });
+        const opened = ask.about(task);
+        // A question now would not know which conversation it belongs to.
+        ask.write("early");
+        ask.send();
+        await opened;
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask.get()).toMatchObject({ sessionId: "s9", pinned: true, about: task });
+        expect(ask.get().turns.map((one) => one.question)).toEqual(["Status?"]);
+        expect(get).toHaveBeenCalledWith("/api/v2/agent/task-session/", {
+            team_id: "team",
+            task_id: "12",
+        });
+        expect((await send("And now?")).body).toMatchObject({
+            session_id: "s9",
+            task_context: { task_id: 12 },
+        });
+    });
+
+    test("a task whose conversation did not come can be asked about all the same", async () => {
+        const get = jest.fn(async () => {
+            throw new ApiError("server", 500);
+        });
+        const { ask, send } = conversation({ get: get as unknown as Api["get"] });
+        await ask.about(task);
+        const { body } = await send("Status?");
+        expect(body).toMatchObject({ task_context: { task_id: 12 } });
+        // The server knows the task's conversation: it is not told to begin another.
+        expect(body).not.toHaveProperty("new_conversation");
+    });
+
+    test("a new conversation is about nothing", async () => {
+        const { ask, send } = conversation();
+        await ask.about(thread);
+        ask.startNew();
+        expect((await send("Hello")).body).not.toHaveProperty("thread_context");
+    });
+
+    test("a message stands in the field, and goes with the question", async () => {
+        const { ask, server, send, turn } = conversation({ draft: "Why" });
+        ask.askAbout({ kind: "message", messageId: "m-7", label: "Ben 9:05" });
+        expect(server.asked).toHaveLength(0);
+        expect(ask.get().draft).toBe("Why #Ben 9:05 ");
+        const first = await send("Why #Ben 9:05 is it late?");
+        const mentions = [{ type: "message", message_id: "m-7", label: "Ben 9:05" }];
+        expect(first.body).toMatchObject({ mentions });
+        await first.take();
+        await first.say(DONE);
+        await first.end();
+        ask.again();
+        await server.settle();
+        expect(server.last().body).toMatchObject({ mentions });
+        expect(turn().question).toBe("Why #Ben 9:05 is it late?");
+    });
+
+    test("what was taken out of the field is not sent", async () => {
+        const { ask, send } = conversation();
+        ask.askAbout({ kind: "message", messageId: "m-7", label: "Ben 9:05" });
+        expect((await send("What is open?")).body).not.toHaveProperty("mentions");
+    });
+
+    test("a refused question keeps what it named", async () => {
+        const { ask, send, server } = conversation();
+        ask.pick({ kind: "task", taskId: 12, label: "KSK-1" });
+        const first = await send("#KSK-1?");
+        await first.take(409, { code: "skill_needs_confirmation" });
+        expect(ask.get()).toMatchObject({ problem: "skill", draft: "#KSK-1?" });
+        ask.send();
+        await server.settle();
+        expect(server.last().body).toMatchObject({ mentions: [{ task_id: 12 }] });
+    });
+});
+
+describe("what can be done with an answer", () => {
+    async function answered(api: Partial<Api>) {
+        const server = askServer();
+        const ask = createAsk({
+            server: {
+                api: api as Api,
+                open: createStreams({
+                    base: "https://api.example.com",
+                    open: server.open,
+                    token: async () => "a",
+                }),
+            },
+            teamId: "team",
+            locale: () => "en",
+            keepDraft: () => {},
+        });
+        ask.write("Close it");
+        ask.send();
+        await server.settle();
+        const asked = server.last();
+        await asked.take();
+        await asked.say(
+            { type: "tool_call_start", step: 1, tool_name: "update_task" },
+            {
+                type: "tool_call_result",
+                step: 1,
+                tool_name: "update_task",
+                undo: { step_id: 5, available_until: "2030-01-01T00:00:00Z" },
+            },
+            text("Done."),
+            DONE
+        );
+        await asked.end();
+        return { ask, turn: () => ask.get().turns.at(-1)! };
+    }
+
+    test("rated, and rated again to take it back", async () => {
+        const post = jest.fn(async () => ({}));
+        const { ask, turn } = await answered({ post } as unknown as Partial<Api>);
+        await ask.rate(turn().id, 1);
+        expect(turn().rating).toBe(1);
+        expect(post).toHaveBeenLastCalledWith("/api/v2/agent/runs/run-1/feedback/", {
+            rating: 1,
+            comment: "",
+        });
+        await ask.rate(turn().id, 1);
+        expect(turn().rating).toBeUndefined();
+        expect(post).toHaveBeenLastCalledWith(expect.any(String), { rating: 0, comment: "" });
+    });
+
+    test("a rating that was not saved is taken off again", async () => {
+        const post = jest.fn(async () => {
+            throw new ApiError("offline");
+        });
+        const { ask, turn } = await answered({ post } as unknown as Partial<Api>);
+        await expect(ask.rate(turn().id, -1)).resolves.toBe(false);
+        expect(turn().rating).toBeUndefined();
+    });
+
+    test("a change can be taken back", async () => {
+        const post = jest.fn(async () => ({ action: "restored", skipped: [] }));
+        const { ask, turn } = await answered({ post } as unknown as Partial<Api>);
+        expect(turn().undo).toMatchObject([{ stepId: 5, tool: "update_task", state: "ready" }]);
+        await ask.undo(turn().id, 5);
+        expect(post).toHaveBeenCalledWith("/api/v2/agent/runs/run-1/steps/5/undo/", {});
+        expect(turn().undo).toMatchObject([{ state: "undone", did: "restored" }]);
+    });
+
+    test.each([
+        ["changed_since", "refused", "changed"],
+        ["expired", "refused", "expired"],
+        ["already_undone", "undone", undefined],
+        [undefined, "refused", "failed"],
+    ])("a refused undo (%s) says why", async (code, state, why) => {
+        const post = jest.fn(async () => {
+            throw new ApiError("rejected", 409, true, false, false, code);
+        });
+        const { ask, turn } = await answered({ post } as unknown as Partial<Api>);
+        const step = await ask.undo(turn().id, 5);
+        expect(step).toMatchObject({ state, ...(why && { why }) });
+    });
+
+    test("a conversation is pinned, and unpinned when the server did not take it", async () => {
+        const post = jest.fn(async () => ({}));
+        const remove = jest.fn(async () => {
+            throw new ApiError("offline");
+        });
+        const { ask } = await answered({ post, delete: remove } as unknown as Partial<Api>);
+        await expect(ask.pin("s1", true)).resolves.toBe(true);
+        expect(post).toHaveBeenCalledWith("/api/v2/agent/sessions/s1/pin/", {});
+        expect(ask.get().pinned).toBe(true);
+        await expect(ask.pin("s1", false)).resolves.toBe(false);
+        expect(ask.get().pinned).toBe(true);
+    });
+});
+
+test("what is picked for the field stays when the last question is asked again", async () => {
+    const { ask, send, server } = conversation();
+    const first = await send("Hello");
+    await first.take();
+    await first.say(DONE);
+    await first.end();
+    ask.pick({ kind: "user", userId: "u1", label: "design" });
+    ask.askAbout({ kind: "message", messageId: "m-7", label: "Ben 9:05" });
+    // The same words after another sign are another thing.
+    ask.pick({ kind: "chat", chatType: 2, chatId: "c-1", label: "design" });
+    expect(ask.get().picked).toHaveLength(3);
+    const second = await send("@design #design hi");
+    expect(second.body.mentions).toHaveLength(2);
+    await second.take();
+    await second.say(DONE);
+    await second.end();
+    ask.pick({ kind: "task", taskId: 12, label: "KSK-1" });
+    ask.again();
+    await server.settle();
+    expect(ask.get().picked).toEqual([{ kind: "task", taskId: 12, label: "KSK-1" }]);
+});

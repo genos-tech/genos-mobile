@@ -26,6 +26,8 @@ import { CardRow, placeOf, type Place } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
+import { askAbout } from "@/features/ask/open-ask";
+import { useAsk } from "@/features/ask/use-ask";
 import { ListWithField } from "@/features/chat/conversation";
 import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
@@ -240,6 +242,17 @@ export function TaskScreen({
     };
 
     const actions = useTaskActions(task);
+    const { ask } = useAsk();
+    const askGenos =
+        ask && task
+            ? () =>
+                  askAbout(ask, t, {
+                      kind: "task",
+                      taskId: Number(task.id),
+                      label: task.displayId || task.title,
+                  })
+            : null;
+    useTestPress("task-ask", askGenos);
     const comments = useCommentActions(task, address, (link) => void copy(link));
 
     return (
@@ -250,6 +263,11 @@ export function TaskScreen({
             {address ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                        {askGenos ? (
+                            <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>
+                                {t.ask.open}
+                            </Stack.Toolbar.MenuAction>
+                        ) : null}
                         <Stack.Toolbar.MenuAction icon="link" onPress={() => void copy(address)}>
                             {t.tasks.copyLink}
                         </Stack.Toolbar.MenuAction>

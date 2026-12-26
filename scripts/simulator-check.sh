@@ -937,6 +937,17 @@ largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
 more check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
 more check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
 more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
+# Asked from a task, a thread or a message; what "#" and "/" offer; and what an answer allows.
+check ask-about-task-light light ask "${genos[@]}" -genosTestAsk about-task
+check ask-about-thread-japanese dark ask "${genos[@]}" -genosTestAsk about-thread "${japanese[@]}"
+largest ask-about-task-large-text light ask "${genos[@]}" -genosTestAsk about-task
+more check ask-about-message-light light ask "${genos[@]}" -genosTestAsk about-message
+check ask-name-light light ask "${genos[@]}" -genosTestAsk name
+more check ask-skill-dark dark ask "${genos[@]}" -genosTestAsk skill
+check ask-undo-light light ask "${genos[@]}" -genosTestAsk undo
+check ask-save-light light ask-save "${genos[@]}" -genosTestAsk done -genosTestPress ask-save
+check task-ask-light light task-ask -genosTestSession 1 -genosTestPath /task/test-task-214 \
+    -genosTestPress task-ask
 earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
 check ask-earlier-light light ask-earlier "${earlier[@]}"
 more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
