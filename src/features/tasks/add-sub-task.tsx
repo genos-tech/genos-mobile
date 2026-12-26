@@ -7,7 +7,7 @@ import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, spacing, type, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, spacing, type } from "@/theme";
 
 /** A line under the sub-tasks that becomes the field for the title of one more. */
 export function AddSubTask({
@@ -26,7 +26,6 @@ export function AddSubTask({
     link?: boolean;
 }) {
     const t = useMessages();
-    const scale = useIconScale();
     /** What is in the field, or null while there is only the line. */
     const [text, setText] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -69,7 +68,7 @@ export function AddSubTask({
                 onPress={open}
                 style={row}
             >
-                <LineSymbol name="plus" tintColor={colors.accentText} size={15 * scale} />
+                <LineSymbol name="plus" tintColor={colors.accentText} size={15} />
                 <ThemedText style={{ flexShrink: 1, color: colors.accentText }}>
                     {label}
                 </ThemedText>
@@ -78,7 +77,7 @@ export function AddSubTask({
     }
     return (
         <View style={row}>
-            <LineSymbol name="plus" tintColor={colors.textTertiary} size={15 * scale} />
+            <LineSymbol name="plus" tintColor={colors.textTertiary} size={15} />
             <TextInput
                 accessibilityLabel={label}
                 placeholder={link ? "https://" : t.tasks.newTitle}

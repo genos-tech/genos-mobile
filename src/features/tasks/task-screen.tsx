@@ -796,25 +796,28 @@ function Attached({ task }: { task: TaskPage["task"] }) {
                 </View>
             ) : null}
             {editable ? (
-                <Menu
-                    label={t.tasks.addFile}
-                    items={attach.sources}
-                    style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: spacing.sm,
-                        minHeight: MIN_TOUCH,
-                        paddingHorizontal: spacing.md,
-                    }}
-                >
-                    {attach.busy ? (
-                        <ActivityIndicator size="small" color={colors.textSecondary} />
-                    ) : (
-                        <LineSymbol name="plus" tintColor={colors.accentText} size={15 * scale} />
+                <Menu label={t.tasks.addFile} items={attach.sources}>
+                    {(pressed) => (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: spacing.sm,
+                                minHeight: MIN_TOUCH,
+                                paddingHorizontal: spacing.md,
+                                opacity: pressed ? 0.6 : 1,
+                            }}
+                        >
+                            {attach.busy ? (
+                                <ActivityIndicator size="small" color={colors.textSecondary} />
+                            ) : (
+                                <LineSymbol name="plus" tintColor={colors.accentText} size={15} />
+                            )}
+                            <ThemedText style={{ flexShrink: 1, color: colors.accentText }}>
+                                {t.tasks.addFile}
+                            </ThemedText>
+                        </View>
                     )}
-                    <ThemedText style={{ flexShrink: 1, color: colors.accentText }}>
-                        {t.tasks.addFile}
-                    </ThemedText>
                 </Menu>
             ) : null}
         </View>
