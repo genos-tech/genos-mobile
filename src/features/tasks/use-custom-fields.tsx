@@ -41,7 +41,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
         if (!tasks || offline || projectId === null) return;
         let here = true;
         void tasks
-            .ask((server) => server.customFields(projectId))
+            .beside(id, `fields:${projectId}`, (server) => server.customFields(projectId))
             .then(async (found) => {
                 if (!here) return;
                 setFields(found);
@@ -54,7 +54,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
         return () => {
             here = false;
         };
-    }, [tasks, offline, projectId]);
+    }, [tasks, offline, id, projectId]);
 
     if (!values) return [];
     const say = (why: "offline" | "refused" | "failed") =>
