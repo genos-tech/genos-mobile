@@ -16,7 +16,7 @@ import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
-import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
 
@@ -134,6 +134,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             />
                         ))}
                     </ScrollView>
+                ) : moved ? (
+                    <Moved />
                 ) : null}
             </View>
             <Notices />
@@ -269,14 +271,7 @@ function Notices() {
                     }
                 />
             ) : null}
-            {phase === "moved" ? (
-                <Told
-                    icon="iphone.and.arrow.forward"
-                    text={t.messages.moved}
-                    action={t.messages.moveHere}
-                    onPress={() => openCall()?.rejoin()}
-                />
-            ) : phase === "lost" && call.retriesStopped ? (
+            {phase === "lost" && call.retriesStopped ? (
                 <Told
                     icon="wifi.slash"
                     text={t.messages.lostStopped}
@@ -295,6 +290,32 @@ function Notices() {
     );
 }
 
+/** Nobody is heard or seen here any more, so the way back stands where the faces were. */
+function Moved() {
+    const t = useMessages().huddle.messages;
+    return (
+        <ScrollView
+            alwaysBounceVertical={false}
+            contentContainerStyle={{
+                flexGrow: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: spacing.md,
+            }}
+        >
+            <LineSymbol
+                name="iphone.and.arrow.forward"
+                tintColor={colors.textSecondary}
+                size={48}
+            />
+            <ThemedText variant="headline" style={{ textAlign: "center" }}>
+                {t.moved}
+            </ThemedText>
+            <Button variant="primary" title={t.moveHere} onPress={() => openCall()?.rejoin()} />
+        </ScrollView>
+    );
+}
+
 function Told({
     icon,
     text,
@@ -306,13 +327,12 @@ function Told({
     action: string;
     onPress: () => void;
 }) {
+    const large = useLargeText();
     return (
         <View
             style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "flex-end",
+                flexDirection: large ? "column" : "row",
+                alignItems: large ? "stretch" : "center",
                 gap: spacing.sm,
                 paddingVertical: spacing.sm,
                 paddingStart: spacing.md,
@@ -326,9 +346,7 @@ function Told({
                 accessible
                 accessibilityLiveRegion="polite"
                 style={{
-                    flexGrow: 1,
-                    flexShrink: 1,
-                    flexBasis: 180,
+                    flex: large ? undefined : 1,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: spacing.sm,

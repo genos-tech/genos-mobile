@@ -14,7 +14,7 @@ import { goToCall } from "./open-huddle";
 import { timeOf, useEverySecond } from "./time";
 
 /** The bar at the top of a screen. The mark stands below it, where a large title leaves room. */
-const BAR = 48;
+const BAR = 56;
 
 export function CallMark() {
     const call = useCall();

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { Settings } from "react-native";
 
 import { useOpenFile } from "@/features/files/use-files";
+import { openCall } from "@/features/huddle/huddle";
 import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
@@ -115,7 +116,12 @@ export function useTestPath(signedIn: boolean) {
         const screen = file ? "/chat/test-chat-2" : SCREENS.find((one) => one === path);
         if (!screen) return;
         // After the tabs are up, as if the person had opened it from there.
-        const timers = [setTimeout(() => router.push(screen), 1000)];
+        const timers = [setTimeout(go, 1000)];
+        function go() {
+            // The call's screen closes when there is none, and a busy simulator joins it late.
+            if (screen === "/call" && !openCall()?.get()) timers.push(setTimeout(go, 250));
+            else router.push(screen!);
+        }
         if (file) {
             const [address, name] = FILES[file];
             const open = () =>
