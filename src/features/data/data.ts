@@ -363,9 +363,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             if (!uri) throw new ApiError("rejected");
             await attachToTask(taskId, { uri, name: file.name, mime: file.mime });
         },
-        onFilesMissed: (item, missed) => {
-            if (!unseen) tellFilesMissed(item, missed);
-        },
+        // Also of a team that is not open: nothing else would ever say it.
+        onFilesMissed: tellFilesMissed,
         onFilesDone: () => void outgoing.tidy(),
         onSaved: (item, id) => todos.captureSaved(item, id),
         onTaken: (item) => todos.captureTaken(item),

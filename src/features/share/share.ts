@@ -41,13 +41,12 @@ export const hasShared = () => waiting.length > 0;
 
 let looking: Promise<void> = Promise.resolve();
 
-/** Takes what was shared since. */
+/** Takes what was shared since. With nothing in hand, also what still waits from before. */
 export function look(): Promise<void> {
     const mine = looking.then(async () => {
-        for (let shared = await takeShared(); shared; shared = await takeShared()) {
-            // It stays on the phone while another team opens.
-            set([{ shared, release: keepPicked() }, ...waiting]);
-        }
+        const shared = await takeShared(waiting[0]?.shared.at ?? 0);
+        // It stays on the phone while another team opens.
+        if (shared) set([{ shared, release: keepPicked() }, ...waiting]);
     });
     looking = mine.catch(() => {});
     return mine;

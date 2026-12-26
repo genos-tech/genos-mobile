@@ -111,6 +111,7 @@ const page: SharedIn = {
     link: "https://www.example.com/visit/hours",
     files: [],
     missed: 0,
+    at: 2,
 };
 const photo = (name: string) => ({ uri: `file:///x/${name}`, name, mime: "image/png" });
 const photos: SharedIn = {
@@ -118,6 +119,7 @@ const photos: SharedIn = {
     link: "",
     files: [photo("IMG_1.png"), photo("IMG_2.png")],
     missed: 0,
+    at: 1,
 };
 
 const wipe = () =>
@@ -274,17 +276,39 @@ describe("the app comes to the front", () => {
     });
 
     test("the sheet opens with what was shared last, and what came before it is next", async () => {
-        jest.mocked(takeShared)
-            .mockResolvedValueOnce(photos)
-            .mockResolvedValueOnce(page)
-            .mockResolvedValue(null);
+        jest.mocked(takeShared).mockResolvedValueOnce(page).mockResolvedValueOnce(photos);
         await render(<ShareHost />);
         await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith("/share"));
         await render(<ShareScreen />);
         expect(screen.getByLabelText("Opening hours. example.com")).toBeOnTheScreen();
         await fireEvent.press(row("Close"));
         expect(mockRouter.back).not.toHaveBeenCalled();
-        expect(screen.getByText("2 photos")).toBeOnTheScreen();
+        expect(await screen.findByText("2 photos")).toBeOnTheScreen();
+    });
+
+    test("what is shared while the sheet is open is asked about first", async () => {
+        setTestShare(photos);
+        await render(<ShareHost />);
+        await render(<ShareScreen />);
+        jest.mocked(takeShared).mockResolvedValueOnce(page);
+        await act(async () => listeners.forEach((listener) => listener("active")));
+        expect(takeShared).toHaveBeenLastCalledWith(photos.at);
+        expect(screen.getByLabelText("Opening hours. example.com")).toBeOnTheScreen();
+    });
+
+    test("closed while it is on its way to a task: nothing opens later", async () => {
+        let ready = () => {};
+        jest.mocked(pick.prepare).mockImplementationOnce(
+            (original) => new Promise((done) => (ready = () => done(original as never)))
+        );
+        setTestShare(photos);
+        const view = await render(<ShareScreen />);
+        await fireEvent.press(row("New task"));
+        await view.unmount();
+        await act(async () => ready());
+        await waitFor(() => expect(take).toHaveBeenCalledTimes(1));
+        expect(mockRouter.dismiss).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
     test("nothing was shared: nothing opens, then or later", async () => {

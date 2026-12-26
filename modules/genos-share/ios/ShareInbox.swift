@@ -81,9 +81,10 @@ struct ShareInbox {
 
     func drop(_ place: URL) { try? files.removeItem(at: place) }
 
-    /// Moves the earliest one to `target`, which must not be there yet. Old ones and what the
-    /// extension did not finish are deleted on the way.
-    func take(to target: URL, now: Double) -> SharedItem? {
+    /// Moves the newest one to `target`, which must not be there yet: it is what the person came
+    /// with. Nil when none is newer than `last`. Those before it stay until they are asked for.
+    /// Old ones and what the extension did not finish are deleted on the way.
+    func take(to target: URL, after last: Double = 0, now: Double) -> SharedItem? {
         let places =
             (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         var waiting: [(URL, SharedItem)] = []
@@ -102,9 +103,9 @@ struct ShareInbox {
                 drop(place)
                 continue
             }
-            waiting.append((place, item))
+            if item.at > last { waiting.append((place, item)) }
         }
-        guard let (place, item) = waiting.min(by: { $0.1.at < $1.1.at }) else { return nil }
+        guard let (place, item) = waiting.max(by: { $0.1.at < $1.1.at }) else { return nil }
         do {
             try files.createDirectory(
                 at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -141,8 +142,13 @@ struct ShareInbox {
     static func words(_ given: [String], link: String) -> String {
         var parts: [String] = []
         for one in given {
-            let text = one.replacingOccurrences(of: link.isEmpty ? "\u{0}" : link, with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            var text = one
+            if !link.isEmpty {
+                // Only where it stands alone: another address can begin with it.
+                let alone = "(?<!\\S)\(NSRegularExpression.escapedPattern(for: link))(?!\\S)"
+                text = text.replacingOccurrences(of: alone, with: "", options: .regularExpression)
+            }
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty, !parts.contains(text) { parts.append(text) }
         }
         return parts.joined(separator: "\n")

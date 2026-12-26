@@ -65,6 +65,15 @@ final class PushReplyDelegate: NotificationDelegate {
         return waiting?.clear() ?? true
     }
 
+    /// It is sent, or the app has it: nothing says any more that it was not.
+    static func done(_ id: String) {
+        waiting?.remove(id)
+        UNUserNotificationCenter.current()
+            .removeDeliveredNotifications(withIdentifiers: [notice(id)])
+    }
+
+    private static func notice(_ id: String) -> String { "genos.reply.\(id)" }
+
     static func offer() {
         guard let said, let reply = said["reply"], !reply.isEmpty else { return }
         let action = UNTextInputNotificationAction(
@@ -113,16 +122,17 @@ final class PushReplyDelegate: NotificationDelegate {
     }
 
     /// Sends one that waits. Not `kept`: the phone could not write it, so it is nowhere else.
-    static func send(_ answer: PushAnswer, kept: Bool = true) async {
+    /// `again`: the person knows already that it was not sent.
+    static func send(_ answer: PushAnswer, kept: Bool = true, again: Bool = false) async {
         let (sent, badge) = await attempt(answer, server: said?["server"] ?? "")
         guard sent else {
             // The app may have taken it meanwhile.
-            if !kept || waiting?.has(answer.reply.id) == true {
+            if !again, !kept || waiting?.has(answer.reply.id) == true {
                 await tellNotSent(answer, kept: kept)
             }
             return
         }
-        waiting?.remove(answer.reply.id)
+        done(answer.reply.id)
         // The open app writes its own number.
         let inFront = await MainActor.run { UIApplication.shared.applicationState == .active }
         if let badge, !inFront {
@@ -164,7 +174,7 @@ final class PushReplyDelegate: NotificationDelegate {
         content.userInfo["team"] = answer.team
         try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(
-                identifier: "genos.reply.\(answer.reply.id)", content: content, trigger: nil))
+                identifier: notice(answer.reply.id), content: content, trigger: nil))
     }
 }
 

@@ -42,6 +42,8 @@ export const pushReplies = {
     waiting: async (): Promise<WaitingReply[]> => (await built?.replies()) ?? [],
     /** The app has it now. */
     take: async (id: string) => built?.takeReply(id),
+    /** What the notification that one was not sent is called (`PushReplyHost.swift`). */
+    notice: (id: string) => `genos.reply.${id}`,
     /** Tries once more, without the app's own queue. */
     send: async (id: string) => built?.sendReply(id),
 };

@@ -300,7 +300,7 @@ export function testShare(kind: unknown): SharedIn {
         name,
         mime: "image/png",
     });
-    const nothing = { text: "", link: "", files: [], missed: 0 };
+    const nothing = { text: "", link: "", files: [], missed: 0, at: 0 };
     if (kind === "pictures") {
         return { ...nothing, files: ["IMG_0412.png", "IMG_0413.png"].map(picture) };
     }

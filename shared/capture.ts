@@ -79,13 +79,16 @@ export interface Captured extends Omit<CaptureDraft, "aside" | "untouched"> {
 export async function captureFiles(
     store: Pick<CaptureStore, "captureDraft" | "captured">
 ): Promise<string[]> {
-    // The draft first: a file goes from there into an item. On its way back it is in the item until
-    // both have changed.
-    const draft = await store.captureDraft();
-    const items = await store.captured();
-    return [draft, draft?.aside, ...items]
-        .flatMap((one) => one?.files ?? [])
-        .map((file) => file.id);
+    // The draft before and after: a file can go from there into an item and back meanwhile.
+    const before = await store.captureDraft();
+    const items: CaptureDraft[] = await store.captured();
+    const after = await store.captureDraft();
+    const all = [...items];
+    for (const draft of [before, after]) {
+        // Each can have another one waiting behind it.
+        for (let one = draft; one; one = one.aside ?? null) all.push(one);
+    }
+    return [...new Set(all.flatMap(({ files }) => files ?? []).map(({ id }) => id))];
 }
 
 export interface CaptureStore {
@@ -332,7 +335,11 @@ export function createCapture(options: CaptureOptions) {
             } catch (error) {
                 onError(error);
                 const problem = kindOf(error);
-                if (problem && ["offline", "server", "signed-out"].includes(problem.kind)) {
+                const passes =
+                    problem &&
+                    (["offline", "server", "signed-out"].includes(problem.kind) ||
+                        [401, 408, 429].includes(problem.status ?? 0));
+                if (passes) {
                     say();
                     return "later";
                 }

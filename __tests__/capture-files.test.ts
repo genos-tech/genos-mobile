@@ -86,6 +86,16 @@ test("saved with no network: the task and its files go when there is one", async
     expect(attached).toEqual(["1:a", "1:b"]);
 });
 
+test.each([401, 408, 429])("a %i is not a no: the file is sent later", async (status) => {
+    const { capture, net, missed, held } = await setup();
+    net.failing = { a: new ApiError("rejected", status) };
+    await capture.take(shared);
+    await capture.save(() => false);
+    await settle();
+    expect(missed).not.toHaveBeenCalled();
+    expect(await held()).toEqual(["a", "b"]);
+});
+
 test("a file the server does not take is told, and the others are there", async () => {
     const { capture, net, attached, missed, held } = await setup();
     net.failing = { a: new ApiError("rejected", 413) };
@@ -103,7 +113,10 @@ test("files alone are worth keeping, and what was half written waits behind them
     await capture.take({ ...shared, text: "" });
     expect(capture.get().draft).toMatchObject({ text: "", files: [{ id: "a" }, { id: "b" }] });
     expect(await held()).toEqual(["a", "b"]);
-    // Another one that is shared before this is saved.
+    // Two more, before the first is saved. Each waits behind the next.
+    await capture.change({ text: "First" });
     await capture.take({ ...shared, files: [file("c")] });
-    expect(await held()).toContain("c");
+    await capture.change({ text: "Second" });
+    await capture.take({ ...shared, files: [file("d")] });
+    expect((await held()).sort()).toEqual(["a", "b", "c", "d"]);
 });

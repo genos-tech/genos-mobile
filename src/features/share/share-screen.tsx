@@ -22,7 +22,7 @@ import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import { plain } from "@shared/search";
 
-import { drop, hasShared, putIntoChat, putIntoTask, useShared, type Waiting } from "./share";
+import { drop, hasShared, look, putIntoChat, putIntoTask, useShared, type Waiting } from "./share";
 import { SharePreview } from "./share-preview";
 
 const PICTURE = 40;
@@ -48,6 +48,13 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
     const chosen = useRef(false);
     const one = going?.one ?? next;
 
+    const here = useRef(true);
+    useEffect(() => {
+        here.current = true;
+        return () => {
+            here.current = false;
+        };
+    }, []);
     const latest = useRef(one);
     useEffect(() => {
         latest.current = one;
@@ -83,6 +90,8 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
             log.error("share.not_kept", { name: (error as Error).name });
             Alert.alert(t.file.add.notAdded.title, t.file.add.notAdded.body);
         }
+        // Gone meanwhile, with the team it was in: then this is not the place to leave.
+        if (!here.current) return;
         router.dismiss();
         // Not twice, when it is what was open under this.
         router.navigate(path as "/capture");
@@ -92,11 +101,17 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
     }
     useTestPress("share-task", data && ready && one ? toTask : null);
 
-    function close() {
-        if (!one || chosen.current) return router.back();
+    async function close() {
+        if (chosen.current) return;
+        if (!one) return router.back();
+        // Still in view while the sheet closes.
+        setGoing({ one, to: "nowhere" });
         drop(one);
         // What was shared before it comes next, if anything still waits.
-        if (!hasShared()) router.back();
+        await look().catch(() => {});
+        if (!here.current) return;
+        if (hasShared()) setGoing(null);
+        else router.back();
     }
 
     return (
@@ -107,6 +122,8 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
                         team && teams && teams.length > 1
                             ? format(words.titleIn, { team: team.name })
                             : words.title,
+                    // On its way it cannot be taken back: the chat or the task opens in a moment.
+                    gestureEnabled: going === null,
                 }}
             />
             <Stack.SearchBar
@@ -121,7 +138,7 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
                 <Stack.Toolbar.Button
                     icon="xmark"
                     accessibilityLabel={t.newChat.close}
-                    onPress={close}
+                    onPress={() => void close()}
                 />
             </Stack.Toolbar>
             <FlatList

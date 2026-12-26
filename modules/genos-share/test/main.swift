@@ -20,7 +20,7 @@ let now = Date().timeIntervalSince1970 * 1000
 
 check("with nothing shared there is nothing", inbox.take(to: target(), now: now) == nil)
 
-// Two at the same time: the one shared first comes first.
+// Two at the same time: the one shared last comes first.
 let later = inbox.begin()!
 check("the app does not see one that is being filled", inbox.take(to: target(), now: now) == nil)
 check("and leaves it alone", names().count == 1)
@@ -32,11 +32,13 @@ let twoFiles = SharedItem(
     files: [
         .init(path: firstPath, name: "Plan.pdf", mime: "application/pdf"),
         .init(path: secondPath, name: "Plan.pdf", mime: "application/pdf"),
-    ], at: now - 10)
+    ], at: now - 20)
 check("is finished", inbox.finish(later, with: twoFiles))
-let page = SharedItem(text: "設計", link: "https://example.com", at: now - 20)
+let page = SharedItem(text: "設計", link: "https://example.com", at: now - 10)
 check("a page, too", inbox.finish(inbox.begin()!, with: page))
-check("the one shared first comes first", inbox.take(to: target(), now: now) == page)
+check("nothing is newer than itself", inbox.take(to: target(), after: now - 10, now: now) == nil)
+check("the one shared last comes first", inbox.take(to: target(), now: now) == page)
+check("the other stays", inbox.take(to: target(), after: now - 10, now: now) == nil)
 let place = target()
 let taken = inbox.take(to: place, now: now)
 check("then the other", taken == twoFiles)
@@ -60,6 +62,10 @@ check("and none of it stays", names().isEmpty)
 _ = inbox.finish(inbox.begin()!, with: page)
 check("forgets it all", inbox.clear() && inbox.take(to: target(), now: now) == nil)
 
+check(
+    "a longer address stays whole",
+    ShareInbox.words(["Prices: https://a.example/ and https://a.example/pricing"], link: "https://a.example/")
+        == "Prices:  and https://a.example/pricing")
 check("a name leads nowhere else", ShareInbox.safe("../../a/b.txt") == "-..-a-b.txt")
 check("a file always has a name", ShareInbox.safe("..") == "file" && ShareInbox.safe("") == "file")
 let long = ShareInbox.safe(String(repeating: "設計", count: 100) + ".pdf")

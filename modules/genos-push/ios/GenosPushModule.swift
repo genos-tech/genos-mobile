@@ -47,14 +47,14 @@ public class GenosPushModule: Module {
 
         /// The app has it among its own messages now.
         AsyncFunction("takeReply") { (id: String) in
-            _ = PushReplyDelegate.waiting?.remove(id)
+            PushReplyDelegate.done(id)
         }
 
         /// Once more from here: one of a team that is not open.
         AsyncFunction("sendReply") { (id: String) in
             guard let answer = PushReplyDelegate.waiting?.all().first(where: { $0.reply.id == id })
             else { return }
-            Task { await PushReplyDelegate.send(answer) }
+            Task { await PushReplyDelegate.send(answer, again: true) }
         }
 
         /// The key, and with it what notifications left on the phone: the copies of faces,

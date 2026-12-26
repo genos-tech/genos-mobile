@@ -11,18 +11,23 @@ export interface SharedIn {
     files: Original[];
     /** So many could not be read. */
     missed: number;
+    /** When, in milliseconds. */
+    at: number;
 }
 
 interface Native {
-    take(folder: string): Promise<SharedIn | null>;
+    take(folder: string, last: number): Promise<SharedIn | null>;
     clear(): Promise<boolean>;
 }
 
 const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("GenosShare") : null;
 
-/** The earliest that waits, once. Its files are ours from then on, among what was picked. */
-export const takeShared = async (): Promise<SharedIn | null> =>
-    (await native?.take(newPlace().uri)) ?? null;
+/**
+ * The newest that waits, once, if it is newer than `last`. Its files are ours from then on, among
+ * what was picked. Those before it stay where they are.
+ */
+export const takeShared = async (last: number): Promise<SharedIn | null> =>
+    (await native?.take(newPlace().uri, last)) ?? null;
 
 /** At a sign-out: nothing that waits is for the next person. */
 export async function clearShared(): Promise<void> {

@@ -105,7 +105,7 @@ jest.mock("expo-notifications", () => ({
 
 const tap = (url: string, actionIdentifier = "expo.modules.notifications.actions.DEFAULT") => ({
     actionIdentifier,
-    notification: { request: { content: { data: { url } } } },
+    notification: { request: { identifier: "n1", content: { data: { url } } } },
 });
 const about = (url: string) => mockHandler.handleNotification(tap(url).notification);
 const posted = (path: string) =>

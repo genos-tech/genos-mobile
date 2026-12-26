@@ -36,7 +36,7 @@ import {
     surfaceOf,
     teamOf,
 } from "./push";
-import { takeReplies } from "./replies";
+import { takeReplies, tookUnsent } from "./replies";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
@@ -99,6 +99,9 @@ function Push({ account }: { account: OpenAccount }) {
     const language = useLanguage();
     const { userId, teamId } = account;
 
+    /** Takes the answers that wait into the open team, and says which. */
+    const taking = useRef(async (): Promise<string[]> => []);
+
     // A notification that arrives while the app is open.
     const onScreen = useRef(path);
     useEffect(() => {
@@ -106,8 +109,10 @@ function Push({ account }: { account: OpenAccount }) {
     }, [path]);
     useEffect(() => {
         Notifications.setNotificationHandler({
-            handleNotification: async (notification) => {
-                const show = !isOnScreen(notification.request.content.data, onScreen.current);
+            handleNotification: async ({ request }) => {
+                const show =
+                    !(await tookUnsent(request.identifier, taking.current)) &&
+                    !isOnScreen(request.content.data, onScreen.current);
                 return {
                     shouldShowBanner: show,
                     shouldShowList: show,
@@ -139,8 +144,13 @@ function Push({ account }: { account: OpenAccount }) {
     const data = useDataState();
     const sync = data.status === "ready" ? data.data.sync : null;
     useEffect(() => {
-        if (!front || !sync) return;
-        takeReplies({ from: pushReplies, sync, teamId }).catch(failed("push.replies_failed"));
+        if (!sync) return;
+        const take = () => takeReplies({ from: pushReplies, sync, teamId });
+        taking.current = take;
+        if (front) take().catch(failed("push.replies_failed"));
+        return () => {
+            taking.current = async () => [];
+        };
     }, [front, sync, teamId]);
 
     // A tap, also the one that started the app.

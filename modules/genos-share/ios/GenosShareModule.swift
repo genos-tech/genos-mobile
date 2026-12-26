@@ -13,12 +13,13 @@ public class GenosShareModule: Module {
     public func definition() -> ModuleDefinition {
         Name("GenosShare")
 
-        /// Moves what was shared first into `folder`, a folder that is not there yet. Nil when
-        /// nothing waits.
-        AsyncFunction("take") { (folder: URL) -> [String: Any]? in
+        /// Moves what was shared last into `folder`, a folder that is not there yet. Nil when
+        /// nothing waits that is newer than `last`.
+        AsyncFunction("take") { (folder: URL, last: Double) -> [String: Any]? in
             let now = Date().timeIntervalSince1970 * 1000
-            guard let item = Self.inbox?.take(to: folder, now: now) else { return nil }
+            guard let item = Self.inbox?.take(to: folder, after: last, now: now) else { return nil }
             return [
+                "at": item.at,
                 "text": item.text, "link": item.link, "missed": item.missed,
                 "files": item.files.map { file in
                     [
