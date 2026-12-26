@@ -76,11 +76,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
         ].map((row, index, all) => ({ ...row, ...placeOf(index, all.length) }));
         return [
             ...(favorites.length
-                ? [
-                      { key: "favorites", heading: t.find.headings.favorites },
-                      ...favorites,
-                      { key: "after-favorites", room: true as const },
-                  ]
+                ? [{ key: "favorites", heading: t.find.headings.favorites }, ...favorites]
                 : []),
             ...counted.map(({ section, count }, index) => ({
                 key: `section:${section}`,

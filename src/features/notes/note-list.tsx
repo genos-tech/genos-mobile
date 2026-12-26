@@ -30,8 +30,6 @@ import type { ShownNotes } from "./use-notes";
 
 export type ListRow =
     | { key: string; heading: string }
-    /** Room before a card that has no heading of its own. */
-    | { key: string; room: true }
     | ({
           key: string;
           icon: SymbolViewProps["name"];
@@ -104,9 +102,7 @@ export function NoteList({
             data={rows}
             keyExtractor={(item) => item.key}
             renderItem={({ item }) =>
-                "room" in item ? (
-                    <View style={{ height: spacing.lg }} />
-                ) : "heading" in item ? (
+                "heading" in item ? (
                     <Heading text={item.heading} count={0} />
                 ) : "note" in item ? (
                     // Held: a look at it, and its star.
