@@ -171,6 +171,9 @@ export function createStreams(options: {
     };
 }
 
+/** The refusals whose code the app acts on: a limit of blocks or reports, and a task in the bin. */
+const CODED = new Set([409, 410, 429]);
+
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
     return new ApiError(
@@ -179,7 +182,7 @@ async function refusal(reply: Reply): Promise<ApiError> {
         (status === 403 || status === 404) && (await isApiRefusal(reply)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(reply)),
-        status === 410 ? await codeOf(reply) : undefined
+        CODED.has(status) ? await codeOf(reply) : undefined
     );
 }
 
