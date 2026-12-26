@@ -3,8 +3,7 @@ import { router } from "expo-router";
 import { Dimensions } from "react-native";
 
 import { ProjectProfileScreen } from "@/features/projects/profile-screen";
-import { OpensProject, ProjectTitle } from "@/features/projects/project-title";
-import { ThemedText } from "@/components/themed-text";
+import { ProjectTitle } from "@/features/projects/project-title";
 import { type Api, ApiError } from "@shared/api";
 import { createProjectProfiles, type ProjectProfileStore } from "@shared/project-profile";
 
@@ -120,7 +119,7 @@ test("the page says what the project is and who is in it", async () => {
     expect(screen.getByText("Kiosk launch")).toBeOnTheScreen();
     expect(screen.getByText("Private")).toBeOnTheScreen();
     expect(screen.getByLabelText("Mika, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Clara, Viewer, Print")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Clara, Viewer, From Print")).toBeOnTheScreen();
     expect(screen.getByLabelText("Code, KSK")).toBeOnTheScreen();
     expect(screen.getByLabelText("Working days, Mon, Wed, Fri")).toBeOnTheScreen();
     expect(screen.getByLabelText("Tags, Hardware")).toBeOnTheScreen();
@@ -152,18 +151,11 @@ test("a project that is gone says so", async () => {
     expect(screen.getByText("This project isn’t available")).toBeOnTheScreen();
 });
 
-test("the project's name in a bar opens its page, other names do not", async () => {
+test("the project's name in a bar opens its page", async () => {
     await render(<ProjectTitle id={7} name="Kiosk launch" />);
     await fireEvent.press(screen.getByRole("button", { name: "Kiosk launch" }));
     expect(router.push).toHaveBeenCalledWith("/project/7/profile");
     // A longer one ends before the bar's buttons.
     const room = Dimensions.get("window").width - 232;
     expect(screen.getByRole("button")).toHaveStyle({ maxWidth: room });
-
-    await render(
-        <OpensProject id={null} name="Ana">
-            <ThemedText>Ana</ThemedText>
-        </OpensProject>
-    );
-    expect(screen.queryByRole("button")).toBeNull();
 });

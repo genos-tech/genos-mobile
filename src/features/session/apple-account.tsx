@@ -25,6 +25,11 @@ function workspaceName(name: string, template: string): string {
     return part && !part.includes("@") ? format(template, { name: part.trim() }) : "";
 }
 
+// Apple's own forwarding addresses: the second domain is for new ones from late 2026
+// (https://developer.apple.com/news/?id=1ptvdtcm). `@icloud.com` is a person's own address.
+const RELAY_DOMAINS = ["@privaterelay.appleid.com", "@private.icloud.com"];
+const isHidden = (email: string) => RELAY_DOMAINS.some((domain) => email.endsWith(domain));
+
 export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () => void }) {
     const messages = useMessages();
     const t = messages.appleAccount;
@@ -50,7 +55,7 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
                 <View accessible style={{ gap: spacing.xs }}>
                     <ThemedText variant="secondary">{t.email}</ThemedText>
                     <ThemedText>{signup.email}</ThemedText>
-                    {signup.email.endsWith("@privaterelay.appleid.com") ? (
+                    {isHidden(signup.email) ? (
                         <ThemedText variant="footnote">{t.hidden}</ThemedText>
                     ) : null}
                 </View>

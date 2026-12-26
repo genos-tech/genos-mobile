@@ -74,7 +74,9 @@ export function linkOf(data: unknown): AppLink | null {
 
 /** The app's path of what a link shows, as `usePathname` says it. */
 function pathOf(link: AppLink): string {
-    if (link.screen === "chat" && link.threadId) return `/chat/${link.id}/thread/${link.threadId}`;
+    if (link.screen === "chat" && link.threadId && !link.commentId) {
+        return `/chat/${link.id}/thread/${link.threadId}`;
+    }
     return toRoute(link).split("?")[0]!;
 }
 

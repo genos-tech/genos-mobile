@@ -1,4 +1,4 @@
-import { messageAddress, parseLink } from "@shared/links";
+import { messageAddress, messageLink, parseLink } from "@shared/links";
 import type { Message } from "@shared/messages";
 
 import { redirectSystemPath } from "@/app/+native-intent";
@@ -7,7 +7,7 @@ const uuid = "0f8b7c52-1a44-4f0e-9c5a-3f2d1b6e7a10";
 
 test.each([
     ["https://genosai.dev/workspace/tasks/project/1/task/57", "/task/57"],
-    ["https://genosai.dev/workspace/tasks/project/1", "/tasks"],
+    ["https://genosai.dev/workspace/tasks/project/1", "/project/1"],
     [`https://genosai.dev/workspace/chat/gm/${uuid}`, `/chat/${uuid}`],
     [`https://genosai.dev/workspace/chat/dm/${uuid}/message/42`, `/chat/${uuid}?messageId=42`],
     [
@@ -27,13 +27,22 @@ test.each([
     ["https://genosai.dev/workspace/todo", "/tasks?part=todo"],
     ["https://genosai.dev/workspace/todo/2026-12-24/item/own-1", "/tasks?part=todo"],
     ["genos://todo/5", "/todo?id=5"],
-    [
-        `https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`,
-        `/chat/${uuid}?threadId=7&commentId=9`,
-    ],
+    [`https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`, "/task/7?commentId=9"],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
     ["https://genosai.dev/workspace/settings?tab=developer", "/settings?tab=developer"],
     ["https://genosai.dev/workspace/settings?tab=../x", "/settings"],
+    [
+        `https://genosai.dev/workspace/chat/gm/${uuid}/thread/${uuid}`,
+        `/chat/${uuid}/thread/${uuid}`,
+    ],
+    [
+        `https://genosai.dev/workspace/chat/gm/${uuid}/thread/${uuid}/message/${uuid}`,
+        `/chat/${uuid}/thread/${uuid}?messageId=${uuid}`,
+    ],
+    [
+        `https://genosai.dev/workspace/chat/gm/${uuid}/thread/${uuid}/message/42`,
+        `/chat/${uuid}?threadId=${uuid}&messageId=42`,
+    ],
     ["genos://task/57", "/task/57"],
     [`genos://chat/${uuid}?threadId=7&messageId=9`, `/chat/${uuid}?threadId=7&messageId=9`],
     ["genos://note/12?kind=task", "/note/12?kind=task"],
@@ -72,16 +81,16 @@ test("an id with other characters is refused", () => {
 });
 
 test.each([
-    [{ channelKind: 1 }, null, `chat/dm/${uuid}/message/42`],
-    [{}, { kind: 2 }, `chat/gm/${uuid}/message/42`],
+    [{ channelKind: 1 }, null, `chat/dm/${uuid}/message/m1`],
+    [{}, { kind: 2 }, `chat/gm/${uuid}/message/m1`],
     [
         { channelKind: 4, isThreadReply: true, threadRootId: "r1" },
         null,
-        `chat/mdm/${uuid}/thread/r1/message/42`,
+        `chat/mdm/${uuid}/thread/r1/message/m1`,
     ],
     [{ channelKind: 3, taskId: 57 }, { kind: 3, projectId: 1 }, "tasks/project/1/task/57"],
     // Its project is not known.
-    [{ channelKind: 3, taskId: 57 }, null, `chat/pm/${uuid}/message/42`],
+    [{ channelKind: 3, taskId: 57 }, null, `chat/pm/${uuid}/message/m1`],
     [{}, null, "chat"],
 ])("the address of a message is the web app's own: %j", (over, chat, address) => {
     const message = {
@@ -97,4 +106,33 @@ test.each([
     expect(messageAddress(message as Message, chat)).toBe(
         `https://genosai.dev/workspace/${address}`
     );
+});
+
+const message = (over: Partial<Message> = {}): Message => ({
+    id: "m1",
+    channelId: uuid,
+    isThreadReply: false,
+    tsSent: "",
+    tsUpdated: "",
+    deletedAt: null,
+    ...over,
+});
+const reply = (over: Partial<Message> = {}) =>
+    message({ id: "m2", isThreadReply: true, threadRootId: "m1", ...over });
+
+test.each([
+    ["in the chat", message(), 2, null, "gm/%/message/m1"],
+    ["a reply also sent to the chat, in the chat", reply(), 2, null, "gm/%/message/m2"],
+    ["the thread", message(), 1, {}, "dm/%/thread/m1"],
+    ["a reply in its thread", reply(), 4, {}, "mdm/%/thread/m1/message/m2"],
+    // The website addresses a project chat's threads by the task.
+    ["a task's thread", message({ taskId: 57 }), 3, { taskId: 57 }, "pm/%/thread/57"],
+    ["a reply to a task", reply(), 3, { taskId: 57 }, "pm/%/thread/57/message/m2"],
+    ["a task's card in the chat", message({ taskId: 57 }), 3, null, "pm/%/message/m1"],
+    ["a project chat's other thread", reply(), 3, {}, "pm/%/thread/m1/message/m2"],
+])("the link to copy: %s", (_, of, kind, thread, address) => {
+    const link = messageLink(of as Message, { kind }, thread);
+    expect(link).toBe(`https://genosai.dev/workspace/chat/${address.replace("%", uuid)}`);
+    // The app opens what it copies.
+    expect(redirectSystemPath({ path: link, initial: false })).not.toBe("/");
 });

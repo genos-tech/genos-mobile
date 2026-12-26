@@ -5,6 +5,7 @@ import { I18nManager, View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
@@ -76,6 +77,7 @@ export const NoteLine = memo(function NoteLine({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const title = note.title || t.notes.untitled;
     const time = note.at ? times.short(note.at, today) : "";
     const under = depth ? t.notes.under : "";
@@ -95,7 +97,7 @@ export const NoteLine = memo(function NoteLine({
             first={first}
             last={last}
             indent={indent}
-            label={[title, under, detail, time].filter(Boolean).join(". ")}
+            label={said([title, under, detail, time].filter(Boolean).join(". "))}
             onPress={() => onOpen(note)}
             style={{
                 flexDirection: large ? "column" : "row",
@@ -115,23 +117,21 @@ export const NoteLine = memo(function NoteLine({
                 </View>
             ) : null}
             <View style={{ flex: large ? undefined : 1, gap: 2, marginStart: indent }}>
-                <ThemedText
+                <EmojiText
                     numberOfLines={large ? undefined : 2}
                     style={{
                         fontWeight: "500",
                         color: note.title ? colors.text : colors.textSecondary,
                     }}
-                >
-                    {title}
-                </ThemedText>
+                    text={title}
+                />
                 {detail ? (
-                    <ThemedText
+                    <EmojiText
                         variant="secondary"
                         numberOfLines={large ? 2 : 1}
                         style={{ color: colors.textSecondary }}
-                    >
-                        {detail}
-                    </ThemedText>
+                        text={detail}
+                    />
                 ) : null}
             </View>
             {when ? (
