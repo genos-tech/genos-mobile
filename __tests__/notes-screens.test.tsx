@@ -90,7 +90,7 @@ describe("the tab", () => {
     test("where the notes are, then the ones opened last", async () => {
         const notes = await show(<NotesScreen />, lists);
         expect(notes.watch).toHaveBeenCalled();
-        expect(rows().filter((name) => !/Account|capture|Genos/.test(name))).toEqual([
+        expect(rows().filter((name) => !/Account|capture|Genos|^Search$/.test(name))).toEqual([
             "My Notes, 4 notes",
             "Team Notes, 0 notes",
             "Task notes, 1 note",
@@ -103,19 +103,6 @@ describe("the tab", () => {
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
         await fireEvent.press(button(/^Decision/));
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");
-    });
-
-    test("the search looks in all of them, and says when there is none", async () => {
-        await show(<NotesScreen />, lists);
-        const type = (text: string) =>
-            fireEvent.changeText(screen.getByLabelText("Search notes by title"), text);
-        await type("ques");
-        expect(button(/^Questions\. Visits/)).toBeOnTheScreen();
-        expect(screen.queryByText("My Notes")).toBeNull();
-        await type("xyz");
-        expect(screen.getByText("No notes found")).toBeOnTheScreen();
-        await type("");
-        expect(button("My Notes, 4 notes")).toBeOnTheScreen();
     });
 
     test("loading, then failed with another try", async () => {

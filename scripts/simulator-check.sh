@@ -429,23 +429,38 @@ check team-light light team "${team_page[@]}"
 check team-dark dark team "${team_page[@]}"
 check team-japanese light team "${team_page[@]}" "${japanese[@]}"
 largest team-large-text light team "${team_page[@]}"
+# The one search: what stands there before anything is typed, then what is found, of every kind.
+find=(-genosTestSession 1 -genosTestPath "/search?scope=all")
+check find-light light find "${find[@]}"
+check find-dark dark find "${find[@]}"
+check find-japanese light find "${find[@]}" "${japanese[@]}"
+largest find-large-text light find "${find[@]}"
+find_demo=("${find[@]}" -genosTestPress search -genosTestQuery demo)
+check find-results-light light search "${find_demo[@]}"
+check find-results-dark dark search "${find_demo[@]}"
+check find-results-japanese light search "${find[@]}" -genosTestPress search \
+    -genosTestQuery デモ "${japanese[@]}"
+largest find-results-large-text light search "${find_demo[@]}"
+check find-results-offline-light light search "${find_demo[@]}" -genosTestOffline 1
+check find-none-light light search "${find[@]}" -genosTestPress search -genosTestQuery giraffe
+check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
-search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
+search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
+search=("${search_chats[@]}" -genosTestQuery demo)
 check search-light light search "${search[@]}"
 check search-dark dark search "${search[@]}"
-check search-japanese light search -genosTestSession 1 -genosTestPress search \
+check search-japanese light search "${search_chats[@]}" \
     -genosTestQuery デモ "${japanese[@]}"
 largest search-large-text light search "${search[@]}"
 check search-offline-light light search "${search[@]}" -genosTestOffline 1
-check search-none-light light search -genosTestSession 1 -genosTestPress search \
-    -genosTestQuery giraffe
+check search-none-light light search "${search_chats[@]}" -genosTestQuery giraffe
 # The same, typed a second after the field was opened, as a person does. Above it is typed at once,
 # while the bar still moves. In both the first result is below the field. A field that did not open,
 # or lost the keyboard before the picture, fails the check.
 search_later=(-genosTestTypeLater 1)
 check search-later-light light search "${search[@]}" "${search_later[@]}"
 check search-later-dark dark search "${search[@]}" "${search_later[@]}"
-check search-later-japanese light search -genosTestSession 1 -genosTestPress search \
+check search-later-japanese light search "${search_chats[@]}" \
     -genosTestQuery デモ "${search_later[@]}" "${japanese[@]}"
 largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \

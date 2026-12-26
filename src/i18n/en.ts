@@ -131,7 +131,6 @@ export const en = {
         },
     },
     search: {
-        everywhere: "Search chats",
         inChat: "Search this chat",
         chats: "Chats",
         messages: "Messages",
@@ -147,6 +146,49 @@ export const en = {
         partly: "Genos is still preparing the search. Some messages may be missing.",
         older: "Search older messages",
         back: "Searched back to: {day}",
+    },
+    /** The search over everything, opened from every tab. */
+    find: {
+        title: "Search",
+        field: "Chats, tasks, notes, to-dos",
+        empty: "Search chats, tasks, notes and to-dos",
+        scopes: {
+            all: "All",
+            chats: "Chats",
+            tasks: "Tasks",
+            notes: "Notes",
+            todos: "To-Do",
+        },
+        headings: {
+            favorites: "Favorites",
+            recent: "Recent",
+            chats: "Chats",
+            messages: "Messages",
+            projects: "Projects",
+            tasks: "Tasks",
+            notes: "Notes",
+            todos: "To-Do",
+            more: "More results",
+        },
+        /** What a screen reader calls a row. */
+        kinds: {
+            task: "Task",
+            note: "Note",
+            folder: "Folder",
+            todo: "To-Do",
+            project: "Project",
+        },
+        done: "Done",
+        showAll: "Show all {count}",
+        allMessages: "Show all messages",
+        /** A task asked for by its id. */
+        named: {
+            asking: "Looking for {id}…",
+            none: "No task with the ID {id}",
+            failed: "Couldn’t look up {id}",
+        },
+        short: "Genos couldn’t search everything. Some results may be missing.",
+        partly: "Genos is still preparing the search. Some results may be missing.",
     },
     newChat: {
         title: "New chat",
@@ -858,13 +900,11 @@ export const en = {
         },
         count: "{count, plural, one {# note} other {# notes}}",
         recent: "Recent",
-        search: "Search notes by title",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",
         offline: "Offline. Notes as of {time}",
         empty: "No notes here",
-        noneFound: "No notes found",
         folderGone: {
             title: "This folder isn’t available",
             body: "It was deleted, or you can’t open it.",

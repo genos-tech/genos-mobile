@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { edgeBack, solidBar } from "@/theme/navigation";
+import { recentOfRoute } from "@shared/recent";
 
 /**
  * One native stack per tab. The chat, task and note screens belong to all of them, so a task
@@ -21,6 +22,7 @@ export default function TabStack({ segment }: { segment: string }) {
     const root = tab === "chats" ? "index" : tab;
     const data = useDataState();
     const inbox = data.status === "ready" ? data.data.inbox : null;
+    const recent = data.status === "ready" ? data.data.find.recent : null;
     return (
         <Stack
             screenOptions={{ headerBackButtonDisplayMode: "minimal" }}
@@ -29,6 +31,9 @@ export default function TabStack({ segment }: { segment: string }) {
                 focus: () => {
                     const { peeked } = (route.params ?? {}) as { peeked?: string };
                     if (peeked) inbox?.mark(peeked, true).catch(() => {});
+                    // The search lists what was opened lately.
+                    const item = recentOfRoute(route.name, route.params);
+                    if (item) void recent?.add(item);
                 },
             })}
         >
@@ -52,6 +57,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="group/[id]" />
             <Stack.Screen name="genos-report/[id]" />
             <Stack.Screen name="team" />
+            <Stack.Screen name="search" options={solidBar} />
         </Stack>
     );
 }

@@ -473,7 +473,6 @@ export function ChatScreen({
                 <SearchResults
                     search={search}
                     chats={chat ? [chat] : NO_CHATS}
-                    channelId={id}
                     userId={userId}
                     times={times}
                     now={now}
