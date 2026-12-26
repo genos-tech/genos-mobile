@@ -96,6 +96,8 @@ export function testFlow(path: unknown): Partial<SignInFlow> {
     // The passkey's and Apple's button, and the step before a new account: a test session has no
     // server to ask.
     if (path === "/sign-in-apple") return { apple: true, passkey: true };
+    // Apple's answer for an account with no email address.
+    if (path === "/apple-no-address") return { apple: true, refused: refused("apple-no-address") };
     if (path === "/apple-account") {
         const email = "k3x9q@privaterelay.appleid.com";
         return { apple: true, signup: { token: "test", email, name: "Mika Lund" } };

@@ -1386,6 +1386,8 @@ export const ja: Messages = {
         device: "このスマートフォンにサインイン情報を保存できませんでした。再起動して、もう一度お試しください。",
         appleFailed: "Appleでのサインインが完了しませんでした。もう一度お試しください。",
         appleUnavailable: "Appleから応答がありません。少し待ってからお試しください。",
+        appleNoAddress:
+            "Appleからメールアドレスが届きませんでした。もう一度試すか、メール、Google、GitHubで登録してください。",
         passkeyRefused:
             "このパスキーは使えませんでした。もう一度試すか、別の方法でサインインしてください。",
         emailInUse:
