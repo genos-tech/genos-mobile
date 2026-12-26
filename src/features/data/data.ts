@@ -32,6 +32,7 @@ import { download } from "@/platform/transfer";
 import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
+import { type Calendar, createCalendar, loadCalendar } from "@shared/calendar";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
@@ -139,6 +140,8 @@ export interface Data {
     flags: Flags;
     tasks: Tasks;
     todos: Todos;
+    /** The events of the person's Google calendars, today and the days after. */
+    calendar: Calendar;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
     /** Report and block: whether the server offers it, and whom this person blocked. */
@@ -461,6 +464,18 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
+    // Kept out of a release: `app.config.ts` refuses the switch there.
+    const testCalendar =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-calendar")
+            : null;
+    const calendar = createCalendar({
+        store,
+        load:
+            testCalendar?.testCalendarLoad() ??
+            (asked && liveBase ? (now) => loadCalendar(asked, now) : null),
+        onError,
+    });
     const noteCopies = createNoteCopies({
         store,
         load:
@@ -501,6 +516,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestTodos(store);
+            await testCalendar?.fillWithTestCalendar(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
@@ -612,6 +628,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             flags,
             tasks,
             todos,
+            calendar,
             notes,
             safety,
             refusals,
@@ -644,6 +661,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => todos.stop(),
+                    () => calendar.stop(),
                     () => notes.stop(),
                     () => safety.stop(),
                     () => noteCopies.stop(),
@@ -872,6 +890,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => todos.stop(),
+            () => calendar.stop(),
             () => notes.stop(),
             () => safety.stop(),
             stopWatchingBlocks,
@@ -1006,6 +1025,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         flags,
         tasks,
         todos,
+        calendar,
         notes,
         safety,
         refusals,

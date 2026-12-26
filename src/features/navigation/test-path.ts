@@ -15,6 +15,8 @@ const SCREENS = [
     "/chat/test-chat-1",
     "/ask",
     "/capture",
+    "/calendar",
+    "/event?id=test-event-1",
     "/earlier-questions",
     "/chat/test-chat-2",
     // The pages of a direct chat, a project's, a group, one of 200, several people, an archived one.

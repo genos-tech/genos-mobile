@@ -809,6 +809,19 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
     -genosTestPress task-description
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
+# The calendar and one of its events. Nothing opens them yet: where the way in goes is not chosen.
+calendar=(-genosTestSession 1 -genosTestPath /calendar)
+check calendar-light light calendar "${calendar[@]}"
+check calendar-dark dark calendar "${calendar[@]}"
+check calendar-japanese light calendar "${calendar[@]}" "${japanese[@]}"
+largest calendar-large-text light calendar "${calendar[@]}"
+check calendar-offline-light light calendar "${calendar[@]}" -genosTestOffline 1
+check calendar-not-connected-light light calendar "${calendar[@]}" -genosTestCalendar none
+event=(-genosTestSession 1 -genosTestPath "/event?id=test-event-1")
+check event-light light event "${event[@]}"
+check event-dark dark event "${event[@]}"
+check event-japanese light event "${event[@]}" "${japanese[@]}"
+largest event-large-text light event "${event[@]}"
 notes=(-genosTestSession 1 -genosTestPath /notes)
 # A note on its way (the editor itself does not load in the simulator), and the device's copy of
 # it, which is what is read without a connection.
