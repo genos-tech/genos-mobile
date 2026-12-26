@@ -348,7 +348,34 @@ describe("what the device keeps", () => {
         });
         await calendar.refresh();
         expect(calendar.get()).toEqual({ copy: null, problem: "not-connected", loading: false });
-        expect(kept.get("calendar")).toBe("");
+        expect(kept.get("calendar")).toBe('{"missing":"not-connected"}');
+    });
+
+    test("knows at the next start that there is no calendar, and does not keep asking", async () => {
+        const { store } = marks();
+        const load = jest.fn(() => Promise.reject(refused("google_not_connected")));
+        let now = NOW;
+        await createCalendar({ store, load, now: () => now }).refresh();
+        const next = createCalendar({ store, load, now: () => now });
+        await next.open();
+        expect(next.get()).toEqual({ copy: null, problem: "not-connected", loading: false });
+        load.mockClear();
+        await next.refreshIfOld();
+        await next.refreshIfOld();
+        expect(load).toHaveBeenCalledTimes(1);
+        now += 31_000;
+        await next.refreshIfOld();
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    test("keeps that a calendar was never given, not that a copy went out of reach", async () => {
+        const none = marks();
+        const load = () => Promise.reject(refused("calendar_scope_missing"));
+        await createCalendar({ store: none.store, load }).refresh();
+        expect(none.kept.get("calendar")).toBe('{"missing":"reconnect"}');
+        const some = marks(copy);
+        await createCalendar({ store: some.store, load }).refresh();
+        expect(JSON.parse(some.kept.get("calendar")!)).toEqual(copy);
     });
 
     test("reads again only when the copy is old or of another day", async () => {

@@ -387,6 +387,11 @@ export interface CalendarStore {
 const MARK = "calendar";
 /** A copy this old is read again when the calendar is looked at. */
 const FRESH_MS = 5 * 60_000;
+/** Without a Google calendar it is asked for again no sooner than this. */
+const MISSING_MS = 30_000;
+
+/** What is kept in place of a copy, so the next start knows at once that there is none to show. */
+type Kept = CalendarCopy | { missing: "not-connected" | "reconnect" };
 
 const problemOf = (error: unknown): CalendarProblem => {
     if (!(error instanceof ApiError)) return "failed";
@@ -413,6 +418,7 @@ export function createCalendar({
     let opening: Promise<void> | null = null;
     let running: Promise<void> | null = null;
     let stopped = false;
+    let askedAt = -Infinity;
     const listeners = new Set<() => void>();
     const set = (next: Partial<CalendarState>) => {
         if (stopped) return;
@@ -423,8 +429,11 @@ export function createCalendar({
     const open = () =>
         (opening ??= store
             .mark(MARK)
-            .then((kept) => {
-                if (kept) set({ copy: JSON.parse(kept) as CalendarCopy });
+            .then((text) => {
+                if (!text) return;
+                const kept = JSON.parse(text) as Kept;
+                if ("missing" in kept) set({ problem: kept.missing, loading: false });
+                else set({ copy: kept });
             })
             .catch(onError)
             .then(() => {
@@ -432,14 +441,15 @@ export function createCalendar({
                 if (!load || state.copy) set({ loading: false });
             }));
 
-    const keep = async (copy: CalendarCopy | null) => {
-        if (!stopped) await store.setMark(MARK, copy ? JSON.stringify(copy) : "").catch(onError);
+    const keep = async (kept: Kept) => {
+        if (!stopped) await store.setMark(MARK, JSON.stringify(kept)).catch(onError);
     };
 
     async function ask() {
         await open();
         if (!load || stopped) return;
         set({ loading: true });
+        askedAt = now();
         try {
             const copy = await load(now());
             set({ copy, problem: null, loading: false });
@@ -449,8 +459,12 @@ export function createCalendar({
             // Disconnected: the person's events do not stay on the device.
             const gone = problem === "not-connected";
             set({ problem, loading: false, ...(gone ? { copy: null } : {}) });
-            if (gone) await keep(null);
-            else onError(error);
+            if (gone) await keep({ missing: "not-connected" });
+            else {
+                // Signed in with Google without ever giving its calendar: nothing to show either.
+                if (problem === "reconnect" && !state.copy) await keep({ missing: "reconnect" });
+                onError(error);
+            }
         }
     }
 
@@ -471,7 +485,11 @@ export function createCalendar({
                 const { copy, problem } = state;
                 const at = now();
                 const fresh =
-                    copy && !problem && at - copy.at < FRESH_MS && dayOf(copy.at) === dayOf(at);
+                    (copy &&
+                        !problem &&
+                        at - copy.at < FRESH_MS &&
+                        dayOf(copy.at) === dayOf(at)) ||
+                    (problem === "not-connected" && at - askedAt < MISSING_MS);
                 return fresh ? undefined : refresh();
             });
         },
