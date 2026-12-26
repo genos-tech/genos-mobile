@@ -455,11 +455,17 @@ export function createCalendar({
             set({ copy, problem: null, loading: false });
             await keep(copy);
         } catch (error) {
-            const problem = problemOf(error);
+            const found = problemOf(error);
+            // That there is no calendar here stays so while nothing else is known.
+            const missing =
+                !state.copy &&
+                (state.problem === "not-connected" || state.problem === "reconnect");
+            const problem =
+                missing && (found === "offline" || found === "failed") ? state.problem! : found;
             // Disconnected: the person's events do not stay on the device.
             const gone = problem === "not-connected";
             set({ problem, loading: false, ...(gone ? { copy: null } : {}) });
-            if (gone) await keep({ missing: "not-connected" });
+            if (found === "not-connected") await keep({ missing: "not-connected" });
             else {
                 // Signed in with Google without ever giving its calendar: nothing to show either.
                 if (problem === "reconnect" && !state.copy) await keep({ missing: "reconnect" });
@@ -479,8 +485,11 @@ export function createCalendar({
         open,
         refresh,
 
-        /** Reads again when what there is is old, of another day, or was not had. */
-        refreshIfOld(): Promise<void> {
+        /**
+         * Reads again when what there is is old, of another day, or was not had. `back`: the
+         * person returns to the app, perhaps from connecting Google, so none is asked for too soon.
+         */
+        refreshIfOld(back = false): Promise<void> {
             return open().then(() => {
                 const { copy, problem } = state;
                 const at = now();
@@ -489,7 +498,10 @@ export function createCalendar({
                         !problem &&
                         at - copy.at < FRESH_MS &&
                         dayOf(copy.at) === dayOf(at)) ||
-                    (problem === "not-connected" && at - askedAt < MISSING_MS);
+                    (!back &&
+                        !copy &&
+                        (problem === "not-connected" || problem === "reconnect") &&
+                        at - askedAt < MISSING_MS);
                 return fresh ? undefined : refresh();
             });
         },

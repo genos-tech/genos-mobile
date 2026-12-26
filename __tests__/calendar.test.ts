@@ -366,7 +366,27 @@ describe("what the device keeps", () => {
         now += 31_000;
         await next.refreshIfOld();
         expect(load).toHaveBeenCalledTimes(2);
+        // Back from connecting Google on the web: asked at once.
+        await next.refreshIfOld(true);
+        expect(load).toHaveBeenCalledTimes(3);
     });
+
+    test.each(["google_not_connected", "calendar_scope_missing"])(
+        "without a calendar (%s), no answer later changes nothing",
+        async (code) => {
+            const { store } = marks();
+            let error = refused(code);
+            const calendar = createCalendar({ store, load: () => Promise.reject(error) });
+            await calendar.refresh();
+            const before = calendar.get().problem;
+            error = refused(undefined, "offline");
+            await calendar.refresh();
+            expect(calendar.get().problem).toBe(before);
+            error = refused();
+            await calendar.refresh();
+            expect(calendar.get().problem).toBe(before);
+        }
+    );
 
     test("keeps that a calendar was never given, not that a copy went out of reach", async () => {
         const none = marks();

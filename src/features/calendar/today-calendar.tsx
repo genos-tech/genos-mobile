@@ -13,7 +13,6 @@ import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { useOffline } from "@/features/tasks/use-tasks";
-import { openWebsite } from "@/platform/browser";
 import { useCalendarHintClosed } from "@/platform/closed-hint";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -21,6 +20,7 @@ import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
 import { byDays, type CalendarEvent, dayOf, timeOf } from "@shared/calendar";
 import { format } from "@shared/format";
 
+import { connect } from "./calendar-screen";
 import { EventRow } from "./event-row";
 import { useCalendar, useNow } from "./use-calendar";
 
@@ -56,7 +56,7 @@ function ConnectRow() {
                     <Press
                         accessibilityRole="button"
                         accessibilityLabel={t.calendar.connectRow}
-                        onPress={() => void openWebsite("/workspace/integrations")}
+                        onPress={connect}
                         style={{
                             flex: 1,
                             flexDirection: "row",
@@ -114,13 +114,20 @@ export function TodayCalendar() {
     const left = forNow(all, now);
     const openAll = () => router.push("/calendar");
     const open = (key: string) => router.push({ pathname: "/event", params: { id: key } });
-    // The copy says from when it is as soon as it may be behind.
-    const asOf =
-        offline || problem ? format(t.calendar.asOf, { time: times.moment(copy.at, now) }) : "";
+    // The copy says from when it is as soon as it may be behind, and what it could not read.
+    const note =
+        offline || problem
+            ? format(t.calendar.asOf, { time: times.moment(copy.at, now) })
+            : copy.reconnect
+              ? t.calendar.reconnect.one
+              : copy.partial
+                ? t.calendar.partial
+                : "";
 
     if (!left.length) {
         const none = all.length ? t.calendar.noMoreToday : t.calendar.nothingToday;
-        const says = [none, asOf].filter(Boolean).join(" · ");
+        // With a calendar unread the day is not known to be empty.
+        const says = copy.partial ? note : [none, note].filter(Boolean).join(" · ");
         return (
             <View style={{ paddingTop: spacing.sm }}>
                 <CardRow first last label={`${t.calendar.title}, ${says}`} onPress={openAll}>
@@ -160,7 +167,7 @@ export function TodayCalendar() {
         <View>
             <Heading
                 text={t.calendar.title}
-                count={asOf}
+                count={note}
                 action={
                     <Button small variant="link" title={t.calendar.allDays} onPress={openAll} />
                 }

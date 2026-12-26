@@ -138,6 +138,14 @@ test.each([
     expect(mockPush).toHaveBeenCalledWith("/calendar");
 });
 
+test("with an account unread it does not say the day is empty", async () => {
+    await show({ copy: { ...copy([]), partial: true, reconnect: true } });
+    expect(screen.queryByText(/Nothing today/)).not.toBeOnTheScreen();
+    expect(
+        screen.getByRole("button", { name: "Calendar, Connect one Google account again" })
+    ).toBeOnTheScreen();
+});
+
 test("what is stored is shown offline, with when it was read", async () => {
     await show({ copy: copy([event("Lunch", 60)]), problem: "offline" }, true);
     expect(rows()).toHaveLength(1);

@@ -28,7 +28,7 @@ export function useCalendar() {
             if (!calendar) return;
             void calendar.refreshIfOld();
             const subscription = AppState.addEventListener("change", (state) => {
-                if (state === "active") void calendar.refreshIfOld();
+                if (state === "active") void calendar.refreshIfOld(true);
             });
             return () => subscription.remove();
             // eslint-disable-next-line react-hooks/exhaustive-deps
