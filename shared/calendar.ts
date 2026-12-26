@@ -165,6 +165,17 @@ const ENTITIES: Record<string, string> = {
     "&amp;": "&",
 };
 
+/** Until nothing changes: taking one tag out can put the two halves of another together. */
+function withoutTags(value: string): string {
+    let left = value;
+    let before: string;
+    do {
+        before = left;
+        left = left.replace(/<[^>]*>/g, "");
+    } while (left !== before);
+    return left;
+}
+
 /** Google Calendar's own editor writes a description as HTML; other apps write plain text. */
 export function plainText(value: string): string {
     // A closing tag or a break: "a<b and b>c" is no HTML.
@@ -179,9 +190,8 @@ export function plainText(value: string): string {
               )
               .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, "\n")
               .replace(/<li\b[^>]*>/gi, "• ")
-              .replace(/<[^>]*>/g, "")
         : value;
-    return words
+    return (marked ? withoutTags(words) : words)
         .replace(/&(lt|gt|quot|#39|nbsp|amp);/g, (entity) => ENTITIES[entity]!)
         .replace(/\r/g, "")
         .replace(/\n{3,}/g, "\n\n")
