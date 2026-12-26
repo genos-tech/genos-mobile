@@ -39,8 +39,17 @@ versions; `shared/` imports nothing from outside.
 
 Tabs are listed in `src/features/navigation/tabs.ts`, colors and text styles in `src/theme/`. On
 iOS 26 and later a line above the tab bar (`genos-line.tsx`) opens quick capture and Ask Genos.
-Signing in, the chat list, a chat and its threads are built; the other screens are still
-placeholders.
+
+## Ask Genos
+
+The conversation is in [`shared/ask.ts`](shared/ask.ts), its screen in `src/features/ask/`. Only one
+is open at a time, and it lives as long as the session, so an answer goes on arriving while another
+screen is looked at. Nothing is sent before the person presses send. A question that did not reach
+the server goes back into the field.
+
+Pictures and tests never ask a model: `src/features/data/test-ask.ts` plays the server, and the
+simulator check uses `scripts/ask-server.mjs` to prove that an answer is shown while it arrives,
+survives a minute of silence, and ends on the server when it is stopped.
 
 ## The session
 

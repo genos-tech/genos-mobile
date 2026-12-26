@@ -26,6 +26,8 @@ const DRAW_MS = 80;
  * step can think for minutes, and closing the connection ends its work.
  */
 const SILENCE_MS = 300_000;
+/** Typing pauses this long before the text is kept on the device. */
+const KEEP_MS = 400;
 
 /** Why a question was not taken. The server's own words speak of buying, so they are not kept. */
 export type AskProblem = "limit" | "busy" | "away" | "offline" | "failed";
@@ -179,6 +181,9 @@ export function createAsk({
     /** Text that came and is not drawn yet. */
     let undrawn = "";
     let drawing: number | undefined;
+    /** Typed, and not kept on the device yet. */
+    let unkept: string | null = null;
+    let keeping: number | undefined;
     const listeners = new Set<() => void>();
 
     const publish = (change: Partial<AskState>) => {
@@ -202,7 +207,15 @@ export function createAsk({
     function write(text: string) {
         if (text === state.draft) return;
         publish({ draft: text });
-        void keepDraft(text);
+        unkept = text;
+        clearTimeout(keeping);
+        keeping = setTimeout(keep, KEEP_MS);
+    }
+
+    function keep() {
+        clearTimeout(keeping);
+        if (unkept !== null) void keepDraft(unkept);
+        unkept = null;
     }
 
     /** Ends the answer that arrives now. What came of it stays. */
@@ -331,6 +344,13 @@ export function createAsk({
         }
     }
 
+    async function turnsOf(id: string): Promise<AskTurn[]> {
+        const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
+        const session = await server!.api.get<unknown>(path, { team_id: teamId });
+        const rows = isValues(session) && Array.isArray(session.turns) ? session.turns : [];
+        return rows.flatMap((row, index) => readTurn(row, index, index === rows.length - 1) ?? []);
+    }
+
     return {
         get: () => state,
         subscribe(listener: () => void) {
@@ -346,6 +366,8 @@ export function createAsk({
             const turn = last();
             if (!question || turn?.state === "running" || !server) return;
             if (state.opening?.status === "loading") return;
+            // The device keeps the question until the server has it.
+            keep();
             publish({ draft: "" });
             // A change that waits is left behind. The server does nothing without a yes.
             const turns = state.turns.map(
@@ -388,6 +410,23 @@ export function createAsk({
             }
         },
 
+        /** Whether the change that waits here was allowed or refused somewhere else. */
+        async check() {
+            const turn = last();
+            const { sessionId } = state;
+            if (turn?.state !== "waiting" || !sessionId || !server) return;
+            try {
+                const rows = await turnsOf(sessionId);
+                const now = rows.find(({ id }) => id === turn.card?.runId);
+                if (last() !== turn || now?.state === "waiting") return;
+                // Not told while the answer to it is still being written.
+                if (!now) setLast({ state: "settled" });
+                else setLast({ ...now, id: turn.id });
+            } catch (error) {
+                onError(error);
+            }
+        },
+
         /** Leaves this conversation. The server keeps it. */
         startNew() {
             cut({ state: "stopped" });
@@ -401,13 +440,7 @@ export function createAsk({
             publish({ ...EMPTY, opening: { id, status: "loading" } });
             const isWanted = () => state.opening?.id === id;
             try {
-                const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
-                const session = await server.api.get<unknown>(path, { team_id: teamId });
-                const rows =
-                    isValues(session) && Array.isArray(session.turns) ? session.turns : [];
-                const turns = rows.flatMap(
-                    (row, index) => readTurn(row, index, index === rows.length - 1) ?? []
-                );
+                const turns = await turnsOf(id);
                 if (isWanted()) publish({ turns, sessionId: id, opening: null });
             } catch (error) {
                 const gone = error instanceof ApiError && error.kind === "not-found";
@@ -429,6 +462,7 @@ export function createAsk({
         /** Signed out, or another account: nothing goes on. */
         end() {
             cut({ state: "stopped" });
+            keep();
             stopped = true;
             clearTimeout(drawing);
         },
