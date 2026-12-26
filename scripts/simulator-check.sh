@@ -252,7 +252,7 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
-    case "$1" in note-copy*) ;; *) return 0 ;; esac
+    case "$1" in note-copy*large-text) ;; *) return 0 ;; esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
@@ -610,6 +610,7 @@ check note-copy-light light note "${note[@]}"
 check note-copy-dark dark note "${note[@]}"
 check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
 largest note-copy-large-text light note "${note[@]}"
+largest note-copy-offline-large-text light note "${note[@]}" -genosTestOffline 1
 check note-copy-offline-light light note "${note[@]}" -genosTestOffline 1
 more check note-copy-page-light light note -genosTestSession 1 \
     -genosTestPath "/note/test-note-2?kind=personal"
