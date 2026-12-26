@@ -8,6 +8,8 @@ import {
     Pressable,
     useWindowDimensions,
     View,
+    type ViewProps,
+    type ViewStyle,
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -15,6 +17,8 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import {
     canOpen,
     useFiles,
@@ -22,8 +26,14 @@ import {
     useOutgoing,
     useSending,
 } from "@/features/files/use-files";
+import { useIsPinned } from "@/features/chat-page/use-pins";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
+import { FoldLine } from "@/features/safety/fold-line";
+import type { Fold } from "@/features/safety/use-folds";
+import { useBlockedIds } from "@/features/safety/use-safety";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { type Messages, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
@@ -34,18 +44,23 @@ import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/message
 import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
+import { VIA_APP_NAMES, writtenBy } from "@shared/via-app";
 
 import { useIsHeld, useRow } from "./held";
+import { isUnsent, type Item, sentAt } from "./item";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
 const AVATAR = 36;
 const MARK = 13;
+/** Above and below a message, so twice that between those of one group. */
+const PAD = 4;
+/** What else is above the first message of a group. */
+export const GROUP_GAP = 6;
+/** From the top of a row with large text to who wrote it. */
+export const ABOVE_NAME = AVATAR + spacing.xs;
 
-export type Item = Message | Unsent;
-export const isUnsent = (item: Item): item is Unsent => "correlationId" in item;
-export const sentAt = (item: Item): number =>
-    isUnsent(item) ? item.createdAt : Date.parse(item.tsSent) || 0;
+export { isUnsent, type Item, sentAt };
 
 /** The person signed in, as the sender of what is still on its way. */
 export interface Me {
@@ -61,7 +76,8 @@ export interface RowActions {
     react: (message: Message, emoji: string) => void;
     /** Shows who reacted, starting with one emoji. */
     who: (message: Message, emoji?: string) => void;
-    reactMore: (message: Message) => void;
+    /** Left out where nothing can be changed. */
+    reactMore?: (message: Message) => void;
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
 }
@@ -82,6 +98,8 @@ interface RowProps {
     lastReply?: string | null;
     /** A reply to it from here could not be sent. */
     failedReply?: boolean;
+    /** It goes on with the message above it, which says who wrote it and when. */
+    joined?: boolean;
     /** The one the screen was opened at. It stays marked. */
     found?: boolean;
     /** Tells the height of that one. */
@@ -90,6 +108,10 @@ interface RowProps {
     mark?: RefObject<HostInstance | null>;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
+    /** Written by a person this person blocked: the line that stands for it. */
+    fold?: Fold | null;
+    /** For the line that says who wrote it. */
+    headSize?: ViewProps;
 }
 
 /** Later it was not sent from this screen just now, but read from the device. */
@@ -98,7 +120,7 @@ const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt
 
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
-    const { item, day, isNew } = props;
+    const { item, day, isNew, fold, joined } = props;
     const t = useMessages();
     const notice = isUnsent(item) ? null : noticeOf(item, t.chats.row.notices);
     return (
@@ -114,11 +136,20 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 </ThemedText>
             ) : null}
             {isNew ? <NewLine label={t.chat.new} /> : null}
-            {notice ? (
+            {fold?.line ? (
+                <FoldLine
+                    text={fold.line.text}
+                    open={fold.line.open}
+                    onToggle={fold.line.toggle}
+                />
+            ) : null}
+            {fold?.hidden ? null : notice ? (
                 <Notice {...notice} />
             ) : (
                 <Comes how="settle" on={isJustSent(item)}>
-                    <Content {...props} />
+                    <View style={{ paddingTop: joined && !fold?.line ? 0 : GROUP_GAP }}>
+                        <Content {...props} />
+                    </View>
                 </Comes>
             )}
         </View>
@@ -176,22 +207,28 @@ const senderOf = (item: Item, me: Me) => {
               userId?: string;
               userName?: string;
               avatarImgPath?: string;
+              isSystemUser?: boolean;
           } | null);
     return {
         name: sender?.userName ?? "",
         mine: sender?.userId === me.userId,
         userId: sender?.userId,
+        /** Whose page there is. A project writes some lines itself, and is nobody. */
+        personId:
+            sender && "isSystemUser" in sender && sender.isSystemUser ? null : sender?.userId,
         picture: sender && "avatarImgPath" in sender ? sender.avatarImgPath : undefined,
     };
 };
 
 function Content(props: RowProps) {
     const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare } = props;
+    // Under the line of a folded run it says who wrote it, whatever stands above.
+    const joined = !!props.joined && !props.fold?.line;
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine, userId, picture } = senderOf(item, me);
+    const { name, mine, userId, personId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -230,7 +267,8 @@ function Content(props: RowProps) {
     }, [item, task, t, files, outgoing, openFile]);
 
     const message = unsent ? null : (item as Message);
-    const groups = message && !bare ? groupReactions(message, me.userId) : [];
+    const blocked = useBlockedIds();
+    const groups = message && !bare ? groupReactions(message, me.userId, blocked) : [];
     // The answers to a task are its comments, which belong to the task.
     const reply = message && !task ? on?.reply : undefined;
     const replies = reply && !bare ? Number(message?.replyCount ?? 0) || 0 : 0;
@@ -239,7 +277,7 @@ function Content(props: RowProps) {
     const id = bare ? null : (message?.id ?? null);
     const own = useRef<HostInstance>(null);
     const row = (found && props.mark) || own;
-    useRow(id, row);
+    useRow(id, row, !!joined);
     const held = useIsHeld(id);
     const press = () => {
         if (bare) return;
@@ -251,16 +289,25 @@ function Content(props: RowProps) {
     };
 
     const flag = useFlagMark(id, times);
+    const pinned = useIsPinned(bare ? null : message);
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
+    const app = writtenBy(message?.metadata);
     /** Files that are not on the server yet: until then it can be taken back. */
     const sending = !!unsent && !failed && !!unsent.attachments?.some((file) => !file.url);
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
     const notSent = unsent && failed ? problemOf(unsent, t) : null;
     const spoken = [
         found ? t.chat.target.found : null,
-        [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
+        [
+            sender,
+            time,
+            edited && t.chat.edited,
+            app && format(t.inbox.words.said.via, { app: VIA_APP_NAMES[app] }),
+        ]
+            .filter(Boolean)
+            .join(", "),
         task ? [task.title, task.detail].join(", ") : text,
         notSent ?? waiting ?? (sending ? t.file.waiting : null),
         groups
@@ -268,6 +315,7 @@ function Content(props: RowProps) {
             .join(", "),
         replies ? format(t.chat.thread.replies, { count: replies }) : null,
         failedReply ? t.chat.thread.notSent : null,
+        pinned ? t.pinned.mark : null,
         flag ? t.chat.flagged : null,
         flag?.remind ? format(t.chat.reminderSet, { time: flag.remind }) : null,
     ];
@@ -278,12 +326,13 @@ function Content(props: RowProps) {
             name: format(t.chat.openLink, { name: label }),
             open,
         })),
+        ...(personId ? [{ name: t.person.title, open: () => openPerson(personId, sender) }] : []),
         ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
         ...(message && on && groups.length
-            ? [
-                  { name: t.reactions.who, open: () => on.who(message) },
-                  { name: t.reactions.add, open: () => on.reactMore(message) },
-              ]
+            ? [{ name: t.reactions.who, open: () => on.who(message) }]
+            : []),
+        ...(message && on?.reactMore && groups.length
+            ? [{ name: t.reactions.add, open: () => on.reactMore?.(message) }]
             : []),
         ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
@@ -295,6 +344,33 @@ function Content(props: RowProps) {
         press();
     };
 
+    const line: ViewStyle = {
+        flexDirection: "row",
+        flexWrap: large ? "wrap" : "nowrap",
+        alignItems: "baseline",
+        columnGap: spacing.sm,
+    };
+    const marks = (
+        <>
+            <ThemedText
+                variant="footnote"
+                style={{
+                    flexShrink: 0,
+                    color: colors.textTertiary,
+                    fontVariant: ["tabular-nums"],
+                }}
+            >
+                {edited ? `${time}, ${t.chat.edited}` : time}
+            </ThemedText>
+            {app ? (
+                <View style={{ alignSelf: "center" }}>
+                    <ViaAppMark app={app} spoken />
+                </View>
+            ) : null}
+            {pinned ? <PinMark /> : null}
+            {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
+        </>
+    );
     return (
         <Pressable
             ref={row}
@@ -314,7 +390,7 @@ function Content(props: RowProps) {
             style={({ pressed }) => ({
                 flexDirection: large ? "column" : "row",
                 gap: large ? spacing.xs : 10,
-                paddingVertical: 7,
+                paddingVertical: PAD,
                 paddingHorizontal: spacing.md,
                 opacity: held ? 0 : 1,
                 backgroundColor:
@@ -335,39 +411,38 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            {joined ? (
+                large ? null : (
+                    <View style={{ width: AVATAR }} />
+                )
+            ) : bare || !personId ? (
+                <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
+            ) : (
+                <Face
+                    name={sender}
+                    size={AVATAR}
+                    userId={personId}
+                    path={picture}
+                    onLongPress={openMenu}
+                />
+            )}
             <View style={{ flex: large ? undefined : 1 }}>
-                <View
-                    style={{
-                        flexDirection: "row",
-                        flexWrap: large ? "wrap" : "nowrap",
-                        alignItems: "baseline",
-                        columnGap: spacing.sm,
-                    }}
-                >
-                    <ThemedText
-                        variant="secondary"
-                        numberOfLines={large ? undefined : 1}
-                        style={{
-                            flexShrink: 1,
-                            fontWeight: "600",
-                            color: mine ? colors.accentText : colors.text,
-                        }}
-                    >
-                        {sender}
-                    </ThemedText>
-                    <ThemedText
-                        variant="footnote"
-                        style={{
-                            flexShrink: 0,
-                            color: colors.textTertiary,
-                            fontVariant: ["tabular-nums"],
-                        }}
-                    >
-                        {edited ? `${time}, ${t.chat.edited}` : time}
-                    </ThemedText>
-                    {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
-                </View>
+                {joined ? null : (
+                    <View {...props.headSize} style={line}>
+                        <ThemedText
+                            variant="secondary"
+                            numberOfLines={large ? undefined : 1}
+                            style={{
+                                flexShrink: 1,
+                                fontWeight: "600",
+                                color: mine ? colors.accentText : colors.text,
+                            }}
+                        >
+                            {sender}
+                        </ThemedText>
+                        {marks}
+                    </View>
+                )}
                 {task ? (
                     <TaskCard {...task} onLongPress={openMenu} />
                 ) : (
@@ -375,6 +450,7 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
+                {joined && (edited || pinned || flag) ? <View style={line}>{marks}</View> : null}
                 {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
                 ) : null}
@@ -413,7 +489,7 @@ function Content(props: RowProps) {
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}
                         onLongPress={(emoji) => on?.who(message, emoji)}
-                        onAdd={() => on?.reactMore(message)}
+                        onAdd={on?.reactMore && (() => on.reactMore?.(message))}
                     />
                 ) : null}
                 {message && replies ? (
@@ -462,6 +538,20 @@ function Sending({ files }: { files: Attachment[] }) {
 }
 
 /** Beside the name: the person flagged this message, and when they are reminded of it. */
+/** As beside a pinned chat in the list. */
+function PinMark() {
+    const size = MARK * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <SymbolView
+            testID="mark-pinned"
+            name="pin.fill"
+            tintColor={colors.textTertiary}
+            size={size}
+            style={{ alignSelf: "center" }}
+        />
+    );
+}
+
 function FlagMark({ remind, large }: { remind: string | null; large: boolean }) {
     const size = MARK * Math.max(1, useWindowDimensions().fontScale);
     return (
@@ -587,9 +677,11 @@ function TaskCard({
         >
             <LineSymbol name={icon} tintColor={colors[color]} size={22} />
             <View style={{ flex: 1 }}>
-                <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
-                    {title}
-                </ThemedText>
+                <EmojiText
+                    variant="secondary"
+                    style={{ color: colors.text, fontWeight: "500" }}
+                    text={title}
+                />
                 <ThemedText variant="footnote">{detail}</ThemedText>
             </View>
             <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={16} />

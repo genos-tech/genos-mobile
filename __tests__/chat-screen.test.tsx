@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -34,17 +34,20 @@ import { type Api, ApiError } from "@shared/api";
 import type { RefWords } from "@shared/body";
 import { createCapture } from "@shared/capture";
 import { createFlags } from "@shared/flags";
+import { createChatProfiles } from "@shared/chat-profile";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
 import { createOutgoing } from "@shared/outgoing";
 import { createRoom } from "@shared/room";
+import { createSafety } from "@shared/safety";
 import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
+import { safetyOf } from "./helpers/safety";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -160,6 +163,7 @@ async function setup(
         replies = [] as Message[],
         older = [] as Message[],
         lost = false,
+        kind = chat.kind,
     } = {}
 ) {
     const db = nodeDatabase();
@@ -171,8 +175,19 @@ async function setup(
         lost,
     };
     const api = {
-        get: async (path: string) => {
+        get: async (path: string, query: Record<string, string> = {}) => {
             if (down) throw new Error("down");
+            if (path.endsWith("/around/")) {
+                if (link.lost) throw new Error("down");
+                const main = history.filter((m) => !m.isThreadReply);
+                const at = main.findIndex((m) => m.id === query.message_id);
+                if (at < 0) throw new ApiError("not-found", 404, true);
+                const from = Math.max(0, at - Number(query.before));
+                const to = at + 1 + Number(query.after);
+                const messages = main.slice(from, to);
+                const hasNewer = to < main.length;
+                return { messageId: main[at]!.id, messages, hasOlder: from > 0, hasNewer };
+            }
             if (path.endsWith("/older/")) {
                 if (link.olderDown) throw new Error("down");
                 return { messages: older, hasMore: false };
@@ -187,7 +202,7 @@ async function setup(
             return { server_time: new Date(START).toISOString(), data: { messages } };
         },
     } as unknown as Api;
-    await store.putChats([{ ...chat, unreadCount: unread }], []);
+    await store.putChats([{ ...chat, kind, unreadCount: unread }], []);
     let ids = 0;
     const sent: unknown[] = [];
     const uploads: { name: string; end: (status: number, body: object) => void }[] = [];
@@ -204,7 +219,7 @@ async function setup(
             });
             return { answer, cancel: () => end({ status: 0, problem: "cancelled", body: "" }) };
         },
-        folder: outgoingFiles,
+        folder: outgoingFiles(null),
         store,
         newId: () => randomUUID(),
         limitMb: async () => 1,
@@ -470,6 +485,14 @@ test("typed text is there again when the chat is opened again, and gone once sen
     expect(chats.get().drafts).toEqual({});
 });
 
+test("the first words of an empty field are kept without the pause", async () => {
+    const { chats } = await setup([message(1)]);
+    await show();
+    await fireEvent.changeText(field(), "w");
+    // A message the content filter gives back must find the field taken.
+    expect(chats.get().drafts).toEqual({ c1: "w" });
+});
+
 test("only a safe address in a message can be tapped", async () => {
     const link = (text: string, href: string) => ({
         type: "link",
@@ -498,8 +521,9 @@ test("only a safe address in a message can be tapped", async () => {
         { name: "activate" },
         { name: "open-0", label: "Open site" },
         { name: "open-1", label: "Open task" },
-        { name: "open-2", label: "Reply in thread" },
-        { name: "open-3", label: "Message actions" },
+        { name: "open-2", label: "Profile" },
+        { name: "open-3", label: "Reply in thread" },
+        { name: "open-4", label: "Message actions" },
     ]);
 });
 
@@ -651,16 +675,44 @@ test("the menu of a message has what this person can do with it", async () => {
         return names;
     };
     const later = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
-    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", ...later]);
+    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", "Copy link", ...later]);
     expect(await offered("Text 2")).toEqual([
-        ...["Reply in thread", "Copy", "Edit"],
+        ...["Reply in thread", "Copy", "Copy link", "Edit"],
         ...later,
         "Delete",
     ]);
     // Others have answered it.
-    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit", ...later]);
+    expect(await offered("Text 3")).toEqual([
+        ...["Reply in thread", "Copy", "Copy link", "Edit"],
+        ...later,
+    ]);
     // It is a task already.
-    expect(await offered("Print signs")).toEqual(["Copy", ...later.slice(0, 3)]);
+    expect(await offered("Print signs")).toEqual(["Copy", "Copy link", ...later.slice(0, 3)]);
+});
+
+const CHAT_LINK = "https://genosai.dev/workspace/chat/dm/c1";
+
+test("a message's link is copied, and the chat says so", async () => {
+    await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(`${CHAT_LINK}/message/m00001`);
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+});
+
+test("in a thread the link leads into the thread", async () => {
+    await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    await showThread();
+    await openMenu("Text 2");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+        `${CHAT_LINK}/thread/m00001/message/m00002`
+    );
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+    await openMenu("Text 1");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(`${CHAT_LINK}/thread/m00001`);
 });
 
 test("a flag shows on the message at once, and is taken off or marked done there", async () => {
@@ -722,7 +774,7 @@ test("a message opens in quick capture with its words and the way back to it", a
         text: "Text 1",
         source: {
             from: "From DM",
-            href: "https://genosai.dev/workspace/chat/dm/c1/message/1",
+            href: "https://genosai.dev/workspace/chat/dm/c1/message/m00001",
         },
     });
     await openMenu("Text 1");
@@ -1312,9 +1364,6 @@ describe("search and one message", () => {
         const rows = screen.getAllByRole("button", { name: /^Ben Okafor\. Text \d+\./ });
         // 7, 70 to 79, and the others with a 7; the newest first.
         expect(rows[0]!.props.accessibilityLabel).toMatch(/Text 117/);
-        // The bar of a chat is solid: the results already begin below it.
-        const found = screen.getByTestId("search-results");
-        expect(found.props.contentContainerStyle).toEqual({ paddingTop: 0 });
         await fireEvent.press(rows[0]!);
         expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1?messageId=m00117");
         await fireEvent.changeText(search, "");
@@ -1456,6 +1505,42 @@ test("the bar follows a chat that drops to one member, and one that grows again"
     expect(bar.getByText("2 members")).toBeOnTheScreen();
 });
 
+test("an archived chat has its name, says that it is only to be read, and where the plan ends", async () => {
+    const { store, data } = await setup([
+        message(1, { sender: { userId: "me", userName: "Mika" } }),
+    ]);
+    await store.putChats([], ["c1"]);
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
+    await chats.open();
+    running.push(chats);
+    const members = [{ userId: "b", user: { userName: "Ben" } }];
+    const channel = { id: "c1", kind: 2, title: "Launch 2025", archived: true };
+    const api = { get: async () => ({ channel, members }) } as unknown as Api;
+    const profiles = createChatProfiles({ store, api, teamId: "t", listed: () => false });
+    Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => 90 } });
+    await show();
+    await settle();
+
+    expect(mockHeader.title).toBe("Launch 2025");
+    expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    // What a message says can be taken along; nothing in it can be changed.
+    await openMenu("Text 1");
+    expect(choice("Copy")).toBeOnTheScreen();
+    for (const name of ["Reply in thread", "Edit", "Delete"]) expect(choice(name)).toBeNull();
+    expect(screen.queryByRole("button", { name: "More reactions" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    // Up to the first message that can be read.
+    const [open] = [...data.rooms] as { loadOlder(): Promise<void> }[];
+    await act(() => open!.loadOlder());
+    await settle();
+    expect(screen.getByText("Messages older than 90 days are hidden.")).toBeOnTheScreen();
+    const bar = await render(mockHeader.headerTitle!());
+    await fireEvent.press(bar.getByRole("button", { name: "Launch 2025" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c1/profile");
+});
+
 const PARTY = { name: "party", url: "https://api.example.test/media/team_emoji/p.png" };
 /** What the team has, as it was kept at an earlier start. */
 const withTeamEmoji = async (store: { setMark(key: string, value: string): Promise<void> }) => {
@@ -1593,6 +1678,31 @@ test("a held message leaves its row empty until it is back, and is felt once", a
     expect(felt).toHaveBeenCalledTimes(1);
 });
 
+test("a message without a name of its own waits for the place of its words in the menu", async () => {
+    await setup([message(1), message(2)]);
+    await show();
+    const empty = () =>
+        screen
+            .getAllByLabelText(/Text 2$/, { includeHiddenElements: true })
+            .some(
+                (one) =>
+                    one.props.accessibilityActions &&
+                    StyleSheet.flatten(one.props.style).opacity === 0
+            );
+    await openMenu("Text 2");
+    const height = (of: Parameters<typeof fireEvent>[0], points: number) =>
+        fireEvent(of, "layout", { nativeEvent: { layout: { height: points } } });
+    const held = screen
+        .getAllByLabelText(/Text 2$/)
+        .find((one) => !one.props.accessibilityActions)!;
+    await height(screen.getByRole("button", { name: "More reactions" }), 52);
+    await height(held, 80);
+    await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    // Only the one in the menu has a name here: Text 2 goes on with Text 1.
+    await height(within(held).getByText("Ben Okafor"), 20);
+    expect(empty()).toBe(true);
+});
+
 test("a second tap while the menu goes away gives no second reaction", async () => {
     const { did } = await setup([message(1)]);
     await show();
@@ -1662,4 +1772,337 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(null));
     expect(field().props.value).toBe("Well");
+});
+
+/** Report and block, which the server can have on or off. */
+async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
+    const made = await safetyOf(options);
+    running.push(made.safety);
+    Object.assign(data, { safety: made.safety });
+    return made;
+}
+const benBlocked: [string, string][] = [["ben", "Ben Okafor"]];
+const theirAndMine = () => [
+    message(2, { sender: { userId: "me", userName: "Mika Lund" } }),
+    message(1),
+];
+test("with report and block off a chat is drawn as without it, and asks only whether", async () => {
+    await setup(theirAndMine());
+    const today = await show();
+    await openMenu("Text 1");
+    const before = JSON.stringify(today.toJSON());
+    await today.unmount();
+
+    const { data } = await setup(theirAndMine());
+    const { asked } = await withSafety(data, { on: false, blocked: benBlocked });
+    const off = await show();
+    await openMenu("Text 1");
+    // The menu is open in both, and no other in one of them.
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(JSON.stringify(off.toJSON())).toBe(before);
+    expect(screen.queryByText(/Report message/)).toBeNull();
+    expect(asked).toEqual(["/api/v2/runtime-config/"]);
+});
+
+test("a message of somebody else can be reported, one's own cannot", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 1");
+    expect(choice("Report message")).toBeOnTheScreen();
+});
+
+test("one's own message has no line to report it", async () => {
+    const { data } = await setup(theirAndMine());
+    await withSafety(data, {});
+    await show();
+    await openMenu("Text 2");
+    expect(choice("Copy")).toBeOnTheScreen();
+    expect(choice("Report message")).toBeNull();
+});
+
+test("a direct chat with a blocked person has a line for the field, until unblocked", async () => {
+    const { data } = await setup([message(1)]);
+    await withSafety(data, { blocked: benBlocked });
+    await show();
+    expect(screen.getByText("You blocked Ben Okafor.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    // The messages stay.
+    expect(screen.getByText("Text 1")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Unblock" }));
+    await settle();
+    expect(screen.queryByText("You blocked Ben Okafor.")).toBeNull();
+    expect(field()).toBeOnTheScreen();
+});
+
+test("opening a chat takes the person's unread mark off it", async () => {
+    const { chats } = await setup([]);
+    const leave = jest.fn();
+    const opened = jest.spyOn(chats, "opened").mockReturnValue(leave);
+    const view = await show();
+    expect(opened).toHaveBeenCalledWith("c1");
+    await view.unmount();
+    expect(leave).toHaveBeenCalled();
+});
+
+test("messages of one person in a row show their name and face once", async () => {
+    const at = (minutes: number, over: Partial<Message> = {}) => ({
+        tsSent: new Date(START + minutes * 60_000).toISOString(),
+        ...over,
+    });
+    const clara = { userId: "clara", userName: "Clara Lind" };
+    const named = () =>
+        screen
+            .getAllByText(/^(Ben Okafor|Clara Lind|Mika Lund)$/, { includeHiddenElements: true })
+            .map((one) => one.props.children);
+    const { store } = await setup([
+        message(1, at(0)),
+        message(2, at(1)),
+        message(3, at(2, { editedAt: "x" })),
+        message(4, at(3, { sender: clara })),
+        // Ten minutes later it begins again.
+        message(5, at(13, { sender: clara })),
+        message(6, at(14, { sender: clara, metadata: { via: { kind: "oauth", app: "claude" } } })),
+        message(7, at(15, { sender: clara })),
+        // A reply that is also shown in the chat says who wrote it.
+        message(8, at(16, { sender: clara, isThreadReply: true, alsoInChannel: true })),
+    ]);
+    await show();
+    const shown = named().filter((name) => name === "Clara Lind");
+    expect(shown).toHaveLength(5);
+    // The one written through an AI app has its mark, and it is read out.
+    expect(screen.getAllByTestId("via-claude", { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByLabelText(/^Clara Lind, .+, via Claude\. Text 6$/)).toBeOnTheScreen();
+    // Each is still read out with its writer and its time.
+    expect(screen.getAllByLabelText(/^Ben Okafor, .+\. Text \d$/)).toHaveLength(3);
+    // Without a line of its own the time is with "edited".
+    expect(screen.getByText(/, edited$/)).toBeOnTheScreen();
+    const ben = () => screen.queryAllByText("Ben Okafor").length;
+    const before = ben();
+    // The first one goes, and the next one says who it is.
+    await act(() => store.save({ ...message(1, at(0)), deletedAt: new Date().toISOString() }));
+    await settle();
+    expect(screen.queryByText("Text 1")).toBeNull();
+    expect(ben()).toBe(before);
+});
+
+// Report and block next to grouped messages, links and chats that are not in the list.
+const viktor = { userId: "vik", userName: "Viktor Hale" };
+const clara = { userId: "clara", userName: "Clara Lind" };
+const viktorBlocked: [string, string][] = [["vik", "Viktor Hale"]];
+/** The names that are written above messages. */
+const heads = () =>
+    screen
+        .queryAllByText(/^(Viktor Hale|Clara Lind)$/, { includeHiddenElements: true })
+        .map((one) => one.props.children as string)
+        .sort();
+const showButton = () => screen.getByRole("button", { name: "2 messages from Viktor Hale. Show" });
+
+test("in a group of messages a blocked person's are one line, and then have one name", async () => {
+    const { data } = await setup(
+        [
+            message(1, { sender: clara }),
+            message(2, { sender: clara }),
+            message(3, { sender: viktor }),
+            message(4, { sender: viktor }),
+            message(5, { sender: clara }),
+        ],
+        { kind: 2 }
+    );
+    await withSafety(data, { blocked: viktorBlocked });
+    await show();
+    expect(screen.queryByText("Text 3")).toBeNull();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind"]);
+    await fireEvent.press(showButton());
+    expect(screen.getByText("Text 4")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind", "Viktor Hale"]);
+});
+
+test("a message under one that is folded away says who wrote it", async () => {
+    // The list of blocked people could not be read: only the server's mark on a message says it.
+    const { data } = await setup(
+        [message(1, { sender: viktor, fromBlocked: true }), message(2, { sender: viktor })],
+        { kind: 2 }
+    );
+    const api = {
+        get: async (path: string) => {
+            if (path === "/api/v2/runtime-config/") return { report_and_block: true };
+            throw new Error("down");
+        },
+    } as unknown as Api;
+    const store = { mark: async () => null, setMark: async () => {} };
+    const safety = createSafety({ store, api, userId: "me", teamId: "t" });
+    running.push(safety);
+    await safety.refresh();
+    Object.assign(data, { safety });
+    await show();
+    expect(screen.queryByText("Text 1")).toBeNull();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Viktor Hale"]);
+});
+
+test("in a thread too, a blocked person's replies fold and group", async () => {
+    const { data } = await setup([message(1, { sender: clara, replyCount: 3 })], {
+        kind: 2,
+        replies: [
+            reply(2, { sender: viktor }),
+            reply(3, { sender: viktor }),
+            reply(4, { sender: clara }),
+        ],
+    });
+    await withSafety(data, { blocked: viktorBlocked });
+    await showThread();
+    expect(screen.queryByText("Text 2")).toBeNull();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind"]);
+    await fireEvent.press(showButton());
+    expect(screen.getByText("Text 3")).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Clara Lind", "Viktor Hale"]);
+});
+
+test("a link to a blocked person's message opens it, with its name", async () => {
+    const { data } = await setup([message(1, { sender: clara }), message(2, { sender: viktor })], {
+        kind: 2,
+    });
+    await withSafety(data, { blocked: viktorBlocked });
+    await render(<ChatScreen id="c1" messageId="m00002" />);
+    await settle();
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /Viktor Hale\. Hide$/ })).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind", "Viktor Hale"]);
+});
+
+test("a chat with a blocked person that is not in the list yet has no message field", async () => {
+    const { store, data } = await setup([]);
+    await store.putChats([], ["c1"]);
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
+    await chats.open();
+    running.push(chats);
+    const channel = { id: "c1", kind: 1, dmPartner: { userId: "ben", userName: "Ben Okafor" } };
+    const api = { get: async () => ({ channel, members: [] }) } as unknown as Api;
+    const profiles = createChatProfiles({ store, api, teamId: "t", listed: () => false });
+    Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => null } });
+    await withSafety(data, { blocked: benBlocked });
+    await show();
+    await settle();
+    expect(screen.getByText("You blocked Ben Okafor.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+});
+
+// The chat's own page, its pins and its archive next to grouped messages, links and blocks.
+/** The chat is in the archive: it is not in the list, and is only read. */
+async function archive(
+    { store, data }: Awaited<ReturnType<typeof setup>>,
+    channel: object = { kind: 2, title: "Launch 2025" }
+) {
+    await store.putChats([], ["c1"]);
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
+    await chats.open();
+    running.push(chats);
+    const api = {
+        get: async () => ({ channel: { id: "c1", archived: true, ...channel }, members: [] }),
+    } as unknown as Api;
+    const profiles = createChatProfiles({ store, api, teamId: "t", listed: () => false });
+    Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => null } });
+}
+const pinnedIn = (data: object, ...pinned: Message[]) => {
+    const pins = {
+        list: pinned.map((one) => ({ message: one, by: "Clara" })),
+        hidden: 0,
+        limit: 50,
+    };
+    Object.assign(data, {
+        chatPins: {
+            subscribe: () => () => {},
+            get: () => pins,
+            has: ({ id }: Message) => pinned.some((one) => one.id === id),
+            watch: () => () => {},
+            failed: () => false,
+        },
+    });
+};
+
+test("a pinned message has its mark, also under another one of the same person", async () => {
+    const second = message(2, { sender: clara });
+    const { data } = await setup([message(1, { sender: clara }), second], { kind: 2 });
+    pinnedIn(data, second);
+    await show();
+    expect(heads()).toEqual(["Clara Lind"]);
+    expect(screen.getAllByTestId("mark-pinned", { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByLabelText(/^Clara Lind, .*Text 2.*Pinned/)).toBeOnTheScreen();
+});
+
+test("the menu of a message that was written through an AI app pins it too", async () => {
+    const via = message(1, { sender: clara, metadata: { via: { kind: "oauth", app: "claude" } } });
+    const { data } = await setup([via], { kind: 2 });
+    pinnedIn(data, via);
+    await withSafety(data, {});
+    await show();
+    expect(
+        screen.getByLabelText(/^Clara Lind, .+, via Claude\. Text 1\. Pinned/)
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId("mark-pinned", { includeHiddenElements: true })).toBeOnTheScreen();
+    await openMenu("Text 1");
+    for (const name of ["Copy link", "Unpin for everyone", "Report message"]) {
+        expect(choice(name)).toBeOnTheScreen();
+    }
+});
+
+test("in an archived chat a message's link is copied and it is reported, and nothing changes", async () => {
+    const made = await setup([message(1, { sender: clara })]);
+    pinnedIn(made.data);
+    await archive(made);
+    await withSafety(made.data, {});
+    await show();
+    await openMenu("Text 1");
+    for (const name of ["Copy", "Copy link", "Report message"]) {
+        expect(choice(name)).toBeOnTheScreen();
+    }
+    for (const name of ["Reply in thread", "Pin for everyone"]) expect(choice(name)).toBeNull();
+    await pick("Copy link");
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+});
+
+test("an archived group opens at a linked message, with a blocked person's folded", async () => {
+    const made = await setup([
+        message(1, { sender: clara }),
+        message(2, { sender: clara }),
+        message(3, { sender: viktor }),
+        message(4, { sender: viktor }),
+    ]);
+    await archive(made);
+    await withSafety(made.data, { blocked: viktorBlocked });
+    await render(<ChatScreen id="c1" messageId="m00001" />);
+    await settle();
+    expect(screen.getByTestId("found", { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(heads()).toEqual(["Clara Lind"]);
+    expect(screen.queryByText("Text 3")).toBeNull();
+    expect(showButton()).toBeOnTheScreen();
+    expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
+});
+
+const withBen = { kind: 1, dmPartner: { userId: "ben", userName: "Ben Okafor" } };
+test("an archived direct chat with a blocked person says that it is archived", async () => {
+    const made = await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    await archive(made, withBen);
+    await withSafety(made.data, { blocked: benBlocked });
+    const view = await show();
+    const only = () => {
+        expect(screen.getByText(/is archived\. You can read it\.$/)).toBeOnTheScreen();
+        expect(screen.queryByText("You blocked Ben Okafor.")).toBeNull();
+        expect(screen.queryByLabelText("Message")).toBeNull();
+    };
+    only();
+    await act(async () => view.unmount());
+    await showThread();
+    only();
+    // The messages from before the block stay as they were, also in the thread.
+    expect(screen.getByText("Text 2")).toBeOnTheScreen();
+});
+
+test("an @ name in a message leads to the person's page", async () => {
+    const mention = { type: "mention", props: { userId: "vik", userName: "Viktor Hale" } };
+    await setup([message(1, { body: [paragraph(mention)] })]);
+    await show();
+    await fireEvent.press(screen.getByText("@Viktor Hale"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/person/vik?name=Viktor%20Hale");
 });

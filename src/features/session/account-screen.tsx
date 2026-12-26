@@ -6,11 +6,18 @@ import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { useDataState } from "@/features/data/data";
+import { openPersonUnder } from "@/features/people/open-person";
+import { usePerson } from "@/features/people/use-people";
+import { useSafetyOn } from "@/features/safety/use-safety";
+import { useChooseTeam } from "@/features/teams/choose-team";
+import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
 import { format } from "@shared/format";
+import { statusNow } from "@shared/my-profile";
 import { myTeams } from "@shared/teams";
 
 import { api, session, useSessionState } from "./session";
@@ -29,10 +36,24 @@ export function AccountScreen() {
     const size = useSize(() => markScreenOpened("account"));
     const large = useLargeText();
     const [leaving, setLeaving] = useState(false);
+    const safetyOn = useSafetyOn();
     const account = state.status === "signed-in" ? state.account : null;
-    const team = useTeamName(account?.teamId ?? null);
+    // A guest is not in the list, so what they have now could not be shown nor cleared.
+    const { person } = usePerson(account?.userId ?? "");
+    const [now] = useState(Date.now);
+    const status = statusNow(person, now);
+    const asked = useTeamName(account?.teamId ?? null);
+    /** With several teams it is known without a connection, and the way to the others stays. */
+    const team = useTeams().open?.name ?? asked;
+    /** Only with several teams. */
+    const choose = useChooseTeam();
+    const toTeam = () => {
+        router.back();
+        router.push("/team");
+    };
+    const words = t.account.leave;
     const leave = () =>
-        Alert.alert(t.account.leave.title, t.account.leave.body, [
+        Alert.alert(words.title, choose ? words.bodyTeams : words.body, [
             { text: t.chat.cancel, style: "cancel" },
             {
                 text: t.account.signOut,
@@ -53,12 +74,15 @@ export function AccountScreen() {
             <View>
                 <CardRow
                     first
-                    last={team === null}
+                    last={false}
                     onSheet
                     label={[
                         format(t.account.signedInAs, { name: account?.name ?? "" }),
                         account?.email,
                     ].join(", ")}
+                    onPress={
+                        account ? () => openPersonUnder(account.userId, account.name) : undefined
+                    }
                     style={{
                         flexDirection: large ? "column" : "row",
                         alignItems: large ? "flex-start" : "center",
@@ -72,19 +96,46 @@ export function AccountScreen() {
                         userId={account?.userId}
                         onSheet
                     />
-                    <View style={{ flexShrink: 1, gap: 2 }}>
+                    <View style={{ flex: large ? undefined : 1, gap: 2 }}>
                         <ThemedText variant="title3">{account?.name}</ThemedText>
                         <ThemedText variant="secondary">{account?.email}</ThemedText>
                     </View>
+                    {large ? null : <Chevron />}
                 </CardRow>
+                {person ? (
+                    <Row
+                        place={{ first: false, last: false }}
+                        icon="face.smiling"
+                        text={t.status.title}
+                        value={status || t.status.empty}
+                        onPress={() => router.push("/status")}
+                    />
+                ) : null}
                 {team === null ? null : (
                     <Row
-                        place={{ first: false, last: true }}
+                        place={{ first: false, last: false }}
                         icon="person.2"
                         text={t.account.team}
                         value={team}
+                        chooses={!!choose}
+                        onPress={choose ?? toTeam}
                     />
                 )}
+                {team !== null && choose ? (
+                    <Row
+                        place={{ first: false, last: false }}
+                        icon="info.circle"
+                        text={t.teams.about}
+                        onPress={toTeam}
+                    />
+                ) : null}
+                {/* Also for who is in one: a new person has a workspace of their own at once. */}
+                <Row
+                    place={{ first: false, last: true }}
+                    icon="plus"
+                    text={t.joinTeam.title}
+                    onPress={() => router.push("/join-team")}
+                />
             </View>
             <Row
                 place={ONLY}
@@ -92,6 +143,14 @@ export function AccountScreen() {
                 text={t.account.settings}
                 onPress={() => router.push("/settings")}
             />
+            {safetyOn ? (
+                <Row
+                    place={ONLY}
+                    icon="nosign"
+                    text={t.safety.people.title}
+                    onPress={() => router.push("/blocked")}
+                />
+            ) : null}
             <Row
                 place={ONLY}
                 icon="rectangle.portrait.and.arrow.right"
@@ -107,20 +166,40 @@ export function AccountScreen() {
 /** Its name, empty until it is known, and null when it cannot be known now. */
 function useTeamName(id: string | null): string | null {
     const [name, setName] = useState<string | null>("");
+    const data = useDataState();
+    const profiles = data.status === "ready" ? data.data.teamProfiles : null;
     useEffect(() => {
         let current = true;
         const asked = api ? myTeams(api) : testTeams();
         const found = asked?.then((teams) => teams.find((team) => team.id === id)?.name || null);
         void (found ?? Promise.resolve(null))
             .catch(() => null)
+            // As it was the last time: its page opens without a connection too.
+            .then(async (name) => {
+                const recent = profiles?.recent()?.name;
+                if (recent ?? name) return recent ?? name;
+                await profiles?.open().catch(() => {});
+                return profiles?.team()?.name ?? null;
+            })
             .then((name) => {
                 if (current) setName(name);
             });
         return () => {
             current = false;
         };
-    }, [id]);
+    }, [id, profiles]);
     return name;
+}
+
+/** `chooses`: it opens a list to choose from, not a page. */
+function Chevron({ chooses }: { chooses?: boolean }) {
+    return (
+        <SymbolView
+            name={chooses ? "chevron.up.chevron.down" : "chevron.forward"}
+            tintColor={colors.textTertiary}
+            size={14 * useIconScale()}
+        />
+    );
 }
 
 function Row({
@@ -128,6 +207,7 @@ function Row({
     icon,
     text,
     value,
+    chooses,
     danger,
     busy,
     onPress,
@@ -136,6 +216,8 @@ function Row({
     icon: SymbolViewProps["name"];
     text: string;
     value?: string;
+    /** The value is one of several, and it opens the list of them. */
+    chooses?: boolean;
     danger?: boolean;
     busy?: boolean;
     /** Left out for a row that only says something. */
@@ -148,12 +230,15 @@ function Row({
     if (busy) end = <ActivityIndicator color={colors.textSecondary} />;
     else if (value !== undefined) {
         end = (
-            <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>{value}</ThemedText>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 }}>
+                <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>
+                    {value}
+                </ThemedText>
+                {onPress ? <Chevron chooses={chooses} /> : null}
+            </View>
         );
     } else if (!danger) {
-        end = (
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={14 * scale} />
-        );
+        end = <Chevron />;
     }
     return (
         <CardRow

@@ -139,6 +139,7 @@ test("a notification's address leads to its chat, thread, task or note", () => {
 test("only what is on the screen is not shown", () => {
     expect(isOnScreen({ url: CHAT }, "/chat/chat-1")).toBe(true);
     expect(isOnScreen({ url: CHAT }, "/chat/chat-2")).toBe(false);
+    expect(isOnScreen({ url: "/workspace/todo/2026-12-26/item/7" }, "/todo")).toBe(false);
     expect(isOnScreen({ url: CHAT }, "/chat/chat-1/thread/root-1")).toBe(false);
     expect(isOnScreen({ url: `${CHAT}/thread/root-1` }, "/chat/chat-1")).toBe(false);
     expect(isOnScreen({ url: `${CHAT}/thread/root-1` }, "/chat/chat-1/thread/root-1")).toBe(true);

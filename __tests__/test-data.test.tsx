@@ -8,6 +8,7 @@ import {
     fillWithTestInbox,
     fillWithTestNotes,
     fillWithTestTasks,
+    fillWithTestTodos,
     goTestOffline,
 } from "@/features/data/test-chats";
 import { createStore, migrate } from "@/features/offline/store";
@@ -19,6 +20,7 @@ import { createFlags } from "@shared/flags";
 import { createInbox } from "@shared/inbox";
 import { createNotes, shelfOf } from "@shared/notes";
 import { createTasks } from "@shared/tasks";
+import { createTodos } from "@shared/todos";
 
 import { nodeDatabase } from "./helpers/node-database";
 
@@ -27,6 +29,7 @@ jest.mock("react-native/Libraries/Settings/Settings", () => ({
     __esModule: true,
     default: { get: jest.fn(), set: jest.fn() },
 }));
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
 jest.mock("@/platform/key-store", () => {
     const { MemoryStore } = jest.requireActual("./helpers/fake-session");
     return {
@@ -112,6 +115,23 @@ test.each([
     expect(tasks.get("mine").value).toHaveLength(count);
 });
 
+test.each([
+    [undefined, 12],
+    ["empty", 0],
+])("the to-dos of the pictures are on the device, with the setting %s", async (value, count) => {
+    asked("genosTestTodos", value);
+    const db = nodeDatabase();
+    await migrate(db);
+    closing.push(() => db.close());
+    const store = createStore(db);
+    await fillWithTestTodos(store);
+    const todos = createTodos({ store, server: null, newId: () => "id", today: () => "" });
+    closing.push(todos.stop);
+    await todos.open();
+    expect(todos.get()).toMatchObject({ status: "ready", tags: { length: count && 3 } });
+    expect(todos.get().todos).toHaveLength(count);
+});
+
 test("a person can have no chats at all", async () => {
     asked("genosTestChats", "empty");
     const { chats } = await filled();
@@ -141,6 +161,20 @@ test.each([
     expect(screen.queryAllByText(/Kiosk Works|Lindholm|佐藤/)).toHaveLength(count);
 });
 
+test.each([
+    ["/no-team", /Team ID or invitation link/],
+    ["/no-team-starting", /Setting up your workspace/],
+    ["/no-team-invited", /You were invited to a team/],
+    ["/no-team-waiting", /Waiting for the owner to agree/],
+])("a person in no team: %s", async (path, says) => {
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK = "1";
+    asked("genosTestPath", path);
+    const { account, ...tokens } = testGrant();
+    await session.start({ ...tokens, account: { ...account, teamId: null } });
+    await render(<WelcomeScreen />);
+    expect(await screen.findByText(says)).toBeOnTheScreen();
+});
+
 test("the notes of every picture are on the device", async () => {
     const database = nodeDatabase();
     await migrate(database);
@@ -154,6 +188,7 @@ test("the notes of every picture are on the device", async () => {
     expect(value!.recent.length).toBeGreaterThan(5);
     expect(shelfOf(value!, "mine", 2).notes.map(({ depth }) => depth)).toEqual([0, 1, 1]);
     expect(shelfOf(value!, "team", null).folders).toHaveLength(1);
+    expect(await store.taskPage("note:personal:test-note-1")).not.toBeNull();
 
     asked("genosTestNotes", "empty");
     await fillWithTestNotes(store);

@@ -6,21 +6,18 @@ import { ActivityIndicator, ScrollView, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
-import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
-import { CardRow, placeOf } from "@/components/rows";
-import { ThemedText } from "@/components/themed-text";
+import { DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
+import { placeOf } from "@/components/rows";
 import { retryData, useDataState } from "@/features/data/data";
+import { openPerson } from "@/features/people/open-person";
 import { useLanguage, useMessages } from "@/i18n";
 import { log } from "@/platform/log";
-import { colors, icons, spacing, useLargeText } from "@/theme";
+import { colors, icons, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { ProfileAnswer } from "@shared/project-profile";
 
-const PICTURE = 84;
-const FACE = 36;
-const GAP = 12;
 /** A Monday, so day `i` of the week is this plus `i - 1`. */
 const MONDAY = Date.UTC(2024, 0, 1);
 
@@ -65,7 +62,6 @@ function useProfile(id: number) {
 export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: () => void }) {
     const t = useMessages();
     const language = useLanguage();
-    const large = useLargeText();
     const { answer, failed, retry } = useProfile(id);
     const profile = answer === "gone" ? null : answer;
 
@@ -137,99 +133,43 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
                             <Pill grouped icon="wifi.slash" text={t.project.old} />
                         </View>
                     ) : null}
-                    <View
-                        style={{
-                            alignItems: "center",
-                            gap: spacing.sm,
-                            paddingTop: spacing.md,
-                            paddingHorizontal: spacing.md,
-                        }}
-                    >
-                        <Avatar name={profile.name} kind="project" size={PICTURE} projectId={id} />
-                        <ThemedText
-                            variant="title3"
-                            accessibilityRole="header"
-                            style={{ textAlign: "center" }}
-                        >
-                            {profile.name}
-                        </ThemedText>
-                        {profile.isPrivate ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                                <LineSymbol
-                                    name="lock.fill"
-                                    size={13}
-                                    tintColor={colors.textSecondary}
-                                />
-                                <ThemedText variant="secondary">{t.project.private}</ThemedText>
-                            </View>
-                        ) : null}
-                    </View>
+                    <ProfileHead
+                        picture={
+                            <Avatar
+                                name={profile.name}
+                                kind="project"
+                                size={HEAD_PICTURE}
+                                projectId={id}
+                            />
+                        }
+                        name={profile.name}
+                        icon="lock.fill"
+                        line={profile.isPrivate ? t.project.private : null}
+                    />
 
                     <Heading text={t.project.members} count={profile.members.length} />
-                    {profile.members.map((member, index) => {
-                        const role = t.project.roles[member.role];
-                        return (
-                            <CardRow
-                                key={member.userId}
-                                {...placeOf(index, profile.members.length)}
-                                indent={FACE + GAP}
-                                label={[member.name, role, member.team].filter(Boolean).join(", ")}
-                                style={{
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                    gap: GAP,
-                                    paddingVertical: 9,
-                                }}
-                            >
-                                <Avatar
-                                    name={member.name}
-                                    size={FACE}
-                                    userId={member.userId}
-                                    path={member.picture}
-                                />
-                                <View
-                                    style={{
-                                        flex: 1,
-                                        flexDirection: large ? "column" : "row",
-                                        alignItems: large ? "flex-start" : "center",
-                                        gap: large ? 0 : spacing.sm,
-                                    }}
-                                >
-                                    <View style={{ flex: large ? undefined : 1 }}>
-                                        <ThemedText>{member.name}</ThemedText>
-                                        {member.team ? (
-                                            <ThemedText variant="footnote">
-                                                {format(t.project.from, { team: member.team })}
-                                            </ThemedText>
-                                        ) : null}
-                                    </View>
-                                    <ThemedText variant="secondary">{role}</ThemedText>
-                                </View>
-                            </CardRow>
-                        );
-                    })}
+                    {profile.members.map((member, index) => (
+                        <PersonRow
+                            key={member.userId}
+                            place={placeOf(index, profile.members.length)}
+                            name={member.name}
+                            role={t.project.roles[member.role]}
+                            detail={
+                                member.team ? format(t.project.from, { team: member.team }) : null
+                            }
+                            userId={member.userId}
+                            picture={member.picture}
+                            onPress={() => openPerson(member.userId, member.name)}
+                        />
+                    ))}
 
                     <Heading text={t.project.details} count={0} />
                     {details.map((detail, index) => (
-                        <CardRow
+                        <DetailRow
                             key={detail.name}
-                            {...placeOf(index, details.length)}
-                            label={`${detail.name}, ${detail.value}`}
-                            style={{
-                                flexDirection: large ? "column" : "row",
-                                justifyContent: "space-between",
-                                gap: spacing.sm,
-                                paddingVertical: 11,
-                            }}
-                        >
-                            <ThemedText>{detail.name}</ThemedText>
-                            <ThemedText
-                                variant="secondary"
-                                style={{ flexShrink: 1, textAlign: large ? "left" : "right" }}
-                            >
-                                {detail.value}
-                            </ThemedText>
-                        </CardRow>
+                            place={placeOf(index, details.length)}
+                            {...detail}
+                        />
                     ))}
                 </>
             )}

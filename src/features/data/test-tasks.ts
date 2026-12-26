@@ -10,6 +10,8 @@ import type { Person } from "@shared/mentions";
 import type { Status, TaskPage, TaskRow } from "@shared/task-server";
 import type { TaskStore } from "@shared/tasks";
 
+import { NAMES_IN_COMMENT, NAMES_IN_TASK, namesWanted, testId } from "./test-names";
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -77,7 +79,7 @@ export async function testTaskPeople(userId: string): Promise<Person[]> {
     return [
         { userId, name: "Mika Lund" },
         // A person's id here is their name, as in the invented chats.
-        ...others.map((name) => ({ userId: name, name })),
+        ...others.map((name) => ({ userId: testId(name), name })),
     ];
 }
 
@@ -130,8 +132,12 @@ export async function fillWithTestTasks(
         milestoneId: 1,
         assignee: daniel,
     });
+    /** What the pictures of the task show: which of its tasks are finished, and how long the talk is. */
+    const shape = Settings.get("genosTestTask");
+    const finished = (index: number) =>
+        shape === "all-closed" || (shape !== "none-closed" && index > 0);
     const children = t.children.map((title, index) =>
-        row(230 + index, title, index ? "Closed" : "Open", index ? null : 1, null, 1, {
+        row(230 + index, title, finished(index) ? "Closed" : "Open", index ? null : 1, null, 1, {
             parentId: "test-task-214",
             assignee: index ? daniel : me,
         })
@@ -158,9 +164,15 @@ export async function fillWithTestTasks(
         task: {
             ...mine[2]!,
             effort: "Moderate",
+            start: null,
+            collaborators: [daniel],
+            tags: [
+                { name: "bug", color: "mistyrose", textColor: "darkred" },
+                { name: "frontend", color: "lightblue", textColor: "darkblue" },
+            ],
             assignees: [],
             moreAssignees: 0,
-            body: text(t.body),
+            body: namesWanted() ? NAMES_IN_TASK : text(t.body),
             milestone: { id: milestone.id, displayId: milestone.displayId, title: t.milestone },
             parent: null,
             blockedBy: [],
@@ -168,13 +180,25 @@ export async function fillWithTestTasks(
             files: [{ url: "/media/test-chat-hours.pdf", name: t.file, kind: "file" }],
         },
         children,
-        done: { closed: 2, total: 3 },
-        comments: t.comments.map((comment, index) => ({
-            id: index + 1,
-            by: index ? me : daniel,
-            body: text(comment),
-            at: now - (index ? 40 : 95) * MINUTE,
-        })),
+        done: { closed: children.filter((one) => one.status === "Closed").length, total: 3 },
+        comments: Array.from({ length: shape === "long" ? 14 : t.comments.length }, (_, index) => {
+            const last = index % t.comments.length;
+            return {
+                id: index + 1,
+                by: last ? me : daniel,
+                ...(last === 1 && { app: "claude" as const }),
+                body: namesWanted() && last ? NAMES_IN_COMMENT : text(t.comments[last]!),
+                at: now - (shape === "long" ? (14 - index) * 30 : last ? 40 : 95) * MINUTE,
+                messageId: `test-comment-message-${index + 1}`,
+                reactions: index
+                    ? []
+                    : ["👍", "👀"].map((emoji) => ({
+                          id: emoji,
+                          emoji,
+                          user: { userId: daniel.userId, userName: daniel.name },
+                      })),
+            };
+        }),
         statuses: [],
     };
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);

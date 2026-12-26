@@ -1,10 +1,26 @@
 /** The task pages on the device. */
+import type { NoteCopyStore } from "@shared/kept-notes";
 import type { TaskStore } from "@shared/tasks";
 
 import type { Database } from "./database";
 
-export function taskStore(db: Database): TaskStore {
+export function taskStore(db: Database): TaskStore &
+    Pick<NoteCopyStore, "keepPagesNamed"> & {
+        /** Every page, the newest first: the search finds the tasks of them. */
+        taskPages(): Promise<{ key: string; value: unknown }[]>;
+    } {
     return {
+        async taskPages() {
+            // Not the copies of notes, which are kept here too.
+            const rows = await db.all<{ key: string; json: string }>(
+                `SELECT key, json FROM task_page
+                 WHERE key IN ('mine', 'projects')
+                    OR key LIKE 'project:%' OR key LIKE 'task:%'
+                 ORDER BY at DESC, rowid DESC`
+            );
+            return rows.map(({ key, json }) => ({ key, value: JSON.parse(json) as unknown }));
+        },
+
         async taskPage(key) {
             const [row] = await db.all<{ at: number; json: string }>(
                 "SELECT at, json FROM task_page WHERE key = ?",
@@ -42,5 +58,12 @@ export function taskStore(db: Database): TaskStore {
         },
 
         removeTaskPage: (key) => db.run("DELETE FROM task_page WHERE key = ?", [key]),
+
+        keepPagesNamed: (prefix, keys, before) =>
+            db.run(
+                `DELETE FROM task_page WHERE key LIKE ? AND at < ?
+                    AND key NOT IN (SELECT value FROM json_each(?))`,
+                [`${prefix}%`, before, JSON.stringify(keys)]
+            ),
     };
 }

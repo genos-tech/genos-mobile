@@ -10,7 +10,12 @@ import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
 import { account } from "./helpers/fake-session";
-import { files, openDatabaseAsync, trouble } from "./helpers/fake-sqlite";
+import {
+    defaultDatabaseDirectory,
+    files,
+    openDatabaseAsync,
+    trouble,
+} from "./helpers/fake-sqlite";
 
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
@@ -157,7 +162,7 @@ test("a chat that is taken away takes the files with it", async () => {
 test("the database is left out of backups", async () => {
     await session.start(testGrant());
     await startData(account);
-    expect(mockLeftOut).toContain("file:///var/mobile/My%20App/Documents/SQLite");
+    expect(mockLeftOut).toContain(`file://${encodeURI(defaultDatabaseDirectory)}`);
     await session.signOut();
 });
 
@@ -178,6 +183,7 @@ test("another team starts with nothing of the one before", async () => {
     await data!.store.addUnsent(unsent("u1", "c1"));
     await data!.store.setDraft("c1", "half typed");
     await data!.store.putTaskPage("task:7", 1, { task: { projectId: 1 } });
+    await data!.store.putTaskPage("note:personal:9", 1, { title: "A plan", body: [] });
     await data!.files.load("/media/a.pdf", "a.pdf");
     expect(kept()).toBe(1);
 
@@ -190,6 +196,7 @@ test("another team starts with nothing of the one before", async () => {
     expect(await next!.store.unsent()).toEqual([]);
     expect(await next!.store.drafts()).toEqual({});
     expect(await next!.store.taskPage("task:7")).toBeNull();
+    expect(await next!.noteCopies.read("personal", "9")).toBeNull();
     await session.signOut();
     expect(files.size).toBe(0);
     expect([...keyStore.values.keys()]).toEqual([]);

@@ -12,12 +12,17 @@ import {
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { BarLink } from "@/components/bar-link";
 import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
+import { useHiddenAfter, useUnlisted } from "@/features/chat-page/use-chat-profile";
+import { usePins } from "@/features/chat-page/use-pins";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
-import { OpensProject } from "@/features/projects/project-title";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -30,6 +35,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
+import { profileName } from "@shared/chat-profile";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { NamedPicture } from "@shared/compose";
@@ -39,10 +45,12 @@ import type { Message } from "@shared/messages";
 import { ChatSkeleton } from "./chat-skeleton";
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
-import { useRead, useRoom } from "./use-room";
+import { useOpened, useRead, useRoom } from "./use-room";
 import { writeMessage } from "./write-message";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
@@ -73,8 +81,13 @@ export function ChatScreen({
     const [at, setAt] = useState(messageId);
     const { room, state, data, broken } = useRoom(id, at);
     const chat = useChat(id);
+    const unlisted = useUnlisted(id);
+    const archived = !!unlisted?.archived;
+    // Not in an archived chat: nothing can be pinned there.
+    usePins(id, chat !== null || (!!unlisted && !archived));
     const offlineSince = useOfflineSince();
     const seen = useRead(id, undefined, at !== undefined);
+    useOpened(id);
     const list = useRef<FlatList<Item>>(null);
     const offset = useRef(0);
     // The list moved by as much to keep its place, which would hide the newest message. Its offset
@@ -86,6 +99,8 @@ export function ChatScreen({
     }, []);
 
     const { messages, unsent, status, older, newer, target, newFrom, threads, failedIn } = state;
+    /** At the end of what can be read. */
+    const hiddenAfter = useHiddenAfter(id, older === "end");
     // What is not sent yet comes after the newest message, wherever that is.
     const items = useMemo<Item[]>(
         () => (newer === "end" ? [...unsent, ...messages] : messages),
@@ -124,7 +139,21 @@ export function ChatScreen({
     }, [missing]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
-    const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
+    const partner = usePartner(chat, unlisted);
+    /** Oldest first, with where a new day begins: a run of folded messages ends there. */
+    const dated = useMemo(() => {
+        const oldest = [...messages].reverse();
+        return oldest.map((message, i) => ({
+            message,
+            newDay: i === 0 || daysBetween(sentAt(oldest[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [messages]);
+    const foldOf = useFolds(dated, (chat ?? unlisted)?.kind, at);
+    const name = chat
+        ? chatName(chat, userId, t.chats.row)
+        : unlisted
+          ? profileName(unlisted, userId, t.chats.row)
+          : t.detail.chat;
     const listed = chat?.kind === ChatKind.people && Array.isArray(chat.members);
     const members =
         chat?.kind === ChatKind.direct
@@ -143,9 +172,18 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
+        me,
+        times,
+        openThread,
+        archived
+    );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    // Report and block, for the pictures: the newest message that can be reported.
+    const theirs = messages.find((message) => reportItems(message).length > 0);
+    useTestPress("safety-menu", theirs ? () => rows.menu(theirs) : null);
+    useTestPress("safety-report", theirs ? () => reportItems(theirs)[0]!.run() : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
     // Everybody else leaves and the chat gets a new name, for the picture of the bar.
     useTestPress(
@@ -183,18 +221,27 @@ export function ChatScreen({
             ? daysBetween(sentAt(before), at) !== 0
             : older === "end" || isUnsent(item);
         const thread = isUnsent(item) ? undefined : threads[item.id];
+        const isNew = !isUnsent(item) && item.id === newFrom;
         return (
             <MessageRow
                 item={item}
                 me={me}
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
-                isNew={!isUnsent(item) && item.id === newFrom}
+                isNew={isNew}
+                joined={
+                    !startsDay &&
+                    !isNew &&
+                    // Who wrote it is said again under a message that is folded away.
+                    !(before && !isUnsent(before) && foldOf(before.id)?.hidden) &&
+                    joins(before, item, { me: userId, kind: (chat ?? unlisted)?.kind })
+                }
                 found={index === found}
                 onFound={place.measured}
                 mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
                 thread={thread}
                 failedReply={!isUnsent(item) && failedIn.includes(item.id)}
                 lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
@@ -212,33 +259,42 @@ export function ChatScreen({
     const keyOf = (item: Item) =>
         isUnsent(item) ? item.correlationId : (room?.keyOf(item) ?? item.id);
 
+    const detail = members > 1 ? format(t.chat.members, { count: members }) : undefined;
     const title = (
         <Stack.Screen
             options={{
                 title: name,
                 // Always named: options are laid over the earlier ones, so a key left out stays.
-                headerTitle: chat
-                    ? () => (
-                          <OpensProject id={projectOf(chat)} name={name}>
-                              <BarTitle
-                                  name={name}
-                                  detail={
-                                      members > 1
-                                          ? format(t.chat.members, { count: members })
-                                          : undefined
-                                  }
-                                  picture={
-                                      <Avatar
-                                          name={name}
-                                          kind={kindOf(chat)}
-                                          size={BAR_PICTURE}
-                                          {...chatPicture(chat)}
-                                      />
-                                  }
-                              />
-                          </OpensProject>
-                      )
-                    : undefined,
+                headerTitle:
+                    chat || unlisted
+                        ? () => (
+                              <BarLink
+                                  to={`/chat/${id}/profile`}
+                                  name={[name, detail].filter(Boolean).join(", ")}
+                                  hint={t.chatPage.about}
+                              >
+                                  <BarTitle
+                                      name={name}
+                                      detail={detail}
+                                      picture={
+                                          <Avatar
+                                              name={name}
+                                              kind={kindOf(chat ?? unlisted)}
+                                              size={BAR_PICTURE}
+                                              {...(chat
+                                                  ? chatPicture(chat)
+                                                  : {
+                                                        userId: unlisted?.partner?.userId,
+                                                        path:
+                                                            unlisted?.partner?.picture ||
+                                                            unlisted?.picture,
+                                                    })}
+                                          />
+                                      }
+                                  />
+                              </BarLink>
+                          )
+                        : undefined,
             }}
         />
     );
@@ -290,12 +346,18 @@ export function ChatScreen({
             />
             <Conversation
                 onFieldGrew={onFieldGrew}
-                notice={missing}
+                notice={copied ?? missing}
+                noticeIcon={copied ? "link" : undefined}
                 hidden={search.typed !== ""}
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}
                 field={
-                    data ? (
+                    unlisted && archived ? (
+                        <ReadOnly chat={unlisted} />
+                    ) : // A message that is being changed can still be saved.
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={id}
@@ -380,6 +442,13 @@ export function ChatScreen({
                                                 onPress={() => void room?.loadOlder()}
                                             />
                                         </View>
+                                    ) : hiddenAfter ? (
+                                        <ThemedText
+                                            variant="footnote"
+                                            style={{ padding: spacing.md, textAlign: "center" }}
+                                        >
+                                            {format(t.chatPage.hidden, { days: hiddenAfter })}
+                                        </ThemedText>
                                     ) : undefined
                                 }
                             />
@@ -404,7 +473,6 @@ export function ChatScreen({
                 <SearchResults
                     search={search}
                     chats={chat ? [chat] : NO_CHATS}
-                    channelId={id}
                     userId={userId}
                     times={times}
                     now={now}
@@ -447,16 +515,12 @@ function ToNewest({ bottom, onPress }: { bottom: number; onPress: () => void }) 
 const BAR_PICTURE = 30;
 
 /** What stands in for the chat where it has no picture. */
-const kindOf = (chat: Chat | null | undefined) =>
+const kindOf = (chat: { kind: number } | null | undefined) =>
     chat?.kind === ChatKind.direct
         ? "person"
         : chat?.kind === ChatKind.project
           ? "project"
           : "group";
-
-/** The project that a project's chat belongs to. */
-const projectOf = (chat: Chat) =>
-    chat.kind === ChatKind.project && typeof chat.projectId === "number" ? chat.projectId : null;
 
 /** A chat in which nothing was written yet. */
 function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) {
@@ -472,7 +536,11 @@ function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) 
                 padding: spacing.lg,
             }}
         >
-            <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            {direct ? (
+                <Face alone name={name} size={84} {...chatPicture(chat)} />
+            ) : (
+                <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            )}
             <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                 {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
             </ThemedText>

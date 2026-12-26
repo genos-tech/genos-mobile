@@ -10,9 +10,11 @@ import {
     type Change,
     type Entry,
     type Feed,
+    hasOwnRoute,
     type InboxServer,
     isRequest,
     type Item,
+    ItemType,
     type Notice,
     type Question,
     toFeed,
@@ -25,7 +27,8 @@ declare const clearTimeout: (id: number | undefined) => void;
 export type Verdict = "approved" | "rejected";
 
 export type Step =
-    | { do: "mark"; read: boolean }
+    /** `all`: marked with everything else at once, which the server can take in one call. */
+    | { do: "mark"; read: boolean; all?: boolean }
     /** One of the options, or the person's own words. */
     | { do: "answer"; choice?: string; text?: string }
     | { do: "decide"; verdict: Verdict }
@@ -50,6 +53,8 @@ export interface InboxStore {
     waiting(): Promise<Waiting[]>;
     putWaiting(waiting: Waiting): Promise<void>;
     removeWaiting(key: string): Promise<void>;
+    /** Many at once, all of them or none. */
+    changeWaiting(put: Waiting[], gone: string[]): Promise<void>;
     mark(key: string): Promise<string | null>;
     drafts(): Promise<Record<string, string>>;
     setDraft(key: string, text: string): Promise<void>;
@@ -79,6 +84,12 @@ export interface Activity {
     read: boolean;
 }
 
+/** What "Mark all" did, and the way back while nothing of it has been sent. */
+export interface MarkedAll {
+    count: number;
+    undo(): Promise<void>;
+}
+
 export interface InboxState {
     /** "ready" as soon as there is a copy to show, however old. */
     status: "loading" | "ready" | "failed";
@@ -106,7 +117,8 @@ export interface InboxOptions {
 }
 
 const AS_OF = "inbox.as_of";
-const ITEMS = "inbox.items_since";
+/** A new name asks for every row once more: rows kept before had less of a report. */
+const ITEMS = "inbox.items_since.2";
 const FEED = "inbox.feed_since";
 /** Several events often come together; one new list answers them all. */
 const REFRESH_SOON_MS = 1_000;
@@ -116,6 +128,14 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 const QUESTIONS_MS = 60_000;
 /** As far back as the server's feed goes. */
 const KEEP_MS = 30 * 24 * 60 * 60_000;
+
+/** The rows that the server's call for all of them takes, as genos-api lists them. */
+const BULK_TYPES: number[] = [
+    ItemType.notice,
+    ItemType.digest,
+    ItemType.reminder,
+    ItemType.report,
+];
 
 const isVerdict = (status: string): status is Verdict =>
     status === "approved" || status === "rejected";
@@ -152,6 +172,9 @@ export function createInbox(options: InboxOptions) {
     let running: Promise<void> | null = null;
     let again = false;
     let sending: Promise<void> | null = null;
+    /** Marked by "Mark all": not sent while it can still be taken back. */
+    const held = new Set<string>();
+    const holds = new Set<number | undefined>();
     /** Something was done while the waiting ones were being sent. */
     let more = false;
     let fresh = false;
@@ -160,12 +183,15 @@ export function createInbox(options: InboxOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** Old enough to leave the device once it is seen. */
+    const isOld = (entry: Entry): boolean => entry.at <= now() - KEEP_MS;
+
     /** What is worth a place on the device and in the list. */
     const isKept = (entry: Entry): boolean =>
         entry.kind === "question" ||
         (isRequest(entry)
             ? !isVerdict(entry.status)
-            : !(entry as Item | Feed).read || entry.at > now() - KEEP_MS);
+            : !(entry as Item | Feed).read || !isOld(entry));
 
     function requests(): Request[] {
         const shown = new Map<string, Request>();
@@ -405,6 +431,7 @@ export function createInbox(options: InboxOptions) {
     async function wait(entry: Entry, step: Step) {
         const next: Waiting = { entry, step, at: now() };
         const before = waiting.get(entry.key);
+        const wasHeld = held.delete(entry.key);
         waiting.set(entry.key, next);
         touch(entry.key);
         publish();
@@ -415,6 +442,7 @@ export function createInbox(options: InboxOptions) {
             if (waiting.get(entry.key) === next) {
                 if (before) waiting.set(entry.key, before);
                 else waiting.delete(entry.key);
+                if (wasHeld) held.add(entry.key);
                 publish();
             }
             throw error;
@@ -453,13 +481,20 @@ export function createInbox(options: InboxOptions) {
     async function sendMark(from: InboxServer, one: Waiting, read: boolean) {
         const { entry } = one;
         if (entry.kind === "item") await from.markItem(entry, read);
-        else if (entry.kind === "feed" && read) await from.markFeed([entry.id]);
+        else if (entry.kind === "feed") {
+            await (read ? from.markFeed([entry.id]) : from.unmarkFeed(entry.id));
+        }
         await marked(one, read);
     }
 
     async function marked(one: Waiting, read: boolean) {
-        const row = rows.get(one.entry.key);
-        touch(one.entry.key);
+        const { key } = one.entry;
+        touch(key);
+        // Something newer was done with it while this was sent: that says what the row is.
+        if (waiting.get(key) !== one) return;
+        // An old one that was taken back may have left in the meantime.
+        const gone = !read && isOld(one.entry) ? one.entry : undefined;
+        const row = rows.get(key) ?? gone;
         if (row && row.kind !== "question") await keep([{ ...row, read }], []);
         await change(one, null);
     }
@@ -497,9 +532,11 @@ export function createInbox(options: InboxOptions) {
             const { rows: found } = await from.items();
             const row = found.find((other) => other.id === item.id);
             if (row && isVerdict(row.status)) {
+                const same = asked.tried && row.status === verdict;
+                // Where the server does everything, a repeat of this person's answer is theirs.
+                if (same && hasOwnRoute(item)) return settle(one, { is: verdict });
                 // Some approvals are refused the second time, also after a lost answer.
-                const mine = asked.tried && row.status === verdict && verdict === "approved";
-                const notice = mine ? from.approvalNotice(item) : null;
+                const notice = same && verdict === "approved" ? from.approvalNotice(item) : null;
                 if (notice) return tell(one, verdict, notice);
                 return settle(one, { is: "already-decided", verdict: row.status });
             }
@@ -552,25 +589,52 @@ export function createInbox(options: InboxOptions) {
     async function sendAll(from: InboxServer) {
         do {
             more = false;
+            let failure: unknown = null;
+            /** Marks that the server could not take together: they wait for the next try. */
+            const later = new Set<string>();
+            /** One call for many. Refused because of one of them: then each on its own, below. */
+            const together = async (group: Waiting[], call: () => Promise<unknown>) => {
+                try {
+                    await call();
+                } catch (error) {
+                    if (isFinal(error)) return;
+                    if (!(error instanceof ApiError) || error.kind !== "server") throw error;
+                    // What else waits, such as an answer, still goes.
+                    failure ??= error;
+                    for (const { entry } of group) later.add(entry.key);
+                    return;
+                }
+                for (const one of group) await marked(one, true);
+            };
+            // "Mark all" of the inbox's own rows is one call, too: everything up to the newest.
+            const own = [...waiting.values()].filter(
+                ({ entry, step, refused }) =>
+                    entry.kind === "item" &&
+                    BULK_TYPES.includes(entry.type) &&
+                    step.do === "mark" &&
+                    step.all &&
+                    !refused &&
+                    !held.has(entry.key)
+            );
+            if (own.length > 1) {
+                const newest = Math.max(...own.map(({ entry }) => (entry as Item).id));
+                await together(own, () => from.markItemsRead(newest));
+            }
             // A day of mentions, ticked off without a network, is one call.
             const seen = [...waiting.values()].filter(
-                ({ entry, step }) => entry.kind === "feed" && step.do === "mark" && step.read
+                ({ entry, step }) =>
+                    entry.kind === "feed" &&
+                    step.do === "mark" &&
+                    step.read &&
+                    !held.has(entry.key)
             );
             if (seen.length > 1) {
-                const all = await from
-                    .markFeed(seen.map(({ entry }) => (entry as Feed).id))
-                    // Refused because of one of them: then each on its own, below.
-                    .then(() => seen)
-                    .catch((error: unknown) => {
-                        if (!isFinal(error)) throw error;
-                        return [];
-                    });
-                for (const one of all) await marked(one, true);
+                const ids = seen.map(({ entry }) => (entry as Feed).id);
+                await together(seen, () => from.markFeed(ids));
             }
-            let failure: unknown = null;
             for (const key of [...waiting.keys()]) {
                 const one = waiting.get(key);
-                if (!one || one.refused) continue;
+                if (!one || one.refused || held.has(key) || later.has(key)) continue;
                 if (stopped) return;
                 try {
                     await perform(from, one);
@@ -651,6 +715,17 @@ export function createInbox(options: InboxOptions) {
             case "inbox.changed":
                 if (isMine(event)) refreshSoon();
                 return;
+            case "activity.read_changed": {
+                // Done, or not done, on another device. Also the echo of what was done here, which
+                // is why the list is asked only when a row says otherwise.
+                if (!Array.isArray(event.activityIds)) return;
+                const news = event.activityIds.some((id) => {
+                    const here = state.activities.find((one) => one.entry.key === `feed:${id}`);
+                    return here?.read !== event.isRead;
+                });
+                if (news) refreshSoon();
+                return;
+            }
             case "message.deleted":
                 return void blank([event.id]).catch(onError);
             case "messages.deleted":
@@ -710,12 +785,89 @@ export function createInbox(options: InboxOptions) {
             return refresh();
         },
 
-        /** Seen and done with, or not after all. The feed knows no way back. */
+        /** Seen and done with, or not after all. */
         async mark(key: string, read: boolean) {
             const activity = state.activities.find((one) => one.entry.key === key);
             if (!activity || activity.read === read) return;
-            if (activity.entry.kind === "feed" && !read) return;
             await wait(activity.entry, { do: "mark", read });
+        },
+
+        /** Takes a "Done" back. What has not been sent yet is replaced by this. */
+        async takeBack(entry: Item | Feed) {
+            // An old one leaves the device when it is done. A newer one that is not there was
+            // taken away by the server, and stays away.
+            if (!rows.has(entry.key) && isOld(entry)) await keep([{ ...entry, read: false }], []);
+            await wait(entry, { do: "mark", read: false });
+        },
+
+        /**
+         * Marks every activity that was not seen. Nothing of it is sent for `holdMs`, so that it
+         * can be taken back exactly; a start of the app before that sends it. Null: all was seen.
+         */
+        async markAll(holdMs: number): Promise<MarkedAll | null> {
+            const unseen = state.activities.filter((one) => !one.read);
+            if (!unseen.length) return null;
+            const marks: Waiting[] = unseen.map(({ entry }) => ({
+                entry,
+                step: { do: "mark", read: true, all: true },
+                at: now(),
+            }));
+            const before = new Map(marks.map(({ entry }) => [entry.key, waiting.get(entry.key)]));
+            for (const mark of marks) {
+                held.add(mark.entry.key);
+                waiting.set(mark.entry.key, mark);
+                touch(mark.entry.key);
+            }
+            publish();
+
+            /** Those that nothing newer was done with. */
+            const still = () => marks.filter((mark) => waiting.get(mark.entry.key) === mark);
+            /** Puts back what was there, and returns what that means for the device. */
+            const restore = (these: Waiting[]) => {
+                const put: Waiting[] = [];
+                const gone: string[] = [];
+                for (const { entry } of these) {
+                    const was = before.get(entry.key);
+                    held.delete(entry.key);
+                    touch(entry.key);
+                    if (was) {
+                        waiting.set(entry.key, was);
+                        put.push(was);
+                    } else {
+                        waiting.delete(entry.key);
+                        gone.push(entry.key);
+                    }
+                }
+                publish();
+                return [put, gone] as const;
+            };
+
+            try {
+                await store.changeWaiting(marks, []);
+            } catch (error) {
+                restore(still());
+                throw error;
+            }
+            let sent = false;
+            const timer = setTimeout(() => {
+                holds.delete(timer);
+                sent = true;
+                still().forEach(({ entry }) => held.delete(entry.key));
+                void send();
+            }, holdMs);
+            holds.add(timer);
+            return {
+                count: marks.length,
+                async undo() {
+                    if (sent) return;
+                    clearTimeout(timer);
+                    holds.delete(timer);
+                    const [put, gone] = restore(still());
+                    await store.changeWaiting(put, gone);
+                    // What waited before, such as a "Done" taken back, goes now.
+                    if (put.length) void send();
+                },
+            };
         },
 
         async answer(key: string, answer: { choice: string } | { text: string }) {
@@ -787,6 +939,7 @@ export function createInbox(options: InboxOptions) {
             stopped = true;
             clearTimeout(timer);
             clearTimeout(poll);
+            holds.forEach(clearTimeout);
             timer = poll = undefined;
         },
     };

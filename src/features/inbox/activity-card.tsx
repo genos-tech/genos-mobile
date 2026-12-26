@@ -6,8 +6,11 @@ import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -56,6 +59,7 @@ export const ActivityCard = memo(function ActivityCard({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const [pressed, setPressed] = useState(false);
     const { entry, read } = activity;
     const row = activityRow(entry, t.inbox.words, t.chats.row, names, userId);
@@ -86,6 +90,10 @@ export const ActivityCard = memo(function ActivityCard({
               },
           ]
         : [];
+    const who =
+        typeof row.picture === "object" && "userId" in row.picture && row.picture.userId
+            ? { id: row.picture.userId, name: row.picture.person }
+            : null;
     const justDone = useChanged(read);
     const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, row.text, time];
     return (
@@ -120,7 +128,7 @@ export const ActivityCard = memo(function ActivityCard({
                         >
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={label.filter(Boolean).join(". ")}
+                                accessibilityLabel={said(label.filter(Boolean).join(". "))}
                                 {...spokenActions(
                                     ...(looked
                                         ? [
@@ -133,7 +141,16 @@ export const ActivityCard = memo(function ActivityCard({
                                           ]
                                         : []),
                                     ...leading,
-                                    ...trailing
+                                    ...trailing,
+                                    ...(who
+                                        ? [
+                                              {
+                                                  key: "person",
+                                                  title: t.person.title,
+                                                  run: () => openPerson(who.id, who.name),
+                                              },
+                                          ]
+                                        : [])
                                 )}
                                 disabled={!row.target && read}
                                 onPressIn={() => setPressed(true)}
@@ -154,21 +171,12 @@ export const ActivityCard = memo(function ActivityCard({
                                         nameWeight={read ? "600" : "700"}
                                         style={{ fontWeight: "500", color: colors.text }}
                                     />
-                                    {row.via ? (
-                                        <ThemedText
-                                            variant="footnote"
-                                            style={{ color: colors.textTertiary }}
-                                        >
-                                            {row.via}
-                                        </ThemedText>
-                                    ) : null}
                                     {row.text ? (
-                                        <ThemedText
+                                        <EmojiText
                                             variant="secondary"
                                             numberOfLines={large ? undefined : 2}
-                                        >
-                                            {row.text}
-                                        </ThemedText>
+                                            text={row.text}
+                                        />
                                     ) : null}
                                 </View>
                             </Pressable>
@@ -184,28 +192,39 @@ export const ActivityCard = memo(function ActivityCard({
                                 paddingEnd: large ? spacing.md : END,
                             }}
                         >
-                            <ThemedText
-                                variant="footnote"
-                                // Said with the row.
-                                accessible={false}
-                                accessibilityElementsHidden
-                                importantForAccessibility="no"
+                            <View
                                 style={{
-                                    color: read ? colors.textTertiary : colors.accentText,
-                                    fontWeight: read ? "400" : "500",
-                                    fontVariant: ["tabular-nums"],
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: spacing.xs,
                                     // The check below has room around it, so that it ends here too.
                                     marginEnd: large ? 0 : (MIN_TOUCH - CHECK) / 2,
                                 }}
                             >
-                                {time}
-                            </ThemedText>
+                                {row.viaApp ? <ViaAppMark app={row.viaApp} spoken /> : null}
+                                <ThemedText
+                                    variant="footnote"
+                                    // Said with the row.
+                                    accessible={false}
+                                    accessibilityElementsHidden
+                                    importantForAccessibility="no"
+                                    style={{
+                                        color: read ? colors.textTertiary : colors.accentText,
+                                        fontWeight: read ? "400" : "500",
+                                        fontVariant: ["tabular-nums"],
+                                    }}
+                                >
+                                    {time}
+                                </ThemedText>
+                            </View>
                             {read ? (
                                 justDone && <DoneMark />
                             ) : (
                                 <Press
                                     accessibilityRole="button"
-                                    accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
+                                    accessibilityLabel={said(
+                                        `${t.inbox.done}: ${spoken(row.sentence)}`
+                                    )}
                                     onPress={() => {
                                         haptics.selection();
                                         onDone(entry.key);

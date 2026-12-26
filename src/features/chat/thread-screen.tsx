@@ -14,8 +14,11 @@ import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
+import { useUnlisted } from "@/features/chat-page/use-chat-profile";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
@@ -31,7 +34,9 @@ import type { Person } from "@shared/mentions";
 
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
 import { useRead, useThread } from "./use-room";
@@ -63,9 +68,16 @@ export function ThreadScreen({
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
     const chat = useChat(chatId);
+    const unlisted = useUnlisted(chatId);
+    const archived = !!unlisted?.archived;
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(
+        me,
+        times,
+        undefined,
+        archived
+    );
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;
 
@@ -74,6 +86,17 @@ export function ThreadScreen({
         [replies, unsent]
     );
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
+    const partner = usePartner(chat, unlisted);
+    /** Oldest first, as folding reads them; the replies come newest first. */
+    const dated = useMemo(() => {
+        const oldest = [...replies].reverse();
+        return (root ? [root, ...oldest] : oldest).map((message, i, all) => ({
+            message,
+            // A run ends at the line under the first message, and where a new day begins.
+            newDay: i < 2 || daysBetween(sentAt(all[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [root, replies]);
+    const foldOf = useFolds(dated, (chat ?? unlisted)?.kind, messageId);
     const ready = status === "ready";
     const list = useRef<FlatList<Item>>(null);
     const found = items.findIndex((item) => !isUnsent(item) && item.id === messageId);
@@ -158,6 +181,13 @@ export function ThreadScreen({
         const before = items[index - 1] ?? root;
         const at = sentAt(item);
         const startsDay = before && daysBetween(sentAt(before), at) !== 0;
+        // A line stands between the message and its first reply.
+        const above = items[index - 1];
+        const joined =
+            !startsDay &&
+            // Who wrote it is said again under a message that is folded away.
+            !(above && !isUnsent(above) && foldOf(above.id)?.hidden) &&
+            joins(above, item, { me: userId, thread: true });
         return (
             <MessageRow
                 item={item}
@@ -165,11 +195,13 @@ export function ThreadScreen({
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
                 isNew={false}
+                joined={joined}
                 found={index === found}
                 onFound={placing.measured}
                 mark={placing.mark}
                 offline={offline}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
             />
         );
     };
@@ -240,9 +272,14 @@ export function ThreadScreen({
         <>
             {title}
             <Conversation
-                notice={lost}
+                notice={copied ?? lost}
+                noticeIcon={copied ? "link" : undefined}
                 field={
-                    data ? (
+                    unlisted && archived ? (
+                        <ReadOnly chat={unlisted} />
+                    ) : data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={chatId}
@@ -303,6 +340,7 @@ export function ThreadScreen({
                                         mark={placing.mark}
                                         offline={offline}
                                         on={rows}
+                                        fold={foldOf(root.id)}
                                     />
                                     {count ? (
                                         <Divider

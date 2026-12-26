@@ -138,7 +138,7 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
         by("clara", "Clara Lind", "🎉"),
     ];
     const { change } = await ready({ id: "m1", reactions } as Partial<Message>);
-    await render(<WhoScreen messageId="m1" emoji="👍" />);
+    await render(<WhoScreen of={{ messageId: "m1" }} emoji="👍" />);
     await settle();
     expect(screen.getByLabelText("Ben Okafor, 👍")).toBeOnTheScreen();
     expect(screen.getByLabelText("Mika Lund (You), 👍")).toBeOnTheScreen();
@@ -158,7 +158,7 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
 
 test("the sheet of who reacted is as high as its content, up to half the screen", async () => {
     await ready({ id: "m1", reactions: [by("ben", "Ben Okafor", "👍")] } as Partial<Message>);
-    await render(<WhoScreen messageId="m1" />);
+    await render(<WhoScreen of={{ messageId: "m1" }} />);
     await settle();
     const list = screen.getByRole("header", { name: "Reactions" });
     const tall = async (height: number) => {

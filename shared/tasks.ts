@@ -4,6 +4,8 @@
  * at once and asked for again while it is on a screen, so it also opens without a network.
  */
 import { ApiError } from "./api";
+import { createTurns } from "./in-turn";
+import { applyReaction } from "./reactions";
 import type { Person } from "./mentions";
 import type { Project } from "./projects";
 import {
@@ -11,7 +13,9 @@ import {
     type Found,
     type ProjectPage,
     type SearchOptions,
+    type Tag,
     type TaskChange,
+    type TaskComment,
     type TaskPage,
     type TaskRow,
     type TaskServer,
@@ -72,7 +76,7 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 /** Pages of single tasks that stay on the device. */
 export const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
-/** This connection does not tell about comments, so an open task asks for them. */
+/** Without a connection that tells about comments, an open task asks for them. */
 const TALK_MS = 20_000;
 
 /** The project that a page is from, when it is from one. */
@@ -190,6 +194,7 @@ export function createTasks(options: TasksOptions) {
     /** Answers to searches that are on their way. */
     let searching = 0;
     const followers = new Set<Follower>();
+    const inTurn = createTurns();
     /** The last change of each task: the next one waits for it. */
     const lastOf = new Map<string, Promise<unknown>>();
     /** Comments nobody knows about whether they arrived, with those that were there before. */
@@ -200,6 +205,12 @@ export function createTasks(options: TasksOptions) {
     let timer: number | undefined;
     let retry: number | undefined;
     let talk: number | undefined;
+    let connected = false;
+    /** The connection tells when a comment changes (`server.features`). */
+    let toldOfComments = false;
+    /** Tasks whose comments are being asked for after such an event, and those heard of again. */
+    const hearing = new Set<PageKey>();
+    const heardAgain = new Set<PageKey>();
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
@@ -295,6 +306,7 @@ export function createTasks(options: TasksOptions) {
 
     /** New comments of the tasks that are on a screen. */
     function listen(from: TaskServer) {
+        if (toldOfComments) return;
         talk ??= setTimeout(() => {
             talk = undefined;
             const keys = [...watched.keys()].filter((key) => key.startsWith("task:"));
@@ -305,19 +317,40 @@ export function createTasks(options: TasksOptions) {
         }, TALK_MS);
     }
 
-    async function hear(from: TaskServer, key: `task:${string}`) {
+    /** False when the comments were not taken. */
+    async function hear(from: TaskServer, key: `task:${string}`): Promise<boolean> {
         const before = get(key);
-        if (offline || running.has(key) || before.status !== "ready" || !before.value) return;
+        if (offline || running.has(key) || before.status !== "ready" || !before.value)
+            return false;
         const comments = await from.comments(key.slice("task:".length)).catch(() => null);
         // Meanwhile the whole page may have come again.
-        if (!comments || stopped || get(key) !== before) return;
+        if (!comments || stopped || get(key) !== before) return false;
         const said = truth.get(key) as TaskPage;
         const value = keepSame(said, { ...said, comments });
-        if (value === said) return;
+        if (value === said) return true;
         const at = before.asOf ?? now();
         put(key, value, at);
         await keep(key, at, value);
+        return true;
     }
+
+    /** A comment of this task changed: its comments are asked for, if it is on a screen. */
+    async function commented(key: `task:${string}`) {
+        if (!server || !watched.has(key)) return;
+        // The page on its way may have been read before the change.
+        if (running.has(key)) return void again.add(key);
+        if (hearing.has(key)) return void heardAgain.add(key);
+        hearing.add(key);
+        do {
+            heardAgain.delete(key);
+            // Not taken: the whole page is asked for, which is tried again when it fails.
+            if (!(await hear(server, key))) soon(key);
+        } while (heardAgain.has(key) && !stopped);
+        hearing.delete(key);
+    }
+
+    const openTasks = () =>
+        [...watched.keys()].filter((key): key is `task:${string}` => key.startsWith("task:"));
 
     async function load(from: TaskServer, key: PageKey) {
         await open(key);
@@ -419,6 +452,22 @@ export function createTasks(options: TasksOptions) {
             throw error;
         }
     }
+
+    /** The comments of a task as they are now, here and on the device. */
+    function amend(id: string, change: (comments: TaskComment[]) => TaskComment[]) {
+        const key = `task:${id}` as const;
+        const said = truth.get(key) as TaskPage | undefined;
+        if (!said) return;
+        const value = { ...said, comments: change(said.comments) };
+        const at = get(key).asOf ?? now();
+        put(key, value, at);
+        void keep(key, at, value);
+    }
+
+    const online = (): TaskServer => {
+        if (!server || offline) throw new ApiError("offline", undefined, false, true);
+        return server;
+    };
 
     /** The task itself, and the open ones that show it as a part of them or wait for it. */
     function touched(id: string) {
@@ -524,6 +573,123 @@ export function createTasks(options: TasksOptions) {
             void refresh(`task:${id}`);
         },
 
+        /**
+         * Adds the person's reaction to a comment, or takes it back when it is there. Shown at
+         * once; rejects when the server does not take it, and it is as before.
+         */
+        async react(id: string, commentId: number, emoji: string): Promise<void> {
+            const from = online();
+            const me = from.me;
+            const comment = get(`task:${id}`).value?.comments.find((one) => one.id === commentId);
+            // What the person saw when they tapped says what they want.
+            const on = !comment?.reactions?.some(
+                (one) => one.emoji === emoji && one.user?.userId === me
+            );
+            const set = (there: boolean) =>
+                amend(id, (comments) =>
+                    comments.map((one) =>
+                        one.id === commentId
+                            ? {
+                                  ...one,
+                                  reactions: applyReaction(
+                                      one.reactions ?? [],
+                                      there
+                                          ? {
+                                                kind: "add",
+                                                reaction: {
+                                                    id: `mine-${emoji}`,
+                                                    emoji,
+                                                    user: { userId: me },
+                                                },
+                                            }
+                                          : { kind: "remove", userId: me, emoji }
+                                  ),
+                              }
+                            : one
+                    )
+                );
+            set(on);
+            return inTurn(`${id}:${commentId}`, () =>
+                from.react(id, commentId, emoji, on).then(
+                    () => void commented(`task:${id}`),
+                    (error: unknown) => {
+                        set(!on);
+                        onError(error);
+                        throw error;
+                    }
+                )
+            );
+        },
+
+        /** The new words show when the server has them. */
+        async editComment(id: string, commentId: number, body: unknown[]): Promise<void> {
+            await online().editComment(id, commentId, body);
+            amend(id, (comments) =>
+                comments.map((one) => (one.id === commentId ? { ...one, body } : one))
+            );
+            void commented(`task:${id}`);
+        },
+
+        /** Gone at once; back where it was when the server does not take it. */
+        async deleteComment(id: string, commentId: number): Promise<void> {
+            const from = online();
+            const before = get(`task:${id}`).value?.comments ?? [];
+            const gone = before.find((one) => one.id === commentId);
+            amend(id, (comments) => comments.filter((one) => one.id !== commentId));
+            try {
+                await from.deleteComment(id, commentId);
+            } catch (error) {
+                if (gone)
+                    amend(id, (comments) =>
+                        [...comments.filter((one) => one.id !== commentId), gone].sort(
+                            (a, b) => a.at - b.at || a.id - b.id
+                        )
+                    );
+                onError(error);
+                throw error;
+            }
+            void commented(`task:${id}`);
+        },
+
+        /** For what is not kept on the device. Rejects without a connection. */
+        async ask<T>(read: (server: TaskServer) => Promise<T>): Promise<T> {
+            return read(online());
+        },
+
+        /** Puts a task in the bin, and takes it off the lists. */
+        async remove(id: string): Promise<void> {
+            await online().remove(id);
+            void refreshShown();
+        },
+
+        /** Changes something about a task, and reads the page of `id` again. */
+        async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
+            await work(online());
+            await refresh(`task:${id}`);
+            void refreshShown();
+        },
+
+        /** Returns when the new task is on the page. Rejects when it was not added. */
+        async addSubTask(
+            id: string,
+            projectId: number,
+            title: string,
+            correlationId: string
+        ): Promise<void> {
+            await online().addSubTask(id, projectId, title, correlationId);
+            await refresh(`task:${id}`);
+            void refreshShown();
+        },
+
+        /** The project's tags. Null: they could not be asked. */
+        tags: (projectId: number): Promise<Tag[] | null> =>
+            server && !offline
+                ? server.tags(projectId).catch((error: unknown) => {
+                      onError(error);
+                      return null;
+                  })
+                : Promise.resolve(null),
+
         /** Who a task can be given to. Null: it could not be asked. */
         people: (projectId: number): Promise<Person[] | null> =>
             server && !offline
@@ -560,12 +726,22 @@ export function createTasks(options: TasksOptions) {
 
         /**
          * There is no event for a changed task as such, but its card in the project's chat is
-         * written again with every change. A reply to that card is a comment. One that was written
-         * on the task itself is not told here: see `listen`.
+         * written again with every change. A comment has `task.comment_changed`; a server without
+         * it tells only of replies to the card, and `listen` asks for the rest.
          */
         onEvent(name: string, payload: unknown) {
             const event = (payload ?? {}) as Record<string, unknown>;
-            if (name === "activity.created") {
+            if (name === "server.features") {
+                if (event.taskComments !== true) return;
+                toldOfComments = true;
+                clearTimeout(talk);
+                talk = undefined;
+                // Said late: what changed before it was not told. Said while connecting, the
+                // pages that are asked for on the connection have it.
+                if (connected) openTasks().forEach((key) => void commented(key));
+            } else if (name === "task.comment_changed") {
+                if (event.taskId != null) void commented(`task:${String(event.taskId)}`);
+            } else if (name === "activity.created") {
                 const { taskId } = (event.meta ?? {}) as Record<string, unknown>;
                 if (taskId != null) touched(String(taskId));
             } else if (
@@ -587,6 +763,7 @@ export function createTasks(options: TasksOptions) {
 
         /** The live connection is up. What happened before that is in the new answers. */
         onConnected() {
+            connected = true;
             offline = false;
             pause = FIRST_PAUSE_MS;
             clearTimeout(retry);
@@ -597,6 +774,13 @@ export function createTasks(options: TasksOptions) {
                 void refresh("projects");
             }
             return refreshShown();
+        },
+
+        /** The connection is gone: nothing tells of comments until one says so again. */
+        onDropped() {
+            connected = false;
+            toldOfComments = false;
+            if (server && openTasks().length) listen(server);
         },
 
         /** There has been no connection for a while. */
