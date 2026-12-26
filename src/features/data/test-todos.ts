@@ -91,7 +91,10 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
         todo(t.done[0]!, 0, { done: true, doneAt: now - 60_000 }),
         todo(t.done[1]!, 0, { done: true, doneAt: now - 120_000, tagId: 3 }),
     ];
-    const empty = Settings.get("genosTestTodos") === "empty";
+    const wanted = Settings.get("genosTestTodos");
+    const empty = wanted === "empty";
+    // So that what is folded below has room in the picture.
+    const shown = wanted === "few" ? [items[0]!, ...items.slice(7)] : items;
     const list: TodoList = {
         repeats: empty
             ? []
@@ -105,7 +108,7 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
                       made: null,
                   },
               ],
-        items: empty ? [] : items,
+        items: empty ? [] : shown,
         tags: empty ? [] : t.tags.map((name, at) => ({ id: at + 1, name, color: TEST_TAGS[at]! })),
         reminders: { 1: new Date(now).setHours(23, 0, 0, 0) },
     };

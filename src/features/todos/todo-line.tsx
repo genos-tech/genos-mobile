@@ -11,7 +11,7 @@ import { Peekable } from "@/features/peek/peekable";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, MIN_TOUCH, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, useIconScale, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import type { TodoRepeat, TodoTag } from "@shared/todo-server";
 import { titleParts, titleText } from "@shared/todo-list";
@@ -239,6 +239,7 @@ function Meta({
     color?: typeof colors.text;
 }) {
     const scale = useIconScale();
+    const large = useLargeText();
     return (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
             {icon ? <SymbolView name={icon} tintColor={color} size={14 * scale} /> : null}
@@ -246,7 +247,7 @@ function Meta({
             {text ? (
                 <ThemedText
                     variant="footnote"
-                    numberOfLines={1}
+                    numberOfLines={large ? undefined : 1}
                     style={{ color, flexShrink: 1, fontVariant: ["tabular-nums"] }}
                 >
                     {text}
