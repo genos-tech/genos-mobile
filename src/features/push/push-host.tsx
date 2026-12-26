@@ -14,6 +14,7 @@ import { AppState, Settings } from "react-native";
 
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
+import { arrived } from "@/features/links/arrival";
 import { api, session } from "@/features/session/session";
 import { openInItsTeam } from "@/features/teams/open-in-team";
 import { useLanguage } from "@/i18n";
@@ -125,7 +126,9 @@ function Push({ account }: { account: OpenAccount }) {
             const link = linkOf(data);
             // Taken once: not again at the next sign-in.
             Notifications.clearLastNotificationResponse();
-            if (link) openInItsTeam(link, { named: teamOf(data) });
+            if (!link) return;
+            arrived();
+            openInItsTeam(link, { named: teamOf(data) });
         });
         return () => clearTimeout(timer);
     }, [response]);

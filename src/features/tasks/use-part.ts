@@ -1,41 +1,28 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 
-import { useDataState } from "@/features/data/data";
-import { log } from "@/platform/log";
+import { useChoice } from "@/features/choices/choices";
+import { type Part, PARTS } from "@shared/choices";
 
-/** The parts of the Tasks tab, in their order. */
-export const PARTS = ["todo", "mine", "projects"] as const;
-export type Part = (typeof PARTS)[number];
+export { type Part, PARTS } from "@shared/choices";
 
-const KEY = "tasks.part";
-const isPart = (value: string | null): value is Part => PARTS.includes(value as Part);
+const isPart = (value: string): value is Part => PARTS.includes(value as Part);
 
 /** The part that is shown: that of a link, else at first the one used last, on this device. */
 export function usePart(): [Part, (part: Part) => void] {
-    const state = useDataState();
-    const store = state.status === "ready" ? state.data.store : null;
+    const [last, setLast] = useChoice("part");
     const [chosen, setChosen] = useState<Part | null>(null);
-    const [last, setLast] = useState<Part>("todo");
     const { part: asked } = useLocalSearchParams<{ part?: string }>();
     const router = useRouter();
-    const wanted = isPart(asked ?? null) ? (asked as Part) : null;
+    const wanted = asked && isPart(asked) ? asked : null;
     if (wanted && wanted !== chosen) setChosen(wanted);
     useEffect(() => {
         // Taken once: the next tap on the parts wins.
         if (wanted) router.setParams({ part: undefined });
     }, [wanted, router]);
-    useEffect(() => {
-        store?.mark(KEY).then(
-            (value) => isPart(value) && setLast(value),
-            (error: Error) => log.warn("tasks.part_not_read", { name: error.name })
-        );
-    }, [store]);
     const choose = (part: Part) => {
         setChosen(part);
-        store
-            ?.setMark(KEY, part)
-            .catch((error: Error) => log.warn("tasks.part_not_kept", { name: error.name }));
+        setLast(part);
     };
     return [chosen ?? last, choose];
 }

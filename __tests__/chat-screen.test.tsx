@@ -369,7 +369,8 @@ test("a message is one stop for VoiceOver, with its day, its writer and all its 
     ]);
     await show();
     expect(screen.getByText("Yesterday")).toBeOnTheScreen();
-    expect(screen.getByText("Former member")).toBeOnTheScreen();
+    // The server names no author for what Genos itself writes.
+    expect(screen.getByText("Genos")).toBeOnTheScreen();
     const row = screen.getByLabelText(
         /^Ben Okafor, .+, edited\. @Mika look ☑ done Photo a\.png$/
     );

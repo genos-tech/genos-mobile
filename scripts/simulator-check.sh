@@ -701,6 +701,14 @@ check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
 check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 largest project-profile-large-text light project-profile "${profile[@]}"
+check project-member-light light project-member "${profile[@]}" -genosTestPress project-member
+reworks=(-genosTestSession 1 -genosTestPath "/edit-project?project=1")
+check edit-project-light light edit-project "${reworks[@]}"
+check edit-project-dark dark edit-project "${reworks[@]}"
+check edit-project-japanese light edit-project "${reworks[@]}" "${japanese[@]}"
+largest edit-project-large-text light edit-project "${reworks[@]}"
+check add-to-project-light light add-people-pick -genosTestSession 1 \
+    -genosTestPath "/add-people?project=1" -genosTestPress add-people-pick
 # The page of a group, and what differs in the others.
 page=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/profile)
 check chat-profile-light light chat-profile "${page[@]}"
@@ -745,6 +753,23 @@ check add-people-light light add-people-pick "${adds[@]}" -genosTestPress add-pe
 check add-people-dark dark add-people-pick "${adds[@]}" -genosTestPress add-people-pick
 check add-people-japanese light add-people "${adds[@]}" "${japanese[@]}"
 largest add-people-large-text light add-people "${adds[@]}"
+# A project's milestones and running sprint, and a new milestone.
+project=(-genosTestSession 1 -genosTestPath /project/1)
+milestones=("${project[@]}" -genosTestPress project-milestones)
+check milestones-light light project-milestones "${milestones[@]}"
+check milestones-dark dark project-milestones "${milestones[@]}"
+check milestones-japanese light project-milestones "${milestones[@]}" "${japanese[@]}"
+largest milestones-large-text light project-milestones "${milestones[@]}"
+check milestones-closed-light light milestones-fold "${project[@]}" -genosTestPress milestones-fold
+sprint=("${project[@]}" -genosTestPress project-sprint)
+check sprint-light light project-sprint "${sprint[@]}"
+check sprint-japanese light project-sprint "${sprint[@]}" "${japanese[@]}"
+new_milestone=(-genosTestSession 1 -genosTestPath "/new-milestone?project=1&sprint=1"
+    -genosTestPress milestone-name)
+check milestone-new-light light milestone-name "${new_milestone[@]}"
+check milestone-new-dark dark milestone-name "${new_milestone[@]}"
+check milestone-new-japanese light milestone-name "${new_milestone[@]}" "${japanese[@]}"
+largest milestone-new-large-text light milestone-name "${new_milestone[@]}"
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"

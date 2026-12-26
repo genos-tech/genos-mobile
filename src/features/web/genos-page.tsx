@@ -4,7 +4,7 @@
  */
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 
 import { TakingShape } from "@/components/loading/taking-shape";
@@ -17,7 +17,7 @@ import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
 
-import { type CopyCover, KeptWebPart } from "./kept-web-part";
+import { type KeptContent, KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
 
 /** How long the title says that the link was copied, as on a task. */
@@ -46,7 +46,7 @@ export function GenosPage({
     /** The bar's title while the page says none. Required: what is set here is what the bar says. */
     title: string;
     /** For a page that shows only once its content is drawn (`kept-web-part.tsx`). */
-    kept?: { offline: boolean; render?: (cover: CopyCover) => ReactNode };
+    kept?: KeptContent;
 }) {
     const t = useMessages();
     const router = useRouter();

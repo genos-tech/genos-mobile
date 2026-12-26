@@ -25,8 +25,8 @@ import type { Bar, FromWeb } from "@shared/web-part";
 import { keptView, useKeptView } from "./kept-view";
 import { useViewOwner } from "./view-owner";
 
-/** After the app is open, so that it does not slow the first screen. */
-export const WARM_AFTER_MS = 3_000;
+/** Once the first screen is up: a note tapped before the view is ready waits for all of it. */
+export const WARM_AFTER_MS = 300;
 /** As a view of its own waits (`web-part.tsx`). */
 export const LONGEST_PAGE_MS = 30_000;
 /** Test builds reach no server, so there is nothing to get ready. */
@@ -104,6 +104,22 @@ async function handCode(
     timed("web_screen.code_handed");
 }
 
+/** Answers a note page that asks for the phone's copy, if it is still the page that asked. */
+async function giveCopy(
+    handle: RefObject<WebPartHandle | null>,
+    key: string,
+    visit: number
+): Promise<void> {
+    // A database that has closed (a sign-out) has nothing to give.
+    const copy = await keptView
+        .handlers(key)
+        ?.stored?.()
+        .catch(() => null);
+    if (copy && keptView.state().visit === visit) {
+        handle.current?.tell({ type: "copy", visit, ...copy });
+    }
+}
+
 /** One web view, from its start to its end. */
 function Page({
     reader,
@@ -161,6 +177,19 @@ function Page({
         const { visit, front, shown, ready } = keptView.state();
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;
+        if (message.type === "copy-wanted") {
+            void giveCopy(handle, shown.key, visit);
+            return false;
+        }
+        if (message.type === "copy-shown") {
+            keptView.stored(visit);
+            timed("web_screen.copy_shown");
+            return false;
+        }
+        if (message.type === "load-failed") {
+            keptView.broken(visit);
+            return false;
+        }
         if (message.type === "drawn") {
             keptView.drawn(visit);
             timed("web_screen.drawn");

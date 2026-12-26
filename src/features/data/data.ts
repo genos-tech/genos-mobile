@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
 import { findParts, type FindParts } from "@/features/find/find-parts";
+import { choices } from "@/features/choices/choices";
 import { api as anyones, session } from "@/features/session/session";
 import { testTeams } from "@/features/session/test-session";
 import {
@@ -57,6 +58,7 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
+import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
@@ -65,6 +67,7 @@ import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
+import { createProjectAdmin, type ProjectAdmin } from "@shared/project-admin";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
@@ -109,6 +112,7 @@ export interface Data {
     myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
+    projectAdmin: ProjectAdmin;
     /** What a chat is and who is in it, as it was last read. */
     chatProfiles: ChatProfiles;
     /** The messages pinned in a chat for everyone. */
@@ -147,6 +151,8 @@ export interface Data {
     refusals: Refusals;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
+    /** New folders and notes, and what is done with a folder. */
+    noteFolders: NoteFolders;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -243,6 +249,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const stored = createStore(database);
+    // First: the screens wait for these, so that they are drawn as they were left.
+    if (!unseen) await choices.open(stored);
+    const forgetChoices = unseen ? [] : [() => choices.close()];
     const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const files = await openMessageFiles(onError);
@@ -313,6 +322,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        lastProject: unseen
+            ? undefined
+            : {
+                  get: () => choices.get().project,
+                  set: (project) => choices.set({ project }),
+              },
         onSaved: (item, id) => todos.captureSaved(item, id),
         onTaken: (item) => todos.captureTaken(item),
         onError,
@@ -461,6 +476,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
+    const noteFolders = createNoteFolders({
+        api: liveBase ? (asked ?? null) : null,
+        teamId,
+        userId,
+        changed: () => notes.changed(),
+    });
     const noteCopies = createNoteCopies({
         store,
         load:
@@ -583,6 +604,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
         const chatAdmin = createChatAdmin({ api: null, send: nothing, changed: async () => {} });
+        const projectAdmin = createProjectAdmin({
+            api: null,
+            userId,
+            changed: async () => {},
+            renamed: () => {},
+            read: async () => [],
+            tell: () => {},
+        });
         return {
             store,
             teams,
@@ -595,6 +624,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             teamAdmin,
             myProfile,
             projectProfiles,
+            projectAdmin,
             chatProfiles,
             chatPins,
             chatMembers,
@@ -616,6 +646,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             safety,
             refusals,
             noteCopies,
+            noteFolders,
             find,
             sync: null,
             reads: null,
@@ -647,6 +678,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => notes.stop(),
                     () => safety.stop(),
                     () => noteCopies.stop(),
+                    ...forgetChoices,
                     ...stopFiles,
                 ]),
         };
@@ -878,6 +910,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
+            ...forgetChoices,
             ...stopFiles,
         ]);
     const room = (channelId: string, at?: string) =>
@@ -919,6 +952,37 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             if (inList) void chats.refresh().catch(onError);
             await chatProfiles.reread(channelId).catch(onError);
         },
+    });
+    const projectAdmin = createProjectAdmin({
+        api,
+        userId,
+        changed: async (projectId, inLists) => {
+            if (inLists) {
+                void tasks.refresh("projects");
+                void tasks.refresh(`project:${projectId}`);
+                // Its chat has its name and its picture, and goes from the list with it.
+                void chats.refresh().catch(onError);
+            }
+            // The page of its chat has the same people.
+            chatProfiles.onConnected();
+            await projectProfiles.reread(projectId).catch(onError);
+        },
+        renamed: (projectId, title) => {
+            const chat = chats.get().chats.find((one) => one.projectId === projectId);
+            if (!chat) return;
+            // As the web app renames one. It has the name already: this tells who is there now.
+            const payload = { channel_id: chat.id, channel_kind: chat.kind, title };
+            void live.request("channel.update", payload).catch(() => null);
+        },
+        read: async (projectId) => {
+            const answer = await projectProfiles.load(projectId);
+            return answer && answer !== "gone" ? answer.members.map((one) => one.userId) : [];
+        },
+        tell: ({ id, name }, users) =>
+            tell(
+                { scope: "project", scopeId: String(id), scopeName: name, users, canAdd: true },
+                users.map((user) => user.userId)
+            ),
     });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
@@ -982,6 +1046,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamAdmin,
         myProfile,
         projectProfiles,
+        projectAdmin,
         chatProfiles,
         chatPins,
         chatMembers,
@@ -1010,6 +1075,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         safety,
         refusals,
         noteCopies,
+        noteFolders,
         find,
         sync,
         reads,
@@ -1034,7 +1100,11 @@ export function startData(account: OpenAccount): Promise<Data | null> {
     show({ status: "starting" });
     const mine = start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
-        if (running === mine) running = null;
+        if (running === mine) {
+            running = null;
+            // The app still opens, and says that the data could not be read.
+            choices.skip();
+        }
         return null;
     });
     running = mine;
@@ -1129,6 +1199,8 @@ async function removeData(): Promise<void> {
         await stopAll([async () => (await current)?.stop(), () => others.stop()]);
     } finally {
         others.forget();
+        // Last, so that a start that was still under way has not opened them again.
+        choices.close();
         try {
             deleteMessageFiles();
         } finally {

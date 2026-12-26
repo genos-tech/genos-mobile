@@ -35,7 +35,11 @@ const mockPhone = {
     forget: jest.fn(async () => {}),
     setBadge: jest.fn(async () => {}),
 };
-jest.mock("@/platform/push", () => ({ pushBuilt: true, phone: mockPhone }));
+jest.mock("@/platform/push", () => ({
+    pushBuilt: true,
+    phone: mockPhone,
+    tapWaits: () => false,
+}));
 
 const mockSent: [string, string, any][] = [];
 jest.mock("@/features/session/session", () => {

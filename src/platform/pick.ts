@@ -199,6 +199,23 @@ export function discard(uri: string): void {
     if (copy.exists) copy.delete();
 }
 
+let held = 0;
+
+/**
+ * While what was picked is still on its way somewhere: it is not cleared away when the data of
+ * another team opens. Call the answer when it is done.
+ */
+export function keepPicked(): () => void {
+    held += 1;
+    let done = false;
+    return () => {
+        if (!done) held -= 1;
+        done = true;
+    };
+}
+
+export const pickedInUse = () => held > 0;
+
 /**
  * Everything the pickers and the writing anew left, had the app been closed in the middle of one.
  * Only while nothing is being picked.

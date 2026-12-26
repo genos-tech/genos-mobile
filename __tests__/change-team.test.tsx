@@ -126,6 +126,7 @@ jest.mock("@/platform/key-store", () => {
 });
 jest.mock("@/platform/push", () => ({
     pushBuilt: true,
+    tapWaits: () => false,
     phone: {
         permission: async () => "undetermined",
         forget: async () => {},

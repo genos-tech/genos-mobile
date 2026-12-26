@@ -12,7 +12,14 @@ jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
     retryData: jest.fn(),
 }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("@/features/session/session", () => ({
+    useSessionState: () => ({ status: "signed-in", account: { userId: "me", name: "Me" } }),
+}));
+jest.mock("expo-router", () => ({
+    router: { push: jest.fn() },
+    useNavigation: () => ({ isFocused: () => true }),
+    Stack: { Screen: () => null, Toolbar: () => null },
+}));
 
 const answer = {
     projectId: 7,
@@ -72,6 +79,8 @@ test("only what the page shows is kept of the members, the owner first", async (
     expect(read).toMatchObject({
         name: "Kiosk launch",
         code: "KSK",
+        teamId: "t1",
+        external: false,
         isPrivate: true,
         workingDays: [1, 3, 5],
         labels: [{ id: 1, name: "Hardware" }],
@@ -83,6 +92,20 @@ test("only what the page shows is kept of the members, the owner first", async (
     });
     expect(kept.get("project-profile:7")).not.toMatch(/example|Oslo/);
     expect(await profiles.kept(7)).toEqual(read);
+});
+
+test("what an older app kept is completed", async () => {
+    const { kept, store } = keeping();
+    const { api } = server();
+    kept.set("project-profile:7", JSON.stringify({ name: "Kiosk launch", members: [] }));
+    const profiles = createProjectProfiles({ store, api, teamId: "t1" });
+    expect(await profiles.kept(7)).toMatchObject({
+        name: "Kiosk launch",
+        teamId: "t1",
+        external: false,
+        archived: null,
+    });
+    expect(await profiles.kept(8)).toBeNull();
 });
 
 test("a project this person may no longer see is not kept", async () => {

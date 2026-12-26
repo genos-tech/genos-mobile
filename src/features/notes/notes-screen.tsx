@@ -1,17 +1,22 @@
 /** The tab: where the notes are, and the ones opened last. */
-import { UndoBar } from "@/components/undo";
+import { Stack } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
 
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
+import { UndoBar } from "@/components/undo";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons } from "@/theme";
+import { contentsOf } from "@shared/note-folders";
 import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
+import { useFolderActions } from "./use-folder-actions";
+import { useNoteFavorites } from "./use-note-favorites";
 import { useNotes } from "./use-notes";
+import { useNotesStart } from "./use-notes-place";
 
 const ICONS: Record<Section, SymbolViewProps["name"]> = {
     mine: "person",
@@ -30,12 +35,15 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const shown = useNotes();
     const { value, status } = shown.page;
     const ready = status === "ready";
+    useNotesStart();
+    const { can, making, newNote, newFolder, actionsFor } = useFolderActions();
+    const starred = useNoteFavorites().list;
 
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
 
-    const rows = useMemo((): ListRow[] => {
+    const listed = useMemo((): ListRow[] => {
         if (!value) return [];
         const where = (note: NoteRow) => note.place || t.notes.sections[note.section];
         const counted = SECTIONS.map((section) => ({
@@ -43,7 +51,33 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             count: value.notes.filter((note) => note.section === section).length,
         })).filter(({ section, count }) => count || ALWAYS.includes(section));
         const recent = value.recent.slice(0, RECENT);
+        // The starred folders first, then the notes, as they are now: a name can have changed.
+        const folders = starred.flatMap((found) => {
+            if (found.kind !== "folder") return [];
+            return value.folders.filter((one) => String(one.id) === found.id);
+        });
+        const notes = starred.flatMap((found): NoteRow[] => {
+            if (found.kind !== "note") return [];
+            const known = value.notes.find(
+                (note) => note.id === found.id && note.kind === found.noteKind
+            );
+            return known ? [known] : [];
+        });
+        const favorites: ListRow[] = [
+            ...folders.map((one) => ({
+                key: `favorite:folder:${one.id}`,
+                icon: "folder" as const,
+                name: one.name,
+                count: contentsOf(value, one).notes,
+                section: one.section,
+                folder: one.id,
+            })),
+            ...noteRows(notes, where).map((row) => ({ ...row, key: `favorite:${row.key}` })),
+        ].map((row, index, all) => ({ ...row, ...placeOf(index, all.length) }));
         return [
+            ...(favorites.length
+                ? [{ key: "favorites", heading: t.find.headings.favorites }, ...favorites]
+                : []),
             ...counted.map(({ section, count }, index) => ({
                 key: `section:${section}`,
                 icon: ICONS[section],
@@ -55,14 +89,47 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             ...(recent.length ? [{ key: "recent", heading: t.notes.recent }] : []),
             ...noteRows(recent, where),
         ];
-    }, [value, t]);
+    }, [value, t, starred]);
+    // Made at every draw, so that a menu says what is starred now.
+    const rows = listed.map((row): ListRow => {
+        if (!("folder" in row) || !value) return row;
+        const one = value.folders.find((known) => known.id === row.folder);
+        return one ? { ...row, actions: actionsFor(one, value) } : row;
+    });
 
     return (
         <>
-            <TabToolbar search="notes" />
+            <TabToolbar
+                search="notes"
+                menu={
+                    can ? (
+                        <Stack.Toolbar.Menu icon="plus" accessibilityLabel={t.notes.folder.add}>
+                            <Stack.Toolbar.MenuAction
+                                icon="doc.badge.plus"
+                                onPress={() => newNote(null)}
+                            >
+                                {t.notes.folder.newNote}
+                            </Stack.Toolbar.MenuAction>
+                            <Stack.Toolbar.MenuAction
+                                icon="folder.badge.plus"
+                                onPress={() => newFolder("mine", null)}
+                            >
+                                {t.notes.folder.new}
+                            </Stack.Toolbar.MenuAction>
+                            <Stack.Toolbar.MenuAction
+                                icon="person.2"
+                                onPress={() => newFolder("team", null)}
+                            >
+                                {t.notes.folder.newTeam}
+                            </Stack.Toolbar.MenuAction>
+                        </Stack.Toolbar.Menu>
+                    ) : null
+                }
+            />
             <NoteList
                 rows={rows}
                 shown={shown}
+                making={making}
                 // The rows of the sections are there also with nothing in them.
                 empty={<Message title={t.notes.empty} />}
             />

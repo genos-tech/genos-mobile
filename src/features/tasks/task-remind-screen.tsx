@@ -50,6 +50,7 @@ export function TaskRemindScreen({ id }: { id: string }) {
     const send = async (work: (server: TaskServer) => Promise<void>): Promise<RemindOutcome> => {
         try {
             await tasks!.ask(work);
+            tasks!.forgetBeside(`reminder:${id}`);
             return "done";
         } catch (error) {
             const why = whyNot(error);

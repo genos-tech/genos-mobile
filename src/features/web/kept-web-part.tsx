@@ -5,7 +5,9 @@
  * is a view of its own, as before.
  *
  * A page with `kept` (a note) shows only when what it was opened for is drawn on it, so nothing
- * changes in front of the person. The device's copy of it is for when the editor cannot show:
+ * changes in front of the person: the note itself, or the device's copy, which the page draws in
+ * the note's own look while it loads. The app's own view of the copy is for when the editor cannot
+ * show:
  * without a connection, when it does not load, or when it is very slow. Once it is on the screen,
  * only the person takes it away.
  */
@@ -17,6 +19,7 @@ import { PortalHost } from "react-native-teleport";
 import { ErrorScreen } from "@/components/error-screen";
 import { WebPart } from "@/platform/web-part";
 import { colors } from "@/theme";
+import type { StoredNote } from "@shared/kept-web";
 import type { Bar } from "@shared/web-part";
 
 import { keptView, useKeptView } from "./kept-view";
@@ -35,6 +38,14 @@ export interface CopyCover {
     onRetry: () => void;
 }
 
+export interface KeptContent {
+    offline: boolean;
+    /** The app's own view of the device's copy, for when the editor cannot show. */
+    render?: (cover: CopyCover) => ReactNode;
+    /** The device's copy, for the page to draw while it loads. */
+    stored?: () => Promise<StoredNote | null>;
+}
+
 export function KeptWebPart({
     path,
     cover,
@@ -46,8 +57,8 @@ export function KeptWebPart({
 }: {
     path: string;
     cover: ReactNode;
-    /** The page is waited for until its content is drawn. `render`: the device's copy of that. */
-    kept?: { offline: boolean; render?: (cover: CopyCover) => ReactNode };
+    /** The page is waited for until its content is drawn (`KeptContent`). */
+    kept?: KeptContent;
     onOpenLink: (url: string) => void;
     onClose: () => void;
     /** As on `WebPart`. */
@@ -57,9 +68,9 @@ export function KeptWebPart({
     const key = `web-${useId()}`;
     const owner = useViewOwner();
     const view = useKeptView();
-    const handlers = useRef({ onOpenLink, onClose, onBar, onCopyLink });
+    const handlers = useRef({ onOpenLink, onClose, onBar, onCopyLink, kept });
     useEffect(() => {
-        handlers.current = { onOpenLink, onClose, onBar, onCopyLink };
+        handlers.current = { onOpenLink, onClose, onBar, onCopyLink, kept };
     });
     /** The bar this screen holds: its title, and the visit that drew it. */
     const held = useRef<{ title: string; visit: number } | null>(null);
@@ -77,6 +88,7 @@ export function KeptWebPart({
                         handlers.current.onBar(bar, press);
                     },
                     copyLink: (url) => handlers.current.onCopyLink(url),
+                    stored: async () => (await handlers.current.kept?.stored?.()) ?? null,
                 }
             );
             return () => keptView.blur(key);
@@ -99,8 +111,23 @@ export function KeptWebPart({
     const waits = kept !== undefined && !(kept.offline && !copy);
     /** The visit whose page was waited for long enough. */
     const [overdue, setOverdue] = useState(-1);
+    // The page could not fetch the note: with a copy, that is the same as not loading.
+    const broken = mine && view.broken && !view.drawn;
+    /** The visit whose page showed nothing but the copy for too long. */
+    const [stuck, setStuck] = useState(-1);
+    const onlyCopy = mine && view.stored && !view.drawn && !kept?.offline;
+    useEffect(() => {
+        if (!onlyCopy) return;
+        const timer = setTimeout(() => setStuck(view.visit), LONGEST_DRAW_MS);
+        return () => clearTimeout(timer);
+    }, [onlyCopy, view.visit]);
+    // Such a page counts as not loaded too: the person gets another try.
+    const hung = mine && view.stored && !view.drawn && stuck === view.visit;
+    const failed = mine && (view.failed || ((broken || hung) && !!copy));
+    /** The page shows the device's copy. Without a connection the app's own view says more. */
+    const copied = mine && view.stored && kept !== undefined && !kept.offline && !failed;
     // Without a connection a page that says nothing has nothing to show, so it is not counted.
-    const counted = waits && arrived && !view.drawn && !kept?.offline;
+    const counted = waits && arrived && !view.drawn && !view.stored && !broken && !kept?.offline;
     useEffect(() => {
         if (!counted) return;
         const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
@@ -108,18 +135,22 @@ export function KeptWebPart({
     }, [counted, view.visit]);
     /** The visit whose page was put before the person: it is not covered again. */
     const [seen, setSeen] = useState(-1);
-    const drawn =
-        arrived && (!waits || view.drawn || overdue === view.visit || seen === view.visit);
-    const failed = mine && view.failed;
+    /** The page itself shows what there is of it. */
+    const live =
+        arrived &&
+        (!waits || view.drawn || broken || overdue === view.visit || seen === view.visit) &&
+        !failed;
 
     /** The copy is on the screen; the person asked for the editor; the wait has been long. */
     const [up, setUp] = useState(false);
     const [asked, setAsked] = useState(false);
     const [late, setLate] = useState(false);
+    // What the person is reading in the app's view is not changed for the page's copy.
+    const drawn = live || (copied && !up);
     const lifted = drawn && (!up || asked || !copy);
     // The copy stands in where the editor cannot, or is very slow.
     if (copy && !up && !drawn && (kept.offline || failed || late)) setUp(true);
-    if (lifted && seen !== view.visit) setSeen(view.visit);
+    if (lifted && live && seen !== view.visit) setSeen(view.visit);
     // Another try that failed too is over: the copy is taken away only when asked again.
     if (asked && failed) setAsked(false);
     // The editor has taken over: the next wait starts from nothing.

@@ -186,7 +186,12 @@ export function effortName(effort: string, t: Messages): string {
 const DUE_COLOR = { late: "danger", today: "warn", plain: "textSecondary" } as const;
 
 /** "2 days late", "Yesterday", "Today", "Fri" or a date, and its color. */
-export function dueText(row: TaskRow, today: number, times: Times, t: Messages) {
+export function dueText(
+    row: Pick<TaskRow, "due" | "status">,
+    today: number,
+    times: Times,
+    t: Messages
+) {
     if (!row.due) return null;
     const tone = dueTone(row, today);
     const days = daysUntil(row.due, today);
