@@ -25,8 +25,10 @@ import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
+import { Reactions } from "@/features/chat/reactions";
 import { EmojiText } from "@/features/emoji/emoji-text";
 import { Media } from "@/features/files/media";
+import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
 import { Face } from "@/features/people/face";
@@ -40,6 +42,8 @@ import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "
 import { readBody } from "@shared/body";
 import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
+import type { Message as ChatMessage } from "@shared/messages";
+import { groupReactions } from "@shared/reactions";
 import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
 
@@ -57,6 +61,7 @@ import {
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { useCommentActions } from "./use-comment-actions";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
 import { useFolds } from "./use-folds";
@@ -213,6 +218,8 @@ export function TaskScreen({
         setCopied(true);
     };
 
+    const comments = useCommentActions(task, address, (link) => void copy(link));
+
     return (
         <>
             <Stack.Screen
@@ -237,7 +244,13 @@ export function TaskScreen({
                 ground="grouped"
                 field={
                     value ? (
-                        <CommentField page={value} onSent={() => (wrote.current = true)} />
+                        <CommentField
+                            page={value}
+                            onSent={() => (wrote.current = true)}
+                            editing={comments.editing}
+                            onSave={comments.save}
+                            onStopEditing={comments.stopEditing}
+                        />
                     ) : null
                 }
             >
@@ -289,6 +302,8 @@ export function TaskScreen({
                                         comment={item.comment}
                                         time={times.moment(item.comment.at, today)}
                                         marked={String(item.comment.id) === commentId}
+                                        me={tasks?.me ?? ""}
+                                        actions={comments}
                                     />
                                 )
                             }
@@ -702,13 +717,21 @@ function Comment({
     comment,
     time,
     marked,
+    me,
+    actions,
 }: {
     comment: TaskComment;
     time: string;
     /** The one that a link led to. */
     marked: boolean;
+    me: string;
+    actions: ReturnType<typeof useCommentActions>;
 }) {
     const t = useMessages();
+    const times = useTimes();
+    const scale = useIconScale();
+    const flag = useFlagMark(comment.messageId ?? null, times);
+    const groups = groupReactions({ reactions: comment.reactions } as unknown as ChatMessage, me);
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
     return (
         <View
@@ -742,8 +765,47 @@ function Comment({
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
                     </ThemedText>
+                    {flag ? (
+                        <View
+                            accessible
+                            accessibilityLabel={t.chat.flagged}
+                            style={{ alignSelf: "center" }}
+                        >
+                            <SymbolView
+                                name="flag.fill"
+                                tintColor={colors.warn}
+                                size={13 * scale}
+                            />
+                        </View>
+                    ) : null}
+                    <Menu
+                        label={format(t.tasks.commentMenu.open, { name: comment.by.name })}
+                        items={actions.itemsOf(comment)}
+                        testPress={marked ? "task-comment-menu" : undefined}
+                        style={{
+                            width: MIN_TOUCH,
+                            height: MIN_TOUCH,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            // The row of the name keeps its height; the button reaches past it.
+                            marginVertical: -12,
+                            marginStart: "auto",
+                        }}
+                    >
+                        <SymbolView
+                            name="ellipsis"
+                            tintColor={colors.textSecondary}
+                            size={17 * scale}
+                        />
+                    </Menu>
                 </View>
                 <MessageBody blocks={blocks} />
+                <Reactions
+                    groups={groups}
+                    onPress={(emoji) => actions.toggle(comment, emoji)}
+                    onLongPress={(emoji) => actions.who(comment, emoji)}
+                    onAdd={() => actions.reactMore(comment)}
+                />
             </View>
         </View>
     );

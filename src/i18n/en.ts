@@ -636,6 +636,12 @@ export const en = {
             refused: "You can’t change this here. The task is as it was.",
             failed: "Genos didn’t answer. The task is as it was.",
         },
+        commentMenu: {
+            editing: "Edit comment",
+            open: "Options for {name}’s comment",
+            deleteTitle: "Delete this comment for everyone?",
+            cannotEdit: "Edit this comment on the web",
+        },
         fold: {
             closed: "{count, plural, one {# closed task} other {# closed tasks}}",
             earlier: "{count, plural, one {# earlier comment} other {# earlier comments}}",

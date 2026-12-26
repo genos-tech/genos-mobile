@@ -660,6 +660,12 @@ export const ja: Messages = {
             refused: "ここでは変更できません。タスクは元のままです。",
             failed: "Genosから応答がありません。タスクは元のままです。",
         },
+        commentMenu: {
+            editing: "コメントを編集",
+            open: "{name}さんのコメントの操作",
+            deleteTitle: "このコメントを全員の画面から削除しますか？",
+            cannotEdit: "このコメントはウェブで編集してください",
+        },
         fold: {
             closed: "完了したタスク {count}件",
             earlier: "以前のコメント {count}件",

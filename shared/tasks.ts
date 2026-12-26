@@ -4,6 +4,8 @@
  * at once and asked for again while it is on a screen, so it also opens without a network.
  */
 import { ApiError } from "./api";
+import { createTurns } from "./in-turn";
+import { applyReaction } from "./reactions";
 import type { Person } from "./mentions";
 import type { Project } from "./projects";
 import {
@@ -12,6 +14,7 @@ import {
     type ProjectPage,
     type SearchOptions,
     type TaskChange,
+    type TaskComment,
     type TaskPage,
     type TaskRow,
     type TaskServer,
@@ -190,6 +193,7 @@ export function createTasks(options: TasksOptions) {
     /** Answers to searches that are on their way. */
     let searching = 0;
     const followers = new Set<Follower>();
+    const inTurn = createTurns();
     /** The last change of each task: the next one waits for it. */
     const lastOf = new Map<string, Promise<unknown>>();
     /** Comments nobody knows about whether they arrived, with those that were there before. */
@@ -448,6 +452,22 @@ export function createTasks(options: TasksOptions) {
         }
     }
 
+    /** The comments of a task as they are now, here and on the device. */
+    function amend(id: string, change: (comments: TaskComment[]) => TaskComment[]) {
+        const key = `task:${id}` as const;
+        const said = truth.get(key) as TaskPage | undefined;
+        if (!said) return;
+        const value = { ...said, comments: change(said.comments) };
+        const at = get(key).asOf ?? now();
+        put(key, value, at);
+        void keep(key, at, value);
+    }
+
+    const online = (): TaskServer => {
+        if (!server || offline) throw new ApiError("offline", undefined, false, true);
+        return server;
+    };
+
     /** The task itself, and the open ones that show it as a part of them or wait for it. */
     function touched(id: string) {
         soon(`task:${id}`);
@@ -550,6 +570,84 @@ export function createTasks(options: TasksOptions) {
             sending.set(id, { body, done });
             await done;
             void refresh(`task:${id}`);
+        },
+
+        /**
+         * Adds the person's reaction to a comment, or takes it back when it is there. Shown at
+         * once; rejects when the server does not take it, and it is as before.
+         */
+        async react(id: string, commentId: number, emoji: string): Promise<void> {
+            const from = online();
+            const me = from.me;
+            const comment = get(`task:${id}`).value?.comments.find((one) => one.id === commentId);
+            // What the person saw when they tapped says what they want.
+            const on = !comment?.reactions?.some(
+                (one) => one.emoji === emoji && one.user?.userId === me
+            );
+            const set = (there: boolean) =>
+                amend(id, (comments) =>
+                    comments.map((one) =>
+                        one.id === commentId
+                            ? {
+                                  ...one,
+                                  reactions: applyReaction(
+                                      one.reactions ?? [],
+                                      there
+                                          ? {
+                                                kind: "add",
+                                                reaction: {
+                                                    id: `mine-${emoji}`,
+                                                    emoji,
+                                                    user: { userId: me },
+                                                },
+                                            }
+                                          : { kind: "remove", userId: me, emoji }
+                                  ),
+                              }
+                            : one
+                    )
+                );
+            set(on);
+            return inTurn(`${id}:${commentId}`, () =>
+                from.react(id, commentId, emoji, on).then(
+                    () => void commented(`task:${id}`),
+                    (error: unknown) => {
+                        set(!on);
+                        onError(error);
+                        throw error;
+                    }
+                )
+            );
+        },
+
+        /** The new words show when the server has them. */
+        async editComment(id: string, commentId: number, body: unknown[]): Promise<void> {
+            await online().editComment(id, commentId, body);
+            amend(id, (comments) =>
+                comments.map((one) => (one.id === commentId ? { ...one, body } : one))
+            );
+            void commented(`task:${id}`);
+        },
+
+        /** Gone at once; back where it was when the server does not take it. */
+        async deleteComment(id: string, commentId: number): Promise<void> {
+            const from = online();
+            const before = get(`task:${id}`).value?.comments ?? [];
+            const gone = before.find((one) => one.id === commentId);
+            amend(id, (comments) => comments.filter((one) => one.id !== commentId));
+            try {
+                await from.deleteComment(id, commentId);
+            } catch (error) {
+                if (gone)
+                    amend(id, (comments) =>
+                        [...comments.filter((one) => one.id !== commentId), gone].sort(
+                            (a, b) => a.at - b.at || a.id - b.id
+                        )
+                    );
+                onError(error);
+                throw error;
+            }
+            void commented(`task:${id}`);
         },
 
         /** Who a task can be given to. Null: it could not be asked. */
