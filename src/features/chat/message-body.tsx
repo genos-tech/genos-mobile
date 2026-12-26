@@ -23,6 +23,7 @@ import { openable } from "@shared/safe-link";
 
 /** A link takes the touch from its message, so it passes on a long one. */
 const LongPress = createContext<(() => void) | undefined>(undefined);
+const Selectable = createContext(false);
 
 const MONO = "Menlo";
 /** Deeper lists do not move further in: the text would get too narrow. */
@@ -83,9 +84,14 @@ function Runs({
     onFill?: boolean;
 }) {
     const onLongPress = use(LongPress);
+    const selectable = use(Selectable);
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
-        <ThemedText variant={variant} style={[{ writingDirection: "auto", flexShrink: 1 }, style]}>
+        <ThemedText
+            variant={variant}
+            selectable={selectable}
+            style={[{ writingDirection: "auto", flexShrink: 1 }, style]}
+        >
             {content.map((run, index) => {
                 const open = targetOf(run);
                 if (run.picture) {
@@ -309,33 +315,38 @@ const isListed = (block: Block) =>
 export function MessageBody({
     blocks,
     gap = 0,
+    selectable = false,
     onLongPress,
 }: {
     blocks: Block[];
     /** Between paragraphs. A person puts empty lines there; Markdown does not. */
     gap?: number;
+    /** Its words can be chosen and copied. */
+    selectable?: boolean;
     onLongPress?: () => void;
 }) {
     return (
         <LongPress value={onLongPress}>
-            {blocks.map((block, index) => (
-                <View
-                    key={block.key}
-                    style={{
-                        paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
-                        marginTop:
-                            index && gap
-                                ? isListed(block) && isListed(blocks[index - 1]!)
-                                    ? gap / 2
-                                    : gap
-                                : block.kind === "text" && block.role !== "alert"
-                                  ? 0
-                                  : spacing.xs,
-                    }}
-                >
-                    <Content block={block} />
-                </View>
-            ))}
+            <Selectable value={selectable}>
+                {blocks.map((block, index) => (
+                    <View
+                        key={block.key}
+                        style={{
+                            paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
+                            marginTop:
+                                index && gap
+                                    ? isListed(block) && isListed(blocks[index - 1]!)
+                                        ? gap / 2
+                                        : gap
+                                    : block.kind === "text" && block.role !== "alert"
+                                      ? 0
+                                      : spacing.xs,
+                        }}
+                    >
+                        <Content block={block} />
+                    </View>
+                ))}
+            </Selectable>
         </LongPress>
     );
 }

@@ -8,6 +8,8 @@ import {
     Pressable,
     useWindowDimensions,
     View,
+    type ViewProps,
+    type ViewStyle,
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -39,16 +41,20 @@ import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
 
 import { useIsHeld, useRow } from "./held";
+import { isUnsent, type Item, sentAt } from "./item";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
 const AVATAR = 36;
 const MARK = 13;
+/** Above and below a message, so twice that between those of one group. */
+const PAD = 4;
+/** What else is above the first message of a group. */
+export const GROUP_GAP = 6;
+/** From the top of a row with large text to who wrote it. */
+export const ABOVE_NAME = AVATAR + spacing.xs;
 
-export type Item = Message | Unsent;
-export const isUnsent = (item: Item): item is Unsent => "correlationId" in item;
-export const sentAt = (item: Item): number =>
-    isUnsent(item) ? item.createdAt : Date.parse(item.tsSent) || 0;
+export { isUnsent, type Item, sentAt };
 
 /** The person signed in, as the sender of what is still on its way. */
 export interface Me {
@@ -85,6 +91,8 @@ interface RowProps {
     lastReply?: string | null;
     /** A reply to it from here could not be sent. */
     failedReply?: boolean;
+    /** It goes on with the message above it, which says who wrote it and when. */
+    joined?: boolean;
     /** The one the screen was opened at. It stays marked. */
     found?: boolean;
     /** Tells the height of that one. */
@@ -93,6 +101,8 @@ interface RowProps {
     mark?: RefObject<HostInstance | null>;
     /** Only who wrote what: no reactions, no replies and nothing to open. */
     bare?: boolean;
+    /** For the line that says who wrote it. */
+    headSize?: ViewProps;
 }
 
 /** Later it was not sent from this screen just now, but read from the device. */
@@ -101,7 +111,7 @@ const isJustSent = (item: Item) => isUnsent(item) && Date.now() - item.createdAt
 
 /** Drawn again only when its own message changes, or the day, the language or the connection. */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
-    const { item, day, isNew } = props;
+    const { item, day, isNew, joined } = props;
     const t = useMessages();
     const notice = isUnsent(item) ? null : noticeOf(item, t.chats.row.notices);
     return (
@@ -121,7 +131,9 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
                 <Notice {...notice} />
             ) : (
                 <Comes how="settle" on={isJustSent(item)}>
-                    <Content {...props} />
+                    <View style={{ paddingTop: joined ? 0 : GROUP_GAP }}>
+                        <Content {...props} />
+                    </View>
                 </Comes>
             )}
         </View>
@@ -193,7 +205,8 @@ const senderOf = (item: Item, me: Me) => {
 };
 
 function Content(props: RowProps) {
-    const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare } = props;
+    const { item, me, times, offline, on, thread, lastReply, failedReply, found, bare, joined } =
+        props;
     const t = useMessages();
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
@@ -246,7 +259,7 @@ function Content(props: RowProps) {
     const id = bare ? null : (message?.id ?? null);
     const own = useRef<HostInstance>(null);
     const row = (found && props.mark) || own;
-    useRow(id, row);
+    useRow(id, row, !!joined);
     const held = useIsHeld(id);
     const press = () => {
         if (bare) return;
@@ -303,6 +316,27 @@ function Content(props: RowProps) {
         press();
     };
 
+    const line: ViewStyle = {
+        flexDirection: "row",
+        flexWrap: large ? "wrap" : "nowrap",
+        alignItems: "baseline",
+        columnGap: spacing.sm,
+    };
+    const marks = (
+        <>
+            <ThemedText
+                variant="footnote"
+                style={{
+                    flexShrink: 0,
+                    color: colors.textTertiary,
+                    fontVariant: ["tabular-nums"],
+                }}
+            >
+                {edited ? `${time}, ${t.chat.edited}` : time}
+            </ThemedText>
+            {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
+        </>
+    );
     return (
         <Pressable
             ref={row}
@@ -322,7 +356,7 @@ function Content(props: RowProps) {
             style={({ pressed }) => ({
                 flexDirection: large ? "column" : "row",
                 gap: large ? spacing.xs : 10,
-                paddingVertical: 7,
+                paddingVertical: PAD,
                 paddingHorizontal: spacing.md,
                 opacity: held ? 0 : 1,
                 backgroundColor:
@@ -343,7 +377,11 @@ function Content(props: RowProps) {
                     }}
                 />
             ) : null}
-            {bare || !personId ? (
+            {joined ? (
+                large ? null : (
+                    <View style={{ width: AVATAR }} />
+                )
+            ) : bare || !personId ? (
                 <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             ) : (
                 <Face
@@ -355,37 +393,22 @@ function Content(props: RowProps) {
                 />
             )}
             <View style={{ flex: large ? undefined : 1 }}>
-                <View
-                    style={{
-                        flexDirection: "row",
-                        flexWrap: large ? "wrap" : "nowrap",
-                        alignItems: "baseline",
-                        columnGap: spacing.sm,
-                    }}
-                >
-                    <ThemedText
-                        variant="secondary"
-                        numberOfLines={large ? undefined : 1}
-                        style={{
-                            flexShrink: 1,
-                            fontWeight: "600",
-                            color: mine ? colors.accentText : colors.text,
-                        }}
-                    >
-                        {sender}
-                    </ThemedText>
-                    <ThemedText
-                        variant="footnote"
-                        style={{
-                            flexShrink: 0,
-                            color: colors.textTertiary,
-                            fontVariant: ["tabular-nums"],
-                        }}
-                    >
-                        {edited ? `${time}, ${t.chat.edited}` : time}
-                    </ThemedText>
-                    {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
-                </View>
+                {joined ? null : (
+                    <View {...props.headSize} style={line}>
+                        <ThemedText
+                            variant="secondary"
+                            numberOfLines={large ? undefined : 1}
+                            style={{
+                                flexShrink: 1,
+                                fontWeight: "600",
+                                color: mine ? colors.accentText : colors.text,
+                            }}
+                        >
+                            {sender}
+                        </ThemedText>
+                        {marks}
+                    </View>
+                )}
                 {task ? (
                     <TaskCard {...task} onLongPress={openMenu} />
                 ) : (
@@ -393,6 +416,7 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
+                {joined && (edited || flag) ? <View style={line}>{marks}</View> : null}
                 {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
                 ) : null}
