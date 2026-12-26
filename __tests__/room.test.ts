@@ -847,6 +847,28 @@ describe("opened at a message the device does not have", () => {
         expect(server.around).toHaveLength(2);
     });
 
+    test("the copy is replaced during the look: it is looked at again, not reported missing", async () => {
+        const { store, make, server, sync, numbers } = await far(100);
+        await make({ at: undefined }).open();
+        const save = store.saveAll.bind(store);
+        // Between what was brought being kept and being read.
+        jest.spyOn(store, "saveAll").mockImplementationOnce(async (messages) => {
+            await save(messages);
+            server.reload = true;
+            await sync.catchUp("c1");
+            server.reload = false;
+        });
+        const old = make();
+        const targets: unknown[] = [];
+        old.subscribe(() => targets.push(old.get().target));
+        await old.open();
+        await settle();
+        expect(targets).not.toContain("missing");
+        expect(old.get().target).toBe("here");
+        expect(numbers(old)).toEqual(down(140, 60));
+        expect(server.around).toHaveLength(2);
+    });
+
     test("the next page fails: what is there stays, and can be asked for again", async () => {
         const { make, server, numbers } = await far(100);
         const room = make();

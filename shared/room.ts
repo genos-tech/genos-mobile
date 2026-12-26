@@ -32,6 +32,8 @@ const OLDER_AROUND = 100;
 const MOST_PAGES = 10;
 /** The server counts unread messages to 100, so from there the place is not known. */
 const TOO_MANY_UNREAD = 100;
+/** A chat read anew during a look is looked through again, at most this often. */
+const MOST_LOOKS = 3;
 
 export interface RoomState {
     /** Newest first, without a gap. */
@@ -106,6 +108,8 @@ export function createRoom(options: RoomOptions) {
         unread !== null && (unread.readSeq !== undefined || unread.count < TOO_MANY_UNREAD);
     /** Everything new was fetched, so there is no gap to count over. */
     let settled = false;
+    /** How often the chat's copy was read anew. */
+    let reloads = 0;
     let closed = false;
     let detach = () => {};
 
@@ -351,37 +355,48 @@ export function createRoom(options: RoomOptions) {
         publish({ target: "far" });
     }
 
+    /** One look for the message. "again": the copy was read anew meanwhile, so it says nothing. */
+    async function look(): Promise<"again" | void> {
+        const before = reloads;
+        try {
+            if (!apart?.alone && (await next(readAround))) return;
+            if (!api) return await giveUp();
+            // The chat itself could not be loaded, so there is nothing to go back from.
+            if (state.status !== "ready") return publish({ target: "failed" });
+            let around;
+            try {
+                around = await fetchAround(api, at!, PAGE, PAGE);
+            } catch (error) {
+                // A server without this answers a 404 that is not the API's own.
+                const old =
+                    error instanceof ApiError && error.kind === "not-found" && !error.fromApi;
+                if (old) return await pageBackTo(api);
+                throw error;
+            }
+            const found = await next(async () => {
+                apart = around;
+                return readAround();
+            });
+            if (found || closed) return;
+            // What was brought can have left the device with the old copy.
+            if (reloads !== before) return "again";
+            return await giveUp();
+        } catch (error) {
+            if (error instanceof ApiError && error.fromApi) return await giveUp();
+            onError(error);
+            // The message stays on the screen when it is there already.
+            if (apart?.alone) return publish({ older: "failed" });
+            if (await next(readAlone)) return;
+            publish({ target: "failed" });
+        }
+    }
+
     let finding: Promise<void> | null = null;
     /** Brings the message the chat was opened at to the screen, with those around it. */
     function find(): Promise<void> {
         finding ??= (async () => {
-            try {
-                if (!apart?.alone && (await next(readAround))) return;
-                if (!api) return await giveUp();
-                // The chat itself could not be loaded, so there is nothing to go back from.
-                if (state.status !== "ready") return publish({ target: "failed" });
-                let around;
-                try {
-                    around = await fetchAround(api, at!, PAGE, PAGE);
-                } catch (error) {
-                    // A server without this answers a 404 that is not the API's own.
-                    const old =
-                        error instanceof ApiError && error.kind === "not-found" && !error.fromApi;
-                    if (old) return await pageBackTo(api);
-                    throw error;
-                }
-                const found = await next(async () => {
-                    apart = around;
-                    return readAround();
-                });
-                if (!found && !closed) return await giveUp();
-            } catch (error) {
-                if (error instanceof ApiError && error.fromApi) return await giveUp();
-                onError(error);
-                // The message stays on the screen when it is there already.
-                if (apart?.alone) return publish({ older: "failed" });
-                if (await next(readAlone)) return;
-                publish({ target: "failed" });
+            for (let looks = 1; (await look()) === "again" && !closed; looks += 1) {
+                if (looks === MOST_LOOKS) return publish({ target: "failed" });
             }
         })().finally(() => (finding = null));
         return finding;
@@ -487,7 +502,11 @@ export function createRoom(options: RoomOptions) {
 
         async open() {
             closed = false;
-            detach = store.onChange((change) => void next(() => apply(change)));
+            detach = store.onChange((change) => {
+                // Counted at once: a look under way has to know.
+                if (change.kind === "chat" && change.channelId === channelId) reloads += 1;
+                void next(() => apply(change));
+            });
             await next(async () => {
                 publish(await readUnsent());
                 await readAll();
