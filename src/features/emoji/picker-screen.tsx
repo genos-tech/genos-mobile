@@ -77,6 +77,10 @@ export function PickerScreen() {
 
     /** As they were when it came up: a choice must not move the others under the finger. */
     const [first] = useState(() => recent);
+    /** Also as it was: whether the built-in pictures are on the device. */
+    const [drawn] = useState(
+        () => (state.status === "ready" ? state.data.pictures?.ready() : undefined) ?? true
+    );
     const sections = useMemo(() => {
         const own = teamChoices(team);
         const listedOnes = allEmoji();
@@ -86,12 +90,15 @@ export function PickerScreen() {
             // A skin colour that was chosen is not in the list by itself.
             (value) => byValue.get(value) ?? (nameOf(value) ? [] : [{ value, words: [] }])
         );
+        const ours = { id: "team", choices: own };
+        // Without the pictures the sheet would open on grey squares, so it opens on the
+        // characters, and the team's come last.
+        const late = !drawn && team.some((one) => one.builtIn);
         return [
             { id: "recent", choices: used },
-            { id: "team", choices: own },
-            ...listedOnes,
+            ...(late ? [...listedOnes, ours] : [ours, ...listedOnes]),
         ].filter((section): section is Section => section.choices.length > 0);
-    }, [team, first]);
+    }, [team, first, drawn]);
 
     const found = useMemo(() => searchEmoji(sections, query), [sections, query]);
     const searching = query.trim() !== "";
@@ -326,7 +333,7 @@ const Cells = memo(function Cells({
                             backgroundColor: pressed ? colors.fill2 : undefined,
                         })}
                     >
-                        <EmojiGlyph value={choice.value} size={GLYPH} scaled={false} />
+                        <EmojiGlyph value={choice.value} size={GLYPH} scaled={false} still />
                     </Pressable>
                 );
             })}

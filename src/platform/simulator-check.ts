@@ -14,7 +14,8 @@ export function markCheck(
         | "genosStore"
         | "genosWebPart"
         | "genosLine"
-        | "genosHumanCheckResult",
+        | "genosHumanCheckResult"
+        | "genosRoundTrip",
     value: string
 ) {
     if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {

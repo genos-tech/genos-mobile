@@ -89,6 +89,8 @@ export interface SyncOptions {
     onOwn?: (message: Message) => void;
     /** The device has everything of this chat, as far as it goes back. */
     onCaughtUp?: (channelId: string) => void;
+    /** A message that was just sent names people who cannot read it, so they were not told. */
+    onNotNotified?: (report: unknown) => void;
     onError?: (error: unknown) => void;
 }
 
@@ -114,6 +116,7 @@ function inOrder(channels: string[], first: string[]): string[] {
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
     const { onOwn = () => {}, onCaughtUp = () => {}, upload, first = () => [] } = options;
+    const { onNotNotified = () => {} } = options;
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -356,10 +359,16 @@ export function createSync(options: SyncOptions) {
                 body: withFiles(next.body, next.attachments),
                 body_text: next.bodyText,
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
+                ...(next.parentId && next.alsoInChannel ? { also_in_channel: true } : {}),
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
-                await store.confirm(ack.data, next.correlationId);
-                onOwn(ack.data);
+                // For the sender alone: it is not part of the message.
+                const { nonMemberMentions, ...message } = ack.data as typeof ack.data & {
+                    nonMemberMentions?: unknown;
+                };
+                await store.confirm(message as typeof ack.data, next.correlationId);
+                onOwn(message as typeof ack.data);
+                if (nonMemberMentions) onNotNotified(nonMemberMentions);
             } else if (ack && isFinal(ack)) {
                 await store.failUnsent(next.correlationId);
             } else if (!ack || isAboutConnection(ack)) {
@@ -401,7 +410,10 @@ export function createSync(options: SyncOptions) {
          * before anything is sent.
          */
         async write(
-            message: Pick<Unsent, "channelId" | "body" | "bodyText" | "parentId" | "attachments">,
+            message: Pick<
+                Unsent,
+                "channelId" | "body" | "bodyText" | "parentId" | "alsoInChannel" | "attachments"
+            >,
             onKept?: () => Promise<void>
         ) {
             await store.addUnsent({

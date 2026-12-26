@@ -4,7 +4,6 @@ import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "
 import {
     Alert,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -12,7 +11,6 @@ import {
     View,
 } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
@@ -21,14 +19,21 @@ import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
+import { haptics } from "@/platform/haptics";
+import { markCheck, testQuery } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
-import type { NamedPicture } from "@shared/compose";
-import { format } from "@shared/format";
+import { colors, MIN_TOUCH, spacing, type, useLargeText } from "@/theme";
+import { compose, joinDrafts, type NamedPicture } from "@shared/compose";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
+import { type Choice, groupPart, personPart } from "@shared/naming";
 import type { Outgoing } from "@shared/outgoing";
+import { draftPlain, sameBody } from "@shared/rich";
 
+import { Choices, useChoices } from "./choices";
+import { COMPARED, EVERY_KIND, SAMPLE } from "./field-samples";
+import { FormatBar } from "./format-bar";
+import { type Formats, type Naming, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
 import type { Editing } from "./use-message-actions";
 import { usePeople } from "./use-room";
 
@@ -63,7 +68,13 @@ export function Surface({ children }: { children: ReactNode }) {
 /** How many "@" there are: with each new one, the people of the chat are wanted. */
 export const countSigns = (text: string) => text.split("@").length - 1;
 
-type Write = (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
+type Write = (
+    text: string,
+    people: Person[],
+    emoji: NamedPicture[],
+    /** A reply that is to stand in the chat as well. */
+    alsoInChat?: boolean
+) => Promise<void>;
 
 /**
  * The field of a chat or a thread. While a message is edited it takes the place of the new one,
@@ -79,6 +90,7 @@ export function MessageField({
     editing,
     onSave,
     onStopEditing,
+    reply,
 }: {
     data: Data;
     channelId: string;
@@ -91,6 +103,8 @@ export function MessageField({
     editing: Editing | null;
     onSave: Write;
     onStopEditing: () => void;
+    /** A thread of a chat that replies can also be sent to. */
+    reply?: boolean;
 }) {
     const t = useMessages();
     const draft = useDraft(draftKey);
@@ -109,6 +123,7 @@ export function MessageField({
             <Composer
                 key={editing.message.id}
                 {...shared}
+                rich
                 draft={editing.text}
                 named={editing.people}
                 pictures={editing.emoji}
@@ -123,12 +138,14 @@ export function MessageField({
         <Composer
             key="new"
             {...shared}
+            rich
             draft={draft}
             placeholder={placeholder}
             chosen={chosen}
             uriOf={data.outgoing.uri}
             onDraft={(text) => void data.chats.saveDraft(draftKey, text)}
             onSend={onSend}
+            reply={reply}
         />
     );
 }
@@ -138,6 +155,7 @@ const NONE: NamedPicture[] = [];
 
 /** Where a message or a comment is written. What is typed is kept, also when the app is closed. */
 export function Composer({
+    rich,
     draft,
     named = NOBODY,
     pictures = NONE,
@@ -151,7 +169,10 @@ export function Composer({
     onSend,
     refused,
     onCancel,
+    reply,
 }: {
+    /** With formatting: the chat's and a thread's field. */
+    rich?: boolean;
     draft: string;
     /** People the text names already. */
     named?: Person[];
@@ -176,6 +197,7 @@ export function Composer({
     refused?: (error: unknown) => { title: string; body: string };
     /** Only while a sent message is changed. */
     onCancel?: () => void;
+    reply?: boolean;
 }) {
     const t = useMessages();
     const name = short ?? t.chat.writeShort;
@@ -190,6 +212,16 @@ export function Composer({
     /** Set for one moment, to put the cursor after a name in the middle of the text. */
     const [jump, setJump] = useState<number>();
     const [busy, setBusy] = useState(false);
+    const formatted = useRef<RichHandle>(null);
+    /** With formatting: the words alone, what is being named, and what holds at the cursor. */
+    const [words, setWords] = useState(() => draftPlain(draft));
+    const [naming, setNaming] = useState<Naming | null>(null);
+    /** Off again after each send, as on the web. */
+    const [alsoInChat, setAlsoInChat] = useState(false);
+    const [formats, setFormats] = useState<Formats>(NO_FORMATS);
+    const [choosing, setChoosing] = useState(false);
+    const [typing, setTyping] = useState(false);
+    const reading = useRef(false);
     const kept = useRef({ text: draft, onDraft });
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const here = useRef(true);
@@ -219,15 +251,12 @@ export function Composer({
         if (timer.current !== undefined || draft === kept.current.text) return;
         kept.current.text = draft;
         setText(draft);
+        setWords(draftPlain(draft));
+        formatted.current?.write(draft);
     }, [draft]);
 
-    const change = (next: string) => {
-        // The new place of the cursor is told a moment later.
-        setCursor(Math.max(0, Math.min(next.length, cursor + next.length - text.length)));
-        // Also when the system never told about the last jump: it had nothing to move.
-        setJump(undefined);
+    const keep = (next: string) => {
         setText(next);
-        onSigns(countSigns(next));
         kept.current.text = next;
         if (!onDraft) return;
         clearTimeout(timer.current);
@@ -236,26 +265,49 @@ export function Composer({
             kept.current.onDraft?.(next);
         }, KEEP_MS);
     };
+    const change = (next: string) => {
+        // The new place of the cursor is told a moment later.
+        setCursor(Math.max(0, Math.min(next.length, cursor + next.length - text.length)));
+        // Also when the system never told about the last jump: it had nothing to move.
+        setJump(undefined);
+        onSigns(countSigns(next));
+        keep(next);
+    };
+    /** Puts a text in the field from here. The field with formatting has to be told. */
+    const put = (next: string) => {
+        change(next);
+        if (!rich) return;
+        setWords(draftPlain(next));
+        setNaming(null);
+        formatted.current?.write(next);
+    };
     /** What is left after sending. At once: an app closed now must not come back with the rest. */
     const leave = (rest: string) => {
-        change(rest);
+        put(rest);
         clearTimeout(timer.current);
         timer.current = undefined;
         kept.current.onDraft?.(rest);
     };
-    const canSend = (text.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
-    const send = () => {
-        if (!canSend) return;
-        const written = onSend(text, [...picked.current, ...people], [...pictures, ...team]);
+    const written = rich ? words : text;
+    const canSend =
+        (written.trim() !== "" || !!chosen?.files.length) && !busy && !chosen?.arriving;
+    const deliver = (value: string) => {
+        const sent = onSend(
+            value,
+            [...picked.current, ...people],
+            [...pictures, ...team],
+            reply && alsoInChat
+        );
+        setAlsoInChat(false);
         if (refused) {
             setBusy(true);
-            written.then(
+            sent.then(
                 () => {
                     // An edited message closes the field itself.
                     if (onCancel || !here.current) return;
                     setBusy(false);
                     const now = kept.current.text;
-                    leave(now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+                    leave(now.startsWith(value) ? now.slice(value.length).trimStart() : now);
                 },
                 (error: unknown) => {
                     setBusy(false);
@@ -265,12 +317,25 @@ export function Composer({
             );
             return;
         }
-        written.catch(() => {
+        sent.catch(() => {
             // Back in the field, with whatever was typed since.
-            change([text, kept.current.text].filter(Boolean).join("\n"));
+            put(joinDrafts(value, kept.current.text, t.chats.row.refs));
             Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
         });
         leave("");
+    };
+    const send = () => {
+        if (!canSend || reading.current) return;
+        if (!rich) return deliver(text);
+        // Asked of the field itself: while a word is being converted it has not told yet.
+        reading.current = true;
+        void formatted.current
+            ?.read()
+            .then(deliver, () => {
+                // Nothing left the field: the person can press again.
+                if (here.current) Alert.alert(t.chat.notKept.title, t.chat.notKept.body);
+            })
+            .finally(() => (reading.current = false));
     };
 
     /** Where the text and the cursor are when the picker comes back. */
@@ -279,40 +344,136 @@ export function Composer({
         now.current = { text, cursor };
     }, [text, cursor]);
     const insert = (value: string) => {
+        if (rich) return formatted.current?.insert(value);
         const { text, cursor } = now.current;
         const next = cursor + value.length;
         change(text.slice(0, cursor) + value + text.slice(cursor));
         setCursor(next);
         setJump(next);
     };
+    const focus = () => (rich ? formatted.current : field.current)?.focus();
     const addEmoji = async () => {
         const typing = focused.current;
         const value = await pickEmoji();
         if (!here.current) return;
         if (value) insert(value);
         // The keyboard comes back where it was.
-        if (typing) field.current?.focus();
+        if (typing) focus();
     };
 
     const addGif = async () => {
         const typing = focused.current;
         await chosen?.addGif();
-        if (typing && here.current) field.current?.focus();
+        if (typing && here.current) focus();
     };
 
     // Not awaited: the press is done when the picker is up, not when it is closed again.
     useTestPress("emoji", chosen ? () => void addEmoji() : null);
     useTestPress("gif", chosen ? () => void addGif() : null);
     useTestPress("write", () => {
-        field.current?.focus();
-        change("@");
+        focus();
+        if (rich) formatted.current?.begin("@");
+        else change("@");
     });
+    useTestPress(
+        "write-at",
+        rich
+            ? () => {
+                  focus();
+                  formatted.current?.begin("@");
+              }
+            : null
+    );
+    useTestPress(
+        "write-hash",
+        rich
+            ? () => {
+                  focus();
+                  formatted.current?.begin("#");
+              }
+            : null
+    );
+    // For the pictures of the field with formatting: a text that has some, and the colors.
+    useTestPress(
+        "write-rich",
+        rich
+            ? () => {
+                  focus();
+                  put(SAMPLE);
+              }
+            : null
+    );
+    // For the pictures that put the field next to the sent message: the text is sent as the field
+    // gives it, and written into the field again. No keyboard, so that both have room.
+    useTestPress(
+        "formats",
+        rich
+            ? async () => {
+                  const sample = COMPARED[testQuery()] ?? COMPARED.mix!;
+                  const pause = () => new Promise((done) => setTimeout(done, 1000));
+                  put(sample);
+                  await pause();
+                  const value = await formatted.current?.read();
+                  if (value) deliver(value);
+                  await pause();
+                  put(sample);
+              }
+            : null
+    );
+    // The one thing only the real field can show: what it is handed, it gives back.
+    const roundTrip = useRef(false);
+    useTestPress(
+        "round-trip",
+        rich
+            ? async () => {
+                  focus();
+                  put(EVERY_KIND);
+                  await new Promise((done) => setTimeout(done, 1000));
+                  const back = (await formatted.current?.read()) ?? "";
+                  const [was, is] = [EVERY_KIND, back].map((one) => compose(one)?.body ?? []);
+                  roundTrip.current = sameBody(was!, is!);
+                  markCheck("genosRoundTrip", roundTrip.current ? "same" : back);
+              }
+            : null,
+        () => roundTrip.current
+    );
+    useTestPress(
+        "colors",
+        rich
+            ? () => {
+                  focus();
+                  setChoosing(true);
+              }
+            : null
+    );
 
-    const query = mentionQuery(text, cursor);
-    const offered = query ? matchPeople(people, query.query) : [];
-    const pick = (person: Person) => {
-        const next = insertMention(text, cursor, person);
+    // The field with formatting names more than people; the plain one, people of the chat.
+    const choices = useChoices(rich ? naming : null, people);
+    const query = rich ? null : (mentionQuery(text, cursor)?.query ?? null);
+    const offered: Choice[] = rich
+        ? choices
+        : query !== null
+          ? matchPeople(people, query).map((person) => ({
+                kind: "person",
+                person,
+                outside: false,
+            }))
+          : [];
+    const pick = (choice: Choice) => {
+        if (rich) {
+            setNaming(null);
+            return formatted.current?.name(
+                choice.kind === "person"
+                    ? personPart(choice.person)
+                    : choice.kind === "group"
+                      ? groupPart(choice.group)
+                      : choice.part
+            );
+        }
+        if (choice.kind !== "person") return;
+        const { person } = choice;
         picked.current = [person, ...picked.current];
+        const next = insertMention(text, cursor, person);
         change(next.text);
         setCursor(next.cursor);
         setJump(next.cursor);
@@ -320,7 +481,16 @@ export function Composer({
 
     return (
         <View style={{ gap: spacing.sm }}>
-            {offered.length ? <People people={offered} onPick={pick} /> : null}
+            {offered.length ? <Choices choices={offered} onPick={pick} /> : null}
+            {reply && (typing || written !== "" || !!chosen?.files.length) ? (
+                <AlsoInChat
+                    on={alsoInChat}
+                    onPress={() => {
+                        haptics.selection();
+                        setAlsoInChat(!alsoInChat);
+                    }}
+                />
+            ) : null}
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
                 {chosen ? (
                     <Surface>
@@ -379,43 +549,91 @@ export function Composer({
                             </View>
                         ) : null}
                         <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-                            <TextInput
-                                ref={field}
-                                value={text}
-                                onChangeText={change}
-                                selection={
-                                    jump === undefined ? undefined : { start: jump, end: jump }
-                                }
-                                onSelectionChange={({ nativeEvent: { selection } }) => {
-                                    setCursor(selection.end);
-                                    setJump(undefined);
-                                }}
-                                multiline
-                                onFocus={() => (focused.current = true)}
-                                onBlur={() => (focused.current = false)}
-                                autoFocus={!!onCancel}
-                                placeholder={large ? name : placeholder}
-                                placeholderTextColor={colors.textSecondary}
-                                accessibilityLabel={onCancel ? t.chat.editing : name}
-                                selectionColor={colors.accent}
-                                style={[
-                                    type.body.style,
-                                    {
+                            {rich ? (
+                                <RichField
+                                    ref={formatted}
+                                    draft={draft}
+                                    people={[...named, ...people]}
+                                    pictures={[...pictures, ...team]}
+                                    placeholder={large ? name : placeholder}
+                                    label={onCancel ? t.chat.editing : name}
+                                    autoFocus={!!onCancel}
+                                    style={{
                                         flex: 1,
                                         minHeight: MIN_TOUCH,
                                         maxHeight: height * 0.3,
-                                        paddingTop: onCancel ? 0 : 11,
-                                        paddingBottom: 11,
-                                        paddingStart: 16,
-                                        writingDirection: "auto",
-                                    },
-                                ]}
-                            />
+                                        ...(onCancel && { paddingTop: 0 }),
+                                    }}
+                                    onText={(next) => {
+                                        setWords(next);
+                                        onSigns(countSigns(next));
+                                    }}
+                                    onDraft={(next) => {
+                                        if (next !== kept.current.text) keep(next);
+                                    }}
+                                    onNaming={setNaming}
+                                    onFormats={setFormats}
+                                    onFocus={() => {
+                                        focused.current = true;
+                                        setTyping(true);
+                                    }}
+                                    onBlur={() => {
+                                        focused.current = false;
+                                        setTyping(false);
+                                        setChoosing(false);
+                                    }}
+                                />
+                            ) : (
+                                <TextInput
+                                    ref={field}
+                                    value={text}
+                                    onChangeText={change}
+                                    selection={
+                                        jump === undefined ? undefined : { start: jump, end: jump }
+                                    }
+                                    onSelectionChange={({ nativeEvent: { selection } }) => {
+                                        setCursor(selection.end);
+                                        setJump(undefined);
+                                    }}
+                                    multiline
+                                    onFocus={() => (focused.current = true)}
+                                    onBlur={() => (focused.current = false)}
+                                    autoFocus={!!onCancel}
+                                    placeholder={large ? name : placeholder}
+                                    placeholderTextColor={colors.textSecondary}
+                                    accessibilityLabel={onCancel ? t.chat.editing : name}
+                                    selectionColor={colors.accent}
+                                    style={[
+                                        type.body.style,
+                                        {
+                                            flex: 1,
+                                            minHeight: MIN_TOUCH,
+                                            maxHeight: height * 0.3,
+                                            paddingTop: onCancel ? 0 : 11,
+                                            paddingBottom: 11,
+                                            paddingStart: 16,
+                                            writingDirection: "auto",
+                                        },
+                                    ]}
+                                />
+                            )}
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={emojiName}
+                                // Code takes words only.
+                                accessibilityState={{ disabled: formats.on.has("codeBlock") }}
+                                disabled={formats.on.has("codeBlock")}
                                 onPress={() => void addEmoji()}
-                                style={({ pressed }) => [touch, { opacity: pressed ? 0.5 : 1 }]}
+                                style={({ pressed }) => [
+                                    touch,
+                                    {
+                                        opacity: formats.on.has("codeBlock")
+                                            ? 0.35
+                                            : pressed
+                                              ? 0.5
+                                              : 1,
+                                    },
+                                ]}
                             >
                                 <SymbolView
                                     name="face.smiling"
@@ -424,7 +642,7 @@ export function Composer({
                                 />
                             </Pressable>
                             {/* Gives its room to the text once there is some; "+" has it too. */}
-                            {chosen && !text ? (
+                            {chosen && !written ? (
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={gifName}
@@ -474,6 +692,21 @@ export function Composer({
                     </Surface>
                 </View>
             </View>
+            {rich && typing ? (
+                <Surface>
+                    <FormatBar
+                        formats={formats}
+                        choosing={choosing}
+                        onToggle={(format) => formatted.current?.toggle(format)}
+                        onColor={(of, color) => {
+                            formatted.current?.color(of, color);
+                            setChoosing(false);
+                        }}
+                        onChoosing={setChoosing}
+                        onBegin={(sign) => formatted.current?.begin(sign)}
+                    />
+                </Surface>
+            ) : null}
         </View>
     );
 }
@@ -509,48 +742,33 @@ function GifMark() {
     );
 }
 
-/** Who can be named, over the field while a name is typed. */
-function People({ people, onPick }: { people: Person[]; onPick: (person: Person) => void }) {
+/** A box to tick above the reply: the chat then shows the reply too. */
+function AlsoInChat({ on, onPress }: { on: boolean; onPress: () => void }) {
     const t = useMessages();
-    const { height } = useWindowDimensions();
     return (
-        <View
-            style={{
-                maxHeight: height * 0.25,
-                overflow: "hidden",
-                borderRadius: radius.group,
-                borderCurve: "continuous",
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: colors.separator,
-                backgroundColor: colors.raised,
-            }}
+        <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={t.chat.alsoInChat}
+            accessibilityState={{ checked: on }}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "flex-start",
+                gap: spacing.sm,
+                minHeight: MIN_TOUCH,
+                paddingHorizontal: spacing.sm,
+                opacity: pressed ? 0.5 : 1,
+            })}
         >
-            <ScrollView
-                // The keyboard stays, and one tap is enough.
-                keyboardShouldPersistTaps="always"
-                contentContainerStyle={{ paddingVertical: spacing.xs }}
-            >
-                {people.slice(0, 20).map((person) => (
-                    <Pressable
-                        key={person.userId}
-                        accessibilityRole="button"
-                        accessibilityLabel={format(t.chat.mention, { name: person.name })}
-                        onPress={() => onPick(person)}
-                        style={({ pressed }) => ({
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 10,
-                            minHeight: MIN_TOUCH,
-                            paddingHorizontal: spacing.md,
-                            paddingVertical: spacing.xs,
-                            backgroundColor: pressed ? colors.fill : undefined,
-                        })}
-                    >
-                        <Avatar name={person.name} size={28} />
-                        <ThemedText style={{ flexShrink: 1 }}>{person.name}</ThemedText>
-                    </Pressable>
-                ))}
-            </ScrollView>
-        </View>
+            <SymbolView
+                name={on ? "checkmark.square.fill" : "square"}
+                tintColor={on ? colors.accentText : colors.textSecondary}
+                size={20}
+            />
+            <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                {t.chat.alsoInChat}
+            </ThemedText>
+        </Pressable>
     );
 }
