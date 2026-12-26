@@ -22,15 +22,17 @@ import { markScreenOpened, testQuery } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import {
     type Choice,
+    isJapanese,
     nameOf,
     searchEmoji,
     type Section,
     teamChoices,
     type TeamEmoji,
+    withWords,
 } from "@shared/emoji";
 
 import { EmojiGlyph } from "./glyph";
-import { allEmoji } from "./list";
+import { allEmoji, japaneseWords } from "./list";
 import { answerEmoji } from "./pick";
 import { useEmoji } from "./use-emoji";
 
@@ -111,7 +113,13 @@ export function PickerScreen({ plain = false }: { plain?: boolean }) {
         ].filter((section): section is Section => section.choices.length > 0);
     }, [team, first, drawn]);
 
-    const found = useMemo(() => searchEmoji(sections, query), [sections, query]);
+    // In any language of the app: the keyboard decides what is typed, not the app's language.
+    const japanese = isJapanese(query);
+    const searched = useMemo(
+        () => (japanese ? withWords(sections, japaneseWords()) : sections),
+        [sections, japanese]
+    );
+    const found = useMemo(() => searchEmoji(searched, query), [searched, query]);
     const searching = query.trim() !== "";
 
     const { rows, offsets, starts } = useMemo(() => {

@@ -1071,6 +1071,12 @@ else
     failed=$((failed + 1))
 fi
 
+# A page of the web app as it last opened, which stands in for it while it loads: a board made here is
+# pictured (`modules/genos-picture`), and that picture is shown.
+check page-picture-light light page-picture -genosTestPress page-picture
+if [ "$taken" ]; then echo "page-picture: $(preference genosPicture)"; fi
+check page-picture-dark dark page-picture -genosTestPress page-picture
+
 # web_cache: the system must not keep an answer of the server in its web cache. A small server gives
 # one that may be kept for an hour. First with the cache left on, as an older version of the app
 # would have it: the answer is found then, or this check could not see one. Then as the app really

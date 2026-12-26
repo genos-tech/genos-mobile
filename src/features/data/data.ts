@@ -60,6 +60,7 @@ import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
+import { createPagePictures, type PagePictures } from "@shared/page-pictures";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
@@ -75,6 +76,7 @@ import { createProjectProfiles, type ProjectProfiles } from "@shared/project-pro
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
+import { createViewChoices, type ViewChoices } from "@shared/view-choices";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
 import { findLinked, type Linked } from "@shared/linked";
@@ -130,6 +132,8 @@ export interface Data {
     groupFinder: GroupFinder | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
+    /** What was chosen on the web app's pages, kept for their next opening. */
+    viewChoices: ViewChoices;
     /** Who else is in the team, for naming. Asked once. */
     team: () => Promise<Person[]>;
     /** The team's mention groups. */
@@ -164,6 +168,8 @@ export interface Data {
     threadLinks: ThreadLinks;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
+    /** How the web app's pages looked as they opened, to show while they load. */
+    pagePictures: PagePictures;
     /** New folders and notes, and what is done with a folder. */
     noteFolders: NoteFolders;
     /** Absent in a build with no servers. */
@@ -428,6 +434,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     });
     // "none", of the simulator check: the built-in pictures have not come yet.
     if (!testFiles || Settings.get("genosTestPictures") !== "none") await pictures.open();
+    const viewChoices = createViewChoices({ store, teamId, onError });
+    // Before any page can be opened: a page takes them as it starts.
+    await viewChoices.open();
     const emoji = createEmoji({
         store,
         server:
@@ -534,6 +543,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
         onError,
     });
+    const pagePictures = createPagePictures({ store, onError });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
     if (!api || !liveBase) {
@@ -693,6 +703,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             addMembers: async ({ users }) => users.map((user) => user.userId),
             whenNotNotified,
             emoji,
+            viewChoices,
             pictures,
             gifs,
             capture,
@@ -707,6 +718,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             appDrafts,
             threadLinks,
             noteCopies,
+            pagePictures,
             noteFolders,
             find,
             sync: null,
@@ -741,6 +753,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => safety.stop(),
                     () => appDrafts.stop(),
                     () => noteCopies.stop(),
+                    () => pagePictures.stop(),
                     ...forgetChoices,
                     ...stopFiles,
                 ]),
@@ -980,6 +993,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => appDrafts.stop(),
             stopWatchingBlocks,
             () => noteCopies.stop(),
+            () => pagePictures.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...forgetChoices,
@@ -1138,6 +1152,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         addMembers,
         whenNotNotified,
         emoji,
+        viewChoices,
         pictures,
         gifs: async (query, offset) =>
             readGifs(
@@ -1159,6 +1174,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         appDrafts,
         threadLinks,
         noteCopies,
+        pagePictures,
         noteFolders,
         find,
         sync,

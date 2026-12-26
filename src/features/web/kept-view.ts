@@ -8,6 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { Taken } from "@/platform/page-picture";
 import type { StoredNote } from "@shared/kept-web";
 import type { Bar } from "@shared/web-part";
 
@@ -29,6 +30,17 @@ export interface KeptHandlers {
     copyLink: (url: string) => void;
     /** The phone's copy of what the page is for. Null: there is none to draw. */
     stored?: () => Promise<StoredNote | null>;
+    /** Takes a picture of the page as it opened. */
+    picture?: {
+        /** What the screen's bar says now. */
+        title: () => string;
+        keep: (taken: Taken, title: string) => void;
+        /**
+         * Tells when the screen starts to go, and when it stays after all: the page is then still
+         * in its place. Null: no picture as the person leaves.
+         */
+        leaving: ((heard: (goes: boolean) => void) => () => void) | null;
+    };
 }
 
 export interface KeptState {

@@ -7,7 +7,7 @@ import { useReducedMotion } from "@/platform/reduced-motion";
 import { BREATH_MS, startedAgo } from "@shared/loading-shape";
 
 import genosMark from "../../../assets/genos-mark.png";
-import { EASE_IN_OUT } from "./bone";
+import { EASE_IN_OUT } from "./light";
 
 const BREATH = {
     "0%": { transform: [{ scale: 0.94 }] },

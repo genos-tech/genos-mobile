@@ -17,6 +17,7 @@ type Props = {
     defaultValue?: string;
     placeholder?: string;
     accessibilityLabel?: string;
+    accessibilityValue?: { text: string };
     autoFocus?: boolean;
     style?: ViewStyle;
     onChangeText?: (e: { nativeEvent: { value: string } }) => void;
@@ -94,6 +95,13 @@ export function EnrichedTextInput(props: Props) {
                               .replace(/(<\/(p|li)>)(?![\s\S]*<\/(p|li)>)/, `${mention} $1`)
                 );
             },
+            setImage: (src: string, width: number, height: number) => {
+                const image = `<img src="${escape(src)}" width="${width}" height="${height}" />`;
+                const inside = (html.current || fromText(""))
+                    .replace(/<br>\n<\/html>$/, "<p></p>\n</html>")
+                    .replace(/(<\/(p|li)>)(?![\s\S]*<\/(p|li)>)/, `${image}$1`);
+                set(inside);
+            },
             toggleBold: note("bold"),
             toggleItalic: note("italic"),
             toggleUnderline: note("underline"),
@@ -114,6 +122,7 @@ export function EnrichedTextInput(props: Props) {
             onChangeText={(next) => set(fromText(next))}
             placeholder={props.placeholder}
             accessibilityLabel={props.accessibilityLabel}
+            accessibilityValue={props.accessibilityValue}
             autoFocus={props.autoFocus}
             style={props.style}
             onFocus={props.onFocus}

@@ -19,6 +19,7 @@ import type { Bar } from "@shared/web-part";
 
 import { type KeptContent, KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
+import { PagePictureView, usePagePicture } from "./page-picture";
 
 /** How long the title says that the link was copied, as on a task. */
 const COPIED_MS = 1_600;
@@ -38,6 +39,7 @@ export function GenosPage({
     modal = false,
     title,
     kept,
+    picture,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
@@ -47,6 +49,11 @@ export function GenosPage({
     title: string;
     /** For a page that shows only once its content is drawn (`kept-web-part.tsx`). */
     kept?: KeptContent;
+    /**
+     * For a page that shows as it last opened while it loads (`page-picture.tsx`). `"opening"`: it
+     * is pictured only then, for a page on which something may show that is not to be kept.
+     */
+    picture?: "opening" | "leaving";
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -76,10 +83,11 @@ export function GenosPage({
         AccessibilityInfo.announceForAccessibility(t.tasks.copied);
         setCopied(true);
     };
-    const shown = copied ? t.tasks.copied : held?.bar.title || title;
+    const path = teamId ? page({ teamId, language }) : null;
+    const { image, keep, gone } = usePagePicture(picture ? path : null);
+    const shown = copied ? t.tasks.copied : held?.bar.title || image?.title || title;
 
-    if (!teamId) return null;
-    const path = page({ teamId, language });
+    if (path === null) return null;
     return (
         <>
             <Stack.Screen options={{ title: shown }} />
@@ -88,7 +96,18 @@ export function GenosPage({
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}
                 path={path}
-                cover={<TakingShape shape={pageShape(path)} />}
+                cover={
+                    image === undefined ? null : image ? (
+                        <PagePictureView image={image} />
+                    ) : (
+                        <TakingShape shape={pageShape(path)} />
+                    )
+                }
+                picture={
+                    picture
+                        ? { up: !!image, keep, gone, leaving: picture === "leaving" }
+                        : undefined
+                }
                 kept={kept}
                 onOpenLink={(url) => {
                     const target = openable(url);
