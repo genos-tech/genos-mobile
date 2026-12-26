@@ -400,7 +400,9 @@ check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
 # Every kind of formatting goes into the native field and must come back the same.
 check rich-round-trip light round-trip "${chat[@]}" -genosTestPress round-trip
-echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
+if [ "$taken" ]; then
+    echo "NOTE rich-round-trip: $(preference genosRoundTrip)"
+fi
 check choose-files-light light choose-files "${chat[@]}" -genosTestPress choose-files
 check choose-files-japanese dark choose-files "${chat[@]}" -genosTestPress choose-files \
     "${japanese[@]}"
