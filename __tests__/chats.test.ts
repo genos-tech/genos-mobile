@@ -655,3 +655,109 @@ test("pins and mutes that could not be read are asked for again by themselves", 
     await wait(10_000);
     expect(ids()).toEqual(["old", "new", "mid"]);
 });
+
+describe("what the person does with a chat", () => {
+    /** The server's list of mutes, with a part this app does not know. */
+    const other = { chat_type: 4, chat_id: "x", chat_name: "Ada, Ben", since: 7 };
+    async function act(over: { down?: boolean; answer?: unknown; ack?: unknown } = {}) {
+        const sent: unknown[] = [];
+        const saved: unknown[] = [];
+        const { store } = await setup();
+        const chats = createChats({
+            store,
+            api: {
+                get: async () => {
+                    if (over.down) throw new ApiError("offline");
+                    return "answer" in over ? over.answer : { muted_chats: [other] };
+                },
+                put: async (_path: string, body: unknown) => void saved.push(body),
+            } as unknown as Api,
+            send: async (name, payload) => {
+                sent.push([name, payload]);
+                return "ack" in over ? over.ack : { ok: true };
+            },
+            userId: "me",
+            teamId: "t",
+        });
+        await chats.open();
+        return { chats, sent, saved };
+    }
+    const one = { id: "c1", kind: 2 };
+
+    test("a pin shows at once and goes to the other devices", async () => {
+        const { chats, sent } = await act();
+        const done = chats.pin("c1", true);
+        await settle();
+        expect(chats.get().pinned.has("c1")).toBe(true);
+        expect(await done).toBe("done");
+        await chats.pin("c1", false);
+        expect(chats.get().pinned.has("c1")).toBe(false);
+        expect(sent).toEqual([
+            ["pin.add", { channel_id: "c1" }],
+            ["pin.remove", { channel_id: "c1" }],
+        ]);
+    });
+
+    test("a pin the server does not take is taken back", async () => {
+        const without = await act({ ack: null });
+        expect(await without.chats.pin("c1", true)).toBe("offline");
+        const refused = await act({ ack: { ok: false } });
+        expect(await refused.chats.pin("c1", true)).toBe("refused");
+        for (const { chats } of [without, refused]) expect(chats.get().pinned.size).toBe(0);
+    });
+
+    test("a mute leaves the others as they are", async () => {
+        const { chats, saved } = await act();
+        expect(await chats.mute(one, "Kiosk launch", true)).toBe("done");
+        expect(chats.get().muted.has("c1")).toBe(true);
+        expect(await chats.mute(one, "Kiosk launch", false)).toBe("done");
+        expect(chats.get().muted.has("c1")).toBe(false);
+        const mine = { chat_type: 2, chat_id: "c1", chat_name: "Kiosk launch" };
+        expect(saved).toEqual([{ muted_chats: [other, mine] }, { muted_chats: [other] }]);
+    });
+
+    test("a list of mutes from before the mute does not undo it", async () => {
+        const { store } = await setup();
+        const held: (() => void)[] = [];
+        const hold = () => new Promise<void>((resolve) => held.push(resolve));
+        let asked = 0;
+        const chats = createChats({
+            store,
+            api: {
+                get: async (path: string) => {
+                    if (!path.includes("notification")) return { pins: [], channels: [] };
+                    asked += 1;
+                    // The second one is the app's own, on its way while the mute is saved.
+                    if (asked === 2) await hold();
+                    return { muted_chats: [] };
+                },
+                put: hold,
+            } as unknown as Api,
+            userId: "me",
+            teamId: "t",
+        });
+        await chats.open();
+        const done = chats.mute(one, "Kiosk launch", true);
+        await settle();
+        const connected = chats.onConnected();
+        await settle();
+        const [saved, answered] = held;
+        saved!();
+        expect(await done).toBe("done");
+        answered!();
+        await connected;
+        expect(asked).toBe(2);
+        expect(chats.get().muted.has("c1")).toBe(true);
+    });
+
+    test("without a connection, or with a list nobody can read, nothing is written", async () => {
+        const offline = await act({ down: true });
+        expect(await offline.chats.mute(one, "", true)).toBe("offline");
+        const odd = await act({ answer: {} });
+        expect(await odd.chats.mute(one, "", true)).toBe("refused");
+        for (const { chats, saved } of [offline, odd]) {
+            expect(saved).toEqual([]);
+            expect(chats.get().muted.size).toBe(0);
+        }
+    });
+});

@@ -19,6 +19,7 @@ jest.mock("expo-router", () => {
         useRouter: () => ({ push: mockPush }),
         useLocalSearchParams: () => mockParams,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+        Link: jest.requireActual("./helpers/link").Link,
         Color: {},
     };
 });

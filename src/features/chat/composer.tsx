@@ -11,6 +11,9 @@ import {
     View,
 } from "react-native";
 
+import { Menu } from "@/components/menu";
+import { Press } from "@/components/press";
+import { SendButton } from "@/components/send-button";
 import { ThemedText } from "@/components/themed-text";
 import { useDraft } from "@/features/chats/use-chats";
 import type { Data } from "@/features/data/data";
@@ -39,7 +42,6 @@ import { usePeople } from "./use-room";
 
 /** Typing pauses this long before the text is kept on the device. */
 const KEEP_MS = 400;
-const SEND = 34;
 
 const shape = { borderRadius: MIN_TOUCH / 2, borderCurve: "continuous" } as const;
 
@@ -112,7 +114,6 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
-    useTestPress("choose-files", chosen.add);
     // For the picture of a GIF that waits in the field.
     useTestPress(
         "gif-chosen",
@@ -494,19 +495,7 @@ export function Composer({
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
                 {chosen ? (
                     <Surface>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t.file.add.title}
-                            onPress={chosen.add}
-                            style={({ pressed }) => [touch, { opacity: pressed ? 0.5 : 1 }]}
-                        >
-                            <SymbolView
-                                name="plus"
-                                weight="medium"
-                                tintColor={colors.text}
-                                size={20}
-                            />
-                        </Pressable>
+                        <AddFiles chosen={chosen} />
                     </Surface>
                 ) : null}
                 <View style={{ flex: 1 }}>
@@ -530,14 +519,11 @@ export function Composer({
                                 >
                                     {t.chat.editing}
                                 </ThemedText>
-                                <Pressable
+                                <Press
                                     accessibilityRole="button"
                                     accessibilityLabel={t.chat.cancel}
                                     onPress={onCancel}
-                                    style={({ pressed }) => [
-                                        touch,
-                                        { opacity: pressed ? 0.5 : 1 },
-                                    ]}
+                                    style={touch}
                                 >
                                     <SymbolView
                                         name="xmark"
@@ -545,10 +531,13 @@ export function Composer({
                                         tintColor={colors.textSecondary}
                                         size={15}
                                     />
-                                </Pressable>
+                                </Press>
                             </View>
                         ) : null}
-                        <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+                        <View
+                            // Large words need the whole width: the buttons go below them.
+                            style={large ? null : { flexDirection: "row", alignItems: "flex-end" }}
+                        >
                             {rich ? (
                                 <RichField
                                     ref={formatted}
@@ -559,7 +548,7 @@ export function Composer({
                                     label={onCancel ? t.chat.editing : name}
                                     autoFocus={!!onCancel}
                                     style={{
-                                        flex: 1,
+                                        flex: large ? undefined : 1,
                                         minHeight: MIN_TOUCH,
                                         maxHeight: height * 0.3,
                                         ...(onCancel && { paddingTop: 0 }),
@@ -606,7 +595,7 @@ export function Composer({
                                     style={[
                                         type.body.style,
                                         {
-                                            flex: 1,
+                                            flex: large ? undefined : 1,
                                             minHeight: MIN_TOUCH,
                                             maxHeight: height * 0.3,
                                             paddingTop: onCancel ? 0 : 11,
@@ -617,77 +606,44 @@ export function Composer({
                                     ]}
                                 />
                             )}
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={emojiName}
-                                // Code takes words only.
-                                accessibilityState={{ disabled: formats.on.has("codeBlock") }}
-                                disabled={formats.on.has("codeBlock")}
-                                onPress={() => void addEmoji()}
-                                style={({ pressed }) => [
-                                    touch,
-                                    {
-                                        opacity: formats.on.has("codeBlock")
-                                            ? 0.35
-                                            : pressed
-                                              ? 0.5
-                                              : 1,
-                                    },
-                                ]}
-                            >
-                                <SymbolView
-                                    name="face.smiling"
-                                    tintColor={colors.textSecondary}
-                                    size={22}
-                                />
-                            </Pressable>
-                            {/* Gives its room to the text once there is some; "+" has it too. */}
-                            {chosen && !written ? (
-                                <Pressable
+                            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                                <Press
                                     accessibilityRole="button"
-                                    accessibilityLabel={gifName}
-                                    onPress={() => void addGif()}
-                                    style={({ pressed }) => [
+                                    accessibilityLabel={emojiName}
+                                    // Code takes words only.
+                                    accessibilityState={{ disabled: formats.on.has("codeBlock") }}
+                                    disabled={formats.on.has("codeBlock")}
+                                    onPress={() => void addEmoji()}
+                                    style={[
                                         touch,
-                                        { opacity: pressed ? 0.5 : 1 },
+                                        formats.on.has("codeBlock") && { opacity: 0.35 },
                                     ]}
                                 >
-                                    <GifMark />
-                                </Pressable>
-                            ) : null}
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={onCancel ? t.chat.save : t.chat.send}
-                                accessibilityState={{ disabled: !canSend, busy }}
-                                disabled={!canSend}
-                                onPress={send}
-                                style={touch}
-                            >
-                                {({ pressed }) => (
-                                    <View
-                                        style={{
-                                            width: SEND,
-                                            height: SEND,
-                                            borderRadius: SEND / 2,
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                            backgroundColor: canSend
-                                                ? colors.accent
-                                                : colors.fill2,
-                                            opacity: pressed ? 0.7 : 1,
-                                        }}
+                                    <SymbolView
+                                        name="face.smiling"
+                                        tintColor={colors.textSecondary}
+                                        size={22}
+                                    />
+                                </Press>
+                                {/* Gives its room to the text once there is some; "+" has it too. */}
+                                {chosen && !written ? (
+                                    <Press
+                                        accessibilityRole="button"
+                                        accessibilityLabel={gifName}
+                                        onPress={() => void addGif()}
+                                        style={touch}
                                     >
-                                        <SymbolView
-                                            name={onCancel ? "checkmark" : "arrow.up"}
-                                            weight="semibold"
-                                            tintColor={
-                                                canSend ? colors.onAccent : colors.textTertiary
-                                            }
-                                            size={18}
-                                        />
-                                    </View>
-                                )}
-                            </Pressable>
+                                        <GifMark />
+                                    </Press>
+                                ) : null}
+                                <SendButton
+                                    label={onCancel ? t.chat.save : t.chat.send}
+                                    icon={onCancel ? "checkmark" : "arrow.up"}
+                                    ready={canSend}
+                                    busy={busy}
+                                    onPress={send}
+                                />
+                            </View>
                         </View>
                     </Surface>
                 </View>
@@ -708,6 +664,27 @@ export function Composer({
                 </Surface>
             ) : null}
         </View>
+    );
+}
+
+/** The way to photos, the camera and files. */
+function AddFiles({ chosen: { choices, full } }: { chosen: ChosenFiles }) {
+    const label = useMessages().file.add.title;
+    const plus = <SymbolView name="plus" weight="medium" tintColor={colors.text} size={20} />;
+    const look = (pressed: boolean) => [touch, { opacity: pressed ? 0.5 : 1 }];
+    return full ? (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={full}
+            style={({ pressed }) => look(pressed)}
+        >
+            {plus}
+        </Pressable>
+    ) : (
+        <Menu label={label} items={choices} testPress="choose-files">
+            {(pressed) => <View style={look(pressed)}>{plus}</View>}
+        </Menu>
     );
 }
 

@@ -37,5 +37,5 @@ export function Picture({ of }: { of: ActivityRow["picture"] }) {
         // The mark has its own colors and is never tinted.
         return <Image source={genosMark} accessible={false} style={{ width: SIZE, height: 38 }} />;
     }
-    return <Avatar name={of.person} size={SIZE} />;
+    return <Avatar name={of.person} size={SIZE} userId={of.userId} />;
 }

@@ -16,7 +16,7 @@ import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
-import { colors, spacing } from "@/theme";
+import { spacing } from "@/theme";
 import type { Ask, AskOpening } from "@shared/ask";
 import { format } from "@shared/format";
 
@@ -85,7 +85,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                 ) : null}
             </Stack.Toolbar>
             <ListWithField
-                ground={colors.background}
+                ground="background"
                 top={
                     offline ? (
                         <View

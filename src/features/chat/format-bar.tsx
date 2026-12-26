@@ -3,8 +3,9 @@
  * It moves sideways; the colors open above it.
  */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 
+import { Press } from "@/components/press";
 import { useMessages } from "@/i18n";
 import {
     colors,
@@ -47,19 +48,19 @@ function Button({
     onPress: () => void;
 }) {
     return (
-        <Pressable
+        <Press
             accessibilityRole="button"
             accessibilityLabel={label}
             accessibilityState={{ selected: !!on, disabled: !!off }}
             disabled={off}
             onPress={onPress}
-            style={({ pressed }) => ({
+            style={{
                 width: MIN_TOUCH,
                 height: MIN_TOUCH,
                 alignItems: "center",
                 justifyContent: "center",
-                opacity: off ? 0.35 : pressed ? 0.5 : 1,
-            })}
+                opacity: off ? 0.35 : 1,
+            }}
         >
             <View
                 style={{
@@ -79,7 +80,7 @@ function Button({
                     size={19}
                 />
             </View>
-        </Pressable>
+        </Press>
     );
 }
 
@@ -111,19 +112,18 @@ function Swatches({
             {([null, ...editorColors] as const).map((name) => {
                 const on = name === (chosen ?? null);
                 return (
-                    <Pressable
+                    <Press
                         key={name ?? "none"}
                         accessibilityRole="button"
                         accessibilityLabel={`${title}: ${name ? t.format.colors[name] : none}`}
                         accessibilityState={{ selected: on }}
                         onPress={() => onPick(name)}
-                        style={({ pressed }) => ({
+                        style={{
                             width: MIN_TOUCH,
                             height: MIN_TOUCH,
                             alignItems: "center",
                             justifyContent: "center",
-                            opacity: pressed ? 0.5 : 1,
-                        })}
+                        }}
                     >
                         <View
                             style={{
@@ -153,7 +153,7 @@ function Swatches({
                                 A
                             </Text>
                         </View>
-                    </Pressable>
+                    </Press>
                 );
             })}
         </ScrollView>

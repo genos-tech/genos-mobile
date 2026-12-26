@@ -6,13 +6,13 @@ import {
     FlatList,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
-    Pressable,
     StyleSheet,
     View,
 } from "react-native";
 
 import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
@@ -183,20 +183,19 @@ export function ThreadScreen({
                 headerRight:
                     root && status !== "gone"
                         ? () => (
-                              <Pressable
+                              <Press
                                   accessibilityRole="button"
                                   accessibilityLabel={t.chat.menu}
                                   onPress={() => rows.menu(root)}
-                                  style={({ pressed }) => ({
+                                  style={{
                                       width: MIN_TOUCH,
                                       height: MIN_TOUCH,
                                       alignItems: "center",
                                       justifyContent: "center",
-                                      opacity: pressed ? 0.5 : 1,
-                                  })}
+                                  }}
                               >
                                   <SymbolView name="ellipsis" tintColor={colors.text} size={22} />
-                              </Pressable>
+                              </Press>
                           )
                         : undefined,
             }}

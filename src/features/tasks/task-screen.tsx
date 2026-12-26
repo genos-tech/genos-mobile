@@ -5,26 +5,28 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
     AccessibilityInfo,
     ActivityIndicator,
     FlatList,
     Linking,
-    Pressable,
     RefreshControl,
     View,
 } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
+import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
+import { UndoBar } from "@/components/undo";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -33,13 +35,20 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { taskAddress } from "@shared/links";
-import { statusName } from "@shared/task-list";
+import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
-import { DueCalendar } from "./due-calendar";
 import { openProject } from "./project-line";
-import { dueText, PriorityBars, priorityName, StatusPill } from "./status";
+import {
+    dueText,
+    EffortDot,
+    effortName,
+    PriorityBars,
+    priorityName,
+    StatusPill,
+    tintOf,
+} from "./status";
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
@@ -179,7 +188,7 @@ export function TaskScreen({
                 </Stack.Toolbar>
             ) : null}
             <ListWithField
-                ground={colors.grouped}
+                ground="grouped"
                 field={
                     value ? (
                         <CommentField page={value} onSent={() => (wrote.current = true)} />
@@ -187,94 +196,106 @@ export function TaskScreen({
                 }
             >
                 {(covered) => (
-                    <FlatList
-                        ref={list}
-                        data={rows}
-                        keyExtractor={keyOf}
-                        renderItem={({ item }) =>
-                            "heading" in item ? (
-                                <Heading text={item.heading} count={item.count} />
-                            ) : "child" in item ? (
-                                <TaskLine
-                                    row={item.child}
-                                    status={statusName(item.child, value?.statuses)}
-                                    detail={item.child.assignee?.name}
-                                    first={item.first}
-                                    last={item.last}
-                                    today={today}
-                                    times={times}
-                                    onOpen={openTask}
-                                />
-                            ) : "attached" in item ? (
-                                <Attached task={item.attached} />
-                            ) : (
-                                <Comment
-                                    comment={item.comment}
-                                    time={times.moment(item.comment.at, today)}
-                                    marked={String(item.comment.id) === commentId}
-                                />
-                            )
-                        }
-                        onScrollToIndexFailed={({ index, highestMeasuredFrameIndex: known }) => {
-                            if (tries.current++ >= MOST_TRIES) return;
-                            // As far as it is known: that brings the next rows.
-                            if (known >= 0)
-                                list.current?.scrollToIndex({ index: known, animated: false });
-                            setTimeout(() => {
-                                // The rows can be fewer now, and the person may have taken over.
-                                if (index >= length.current || tries.current > MOST_TRIES) return;
-                                list.current?.scrollToIndex({
-                                    index,
-                                    viewPosition: 0.3,
-                                    animated: false,
-                                });
-                            }, TRY_AGAIN_MS);
-                        }}
-                        onScrollBeginDrag={() => {
-                            tries.current = MOST_TRIES + 1;
-                        }}
-                        contentInsetAdjustmentBehavior="automatic"
-                        style={{ backgroundColor: colors.grouped }}
-                        keyboardDismissMode="interactive"
-                        keyboardShouldPersistTaps="handled"
-                        contentContainerStyle={{ paddingBottom: covered + spacing.md }}
-                        refreshControl={
-                            <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
-                        }
-                        ListHeaderComponent={
-                            value ? (
-                                <>
-                                    <OfflineLine page={page} />
-                                    <Top page={value} />
-                                </>
-                            ) : undefined
-                        }
-                        ListEmptyComponent={
-                            <EmptyPlace>
-                                {page.status === "gone" ? (
-                                    <Message
-                                        icon="questionmark.circle"
-                                        title={t.tasks.gone.title}
-                                        body={t.tasks.gone.body}
+                    <>
+                        <FlatList
+                            ref={list}
+                            data={rows}
+                            keyExtractor={keyOf}
+                            renderItem={({ item }) =>
+                                "heading" in item ? (
+                                    <Heading text={item.heading} count={item.count} />
+                                ) : "child" in item ? (
+                                    <TaskLine
+                                        row={item.child}
+                                        status={statusName(item.child, value?.statuses)}
+                                        tint={tintOf(statusRow(item.child, value?.statuses))}
+                                        detail={item.child.assignee?.name}
+                                        personId={item.child.assignee?.userId}
+                                        first={item.first}
+                                        last={item.last}
+                                        today={today}
+                                        times={times}
+                                        onOpen={openTask}
                                     />
-                                ) : page.status === "failed" ? (
-                                    <Failed onRetry={retry} />
+                                ) : "attached" in item ? (
+                                    <Attached task={item.attached} />
                                 ) : (
-                                    <TaskSkeleton rows={4} screen />
-                                )}
-                            </EmptyPlace>
-                        }
-                        ListFooterComponent={
-                            value && !value.comments.length ? (
-                                <ThemedText
-                                    variant="secondary"
-                                    style={{ paddingHorizontal: spacing.md }}
-                                >
-                                    {t.tasks.noComments}
-                                </ThemedText>
-                            ) : undefined
-                        }
-                    />
+                                    <Comment
+                                        comment={item.comment}
+                                        time={times.moment(item.comment.at, today)}
+                                        marked={String(item.comment.id) === commentId}
+                                    />
+                                )
+                            }
+                            onScrollToIndexFailed={({
+                                index,
+                                highestMeasuredFrameIndex: known,
+                            }) => {
+                                if (tries.current++ >= MOST_TRIES) return;
+                                // As far as it is known: that brings the next rows.
+                                if (known >= 0)
+                                    list.current?.scrollToIndex({ index: known, animated: false });
+                                setTimeout(() => {
+                                    // The rows can be fewer now, and the person may have taken over.
+                                    if (index >= length.current || tries.current > MOST_TRIES)
+                                        return;
+                                    list.current?.scrollToIndex({
+                                        index,
+                                        viewPosition: 0.3,
+                                        animated: false,
+                                    });
+                                }, TRY_AGAIN_MS);
+                            }}
+                            onScrollBeginDrag={() => {
+                                tries.current = MOST_TRIES + 1;
+                            }}
+                            contentInsetAdjustmentBehavior="automatic"
+                            style={{ backgroundColor: colors.grouped }}
+                            keyboardDismissMode="interactive"
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={{ paddingBottom: covered + spacing.md }}
+                            refreshControl={
+                                <RefreshControl
+                                    refreshing={pulled}
+                                    onRefresh={() => void pull()}
+                                />
+                            }
+                            ListHeaderComponent={
+                                value ? (
+                                    <>
+                                        <OfflineLine page={page} />
+                                        <Top page={value} />
+                                    </>
+                                ) : undefined
+                            }
+                            ListEmptyComponent={
+                                <EmptyPlace>
+                                    {page.status === "gone" ? (
+                                        <Message
+                                            icon="questionmark.circle"
+                                            title={t.tasks.gone.title}
+                                            body={t.tasks.gone.body}
+                                        />
+                                    ) : page.status === "failed" ? (
+                                        <Failed onRetry={retry} />
+                                    ) : (
+                                        <TaskSkeleton rows={4} screen />
+                                    )}
+                                </EmptyPlace>
+                            }
+                            ListFooterComponent={
+                                value && !value.comments.length ? (
+                                    <ThemedText
+                                        variant="secondary"
+                                        style={{ paddingHorizontal: spacing.md }}
+                                    >
+                                        {t.tasks.noComments}
+                                    </ThemedText>
+                                ) : undefined
+                            }
+                        />
+                        <UndoBar over={covered} />
+                    </>
                 )}
             </ListWithField>
         </>
@@ -289,7 +310,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const scale = useIconScale();
     const { projectId } = task;
     const edit = useEdits({ task, statuses });
-    useTestPress("task-status", edit.status);
+    useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
@@ -319,7 +340,16 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 people.join(", ") + (task.moreAssignees ? ` +${task.moreAssignees}` : "") ||
                 t.tasks.nobody,
             quiet: !people.length,
-            mark: people.length === 1 ? <Avatar name={people[0]!} size={26 * scale} /> : null,
+            mark:
+                people.length === 1 ? (
+                    <Avatar
+                        name={people[0]!}
+                        size={26 * scale}
+                        userId={
+                            task.assignee?.name === people[0] ? task.assignee?.userId : undefined
+                        }
+                    />
+                ) : null,
             choose: edit.assignee,
             busy: edit.asking,
         },
@@ -330,15 +360,6 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             color: due?.color,
             mark: due ? <Mark icon="calendar" color={due.color} /> : null,
             choose: edit.due,
-            below: edit.calendar ? (
-                <DueCalendar
-                    due={task.due}
-                    today={today}
-                    onSave={edit.saveDue}
-                    onClose={edit.due}
-                />
-            ) : undefined,
-            expanded: edit.calendar,
         },
         {
             name: t.tasks.priority,
@@ -347,7 +368,18 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             mark: task.priority ? (
                 <PriorityBars priority={task.priority} scale={1.25 * scale} />
             ) : null,
-            choose: edit.priority,
+            choose: edit.offline ? edit.sayOffline : undefined,
+            menu: edit.offline
+                ? undefined
+                : { items: edit.priorityItems, testPress: "task-priority" },
+        },
+        {
+            name: t.tasks.effort,
+            value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
+            quiet: !task.effort,
+            mark: task.effort ? <EffortDot effort={task.effort} size={11 * scale} /> : null,
+            choose: edit.offline ? edit.sayOffline : undefined,
+            menu: edit.offline ? undefined : { items: edit.effortItems, testPress: "task-effort" },
         },
         ...refs(t.tasks.milestone, "flag", [task.milestone]),
         ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
@@ -364,6 +396,14 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             : []),
     ];
 
+    const pill = {
+        status: task.status,
+        name: statusName(task, statuses),
+        tint: tintOf(statusRow(task, statuses)),
+        size: 22 * scale,
+        said: `${t.tasks.status}, ${statusName(task, statuses)}`,
+    };
+
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
@@ -371,46 +411,51 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {task.title}
                 </ThemedText>
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
-                    <StatusPill
-                        status={task.status}
-                        name={statusName(task, statuses)}
-                        size={22 * scale}
-                        said={`${t.tasks.status}, ${statusName(task, statuses)}`}
-                        onPress={edit.status}
-                    />
+                    {edit.offline ? (
+                        <StatusPill {...pill} onPress={edit.sayOffline} />
+                    ) : (
+                        <Menu
+                            label={t.tasks.status}
+                            value={pill.name}
+                            items={edit.statusItems}
+                            testPress="task-status"
+                        >
+                            {(held) => <StatusPill {...pill} held={held} />}
+                        </Menu>
+                    )}
                 </View>
             </View>
             {fields.map((field, index) => (
-                <Fragment key={`${field.name}:${index}`}>
-                    <FieldRow field={field} {...placeOf(index, fields.length)} />
-                    {field.below}
-                </Fragment>
+                <FieldRow
+                    key={`${field.name}:${index}`}
+                    field={field}
+                    {...placeOf(index, fields.length)}
+                />
             ))}
             <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>
                 <View style={{ flex: 1 }}>
                     <Heading text={t.tasks.description} count={0} />
                 </View>
                 {editDescription ? (
-                    <Pressable
+                    <Press
                         accessibilityRole="button"
                         accessibilityLabel={t.tasks.editDescription}
                         onPress={editDescription}
-                        style={({ pressed }) => ({
+                        style={{
                             minWidth: MIN_TOUCH,
                             minHeight: MIN_TOUCH,
                             alignItems: "center",
                             justifyContent: "center",
                             // Level with the heading, which has more room above than below.
                             marginTop: 6,
-                            opacity: pressed ? 0.5 : 1,
-                        })}
+                        }}
                     >
                         <SymbolView
                             name="pencil"
                             tintColor={colors.accentText}
                             size={20 * scale}
                         />
-                    </Pressable>
+                    </Press>
                 ) : null}
             </View>
             <View style={{ paddingHorizontal: spacing.md, paddingBottom: 6 }}>
@@ -498,26 +543,25 @@ interface Field {
     open?: () => void;
     /** Another value can be chosen. */
     choose?: () => void;
+    /** Another value can be chosen from a menu at the row. */
+    menu?: { items: MenuItem[]; testPress: string };
     /** What is asked for before that is on its way. */
     busy?: boolean;
-    expanded?: boolean;
-    /** Between this row and the next. */
-    below?: ReactNode;
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, busy, expanded } = field;
-    return (
+    const { name, value, quiet, color, mark, open, choose, menu, busy } = field;
+    const row = (held?: boolean) => (
         <CardRow
             first={first}
             last={last}
+            held={held}
             label={`${name}, ${value}`}
             onPress={open ?? choose}
             busy={busy}
-            expanded={expanded}
             style={{
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",
@@ -549,7 +593,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 </ThemedText>
                 {busy ? (
                     <ActivityIndicator size="small" color={colors.textSecondary} />
-                ) : open || choose ? (
+                ) : open || choose || menu ? (
                     <SymbolView
                         name={open ? "chevron.forward" : "chevron.up.chevron.down"}
                         tintColor={colors.textTertiary}
@@ -558,6 +602,12 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 ) : null}
             </View>
         </CardRow>
+    );
+    if (!menu) return row();
+    return (
+        <Menu label={name} value={value} items={menu.items} testPress={menu.testPress}>
+            {row}
+        </Menu>
     );
 }
 
@@ -588,7 +638,7 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Avatar name={comment.by.name} size={PICTURE} />
+            <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
                 <View
                     style={{

@@ -18,8 +18,14 @@ jest.mock("expo-router", () => ({
     get router() {
         return mockRouter;
     },
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
-    Stack: { SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar },
+    Stack: {
+        SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar,
+    },
+}));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
 }));
 const mockRouter = { push: mockPush };
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
@@ -222,6 +228,28 @@ const spoken = (name: string) =>
         screen.getByRole("button", { name: new RegExp(`^${name}\\.`) }).props.accessibilityLabel
     );
 
+test("a chat is read, muted or pinned from its row, which offers the way back", async () => {
+    marked.pins = ["b"];
+    const chats = setup(() => [chat("a", 5, { unreadCount: 2 }), chat("b", 6)]);
+    const pin = jest.spyOn(chats, "pin").mockResolvedValue("done");
+    const mute = jest.spyOn(chats, "mute").mockResolvedValue("done");
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}\\.`) });
+    const labels = (name: string) =>
+        row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
+    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    const say = (name: string, actionName: string) =>
+        fireEvent(row(name), "accessibilityAction", { nativeEvent: { actionName } });
+    await say("Chat a", "read");
+    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin"]);
+    await say("Chat a", "pin");
+    expect(pin).toHaveBeenCalledWith("a", true);
+    await say("Chat b", "mute");
+    expect(mute).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }), "Chat b", true);
+});
+
 test("a pinned chat comes first with a pin, a muted one has its mark, and both are said", async () => {
     marked.pins = ["c"];
     marked.muted = ["b"];
@@ -349,20 +377,24 @@ describe("search", () => {
         expect(results().at(-1)).toMatch(/^Old\. text/);
     });
 
-    test("the keyboard gets its room at the end, and the start is left to the system", async () => {
+    test("what is found begins right below the field and ends above the keyboard", async () => {
         const state = { height: 336, isVisible: true } as IKeyboardState;
         const keyboard = jest.mocked(useKeyboardState);
         const closed = keyboard.getMockImplementation();
-        keyboard.mockImplementation((select) => select!(state));
         await open();
         await type("chat");
-        const { props } = screen.getByTestId("search-results");
+        const list = () => screen.getByTestId("search-results").props;
+        // The bar at the top and its field, with no room for the large title.
+        expect(list().contentContainerStyle).toEqual({ paddingTop: 62 + 54 });
+        expect(list().contentInset).toEqual({ bottom: 34 });
+        keyboard.mockImplementation((select) => select!(state));
+        await type("chats");
         keyboard.mockImplementation(closed);
-        expect(props.contentInset).toEqual({ bottom: 336 });
-        expect(props.scrollIndicatorInsets).toEqual({ bottom: 336 });
-        expect(props.contentInsetAdjustmentBehavior).toBe("automatic");
-        // It would scroll the first results behind the field.
-        expect(props.automaticallyAdjustKeyboardInsets).toBeFalsy();
+        expect(list().contentInset).toEqual({ bottom: 336 });
+        expect(list().scrollIndicatorInsets).toEqual({ top: 62 + 54, bottom: 336 });
+        // Two that move the list would not agree about the first results.
+        expect(list().contentInsetAdjustmentBehavior).toBe("never");
+        expect(list().automaticallyAdjustKeyboardInsets).toBeFalsy();
     });
 
     test("a search that is not complete says so, and can be tried again", async () => {

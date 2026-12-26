@@ -26,7 +26,7 @@ export function SettingsScreen() {
             <Stack.Toolbar placement="left">
                 <Stack.Toolbar.Button
                     icon="xmark"
-                    accessibilityLabel={t.account.close}
+                    accessibilityLabel={t.chat.close}
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>

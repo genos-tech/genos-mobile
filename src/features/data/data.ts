@@ -41,7 +41,9 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
+import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
+import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
@@ -67,6 +69,10 @@ export interface Data {
     chats: Chats;
     /** Who is online. */
     presence: Presence;
+    /** Whose picture is where. */
+    profilePictures: ProfilePictures;
+    /** What a project is, as it was last read. */
+    projectProfiles: ProjectProfiles;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
@@ -219,6 +225,14 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await capture.open();
+    const profilePictures = createProfilePictures({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        onError,
+    });
+    await profilePictures.open();
+    const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const presence = createPresence();
     const asked = api;
     // Kept out of a release: `app.config.ts` refuses the switch there.
@@ -290,7 +304,10 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestFlags,
                 fillWithTestInbox,
                 fillWithTestNotes,
+                fillWithTestPictures,
+                fillWithTestProject,
                 fillWithTestTasks,
+                testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
             gifs = testGifs;
@@ -305,7 +322,11 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
+            await fillWithTestPictures(store);
+            await fillWithTestProject(store, userId);
+            await profilePictures.open();
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
         }
@@ -365,6 +386,8 @@ async function start(account: OpenAccount): Promise<Running> {
             store,
             chats,
             presence,
+            profilePictures,
+            projectProfiles,
             starter,
             team: teamOf(starter),
             groups: async () => groups,
@@ -395,6 +418,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     askEnds,
                     end,
                     () => presence.stop(),
+                    () => profilePictures.stop(),
                     () => emoji.stop(),
                     () => pictures.stop(),
                     () => capture.stop(),
@@ -419,6 +443,8 @@ async function start(account: OpenAccount): Promise<Running> {
             void inbox
                 .onConnected()
                 .finally(() => flags.onConnected())
+                // Everything works without them.
+                .finally(() => profilePictures.refresh())
                 // Last: nothing waits for it, and the catalog is large.
                 .finally(() => emoji.refresh());
             void tasks.onConnected();
@@ -457,6 +483,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         api,
         sendReads: () => reads.flush(),
+        send: (name, payload) => live.request(name, payload),
         userId,
         teamId,
         subscribe: (channelId) =>
@@ -526,6 +553,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => sync.stop(),
             () => chats.stop(),
             () => presence.stop(),
+            () => profilePictures.stop(),
             () => emoji.stop(),
             () => pictures.stop(),
             () => reads.stop(),
@@ -600,6 +628,8 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         chats,
         presence,
+        profilePictures,
+        projectProfiles,
         starter,
         team: teamOf(starter),
         groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),

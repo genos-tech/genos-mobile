@@ -9,10 +9,14 @@ import {
     Alert,
     FlatList,
     AppState,
+    Keyboard,
     Linking,
     ScrollView,
+    StyleSheet,
     View,
 } from "react-native";
+
+import { KeyboardController } from "react-native-keyboard-controller";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
 import { ThreadScreen } from "@/features/chat/thread-screen";
@@ -21,6 +25,7 @@ import { type DataState, useDataState } from "@/features/data/data";
 import { answerEmoji } from "@/features/emoji/pick";
 import { answerGif } from "@/features/gif/pick";
 import { createStore, migrate } from "@/features/offline/store";
+import { haptics } from "@/platform/haptics";
 import { outgoingFiles } from "@/platform/outgoing-folder";
 import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
@@ -38,10 +43,12 @@ import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
 import { createSync } from "@shared/sync";
 
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
     Color: {},
     Stack: {
         Screen: (props: { options?: object }) => {
@@ -78,20 +85,29 @@ jest.mock("@/features/session/session", () => ({
         account: { userId: "me", teamId: "t", name: "Mika Lund" },
     }),
 }));
-// The system tells when a sheet is gone; its stand-in for tests does not.
+// The system tells when a sheet is up and when it is gone; its stand-in for tests does not.
 jest.mock("react-native/Libraries/Modal/Modal", () => {
     const { useEffect, useRef } = jest.requireActual("react");
-    function MockModal(props: { visible: boolean; onDismiss?: () => void; children: unknown }) {
-        const { visible, onDismiss, children } = props;
-        const before = useRef(visible);
+    function MockModal(props: {
+        visible: boolean;
+        onShow?: () => void;
+        onDismiss?: () => void;
+        children: unknown;
+    }) {
+        const { visible, onShow, onDismiss, children } = props;
+        const before = useRef(false);
         useEffect(() => {
+            if (!before.current && visible) mockSheet.up = () => onShow?.();
+            if (!before.current && visible && !mockSheet.slow) onShow?.();
             if (before.current && !visible) onDismiss?.();
             before.current = visible;
-        }, [visible, onDismiss]);
+        }, [visible, onShow, onDismiss]);
         return visible ? children : null;
     }
     return { __esModule: true, default: MockModal };
 });
+/** A slow sheet is only up once the test calls `up`. */
+const mockSheet = { slow: false, up: () => {} };
 // Every call is one row drawn.
 jest.mock("@shared/notice", () => {
     const actual = jest.requireActual("@shared/notice");
@@ -401,28 +417,24 @@ test("sending: the text leaves the field, shows at once, and is one message in t
 
 test("a message that was refused can be sent again, copied or deleted", async () => {
     const { link } = await setup([message(1)]);
-    const sheet = jest
-        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-        .mockImplementation(() => {});
     await show();
     link.answer = { ok: false, code: "FORBIDDEN" };
     await type("Too early");
-    const pick = async (index: number) => {
-        await fireEvent.press(screen.getByText("Not sent. Tap to try again"));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Try again", "Copy", "Delete", "Cancel"]);
-        chosen(index);
+    const words = "Not sent. Tap to try again";
+    const pick = async (title: string) => {
+        expect(menuChoices(words)).toEqual(["Try again", "Copy", "Delete"]);
+        await chooseFrom(words, title);
         await settle();
     };
-    await pick(1);
+    await pick("Copy");
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("Too early");
     link.answer = null;
-    await pick(0);
-    expect(screen.queryByText("Not sent. Tap to try again")).toBeNull();
+    await pick("Try again");
+    expect(screen.queryByLabelText(words)).toBeNull();
     expect(screen.getAllByText("Too early")).toHaveLength(1);
     link.answer = { ok: false, code: "FORBIDDEN" };
     await type("Never mind");
-    await pick(2);
+    await pick("Delete");
     expect(screen.queryByText("Never mind")).toBeNull();
 });
 
@@ -594,9 +606,11 @@ const openMenu = async (text: string) => {
     await settle();
 };
 const choice = (name: string) => screen.queryByRole("menuitem", { name });
+/** The message goes back to its row first. */
+const menuGone = () => act(async () => void (await new Promise((done) => setTimeout(done, 200))));
 const pick = async (name: string) => {
     await fireEvent.press(choice(name)!);
-    await settle();
+    await menuGone();
 };
 
 test("the menu of a message has what this person can do with it", async () => {
@@ -613,7 +627,7 @@ test("the menu of a message has what this person can do with it", async () => {
             .getAllByRole("menuitem")
             .map((one) => one.props.accessibilityLabel as string);
         await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-        await settle();
+        await menuGone();
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
@@ -716,7 +730,7 @@ test("reactions: from the menu and on the message, and a failed one is taken bac
     await show();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "React with 🎉" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("reaction.add", expect.objectContaining({ emoji: "🎉" }));
     const chip = () => screen.queryByRole("button", { name: "🎉 1" });
     expect(chip()).toBeSelected();
@@ -749,7 +763,7 @@ test("editing: the text is in the field, and what was being written comes back",
     expect(screen.getByLabelText("Edit message").props.value).toBe("Text one");
     link.up = true;
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
-    await settle();
+    await menuGone();
     expect(did).toHaveBeenLastCalledWith("message.edit", {
         message_id: "m00001",
         body: [expect.objectContaining({ type: "paragraph" })],
@@ -1080,7 +1094,7 @@ test("the press that closes the menu is in its list, behind the cards", async ()
     // The first child is drawn under the cards that follow it.
     expect(beside.parent!.children[0]).toBe(beside);
     await fireEvent.press(beside);
-    await settle();
+    await menuGone();
     expect(choice("Copy")).toBeNull();
 });
 
@@ -1124,13 +1138,9 @@ describe("photos and files", () => {
     };
     /** Taps + and one of the ways: photos, camera, files. */
     const add = async (index: number) => {
-        const sheet = jest
-            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-            .mockImplementation(() => {});
-        await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Photos", "Camera", "Files", "GIF", "Cancel"]);
-        chosen(index);
+        const ways = menuChoices("Add to your message");
+        expect(ways).toEqual(["Photos", "Camera", "Files", "GIF"]);
+        await chooseFrom("Add to your message", ways[index]!);
         await settle();
     };
     const send = async () => {
@@ -1152,7 +1162,9 @@ describe("photos and files", () => {
         await send();
         // It left the field, and waits in the chat.
         expect(screen.queryByRole("button", { name: "Remove sign.png" })).toBeNull();
-        expect(screen.getByText("Sending, 42%")).toBeOnTheScreen();
+        expect(
+            screen.getByText("Sending, 42%", { includeHiddenElements: true })
+        ).toBeOnTheScreen();
         const row = screen.getByLabelText(/^Mika Lund, .+ Photo sign\.png\. Not sent yet$/);
         expect(row.props.accessibilityActions).toContainEqual({ name: "activate" });
         expect(sent).toEqual([]);
@@ -1172,11 +1184,8 @@ describe("photos and files", () => {
         await fireEvent.changeText(field(), "Here");
         await send();
         expect(uploads).toHaveLength(1);
-        const sheet = jest.mocked(ActionSheetIOS.showActionSheetWithOptions);
-        await fireEvent.press(screen.getByText("Here"));
-        const [options, chosen] = sheet.mock.calls.at(-1)!;
-        expect(options.options).toEqual(["Copy", "Delete", "Cancel"]);
-        chosen(1);
+        expect(menuChoices("Not sent yet")).toEqual(["Copy", "Delete"]);
+        await chooseFrom("Not sent yet", "Delete");
         await settle();
         expect(await store.unsent()).toEqual([]);
         expect(screen.queryByText("Here")).toBeNull();
@@ -1202,7 +1211,7 @@ describe("photos and files", () => {
         await send();
         uploads[0]!.end(413, { error: "x", limit_mb: 5 });
         await settle();
-        expect(screen.getByText("Not sent: a file is larger than 5 MB")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Not sent: a file is larger than 5 MB")).toBeOnTheScreen();
     });
 
     test("no camera, and a picture that cannot be read: each is told", async () => {
@@ -1258,9 +1267,9 @@ test.each([
     const { chats } = await setup([message(1)]);
     chats.onEvent("channel.updated", { id: "c1", ...row });
     await show();
-    // A chat of two has its name only, which is the plain title.
-    if (!words) return expect(mockHeader.headerTitle).toBeUndefined();
     const bar = await render(mockHeader.headerTitle!());
+    // A chat of two has its name and picture only.
+    if (!words) return expect(bar.queryByText(/member/)).toBeNull();
     expect(bar.getByText(words)).toBeOnTheScreen();
 });
 
@@ -1281,6 +1290,9 @@ describe("search and one message", () => {
         const rows = screen.getAllByRole("button", { name: /^Ben Okafor\. Text \d+\./ });
         // 7, 70 to 79, and the others with a 7; the newest first.
         expect(rows[0]!.props.accessibilityLabel).toMatch(/Text 117/);
+        // The bar of a chat is solid: the results already begin below it.
+        const found = screen.getByTestId("search-results");
+        expect(found.props.contentContainerStyle).toEqual({ paddingTop: 0 });
         await fireEvent.press(rows[0]!);
         expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1?messageId=m00117");
         await fireEvent.changeText(search, "");
@@ -1412,8 +1424,10 @@ test("the bar follows a chat that drops to one member, and one that grows again"
         chats.onEvent("channel.updated", { ...group, title: "Kiosk review", memberCount: 1 })
     );
     expect(mockHeader.title).toBe("Kiosk review");
-    // Without its two lines the bar shows the plain title.
-    expect(mockHeader.headerTitle).toBeUndefined();
+    // Then the bar has the name alone.
+    const one = await render(mockHeader.headerTitle!());
+    expect(one.getByText("Kiosk review")).toBeOnTheScreen();
+    expect(one.queryByText(/member/)).toBeNull();
 
     await act(() => chats.onEvent("channel.updated", { ...group, memberCount: 2 }));
     const bar = await render(mockHeader.headerTitle!());
@@ -1431,7 +1445,7 @@ test("the + of the menu opens the picker, and what is chosen there is only ever 
     await show();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
-    await settle();
+    await menuGone();
     expect(mockRouter.push).toHaveBeenCalledWith("/emoji");
     await act(async () => answerEmoji("🚀"));
     await settle();
@@ -1442,7 +1456,7 @@ test("the + of the menu opens the picker, and what is chosen there is only ever 
     did.mockClear();
     await openMenu("Text 1");
     await fireEvent.press(screen.getByRole("button", { name: "More reactions" }));
-    await settle();
+    await menuGone();
     await act(async () => answerEmoji("🚀"));
     await settle();
     expect(did).not.toHaveBeenCalled();
@@ -1523,6 +1537,71 @@ test("closing the picker without a choice leaves the text as it was", async () =
     expect(field().props.value).toBe("Well");
 });
 
+test("a held message leaves its row empty until it is back, and is felt once", async () => {
+    const felt = jest.spyOn(haptics, "caught");
+    await setup([message(1), message(2)]);
+    await show();
+    const rowIsEmpty = () => {
+        const all = screen.getAllByLabelText(/Text 1$/, { includeHiddenElements: true });
+        const row = all.find((one) => one.props.accessibilityActions)!;
+        return StyleSheet.flatten(row.props.style).opacity === 0;
+    };
+    mockSheet.slow = true;
+    await openMenu("Text 1");
+    // It is not shown before it is known where everything fits.
+    expect(rowIsEmpty()).toBe(false);
+    const height = (of: Parameters<typeof fireEvent>[0], points: number) =>
+        fireEvent(of, "layout", { nativeEvent: { layout: { height: points } } });
+    const held = screen
+        .getAllByLabelText(/Text 1$/)
+        .find((one) => !one.props.accessibilityActions)!;
+    await height(screen.getByRole("button", { name: "More reactions" }), 52);
+    await height(held, 80);
+    expect(rowIsEmpty()).toBe(false);
+    await height(screen.getByRole("menuitem", { name: "Copy" }), 400);
+    // Nor before the system has the sheet on the screen: nobody would see it move.
+    expect(rowIsEmpty()).toBe(false);
+    await act(async () => mockSheet.up());
+    mockSheet.slow = false;
+    expect(rowIsEmpty()).toBe(true);
+    expect(felt).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    expect(rowIsEmpty()).toBe(false);
+    expect(felt).toHaveBeenCalledTimes(1);
+});
+
+test("a second tap while the menu goes away gives no second reaction", async () => {
+    const { did } = await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    const party = screen.getByRole("button", { name: "React with 🎉" });
+    await fireEvent.press(party);
+    await fireEvent.press(party);
+    await fireEvent.press(screen.getByRole("button", { name: "React with 👍" }));
+    await menuGone();
+    expect(did.mock.calls.filter(([what]) => what === "reaction.add")).toHaveLength(1);
+});
+
+test("the keyboard comes back after what stays in the chat, not after what leaves it", async () => {
+    await setup([message(1)]);
+    await show();
+    jest.spyOn(Keyboard, "isVisible").mockReturnValue(true);
+    const away = jest.spyOn(Keyboard, "dismiss");
+    const back = jest.spyOn(KeyboardController, "setFocusTo");
+    await openMenu("Text 1");
+    expect(away).toHaveBeenCalledTimes(1);
+    await pick("Copy");
+    expect(back).toHaveBeenCalledTimes(1);
+    await openMenu("Text 1");
+    await pick("Remind me…");
+    expect(back).toHaveBeenCalledTimes(1);
+    await openMenu("Text 1");
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
+    expect(back).toHaveBeenCalledTimes(2);
+});
+
 const YES = {
     id: "g",
     title: "Yes GIF",
@@ -1557,12 +1636,8 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     await show();
     await fireEvent.changeText(field(), "Well");
     expect(screen.queryByRole("button", { name: "Add GIF" })).toBeNull();
-    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation();
-    await fireEvent.press(screen.getByRole("button", { name: "Add to your message" }));
-    const [{ options }, pick] = sheet.mock.calls[0]!;
-    await act(async () => pick(options.indexOf("GIF")));
+    await chooseFrom("Add to your message", "GIF");
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(null));
     expect(field().props.value).toBe("Well");
-    sheet.mockRestore();
 });

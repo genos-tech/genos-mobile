@@ -142,6 +142,9 @@ screen has no Update button.
   encrypted store. [`WebCacheOff.swift`](modules/genos-transfer/ios/WebCacheOff.swift) turns that
   off for the whole app before the first request, and deletes what an earlier version left. Expo's
   `fetch` ignores `cache: "no-store"`, so this cannot be done in `src/platform/http.ts`.
+- A short choice opens the system's own menu where it was tapped: [`menu.tsx`](src/components/menu.tsx),
+  over a native part of our own ([`modules/genos-menu`](modules/genos-menu)), so that each symbol
+  keeps the color of its meaning and the simulator job can open it for a picture.
 - What was fetched is in one folder, which the system never backs up and sign-out deletes.
   [`shared/file-kind.ts`](shared/file-kind.ts) reads what a file is from its content, never from
   its name: pictures are drawn, documents open in the system's viewer, and everything else, web

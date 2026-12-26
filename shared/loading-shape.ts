@@ -76,7 +76,7 @@ export const LOADING_SHAPES = {
         ...times(3, line(44, 12, 2, "100%")),
     ],
     /** A sheet that waits for what it needs: one field and a row of chips. */
-    sheet: [text("56%", 18, 18), line(44, 12, 14, "100%"), line(32, 16, 0, 76, 76, 76)],
+    sheet: [line(44, 12, 14, "100%"), line(32, 16, 0, 76, 76, 76)],
 } satisfies Record<string, readonly Line[]>;
 
 export type LoadingShape = keyof typeof LOADING_SHAPES;

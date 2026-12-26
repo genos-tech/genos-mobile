@@ -70,6 +70,9 @@
     "jest": {
         "preset": "jest-expo",
         "resolver": "react-native-reanimated/jest/resolver",
+        "setupFiles": [
+            "<rootDir>/__tests__/helpers/gestures.ts"
+        ],
         "testPathIgnorePatterns": [
             "/node_modules/",
             "/ios/",

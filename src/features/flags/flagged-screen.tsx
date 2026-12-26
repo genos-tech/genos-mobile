@@ -1,17 +1,18 @@
 import { type Href, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { EmptyPlace, Message as Notice } from "@/components/message-view";
 import { Pill } from "@/components/pill";
+import { MovingList } from "@/components/moving-list";
+import { TEST_PRESSES } from "@/platform/test-press";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
 import { useChats } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
-import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import { chatName } from "@shared/chat-row";
@@ -66,12 +67,12 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
     );
     const mark = useCallback(
         (id: string, done: boolean) => {
-            haptics.selection();
             const outcome = done ? actions?.complete(id) : actions?.reopen(id);
             void outcome?.then(tell, () => tell("refused"));
         },
         [actions, tell]
     );
+    const remind = useCallback((id: string) => router.push(`/remind?messageId=${id}`), [router]);
     const names = useMemo(
         () => new Map(list?.chats.map((chat) => [chat.id, chatName(chat, userId, t.chats.row)])),
         [list?.chats, userId, t]
@@ -84,7 +85,7 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
     };
     const offline = list?.offline ? list.asOf : null;
     return (
-        <FlatList
+        <MovingList
             data={ready ? ids : []}
             keyExtractor={keyOf}
             renderItem={({ item: id }) => {
@@ -100,6 +101,8 @@ export function FlaggedScreen({ onReady }: { onReady?: () => void }) {
                         now={now}
                         onOpen={show}
                         onMark={mark}
+                        onRemind={remind}
+                        testPress={TEST_PRESSES && id === ids[1] ? "flagged-swipe" : undefined}
                     />
                 );
             }}

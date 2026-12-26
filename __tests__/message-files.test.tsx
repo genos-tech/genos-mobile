@@ -18,7 +18,11 @@ const device = jest.mocked(FileSystem.File) as unknown as {
     previews: boolean;
 };
 
-jest.mock("expo-router", () => ({ Color: {}, router: { push: jest.fn() } }));
+jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
+    Color: {},
+    router: { push: jest.fn() },
+}));
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn() }));
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000002c4000001bc", "hex");

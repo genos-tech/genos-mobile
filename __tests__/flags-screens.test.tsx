@@ -9,9 +9,14 @@ import { ApiError } from "@shared/api";
 import { createChats } from "@shared/chats";
 
 import { chatMessage, testFlags } from "./helpers/flags";
+import { swipe } from "./helpers/swipes";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+    Link: jest.requireActual("./helpers/link").Link,
+    Color: {},
+    useRouter: () => mockRouter,
+}));
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -93,6 +98,21 @@ test("one that is done stays in its place, says so, and can be taken back", asyn
     await fireEvent.press(button("Reopen: Ben Okafor"));
     await settle();
     expect(flags.get().open).toEqual(["m2", "m1"]);
+});
+
+test("a swipe marks it done and back, or asks when to be reminded", async () => {
+    const { flags } = await setup("m1");
+    await render(<FlaggedScreen />);
+    await swipe(0, 20, 700);
+    await settle();
+    expect(flags.get().open).toEqual([]);
+    const say = (actionName: string) =>
+        fireEvent(button(/Words of m1/), "accessibilityAction", { nativeEvent: { actionName } });
+    await say("reopen");
+    await settle();
+    expect(flags.get().open).toEqual(["m1"]);
+    await say("remind");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/remind?messageId=m1");
 });
 
 test("without a connection it says so, and the message is not done", async () => {

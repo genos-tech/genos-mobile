@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { LineSymbol } from "@/components/line-symbol";
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -195,6 +195,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         variant="done"
+                        tintColor={colors.accent}
                         disabled={!name.trim() || !loaded || busy !== null}
                         onPress={create}
                     >
@@ -264,7 +265,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             title={words.group}
                             onPress={() => setGroup(true)}
                             end={
-                                <SymbolView
+                                <LineSymbol
                                     name="chevron.forward"
                                     tintColor={colors.textTertiary}
                                     size={14}
@@ -281,7 +282,14 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             spoken={[item.name, item.detail, there && t.chats.row.online]
                                 .filter(Boolean)
                                 .join(". ")}
-                            picture={<Avatar name={item.name} size={AVATAR} online={there} />}
+                            picture={
+                                <Avatar
+                                    name={item.name}
+                                    size={AVATAR}
+                                    online={there}
+                                    userId={item.userId}
+                                />
+                            }
                             title={item.name}
                             detail={item.detail}
                             checked={group ? checked : undefined}
@@ -290,7 +298,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             onPress={() => (group ? choose(item.userId) : write(item))}
                             end={
                                 group ? (
-                                    <SymbolView
+                                    <LineSymbol
                                         name={checked ? "checkmark.circle.fill" : "circle"}
                                         tintColor={
                                             checked ? colors.accentText : colors.textTertiary

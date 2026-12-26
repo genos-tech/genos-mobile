@@ -131,22 +131,29 @@ test("a status is called what the project calls it", () => {
 
     const offered = (one: TaskRow, all?: CustomStatus[]) =>
         statusChoices(one, all).map((choice) => [choice.name, choice.status, choice.customStatus]);
+    const ticked = (one: TaskRow, all?: CustomStatus[]) =>
+        statusChoices(one, all).flatMap((choice) => (choice.current ? choice.name : []));
     const off = name(3, "Old", { isOff: true });
     const gone = name(4, "Deleted", { status: "Deleted" });
     const done = name(5, "Shipped", { status: "Closed", isDefault: true });
     expect(offered(row(1), [...names, off, gone, done])).toEqual([
+        ["To do", "Open", 1],
         ["Ready", "Open", 2],
         ["Shipped", "Closed", 5],
     ]);
-    // It has the turned off one, and can go to all others.
-    expect(offered(row(1, { customStatus: 3 }), [...names, off])).toHaveLength(2);
+    expect(ticked(row(1), [...names, off])).toEqual(["To do"]);
+    // It has the turned off one: that one is there, ticked, and all others too.
+    expect(ticked(row(1, { customStatus: 3 }), [...names, off])).toEqual(["Old"]);
+    expect(offered(row(1, { customStatus: 3 }), [...names, off])).toHaveLength(3);
     expect(offered(row(1)).map(([title]) => title)).toEqual([
+        "Open",
         "WIP",
         "Blocked",
         "Pending",
         "Closed",
         "Rejected",
     ]);
+    expect(ticked(row(1))).toEqual(["Open"]);
 });
 
 test("a filter and a search on the device", () => {
