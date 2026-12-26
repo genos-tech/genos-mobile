@@ -160,12 +160,15 @@ export function createInbox(options: InboxOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** Old enough to leave the device once it is seen. */
+    const isOld = (entry: Entry): boolean => entry.at <= now() - KEEP_MS;
+
     /** What is worth a place on the device and in the list. */
     const isKept = (entry: Entry): boolean =>
         entry.kind === "question" ||
         (isRequest(entry)
             ? !isVerdict(entry.status)
-            : !(entry as Item | Feed).read || entry.at > now() - KEEP_MS);
+            : !(entry as Item | Feed).read || !isOld(entry));
 
     function requests(): Request[] {
         const shown = new Map<string, Request>();
@@ -460,8 +463,13 @@ export function createInbox(options: InboxOptions) {
     }
 
     async function marked(one: Waiting, read: boolean) {
-        const row = rows.get(one.entry.key);
-        touch(one.entry.key);
+        const { key } = one.entry;
+        touch(key);
+        // Something newer was done with it while this was sent: that says what the row is.
+        if (waiting.get(key) !== one) return;
+        // An old one that was taken back may have left in the meantime.
+        const gone = !read && isOld(one.entry) ? one.entry : undefined;
+        const row = rows.get(key) ?? gone;
         if (row && row.kind !== "question") await keep([{ ...row, read }], []);
         await change(one, null);
     }
@@ -732,8 +740,9 @@ export function createInbox(options: InboxOptions) {
 
         /** Takes a "Done" back. What has not been sent yet is replaced by this. */
         async takeBack(entry: Item | Feed) {
-            // An old one leaves the device when it is done.
-            if (!rows.has(entry.key)) await keep([{ ...entry, read: false }], []);
+            // An old one leaves the device when it is done. A newer one that is not there was
+            // taken away by the server, and stays away.
+            if (!rows.has(entry.key) && isOld(entry)) await keep([{ ...entry, read: false }], []);
             await wait(entry, { do: "mark", read: false });
         },
 
