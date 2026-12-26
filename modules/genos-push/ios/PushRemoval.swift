@@ -15,14 +15,18 @@ struct PushRemoval {
         try? FileManager.default.createDirectory(
             at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data().write(to: note)
-        return finish()
+        // Whether or not it could be noted.
+        return attempt()
     }
 
     /// Tries again what is owed. Whether nothing is.
     @discardableResult
     func finish() -> Bool {
+        FileManager.default.fileExists(atPath: note.path) ? attempt() : true
+    }
+
+    private func attempt() -> Bool {
         let files = FileManager.default
-        guard files.fileExists(atPath: note.path) else { return true }
         do { try delete(folder) } catch {
             // One that was never there is gone, too.
             if files.fileExists(atPath: folder.path) { return false }

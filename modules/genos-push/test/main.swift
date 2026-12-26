@@ -80,5 +80,10 @@ check("says when they would not go", !stuck.remove() && there())
 check("and tries again later", PushRemoval(folder: faces).finish() && !there())
 fill()
 check("then owes nothing more", PushRemoval(folder: faces).finish() && there())
+// A note that cannot be written: its name points to where nothing can be.
+try! files.createSymbolicLink(
+    at: faces.appendingPathExtension("remove"),
+    withDestinationURL: place.appendingPathComponent("nowhere/at-all"))
+check("deletes also when nothing can be noted", PushRemoval(folder: faces).remove() && !there())
 try! files.removeItem(at: place)
 exit(failed == 0 ? 0 : 1)

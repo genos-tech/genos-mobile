@@ -57,7 +57,8 @@ const mockSentAt = {
 const mockFacesRemoved = jest.fn();
 jest.mock("@/platform/push-faces", () => ({
     ...jest.requireActual("@/platform/push-faces"),
-    removeFaces: async () => void mockFacesRemoved(),
+    removeFaces: async () =>
+        void mockFacesRemoved([...jest.requireActual("./helpers/fake-sqlite").files.keys()]),
 }));
 jest.mock("expo-router", () => ({
     ...jest.requireActual("expo-router"),
@@ -721,6 +722,8 @@ test("the faces kept for notifications go when a team is left, and not before", 
     mine = ["t1", "t3"];
     await act(async () => void (await (await openNow()).teams.refresh()));
     await waitFor(() => expect(mockFacesRemoved).toHaveBeenCalled());
+    // Before the team's copy goes: an app that is ended between the two would not look again.
+    expect(mockFacesRemoved.mock.calls[0]![0]).toContain(fileOf("t2"));
 });
 
 test("what comes of another team's chat is not kept in the open team", async () => {
