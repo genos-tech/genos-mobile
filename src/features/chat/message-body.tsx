@@ -33,6 +33,8 @@ const ReadingSize = createContext<Reading | undefined>(undefined);
 const LongPress = createContext<(() => void) | undefined>(undefined);
 
 const MONO = "Menlo";
+/** A note's heading grows with the text size of the phone to about here: body text ends near 50. */
+const LARGEST_HEADING = 64;
 /** Deeper lists do not move further in: the text would get too narrow. */
 const MOST_INDENT = 4;
 
@@ -84,18 +86,25 @@ function Runs({
     variant = "body",
     style,
     onFill = false,
+    most,
 }: {
     content: Inline[];
     variant?: TypeVariant;
     style?: TextStyle;
     onFill?: boolean;
+    /** The most the text grows with the phone's text size. */
+    most?: number;
 }) {
     const onLongPress = use(LongPress);
     const reading = use(ReadingSize);
     const sized = variant === "body" ? [reading?.text, style] : style;
     return (
         // The direction follows the text itself, so Arabic starts at the right in any language.
-        <ThemedText variant={variant} style={[{ writingDirection: "auto", flexShrink: 1 }, sized]}>
+        <ThemedText
+            variant={variant}
+            maxFontSizeMultiplier={most}
+            style={[{ writingDirection: "auto", flexShrink: 1 }, sized]}
+        >
             {content.map((run, index) => {
                 const open = targetOf(run);
                 if (run.picture) {
@@ -112,6 +121,7 @@ function Runs({
                     <ThemedText
                         key={index}
                         variant={variant}
+                        maxFontSizeMultiplier={most}
                         onPress={open ?? undefined}
                         onLongPress={open ? onLongPress : undefined}
                         style={[sized, styleOf(run, !!open, onFill)]}
@@ -143,14 +153,17 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
     const { role, content } = block;
     const reading = use(ReadingSize);
     switch (role) {
-        case "heading":
+        case "heading": {
+            const sized = reading?.headings[(block.level ?? 1) - 1];
             return (
                 <Runs
                     content={content}
                     variant={block.level === 1 ? "title3" : "headline"}
-                    style={reading?.headings[(block.level ?? 1) - 1]}
+                    style={sized}
+                    most={sized?.fontSize ? LARGEST_HEADING / sized.fontSize : undefined}
                 />
             );
+        }
         case "bullet":
             return (
                 <Marked mark={<Mark>•</Mark>}>

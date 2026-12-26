@@ -24,15 +24,24 @@ import { readBody } from "@shared/body";
 import type { NoteCopy } from "@shared/kept-notes";
 
 /** As the note editor of the web app draws on a phone: its text, then its six headings. */
-const size = (fontSize: number, more?: TextStyle): TextStyle => ({
-    fontSize,
-    lineHeight: Math.round(fontSize * 1.5),
-    ...more,
-});
-const READING: Reading = {
-    text: size(16),
-    headings: [48, 32, 21, 16, 14, 13].map((each) => size(each, { fontWeight: "700" })),
+const readingSizes = (leading: number): Reading => {
+    const size = (fontSize: number, more?: TextStyle): TextStyle => ({
+        fontSize,
+        lineHeight: Math.round(fontSize * leading),
+        ...more,
+    });
+    return {
+        text: size(16),
+        headings: [48, 32, 21, 16, 14, 13].map((each) => size(each, { fontWeight: "700" })),
+    };
 };
+/** The editor's lines. */
+const READING = readingSizes(1.5);
+/**
+ * Closer at a large text size, where the editor's lines would leave a few words on a screen. The
+ * editor does not follow that size, so there is nothing to line up with.
+ */
+const LARGE_READING = readingSizes(1.25);
 /** Where the editor's title and first block stand. */
 const SIDE = 22;
 const TITLE_TOP = 8;
@@ -50,9 +59,10 @@ export function NoteCopyView({
     const t = useMessages();
     const { fontScale } = useWindowDimensions();
     // Drawn once: what the web view says meanwhile does not parse a long note again.
+    const sizes = fontScale > 1.3 ? LARGE_READING : READING;
     const body = useMemo(
-        () => <MessageBody blocks={readBody(copy.body, t.chats.row.refs)} reading={READING} />,
-        [copy, t]
+        () => <MessageBody blocks={readBody(copy.body, t.chats.row.refs)} reading={sizes} />,
+        [copy, t, sizes]
     );
     return (
         <View style={{ flex: 1 }}>
@@ -70,7 +80,13 @@ export function NoteCopyView({
                 }}
             >
                 <View
-                    style={{ minHeight: TITLE_HEIGHT, justifyContent: "center", marginBottom: 4 }}
+                    style={{
+                        minHeight: TITLE_HEIGHT,
+                        justifyContent: "center",
+                        marginBottom: 4,
+                        // A long title ends before the sign that the editor is opening.
+                        paddingEnd: spacing.lg,
+                    }}
                 >
                     <ThemedText
                         variant="title3"
