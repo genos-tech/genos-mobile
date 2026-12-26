@@ -21,7 +21,7 @@ import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
-import { markCheck } from "@/platform/simulator-check";
+import { markCheck, testQuery } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import { compose, joinDrafts, type NamedPicture } from "@shared/compose";
@@ -31,7 +31,7 @@ import type { Message } from "@shared/messages";
 import type { Outgoing } from "@shared/outgoing";
 import { draftPlain, sameBody } from "@shared/rich";
 
-import { EVERY_KIND, SAMPLE } from "./field-samples";
+import { COMPARED, EVERY_KIND, SAMPLE } from "./field-samples";
 import { FormatBar } from "./format-bar";
 import { type Formats, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
 import type { Editing } from "./use-message-actions";
@@ -362,6 +362,23 @@ export function Composer({
             ? () => {
                   focus();
                   put(SAMPLE);
+              }
+            : null
+    );
+    // For the pictures that put the field next to the sent message: the text is sent as the field
+    // gives it, and written into the field again. No keyboard, so that both have room.
+    useTestPress(
+        "formats",
+        rich
+            ? async () => {
+                  const sample = COMPARED[testQuery()] ?? COMPARED.mix!;
+                  const pause = () => new Promise((done) => setTimeout(done, 1000));
+                  put(sample);
+                  await pause();
+                  const value = await formatted.current?.read();
+                  if (value) deliver(value);
+                  await pause();
+                  put(sample);
               }
             : null
     );

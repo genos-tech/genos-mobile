@@ -439,6 +439,8 @@ check rich-light light write-rich "${rich[@]}"
 check rich-dark dark write-rich "${rich[@]}"
 check rich-japanese light write-rich "${rich[@]}" "${japanese[@]}"
 largest rich-large-text light write-rich "${rich[@]}"
+# The same text sent and in the field: the two must look alike.
+check rich-as-sent dark formats "${chat[@]}" -genosTestPress formats -genosTestQuery mix
 check rich-colors-light light colors "${chat[@]}" -genosTestPress colors
 check rich-colors-dark dark colors "${chat[@]}" -genosTestPress colors
 # Every kind of formatting goes into the native field and must come back the same.

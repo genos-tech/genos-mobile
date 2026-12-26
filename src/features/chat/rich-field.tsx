@@ -3,11 +3,12 @@
  * it goes in and out in the form drafts are kept in, so the rest of the app knows nothing of it.
  */
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme, useWindowDimensions } from "react-native";
 import {
     type EnrichedInputStyle,
     EnrichedTextInput,
     type EnrichedTextInputInstance,
+    type HtmlStyle,
     type OnChangeStateEvent,
 } from "react-native-enriched-html";
 
@@ -18,6 +19,7 @@ import {
     editorColors,
     highlightColors,
     palette,
+    radius,
     spacing,
     type,
     wordColors,
@@ -85,12 +87,78 @@ const colorName = (values: typeof wordColors, value: string | undefined) =>
         )
     );
 
+/**
+ * The colors behind words as the field is given them. Its library draws an opaque one at 40%,
+ * which all but hides it; one step short of opaque is taken as it is.
+ */
+const solid = (values: Record<EditorColor, string>) =>
+    Object.fromEntries(editorColors.map((name) => [name, `${values[name]}fe`])) as Record<
+        EditorColor,
+        string
+    >;
+const GROUNDS = { light: solid(highlightColors.light), dark: solid(highlightColors.dark) };
+
+/**
+ * How the field draws what has a format, to look like the sent message (`message-body.tsx`).
+ * `scale`: the person's text size. The library grows the letters and their marks by itself, not
+ * the room the marks stand in.
+ */
+export function fieldStyles(values: (typeof palette)["light"], scale: number): HtmlStyle {
+    const named = { color: values.accentText, backgroundColor: values.accentSubtle };
+    const code = { color: values.text, backgroundColor: values.fieldFill };
+    const heading = { fontSize: type.headline.style.fontSize, bold: true };
+    // A mark is drawn centred at `marginLeft`, so that is at least half as wide as the widest one,
+    // or the mark is cut. The words start at `marginLeft + gapWidth`: a mark and `spacing.sm`, as
+    // in a message. One number column has to hold "10.".
+    const list = (middle: number) => ({
+        // eslint-disable-next-line no-restricted-syntax -- the library's own name
+        marginLeft: middle * scale,
+        gapWidth: middle * scale + spacing.sm,
+    });
+    return {
+        mention: {
+            "@": { ...named, textDecorationLine: "none" },
+            "#": { ...named, textDecorationLine: "none" },
+            ":": {
+                color: values.text,
+                backgroundColor: "transparent",
+                textDecorationLine: "none",
+            },
+        },
+        a: { color: values.accentText, textDecorationLine: "underline" },
+        h1: { fontSize: type.title3.style.fontSize, bold: true },
+        h2: heading,
+        h3: heading,
+        h4: heading,
+        h5: heading,
+        h6: heading,
+        code,
+        codeblock: { ...code, borderRadius: radius.card },
+        blockquote: {
+            borderColor: values.fill2,
+            borderWidth: 3,
+            gapWidth: 12,
+            color: values.textSecondary,
+        },
+        ul: { bulletColor: values.text, bulletSize: 6 * scale, ...list(4) },
+        ol: { markerColor: values.text, ...list(13) },
+        // The box starts at the edge and is as large as in a message, which does not grow it.
+        ulCheckbox: {
+            boxColor: values.accentText,
+            boxSize: 20,
+            // eslint-disable-next-line no-restricted-syntax -- the library's own name
+            marginLeft: 0,
+            gapWidth: spacing.sm,
+        },
+    };
+}
+
 function formatsOf(state: OnChangeStateEvent): Formats {
     return {
         on: new Set(FORMATS.filter((format) => state[NAMES[format]].isActive)),
         off: new Set(FORMATS.filter((format) => state[NAMES[format]].isBlocking)),
         words: colorName(wordColors, state.customStyle?.foregroundColor),
-        ground: colorName(highlightColors, state.customStyle?.backgroundColor),
+        ground: colorName(GROUNDS, state.customStyle?.backgroundColor),
     };
 }
 
@@ -135,20 +203,21 @@ export function RichField({
     const t = useMessages();
     const scheme = useColorScheme() === "dark" ? "dark" : "light";
     const values = palette[scheme];
+    const { fontScale } = useWindowDimensions();
     const field = useRef<EnrichedTextInputInstance>(null);
 
     const toField = (kept: string) =>
         withColorValues(
             draftHtml(kept, people, pictures, t.chats.row.refs),
             wordColors[scheme],
-            highlightColors[scheme]
+            GROUNDS[scheme]
         );
     const kept = (html: string) =>
         draftOf(
             withColorNames(
                 html,
                 [wordColors.light, wordColors.dark],
-                [highlightColors.light, highlightColors.dark]
+                [GROUNDS.light, GROUNDS.dark]
             )
         );
     // The field takes this once: afterwards it is written to.
@@ -176,7 +245,7 @@ export function RichField({
             insert: (text) => field.current?.setMention(":", text),
             toggle: (format) => field.current && toggles[format](field.current),
             color: (of, name) => {
-                const set = of === "words" ? wordColors : highlightColors;
+                const set = of === "words" ? wordColors : GROUNDS;
                 field.current?.setStyle({
                     [of === "words" ? "foregroundColor" : "backgroundColor"]: name
                         ? set[scheme][name]
@@ -193,7 +262,6 @@ export function RichField({
         };
     });
 
-    const named = { color: values.accentText, backgroundColor: values.accentSubtle };
     return (
         <EnrichedTextInput
             ref={field}
@@ -205,37 +273,7 @@ export function RichField({
             selectionColor={colors.accent}
             cursorColor={colors.accent}
             mentionIndicators={SIGNS}
-            htmlStyle={{
-                mention: {
-                    "@": { ...named, textDecorationLine: "none" },
-                    "#": { ...named, textDecorationLine: "none" },
-                    ":": {
-                        color: values.text,
-                        backgroundColor: "transparent",
-                        textDecorationLine: "none",
-                    },
-                },
-                a: { color: values.accentText, textDecorationLine: "underline" },
-                code: { color: values.text, backgroundColor: values.fill2 },
-                codeblock: { color: values.text, backgroundColor: values.fill2, borderRadius: 8 },
-                blockquote: {
-                    borderColor: values.fill2,
-                    borderWidth: 3,
-                    gapWidth: 9,
-                    color: values.textSecondary,
-                },
-                // eslint-disable-next-line no-restricted-syntax -- the library's own name
-                ul: { bulletColor: values.text, marginLeft: 4, gapWidth: 8 },
-                // eslint-disable-next-line no-restricted-syntax -- the library's own name
-                ol: { markerColor: values.text, marginLeft: 4, gapWidth: 8 },
-                ulCheckbox: {
-                    boxColor: values.accentText,
-                    boxSize: 18,
-                    // eslint-disable-next-line no-restricted-syntax -- the library's own name
-                    marginLeft: 4,
-                    gapWidth: 8,
-                },
-            }}
+            htmlStyle={fieldStyles(values, fontScale)}
             style={{
                 color: colors.text,
                 fontSize: type.body.style.fontSize,
