@@ -285,7 +285,7 @@ more() {
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
-# Arabic is not one of the app's languages yet. This turns the layout around, for the parts that move.
+# The layout turned around in English, for the parts that move.
 turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection YES \
     -NSForceRightToLeftWritingDirection YES)
 # largest <check arguments...>: at the largest text size the person can choose.
@@ -1147,6 +1147,25 @@ touches() {
     fi
     echo "PASS touch: names open under a finger, and so does the list of teams."
 }
+# The other languages of the web app, one screen each, and Arabic, right to left, on the main ones.
+spanish=(-AppleLanguages '(es)' -AppleLocale es_ES)
+french=(-AppleLanguages '(fr)' -AppleLocale fr_FR)
+chinese=(-AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
+hindi=(-AppleLanguages '(hi)' -AppleLocale hi_IN)
+# Not ar_SA: it counts the days by another calendar.
+arabic=(-AppleLanguages '(ar)' -AppleLocale ar_AE "${turned[@]}")
+check chats-spanish light chats "${chats[@]}" "${spanish[@]}"
+check todos-french light tasks "${todos[@]}" "${french[@]}"
+check inbox-chinese light inbox "${inbox[@]}" "${chinese[@]}"
+check account-hindi light account "${account[@]}" "${hindi[@]}"
+check chats-arabic light chats "${chats[@]}" "${arabic[@]}"
+check chat-arabic light chat "${chat[@]}" "${arabic[@]}"
+check tasks-arabic light tasks "${tasks[@]}" "${arabic[@]}"
+check todos-arabic dark tasks "${todos[@]}" "${arabic[@]}"
+check notes-arabic light notes "${notes[@]}" "${arabic[@]}"
+check account-arabic light account "${account[@]}" "${arabic[@]}"
+largest chats-arabic-large-text light chats "${chats[@]}" "${arabic[@]}"
+
 if [ "$share" = 1 ] && ! touches; then
     failed=$((failed + 1))
 fi

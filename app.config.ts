@@ -55,7 +55,7 @@ const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 // needs the paid team too, so it is in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
-/** What iOS shows when the app asks to use something. In Japanese under `locales`. */
+/** What iOS shows when the app asks to use something. In the other languages under `locales`. */
 const USES = {
     NSCameraUsageDescription: "To take a photo for a message.",
     NSPhotoLibraryUsageDescription: "To add photos you choose to a message.",
@@ -101,6 +101,37 @@ const config: ExpoConfig = {
                     "選択した写真をメッセージに添付するために使用します。",
             },
         },
+        es: {
+            ios: {
+                NSCameraUsageDescription: "Para hacer una foto para un mensaje.",
+                NSPhotoLibraryUsageDescription: "Para añadir a un mensaje las fotos que elijas.",
+            },
+        },
+        fr: {
+            ios: {
+                NSCameraUsageDescription: "Pour prendre une photo à joindre à un message.",
+                NSPhotoLibraryUsageDescription:
+                    "Pour ajouter à un message les photos que vous choisissez.",
+            },
+        },
+        "zh-Hans": {
+            ios: {
+                NSCameraUsageDescription: "用于拍摄要添加到消息中的照片。",
+                NSPhotoLibraryUsageDescription: "用于将您选择的照片添加到消息中。",
+            },
+        },
+        hi: {
+            ios: {
+                NSCameraUsageDescription: "संदेश के लिए फ़ोटो लेने के लिए।",
+                NSPhotoLibraryUsageDescription: "आपकी चुनी हुई फ़ोटो संदेश में जोड़ने के लिए।",
+            },
+        },
+        ar: {
+            ios: {
+                NSCameraUsageDescription: "لالتقاط صورة لرسالة.",
+                NSPhotoLibraryUsageDescription: "لإضافة الصور التي تختارها إلى رسالة.",
+            },
+        },
     },
     android: {
         package: id,
@@ -121,7 +152,13 @@ const config: ExpoConfig = {
                 microphonePermission: false,
             },
         ],
-        ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
+        [
+            "expo-localization",
+            {
+                supportsRTL: true,
+                supportedLocales: ["en", "ja", "es", "fr", "zh-Hans", "hi", "ar"],
+            },
+        ],
         [
             "expo-splash-screen",
             { backgroundColor: "#ffffff", dark: { backgroundColor: "#0d0b11" } },

@@ -1,12 +1,22 @@
 /**
- * Fills `{name}` placeholders and one/other plurals, the same message syntax as the web app:
+ * Fills `{name}` placeholders and plurals, the same message syntax as the web app:
  * `"{count, plural, one {# task} other {# tasks}}"`.
  *
- * Only `one` and `other` are resolved here, which covers English and Japanese. A language with
- * more plural forms (Arabic) needs `Intl.PluralRules`, which the caller's engine must provide.
+ * A message with only `one` and `other` takes "one" for exactly 1, in every language. A message
+ * that names more (`two`, `few`, `many`) is Arabic, the only language of the app that does, and
+ * is resolved by Arabic's rules: the phone's engine has no `Intl.PluralRules`.
  */
 const PLURAL = /\{(\w+),\s*plural,\s*((?:\w+\s*\{[^{}]*\}\s*)+)\}/g;
 const BRANCH = /(\w+)\s*\{([^{}]*)\}/g;
+
+/** As CLDR has them for Arabic, for whole numbers. */
+function arabicForm(n: number): string {
+    if (n === 0) return "zero";
+    if (n === 1) return "one";
+    if (n === 2) return "two";
+    if (n % 100 >= 3 && n % 100 <= 10) return "few";
+    return n % 100 >= 11 ? "many" : "other";
+}
 
 export function format(template: string, values: Record<string, string | number>): string {
     return template
@@ -16,7 +26,9 @@ export function format(template: string, values: Record<string, string | number>
             for (const [, category = "", body = ""] of branches.matchAll(BRANCH)) {
                 bodies[category] = body;
             }
-            const body = (n === 1 ? bodies.one : bodies.other) ?? bodies.other ?? "";
+            const simple = Object.keys(bodies).every((form) => form === "one" || form === "other");
+            const form = simple ? (n === 1 ? "one" : "other") : arabicForm(n);
+            const body = bodies[form] ?? bodies.other ?? "";
             return body.replace(/#/g, String(n));
         })
         .replace(/\{(\w+)\}/g, (_match, key: string) =>

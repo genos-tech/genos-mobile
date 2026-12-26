@@ -1,13 +1,18 @@
 import { getLocales, useLocales } from "expo-localization";
 
+import { ar } from "./ar";
 import { en } from "./en";
+import { es } from "./es";
+import { fr } from "./fr";
+import { hi } from "./hi";
 import { ja } from "./ja";
 import type { Messages } from "./types";
+import { zh } from "./zh";
 
 export type { Messages };
 
 /** To add a language: add its file here, and to `supportedLocales` in `app.config.ts`. */
-export const CATALOGS = { en, ja } satisfies Record<string, Messages>;
+export const CATALOGS = { en, ja, es, fr, zh, hi, ar } satisfies Record<string, Messages>;
 
 export function pickMessages(languageCode: string | null | undefined): Messages {
     return CATALOGS[languageCode as keyof typeof CATALOGS] ?? en;

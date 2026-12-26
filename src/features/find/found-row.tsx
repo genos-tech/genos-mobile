@@ -43,7 +43,7 @@ function open(found: Found): void {
 const SYMBOLS: Partial<Record<Found["kind"], SymbolViewProps["name"]>> = {
     note: "note.text",
     folder: "folder",
-    thread: "arrowshape.turn.up.left",
+    thread: "arrowshape.turn.up.backward",
     chat: "bubble.left",
 };
 
