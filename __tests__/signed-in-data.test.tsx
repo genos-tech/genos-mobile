@@ -546,6 +546,7 @@ test("what the parts ask for at once, at the first connection and at the next on
     answers["/api/v2/todo/groups/"] = { groups: [] };
     answers["/api/v2/todo/reminders/"] = { reminders: [] };
     answers["/api/v2/todo/categories/"] = [];
+    answers["/api/v2/todo/schedules/"] = [];
     try {
         await openChats();
         const data = (await startData(account))!;
@@ -556,7 +557,9 @@ test("what the parts ask for at once, at the first connection and at the next on
         // chat that is not on the device yet, and the tasks.
         const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/", ...tasks];
         // The to-dos, which are not asked for again so soon while nobody looks at them.
-        const todos = ["categories", "groups", "reminders"].map((one) => `/api/v2/todo/${one}/`);
+        const todos = ["categories", "groups", "reminders", "schedules"].map(
+            (one) => `/api/v2/todo/${one}/`
+        );
         const members = "/api/v2/team/getTeamMembers/";
         const first = [...lists, ...emoji, members, ...ahead, ...todos].sort();
         await waitFor(() => expect(paths().sort()).toEqual(first));

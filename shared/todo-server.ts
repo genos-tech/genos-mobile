@@ -35,7 +35,20 @@ export interface TodoTag {
 export type TodoFields = Partial<Pick<Todo, "title" | "notes" | "done" | "day" | "tagId">>;
 
 /** Everything of the list, as the server gave it. */
+/** A to-do that comes again. It is made and changed on the web. */
+export interface TodoRepeat {
+    id: number;
+    title: string;
+    tagId: number | null;
+    /** As in a calendar, such as "RRULE:FREQ=DAILY". */
+    rule: string;
+    start: string;
+    /** The last day whose to-do was made. */
+    made: string | null;
+}
+
 export interface TodoList {
+    repeats: TodoRepeat[];
     items: Todo[];
     tags: TodoTag[];
     /** By to-do, in milliseconds. */
@@ -106,12 +119,25 @@ function readReminders(value: unknown): Record<string, number> {
     );
 }
 
+function readRepeat(value: unknown): TodoRepeat | null {
+    const from = record(value);
+    if (typeof from.scheduleId !== "number" || from.isActive !== true) return null;
+    return {
+        id: from.scheduleId,
+        title: text(from.title),
+        tagId: typeof from.categoryId === "number" ? from.categoryId : null,
+        rule: text(from.rrule),
+        start: text(from.startDate),
+        made: text(from.lastMaterializedDate) || null,
+    };
+}
+
 export function createTodoServer(api: PatchApi, teamId: string) {
     const path = (id: string, rest = "") => `/api/v2/todo/items/${encodeURIComponent(id)}/${rest}`;
     return {
         teamId,
 
-        async list(): Promise<TodoList> {
+        async list(): Promise<Omit<TodoList, "repeats">> {
             const team = { team_id: teamId };
             // First by itself: at the start of the app much else is asked for at the same time.
             // And so the tag of a new one is always there too.
@@ -128,6 +154,24 @@ export function createTodoServer(api: PatchApi, teamId: string) {
                 tags: readTags(tags),
                 reminders: readReminders(reminders),
             };
+        },
+
+        /** Those that come again and are not paused. */
+        async repeats(): Promise<TodoRepeat[]> {
+            const answer = await api.get<unknown>("/api/v2/todo/schedules/", { team_id: teamId });
+            return listOf(answer).flatMap((one) => readRepeat(one) ?? []);
+        },
+
+        /**
+         * Makes the to-do of a repeating one for this day. The server does it once for a day,
+         * whoever asks. Null: another device was first, and `list` has it.
+         */
+        async makeRepeat(id: number, day: string): Promise<Todo | null> {
+            const answer = await api.post<unknown>(`/api/v2/todo/schedules/${id}/claim/`, {
+                date: day,
+                create_item: true,
+            });
+            return readTodo(record(answer).item, day);
         },
 
         /** `key` is our own id: the server keeps one to-do for one key, so asking again is safe. */

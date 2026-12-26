@@ -52,7 +52,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
-jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
+jest.mock("@/features/capture/use-capture", () => ({
+    useCapture: () => null,
+    useCaptureActions: () => null,
+}));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
@@ -149,7 +152,7 @@ describe("the tab", () => {
         const server = full();
         const Line = () => {
             const done = useUndo();
-            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+            return done && <Text onPress={done.undo ?? undefined}>{`${done.text}. Undo`}</Text>;
         };
         await show(
             server,

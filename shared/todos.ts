@@ -9,7 +9,8 @@
 import { ApiError } from "./api";
 import type { Captured } from "./capture";
 import { bodyOf, titleOf } from "./capture-server";
-import type { Todo, TodoFields, TodoList, TodoServer, TodoTag } from "./todo-server";
+import { isDueOn } from "./repeats";
+import type { Todo, TodoFields, TodoList, TodoRepeat, TodoServer, TodoTag } from "./todo-server";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -59,6 +60,8 @@ export interface TodosState {
     status: "loading" | "ready" | "failed";
     todos: ShownTodo[];
     tags: TodoTag[];
+    /** Those that come again. */
+    repeats: TodoRepeat[];
     /** When the server last gave the list. */
     asOf: number | null;
     offline: boolean;
@@ -75,6 +78,8 @@ export interface TodosOptions {
     /** One that waits there is on the server now, by this id: it need not be sent any more. */
     onMade?: (id: string, serverId: string) => void;
     newId: () => string;
+    /** The person's own day, such as "2026-03-04". */
+    today: () => string;
     /** How long a deleted one can be taken back, in milliseconds. */
     noticeMs?: () => number;
     now?: () => number;
@@ -128,11 +133,11 @@ const fromCapture = (item: Captured, id = item.id): Todo => ({
 });
 
 export function createTodos(options: TodosOptions) {
-    const { store, server, newId, now = Date.now, onError = () => {} } = options;
+    const { store, server, newId, today, now = Date.now, onError = () => {} } = options;
     const { captured = () => [], onMade = () => {}, noticeMs = () => 4_000 } = options;
     const listeners = new Set<() => void>();
     /** As the server gave it, with what it has said yes to since. Only this is kept as the list. */
-    let truth: TodoList = { items: [], tags: [], reminders: {} };
+    let truth: TodoList = { items: [], tags: [], reminders: {}, repeats: [] };
     let asOf: number | null = null;
     /** A new map for each change, so that one can be taken back. In the order they are sent. */
     let changes: ReadonlyMap<string, Change> = new Map();
@@ -144,6 +149,7 @@ export function createTodos(options: TodosOptions) {
         status: "loading",
         todos: [],
         tags: [],
+        repeats: [],
         asOf: null,
         offline: false,
         putBack: null,
@@ -235,7 +241,8 @@ export function createTodos(options: TodosOptions) {
     function publish(change: Partial<TodosState> = {}) {
         state = { ...state, ...change };
         const tags = isSame(state.tags, truth.tags) ? state.tags : truth.tags;
-        state = { ...state, asOf, tags, todos: shown() };
+        const repeats = isSame(state.repeats, truth.repeats) ? state.repeats : truth.repeats;
+        state = { ...state, asOf, tags, repeats, todos: shown() };
         listeners.forEach((listener) => listener());
     }
 
@@ -599,13 +606,14 @@ export function createTodos(options: TodosOptions) {
                     loadAgain = true;
                     continue;
                 }
-                truth = list;
+                truth = { ...list, repeats: truth.repeats };
                 asOf = at;
                 pause = FIRST_PAUSE_MS;
                 for (const id of [...changes.keys()]) tidy(id);
                 publish({ status: "ready" });
                 await keepList();
                 if (written !== changes) await keepChanges();
+                await makeRepeats(from);
             } catch (error) {
                 onError(error);
                 if (stopped) return;
@@ -613,6 +621,40 @@ export function createTodos(options: TodosOptions) {
                 return tryLater();
             }
         } while (loadAgain && !stopped);
+    }
+
+    /** Nobody makes them on the server: the first app that is opened on a day does. */
+    async function makeRepeats(from: TodoServer) {
+        const day = today();
+        try {
+            // After the list is shown: that need not wait for this.
+            const repeats = await from.repeats();
+            if (stopped) return;
+            truth = { ...truth, repeats };
+            publish();
+            await keepList();
+        } catch (error) {
+            return onError(error);
+        }
+        for (const { id, rule, start, made } of truth.repeats) {
+            if (made === day || !isDueOn(rule, start, day)) continue;
+            try {
+                const item = await from.makeRepeat(id, day);
+                if (stopped) return;
+                // Another device made it after the list was asked for.
+                if (!item) loadAgain = true;
+                await took({
+                    items: item ? withItem(item) : truth.items,
+                    repeats: truth.repeats.map((one) =>
+                        one.id === id ? { ...one, made: day } : one
+                    ),
+                });
+                publish();
+            } catch (error) {
+                // The next time the list is asked for it is tried again.
+                onError(error);
+            }
+        }
     }
 
     function refresh(): Promise<void> {
@@ -651,7 +693,7 @@ export function createTodos(options: TodosOptions) {
             const [list, waiting] = await Promise.all([store.mark(LIST), store.mark(CHANGES)]);
             const kept = parse<{ at: number | null; list: TodoList }>(list);
             if (kept) {
-                truth = kept.list;
+                truth = { ...truth, ...kept.list };
                 asOf = kept.at;
             }
             changes = new Map((parse<Change[]>(waiting) ?? []).map((one) => [one.id, one]));

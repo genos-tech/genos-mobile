@@ -170,3 +170,7 @@ function parseWeb(parts: string[], query: string): AppLink | null {
 /** The address of a task that also works for someone without the app. */
 export const taskAddress = (projectId: number, taskId: string): string =>
     `https://${GENOS_WEB_HOST}/workspace/tasks/project/${projectId}/task/${taskId}`;
+
+/** The address of one of the person's own to-dos, as the web app writes it. */
+export const todoAddress = (day: string, id: string): string =>
+    `https://${GENOS_WEB_HOST}/workspace/todo/${day}/item/${id}`;

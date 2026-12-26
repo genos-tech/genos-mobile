@@ -512,7 +512,9 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & { source: CaptureSource }
+            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & {
+                source: CaptureSource | null;
+            }
         ): Promise<void> {
             const aside = worthKeeping(left(state.draft));
             publish({ draft: { ...empty(), ...fields, aside, untouched: true } });

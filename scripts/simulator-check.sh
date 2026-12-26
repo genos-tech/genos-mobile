@@ -574,6 +574,20 @@ check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
 folds=("${todos[@]}" -genosTestPress todo-folds)
 check todo-folds-light light todo-folds "${folds[@]}"
 check todo-folds-dark dark todo-folds "${folds[@]}"
+# What a swipe shows, one to-do with its parts and one with notes, and its reminder.
+swiped=("${todos[@]}" -genosTestPress todo-swipe)
+check todo-swipe-light light todo-swipe "${swiped[@]}"
+check todo-swipe-dark dark todo-swipe "${swiped[@]}"
+check todo-swipe-japanese light todo-swipe "${swiped[@]}" "${japanese[@]}"
+todo=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo?id=2")
+check todo-light light todo "${todo[@]}"
+check todo-dark dark todo "${todo[@]}"
+check todo-japanese light todo "${todo[@]}" "${japanese[@]}"
+largest todo-large-text light todo "${todo[@]}"
+check todo-notes-light light todo -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/todo?id=6"
+check todo-remind-light light remind -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/remind?todoId=1"
 # Ticked just now, with the way back above the tab bar.
 check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
 check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick

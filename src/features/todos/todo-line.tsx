@@ -1,22 +1,24 @@
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
-import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
+import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
+import { Peekable } from "@/features/peek/peekable";
 import { openAddress } from "@/features/links/open-address";
-import { type Messages, useMessages } from "@/i18n";
+import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, icons, MIN_TOUCH, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, useIconScale } from "@/theme";
 import { format } from "@shared/format";
-import type { TodoTag } from "@shared/todo-server";
+import type { TodoRepeat, TodoTag } from "@shared/todo-server";
 import { titleParts, titleText } from "@shared/todo-list";
 import type { ShownTodo } from "@shared/todos";
 
 import { Check } from "./check";
+import { TagDot, todoActions, type TodoActs } from "./use-todo-acts";
 import type { Tick } from "./use-todos";
 
 const ICON = 24;
@@ -24,17 +26,6 @@ const ICON = 24;
 const PART_ICON = 20;
 const GAP = 12;
 const ABOVE = 11;
-
-export const doneAction = (t: Messages, done: boolean, run: () => void): RowAction =>
-    done
-        ? {
-              key: "reopen",
-              title: t.swipe.reopen,
-              icon: "arrow.uturn.backward",
-              color: "accentText",
-              run,
-          }
-        : { key: "done", title: t.swipe.done, icon: icons.done, color: "ok", run };
 
 /** One to-do in the list. Drawn again only when it, the day or the language changes. */
 export const TodoLine = memo(function TodoLine({
@@ -47,6 +38,8 @@ export const TodoLine = memo(function TodoLine({
     today,
     times,
     onTick,
+    acts,
+    testPress,
 }: Place & {
     todo: ShownTodo;
     /** It stands under the to-do that it is a part of. */
@@ -58,6 +51,8 @@ export const TodoLine = memo(function TodoLine({
     today: number;
     times: Times;
     onTick: Tick;
+    acts: TodoActs;
+    testPress?: string;
 }) {
     const t = useMessages();
     const scale = useIconScale();
@@ -82,7 +77,8 @@ export const TodoLine = memo(function TodoLine({
         via,
         todo.refused ? t.todos.notSaved : todo.waits ? said.waits : "",
     ];
-    const act = doneAction(t, done, () => onTick(todo, !done, true));
+    const { leading, trailing, menu } = todoActions(t, todo, today, acts, onTick);
+    const path = `/todo?id=${encodeURIComponent(todo.id)}`;
     const quiet = colors.textSecondary;
     const more = [
         todo.refused ? (
@@ -99,16 +95,7 @@ export const TodoLine = memo(function TodoLine({
             <Meta
                 key="tag"
                 text={tag.name}
-                before={
-                    <View
-                        style={{
-                            width: 9 * scale,
-                            height: 9 * scale,
-                            borderRadius: 9,
-                            backgroundColor: tag.color || quiet,
-                        }}
-                    />
-                }
+                before={<TagDot color={tag.color} size={9 * scale} />}
             />
         ) : null,
         todo.notes ? <Meta key="notes" icon="text.alignleft" /> : null,
@@ -121,9 +108,15 @@ export const TodoLine = memo(function TodoLine({
             last={last}
             indent={inset + size + GAP}
             label={label.filter(Boolean).join(". ")}
-            around={(line) => <Swipe leading={[act]}>{line}</Swipe>}
-            spoken={spokenActions(act)}
-            onPress={() => router.push(`/todo?id=${encodeURIComponent(todo.id)}`)}
+            around={(line) => (
+                <Swipe leading={leading} trailing={trailing} testPress={testPress}>
+                    <Peekable peek={null} path={path} actions={menu}>
+                        {line}
+                    </Peekable>
+                </Swipe>
+            )}
+            spoken={spokenActions(...menu)}
+            onPress={() => router.push(path as Href)}
             style={{ flexDirection: "row", minHeight: MIN_TOUCH }}
         >
             {/* The room beside the circle and above it belongs to it, so that a thumb hits it. */}
@@ -181,6 +174,40 @@ export const TodoLine = memo(function TodoLine({
         </CardRow>
     );
 });
+
+/** One that comes again: shown, and changed on the web. */
+export function RepeatLine({
+    repeat,
+    next,
+    today,
+    times,
+    first,
+    last,
+}: Place & { repeat: TodoRepeat; next: string; today: number; times: Times }) {
+    const t = useMessages().todos;
+    const scale = useIconScale();
+    const title = titleText(repeat.title) || t.untitled;
+    const text = format(t.repeats, { day: times.coming(noonOf(next), today) });
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            indent={ICON * scale + GAP}
+            label={`${title}. ${text}`}
+            style={{ flexDirection: "row", gap: GAP, paddingVertical: ABOVE }}
+        >
+            <View style={{ width: ICON * scale, alignItems: "center", paddingTop: 2 }}>
+                <SymbolView name="repeat" tintColor={colors.textTertiary} size={18 * scale} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+                <ThemedText>{title}</ThemedText>
+                <ThemedText variant="footnote" style={{ color: colors.textSecondary }}>
+                    {text}
+                </ThemedText>
+            </View>
+        </CardRow>
+    );
+}
 
 function Meta({
     icon,

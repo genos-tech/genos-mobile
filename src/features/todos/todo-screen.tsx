@@ -1,6 +1,7 @@
-import { SymbolView } from "expo-symbols";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { Stack, useRouter } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,12 +10,15 @@ import { LineSymbol } from "@/components/line-symbol";
 import { TakingShape } from "@/components/loading/taking-shape";
 import { Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
+import { noonOf } from "@/features/capture/use-capture";
 import { MessageBody } from "@/features/chat/message-body";
 import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, MIN_TOUCH, radius, spacing, type, useIconScale } from "@/theme";
+import { useToday } from "@/platform/use-today";
+import { colors, MIN_TOUCH, radius, spacing, type, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { titleText } from "@shared/todo-list";
 import { notesOf, plainNotes } from "@shared/todo-notes";
@@ -23,6 +27,7 @@ import type { ShownTodo, Todos } from "@shared/todos";
 
 import { Check } from "./check";
 import { useText } from "./use-text";
+import { TagDot, todoActions, useTodoActs } from "./use-todo-acts";
 import { useTodoActions, useTodos } from "./use-todos";
 
 const ICON = 28;
@@ -69,6 +74,11 @@ function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; part
     const t = all.todos;
     const insets = useSafeAreaInsets();
     const scale = useIconScale();
+    const router = useRouter();
+    const times = useTimes();
+    const today = useToday();
+    const acts = useTodoActs();
+    const tag = todos.get().tags.find(({ id }) => id === todo.tagId);
     const { done, notes } = todo;
     const notKept = () => Alert.alert(t.notChanged.title, t.notChanged.notKept);
 
@@ -93,112 +103,155 @@ function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; part
     const sorted = [...parts].sort(byOrder);
     const canAdd = todo.parentId === null && !done;
 
+    const { menu } = todoActions(all, todo, today, acts, () => tick(todo));
+    // What is a row or the circle here is not there twice.
+    const more = menu.filter(({ key }) => ["task", "copy", "delete"].includes(key));
+
     return (
-        <KeyboardAwareScrollView
-            bottomOffset={spacing.lg}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            contentContainerStyle={{
-                gap: spacing.md,
-                paddingTop: spacing.xs,
-                paddingBottom: insets.bottom + spacing.md,
-            }}
-        >
-            <View style={{ flexDirection: "row" }}>
-                <Check
-                    done={done}
-                    size={ICON * scale}
-                    label={titleText(todo.title) || t.untitled}
-                    onPress={() => tick(todo)}
-                    style={{
-                        minWidth: MIN_TOUCH,
-                        minHeight: MIN_TOUCH,
-                        paddingStart: spacing.md,
-                        paddingEnd: GAP,
-                        paddingTop: spacing.sm,
-                    }}
-                />
-                <TextInput
-                    {...title}
-                    multiline
-                    scrollEnabled={false}
-                    maxLength={TODO_TITLE_LENGTH}
-                    returnKeyType="done"
-                    submitBehavior="blurAndSubmit"
-                    accessibilityLabel={t.words}
-                    placeholder={t.untitled}
-                    placeholderTextColor={colors.textTertiary}
-                    selectionColor={colors.accent}
-                    style={[
-                        type.title3.style,
-                        field,
-                        {
-                            paddingTop: spacing.sm + 1,
-                            paddingEnd: spacing.md,
-                            color: done ? colors.textSecondary : colors.text,
-                            textDecorationLine: done ? "line-through" : "none",
-                        },
-                    ]}
-                />
-            </View>
-            {todo.refused ? (
-                <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
-                    <Line icon="exclamationmark.circle.fill" text={t.refused} danger />
-                    <Button
-                        title={all.error.retry}
-                        onSheet
-                        onPress={() => void todos.retry(todo.id).catch(notKept)}
+        <>
+            <Stack.Toolbar placement="right">
+                <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={all.tasks.more}>
+                    {more.map(({ key, title: name, icon, destructive, run }) => (
+                        <Stack.Toolbar.MenuAction
+                            key={key}
+                            icon={icon}
+                            destructive={destructive}
+                            onPress={() => {
+                                if (destructive) router.back();
+                                run();
+                            }}
+                        >
+                            {name}
+                        </Stack.Toolbar.MenuAction>
+                    ))}
+                </Stack.Toolbar.Menu>
+            </Stack.Toolbar>
+            <KeyboardAwareScrollView
+                bottomOffset={spacing.lg}
+                contentInsetAdjustmentBehavior="automatic"
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                contentContainerStyle={{
+                    gap: spacing.md,
+                    paddingTop: spacing.xs,
+                    paddingBottom: insets.bottom + spacing.md,
+                }}
+            >
+                <View style={{ flexDirection: "row" }}>
+                    <Check
+                        done={done}
+                        size={ICON * scale}
+                        label={titleText(todo.title) || t.untitled}
+                        onPress={() => tick(todo)}
+                        style={{
+                            minWidth: MIN_TOUCH,
+                            minHeight: MIN_TOUCH,
+                            paddingStart: spacing.md,
+                            paddingEnd: GAP,
+                            paddingTop: spacing.sm,
+                        }}
                     />
-                </View>
-            ) : todo.waits ? (
-                <View style={{ paddingHorizontal: spacing.md }}>
-                    <Line icon="clock" text={t.said.waits} />
-                </View>
-            ) : null}
-            <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
-                {plain === null ? (
-                    <>
-                        <MessageBody blocks={blocks} />
-                        <ThemedText variant="footnote">{t.notesOnWeb}</ThemedText>
-                    </>
-                ) : (
                     <TextInput
-                        {...written}
+                        {...title}
                         multiline
                         scrollEnabled={false}
-                        accessibilityLabel={t.notes}
-                        placeholder={t.addNotes}
+                        maxLength={TODO_TITLE_LENGTH}
+                        returnKeyType="done"
+                        submitBehavior="blurAndSubmit"
+                        accessibilityLabel={t.words}
+                        placeholder={t.untitled}
                         placeholderTextColor={colors.textTertiary}
                         selectionColor={colors.accent}
-                        style={[type.body.style, field, { minHeight: MIN_TOUCH }]}
+                        style={[
+                            type.title3.style,
+                            field,
+                            {
+                                paddingTop: spacing.sm + 1,
+                                paddingEnd: spacing.md,
+                                color: done ? colors.textSecondary : colors.text,
+                                textDecorationLine: done ? "line-through" : "none",
+                            },
+                        ]}
                     />
-                )}
-            </View>
-            {sorted.length || canAdd ? (
-                <View
-                    style={{
-                        marginHorizontal: spacing.md,
-                        borderRadius: radius.group,
-                        borderCurve: "continuous",
-                        overflow: "hidden",
-                        backgroundColor: colors.sheetFill,
-                    }}
-                >
-                    {sorted.map((part, index) => (
-                        <Part
-                            key={part.key}
-                            todos={todos}
-                            part={part}
-                            last={index === sorted.length - 1 && !canAdd}
-                            notKept={notKept}
-                            onTick={() => tick(part)}
-                        />
-                    ))}
-                    {canAdd ? <NewPart todos={todos} todo={todo} notKept={notKept} /> : null}
                 </View>
-            ) : null}
-        </KeyboardAwareScrollView>
+                {todo.refused ? (
+                    <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                        <Line icon="exclamationmark.circle.fill" text={t.refused} danger />
+                        <Button
+                            title={all.error.retry}
+                            onSheet
+                            onPress={() => void todos.retry(todo.id).catch(notKept)}
+                        />
+                    </View>
+                ) : todo.waits ? (
+                    <View style={{ paddingHorizontal: spacing.md }}>
+                        <Line icon="clock" text={t.said.waits} />
+                    </View>
+                ) : null}
+                <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                    {plain === null ? (
+                        <>
+                            <MessageBody blocks={blocks} />
+                            <ThemedText variant="footnote">{t.notesOnWeb}</ThemedText>
+                        </>
+                    ) : (
+                        <TextInput
+                            {...written}
+                            multiline
+                            scrollEnabled={false}
+                            accessibilityLabel={t.notes}
+                            placeholder={t.addNotes}
+                            placeholderTextColor={colors.textTertiary}
+                            selectionColor={colors.accent}
+                            style={[type.body.style, field, { minHeight: MIN_TOUCH }]}
+                        />
+                    )}
+                </View>
+                {sorted.length || canAdd ? (
+                    <View style={group}>
+                        {sorted.map((part, index) => (
+                            <Part
+                                key={part.key}
+                                todos={todos}
+                                part={part}
+                                last={index === sorted.length - 1 && !canAdd}
+                                notKept={notKept}
+                                onTick={() => tick(part)}
+                            />
+                        ))}
+                        {canAdd ? <NewPart todos={todos} todo={todo} notKept={notKept} /> : null}
+                    </View>
+                ) : null}
+                {done || todo.parentId !== null ? null : (
+                    <View style={group}>
+                        <Choice
+                            icon="calendar"
+                            name={t.day}
+                            value={times.coming(noonOf(todo.day), today)}
+                            onPress={() => acts.another(todo)}
+                        />
+                        <Choice
+                            icon="bell"
+                            name={t.reminder}
+                            value={
+                                todo.remindAt === null
+                                    ? t.noReminder
+                                    : times.ahead(todo.remindAt, today)
+                            }
+                            onPress={() => acts.remind(todo)}
+                        />
+                        <Choice
+                            icon="tag"
+                            name={t.tag}
+                            value={tag?.name ?? t.noTag}
+                            mark={tag ? <TagDot color={tag.color} size={10 * scale} /> : null}
+                            last
+                            onPress={() => acts.tag(todo)}
+                        />
+                    </View>
+                )}
+            </KeyboardAwareScrollView>
+        </>
     );
 }
 
@@ -248,18 +301,7 @@ function Part({
                     },
                 ]}
             />
-            {last ? null : (
-                <View
-                    style={{
-                        position: "absolute",
-                        bottom: 0,
-                        end: 0,
-                        start: spacing.md + PART_ICON * scale + GAP,
-                        height: StyleSheet.hairlineWidth,
-                        backgroundColor: colors.separator,
-                    }}
-                />
-            )}
+            {last ? null : <Hairline />}
         </View>
     );
 }
@@ -318,6 +360,79 @@ function NewPart({
     );
 }
 
+/** Something that is set, and a tap to set it to something else. */
+function Choice({
+    icon,
+    name,
+    value,
+    mark,
+    last = false,
+    onPress,
+}: {
+    icon: SymbolViewProps["name"];
+    name: string;
+    value: string;
+    mark?: ReactNode;
+    last?: boolean;
+    onPress: () => void;
+}) {
+    const scale = useIconScale();
+    const large = useLargeText();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ${value}`}
+            onPress={onPress}
+            style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: GAP,
+                minHeight: MIN_TOUCH,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.md,
+                backgroundColor: pressed ? colors.fill2 : undefined,
+            })}
+        >
+            <SymbolView name={icon} tintColor={colors.textSecondary} size={PART_ICON * scale} />
+            <View
+                style={{
+                    flex: 1,
+                    flexDirection: large ? "column" : "row",
+                    justifyContent: "space-between",
+                    columnGap: spacing.sm,
+                }}
+            >
+                <ThemedText>{name}</ThemedText>
+                <View
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}
+                >
+                    {mark}
+                    <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>
+                        {value}
+                    </ThemedText>
+                </View>
+            </View>
+            {last ? null : <Hairline />}
+        </Pressable>
+    );
+}
+
+const Hairline = () => {
+    const scale = useIconScale();
+    return (
+        <View
+            style={{
+                position: "absolute",
+                bottom: 0,
+                end: 0,
+                start: spacing.md + PART_ICON * scale + GAP,
+                height: StyleSheet.hairlineWidth,
+                backgroundColor: colors.separator,
+            }}
+        />
+    );
+};
+
 function Line({
     icon,
     text,
@@ -338,6 +453,13 @@ function Line({
     );
 }
 
+const group = {
+    marginHorizontal: spacing.md,
+    borderRadius: radius.group,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: colors.sheetFill,
+} as const;
 const field = {
     flex: 1,
     padding: 0,

@@ -7,6 +7,7 @@ import { offerUndo } from "@/components/undo";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
+import { useToday } from "@/platform/use-today";
 import { format } from "@shared/format";
 import { titleText } from "@shared/todo-list";
 import type { ShownTodo, Todos, TodosState } from "@shared/todos";
@@ -16,6 +17,7 @@ const NOT_YET: TodosState = {
     status: "loading",
     todos: [],
     tags: [],
+    repeats: [],
     asOf: null,
     offline: false,
     putBack: null,
@@ -34,7 +36,14 @@ export function useTodoActions(): Todos | null {
 export function useTodos(front: boolean): TodosState {
     const failed = useDataState().status === "failed";
     const todos = useTodoActions();
-    useFocusEffect(useCallback(() => (front ? todos?.watch() : undefined), [todos, front]));
+    // On a new day it is asked for again: a repeating one may be due.
+    const today = useToday();
+    useFocusEffect(
+        useCallback(() => {
+            void today;
+            return front ? todos?.watch() : undefined;
+        }, [todos, front, today])
+    );
     return useSyncExternalStore(
         todos?.subscribe ?? never,
         () => todos?.get() ?? (failed ? NOT_OPENED : NOT_YET)

@@ -3,17 +3,25 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { AppState } from "react-native";
 
 import { type DataState, useDataState } from "@/features/data/data";
+import { TodoRemindScreen } from "@/features/todos/todo-remind-screen";
 import { TodoScreen } from "@/features/todos/todo-screen";
 import { ApiError } from "@shared/api";
 
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock("@react-native-community/datetimepicker", () => ({
+    __esModule: true,
+    default: () => null,
+}));
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     return {
         Stack: jest.requireActual("./helpers/task-bars").bars(),
         router: { push: jest.fn(), navigate: jest.fn() },
-        useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+        useRouter: () => ({ push: mockPush, back: mockBack }),
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Color: {},
     };
@@ -27,6 +35,7 @@ jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
 
+beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
     stopTodos();
     jest.useRealTimers();
@@ -157,4 +166,42 @@ test("one that is deleted elsewhere says so; words typed before that become a ne
     server.rows = [];
     await act(() => todos.refresh());
     expect(await screen.findByText("This to-do is gone")).toBeOnTheScreen();
+});
+
+test("the day, the reminder and the tag are shown, and a tap changes them", async () => {
+    const server = new FakeTodoServer();
+    server.tags = [{ categoryId: 3, name: "Sales", color: "#3b82f6" }];
+    const row = server.add("One", { categoryId: 3 });
+    await show(server, row.itemId);
+    expect(screen.getByRole("button", { name: "Tag, Sales" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /^Day, / })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Reminder, None" }));
+    expect(mockPush).toHaveBeenLastCalledWith(`/remind?todoId=${row.itemId}`);
+});
+
+test("a deleted one closes its sheet", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos } = await show(server, row.itemId);
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(mockBack).toHaveBeenCalled();
+    expect(todos.get().todos).toEqual([]);
+});
+
+test("a reminder is set and taken away, also without a connection", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos, clock } = await show(server, row.itemId);
+    clock.now = Date.now();
+    server.up = false;
+    await render(<TodoRemindScreen id={String(row.itemId)} />);
+    expect(screen.getByText("It comes to your inbox.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: /^In 1 hour/ }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(todos.get().todos[0]!.remindAt).toBeGreaterThan(Date.now());
+    server.up = true;
+    await act(() => todos.onConnected());
+    expect(server.reminders.size).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Remove reminder" }));
+    await waitFor(() => expect(server.reminders.size).toBe(0));
 });

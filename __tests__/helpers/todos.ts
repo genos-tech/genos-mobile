@@ -1,5 +1,6 @@
 /** The to-dos with the real store and calls, and a small server that keeps genos-api's rules. */
 import { createStore, migrate } from "@/features/offline/store";
+import { dateOf } from "@/i18n/time";
 import { ApiError, type PatchApi } from "@shared/api";
 import type { Captured } from "@shared/capture";
 import { createTodoServer } from "@shared/todo-server";
@@ -19,6 +20,7 @@ export class FakeTodoServer {
     rows: Row[] = [];
     tags: Record<string, unknown>[] = [];
     reminders = new Map<number, number>();
+    schedules: Record<string, unknown>[] = [];
     calls: { method: string; path: string; body?: unknown }[] = [];
     up = true;
     now = () => NOW;
@@ -66,6 +68,19 @@ export class FakeTodoServer {
             };
         }
         if (path === "/api/v2/todo/categories/") return this.tags;
+        if (path === "/api/v2/todo/schedules/") return this.schedules;
+        const claimed = /schedules\/(\d+)\/claim\/$/.exec(path);
+        if (claimed) {
+            const one = this.schedules.find(({ scheduleId }) => scheduleId === Number(claimed[1]));
+            if (!one) throw this.no(404);
+            if (one.lastMaterializedDate === body.date) return { claimed: false, item: null };
+            one.lastMaterializedDate = body.date;
+            const { title, categoryId } = one;
+            return {
+                claimed: true,
+                item: { ...this.add(String(title), { localDate: body.date, categoryId }) },
+            };
+        }
         if (path === "/api/v2/todo/reminders/") {
             return {
                 reminders: [...this.reminders].map(([itemId, at]) => ({
@@ -186,6 +201,7 @@ export async function testTodos(
         server: server && createTodoServer(server.api, "t"),
         captured: () => captured,
         onMade: (id) => void told.push(id),
+        today: () => dateOf(clock.now),
         newId: () => `own-${(made += 1)}`,
         now: () => clock.now,
         onError: (error) => void errors.push(error),
