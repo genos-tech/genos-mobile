@@ -16,7 +16,7 @@ import { CATALOGS } from "@/i18n";
 import { DeviceFailed, type RoomEvents, type RoomPerson } from "@shared/huddle-call";
 import { HuddleRefused } from "@shared/huddles";
 
-const mockRouter = { back: jest.fn(), replace: jest.fn() };
+const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
 let mockPath = "/";
 jest.mock("expo-router", () => ({
     router: { navigate: jest.fn() },
@@ -191,7 +191,7 @@ describe("the window before a huddle", () => {
         expect(screen.getByText("Your microphone is off")).toBeOnTheScreen();
         await fireEvent.press(screen.getByLabelText("Start"));
         expect(join).toHaveBeenCalledWith("c1");
-        expect(mockRouter.replace).toHaveBeenCalledWith("/call");
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
         await act(async () => {});
         expect(
             openCall()!
@@ -206,9 +206,9 @@ describe("the window before a huddle", () => {
         await render(<StartScreen channelId="c1" join />);
         await fireEvent.press(screen.getByLabelText("Join"));
         expect(screen.getByText("This huddle is full.")).toBeOnTheScreen();
-        expect(mockRouter.replace).not.toHaveBeenCalled();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByLabelText("Join"));
-        expect(mockRouter.replace).toHaveBeenCalledWith("/call");
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
     });
 
     test("closed while it was starting: no call goes on unseen", async () => {
@@ -221,7 +221,7 @@ describe("the window before a huddle", () => {
         await screen.unmount();
         await act(async () => answer(joined));
         expect(openCall()!.get()).toBeNull();
-        expect(mockRouter.replace).not.toHaveBeenCalled();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     });
 
     test("a camera that iOS does not give leads to the Settings", async () => {

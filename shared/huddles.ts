@@ -164,7 +164,9 @@ export function createHuddleServer(
         live: () => api.get(LIVE_PATH),
         async join(channelId) {
             const answer = await api
-                .post<Row>(`/api/v3/channels/${channelId}/huddle/join/`, { deviceId: await id() })
+                .post<Row>(`/api/v3/channels/${encodeURIComponent(channelId)}/huddle/join/`, {
+                    deviceId: await id(),
+                })
                 .catch((error: unknown) => {
                     throw refusalOf(error);
                 });

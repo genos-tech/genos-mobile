@@ -78,7 +78,8 @@ export function StartScreen({
             const entered = await huddle.enter(channelId, title, wants, { onlyJoin: join });
             // Closed meanwhile: the person changed their mind.
             if (!here.current) return void (entered && huddle.leave());
-            if (entered) router.replace("/call");
+            // A call screen that is open already (this one came over it) is gone back to.
+            if (entered) router.dismissTo("/call");
             else setStarting(false);
         } catch (error) {
             if (!here.current) return;
