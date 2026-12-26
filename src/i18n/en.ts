@@ -1005,6 +1005,25 @@ export const en = {
         between: ", ",
     },
     chatPage: {
+        remove: {
+            title: "Remove from the list",
+            body: "For you only. It comes back when a new message arrives.",
+            done: "Removed {name}",
+        },
+        leave: {
+            chat: "Leave conversation",
+            group: "Leave group",
+            owner: "You own this group. To leave it, transfer ownership on the web first.",
+            confirm: "Leave",
+            chatTitle: "Leave this conversation?",
+            groupTitle: "Leave group?",
+            people: "You’ll no longer see or get its messages. Someone still in it can add you back.",
+            creator:
+                "You’ll no longer see or get its messages. The person who has been here longest takes over removing members.",
+            private:
+                "You’ll no longer see this group’s messages. Someone still in it can add you back.",
+            public: "You’ll no longer see this group’s messages. You can join again later.",
+        },
         add: {
             title: "Add people",
             done: "Add",

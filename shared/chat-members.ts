@@ -1,4 +1,4 @@
-/** Who comes into a chat. */
+/** Who comes into a chat, and leaving it. */
 import { type Outcome, outcomeOf } from "./actions";
 import type { ChatProfile } from "./chat-profile";
 import { ChatKind } from "./chats";
@@ -15,6 +15,7 @@ const FULL = "A multi-person DM can have at most";
 
 export interface ChatMembersOptions {
     send: (name: string, payload: unknown) => Promise<unknown>;
+    userId: string;
     /** Tells people in their inbox that they were added to a group. */
     tell: (group: { id: string; name: string }, people: Person[]) => void;
 }
@@ -32,13 +33,24 @@ export function canAddPeople(
     return members.some((one) => one.userId === userId && !one.readOnly);
 }
 
+/** Leaving: "owner" is someone who has to hand the group on first. Null where nobody leaves. */
+export function leaving(
+    { kind, ownerId, isPrivate, members }: ChatProfile,
+    userId: string
+): "owner" | "creator" | "people" | "private" | "public" | null {
+    if (!members?.some((one) => one.userId === userId)) return null;
+    if (kind === ChatKind.people) return ownerId === userId ? "creator" : "people";
+    if (kind !== ChatKind.group) return null;
+    return ownerId === userId ? "owner" : isPrivate ? "private" : "public";
+}
+
 /** How many more fit in; null when any number does. */
 export const roomFor = ({ kind, members }: ChatProfile): number | null =>
     kind === ChatKind.people ? Math.max(0, MOST_PEOPLE - (members?.length ?? 0)) : null;
 
 export type ChatMembers = ReturnType<typeof createChatMembers>;
 
-export function createChatMembers({ send, tell }: ChatMembersOptions) {
+export function createChatMembers({ send, userId, tell }: ChatMembersOptions) {
     return {
         /** All of them or nobody. Adding someone who is in it already changes nothing. */
         async add(
@@ -55,5 +67,15 @@ export function createChatMembers({ send, tell }: ChatMembersOptions) {
             const said = String((ack as { message?: unknown } | null)?.message ?? "");
             return outcome === "refused" && said.includes(FULL) ? "full" : outcome;
         },
+
+        /** The server then says that this person is out, and the chat goes from the device. */
+        leave: async (chat: { id: string; kind: number }): Promise<Outcome> =>
+            outcomeOf(
+                await send("channel.member.remove", {
+                    channel_id: chat.id,
+                    channel_kind: chat.kind,
+                    user_id: userId,
+                })
+            ),
     };
 }

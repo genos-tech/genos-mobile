@@ -174,6 +174,8 @@ export function createChats(options: ChatsOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** The chats taken out of the list here, and whether each was pinned. */
+    const hidden = new Map<string, boolean>();
     /** Pinned or unpinned while the list of pins was on its way: it may be from before. */
     let pinnedMeanwhile: Map<string, boolean> | null = null;
     let marksRead = 0;
@@ -263,6 +265,21 @@ export function createChats(options: ChatsOptions) {
         rows.set(chat.id, chat);
         keep([chat]);
         publish();
+    }
+
+    const hiding = (channelId: string) =>
+        `/api/v3/channels/${encodeURIComponent(channelId)}/hide/`;
+
+    /** How a request went that changes one thing. */
+    async function asked(request: () => Promise<unknown>): Promise<Outcome> {
+        try {
+            if (!api) throw new ApiError("offline");
+            await request();
+            return "done";
+        } catch (error) {
+            onError(error);
+            return error instanceof ApiError && error.kind === "offline" ? "offline" : "refused";
+        }
     }
 
     function drop(ids: string[]) {
@@ -635,6 +652,35 @@ export function createChats(options: ChatsOptions) {
                 if (outcome !== "done") pinned(channelId, before);
                 return outcome;
             });
+        },
+
+        /**
+         * Takes a direct chat, or one of several people, out of this person's list until someone
+         * writes in it. Shown at once, and taken back when the server did not do it. The server
+         * unpins it, so the way back pins it again.
+         */
+        async hide(channelId: string): Promise<Outcome> {
+            const row = rows.get(channelId);
+            const wasPinned = state.pinned.has(channelId);
+            drop([channelId]);
+            const outcome = await asked(() => api!.post(hiding(channelId), {}));
+            if (outcome === "done") {
+                hidden.set(channelId, wasPinned);
+                if (wasPinned) pinned(channelId, false);
+            } else {
+                left.delete(channelId);
+                if (row && !rows.has(channelId)) put(row);
+            }
+            return outcome;
+        },
+
+        async unhide(channelId: string): Promise<Outcome> {
+            const outcome = await asked(() => api!.delete(hiding(channelId)));
+            if (outcome !== "done") return outcome;
+            await this.started(channelId);
+            if (hidden.get(channelId)) void this.pin(channelId, true);
+            hidden.delete(channelId);
+            return outcome;
         },
 
         /**

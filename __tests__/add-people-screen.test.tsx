@@ -77,7 +77,7 @@ function show(profile: ChatProfile) {
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
         data: {
-            chatMembers: createChatMembers({ send, tell }),
+            chatMembers: createChatMembers({ send, userId: "me", tell }),
             chatProfiles: { onChange: () => () => {}, kept: async () => null, load },
             presence: { ...none, get: () => NOBODY },
             starter: { people },

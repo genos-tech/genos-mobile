@@ -391,7 +391,7 @@ async function start(account: OpenAccount): Promise<Running> {
         const search = (refs: RefWords, channelId?: string) =>
             createSearch({ store, api: null, teamId, channelId, refs, onError });
         const nothing = async () => null;
-        const chatMembers = createChatMembers({ send: nothing, tell: () => {} });
+        const chatMembers = createChatMembers({ send: nothing, userId, tell: () => {} });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
         return {
             store,
@@ -650,6 +650,7 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
+        userId,
         tell: ({ id, name }, users) =>
             tell(
                 { scope: "channel", scopeId: id, scopeName: name, users, canAdd: true },

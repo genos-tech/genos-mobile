@@ -17,11 +17,12 @@ import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing } from "@/theme";
-import { canAddPeople, MOST_PEOPLE, roomFor } from "@shared/chat-members";
+import { canAddPeople, leaving, MOST_PEOPLE, roomFor } from "@shared/chat-members";
 import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
+import { useLeaving } from "./use-leaving";
 import { usePins } from "./use-pins";
 import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
 
@@ -55,6 +56,15 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
         if (settled) onReady?.();
     }, [settled, onReady]);
     useTestPress("chat-profile-all", settled ? () => setAll(true) : null);
+
+    const { busy, leave, remove } = useLeaving();
+    const leaves = profile && leaving(profile, me);
+    useTestPress(
+        "chat-profile-leave",
+        profile && leaves && leaves !== "owner"
+            ? () => leave({ id, kind: profile.kind }, leaves)
+            : null
+    );
 
     if (!profile) {
         return (
@@ -94,6 +104,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     // A project's page has them, with what each may do in the project.
     const listed = !direct && kind !== ChatKind.project;
     const members = (listed && profile.members) || NOBODY;
+    // One that is out of the list already is only opened from a search.
+    const removable = !!row && (direct || kind === ChatKind.people);
     const adds = canAddPeople(profile, me);
     const full = roomFor(profile) === 0;
     const cut = !all && members.length > MANY;
@@ -248,6 +260,31 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                         style={{ padding: spacing.md }}
                     />
                 )
+            ) : null}
+            {removable || leaves ? (
+                <View>
+                    {removable ? (
+                        <ActionRow
+                            place={{ first: true, last: !leaves }}
+                            icon="eye.slash"
+                            text={words.remove.title}
+                            detail={words.remove.body}
+                            onPress={() => remove(id, name)}
+                        />
+                    ) : null}
+                    {leaves === "owner" ? (
+                        <ActionRow place={ONLY} icon="person.badge.key" text={words.leave.owner} />
+                    ) : leaves ? (
+                        <ActionRow
+                            place={{ first: !removable, last: true }}
+                            icon="rectangle.portrait.and.arrow.right"
+                            text={kind === ChatKind.group ? words.leave.group : words.leave.chat}
+                            color="danger"
+                            busy={busy}
+                            onPress={() => leave({ id, kind }, leaves)}
+                        />
+                    ) : null}
+                </View>
             ) : null}
             {listed && profile.created ? (
                 <DetailRow

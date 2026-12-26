@@ -1,3 +1,4 @@
+import { UndoBar } from "@/components/undo";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, View } from "react-native";
@@ -163,6 +164,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     </EmptyPlace>
                 }
             />
+            <UndoBar />
             {searching ? (
                 <SearchResults
                     search={search}

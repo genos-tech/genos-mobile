@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { Alert } from "react-native";
 
+import { UndoBar } from "@/components/undo";
 import { ChatProfileScreen } from "@/features/chat-page/profile-screen";
 import { type Api, ApiError } from "@shared/api";
+import { createChatMembers, leaving } from "@shared/chat-members";
 import { createChatProfiles, readChatProfile } from "@shared/chat-profile";
 import { type Chat, type ChatList, createChats } from "@shared/chats";
 
@@ -14,7 +17,13 @@ jest.mock("@/features/data/data", () => ({
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me", name: "Mika" } }),
 }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("expo-router", () => ({
+    router: { push: jest.fn(), canDismiss: () => true, dismissAll: jest.fn() },
+    Stack: { Screen: () => null },
+}));
 
 const member = (id: string, name: string, more = {}) => ({
     id: `row-${id}`,
@@ -40,6 +49,9 @@ const answer = (channel: object = {}, members: object[] = people) => ({
     members,
 });
 
+let stop = () => {};
+afterEach(() => stop());
+
 /** The page's data over a server that gives these answers, one after the other. */
 async function use(answers: unknown[], row: Chat | null = group as unknown as Chat) {
     const kept = new Map<string, string>();
@@ -54,6 +66,8 @@ async function use(answers: unknown[], row: Chat | null = group as unknown as Ch
     });
     const profiles = createChatProfiles({ store, api: { get } as unknown as Api });
     const send = jest.fn(async () => ({ ok: true }) as unknown);
+    const post = jest.fn(async () => {});
+    const remove = jest.fn(async () => {});
     const chats = createChats({
         store: {
             ...store,
@@ -63,14 +77,20 @@ async function use(answers: unknown[], row: Chat | null = group as unknown as Ch
             putChats: async () => {},
             unreadAfter: async () => null,
         },
-        api: null,
+        api: {
+            post,
+            delete: remove,
+            get: async () => ({ pins: [], muted_chats: [], channels: [] }),
+        } as unknown as Api,
         userId: "me",
         teamId: "t",
         send,
     });
     await chats.open();
-    Object.assign(mockData, { chatProfiles: profiles, chats, userId: "me" });
-    return { kept, get, profiles, chats, send };
+    stop = () => chats.stop();
+    const chatMembers = createChatMembers({ send, userId: "me", tell: () => {} });
+    Object.assign(mockData, { chatProfiles: profiles, chats, chatMembers, userId: "me" });
+    return { kept, get, profiles, chats, send, post, remove };
 }
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
 async function show() {
@@ -228,4 +248,84 @@ test("others are brought in from the page, until the chat has as many as it can"
     expect(
         screen.getByLabelText("This conversation has the maximum of 10 people.")
     ).toBeOnTheScreen();
+});
+
+test("who can leave, and what it means for them", () => {
+    const of = (channel: object, me = "me") => {
+        const { channel: raw, members } = answer(channel);
+        return leaving(readChatProfile(raw, members), me);
+    };
+    expect(of({})).toBe("private");
+    expect(of({ isPrivate: false })).toBe("public");
+    expect(of({}, "o")).toBe("owner");
+    expect(of({ kind: 4 })).toBe("people");
+    expect(of({ kind: 4 }, "o")).toBe("creator");
+    expect(of({}, "somebody")).toBeNull();
+    expect(of({ kind: 1 })).toBeNull();
+    expect(of({ kind: 3 })).toBeNull();
+});
+
+test("leaving asks first, then goes back to the list; when it fails the page stays", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { send } = await use([answer()]);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    const leave = async () => {
+        await fireEvent.press(screen.getByRole("button", { name: "Leave group" }));
+        const [title, , buttons] = alert.mock.calls.at(-1)!;
+        expect(title).toBe("Leave group?");
+        return () => act(async () => buttons![1]!.onPress!());
+    };
+    const yes = await leave();
+    expect(send).not.toHaveBeenCalled();
+    send.mockResolvedValueOnce(null);
+    await yes();
+    expect(alert.mock.calls.at(-1)![0]).toBe("No connection");
+    expect(router.dismissAll).not.toHaveBeenCalled();
+    await (
+        await leave()
+    )();
+    expect(send).toHaveBeenLastCalledWith("channel.member.remove", {
+        channel_id: "c1",
+        channel_kind: 2,
+        user_id: "me",
+    });
+    expect(router.dismissAll).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+});
+
+test("the owner of a group reads why they cannot leave", async () => {
+    await use([answer({ ownerId: "me" })]);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Leave group" })).toBeNull();
+    expect(screen.getByLabelText(/^You own this group\./)).toBeOnTheScreen();
+});
+
+test("a direct chat is taken out of the list at once, and comes back", async () => {
+    const row = { ...group, kind: 1, title: "", dmPartner: { userId: "b", userName: "Ben" } };
+    const { chats, post, remove } = await use([answer(row)], row as unknown as Chat);
+    await render(
+        <>
+            <ChatProfileScreen id="c1" />
+            <UndoBar over={0} />
+        </>
+    );
+    await settle();
+    expect(screen.queryByRole("button", { name: /^Leave/ })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: /^Remove from the list/ }));
+    expect(chats.get().chats).toEqual([]);
+    expect(post).toHaveBeenCalledWith("/api/v3/channels/c1/hide/", {});
+    await fireEvent.press(screen.getByRole("button", { name: "Undo" }));
+    await settle();
+    expect(remove).toHaveBeenCalledWith("/api/v3/channels/c1/hide/");
+});
+
+test("a chat that could not be taken out is back in the list", async () => {
+    const { chats, post } = await use([answer()]);
+    post.mockRejectedValueOnce(new ApiError("server", 500));
+    const done = chats.hide("c1");
+    expect(chats.get().chats).toEqual([]);
+    expect(await done).toBe("refused");
+    expect(chats.get().chats.map((chat) => chat.id)).toEqual(["c1"]);
 });
