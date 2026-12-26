@@ -187,11 +187,7 @@ export function createChatProfiles(options: {
                 }
             } catch (error) {
                 // Only the server's own no, not one from something between the app and it.
-                const refused =
-                    error instanceof ApiError &&
-                    error.fromApi &&
-                    (error.kind === "not-found" || error.kind === "forbidden");
-                if (!refused) throw error;
+                if (!(error instanceof ApiError && error.fromApi)) throw error;
                 // What this person may no longer see is not kept.
                 await store.setMark(key, "null");
                 return "gone";
