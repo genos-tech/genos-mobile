@@ -6,7 +6,6 @@ import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
@@ -47,7 +46,6 @@ export function StartScreen({
     const messages = useMessages();
     const t = messages.huddle;
     const router = useRouter();
-    const insets = useSafeAreaInsets();
     const session = useSessionState();
     const account = session.status === "signed-in" ? session.account : null;
     const chat = useChat(channelId);
@@ -100,7 +98,8 @@ export function StartScreen({
                 gap: spacing.md,
                 paddingTop: spacing.lg,
                 paddingHorizontal: spacing.md,
-                paddingBottom: insets.bottom + spacing.md,
+                // The sheet itself stays clear of the home indicator.
+                paddingBottom: spacing.sm,
             }}
         >
             <View style={{ gap: spacing.xs, alignItems: "center" }}>
