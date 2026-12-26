@@ -67,6 +67,15 @@ const SCREENS = [
     "/todo?id=2",
     "/todo?id=6",
     "/remind?todoId=1",
+    "/todo-tags",
+    "/todo-tag?id=2",
+    "/todo-repeats",
+    // A new repeating to-do, a weekly one, and a paused one that ends.
+    "/todo-repeat",
+    "/todo-repeat?id=1",
+    "/todo-repeat?id=2",
+    // A milestone, for its star.
+    "/task/test-task-180",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
