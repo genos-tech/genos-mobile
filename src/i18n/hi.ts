@@ -2,11 +2,15 @@
  * Hindi. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { huddleHi } from "./huddle-hi";
 import { safetyHi } from "./safety-hi";
+import { todoSetupHi } from "./todo-setup-hi";
 import type { Messages } from "./types";
 
 export const hi: Messages = {
+    huddle: huddleHi,
     safety: safetyHi,
+    todoSetup: todoSetupHi,
     tabs: {
         chats: "चैट",
         inbox: "इनबॉक्स",
@@ -989,6 +993,7 @@ export const hi: Messages = {
         },
     },
     notes: {
+        browse: "ब्राउज़ करें",
         sections: {
             mine: "मेरे नोट",
             team: "टीम नोट्स",
@@ -1025,6 +1030,8 @@ export const hi: Messages = {
             reading: "फ़ोल्डर जाँचा जा रहा है…",
             star: "पसंदीदा में जोड़ें",
             unstar: "पसंदीदा से हटाएँ",
+            starred: "पसंदीदा में जोड़ा गया",
+            unstarred: "पसंदीदा से हटाया गया",
             problem: {
                 offline: "आप ऑफ़लाइन हैं। कनेक्ट होने पर फिर कोशिश करें।",
                 held: "इसमें दूसरे लोगों के नोट या फ़ोल्डर हैं, इसलिए इसे हटाया नहीं जा सकता।",
@@ -1371,6 +1378,8 @@ export const hi: Messages = {
         workspace: "{name} का वर्कस्पेस",
     },
     signInProblem: {
+        appleNoAddress:
+            "Apple ने कोई ईमेल पता नहीं दिया। एक बार फिर कोशिश करें, या ईमेल, Google या GitHub से साइन अप करें।",
         noEmail: "अपना ईमेल डालें।",
         noPassword: "अपना पासवर्ड डालें।",
         credentials:
@@ -1467,6 +1476,12 @@ export const hi: Messages = {
         settings: "सेटिंग्स",
         signOut: "साइन आउट",
         team: "टीम",
+        support: {
+            row: "सहायता से संपर्क करें",
+            noMail: "इस iPhone में कोई मेल ऐप सेट अप नहीं है। इस पते पर लिखें।",
+            copy: "पता कॉपी करें",
+            close: "बंद करें",
+        },
         leave: {
             title: "Genos से साइन आउट करें?",
             body: "जो मेसेज और नोट अभी भेजे नहीं गए, वे इस फ़ोन से हट जाएँगे।",
@@ -1909,6 +1924,27 @@ export const hi: Messages = {
         gone: {
             title: "इवेंट नहीं मिला",
             body: "हो सकता है इसे कहीं और ले जाया या हटा दिया गया हो।",
+        },
+    },
+    push: {
+        reply: "जवाब दें",
+        send: "भेजें",
+        placeholder: "संदेश",
+        notSentTitle: "जवाब अभी नहीं भेजा गया",
+        notSentBody: "भेजने के लिए Genos खोलें।",
+    },
+    share: {
+        title: "यहाँ शेयर करें",
+        titleIn: "{team} में शेयर करें",
+        search: "चैट खोजें",
+        newTask: "नया टास्क",
+        noMatch: "कोई चैट नहीं मिली",
+        link: "लिंक",
+        files: "{count, plural, one {# फ़ाइल} other {# फ़ाइलें}}",
+        pictures: "{count, plural, one {# फ़ोटो} other {# फ़ोटो}}",
+        gone: {
+            title: "शेयर करने के लिए कुछ नहीं",
+            body: "दूसरे ऐप से इसे फिर शेयर करें।",
         },
     },
     error: {

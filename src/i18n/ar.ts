@@ -2,11 +2,15 @@
  * Arabic. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { huddleAr } from "./huddle-ar";
 import { safetyAr } from "./safety-ar";
+import { todoSetupAr } from "./todo-setup-ar";
 import type { Messages } from "./types";
 
 export const ar: Messages = {
+    huddle: huddleAr,
     safety: safetyAr,
+    todoSetup: todoSetupAr,
     tabs: {
         chats: "المحادثات",
         inbox: "الوارد",
@@ -992,6 +996,7 @@ export const ar: Messages = {
         },
     },
     notes: {
+        browse: "تصفح",
         sections: {
             mine: "ملاحظاتي",
             team: "ملاحظات الفريق",
@@ -1028,6 +1033,8 @@ export const ar: Messages = {
             reading: "جارٍ فحص المجلد…",
             star: "إضافة إلى المفضلة",
             unstar: "إزالة من المفضلة",
+            starred: "أُضيف إلى المفضلة",
+            unstarred: "أُزيل من المفضلة",
             problem: {
                 offline: "أنت غير متصل. حاول مرة أخرى عند عودة الاتصال.",
                 held: "يحتوي على ملاحظات أو مجلدات لأشخاص آخرين، لذا لا يمكن حذفه.",
@@ -1373,6 +1380,8 @@ export const ar: Messages = {
         workspace: "مساحة عمل {name}",
     },
     signInProblem: {
+        appleNoAddress:
+            "لم تقدّم Apple عنوان بريد إلكتروني. حاول مرة أخرى، أو أنشئ حسابًا بالبريد الإلكتروني أو Google أو GitHub.",
         noEmail: "أدخل بريدك الإلكتروني.",
         noPassword: "أدخل كلمة المرور.",
         credentials:
@@ -1469,6 +1478,12 @@ export const ar: Messages = {
         settings: "الإعدادات",
         signOut: "تسجيل الخروج",
         team: "الفريق",
+        support: {
+            row: "الاتصال بالدعم",
+            noMail: "لا يوجد تطبيق بريد مُعدّ على هذا الـ iPhone. راسلنا على هذا العنوان.",
+            copy: "نسخ العنوان",
+            close: "إغلاق",
+        },
         leave: {
             title: "هل تريد تسجيل الخروج من Genos؟",
             body: "تُحذف من هذا الهاتف الرسائل والملاحظات التي لم تُرسل بعد.",
@@ -1908,6 +1923,28 @@ export const ar: Messages = {
         gone: {
             title: "لم يتم العثور على الحدث",
             body: "ربما نُقل أو حُذف.",
+        },
+    },
+    push: {
+        reply: "رد",
+        send: "إرسال",
+        placeholder: "رسالة",
+        notSentTitle: "لم يُرسَل الرد بعد",
+        notSentBody: "افتح Genos لإرساله.",
+    },
+    share: {
+        title: "مشاركة في",
+        titleIn: "مشاركة في {team}",
+        search: "البحث في المحادثات",
+        newTask: "مهمة جديدة",
+        noMatch: "لم يُعثر على محادثات",
+        link: "رابط",
+        files: "{count, plural, one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
+        pictures:
+            "{count, plural, one {صورة واحدة} two {صورتان} few {# صور} many {# صورةً} other {# صورة}}",
+        gone: {
+            title: "لا شيء للمشاركة",
+            body: "شاركه مرة أخرى من التطبيق الآخر.",
         },
     },
     error: {

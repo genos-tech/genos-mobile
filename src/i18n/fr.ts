@@ -2,11 +2,15 @@
  * French. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { huddleFr } from "./huddle-fr";
 import { safetyFr } from "./safety-fr";
+import { todoSetupFr } from "./todo-setup-fr";
 import type { Messages } from "./types";
 
 export const fr: Messages = {
+    huddle: huddleFr,
     safety: safetyFr,
+    todoSetup: todoSetupFr,
     tabs: {
         chats: "Chats",
         inbox: "Réception",
@@ -990,6 +994,7 @@ export const fr: Messages = {
         },
     },
     notes: {
+        browse: "Parcourir",
         sections: {
             mine: "Mes notes",
             team: "Notes d’équipe",
@@ -1026,6 +1031,8 @@ export const fr: Messages = {
             reading: "Vérification du dossier…",
             star: "Ajouter aux Favoris",
             unstar: "Retirer des Favoris",
+            starred: "Ajouté aux Favoris",
+            unstarred: "Retiré des Favoris",
             problem: {
                 offline: "Vous êtes hors ligne. Réessayez une fois connecté.",
                 held: "Il contient des notes ou des dossiers d’autres personnes et ne peut donc pas être supprimé.",
@@ -1372,6 +1379,8 @@ export const fr: Messages = {
         workspace: "Espace de travail de {name}",
     },
     signInProblem: {
+        appleNoAddress:
+            "Apple n’a pas fourni d’adresse e-mail. Réessayez, ou inscrivez-vous avec un e-mail, Google ou GitHub.",
         noEmail: "Saisissez votre e-mail.",
         noPassword: "Saisissez votre mot de passe.",
         credentials:
@@ -1474,6 +1483,12 @@ export const fr: Messages = {
         settings: "Paramètres",
         signOut: "Se déconnecter",
         team: "Équipe",
+        support: {
+            row: "Contacter l’assistance",
+            noMail: "Aucune app de courrier n’est configurée sur cet iPhone. Écrivez à cette adresse.",
+            copy: "Copier l’adresse",
+            close: "Fermer",
+        },
         leave: {
             title: "Se déconnecter de Genos ?",
             body: "Les messages et notes pas encore envoyés sont supprimés de ce téléphone.",
@@ -1918,6 +1933,27 @@ export const fr: Messages = {
         gone: {
             title: "Événement introuvable",
             body: "Il a peut-être été déplacé ou supprimé.",
+        },
+    },
+    push: {
+        reply: "Répondre",
+        send: "Envoyer",
+        placeholder: "Message",
+        notSentTitle: "Réponse pas encore envoyée",
+        notSentBody: "Ouvrez Genos pour l’envoyer.",
+    },
+    share: {
+        title: "Partager dans",
+        titleIn: "Partager dans {team}",
+        search: "Rechercher des chats",
+        newTask: "Nouvelle tâche",
+        noMatch: "Aucun chat trouvé",
+        link: "Lien",
+        files: "{count, plural, one {# fichier} other {# fichiers}}",
+        pictures: "{count, plural, one {# photo} other {# photos}}",
+        gone: {
+            title: "Rien à partager",
+            body: "Partagez-le à nouveau depuis l’autre app.",
         },
     },
     error: {

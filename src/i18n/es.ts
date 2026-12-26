@@ -2,11 +2,15 @@
  * Spanish. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { huddleEs } from "./huddle-es";
 import { safetyEs } from "./safety-es";
+import { todoSetupEs } from "./todo-setup-es";
 import type { Messages } from "./types";
 
 export const es: Messages = {
+    huddle: huddleEs,
     safety: safetyEs,
+    todoSetup: todoSetupEs,
     tabs: {
         chats: "Chats",
         inbox: "Bandeja",
@@ -989,6 +993,7 @@ export const es: Messages = {
         },
     },
     notes: {
+        browse: "Explorar",
         sections: {
             mine: "Mis notas",
             team: "Notas del equipo",
@@ -1025,6 +1030,8 @@ export const es: Messages = {
             reading: "Revisando la carpeta…",
             star: "Añadir a Favoritos",
             unstar: "Quitar de Favoritos",
+            starred: "Añadido a Favoritos",
+            unstarred: "Quitado de Favoritos",
             problem: {
                 offline: "No tienes conexión. Inténtalo de nuevo cuando te conectes.",
                 held: "Contiene notas o carpetas de otras personas, así que no se puede eliminar.",
@@ -1371,6 +1378,8 @@ export const es: Messages = {
         workspace: "Espacio de trabajo de {name}",
     },
     signInProblem: {
+        appleNoAddress:
+            "Apple no proporcionó una dirección de correo. Inténtalo una vez más o regístrate con correo, Google o GitHub.",
         noEmail: "Introduce tu correo electrónico.",
         noPassword: "Introduce tu contraseña.",
         credentials:
@@ -1474,6 +1483,12 @@ export const es: Messages = {
         settings: "Ajustes",
         signOut: "Cerrar sesión",
         team: "Equipo",
+        support: {
+            row: "Contactar con soporte",
+            noMail: "Este iPhone no tiene configurada ninguna app de correo. Escribe a esta dirección.",
+            copy: "Copiar dirección",
+            close: "Cerrar",
+        },
         leave: {
             title: "¿Cerrar sesión en Genos?",
             body: "Los mensajes y las notas que aún no se enviaron se eliminan de este teléfono.",
@@ -1916,6 +1931,27 @@ export const es: Messages = {
         gone: {
             title: "Evento no encontrado",
             body: "Puede que se haya movido o eliminado.",
+        },
+    },
+    push: {
+        reply: "Responder",
+        send: "Enviar",
+        placeholder: "Mensaje",
+        notSentTitle: "Respuesta aún sin enviar",
+        notSentBody: "Abre Genos para enviarla.",
+    },
+    share: {
+        title: "Compartir en",
+        titleIn: "Compartir en {team}",
+        search: "Buscar chats",
+        newTask: "Nueva tarea",
+        noMatch: "No se encontraron chats",
+        link: "Enlace",
+        files: "{count, plural, one {# archivo} other {# archivos}}",
+        pictures: "{count, plural, one {# foto} other {# fotos}}",
+        gone: {
+            title: "Nada que compartir",
+            body: "Compártelo de nuevo desde la otra app.",
         },
     },
     error: {

@@ -2,11 +2,15 @@
  * Chinese (simplified). The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { huddleZh } from "./huddle-zh";
 import { safetyZh } from "./safety-zh";
+import { todoSetupZh } from "./todo-setup-zh";
 import type { Messages } from "./types";
 
 export const zh: Messages = {
+    huddle: huddleZh,
     safety: safetyZh,
+    todoSetup: todoSetupZh,
     tabs: {
         chats: "聊天",
         inbox: "收件箱",
@@ -987,6 +991,7 @@ export const zh: Messages = {
         },
     },
     notes: {
+        browse: "浏览",
         sections: {
             mine: "我的笔记",
             team: "团队笔记",
@@ -1023,6 +1028,8 @@ export const zh: Messages = {
             reading: "正在检查文件夹…",
             star: "加入收藏",
             unstar: "从收藏中移除",
+            starred: "已加入收藏",
+            unstarred: "已从收藏中移除",
             problem: {
                 offline: "你处于离线状态。请在联网后重试。",
                 held: "其中有他人的笔记或文件夹，因此无法删除。",
@@ -1367,6 +1374,7 @@ export const zh: Messages = {
         workspace: "{name} 的工作区",
     },
     signInProblem: {
+        appleNoAddress: "Apple 未提供邮箱地址。请再试一次，或使用邮箱、Google 或 GitHub 注册。",
         noEmail: "请输入邮箱。",
         noPassword: "请输入密码。",
         credentials:
@@ -1456,6 +1464,12 @@ export const zh: Messages = {
         settings: "设置",
         signOut: "退出登录",
         team: "团队",
+        support: {
+            row: "联系支持团队",
+            noMail: "此 iPhone 未设置邮件应用。请发邮件到此地址。",
+            copy: "复制地址",
+            close: "关闭",
+        },
         leave: {
             title: "退出登录 Genos？",
             body: "尚未发送的消息和笔记将从此手机删除。",
@@ -1889,6 +1903,27 @@ export const zh: Messages = {
         gone: {
             title: "未找到日程",
             body: "它可能已被移动或删除。",
+        },
+    },
+    push: {
+        reply: "回复",
+        send: "发送",
+        placeholder: "消息",
+        notSentTitle: "回复尚未发送",
+        notSentBody: "打开 Genos 即可发送。",
+    },
+    share: {
+        title: "分享到",
+        titleIn: "分享到 {team}",
+        search: "搜索聊天",
+        newTask: "新建任务",
+        noMatch: "未找到聊天",
+        link: "链接",
+        files: "{count, plural, other {# 个文件}}",
+        pictures: "{count, plural, other {# 张照片}}",
+        gone: {
+            title: "没有可分享的内容",
+            body: "请从另一个应用中重新分享。",
         },
     },
     error: {

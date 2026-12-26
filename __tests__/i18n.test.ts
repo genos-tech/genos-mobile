@@ -26,7 +26,21 @@ const NAMES = ["GIF", "AI"];
 /** What a language writes the same as English. Add a word here only after looking at it. */
 const SAME: Record<string, string[]> = {
     ja: ["To-Do"],
-    es: ["Chats", "Chat", "chat", "Audio", "Emoji", "Sprint", "Normal", "Editor"],
+    es: [
+        "Chats",
+        "Chat",
+        "chat",
+        "Audio",
+        "Emoji",
+        "Sprint",
+        "Normal",
+        "Editor",
+        "Color",
+        "Magenta",
+        "Coral",
+        "Beige",
+        "Chocolate",
+    ],
     fr: [
         "30 minutes",
         "Audio",
@@ -53,6 +67,14 @@ const SAME: Record<string, string[]> = {
         "{at}, {count, plural, one {# question} other {# questions}}",
         "{count, plural, one {Photo} other {# photos}}",
         "{count, plural, one {# note} other {# notes}}",
+        "{count, plural, one {# photo} other {# photos}}",
+        "To-do",
+        "Cyan",
+        "Indigo",
+        "Magenta",
+        "Olive",
+        "Turquoise",
+        "Beige",
     ],
 };
 
