@@ -196,7 +196,6 @@ export const en = {
         search: "Search people",
         group: "New group",
         groupName: "Group name",
-        private: "Private group",
         members: "Members",
         create: "Create",
         creating: "Creating…",

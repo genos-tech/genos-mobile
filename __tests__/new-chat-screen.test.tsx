@@ -160,7 +160,7 @@ test("a group: choose people of the team, name it, create it", async () => {
 test("a private group is asked for as one", async () => {
     await render(<NewChatScreen />);
     await fireEvent.press(row(/^New group$/));
-    await fireEvent(screen.getByRole("switch", { name: "Private group" }), "valueChange", true);
+    await fireEvent(screen.getByRole("switch", { name: "Private" }), "valueChange", true);
     await fireEvent.changeText(screen.getByLabelText("Group name"), "Pay");
     await fireEvent.press(create());
     expect(starter.group).toHaveBeenCalledWith("Pay", true, []);

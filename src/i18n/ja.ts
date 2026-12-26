@@ -194,7 +194,6 @@ export const ja: Messages = {
         search: "メンバーを検索",
         group: "新しいグループ",
         groupName: "グループ名",
-        private: "プライベートグループ",
         members: "メンバー",
         create: "作成",
         creating: "作成中…",

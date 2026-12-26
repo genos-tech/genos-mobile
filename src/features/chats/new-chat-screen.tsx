@@ -1,6 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Switch, View } from "react-native";
+import { Alert, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
@@ -8,11 +8,11 @@ import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import { partnerId } from "@shared/chat-row";
 import { type Colleague, findColleagues } from "@shared/start-chat";
@@ -37,7 +37,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
     const [group, setGroup] = useState(false);
     const [query, setQuery] = useState("");
     const [name, setName] = useState("");
-    const [hidden, setHidden] = useState(false);
+    const [isPrivate, setIsPrivate] = useState(false);
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
     /** What is being made: a person's id, or "group". */
     const [busy, setBusy] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
 
     function create() {
         const starter = data?.starter;
-        if (starter) void make("group", () => starter.group(name, hidden, [...picked]));
+        if (starter) void make("group", () => starter.group(name, isPrivate, [...picked]));
     }
 
     // A group takes people of this team only.
@@ -180,7 +180,11 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                     searching || !people ? undefined : group ? (
                         <View>
                             <View
-                                style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}
+                                style={{
+                                    paddingHorizontal: spacing.md,
+                                    paddingTop: spacing.md,
+                                    gap: spacing.md,
+                                }}
                             >
                                 <TextField
                                     label={words.groupName}
@@ -189,28 +193,15 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                                     maxLength={100}
                                     returnKeyType="done"
                                 />
-                                <View
-                                    style={{
-                                        flexDirection: "row",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                        gap: spacing.sm,
-                                        minHeight: MIN_TOUCH,
-                                        paddingVertical: spacing.sm,
-                                    }}
-                                >
-                                    {/* VoiceOver reads it as the switch's name. */}
-                                    <ThemedText accessible={false} style={{ flexShrink: 1 }}>
-                                        {words.private}
-                                    </ThemedText>
-                                    <Switch
-                                        accessibilityRole="switch"
-                                        accessibilityLabel={words.private}
-                                        value={hidden}
-                                        onValueChange={setHidden}
-                                        trackColor={{ true: colors.accent }}
+                                <Card>
+                                    <SwitchRow
+                                        first
+                                        title={t.chatPage.manage.private}
+                                        hint={t.chatPage.manage.privateHint}
+                                        value={isPrivate}
+                                        onChange={setIsPrivate}
                                     />
-                                </View>
+                                </Card>
                             </View>
                             {/* Also the chosen ones a search hides. */}
                             <Heading text={words.members} count={picked.size} />
