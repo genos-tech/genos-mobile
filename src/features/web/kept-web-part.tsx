@@ -113,7 +113,17 @@ export function KeptWebPart({
     const [overdue, setOverdue] = useState(-1);
     // The page could not fetch the note: with a copy, that is the same as not loading.
     const broken = mine && view.broken && !view.drawn;
-    const failed = mine && (view.failed || (broken && !!copy));
+    /** The visit whose page showed nothing but the copy for too long. */
+    const [stuck, setStuck] = useState(-1);
+    const onlyCopy = mine && view.stored && !view.drawn && !kept?.offline;
+    useEffect(() => {
+        if (!onlyCopy) return;
+        const timer = setTimeout(() => setStuck(view.visit), LONGEST_DRAW_MS);
+        return () => clearTimeout(timer);
+    }, [onlyCopy, view.visit]);
+    // Such a page counts as not loaded too: the person gets another try.
+    const hung = mine && view.stored && !view.drawn && stuck === view.visit;
+    const failed = mine && (view.failed || ((broken || hung) && !!copy));
     /** The page shows the device's copy. Without a connection the app's own view says more. */
     const copied = mine && view.stored && kept !== undefined && !kept.offline && !failed;
     // Without a connection a page that says nothing has nothing to show, so it is not counted.

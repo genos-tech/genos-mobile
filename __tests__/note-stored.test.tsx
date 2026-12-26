@@ -1,6 +1,6 @@
 /** The device's copy of a note, drawn by the note's page while it loads (MIP-4015). */
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { act, renderRouter, screen } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { Text } from "react-native";
 
 import { NoteCopyView } from "@/features/notes/note-copy";
@@ -120,10 +120,26 @@ test("the copy on the page lifts the cover before the note has arrived", async (
     expect(page()).toBe(true);
 });
 
-test("with the copy on the page a long wait does not swap it for the app's own", async () => {
+test("with the copy on the page a slow note does not swap it for the app's own", async () => {
     await open();
     await shown();
-    await later(SLOW_MS + LONGEST_DRAW_MS);
+    await later(SLOW_MS);
+    expect(page()).toBe(true);
+});
+
+test("a page that shows nothing but the copy for too long gives another try", async () => {
+    await open();
+    await shown();
+    await say({ type: "ready" });
+    await later(LONGEST_DRAW_MS);
+    expect(reading()).toBe(true);
+    expect(screen.getByText("Couldn’t open the editor")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
+
+    // The note came after all: the person says when to change to it.
+    await say({ type: "drawn" });
+    expect(reading()).toBe(true);
+    await fireEvent.press(screen.getByRole("button", { name: "Edit" }));
     expect(page()).toBe(true);
 });
 
