@@ -67,8 +67,22 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(message.exists, "a project")
         back()
         line(.note).tap()
-        XCTAssertTrue(message.waitForNonExistence(withTimeout: 15), "a note")
+        XCTAssertTrue(message.waitForNonExistence(timeout: 15), "a note")
         XCTAssertFalse(app.navigationBars["Thread"].exists, "a note")
+    }
+
+    func testAPictureOpensThePerson() {
+        openChat()
+        let face = message.coordinate(withNormalizedOffset: .zero)
+        face.withOffset(CGVector(dx: 34, dy: 25)).tap()
+        expect("Profile", "the picture beside a message")
+        back()
+        // Beside the picture, where a finger still means it.
+        face.withOffset(CGVector(dx: 13, dy: 25)).tap()
+        expect("Profile", "the edge of a picture")
+        back()
+        face.withOffset(CGVector(dx: 34, dy: 25)).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "the menu")
     }
 
     func testFingerThatStaysOrMoves() {

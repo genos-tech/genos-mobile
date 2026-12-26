@@ -24,6 +24,7 @@ import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
+import { type ChatProfiles, createChatProfiles } from "@shared/chat-profile";
 import { type Chats, createChats } from "@shared/chats";
 import { createFlags, type Flags } from "@shared/flags";
 import { createInbox, type Inbox } from "@shared/inbox";
@@ -43,6 +44,7 @@ import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -75,8 +77,11 @@ export interface Data {
     profilePictures: ProfilePictures;
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
+    teamProfiles: TeamProfiles;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
+    /** What a chat is and who is in it, as it was last read. */
+    chatProfiles: ChatProfiles;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
@@ -237,7 +242,9 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     await profilePictures.open();
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
+    const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
+    const chatProfiles = createChatProfiles({ store, api: liveBase ? api : null });
     const presence = createPresence();
     const asked = api;
     // Kept out of a release: `app.config.ts` refuses the switch there.
@@ -301,6 +308,7 @@ async function start(account: OpenAccount): Promise<Running> {
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
             const {
                 fillWithTestCapture,
+                fillWithTestChatPages,
                 fillWithTestChats,
                 fillWithTestEmoji,
                 fillWithTestFlags,
@@ -328,6 +336,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestNotes(store);
             await fillWithTestPictures(store);
             await fillWithTestProject(store, userId);
+            await fillWithTestChatPages(store, userId);
             await profilePictures.open();
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
@@ -390,7 +399,9 @@ async function start(account: OpenAccount): Promise<Running> {
             presence,
             profilePictures,
             mentionGroups,
+            teamProfiles,
             projectProfiles,
+            chatProfiles,
             starter,
             team: teamOf(starter),
             groups: async () => groups,
@@ -487,6 +498,7 @@ async function start(account: OpenAccount): Promise<Running> {
             // The message is stored first: the list counts unread ones from the store.
             void sync.onEvent(name, payload).catch(onError);
             chats.onEvent(name, payload);
+            chatProfiles.onEvent(name, payload);
             inbox.onEvent(name, payload);
             flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
@@ -660,7 +672,9 @@ async function start(account: OpenAccount): Promise<Running> {
         presence,
         profilePictures,
         mentionGroups,
+        teamProfiles,
         projectProfiles,
+        chatProfiles,
         starter,
         team: teamOf(starter),
         groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),

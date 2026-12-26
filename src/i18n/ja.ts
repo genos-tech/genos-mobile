@@ -1037,7 +1037,6 @@ export const ja: Messages = {
         noChat: "チャットを開けませんでした。もう一度お試しください。",
         status: "ステータス",
         time: "現地時刻",
-        place: "場所",
         joined: "参加日",
         gone: {
             title: "チームのメンバーではありません",
@@ -1045,6 +1044,14 @@ export const ja: Messages = {
         },
         failed: {
             title: "プロフィールを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
+    team: {
+        title: "チーム",
+        guest: "このチームにはゲストとして参加しています",
+        failed: {
+            title: "チームを読み込めませんでした",
             body: "Genosから応答がありません。",
         },
     },
@@ -1058,6 +1065,24 @@ export const ja: Messages = {
             title: "グループを読み込めませんでした",
             body: "Genosから応答がありません。",
         },
+    },
+    chatPage: {
+        title: "チャット",
+        about: "このチャットについて",
+        loadingMembers: "メンバーを読み込んでいます",
+        membersFailed: "メンバーを読み込めませんでした",
+        archived: {
+            title: "このグループはアーカイブされています",
+            body: "読み取り専用です。アーカイブを解除するまで、新しいメッセージは送れません。何も削除されていません。",
+        },
+        readOnly: "このグループはアーカイブされています。閲覧のみできます。",
+        hidden: "プランの制限により、{days}日より前のメッセージは非表示になっています。",
+        shared: "{team}がこのチャットをチームと共有しました",
+        external: "別のチームのメンバーがこのチャットに参加しています",
+        mute: "ミュート",
+        pin: "チャット一覧にピン留め",
+        creator: "作成者",
+        showAll: "{count}人をすべて表示",
     },
     error: {
         title: "問題が発生しました",

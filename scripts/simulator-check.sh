@@ -371,6 +371,11 @@ check person-japanese light person -genosTestSession 1 \
 largest person-large-text light person "${person[@]}"
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
+team_page=(-genosTestSession 1 -genosTestPath /team)
+check team-light light team "${team_page[@]}"
+check team-dark dark team "${team_page[@]}"
+check team-japanese light team "${team_page[@]}" "${japanese[@]}"
+largest team-large-text light team "${team_page[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
 check search-light light search "${search[@]}"
@@ -582,6 +587,17 @@ check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
 check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 largest project-profile-large-text light project-profile "${profile[@]}"
+# The page of a group, and what differs in the others.
+page=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/profile)
+check chat-profile-light light chat-profile "${page[@]}"
+check chat-profile-dark dark chat-profile "${page[@]}"
+check chat-profile-japanese light chat-profile "${page[@]}" "${japanese[@]}"
+largest chat-profile-large-text light chat-profile "${page[@]}"
+check chat-profile-project-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-2/profile
+check chat-profile-archived-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-old/profile
+check chat-archived-light light chat -genosTestSession 1 -genosTestPath /chat/test-chat-old
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"

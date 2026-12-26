@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { retryData, useDataState } from "@/features/data/data";
 import { log } from "@/platform/log";
 import type { TeamPerson } from "@shared/profile-pictures";
+import type { Team } from "@shared/teams";
 
 const never = () => () => {};
 const NOBODY: ReadonlyMap<string, TeamPerson> = new Map();
@@ -43,6 +44,7 @@ const usePeople = () => {
     return {
         people: state.status === "ready" ? state.data.profilePictures : null,
         groups: state.status === "ready" ? state.data.mentionGroups : null,
+        teams: state.status === "ready" ? state.data.teamProfiles : null,
         broken: state.status === "failed",
     };
 };
@@ -73,12 +75,29 @@ export function useGroupPeople(id: string) {
         if (kept) setIds(kept);
         const answer = await groups!.load(id);
         if (answer === "gone") return "gone";
-        // Somebody new is in the group and not in the kept list of the team.
+        if (!answer) return "ready";
+        setIds(answer);
+        // Somebody new is in the group and not in the kept list of the team. The others are shown
+        // all the same, also when that list does not come.
         const all = people!.all();
-        if (answer?.some((one) => !all.has(one))) await people!.load();
-        if (answer) setIds(answer);
+        if (answer.some((one) => !all.has(one))) await people!.load();
         return "ready";
     }, [groups, people, id]);
     const { state, retry } = useAsk(groups && people && ask);
     return { ids, state: broken ? "failed" : state, retry };
+}
+
+/** The team that is open, and its people as they are now. */
+export function useTeam() {
+    const { teams, people, broken } = usePeople();
+    const [team, setTeam] = useState<Team | null>(null);
+    const ask = useCallback(async (): Promise<Asked> => {
+        const kept = await teams!.kept().catch(() => null);
+        if (kept) setTeam(kept);
+        const [now] = await Promise.all([teams!.load(), people!.load()]);
+        if (now) setTeam(now);
+        return "ready";
+    }, [teams, people]);
+    const { state, retry } = useAsk(teams && people && ask);
+    return { team, state: broken ? "failed" : state, retry };
 }
