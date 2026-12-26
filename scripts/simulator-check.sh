@@ -344,6 +344,12 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# Picture emoji in the short lines: the list, the peek, the inbox and the search.
+lines=(-genosTestCodes 1)
+check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
+check lines-chats-dark dark chats "${chats[@]}" "${lines[@]}"
+largest lines-chats-large-text light chats "${chats[@]}" "${lines[@]}"
+check lines-peek-light light chat-peek "${chats[@]}" "${lines[@]}" -genosTestPress chat-peek
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
@@ -372,6 +378,20 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Who somebody is, and who a group such as "@design" stands for.
+person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
+check person-light light person "${person[@]}"
+check person-dark dark person "${person[@]}"
+check person-japanese light person -genosTestSession 1 \
+    -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
+largest person-large-text light person "${person[@]}"
+check mention-group-light light mention-group -genosTestSession 1 \
+    -genosTestPath "/group/7?name=design"
+team_page=(-genosTestSession 1 -genosTestPath /team)
+check team-light light team "${team_page[@]}"
+check team-dark dark team "${team_page[@]}"
+check team-japanese light team "${team_page[@]}" "${japanese[@]}"
+largest team-large-text light team "${team_page[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
 check search-light light search "${search[@]}"
@@ -394,6 +414,9 @@ largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
     -genosTestOffline 1
 search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check lines-search-light light search "${search[@]}" -genosTestCodes 1
+check lines-search-dark dark search "${search[@]}" -genosTestCodes 1
+largest lines-search-large-text light search "${search[@]}" -genosTestCodes 1
 check search-chat-light light search-chat "${search_chat[@]}"
 check search-chat-dark dark search-chat "${search_chat[@]}"
 check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
@@ -550,6 +573,9 @@ check inbox-rows-japanese light inbox "${inbox[@]}" "${rows[@]}" "${japanese[@]}
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.
 words=(-genosTestInbox words -genosTestPress inbox-answer)
+check lines-inbox-light light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+check lines-inbox-dark dark inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+largest lines-inbox-large-text light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
 largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
@@ -597,12 +623,42 @@ check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
 check project-profile-japanese light project-profile "${profile[@]}" "${japanese[@]}"
 largest project-profile-large-text light project-profile "${profile[@]}"
+# The page of a group, and what differs in the others.
+page=(-genosTestSession 1 -genosTestPath /chat/test-chat-4/profile)
+check chat-profile-light light chat-profile "${page[@]}"
+check chat-profile-dark dark chat-profile "${page[@]}"
+check chat-profile-japanese light chat-profile "${page[@]}" "${japanese[@]}"
+largest chat-profile-large-text light chat-profile "${page[@]}"
+check chat-profile-project-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-2/profile
+check chat-profile-archived-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-old/profile
+check chat-archived-light light chat -genosTestSession 1 -genosTestPath /chat/test-chat-old
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+# What is left out until it is asked for: finished tasks under it, and older comments.
+children=("${task[@]}" -genosTestPress task-children)
+check task-children-light light task-children "${children[@]}"
+check task-children-dark dark task-children "${children[@]}"
+check task-children-japanese light task-children "${children[@]}" "${japanese[@]}"
+largest task-children-large-text light task-children "${children[@]}"
+check task-children-none-closed-light light task-children "${children[@]}" \
+    -genosTestTask none-closed
+check task-children-all-closed-light light task-children "${children[@]}" \
+    -genosTestTask all-closed
+check task-children-shown-light light task-children-shown "${task[@]}" \
+    -genosTestPress task-children-shown
+talk=("${task[@]}" -genosTestTask long -genosTestPress task-comments)
+check task-comments-light light task-comments "${talk[@]}"
+check task-comments-dark dark task-comments "${talk[@]}"
+check task-comments-japanese light task-comments "${talk[@]}" "${japanese[@]}"
+largest task-comments-large-text light task-comments "${talk[@]}"
+check task-comments-shown-light light task-comments-shown "${task[@]}" -genosTestTask long \
+    -genosTestPress task-comments-shown
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
 # The other lists to pick from, and the status one again in the dark, in Japanese and large.
 for one in priority effort assignee; do
@@ -627,6 +683,15 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
 notes=(-genosTestSession 1 -genosTestPath /notes)
+# One note as the device has it: the editor itself does not load in the simulator.
+note=(-genosTestSession 1 -genosTestPath "/note/test-note-1?kind=personal")
+check note-copy-light light note "${note[@]}"
+check note-copy-dark dark note "${note[@]}"
+check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
+largest note-copy-large-text light note "${note[@]}"
+check note-copy-offline-light light note "${note[@]}" -genosTestOffline 1
+more check note-copy-page-light light note -genosTestSession 1 \
+    -genosTestPath "/note/test-note-2?kind=personal"
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
@@ -768,6 +833,101 @@ web_cache() {
 if [ "$share" = "$shares" ] && ! web_cache; then
     failed=$((failed + 1))
     explain web-cache
+fi
+
+# With real touches: the presses above call a part of the app and do not go through the screen.
+touches() {
+    remove touch
+    xcrun simctl ui "$device" appearance light || true
+    if ! xcrun simctl install "$device" "$app" ||
+        ! "$(dirname "$0")/test-touch.sh" "$device" "$bundle" "$out"; then
+        echo "FAIL touch: a tap did not do what it should." >&2
+        return 1
+    fi
+    echo "PASS touch: names open under a finger."
+}
+if [ "$share" = 1 ] && ! touches; then
+    failed=$((failed + 1))
+fi
+
+# The cover for the app switcher (`modules/genos-cover`). The check cannot open the switcher, so it
+# does what happens on the way there: another app comes to the front, the system takes its picture of
+# this one, and the person comes back. Then the cover is held in front, for a look at it.
+# covered <shown|gone>: waits until the app says so.
+covered() {
+    local try
+    for try in $(seq 60); do
+        [ "$(preference genosCover)" = "$1" ] && return
+        sleep 0.5
+    done
+    echo "FAIL switcher-cover: the cover is not '$1' (the app says '$(preference genosCover)')." >&2
+    return 1
+}
+# opened: waits until the chat is on the screen.
+opened() {
+    local try
+    for try in $(seq 360); do
+        [ "$(preference genosOpenedScreen)" = chat ] && return
+        sleep 0.5
+    done
+    echo "FAIL switcher-cover: the chat did not open." >&2
+    return 1
+}
+# switcher_back: covered in the background, and the chat again on the way back.
+switcher_back() {
+    local data file
+    remove switcher-back-light
+    xcrun simctl install "$device" "$app" && xcrun simctl ui "$device" appearance light &&
+        start switcher-back-light "${chat[@]}" -genosExpectedScreen chat || return 1
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    opened || return 1
+    sleep 3
+    xcrun simctl launch "$device" com.apple.Preferences >/dev/null || return 1
+    covered shown || return 1
+    sleep 3
+    # The system's own picture of the app, kept with the screenshots where it can be read.
+    while IFS= read -r file; do
+        sips -s format png "$file" --out "$out/switcher-system-$(basename "$file" .ktx).png" \
+            >/dev/null 2>&1 || true
+    done < <(find "$data/Library/SplashBoard/Snapshots" -name '*.ktx' 2>/dev/null)
+    xcrun simctl launch "$device" "$bundle" >/dev/null || return 1
+    covered gone || return 1
+    sleep 2
+    xcrun simctl io "$device" screenshot "$out/switcher-back-light.png" >/dev/null &&
+        drawn switcher-back-light
+}
+# switcher_held <name> <light|dark> <seconds until the cover> [launch arguments...]
+switcher_held() {
+    local name="$1" appearance="$2" after="$3" data
+    shift 3
+    remove "$name"
+    xcrun simctl install "$device" "$app" && xcrun simctl ui "$device" appearance "$appearance" &&
+        start "$name" "${chat[@]}" -genosExpectedScreen chat -genosTestCover "$after" "$@" || return 1
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    opened && covered shown || return 1
+    sleep 3
+    xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null && drawn "$name"
+}
+# tell <name> <command...>: runs it and writes down how it went, as `check` does.
+tell() {
+    local name="$1"
+    shift
+    if "$@"; then
+        echo "PASS $name" >>"$out.txt"
+        echo "PASS $name."
+    else
+        echo "FAIL $name" >>"$out.txt"
+        failed=$((failed + 1))
+        explain "$name"
+    fi
+}
+if [ "$share" = 1 ]; then
+    tell switcher-back-light switcher_back
+    tell switcher-cover-light switcher_held switcher-cover-light light 8
+    tell switcher-cover-dark switcher_held switcher-cover-dark dark 8
+    # With the keyboard up: the cover is over it too.
+    tell switcher-cover-keyboard-light \
+        switcher_held switcher-cover-keyboard-light light 25 -genosTestPress write
 fi
 
 if [ "$failed" -gt 0 ]; then

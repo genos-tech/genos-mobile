@@ -26,6 +26,7 @@ import { reactionsOf } from "@shared/reactions";
 import { sameBody } from "@shared/rich";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
+import { useCopyLink } from "./use-copy-link";
 import type { Me, RowActions } from "./message-row";
 
 /** A message whose text is in the field to be changed. */
@@ -65,6 +66,8 @@ export function useMessageActions(
     editing: Editing | null;
     stopEditing: () => void;
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
+    /** Says that a link was copied, for a few seconds. */
+    copied: string | null;
 } {
     const t = useMessages();
     const state = useDataState();
@@ -74,6 +77,8 @@ export function useMessageActions(
 
     const tell = useTell();
     const flags = useFlags();
+    // Without `onReply` this is a thread's screen, and a link leads into the thread.
+    const { copied, copyLink } = useCopyLink(!onReply);
     const now = useToday();
     const react = useCallback(
         (message: Message, emoji: string) =>
@@ -263,6 +268,12 @@ export function useMessageActions(
                 stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
             },
+            {
+                title: t.tasks.copyLink,
+                icon: "link",
+                stays: true,
+                run: () => void copyLink(message),
+            },
             ...(isMine(message, me.userId) && !task
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
@@ -294,6 +305,7 @@ export function useMessageActions(
             />
         ),
         rows,
+        copied,
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people, emoji) {

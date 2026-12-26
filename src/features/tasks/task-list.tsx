@@ -9,6 +9,7 @@ import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
 import { MovingList } from "@/components/moving-list";
+import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
 import { openScreen } from "@/features/links/open-address";
@@ -132,8 +133,8 @@ export function TaskList({
                 // setting adds leaves the list scrolled to where its end is behind the top bar.
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
-                style={{ backgroundColor: colors.grouped }}
-                contentContainerStyle={{ paddingBottom: spacing.lg }}
+                style={[{ backgroundColor: colors.grouped }, unmirrored]}
+                contentContainerStyle={[{ paddingBottom: spacing.lg }, rightToLeftContent]}
                 refreshControl={
                     onRefresh ? (
                         <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />

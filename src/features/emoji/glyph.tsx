@@ -11,7 +11,7 @@ import { useKeptPicture, useTeamEmoji } from "./use-emoji";
  * one has a small still picture on the device: `still` draws only that, and otherwise it stands
  * there until the picture itself, which may move, has come.
  */
-function Picture({
+export function EmojiPicture({
     url,
     name,
     side,
@@ -76,7 +76,7 @@ export function EmojiGlyph({
     const source = url ?? found?.url;
     if (name && source) {
         const side = Math.round(size * 1.15 * (scaled ? fontScale : 1));
-        return <Picture url={source} name={name} side={side} still={still} />;
+        return <EmojiPicture url={source} name={name} side={side} still={still} />;
     }
     return (
         <Text allowFontScaling={scaled} style={[{ fontSize: size, color: colors.text }, style]}>

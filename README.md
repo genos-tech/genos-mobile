@@ -101,6 +101,20 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
 
+## Links that open the app
+
+A link of genosai.dev to a chat, a task or a note opens the installed app; without the app it
+opens in the browser. Which pages do is said by the website, in
+`/.well-known/apple-app-site-association` (genos-frontend), and by the app's entitlement
+`applinks:genosai.dev`, which needs a paid Apple developer team and so is in the builds with
+notifications. [`shared/links.ts`](shared/links.ts) reads the address;
+[`to-route.ts`](src/features/links/to-route.ts) says which screen it is. Signed out, the link waits
+for the sign-in ([`waiting-link.ts`](src/features/links/waiting-link.ts)).
+
+A link typed into Safari's address bar, or followed inside genosai.dev in the browser, stays in the
+browser: that is how iOS works. iOS learns which pages open the app when the app is installed, from
+a copy Apple keeps of the website's file.
+
 ## A version that is too old
 
 At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server
@@ -119,8 +133,9 @@ screen has no Update button.
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
 - Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
-  the server, by words only, without AI. What the server adds comes after. The server has no
-  search inside one chat, so there the app fetches older messages page by page and reads those.
+  the server, by words only, without AI, for one result for each message, inside one chat or in all.
+  What the server adds comes after. With a server that cannot do that, the app searches inside one
+  chat by fetching older messages page by page and reading those.
 - An answer of Genos arrives in pieces, one JSON object in each line
   ([`shared/ask.ts`](shared/ask.ts)). Nothing is asked before the person sends it. Stopping closes
   the connection, which also ends it on the server; one that breaks off cannot be picked up again,
@@ -128,8 +143,13 @@ screen has no Update button.
   link only if the server found that source ([`shared/ask-sources.ts`](shared/ask-sources.ts)). The
   server's own words about limits are never shown, because they speak of buying.
 - `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
-  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
-  pages until it is there, at most ten before it asks the person.
+  A message the device has is there at once. For any other, [`shared/room.ts`](shared/room.ts) asks
+  once for the messages around it and holds them apart from the chat's copy, which has no gap, until
+  the two meet. A server that cannot give them is asked for older pages until the message is there,
+  at most ten before the person is asked.
+- "Copy link" on a message gives the website's address of it, with ids: a number in a project chat's
+  address is a task's there. A link of the website opens here too. Where it counts in numbers,
+  [`shared/linked.ts`](shared/linked.ts) finds the ids, on the device first.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
@@ -188,6 +208,14 @@ A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the add
 [`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
 web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
 genos-frontend). A new kind of page has to be let in there first.
+
+## The app switcher
+
+iOS shows an app's screen in the app switcher and keeps a picture of it on the phone.
+[`modules/genos-cover`](modules/genos-cover) covers the screen with the Genos mark as soon as the app
+stops being active, so neither shows a chat, note or task, and takes the cover away when the app is
+active again. It is therefore also behind Control Center, the notification list and a permission
+question of the system.
 
 ## Libraries, and why
 
