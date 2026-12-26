@@ -251,7 +251,7 @@ export function PersonScreen({
                             userId={userId}
                             name={name}
                             detail={[person.title, person.team].filter(Boolean).join(", ")}
-                            picture={person.picture}
+                            picture={listed?.picture ?? ""}
                         />
                     )}
                 </>
