@@ -13,6 +13,7 @@ import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
+import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
@@ -22,6 +23,7 @@ import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
+import { readProfileText } from "@shared/profile-text";
 
 import { usePerson } from "./use-people";
 
@@ -92,6 +94,7 @@ export function PersonScreen({
     const [problem, setProblem] = useState(false);
 
     const gone = state === "gone" && !own;
+    const about = readProfileText(person?.about ?? "");
     const shown = !!person && !gone;
     useEffect(() => {
         if (shown || gone) onReady?.();
@@ -217,9 +220,9 @@ export function PersonScreen({
                 )
             ) : (
                 <>
-                    {person.about ? (
-                        <CardRow {...ONLY} style={{ paddingVertical: 11 }}>
-                            <ThemedText selectable>{person.about}</ThemedText>
+                    {about.length ? (
+                        <CardRow {...ONLY} apart style={{ paddingVertical: 11 }}>
+                            <MessageBody blocks={about} gap={spacing.sm} selectable />
                         </CardRow>
                     ) : null}
                     {person.email ? (

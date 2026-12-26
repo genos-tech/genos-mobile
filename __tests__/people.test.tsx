@@ -107,6 +107,22 @@ test("a person's page is there from the phone's copy, and then as they are now",
     expect(screen.getByLabelText("Joined, Mar 4, 2025")).toBeOnTheScreen();
 });
 
+test("what they wrote about themselves is formatted, and a screen reader gets to its links", async () => {
+    const about = "I draw **signs**. [Style guide](https://example.com/style)";
+    const { people } = serve({ getTeamMembers: list({ ...ben, aboutMe: about }) });
+    await people.refresh();
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.queryByText(/\*\*|\]\(/)).toBeNull();
+    const link = screen.getByText("Style guide");
+    // Inside one accessible row the link would have no stop of its own.
+    let around = link.parent;
+    while (around) {
+        if (around.type === "View") expect(around.props.accessible).not.toBe(true);
+        around = around.parent;
+    }
+});
+
 test("writing to them opens the chat with them, and says when it cannot", async () => {
     const { people } = serve({ getTeamMembers: list(ben) });
     await people.refresh();

@@ -8,6 +8,7 @@ import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
+import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
 import { useChangingTeam } from "@/features/teams/change-team";
 import { TeamGone } from "@/features/teams/team-gone";
@@ -46,6 +47,7 @@ function Root() {
     const inTeam = !outdated && open !== null && !changing;
 
     useTestPath(open !== null);
+    useWaitingLink(restoring, open !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);

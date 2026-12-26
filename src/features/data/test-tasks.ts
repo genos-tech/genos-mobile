@@ -132,8 +132,12 @@ export async function fillWithTestTasks(
         milestoneId: 1,
         assignee: daniel,
     });
+    /** What the pictures of the task show: which of its tasks are finished, and how long the talk is. */
+    const shape = Settings.get("genosTestTask");
+    const finished = (index: number) =>
+        shape === "all-closed" || (shape !== "none-closed" && index > 0);
     const children = t.children.map((title, index) =>
-        row(230 + index, title, index ? "Closed" : "Open", index ? null : 1, null, 1, {
+        row(230 + index, title, finished(index) ? "Closed" : "Open", index ? null : 1, null, 1, {
             parentId: "test-task-214",
             assignee: index ? daniel : me,
         })
@@ -170,13 +174,16 @@ export async function fillWithTestTasks(
             files: [{ url: "/media/test-chat-hours.pdf", name: t.file, kind: "file" }],
         },
         children,
-        done: { closed: 2, total: 3 },
-        comments: t.comments.map((comment, index) => ({
-            id: index + 1,
-            by: index ? me : daniel,
-            body: namesWanted() && index ? NAMES_IN_COMMENT : text(comment),
-            at: now - (index ? 40 : 95) * MINUTE,
-        })),
+        done: { closed: children.filter((one) => one.status === "Closed").length, total: 3 },
+        comments: Array.from({ length: shape === "long" ? 14 : t.comments.length }, (_, index) => {
+            const last = index % t.comments.length;
+            return {
+                id: index + 1,
+                by: last ? me : daniel,
+                body: namesWanted() && last ? NAMES_IN_COMMENT : text(t.comments[last]!),
+                at: now - (shape === "long" ? (14 - index) * 30 : last ? 40 : 95) * MINUTE,
+            };
+        }),
         statuses: [],
     };
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);

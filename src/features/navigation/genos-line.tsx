@@ -1,7 +1,7 @@
 /**
  * The line above the tab bar on every tab: write something down on the left, ask Genos on the
  * right. Two buttons, because asking uses AI credits and writing down does not. The system gives
- * it its glass and folds it into the tab bar while scrolling.
+ * it its glass. It stays in its place while scrolling, as the tab bar does.
  */
 import { router, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";

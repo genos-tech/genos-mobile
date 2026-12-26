@@ -660,6 +660,13 @@ export const ja: Messages = {
             refused: "ここでは変更できません。タスクは元のままです。",
             failed: "Genosから応答がありません。タスクは元のままです。",
         },
+        fold: {
+            closed: "完了したタスク {count}件",
+            earlier: "以前のコメント {count}件",
+            noneOpen: "未完了のタスクはありません",
+            show: "表示",
+            hide: "非表示",
+        },
         comment: "コメントを追加…",
         commentShort: "コメント",
         notSent: {

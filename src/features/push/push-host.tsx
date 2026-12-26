@@ -8,7 +8,7 @@
  */
 import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
-import { router, usePathname } from "expo-router";
+import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
@@ -116,10 +116,7 @@ function Push({ account }: { account: OpenAccount }) {
             const link = linkOf(response.notification.request.content.data);
             // Taken once: not again at the next sign-in.
             Notifications.clearLastNotificationResponse();
-            if (!link) return;
-            if (link.screen === "chat" && link.threadId) {
-                router.push(`/chat/${link.id}/thread/${link.threadId}`);
-            } else openScreen(link);
+            if (link) openScreen(link);
         });
         return () => clearTimeout(timer);
     }, [response]);
