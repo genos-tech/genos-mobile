@@ -37,6 +37,7 @@ export async function fillWithTestCalendar(store: Pick<CalendarStore, "setMark">
         join: null,
         link: null,
         people: [],
+        invited: more.people?.length ?? 0,
         calendar: "Work",
         color: BLUE,
         ...more,
@@ -98,7 +99,7 @@ export async function fillWithTestCalendar(store: Pick<CalendarStore, "setMark">
             calendar: "Ben Okafor",
         }),
     ];
-    const copy: CalendarCopy = { at: now, events, partial: false };
+    const copy: CalendarCopy = { at: now, events, partial: false, reconnect: false };
     await store.setMark("calendar", JSON.stringify(copy));
 }
 

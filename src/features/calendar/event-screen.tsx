@@ -109,7 +109,7 @@ function Event({ event, now }: { event: CalendarEvent; now: number }) {
             ) : null}
             {event.people.length ? (
                 <>
-                    <Heading text={t.calendar.people} count={event.people.length} />
+                    <Heading text={t.calendar.people} count={event.invited} />
                     <View style={{ marginHorizontal: spacing.md }}>
                         {event.people.map((person, at) => (
                             <CardRow

@@ -112,6 +112,7 @@ export function CalendarScreen({ onReady }: { onReady?: () => void }) {
                         <State
                             problem={offline ? "offline" : problem}
                             partial={copy.partial}
+                            ended={copy.reconnect}
                             asOf={times.moment(copy.at, now)}
                         />
                     ) : undefined
@@ -149,14 +150,17 @@ export function CalendarScreen({ onReady }: { onReady?: () => void }) {
 function State({
     problem,
     partial,
+    ended,
     asOf,
 }: {
     problem: CalendarProblem | null;
     partial: boolean;
+    /** One of the accounts needs to be connected again. */
+    ended: boolean;
     asOf: string;
 }) {
     const t = useMessages();
-    if (!problem && !partial) return null;
+    if (!problem && !partial && !ended) return null;
     return (
         <View
             style={{
@@ -176,10 +180,12 @@ function State({
                           ? format(t.calendar.reconnect.line, { time: asOf })
                           : problem
                             ? format(t.calendar.stale, { time: asOf })
-                            : t.calendar.partial
+                            : ended
+                              ? t.calendar.reconnect.one
+                              : t.calendar.partial
                 }
             />
-            {problem === "reconnect" ? (
+            {problem === "reconnect" || (ended && !problem) ? (
                 <Button title={t.calendar.openWeb} variant="link" onPress={connect} />
             ) : null}
         </View>

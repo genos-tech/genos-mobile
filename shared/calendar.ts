@@ -19,7 +19,9 @@ const MOST_SOURCES = 20;
 /** Limits of what is kept: the device's database has one. */
 const MOST_EVENTS = 500;
 const MOST_PEOPLE = 100;
-const MOST_TEXT = 2000;
+const MOST_TEXT = 4000;
+/** As many events of one calendar as one answer of Google holds; more than that is cut there. */
+const MOST_PER_CALENDAR = 250;
 
 export type Answer = "yes" | "no" | "maybe" | "waiting";
 
@@ -51,6 +53,8 @@ export interface CalendarEvent {
     /** Its page in Google Calendar. */
     link: string | null;
     people: Attendee[];
+    /** How many are invited: the list above stops at some number. */
+    invited: number;
     /** The calendar it is in. */
     calendar: string;
     color: string;
@@ -62,6 +66,8 @@ export interface CalendarCopy {
     events: CalendarEvent[];
     /** A calendar could not be read, or there were more events than are kept. */
     partial: boolean;
+    /** Google ended the connection of one of the accounts: its events are not here. */
+    reconnect: boolean;
 }
 
 export type CalendarProblem = "not-connected" | "reconnect" | "offline" | "failed";
@@ -165,6 +171,12 @@ export function plainText(value: string): string {
     const marked = /<br\s*\/?>|<\/(a|b|div|i|li|ol|p|span|u|ul|strong|em|h[1-6])>/i.test(value);
     const words = marked
         ? value
+              // A link written as words keeps its address next to them.
+              .replace(
+                  /<a\b[^>]*?href=["'](https:\/\/[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi,
+                  (_link, address: string, words: string) =>
+                      words.includes("https://") ? words : `${words} ${address}`
+              )
               .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, "\n")
               .replace(/<li\b[^>]*>/gi, "• ")
               .replace(/<[^>]*>/g, "")
@@ -175,6 +187,12 @@ export function plainText(value: string): string {
         .replace(/\n{3,}/g, "\n\n")
         .trim();
 }
+
+/** A long text is cut; an address that the cut would shorten goes whole. */
+const cut = (value: string): string =>
+    value.length <= MOST_TEXT
+        ? value
+        : `${value.slice(0, MOST_TEXT).replace(/https?:\/\/\S*$/, "")}…`;
 
 /** Only an https address is opened: anybody can invite the person to an event. */
 const secure = (value: unknown): string | null => {
@@ -214,10 +232,13 @@ function readEvent(row: Row, source: Source): CalendarEvent | null {
     const conference = isRow(row.conferenceData) ? row.conferenceData : {};
     const video = rows(conference.entryPoints).find((point) => point.entryPointType === "video");
     const title = text(row.summary);
-    const people = rows(row.attendees)
+    const invited = rows(row.attendees)
         // A meeting room is one of the attendees too.
-        .filter((one) => one.resource !== true && text(one.email))
-        .sort((a, b) => Number(b.organizer === true) - Number(a.organizer === true))
+        .filter((one) => one.resource !== true && text(one.email));
+    // Who asked and the person themselves come first, so no cut loses them.
+    const first = (one: Row) => (one.organizer === true ? 2 : one.self === true ? 1 : 0);
+    const people = [...invited]
+        .sort((a, b) => first(b) - first(a))
         .slice(0, MOST_PEOPLE)
         .map(
             (one): Attendee => ({
@@ -237,24 +258,33 @@ function readEvent(row: Row, source: Source): CalendarEvent | null {
         firstDay,
         lastDay: after > firstDay ? after : firstDay,
         place: text(row.location),
-        notes: plainText(text(row.description)).slice(0, MOST_TEXT),
+        notes: cut(plainText(text(row.description))),
         join: secure(row.hangoutLink) ?? secure(video?.uri),
         link: secure(row.htmlLink),
         people,
+        invited: invited.length,
         calendar: source.name,
         color: source.color,
     };
 }
 
+const reasons = (failed: unknown): string[] => rows(failed).map((row) => text(row.reason));
+
 export async function loadCalendar(api: Api, now: number): Promise<CalendarCopy> {
     const [listed, settings] = await Promise.all([
         api.get<unknown>("/api/v2/calendar/list/"),
-        // Without it, Google's own ticks do.
-        api.get<unknown>("/api/v2/user/preferences/ui-settings/").catch(() => null),
+        // Without it the calendars the person unticked would show, so it fails as a whole.
+        api.get<unknown>("/api/v2/user/preferences/ui-settings/"),
     ]);
     const chosen = chosenSources(readSources(listed), settings);
-    const unread = rows(isRow(listed) ? listed.failed_accounts : null).length > 0;
-    if (!chosen.length) return { at: now, events: [], partial: unread };
+    // An account that never gave access, such as one used only to sign in, has nothing missing.
+    const unread = reasons(isRow(listed) ? listed.failed_accounts : null).filter(
+        (reason) => reason !== "calendar_scope_missing"
+    );
+    const ended = (all: string[]) => all.includes("google_reauth_required");
+    if (!chosen.length) {
+        return { at: now, events: [], partial: unread.length > 0, reconnect: ended(unread) };
+    }
     const asked = chosen.slice(0, MOST_SOURCES);
     const first = new Date(now).setHours(0, 0, 0, 0);
     const past = new Date(first);
@@ -263,23 +293,31 @@ export async function loadCalendar(api: Api, now: number): Promise<CalendarCopy>
         sources: asked.map((source) => source.key).join(","),
         from: new Date(first).toISOString(),
         to: past.toISOString(),
-        max_results: "250",
+        max_results: String(MOST_PER_CALENDAR),
     });
-    const failed = rows(isRow(answer) ? answer.failed_sources : null).length;
+    const failed = reasons(isRow(answer) ? answer.failed_sources : null);
     // None of them could be read: what the device has is better than an empty list.
-    if (failed >= asked.length) throw new ApiError("server", 502);
+    if (failed.length >= asked.length) throw new ApiError("server", 502);
     const byKey = new Map(asked.map((source) => [source.key, source]));
+    const counts = new Map<Source, number>();
     const events = rows(isRow(answer) ? answer.items : null).flatMap((row): CalendarEvent[] => {
         const from = isRow(row._source) ? row._source : {};
         const source = byKey.get(`${text(from.account_id)}:${text(from.calendar_id)}`);
-        const event = source ? readEvent(row, source) : null;
+        if (!source) return [];
+        counts.set(source, (counts.get(source) ?? 0) + 1);
+        const event = readEvent(row, source);
         return event ? [event] : [];
     });
     return {
         at: now,
         events: events.slice(0, MOST_EVENTS),
         partial:
-            unread || failed > 0 || chosen.length > asked.length || events.length > MOST_EVENTS,
+            unread.length > 0 ||
+            failed.length > 0 ||
+            chosen.length > asked.length ||
+            events.length > MOST_EVENTS ||
+            [...counts.values()].some((count) => count >= MOST_PER_CALENDAR),
+        reconnect: ended(unread) || ended(failed),
     };
 }
 
@@ -390,7 +428,8 @@ export function createCalendar({
             })
             .catch(onError)
             .then(() => {
-                if (!load) set({ loading: false });
+                // With a copy there is something to show, whether or not it is read again.
+                if (!load || state.copy) set({ loading: false });
             }));
 
     const keep = async (copy: CalendarCopy | null) => {

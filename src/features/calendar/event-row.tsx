@@ -20,7 +20,7 @@ const TIME_WIDTH = 66;
 function withWhom(event: CalendarEvent): string {
     const others = event.people.filter((one) => !one.me);
     const names = others.slice(0, NAMES).map((one) => one.name.split("@")[0]);
-    const rest = others.length - names.length;
+    const rest = event.invited - (event.people.length - others.length) - names.length;
     return [names.join(", "), rest > 0 ? `+${rest}` : ""].filter(Boolean).join(" ");
 }
 

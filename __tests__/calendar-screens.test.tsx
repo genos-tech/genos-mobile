@@ -38,6 +38,7 @@ const event = (id: string, more: Partial<CalendarEvent>): CalendarEvent => ({
     join: null,
     link: null,
     people: [],
+    invited: more.people?.length ?? 0,
     calendar: "Work",
     color: "#4285F4",
     ...more,
@@ -73,7 +74,12 @@ async function show(what: ReactNode, state: Partial<CalendarState>, offline = fa
     await render(<>{what}</>);
     return calendar;
 }
-const copy = (events: CalendarEvent[], partial = false) => ({ at: NOW, events, partial });
+const copy = (events: CalendarEvent[], partial = false) => ({
+    at: NOW,
+    events,
+    partial,
+    reconnect: false,
+});
 
 describe("the days", () => {
     test("reads again when it is looked at", async () => {
@@ -118,6 +124,20 @@ describe("the days", () => {
     test("an ended connection keeps the events and offers the web", async () => {
         await show(<CalendarScreen />, { copy: copy([review]), problem: "reconnect" });
         expect(screen.getByRole("button", { name: /Review/ })).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Open Genos on the web" })).toBeOnTheScreen();
+    });
+
+    test("the connection comes back while it is in front: it is read again", async () => {
+        const calendar = await show(<CalendarScreen />, { problem: "offline" });
+        // Once for the screen coming to the front, once for being connected.
+        expect(calendar.refreshIfOld).toHaveBeenCalledTimes(2);
+    });
+
+    test("one of two accounts ended: it says so and offers the web", async () => {
+        await show(<CalendarScreen />, {
+            copy: { ...copy([review], true), reconnect: true },
+        });
+        expect(screen.getByText("Connect one Google account again")).toBeOnTheScreen();
         expect(screen.getByRole("button", { name: "Open Genos on the web" })).toBeOnTheScreen();
     });
 

@@ -1635,6 +1635,7 @@ export const en = {
             title: "Connect Google Calendar again",
             body: "Google ended the connection. Connect again in Genos on the web.",
             line: "Connect Google again · as of {time}",
+            one: "Connect one Google account again",
         },
         offline: "Offline · as of {time}",
         stale: "Couldn’t update · as of {time}",

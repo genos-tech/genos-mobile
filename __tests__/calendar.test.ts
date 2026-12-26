@@ -29,13 +29,19 @@ const WORK = { account_id: "a1", calendar_id: "me@x.com" };
 
 function server(
     items: unknown[],
-    { ticks, failed = [] }: { ticks?: string[]; failed?: unknown[] } = {}
+    {
+        ticks,
+        failed = [],
+        accounts = [],
+        noSettings = false,
+    }: { ticks?: string[]; failed?: unknown[]; accounts?: unknown[]; noSettings?: boolean } = {}
 ) {
     const asked: Record<string, string | undefined>[] = [];
     const api = {
         async get(path: string, query?: Record<string, string | undefined>) {
-            if (path === "/api/v2/calendar/list/") return listed;
+            if (path === "/api/v2/calendar/list/") return { ...listed, failed_accounts: accounts };
             if (path === "/api/v2/user/preferences/ui-settings/") {
+                if (noSettings) throw new ApiError("server", 500);
                 return { ui_settings: ticks ? { calendarSources: ticks } : {} };
             }
             asked.push(query!);
@@ -155,6 +161,74 @@ describe("reading", () => {
     });
 });
 
+describe("what is missing is said, and only that", () => {
+    const reason = (value: string) => [{ account_id: "a2", reason: value }];
+
+    test("an account used only to sign in has nothing missing", async () => {
+        const { api } = server([], { accounts: reason("calendar_scope_missing") });
+        await expect(loadCalendar(api, NOW)).resolves.toMatchObject({
+            partial: false,
+            reconnect: false,
+        });
+    });
+
+    test("an ended connection of one account asks for it again", async () => {
+        const { api } = server([], { accounts: reason("google_reauth_required") });
+        await expect(loadCalendar(api, NOW)).resolves.toMatchObject({
+            partial: true,
+            reconnect: true,
+        });
+    });
+
+    test("a calendar with as many events as one answer holds", async () => {
+        const items = Array.from({ length: 250 }, (_, at_) => ({
+            id: `e${at_}`,
+            start: { dateTime: at(TODAY, "11:00") },
+            _source: WORK,
+        }));
+        const { api } = server(items);
+        await expect(loadCalendar(api, NOW)).resolves.toMatchObject({ partial: true });
+    });
+
+    test("without the person's ticks nothing is read, so the copy stays", async () => {
+        const { api } = server([], { noSettings: true });
+        await expect(loadCalendar(api, NOW)).rejects.toBeInstanceOf(ApiError);
+    });
+
+    test("a cut does not lose the person among many, nor the count", async () => {
+        const many = Array.from({ length: 150 }, (_, n) => ({ email: `p${n}@x.com` }));
+        const { api } = server([
+            {
+                id: "e1",
+                start: { dateTime: at(TODAY, "11:00") },
+                attendees: [...many, { email: "me@x.com", self: true }],
+                _source: WORK,
+            },
+        ]);
+        const [event] = (await loadCalendar(api, NOW)).events;
+        expect(event!.people).toHaveLength(100);
+        expect(event!.people[0]).toMatchObject({ me: true });
+        expect(event!.invited).toBe(151);
+    });
+});
+
+test("a link written as words keeps its address; a long text is not cut inside one", async () => {
+    expect(plainText('<a href="https://x.com/j?a=1&amp;b=2">Join the meeting</a>')).toBe(
+        "Join the meeting https://x.com/j?a=1&b=2"
+    );
+    expect(plainText('<a href="https://x.com">https://x.com</a>')).toBe("https://x.com");
+    const { api } = server([
+        {
+            id: "e1",
+            start: { dateTime: at(TODAY, "11:00") },
+            description: `${"a".repeat(3990)} https://example.com/a/long/address`,
+            _source: WORK,
+        },
+    ]);
+    const [event] = (await loadCalendar(api, NOW)).events;
+    expect(event!.notes).toBe(`${"a".repeat(3990)} …`);
+});
+
 test("tags of a description go only when it is written with them", () => {
     expect(plainText("if a<b and b>c")).toBe("if a<b and b>c");
     expect(plainText("one<br>two")).toBe("one\ntwo");
@@ -174,6 +248,7 @@ const event = (id: string, more: Partial<CalendarEvent>): CalendarEvent => ({
     join: null,
     link: null,
     people: [],
+    invited: more.people?.length ?? 0,
     calendar: "Work",
     color: "#000000",
     ...more,
@@ -222,7 +297,12 @@ describe("by day", () => {
 });
 
 describe("what the device keeps", () => {
-    const copy: CalendarCopy = { at: NOW, events: [event("a", {})], partial: false };
+    const copy: CalendarCopy = {
+        at: NOW,
+        events: [event("a", {})],
+        partial: false,
+        reconnect: false,
+    };
     function marks(initial?: CalendarCopy) {
         const kept = new Map<string, string>();
         if (initial) kept.set("calendar", JSON.stringify(initial));

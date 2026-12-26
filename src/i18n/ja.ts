@@ -1641,6 +1641,7 @@ export const ja: Messages = {
             title: "Google カレンダーを再接続してください",
             body: "Google との接続が切れました。ウェブ版のGenosで再接続してください。",
             line: "Google を再接続してください・{time}時点",
+            one: "Google アカウントの再接続が必要です",
         },
         offline: "オフライン・{time}時点",
         stale: "更新できませんでした・{time}時点",

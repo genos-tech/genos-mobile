@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { useDataState } from "@/features/data/data";
+import { useOffline } from "@/features/tasks/use-tasks";
+import { useToday } from "@/platform/use-today";
 import type { CalendarState } from "@shared/calendar";
 
 const never = () => () => {};
@@ -27,6 +29,12 @@ export function useCalendar() {
             return () => subscription.remove();
         }, [calendar])
     );
+    // Also while the screen stays in front: the connection is back, or it is another day.
+    const offline = useOffline();
+    const today = useToday();
+    useEffect(() => {
+        if (!offline) void calendar?.refreshIfOld();
+    }, [calendar, offline, today]);
     const state = useSyncExternalStore(
         calendar?.subscribe ?? never,
         () => calendar?.get() ?? (failed ? NOT_OPENED : NOT_YET)
