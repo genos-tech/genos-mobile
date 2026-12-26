@@ -51,6 +51,7 @@ export function BlockedBar({ person }: { person: Partner }) {
         setBusy(true);
         setProblem(null);
         const outcome = await safety.unblock(person.id);
+        if (safety.hasEnded()) return;
         if (outcome === "done") {
             haptics.success();
             // The bar is gone with this: the line over the screen says it.
