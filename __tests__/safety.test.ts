@@ -64,7 +64,13 @@ async function setup() {
         },
     } as unknown as Api;
     const start = async () => {
-        const safety = createSafety({ store, api, now: () => 5_000 });
+        const safety = createSafety({
+            store,
+            api,
+            userId: "me",
+            teamId: "t",
+            now: () => 5_000,
+        });
         made.push(safety);
         await safety.open();
         return safety;

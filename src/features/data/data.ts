@@ -207,7 +207,13 @@ async function start(account: OpenAccount): Promise<Running> {
         server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
         onError,
     });
-    const safety = createSafety({ store, api: api && liveBase ? api : null, onError });
+    const safety = createSafety({
+        store,
+        api: api && liveBase ? api : null,
+        userId,
+        teamId,
+        onError,
+    });
     await safety.open();
     const blocked = () => safety.get().ids;
     /** Not before the chats are open: they hold what was typed. */

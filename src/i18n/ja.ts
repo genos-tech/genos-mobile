@@ -1,6 +1,8 @@
+import { safetyJa } from "./safety-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    safety: safetyJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",
