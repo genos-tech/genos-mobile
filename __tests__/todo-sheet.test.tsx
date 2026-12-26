@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { type DataState, useDataState } from "@/features/data/data";
 import { TodoRemindScreen } from "@/features/todos/todo-remind-screen";
 import { TodoScreen } from "@/features/todos/todo-screen";
+import { dateOf } from "@/i18n/time";
 import { ApiError } from "@shared/api";
 import { bodyOf } from "@shared/capture-server";
 
@@ -179,6 +180,13 @@ test("the day, the reminder and the tag are shown, and a tap changes them", asyn
     expect(screen.getByRole("button", { name: /^Day, / })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Reminder, None" }));
     expect(mockPush).toHaveBeenLastCalledWith(`/remind?todoId=${row.itemId}`);
+});
+
+test("one from an earlier day says so with the word of the list", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One", { localDate: dateOf(Date.now() - 24 * 3_600_000) });
+    await show(server, row.itemId);
+    expect(screen.getByRole("button", { name: "Day, Yesterday" })).toBeOnTheScreen();
 });
 
 test("a deleted one closes its sheet", async () => {

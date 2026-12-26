@@ -105,7 +105,7 @@ export const TodoLine = memo(function TodoLine({
         source ? (
             <Pressable
                 key="source"
-                hitSlop={10}
+                hitSlop={(MIN_TOUCH - 18) / 2}
                 onPress={() => openScreen(source.link)}
                 style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.5 : 1 })}
             >

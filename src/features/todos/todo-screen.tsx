@@ -15,7 +15,7 @@ import { MessageBody } from "@/features/chat/message-body";
 import { openScreen } from "@/features/links/open-address";
 import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { useTimes } from "@/i18n/time";
+import { dateOf, useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { useToday } from "@/platform/use-today";
@@ -317,7 +317,11 @@ function TodoSheet({
                         <Choice
                             icon="calendar"
                             name={t.day}
-                            value={times.coming(noonOf(todo.day), today)}
+                            // The same word as in the list, such as "Yesterday".
+                            value={times[todo.day < dateOf(today) ? "short" : "coming"](
+                                noonOf(todo.day),
+                                today
+                            )}
                             onPress={() => acts.another(todo)}
                         />
                         <Choice
