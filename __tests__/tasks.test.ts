@@ -304,6 +304,102 @@ describe("while it is on a screen", () => {
         expect(count()).toBe(1);
     });
 
+    const comments = (server: FakeTaskServer) => server.asked("comment/").length;
+    const features = { taskComments: true };
+    const changed = (taskId: number) => ({
+        projectId: 1,
+        taskId,
+        commentId: 8,
+        action: "created",
+    });
+
+    test("a server that tells of comments is not asked every so often", async () => {
+        const { server, tasks } = await setup();
+        tasks.onEvent("server.features", features);
+        await tasks.onConnected();
+        const before = comments(server);
+        await jest.advanceTimersByTimeAsync(120_000);
+        expect(comments(server)).toBe(before);
+    });
+
+    test("a comment it tells of is asked for at once, and only the comments", async () => {
+        const { server, tasks, count, store } = await setup();
+        tasks.onEvent("server.features", features);
+        const before = count();
+        server.comments["1"] = [comment(8)];
+        tasks.onEvent("task.comment_changed", changed(1));
+        await jest.advanceTimersByTimeAsync(10);
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }]);
+        expect(await store.taskPage("task:1")).toMatchObject({ value: { comments: [{ id: 8 }] } });
+        expect(count()).toBe(before);
+    });
+
+    test("one that changes while they are on their way is asked for once more", async () => {
+        const { server, tasks } = await setup();
+        tasks.onEvent("server.features", features);
+        let release = () => {};
+        server.gate = new Promise((resolve) => (release = resolve));
+        const before = comments(server);
+        tasks.onEvent("task.comment_changed", changed(1));
+        tasks.onEvent("task.comment_changed", changed(1));
+        tasks.onEvent("task.comment_changed", changed(1));
+        server.gate = null;
+        release();
+        await jest.advanceTimersByTimeAsync(10);
+        expect(comments(server)).toBe(before + 2);
+    });
+
+    test("a comment of another task, or of one that was left, asks for nothing", async () => {
+        const { server, tasks, leave } = await setup();
+        tasks.onEvent("server.features", features);
+        const before = comments(server);
+        tasks.onEvent("task.comment_changed", changed(2));
+        leave();
+        tasks.onEvent("task.comment_changed", changed(1));
+        await jest.advanceTimersByTimeAsync(1_500);
+        expect(comments(server)).toBe(before);
+    });
+
+    test("comments that could not be taken come with the page a little later", async () => {
+        const { server, tasks, count } = await setup();
+        tasks.onEvent("server.features", features);
+        server.refuse.set("comment/", new ApiError("server", 503));
+        const before = count();
+        tasks.onEvent("task.comment_changed", changed(1));
+        await jest.advanceTimersByTimeAsync(10);
+        server.refuse.clear();
+        server.comments["1"] = [comment(8)];
+        await jest.advanceTimersByTimeAsync(1_500);
+        expect(count()).toBe(before + 1);
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }]);
+    });
+
+    test("told late, what changed before is asked for once", async () => {
+        const { server, tasks } = await setup();
+        await tasks.onConnected();
+        server.comments["1"] = [comment(8)];
+        tasks.onEvent("server.features", features);
+        await jest.advanceTimersByTimeAsync(10);
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }]);
+    });
+
+    test("without the connection it asks again, and on the next one once", async () => {
+        const { server, tasks } = await setup();
+        tasks.onEvent("server.features", features);
+        await tasks.onConnected();
+        tasks.onDropped();
+        server.comments["1"] = [comment(8)];
+        await jest.advanceTimersByTimeAsync(20_100);
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }]);
+        server.comments["1"] = [comment(8), comment(9)];
+        tasks.onEvent("server.features", features);
+        await tasks.onConnected();
+        expect(tasks.get("task:1").value?.comments).toMatchObject([{ id: 8 }, { id: 9 }]);
+        const before = comments(server);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(comments(server)).toBe(before);
+    });
+
     test("nobody asks for comments of a task that was left", async () => {
         const { server, leave } = await setup();
         leave();

@@ -119,8 +119,9 @@ screen has no Update button.
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
 - Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
-  the server, by words only, without AI. What the server adds comes after. The server has no
-  search inside one chat, so there the app fetches older messages page by page and reads those.
+  the server, by words only, without AI, for one result for each message, inside one chat or in all.
+  What the server adds comes after. With a server that cannot do that, the app searches inside one
+  chat by fetching older messages page by page and reading those.
 - An answer of Genos arrives in pieces, one JSON object in each line
   ([`shared/ask.ts`](shared/ask.ts)). Nothing is asked before the person sends it. Stopping closes
   the connection, which also ends it on the server; one that breaks off cannot be picked up again,
@@ -128,8 +129,13 @@ screen has no Update button.
   link only if the server found that source ([`shared/ask-sources.ts`](shared/ask-sources.ts)). The
   server's own words about limits are never shown, because they speak of buying.
 - `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
-  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
-  pages until it is there, at most ten before it asks the person.
+  A message the device has is there at once. For any other, [`shared/room.ts`](shared/room.ts) asks
+  once for the messages around it and holds them apart from the chat's copy, which has no gap, until
+  the two meet. A server that cannot give them is asked for older pages until the message is there,
+  at most ten before the person is asked.
+- "Copy link" on a message gives the website's address of it, with ids: a number in a project chat's
+  address is a task's there. A link of the website opens here too. Where it counts in numbers,
+  [`shared/linked.ts`](shared/linked.ts) finds the ids, on the device first.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.

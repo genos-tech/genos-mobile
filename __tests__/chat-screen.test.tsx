@@ -172,8 +172,19 @@ async function setup(
         lost,
     };
     const api = {
-        get: async (path: string) => {
+        get: async (path: string, query: Record<string, string> = {}) => {
             if (down) throw new Error("down");
+            if (path.endsWith("/around/")) {
+                if (link.lost) throw new Error("down");
+                const main = history.filter((m) => !m.isThreadReply);
+                const at = main.findIndex((m) => m.id === query.message_id);
+                if (at < 0) throw new ApiError("not-found", 404, true);
+                const from = Math.max(0, at - Number(query.before));
+                const to = at + 1 + Number(query.after);
+                const messages = main.slice(from, to);
+                const hasNewer = to < main.length;
+                return { messageId: main[at]!.id, messages, hasOlder: from > 0, hasNewer };
+            }
             if (path.endsWith("/older/")) {
                 if (link.olderDown) throw new Error("down");
                 return { messages: older, hasMore: false };
@@ -653,16 +664,44 @@ test("the menu of a message has what this person can do with it", async () => {
         return names;
     };
     const later = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
-    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", ...later]);
+    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", "Copy link", ...later]);
     expect(await offered("Text 2")).toEqual([
-        ...["Reply in thread", "Copy", "Edit"],
+        ...["Reply in thread", "Copy", "Copy link", "Edit"],
         ...later,
         "Delete",
     ]);
     // Others have answered it.
-    expect(await offered("Text 3")).toEqual(["Reply in thread", "Copy", "Edit", ...later]);
+    expect(await offered("Text 3")).toEqual([
+        ...["Reply in thread", "Copy", "Copy link", "Edit"],
+        ...later,
+    ]);
     // It is a task already.
-    expect(await offered("Print signs")).toEqual(["Copy", ...later.slice(0, 3)]);
+    expect(await offered("Print signs")).toEqual(["Copy", "Copy link", ...later.slice(0, 3)]);
+});
+
+const CHAT_LINK = "https://genosai.dev/workspace/chat/dm/c1";
+
+test("a message's link is copied, and the chat says so", async () => {
+    await setup([message(1)]);
+    await show();
+    await openMenu("Text 1");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(`${CHAT_LINK}/message/m00001`);
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+});
+
+test("in a thread the link leads into the thread", async () => {
+    await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    await showThread();
+    await openMenu("Text 2");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+        `${CHAT_LINK}/thread/m00001/message/m00002`
+    );
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+    await openMenu("Text 1");
+    await pick("Copy link");
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(`${CHAT_LINK}/thread/m00001`);
 });
 
 test("a flag shows on the message at once, and is taken off or marked done there", async () => {
@@ -724,7 +763,7 @@ test("a message opens in quick capture with its words and the way back to it", a
         text: "Text 1",
         source: {
             from: "From DM",
-            href: "https://genosai.dev/workspace/chat/dm/c1/message/1",
+            href: "https://genosai.dev/workspace/chat/dm/c1/message/m00001",
         },
     });
     await openMenu("Text 1");

@@ -158,7 +158,11 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(
+        me,
+        times,
+        openThread
+    );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
@@ -320,7 +324,8 @@ export function ChatScreen({
             />
             <Conversation
                 onFieldGrew={onFieldGrew}
-                notice={missing}
+                notice={copied ?? missing}
+                noticeIcon={copied ? "link" : undefined}
                 hidden={search.typed !== ""}
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}

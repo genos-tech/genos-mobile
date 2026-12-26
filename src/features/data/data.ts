@@ -54,6 +54,7 @@ import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures"
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
+import { findLinked, type Linked } from "@shared/linked";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
@@ -119,6 +120,11 @@ export interface Data {
     thread: (channelId: string, rootId: string) => Thread;
     /** Search in every chat, or in one. */
     search: (refs: RefWords, channelId?: string) => Search;
+    /** The ids of what a link of the website counts in its own way. */
+    linked: (
+        channelId: string,
+        link: { threadId?: string; messageId?: string }
+    ) => Promise<Linked | null>;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -209,6 +215,8 @@ async function start(account: OpenAccount): Promise<Running> {
         if (!chat) return null;
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
+    const kindIn = (chats: Chats, channelId: string) =>
+        chats.get().chats.find((one) => one.id === channelId)?.kind;
     const me = { userId, userName: account.name };
     const unheard = new Set<(report: NonMembers) => void>();
     const whenNotNotified = (listener: (report: NonMembers) => void) => {
@@ -404,6 +412,8 @@ async function start(account: OpenAccount): Promise<Running> {
             });
         const search = (refs: RefWords, channelId?: string) =>
             createSearch({ store, api: null, teamId, channelId, refs, onError });
+        const linked: Data["linked"] = (channelId, link) =>
+            findLinked({ store, api: null, channelId, kind: kindIn(chats, channelId), ...link });
         const nothing = async () => null;
         return {
             store,
@@ -433,6 +443,7 @@ async function start(account: OpenAccount): Promise<Running> {
             room,
             thread,
             search,
+            linked,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             ask,
@@ -500,6 +511,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
+            tasks.onDropped();
         },
         onOffline: () => {
             chats.onOffline();
@@ -642,6 +654,8 @@ async function start(account: OpenAccount): Promise<Running> {
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
         createSearch({ store, api, teamId, channelId, refs, onError });
+    const linked: Data["linked"] = (channelId, link) =>
+        findLinked({ store, api, channelId, kind: kindIn(chats, channelId), ...link });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -720,6 +734,7 @@ async function start(account: OpenAccount): Promise<Running> {
         room,
         thread,
         search,
+        linked,
         rooms,
         actions,
         ask,

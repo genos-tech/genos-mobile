@@ -12,6 +12,7 @@ import {
     type Question,
     Surface,
 } from "./inbox-server";
+import { isNumber } from "./linked";
 import { type AppLink, type NoteKind, parseLink } from "./links";
 
 export interface InboxWords {
@@ -116,6 +117,8 @@ export function targetOf(path: string): Target {
     }
     if (link.screen !== "chat" || !link.threadId) return { app: link };
     const { id, threadId, commentId } = link;
+    // The website's number for a task's thread is looked up by the screen that opens it.
+    if (!commentId && isNumber(threadId)) return { app: link };
     // The thread of a task: what is named after "thread" is the task, not a message.
     return commentId
         ? { app: { screen: "task", id: threadId, commentId } }
