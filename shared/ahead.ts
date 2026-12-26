@@ -1,11 +1,14 @@
 /**
  * What is worth having before it is first opened, fetched once the app is up to date: the chats
  * that are not on the device yet, newest first, then the person's tasks, the projects' task lists
- * and the pages of their own open tasks. One at a time, so what the person asks for is not kept
+ * and the pages of their own open tasks, then the pictures at the end of the chats on top of the
+ * list. One at a time, so what the person asks for is not kept
  * waiting behind it. A chat or a page that is here already is left as it is: the rounds keep the
  * chats right, and a page is asked for again when it is opened.
  */
 import { ApiError } from "./api";
+import { readBody } from "./body";
+import type { Message } from "./messages";
 import type { Project } from "./projects";
 import type { TaskRow, TaskServer } from "./task-server";
 import { KEEP_TASKS, type TaskStore } from "./tasks";
@@ -17,6 +20,10 @@ export const MOST_PROJECTS = 20;
 export const MOST_TASKS = 30;
 /** The lists of tasks and projects are not asked for again sooner than this. */
 const FRESH_MS = 10 * 60_000;
+/** The pictures: of this many chats from the top of the list, of their last messages, in all. */
+export const PICTURE_CHATS = 15;
+const PICTURE_MESSAGES = 30;
+export const MOST_PICTURES = 60;
 /** After this many in a row that did not come, the rest wait for the next connection. */
 const MOST_MISSES = 3;
 
@@ -25,19 +32,34 @@ export interface AheadOptions {
     chats: () => { id: string }[];
     store: Omit<TaskStore, "removeTaskPage"> & {
         cursor(channelId: string, timeline: "threads"): Promise<string | null>;
+        /** The newest messages of a chat, newest first. */
+        page(channelId: string, before: null, limit: number): Promise<Message[]>;
     };
     /** Fetches a chat. Whether that worked. */
     catchUp: (channelId: string) => Promise<boolean>;
     /** Left out: no tasks are fetched. */
     tasks?: TaskServer;
+    /** Left out: no pictures are fetched. It saves nothing over mobile data. */
+    pictures?: (address: string) => Promise<boolean>;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
 
+const NO_REFS = { note: "", chat: "", project: "" };
+
+/** The still pictures of a message. */
+const picturesOf = ({ body, deletedAt }: Message): string[] =>
+    deletedAt
+        ? []
+        : readBody(body, NO_REFS).flatMap((block) =>
+              block.kind === "media" && block.media === "image" ? [block.url] : []
+          );
+
 export type Ahead = ReturnType<typeof createAhead>;
 
 export function createAhead(options: AheadOptions) {
-    const { chats, store, catchUp, tasks, now = Date.now, onError = () => {} } = options;
+    const { chats, store, catchUp, tasks, pictures } = options;
+    const { now = Date.now, onError = () => {} } = options;
     let running: Promise<void> | null = null;
     let stopped = false;
 
@@ -118,9 +140,25 @@ export function createAhead(options: AheadOptions) {
         }
     }
 
+    async function fetchPictures(fetch: (address: string) => Promise<boolean>) {
+        let left = MOST_PICTURES;
+        let misses = 0;
+        for (const { id } of chats().slice(0, PICTURE_CHATS)) {
+            const newest = await store.page(id, null, PICTURE_MESSAGES);
+            for (const address of newest.flatMap(picturesOf).slice(0, left)) {
+                if (stopped || misses >= MOST_MISSES) return;
+                left -= 1;
+                // One that is here already is answered without the server.
+                misses = (await fetch(address)) ? 0 : misses + 1;
+            }
+        }
+    }
+
     async function fetchAll() {
         await fetchChats();
-        if (tasks && !stopped) await fetchTasks(tasks);
+        // Tasks that do not come are no reason to leave the pictures.
+        if (tasks && !stopped) await fetchTasks(tasks).catch(onError);
+        if (pictures && !stopped) await fetchPictures(pictures);
     }
 
     return {

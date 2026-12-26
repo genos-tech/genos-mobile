@@ -504,6 +504,7 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
+        pictures: files.ahead,
         onError,
     });
 

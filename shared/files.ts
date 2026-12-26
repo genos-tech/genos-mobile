@@ -35,6 +35,11 @@ export type Downloader = (options: {
     /** Bytes. Anything larger ends as "too-large". */
     most: number;
     onProgress: (done: number) => void;
+    /**
+     * Nobody is waiting for it: not over mobile data, a personal hotspot or with Low Data Mode
+     * on. There it ends as a problem with the network.
+     */
+    spare?: boolean;
 }) => Download;
 
 /** One folder of the app, with one place for each key. */
@@ -125,6 +130,12 @@ interface Job {
     own: boolean;
     name: string;
     byItself: boolean;
+    /** Fetched ahead of any screen, so only over a connection that costs nothing. */
+    spare: boolean;
+    /** A screen wants it after all: a try that was held back is made again without that. */
+    retry?: boolean;
+    /** Why the last try did not bring it. */
+    problem?: FileProblem;
     started: boolean;
     /** The folder was emptied under it. */
     again?: boolean;
@@ -187,8 +198,11 @@ export function createFiles(options: FilesOptions) {
                 headers: access ? { Authorization: `Bearer ${access}` } : {},
                 to,
                 most: job.byItself ? MOST_BY_ITSELF : MOST,
+                spare: job.spare,
                 onProgress: (done) => {
-                    if (jobs.get(job.url) === job) set(job.url, { status: "loading", done });
+                    if (jobs.get(job.url) === job && !job.spare) {
+                        set(job.url, { status: "loading", done });
+                    }
                 },
             });
             transfers.add(transfer);
@@ -252,9 +266,11 @@ export function createFiles(options: FilesOptions) {
     }
 
     function next() {
-        // What the person asked for goes before what loads by itself.
+        // What the person asked for goes before what loads by itself, and that before what is
+        // fetched ahead.
         const waiting = [...jobs.values()].filter((job) => !job.started);
-        waiting.sort((a, b) => Number(a.byItself) - Number(b.byItself));
+        const rank = (job: Job) => (job.spare ? 2 : job.byItself ? 1 : 0);
+        waiting.sort((a, b) => rank(a) - rank(b));
         for (const job of waiting) {
             if (stopped || running >= AT_ONCE) return;
             // A job that ended at once may have started it already.
@@ -268,16 +284,55 @@ export function createFiles(options: FilesOptions) {
                 })
                 .then((state) => {
                     running -= 1;
-                    if (job.again && !stopped) {
-                        job.again = job.started = false;
+                    const again = job.again || (job.retry && state.status === "failed");
+                    if (again && !stopped) {
+                        job.again = job.retry = job.started = false;
                         return next();
                     }
                     jobs.delete(job.url);
-                    set(job.url, state);
+                    job.problem = state.status === "failed" ? state.problem : undefined;
+                    // Nobody asked: a screen that shows it later asks for it then.
+                    set(job.url, job.spare && state.status === "failed" ? NONE : state);
                     job.end(state.status === "ready" ? state.file : null);
                     next();
                 });
         }
+    }
+
+    function load(
+        address: string,
+        name: string,
+        byItself: boolean,
+        small: boolean,
+        spare: boolean
+    ): Promise<OpenedFile | null> {
+        const at = place(address, small);
+        if (!at || stopped) return Promise.resolve(null);
+        const { url, whole, own } = at;
+        const state = stateOf(at);
+        if (state.status === "ready" && folder.has(state.file.uri)) {
+            return Promise.resolve(state.file);
+        }
+        const current = jobs.get(url);
+        if (current) {
+            if (!byItself && !current.started) current.byItself = false;
+            if (!spare && current.spare) {
+                current.spare = false;
+                current.retry = current.started;
+                set(url, { status: "loading", done: null });
+            }
+            return current.done;
+        }
+        let end: Job["end"] = () => {};
+        const done = new Promise<OpenedFile | null>((resolve) => {
+            end = resolve;
+        });
+        jobs.set(url, { url, whole, own, name, byItself, spare, started: false, done, end });
+        // What is fetched ahead is not said to be loading: a screen that shows it then asks for
+        // it, and it goes on as that screen's.
+        if (!spare) set(url, { status: "loading", done: null });
+        next();
+        return done;
     }
 
     return {
@@ -299,32 +354,23 @@ export function createFiles(options: FilesOptions) {
          * `byItself` when nobody asked for it: large ones are left alone. `small` when it is only
          * drawn small: opening, sharing and saving take the whole file.
          */
-        load(
-            address: string,
-            name: string,
-            byItself = false,
-            small = false
-        ): Promise<OpenedFile | null> {
-            const at = place(address, small);
-            if (!at || stopped) return Promise.resolve(null);
-            const { url, whole, own } = at;
-            const state = stateOf(at);
-            if (state.status === "ready" && folder.has(state.file.uri)) {
-                return Promise.resolve(state.file);
-            }
-            const current = jobs.get(url);
-            if (current) {
-                if (!byItself && !current.started) current.byItself = false;
-                return current.done;
-            }
-            let end: Job["end"] = () => {};
-            const done = new Promise<OpenedFile | null>((resolve) => {
-                end = resolve;
-            });
-            jobs.set(url, { url, whole, own, name, byItself, started: false, done, end });
-            set(url, { status: "loading", done: null });
-            next();
-            return done;
+        load: (address: string, name: string, byItself = false, small = false) =>
+            load(address, name, byItself, small, false),
+
+        /**
+         * A picture of a chat before the chat is opened, as it is drawn there. Only one of our
+         * own server: no other site hears of a picture that nobody looked at. False when it was
+         * to be fetched and did not come.
+         */
+        async ahead(address: string): Promise<boolean> {
+            const at = place(address, true);
+            if (!at?.own) return true;
+            const done = load(address, "", true, true, true);
+            const job = jobs.get(at.url);
+            // One that is gone or too large says nothing about the next one.
+            return (
+                (await done) !== null || job?.problem === "gone" || job?.problem === "too-large"
+            );
         },
 
         /** One that this device just sent: it is here already. */
@@ -345,7 +391,7 @@ export function createFiles(options: FilesOptions) {
         leave(address: string, small = false) {
             const url = place(address, small)?.url;
             const job = url ? jobs.get(url) : undefined;
-            if (!url || !job || job.started || !job.byItself) return;
+            if (!url || !job || job.started || !job.byItself || job.spare) return;
             jobs.delete(url);
             set(url, NONE);
             job.end(null);

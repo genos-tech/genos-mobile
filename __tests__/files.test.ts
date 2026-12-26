@@ -484,3 +484,78 @@ test("a stop between the answer and keeping it writes nothing more", async () =>
     expect(begun).toEqual([await keyOf(copy)]);
     expect(await kept(whole)).toBeNull();
 });
+
+test("fetched ahead, a picture is not asked for over mobile data, and leaves no mark", async () => {
+    const { files, asked } = setup();
+    const ahead = files.ahead(picture);
+    await settle();
+    expect(asked[0]).toMatchObject({ url: copy, spare: true });
+    // As the system answers over mobile data.
+    await asked[0]!.fail("network");
+    expect(await ahead).toBe(false);
+    expect(files.state(picture, true)).toEqual({ status: "none" });
+
+    // Once a screen shows it, it is fetched whatever the connection is.
+    void files.load(picture, "one.png", true, true);
+    await settle();
+    expect(asked[1]).toMatchObject({ url: copy, spare: false });
+    await asked[1]!.reply(200, COPY, "w800");
+    expect(files.state(picture, true)).toMatchObject({ status: "ready" });
+    expect(await files.ahead(picture)).toBe(true);
+    expect(asked).toHaveLength(2);
+});
+
+test("a picture that a screen wants while it is fetched ahead is not held back", async () => {
+    const { files, asked } = setup();
+    const ahead = files.ahead(picture);
+    await settle();
+    const shown = files.load(picture, "one.png", true, true);
+    await asked[0]!.fail("network");
+    expect(asked[1]).toMatchObject({ url: copy, spare: false });
+    await asked[1]!.reply(200, COPY, "w800");
+    expect(await shown).toMatchObject({ picture: true });
+    expect(await ahead).toBe(true);
+});
+
+test("one that a screen waits for goes before one that is fetched ahead", async () => {
+    const { files, asked } = setup();
+    ["a", "b", "c"].forEach((name) => void files.load(`/media/${name}.png`, "", true));
+    void files.ahead("/media/ahead.png");
+    void files.load("/media/shown.png", "", true);
+    await settle();
+    await asked[0]!.reply(200, PNG);
+    expect(asked[3]!.url).toBe(`${BASE}/media/shown.png`);
+});
+
+test("nothing of another site is fetched ahead, and that is no failure", async () => {
+    const { files, asked } = setup();
+    expect(await files.ahead("https://media.giphy.com/a/one.gif")).toBe(true);
+    expect(await files.ahead("https://elsewhere.example/one.png")).toBe(true);
+    expect(asked).toEqual([]);
+});
+
+test("a screen that shows one that waits to be fetched ahead takes it over", async () => {
+    const { files, asked } = setup();
+    ["a", "b", "c"].forEach((name) => void files.load(`/media/${name}.png`, "", true));
+    const ahead = files.ahead("/media/ahead.png");
+    void files.load("/media/other.png", "", true);
+    // Not said to be loading, so the screen asks for it. Leaving it does not drop it.
+    expect(files.state("/media/ahead.png", true)).toEqual({ status: "none" });
+    files.leave("/media/ahead.png", true);
+    void files.load("/media/ahead.png", "", true, true);
+    expect(files.state("/media/ahead.png", true)).toMatchObject({ status: "loading" });
+    await settle();
+    await asked[0]!.reply(200, PNG);
+    // It kept its place, before the one that was asked for after it.
+    expect(asked[3]).toMatchObject({ url: `${BASE}/media/ahead.png?w=800`, spare: false });
+    await asked[3]!.reply(200, COPY, "w800");
+    expect(await ahead).toBe(true);
+});
+
+test("fetched ahead, one that is gone is no failure of the connection", async () => {
+    const { files, asked } = setup();
+    const ahead = files.ahead(picture);
+    await settle();
+    await asked[0]!.reply(404, "");
+    expect(await ahead).toBe(true);
+});

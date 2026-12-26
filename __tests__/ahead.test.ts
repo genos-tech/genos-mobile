@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /** What is fetched before it is first opened: with the app's own sync and database code. */
 import { createStore, migrate } from "@/features/offline/store";
-import { createAhead, MOST_CHATS } from "@shared/ahead";
+import { createAhead, MOST_CHATS, MOST_PICTURES } from "@shared/ahead";
 import { type Api, ApiError } from "@shared/api";
 import { createRoom } from "@shared/room";
 import { createSync } from "@shared/sync";
@@ -201,6 +201,66 @@ test("a task that does not come does not hold up the next, and a dead server end
     await ahead.run();
     expect(server.asked("/api/v3/tasks/cards/")).toHaveLength(3);
     expect(await store.taskPage("task:1")).toBeNull();
+});
+
+const picture = (name: string) => ({ type: "image", props: { url: `/media/${name}.png` } });
+
+async function withPictures(bodies: Record<string, unknown[][]>) {
+    const db = nodeDatabase();
+    await migrate(db);
+    const store = createStore(db);
+    for (const [channelId, messages] of Object.entries(bodies)) {
+        await store.applyDelta(channelId, "main", {
+            server_time: TIME,
+            data: {
+                messages: messages.map((body, n) => ({
+                    ...message(channelId),
+                    id: `${channelId}-${String(n).padStart(3, "0")}`,
+                    body,
+                })),
+            },
+        } as never);
+        await store.applyDelta(channelId, "threads", {
+            server_time: TIME,
+            data: { messages: [] },
+        } as never);
+    }
+    const fetched: string[] = [];
+    const server = { there: true };
+    const ahead = createAhead({
+        chats: () => Object.keys(bodies).map((id) => ({ id })),
+        store,
+        catchUp: async () => true,
+        pictures: async (address) => {
+            fetched.push(address);
+            return server.there;
+        },
+    });
+    return { ahead, fetched, server };
+}
+
+test("the pictures at the end of the chats are fetched, the newest first", async () => {
+    const { ahead, fetched } = await withPictures({
+        c1: [
+            [picture("old")],
+            [{ type: "video", props: { url: "/media/v.mp4" } }, picture("new")],
+        ],
+        c2: [[picture("other")]],
+    });
+    await ahead.run();
+    expect(fetched).toEqual(["/media/new.png", "/media/old.png", "/media/other.png"]);
+});
+
+test("only so many pictures, and none after three that did not come", async () => {
+    const many = Array.from({ length: 30 }, (_, n) => [picture(`a${n}`), picture(`b${n}`)]);
+    const { ahead, fetched, server } = await withPictures({ c1: many, c2: many });
+    await ahead.run();
+    expect(fetched).toHaveLength(MOST_PICTURES);
+
+    fetched.length = 0;
+    server.there = false;
+    await ahead.run();
+    expect(fetched).toHaveLength(3);
 });
 
 test("a list that a screen changed while it was on its way is left as the screen has it", async () => {
