@@ -208,3 +208,24 @@ test("a chat that is gone says so", async () => {
 test("a row of the chat list says nothing about who is in it", () => {
     expect(readChatProfile(group).members).toBeNull();
 });
+
+test("others are brought in from the page, until the chat has as many as it can", async () => {
+    const add = () => screen.queryByRole("button", { name: "Add people" });
+    await use([answer()]);
+    const page = await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    await fireEvent.press(add()!);
+    expect(router.push).toHaveBeenCalledWith("/add-people?chat=c1");
+    await page.unmount();
+
+    const ten = [...people, ..."1234567"].map((one) =>
+        typeof one === "string" ? member(one, `Person ${one}`) : one
+    );
+    await use([answer({ kind: 4 }, ten)], null);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    expect(add()).toBeNull();
+    expect(
+        screen.getByLabelText("This conversation has the maximum of 10 people.")
+    ).toBeOnTheScreen();
+});

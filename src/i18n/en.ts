@@ -1005,6 +1005,20 @@ export const en = {
         between: ", ",
     },
     chatPage: {
+        add: {
+            title: "Add people",
+            done: "Add",
+            doing: "Adding…",
+            count: "{count} of {max} people",
+            full: "This conversation has the maximum of {max} people.",
+            history: "People you add can see earlier messages.",
+            nobody: "Everyone in your team is already here",
+            failed: {
+                title: "Nobody was added",
+                offline: "You’re offline. Try again when you’re connected.",
+                refused: "Genos didn’t accept it.",
+            },
+        },
         title: "Chat",
         about: "About this chat",
         loadingMembers: "Loading the members",

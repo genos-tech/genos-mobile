@@ -17,6 +17,7 @@ import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing } from "@/theme";
+import { canAddPeople, MOST_PEOPLE, roomFor } from "@shared/chat-members";
 import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
@@ -93,6 +94,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     // A project's page has them, with what each may do in the project.
     const listed = !direct && kind !== ChatKind.project;
     const members = (listed && profile.members) || NOBODY;
+    const adds = canAddPeople(profile, me);
+    const full = roomFor(profile) === 0;
     const cut = !all && members.length > MANY;
     const shown = cut ? members.slice(0, FIRST) : members;
     const line = profile.hostTeam
@@ -197,7 +200,24 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 )}
             </View>
             {listed ? (
-                <Heading text={t.project.members} count={profile.members?.length ?? 0} />
+                <View>
+                    <Heading text={t.project.members} count={profile.members?.length ?? 0} />
+                    {adds ? (
+                        <ActionRow
+                            place={{ first: true, last: false }}
+                            icon="person.badge.plus"
+                            text={
+                                full
+                                    ? format(words.add.full, { max: MOST_PEOPLE })
+                                    : words.add.title
+                            }
+                            color={full ? "text" : "accentText"}
+                            onPress={
+                                full ? undefined : () => router.push(`/add-people?chat=${id}`)
+                            }
+                        />
+                    ) : null}
+                </View>
             ) : null}
         </View>
     );
@@ -254,7 +274,10 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 ListFooterComponent={foot}
                 renderItem={({ item, index }) => (
                     <PersonRow
-                        place={{ first: index === 0, last: !cut && index === shown.length - 1 }}
+                        place={{
+                            first: index === 0 && !adds,
+                            last: !cut && index === shown.length - 1,
+                        }}
                         name={
                             item.userId === me
                                 ? format(t.chats.row.self, { name: item.name })

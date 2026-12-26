@@ -1032,6 +1032,20 @@ export const ja: Messages = {
         between: "、",
     },
     chatPage: {
+        add: {
+            title: "メンバーを追加",
+            done: "追加",
+            doing: "追加中…",
+            count: "{count} / {max} 人",
+            full: "この会話は上限の {max} 人に達しています。",
+            history: "追加した人は、過去のメッセージも見られます。",
+            nobody: "チームの全員がすでに参加しています",
+            failed: {
+                title: "追加できませんでした",
+                offline: "オフラインです。接続してからもう一度お試しください。",
+                refused: "Genosが受け付けませんでした。",
+            },
+        },
         title: "チャット",
         about: "このチャットについて",
         loadingMembers: "メンバーを読み込んでいます",

@@ -102,6 +102,10 @@ function Root() {
                             options={{ presentation: "modal", title: t.newChat.title }}
                         />
                         <Stack.Screen
+                            name="add-people"
+                            options={{ presentation: "modal", title: t.chatPage.add.title }}
+                        />
+                        <Stack.Screen
                             name="capture"
                             options={{
                                 ...sheet,

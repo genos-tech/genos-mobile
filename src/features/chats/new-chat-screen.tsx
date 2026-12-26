@@ -1,22 +1,14 @@
 import { Stack, useRouter } from "expo-router";
 import { LineSymbol } from "@/components/line-symbol";
 import { useEffect, useRef, useState } from "react";
-import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Pressable,
-    StyleSheet,
-    Switch,
-    View,
-} from "react-native";
+import { Alert, FlatList, Switch, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
-import { retryData, useDataState } from "@/features/data/data";
+import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
@@ -24,40 +16,13 @@ import { ApiError } from "@shared/api";
 import { partnerId } from "@shared/chat-row";
 import { type Colleague, findColleagues } from "@shared/start-chat";
 
+import { ChoiceRow, Tick, useColleagues } from "./colleagues";
 import { ListSkeleton } from "./list-skeleton";
 import { useOnline } from "./use-chats";
 
 const AVATAR = 40;
 const NOBODY: Colleague[] = [];
 const keyOf = (person: Colleague) => person.userId;
-
-/** The people of the team, or null when they could not be read; undefined while on their way. */
-function useColleagues() {
-    const state = useDataState();
-    const starter = state.status === "ready" ? state.data.starter : null;
-    const [attempt, setAttempt] = useState(0);
-    const [answer, setAnswer] = useState<{ attempt: number; people: Colleague[] | null }>();
-    useEffect(() => {
-        if (!starter) return;
-        let gone = false;
-        const got = (people: Colleague[] | null) => {
-            if (!gone) setAnswer({ attempt, people });
-        };
-        starter.people().then(got, () => got(null));
-        return () => {
-            gone = true;
-        };
-    }, [starter, attempt]);
-
-    const failed = state.status === "failed" || (state.status === "ready" && !starter);
-    return {
-        people: failed ? null : answer?.attempt === attempt ? answer.people : undefined,
-        retry() {
-            if (state.status === "failed") retryData();
-            else setAttempt((n) => n + 1);
-        },
-    };
-}
 
 export function NewChatScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
@@ -259,7 +224,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             </View>
                         </View>
                     ) : (
-                        <Row
+                        <ChoiceRow
                             spoken={words.group}
                             picture={<GroupPicture />}
                             title={words.group}
@@ -278,7 +243,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                     const there = online.has(item.userId);
                     const checked = picked.has(item.userId);
                     return (
-                        <Row
+                        <ChoiceRow
                             spoken={[item.name, item.detail, there && t.chats.row.online]
                                 .filter(Boolean)
                                 .join(". ")}
@@ -296,17 +261,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             busy={busy === item.userId}
                             disabled={busy !== null}
                             onPress={() => (group ? choose(item.userId) : write(item))}
-                            end={
-                                group ? (
-                                    <LineSymbol
-                                        name={checked ? "checkmark.circle.fill" : "circle"}
-                                        tintColor={
-                                            checked ? colors.accentText : colors.textTertiary
-                                        }
-                                        size={24}
-                                    />
-                                ) : null
-                            }
+                            end={group ? <Tick checked={checked} /> : null}
                         />
                     );
                 }}
@@ -334,70 +289,4 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
 
 function GroupPicture() {
     return <Avatar name="" kind="group" size={AVATAR} />;
-}
-
-/** One person, or the way to a group. With `checked`, a box to tick. */
-function Row({
-    spoken,
-    picture,
-    title,
-    detail,
-    end,
-    checked,
-    busy,
-    disabled,
-    onPress,
-}: {
-    spoken: string;
-    picture: React.ReactNode;
-    title: string;
-    detail?: string;
-    end: React.ReactNode;
-    checked?: boolean;
-    busy?: boolean;
-    disabled?: boolean;
-    onPress: () => void;
-}) {
-    return (
-        <Pressable
-            accessibilityRole={checked === undefined ? "button" : "checkbox"}
-            accessibilityLabel={spoken}
-            accessibilityState={{ checked, busy: !!busy, disabled: !!disabled }}
-            disabled={disabled}
-            onPress={onPress}
-            style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingStart: spacing.md,
-                backgroundColor: pressed ? colors.fill : colors.background,
-            })}
-        >
-            {picture}
-            <View
-                style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.sm,
-                    minHeight: 56,
-                    paddingVertical: spacing.sm,
-                    paddingEnd: spacing.md,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: colors.separator,
-                }}
-            >
-                <View style={{ flex: 1 }}>
-                    {/* A name written right to left stays beside its picture. */}
-                    <ThemedText style={{ alignSelf: "flex-start" }}>{title}</ThemedText>
-                    {detail ? (
-                        <ThemedText variant="footnote" style={{ color: colors.textSecondary }}>
-                            {detail}
-                        </ThemedText>
-                    ) : null}
-                </View>
-                {busy ? <ActivityIndicator /> : end}
-            </View>
-        </Pressable>
-    );
 }
