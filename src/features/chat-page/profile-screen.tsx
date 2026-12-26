@@ -52,7 +52,10 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     // The row of the chat list says most of it at once.
     const known = useMemo(() => (row ? readChatProfile(row) : null), [row]);
     const profile = answer === "gone" ? null : (answer ?? known);
-    const settled = !!profile?.members || (failed && !!profile);
+    // A project's page has them, with what each may do in the project.
+    const listed =
+        !!profile && profile.kind !== ChatKind.direct && profile.kind !== ChatKind.project;
+    const settled = !!profile && (!listed || !!profile.members || failed);
     useEffect(() => {
         if (settled) onReady?.();
     }, [settled, onReady]);
@@ -106,8 +109,6 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const there = !!partner && partner.userId !== me && online.has(partner.userId);
     const muted = !!list?.muted.has(id);
     const pinned = !!list?.pinned.has(id);
-    // A project's page has them, with what each may do in the project.
-    const listed = !direct && kind !== ChatKind.project;
     const members = (listed && profile.members) || NOBODY;
     // One that is out of the list already is only opened from a search.
     const removable = !!row && (direct || kind === ChatKind.people);
@@ -194,28 +195,30 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 </View>
             )}
-            <View>
-                {/* A server that does not know pins has none to show. */}
-                {pins ? (
-                    <ActionRow
-                        place={{ first: true, last: projectId === null }}
-                        icon="pin.square"
-                        text={t.pinned.title}
-                        value={pins.list.length ? String(pins.list.length) : undefined}
-                        opens
-                        onPress={() => router.push(`/chat/${id}/pinned`)}
-                    />
-                ) : null}
-                {projectId === null ? null : (
-                    <ActionRow
-                        place={{ first: !pins, last: true }}
-                        icon={icons.task}
-                        text={t.project.about}
-                        opens
-                        onPress={() => router.push(`/project/${projectId}/profile`)}
-                    />
-                )}
-            </View>
+            {/* A server that does not know pins has none to show. */}
+            {pins || projectId !== null ? (
+                <View>
+                    {pins ? (
+                        <ActionRow
+                            place={{ first: true, last: projectId === null }}
+                            icon="pin.square"
+                            text={t.pinned.title}
+                            value={pins.list.length ? String(pins.list.length) : undefined}
+                            opens
+                            onPress={() => router.push(`/chat/${id}/pinned`)}
+                        />
+                    ) : null}
+                    {projectId === null ? null : (
+                        <ActionRow
+                            place={{ first: !pins, last: true }}
+                            icon={icons.task}
+                            text={t.project.about}
+                            opens
+                            onPress={() => router.push(`/project/${projectId}/profile`)}
+                        />
+                    )}
+                </View>
+            ) : null}
             {listed ? (
                 <View>
                     <Heading text={t.project.members} count={profile.members?.length ?? 0} />
@@ -240,7 +243,14 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     );
 
     const foot = (
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+        <View
+            style={{
+                gap: spacing.md,
+                // What follows the last person is a card of its own; "Show all" is in theirs.
+                paddingTop: shown.length > 0 && !cut ? spacing.md : 0,
+                paddingBottom: spacing.lg,
+            }}
+        >
             {cut ? (
                 <CardRow
                     first={false}

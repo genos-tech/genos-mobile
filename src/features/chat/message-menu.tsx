@@ -33,7 +33,7 @@ import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useReducedMotion } from "@/platform/reduced-motion";
 import { type Size, useSize } from "@/platform/size";
-import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing } from "@/theme";
+import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing, useLargeText } from "@/theme";
 import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
@@ -157,7 +157,8 @@ function Lifted({
 }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
-    const { height: screen } = useWindowDimensions();
+    const { height: screen, width } = useWindowDimensions();
+    const large = useLargeText();
     const still = useReducedMotion();
     const { quick } = useEmoji();
     const [rowTop, setRowTop] = useState<number | null>(null);
@@ -365,6 +366,9 @@ function Lifted({
                         card,
                         {
                             minWidth: 266,
+                            // A long line wraps in it and does not make it wider than the screen.
+                            maxWidth: width - 2 * EDGE,
+                            alignSelf: large ? "stretch" : undefined,
                             marginHorizontal: EDGE,
                             borderRadius: 26,
                             paddingVertical: spacing.sm,

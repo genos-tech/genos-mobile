@@ -442,3 +442,13 @@ test("someone who went on to another screen is not taken away from it", async ()
     expect(router.dismissAll).not.toHaveBeenCalled();
     alert.mockRestore();
 });
+
+test("the page of a direct chat is there at once: it lists nobody", async () => {
+    const row = { ...group, kind: 1, title: "", dmPartner: { userId: "b", userName: "Ben" } };
+    await use([new Promise(() => {})], row as unknown as Chat);
+    const ready = jest.fn();
+    await render(<ChatProfileScreen id="c1" onReady={ready} />);
+    await settle();
+    expect(ready).toHaveBeenCalled();
+    expect(screen.queryByText("Members")).toBeNull();
+});
