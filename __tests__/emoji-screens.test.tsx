@@ -102,6 +102,13 @@ test("search finds by the English name, and says when there is nothing", async (
     expect(screen.getByRole("header", { name: "Recently used" })).toBeOnTheScreen();
 });
 
+test("search finds by a Japanese word too", async () => {
+    await ready();
+    await render(<PickerScreen />);
+    await search("ろけっと");
+    expect(cell("🚀")).toBeOnTheScreen();
+});
+
 test("a long press offers the other skin colors", async () => {
     await ready();
     const show = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation();

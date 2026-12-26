@@ -20,10 +20,18 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { markScreenOpened, testQuery } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
-import { type Choice, nameOf, searchEmoji, type Section, teamChoices } from "@shared/emoji";
+import {
+    type Choice,
+    isJapanese,
+    nameOf,
+    searchEmoji,
+    type Section,
+    teamChoices,
+    withWords,
+} from "@shared/emoji";
 
 import { EmojiGlyph } from "./glyph";
-import { allEmoji } from "./list";
+import { allEmoji, japaneseWords } from "./list";
 import { answerEmoji } from "./pick";
 import { useEmoji } from "./use-emoji";
 
@@ -100,7 +108,13 @@ export function PickerScreen() {
         ].filter((section): section is Section => section.choices.length > 0);
     }, [team, first, drawn]);
 
-    const found = useMemo(() => searchEmoji(sections, query), [sections, query]);
+    // In any language of the app: the keyboard decides what is typed, not the app's language.
+    const japanese = isJapanese(query);
+    const searched = useMemo(
+        () => (japanese ? withWords(sections, japaneseWords()) : sections),
+        [sections, japanese]
+    );
+    const found = useMemo(() => searchEmoji(searched, query), [searched, query]);
     const searching = query.trim() !== "";
 
     const { rows, offsets, starts } = useMemo(() => {
