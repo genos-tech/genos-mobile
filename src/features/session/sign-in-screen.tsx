@@ -10,6 +10,7 @@ import { Press } from "@/components/press";
 import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
+import { AppleButton } from "@/platform/apple-sign-in";
 import { openWebsite } from "@/platform/browser";
 import { HumanCheck, type HumanCheckHandle, humanCheckKey } from "@/platform/human-check";
 import { markScreenOpened } from "@/platform/simulator-check";
@@ -18,12 +19,19 @@ import { colors, MIN_TOUCH, spacing } from "@/theme";
 import type { Refused } from "@shared/app-session";
 
 import { flow, useFlow } from "./flow";
+import { AppleAccount } from "./apple-account";
 import { problemText } from "./problem";
 import { session, useSessionState, useSignOutUnconfirmed } from "./session";
-import { signInForTest, signInWithBrowser, signInWithPassword } from "./sign-in";
+import {
+    findApple,
+    signInForTest,
+    signInWithApple,
+    signInWithBrowser,
+    signInWithPassword,
+} from "./sign-in";
 import { TEST_SESSION_ENABLED } from "./test-session";
 
-type Way = "password" | "google" | "github" | "test";
+type Way = "password" | "apple" | "google" | "github" | "test";
 
 const ICON = { width: 20, height: 20 };
 const google = <Image source={require("../../../assets/google.png")} style={ICON} />;
@@ -37,7 +45,9 @@ const github = (
 export function SignInScreen() {
     const t = useMessages();
     const router = useRouter();
-    const { pending, refused } = useFlow();
+    const { pending, refused, apple, signup } = useFlow();
+    /** Came back from the terms of a new account, to use the account they have. */
+    const [wentBack, setWentBack] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [missing, setMissing] = useState<"email" | "password" | null>(null);
@@ -49,6 +59,10 @@ export function SignInScreen() {
     useTestPress("sign-in-email", () => emailField.current?.focus());
 
     useEffect(() => {
+        void findApple();
+    }, []);
+
+    useEffect(() => {
         if (pending) router.push("/two-step");
     }, [pending, router]);
 
@@ -56,6 +70,7 @@ export function SignInScreen() {
         if (running) return;
         setRunning(way);
         setMissing(null);
+        setWentBack(false);
         flow.set({ refused: null });
         const problem = await signIn();
         setRunning(null);
@@ -88,6 +103,13 @@ export function SignInScreen() {
               ? t.signInProblem.noPassword
               : refused && problemText(t, refused);
 
+    if (signup) {
+        const back = () => {
+            flow.set({ signup: null, refused: null });
+            setWentBack(true);
+        };
+        return <AppleAccount signup={signup} onBack={back} />;
+    }
     return (
         <FormScreen onLayout={() => markScreenOpened("sign-in")}>
             <ThemedText
@@ -98,6 +120,7 @@ export function SignInScreen() {
                 {t.signIn.title}
             </ThemedText>
             <SignedOutNotice />
+            {wentBack ? <Notice kind="info" text={t.appleAccount.useOther} /> : null}
             <TextField
                 ref={emailField}
                 label={t.signIn.email}
@@ -139,6 +162,14 @@ export function SignInScreen() {
                 onPress={() => void openWebsite("/signin")}
             />
             <Divider>{t.signIn.or}</Divider>
+            {!apple ? null : running === "apple" ? (
+                <Button variant="neutral" title={t.signIn.apple} busy onPress={() => {}} />
+            ) : (
+                <AppleButton
+                    disabled={running !== null}
+                    onPress={() => void run("apple", signInWithApple)}
+                />
+            )}
             {(["google", "github"] as const).map((provider) => (
                 <Button
                     key={provider}

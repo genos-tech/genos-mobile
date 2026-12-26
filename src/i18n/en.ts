@@ -698,6 +698,20 @@ export const en = {
         /** For large text, and what a screen reader calls the field. */
         writeShort: "Question",
         send: "Send question",
+        /**
+         * Before anything is first sent to an AI. DRAFT until the owner and the lawyer approve
+         * it; change it together with `AI_CONSENT_VERSION` in `shared/ask.ts`.
+         */
+        consent: {
+            title: "Allow AI in Genos?",
+            body: "To answer, Genos sends your question and the parts of your workspace it needs (messages, tasks, notes, calendar events) to Google (Gemini). A web search sends the search words to Tavily.",
+            yes: "Allow",
+            no: "Not now",
+            privacy: "Privacy Policy",
+            later: "Change this any time: Account, then Settings.",
+            failed: "Your choice wasn’t saved. Try again.",
+            outdated: "Update Genos to allow AI.",
+        },
         stop: "Stop the answer",
         startNew: "New conversation",
         offline: "Offline. Your question stays here",
@@ -891,6 +905,7 @@ export const en = {
         or: "or",
         google: "Continue with Google",
         github: "Continue with GitHub",
+        apple: "Sign in with Apple",
         newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
@@ -899,6 +914,21 @@ export const en = {
             "You are signed out, and your data is gone from this phone. The session on our server is still open, because Genos could not be reached. The app keeps trying to close it.",
         tryNow: "Try now",
         test: "Use a test session",
+    },
+    /** After Sign in with Apple, for a person who has no account yet. */
+    appleAccount: {
+        title: "Create your account",
+        email: "Email",
+        hidden: "Apple forwards mail from Genos to you.",
+        terms: "Terms of Service",
+        privacy: "Privacy Policy",
+        agree: "By creating an account you agree to both.",
+        create: "Agree and create account",
+        /** Goes back to the other ways to sign in. */
+        back: "I already have an account",
+        useOther: "Sign in the way you did before.",
+        /** The workspace a new person starts with. */
+        workspace: "{name}’s workspace",
     },
     signInProblem: {
         noEmail: "Enter your email.",
@@ -924,6 +954,16 @@ export const en = {
             "Signing in from the app is not available yet. Until then, use Genos in the browser.",
         server: "Genos has a problem right now. Try again in a moment.",
         device: "This phone could not save the sign-in. Restart it and try again.",
+        appleFailed: "Sign in with Apple did not finish. Try again.",
+        appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        emailInUse:
+            "There is already a Genos account with this email. Sign in the way you did before.",
+        emailInUsePassword:
+            "There is already a Genos account with this email. Sign in with your password.",
+        emailInUseGoogle:
+            "There is already a Genos account with this email. Continue with Google below.",
+        emailInUseGitHub:
+            "There is already a Genos account with this email. Continue with GitHub below.",
     },
     twoStep: {
         title: "Two-step verification",

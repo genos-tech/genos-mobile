@@ -1,7 +1,7 @@
 /**
  * The app's database file, encrypted with SQLCipher. Its key is random, made on this device and
- * kept in the key store, so the file is unreadable in a backup or on another device. Sign-out
- * deletes both.
+ * kept in the key store, so the file is unreadable on another device. Its folder is left out of
+ * backups. Sign-out deletes file and key.
  */
 import * as Crypto from "expo-crypto";
 import * as SQLite from "expo-sqlite";
@@ -9,6 +9,8 @@ import * as SQLite from "expo-sqlite";
 import type { Database, Tx, Value } from "@/features/offline/database";
 
 import { keyStore } from "./key-store";
+import { log } from "./log";
+import { keepOutOfBackup } from "./transfer";
 
 const FILE = "genos.db";
 const KEY = "genos.database.key";
@@ -71,7 +73,20 @@ async function openWithKey(): Promise<Database> {
     }
     // Fails when the key does not fit the file.
     await db.getAllAsync("SELECT count(*) FROM sqlite_master");
+    leaveOutOfBackup();
     return serialized(db);
+}
+
+/**
+ * The folder the file is in, which is there once it is open, and with it what SQLite writes next
+ * to it. The app goes on when the system refuses: without the key no backup can be read.
+ */
+function leaveOutOfBackup() {
+    try {
+        keepOutOfBackup(`file://${encodeURI(SQLite.defaultDatabaseDirectory)}`);
+    } catch (error) {
+        log.warn("database.in_backup", { name: (error as Error).name });
+    }
 }
 
 export async function removeDatabase(): Promise<void> {

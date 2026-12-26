@@ -69,8 +69,8 @@ const LOADING: Page<never> = { status: "loading", value: null, asOf: null };
 const SOON_MS = 1_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
-/** Opened tasks that stay on the device. */
-const KEEP_TASKS = 200;
+/** Pages of single tasks that stay on the device. */
+export const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
 /** This connection does not tell about comments, so an open task asks for them. */
 const TALK_MS = 20_000;

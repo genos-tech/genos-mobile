@@ -172,9 +172,77 @@ async function oldestKept(tx: Pick<Tx, "all">, channelId: string) {
 const oldestOf = (messages: Message[]): Message | null =>
     messages.reduce<Message | null>((a, b) => (a && isOlder(a, b) ? a : b), null);
 
-export function createStore(
-    db: Database
-): ChatStore &
+const MB = 1024 * 1024;
+export interface Limit {
+    /** Bytes the database may use before anything leaves it. */
+    over: number;
+    /** Bytes of messages that stay then, the newest of all chats together. */
+    messages: number;
+}
+export const DATABASE_LIMIT: Limit = { over: 150 * MB, messages: 80 * MB };
+/** What stays of each chat whatever its age, so none looks empty: of its main list and replies. */
+export const KEEP_EACH = 100;
+/** A row of the main timeline, also a deleted one. */
+const IN_MAIN = `(thread = 0 OR json_extract(json, '$.alsoInChannel') = 1)`;
+
+/**
+ * Takes the oldest messages from the device when the database is over its limit. The server has
+ * them all, and they are asked for again when the person goes back that far. Nothing leaves a
+ * chat that is `open`: it would get shorter under the reader. The chats it took from.
+ */
+async function trimMessages(db: Database, limit: Limit, open: string[]): Promise<string[]> {
+    const [size] = await db.all<{ used: number }>(
+        `SELECT (page_count - freelist_count) * page_size AS used
+         FROM pragma_page_count(), pragma_freelist_count(), pragma_page_size()`
+    );
+    if ((size?.used ?? 0) <= limit.over) return [];
+    const channels = new Set<string>();
+    await db.transaction(async (tx) => {
+        const old = await tx.all<{ id: string; channel_id: string; main: number }>(
+            `SELECT id, channel_id, main FROM (
+                SELECT id, channel_id, ${IN_MAIN} AS main,
+                    row_number() OVER (PARTITION BY channel_id, ${IN_MAIN}
+                        ORDER BY ts_sent DESC, id DESC) AS place,
+                    sum(length(CAST(json AS BLOB)) + length(CAST(words AS BLOB)))
+                        OVER (ORDER BY ts_sent DESC, id DESC ROWS UNBOUNDED PRECEDING) AS total
+                FROM message)
+             WHERE place > ? AND total > ?
+                AND channel_id NOT IN (SELECT value FROM json_each(?))`,
+            [KEEP_EACH, limit.messages, JSON.stringify(open)]
+        );
+        if (!old.length) return;
+        await tx.run("DELETE FROM message WHERE id IN (SELECT value FROM json_each(?))", [
+            JSON.stringify(old.map((row) => row.id)),
+        ]);
+        for (const { channel_id: channelId } of old) channels.add(channelId);
+        for (const channelId of channels) {
+            const here = old.filter((row) => row.channel_id === channelId);
+            // Replies are gone: no thread of the chat is known to be here in full.
+            if (here.some((row) => !row.main)) await dropFullThreads(tx, channelId);
+            if (!here.some((row) => row.main)) continue;
+            // The part without a gap now starts later.
+            const [first] = await tx.all<{ ts_sent: string; id: string }>(
+                `SELECT message.ts_sent, message.id FROM message JOIN floor USING (channel_id)
+                 WHERE channel_id = ? AND ${IN_MAIN}
+                    AND (message.ts_sent, message.id) >= (floor.ts_sent, floor.id)
+                 ORDER BY message.ts_sent, message.id LIMIT 1`,
+                [channelId]
+            );
+            if (!first) continue;
+            await tx.run("UPDATE floor SET ts_sent = ?, id = ?, at_end = 0 WHERE channel_id = ?", [
+                first.ts_sent,
+                first.id,
+                channelId,
+            ]);
+        }
+    });
+    return [...channels];
+}
+
+export function createStore(db: Database): {
+    /** Called once a run: see `trimMessages`. */
+    trim(limit?: Limit, open?: string[]): Promise<void>;
+} & ChatStore &
     ChatListStore &
     RoomStore &
     ThreadStore &
@@ -213,6 +281,12 @@ export function createStore(
         ...captureStore(db),
         ...inboxStore(db),
         ...taskStore(db),
+
+        async trim(limit = DATABASE_LIMIT, open = []) {
+            for (const channelId of await trimMessages(db, limit, open)) {
+                tell({ kind: "chat", channelId });
+            }
+        },
 
         onChange(listener) {
             listeners.add(listener);
