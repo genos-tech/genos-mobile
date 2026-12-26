@@ -245,7 +245,10 @@ export function ThreadScreen({
                                   {(pressed) => (
                                       <View
                                           style={{
-                                              flex: 1,
+                                              // Of its own: what is around it has no height
+                                              // to fill, and the bar cuts off what is outside.
+                                              width: MIN_TOUCH,
+                                              height: MIN_TOUCH,
                                               alignItems: "center",
                                               justifyContent: "center",
                                               opacity: pressed ? 0.5 : 1,

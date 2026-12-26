@@ -8,7 +8,7 @@ import { ThemedText } from "@/components/themed-text";
 import { openScreen } from "@/features/links/open-address";
 import { StatusIcon } from "@/features/tasks/status";
 import { useMessages } from "@/i18n";
-import { colors, MIN_TOUCH, spacing, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 import type { ThreadNote, ThreadTask } from "@shared/thread-links";
 
 const ICON = 18;
@@ -77,6 +77,7 @@ function LinkRow({
     children: ReactNode;
 }) {
     const scale = useIconScale();
+    const large = useLargeText();
     return (
         <CardRow
             first={first}
@@ -97,7 +98,7 @@ function LinkRow({
             <View style={{ width: ICON * scale, alignItems: "center" }}>{icon}</View>
             <ThemedText
                 variant="secondary"
-                numberOfLines={2}
+                numberOfLines={large ? 4 : 2}
                 style={{ flex: 1, color: colors.text }}
             >
                 {children}

@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 import { LineSymbol } from "@/components/line-symbol";
+import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
@@ -55,8 +56,8 @@ export function ChoiceRow({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing.sm,
-                marginStart: spacing.md,
-                paddingEnd: spacing.md,
+                marginStart: ROW_START,
+                paddingEnd: ROW_START,
                 paddingVertical: spacing.sm,
                 opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
                 ...(first ? {} : line),
@@ -95,8 +96,8 @@ export function SwitchRow({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing.md,
-                marginStart: spacing.md,
-                paddingEnd: spacing.md,
+                marginStart: ROW_START,
+                paddingEnd: ROW_START,
                 paddingVertical: spacing.sm,
                 ...(first ? {} : line),
             }}

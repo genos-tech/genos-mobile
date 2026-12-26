@@ -138,7 +138,7 @@ function Root() {
                             name="new-milestone"
                             options={{
                                 ...sheet,
-                                ...solidBar,
+                                ...sheetBar,
                                 sheetAllowedDetents: [1],
                                 title: t.tasks.plan.new,
                             }}

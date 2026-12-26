@@ -5,6 +5,7 @@ import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChoiceChip } from "@/components/choice-chip";
+import { confirmButton } from "@/components/confirm-button";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
@@ -49,8 +50,7 @@ export function DayScreen() {
                 {turned && turned !== request.day ? (
                     <Stack.Toolbar.Button
                         icon="checkmark"
-                        variant="done"
-                        tintColor={colors.accent}
+                        {...confirmButton()}
                         accessibilityLabel={`${t.pick.take}, ${times.coming(dayOf(turned), now)}`}
                         onPress={() => pick(turned)}
                     />
@@ -84,7 +84,7 @@ export function DayScreen() {
                         // It is only the first day it shows: nothing is chosen by opening it.
                         value={new Date(dayOf(turned ?? request.day ?? today))}
                         minimumDate={request.ahead ? new Date(dayOf(today)) : undefined}
-                        accentColor={colors.accentText as string}
+                        accentColor={colors.pick as string}
                         // The system gives it a width of its own, less than the sheet's.
                         style={{ alignSelf: "center" }}
                         onValueChange={(_event, date) => {

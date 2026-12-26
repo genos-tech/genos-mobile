@@ -12,7 +12,7 @@ import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
-/** The only four buttons of the app. A place to go to is a row, not a button. */
+/** The only five buttons of the app. A place to go to is a row, not a button. */
 const VARIANTS = {
     /** The one main action of a screen. */
     primary: { ground: "accent", text: colors.onAccent },
@@ -22,6 +22,8 @@ const VARIANTS = {
     link: { ground: null, text: colors.accentText },
     /** Takes something away. */
     danger: { ground: "fill", text: colors.danger },
+    /** Takes something away for good: the main action of a sheet that asks before it. */
+    destroy: { ground: "dangerFill", text: colors.onAccent },
 } as const;
 
 export function Button({

@@ -16,6 +16,8 @@ import { Button } from "@/components/button";
 import { TakingShape } from "@/components/loading/taking-shape";
 import { LineSymbol } from "@/components/line-symbol";
 import { Message } from "@/components/message-view";
+import { ActionRow } from "@/components/profile";
+import { placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { reminderTimes } from "@/features/capture/days";
 import { retryData, useDataState } from "@/features/data/data";
@@ -29,6 +31,8 @@ import type { RemindOutcome } from "@shared/flags";
 import { format } from "@shared/format";
 
 import { useFlagActions, useReminder } from "./use-flags";
+
+const ONLY = placeOf(0, 1);
 
 /** As far ahead as the server takes one. */
 const LONGEST_MS = 365 * 86_400_000;
@@ -241,14 +245,22 @@ export function RemindSheet({
             ) : null}
             {current === null ? null : (
                 <View>
-                    <Button
-                        variant="danger"
-                        title={t.remove}
-                        busy={busy === "remove"}
-                        disabled={busy !== null && busy !== "remove"}
-                        onSheet
-                        onPress={() => void run("remove", cancel, t.removed)}
-                    />
+                    {/* The row has the screen's margin of its own. */}
+                    <View style={{ marginHorizontal: -spacing.md }}>
+                        <ActionRow
+                            place={ONLY}
+                            onSheet
+                            icon="bell.slash"
+                            text={t.remove}
+                            color="danger"
+                            busy={busy === "remove"}
+                            onPress={
+                                busy === null
+                                    ? () => void run("remove", cancel, t.removed)
+                                    : undefined
+                            }
+                        />
+                    </View>
                     {problemAt("remove")}
                 </View>
             )}

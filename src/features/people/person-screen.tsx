@@ -139,7 +139,7 @@ export function PersonScreen({
                   !mine && {
                       name: words.status,
                       value: until
-                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now) })}`
+                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now, "inside") })}`
                           : status,
                   },
               time && {
@@ -250,7 +250,7 @@ export function PersonScreen({
                             detail={
                                 until
                                     ? format(t.status.until, {
-                                          time: times.ahead(lastMoment(until), now),
+                                          time: times.ahead(lastMoment(until), now, "inside"),
                                       })
                                     : undefined
                             }

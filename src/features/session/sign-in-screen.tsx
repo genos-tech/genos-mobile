@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
 import { Notice } from "@/components/notice";
 import { Press } from "@/components/press";
-import { TextField, type TextFieldRef } from "@/components/text-field";
+import { FieldCard, TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useInvitation } from "@/features/teams/invitation";
 import { useMessages } from "@/i18n";
@@ -126,28 +126,30 @@ export function SignInScreen() {
             <SignedOutNotice />
             {invited ? <Notice kind="info" text={t.signIn.invited} /> : null}
             {wentBack ? <Notice kind="info" text={t.appleAccount.useOther} /> : null}
-            <TextField
-                ref={emailField}
-                label={t.signIn.email}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                textContentType="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                returnKeyType="next"
-                submitBehavior="submit"
-                onSubmitEditing={() => passwordField.current?.focus()}
-                testID="email"
-            />
-            <PasswordField
-                ref={passwordField}
-                value={password}
-                onChangeText={setPassword}
-                onSubmitEditing={submit}
-            />
+            <FieldCard>
+                <TextField
+                    ref={emailField}
+                    label={t.signIn.email}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    textContentType="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    spellCheck={false}
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordField.current?.focus()}
+                    testID="email"
+                />
+                <PasswordField
+                    ref={passwordField}
+                    value={password}
+                    onChangeText={setPassword}
+                    onSubmitEditing={submit}
+                />
+            </FieldCard>
             {humanCheckKey ? (
                 <HumanCheck ref={check} siteKey={humanCheckKey} language={t.languageCode} />
             ) : null}

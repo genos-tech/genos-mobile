@@ -5,6 +5,7 @@ import { Alert, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { confirmButton } from "@/components/confirm-button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { ChoiceRow, Tick, useColleagues } from "@/features/chats/colleagues";
@@ -138,9 +139,7 @@ export function AddPeople({
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    variant="done"
-                    tintColor={colors.accent}
-                    disabled={!chosen.length || busy}
+                    {...confirmButton(!chosen.length || busy)}
                     onPress={() => void save()}
                 >
                     {busy ? words.doing : words.done}

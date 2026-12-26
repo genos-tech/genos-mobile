@@ -273,6 +273,16 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 }
                 ListHeaderComponent={
                     <>
+                        {ready && (state.requests.length || state.activities.length) ? (
+                            <Chips
+                                value={filter}
+                                onChange={show}
+                                options={[
+                                    { value: "all", label: t.inbox.filters.all },
+                                    { value: "unread", label: t.inbox.filters.unread },
+                                ]}
+                            />
+                        ) : null}
                         {ready && offline && state.asOf ? (
                             <View
                                 style={{
@@ -289,16 +299,6 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                                     })}
                                 />
                             </View>
-                        ) : null}
-                        {ready && (state.requests.length || state.activities.length) ? (
-                            <Chips
-                                value={filter}
-                                onChange={show}
-                                options={[
-                                    { value: "all", label: t.inbox.filters.all },
-                                    { value: "unread", label: t.inbox.filters.unread },
-                                ]}
-                            />
                         ) : null}
                     </>
                 }

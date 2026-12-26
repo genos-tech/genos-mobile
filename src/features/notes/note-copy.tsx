@@ -3,7 +3,7 @@
  * It stands where the editor will put the same text, in the editor's sizes, and nothing of it can
  * be changed.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
     ActivityIndicator,
     ScrollView,
@@ -50,6 +50,7 @@ const TITLE_HEIGHT = 44;
 export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy } & CopyCover) {
     const t = useMessages();
     const { fontScale } = useWindowDimensions();
+    const [floating, setFloating] = useState(0);
     // Drawn once: what the web view says meanwhile does not parse a long note again.
     const sizes = fontScale > 1.3 ? LARGE_READING : READING;
     const body = useMemo(
@@ -63,7 +64,7 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                     paddingHorizontal: SIDE,
                     paddingTop: TITLE_TOP,
                     // Room for what floats over the end.
-                    paddingBottom: 96,
+                    paddingBottom: Math.max(96, floating + spacing.sm),
                 }}
             >
                 <View
@@ -101,6 +102,7 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                 <SafeAreaView
                     edges={["bottom"]}
                     pointerEvents="box-none"
+                    onLayout={({ nativeEvent }) => setFloating(nativeEvent.layout.height)}
                     style={{
                         position: "absolute",
                         left: 0,
@@ -109,6 +111,9 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                         alignItems: "center",
                         gap: spacing.sm,
                         padding: spacing.md,
+                        // As large as this, the words of the note between them could not be told
+                        // from theirs.
+                        ...(fontScale > 1.3 && { backgroundColor: colors.background }),
                     }}
                 >
                     {editor === "drawn" ? (

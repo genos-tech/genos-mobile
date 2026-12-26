@@ -58,7 +58,7 @@ export function NewTodoScreen() {
             ? t.capture.saved.todo
             : on === tomorrow
               ? t.capture.saved.todoTomorrow
-              : format(t.capture.saved.todoLater, { day: times.coming(dayOf(on), now) });
+              : format(t.capture.saved.todoLater, { day: times.coming(dayOf(on), now, "inside") });
 
     const add = async () => {
         const words = typed.current;

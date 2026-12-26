@@ -5,7 +5,8 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { HEAD_PICTURE } from "@/components/profile";
-import { TextField } from "@/components/text-field";
+import { ROW_START } from "@/components/rows";
+import { FieldCard, TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -87,38 +88,41 @@ export function EditProfileScreen() {
             >
                 <Avatar name={now.name} size={HEAD_PICTURE} userId={account?.userId} />
             </PictureField>
-            <TextField
-                label={words.name}
-                value={written.name ?? now.name}
-                maxLength={MOST.name}
-                editable={!busy}
-                textContentType="name"
-                autoComplete="name"
-                onChangeText={write("name")}
-            />
-            <TextField
-                label={words.jobTitle}
-                value={written.title ?? now.title}
-                maxLength={MOST.title}
-                editable={!busy}
-                textContentType="jobTitle"
-                onChangeText={write("title")}
-            />
             <View style={{ gap: spacing.xs }}>
-                <TextField
-                    label={words.about}
-                    value={about}
-                    multiline
-                    editable={!busy}
-                    onChangeText={write("about")}
-                    style={{ minHeight: 132, textAlignVertical: "top" }}
-                />
+                <FieldCard>
+                    <TextField
+                        label={words.name}
+                        value={written.name ?? now.name}
+                        maxLength={MOST.name}
+                        editable={!busy}
+                        textContentType="name"
+                        autoComplete="name"
+                        onChangeText={write("name")}
+                    />
+                    <TextField
+                        label={words.jobTitle}
+                        value={written.title ?? now.title}
+                        maxLength={MOST.title}
+                        editable={!busy}
+                        textContentType="jobTitle"
+                        onChangeText={write("title")}
+                    />
+                    <TextField
+                        label={words.about}
+                        value={about}
+                        multiline
+                        editable={!busy}
+                        onChangeText={write("about")}
+                        style={{ minHeight: 110, textAlignVertical: "top" }}
+                    />
+                </FieldCard>
                 <View
                     style={{
                         flexDirection: "row",
                         flexWrap: "wrap",
                         justifyContent: "space-between",
                         columnGap: spacing.sm,
+                        paddingHorizontal: ROW_START,
                     }}
                 >
                     <ThemedText variant="footnote" style={{ flexShrink: 1 }}>

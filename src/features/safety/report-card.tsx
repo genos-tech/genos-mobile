@@ -172,7 +172,7 @@ function Facts({
     const due = answerDue(report, now);
     const chat = report.copy?.chatId ? chatName?.(report.copy.chatId) : null;
     const when = due
-        ? format(all.answer.answerBy, { when: times.ahead(due, now) })
+        ? format(all.answer.answerBy, { when: times.ahead(due, now, "inside") })
         : !report.outcome && report.escalated
           ? all.answer.supportToo
           : "";
