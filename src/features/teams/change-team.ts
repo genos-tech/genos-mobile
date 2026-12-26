@@ -5,11 +5,11 @@
  */
 import { useSyncExternalStore } from "react";
 
-import { hasCopy, leaveTeam, startData, whenStarted } from "@/features/data/data";
+import { hasCopy, leaveTeam, startData } from "@/features/data/data";
 import { session } from "@/features/session/session";
 import { log } from "@/platform/log";
 import type { MyTeams } from "@shared/my-teams";
-import { isOpen } from "@shared/session";
+import { isOpen, type OpenAccount } from "@shared/session";
 import type { Team } from "@shared/teams";
 
 export type Changed =
@@ -61,39 +61,63 @@ async function reach(teams: MyTeams, teamId: string, here: boolean): Promise<Tea
     }
 }
 
-let busy = false;
+let current: Promise<Changed> | null = null;
 
-export async function changeTeam(teams: MyTeams, teamId: string): Promise<Changed> {
+/** Once no change is on its way. */
+export async function whenSettled(): Promise<void> {
+    while (current) await current.catch(() => {});
+}
+
+/** Ends the open team and starts the other one. False: that did not open, and nothing is open. */
+async function swap(account: OpenAccount, teamId: string): Promise<boolean> {
+    await leaveTeam();
+    await session.changeTeam(teamId);
     const { state } = session;
-    if (state.status !== "signed-in" || !isOpen(state.account)) return "busy";
-    const { account } = state;
-    if (account.teamId === teamId) return "changed";
-    if (busy) return "busy";
-    busy = true;
+    if (state.status !== "signed-in" || !isOpen(state.account)) return true;
+    // Null too when the person signed out meanwhile: then there is nothing to go back to.
+    return (await startData(state.account)) !== null || session.state.status !== "signed-in";
+}
+
+async function change(teams: MyTeams, account: OpenAccount, teamId: string): Promise<Changed> {
+    const team = await reach(teams, teamId, hasCopy(account, teamId));
+    if (typeof team === "string") return team;
+    const up = new Promise<void>((resolve) => (onStage.up = resolve));
+    const down = new Promise<void>((resolve) => (onStage.down = resolve));
+    set(team);
     try {
-        const team = await reach(teams, teamId, hasCopy(account, teamId));
-        if (typeof team === "string") return team;
-        const up = new Promise<void>((resolve) => (onStage.up = resolve));
-        const down = new Promise<void>((resolve) => (onStage.down = resolve));
-        set(team);
         // The screens give what was typed to the data layer as they go.
         await orAfter(up);
-        await leaveTeam();
         let result: Changed = "changed";
         try {
-            await session.changeTeam(teamId);
+            if (!(await swap(account, teamId))) {
+                log.error("team.not_opened");
+                result = "failed";
+                // The way to the other teams is only in one that is open.
+                await swap(account, account.teamId);
+            }
         } catch (error) {
             log.error("team.not_saved", { name: (error as Error).name });
             result = "failed";
-            void startData(account);
+            const { state } = session;
+            if (state.status === "signed-in" && isOpen(state.account)) {
+                await startData(state.account);
+            }
         }
-        // Signed out meanwhile: nothing starts any more.
-        if (session.state.status === "signed-in") await whenStarted();
         set(null);
         await orAfter(down);
         return result;
     } finally {
         set(null);
-        busy = false;
     }
+}
+
+export async function changeTeam(teams: MyTeams, teamId: string): Promise<Changed> {
+    const { state } = session;
+    if (current || state.status !== "signed-in" || !isOpen(state.account)) return "busy";
+    if (state.account.teamId === teamId) return "changed";
+    const mine = change(teams, state.account, teamId).finally(() => {
+        current = null;
+    });
+    current = mine;
+    return mine;
 }

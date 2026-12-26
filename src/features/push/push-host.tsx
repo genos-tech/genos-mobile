@@ -17,6 +17,7 @@ import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { openScreen } from "@/features/links/open-address";
 import { api, session } from "@/features/session/session";
+import { whenSettled } from "@/features/teams/change-team";
 import { useChangeTeam } from "@/features/teams/choose-team";
 import { otherTeamOf } from "@/features/teams/team-of-link";
 import { useLanguage } from "@/i18n";
@@ -149,7 +150,9 @@ function Push({ account }: { account: OpenAccount }) {
         });
         return () => clearTimeout(timer);
 
-        async function follow(link: AppLink, named: unknown) {
+        async function follow(link: AppLink, named: unknown): Promise<void> {
+            // What is opened while the team changes would go with its screens.
+            await whenSettled();
             await whenStarted();
             const { state } = session;
             const open = openData();
@@ -158,7 +161,10 @@ function Push({ account }: { account: OpenAccount }) {
             const other = open && (await otherTeamOf({ link, named, here, data: open, api }));
             if (open && other) {
                 const name = open.teams.get()?.find((team) => team.id === other)?.name ?? "";
-                if ((await change.current(open.teams, other, name)) !== "changed") return;
+                const result = await change.current(open.teams, other, name);
+                // Another change came in between.
+                if (result === "busy") return follow(link, named);
+                if (result !== "changed") return;
             }
             openLink(link);
         }

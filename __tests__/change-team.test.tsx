@@ -18,7 +18,7 @@ import { session } from "@/features/session/session";
 import { SESSION_KEYS, type Account, type OpenAccount } from "@shared/session";
 
 import { account, grant } from "./helpers/fake-session";
-import { files } from "./helpers/fake-sqlite";
+import { files, trouble } from "./helpers/fake-sqlite";
 
 const TEAMS = "/api/v2/team/getMyTeams/";
 const TODOS = "/api/v2/todo/items/";
@@ -31,6 +31,7 @@ interface FakeSocket {
 }
 const mockSockets: FakeSocket[] = [];
 /** The messages that went out, each with the team whose connection it took. */
+const mockReads: { team: string | null; upTo: string }[] = [];
 const mockMessages: { team: string | null; channel: string }[] = [];
 let mockSends = true;
 const mockSentAt = {
@@ -71,6 +72,9 @@ jest.mock("@/platform/socket", () => ({
             onEvent: (handler: FakeSocket["event"]) => void (socket.event = handler),
             request: async (name: string, payload: Record<string, any>) => {
                 if (!mockSends) throw new Error("no connection");
+                if (name === "read.advance") {
+                    mockReads.push({ team: who.teamId, upTo: payload.last_read_message_id });
+                }
                 if (name === "message.send") {
                     const channel = payload.channel_id;
                     mockMessages.push({ team: who.teamId, channel });
@@ -78,7 +82,7 @@ jest.mock("@/platform/socket", () => ({
                     const { body, body_text: bodyText } = payload;
                     const sent = {
                         id: "sent",
-                        seq: 9,
+                        seq: 2,
                         channelId: channel,
                         sender,
                         body,
@@ -263,6 +267,7 @@ beforeEach(() => {
     globalThis.fetch = mockFetch as unknown as typeof fetch;
     mockSockets.length = 0;
     mockMessages.length = 0;
+    mockReads.length = 0;
     posted.length = 0;
     mine = ["t1", "t2", "t3"];
     online = true;
@@ -344,6 +349,8 @@ test("what was half typed stays with its team", async () => {
 
 test("a message that waits is counted, then goes out over the team it was written in", async () => {
     const first = await openApp();
+    await until(async () => expect(await first.store.messages("c-t1")).toHaveLength(1));
+    first.reads!.seen(line("Crimson", "c-t1") as never);
     mockSends = false;
     await first.store.addUnsent({
         correlationId: "u1",
@@ -368,6 +375,8 @@ test("a message that waits is counted, then goes out over the team it was writte
     mockSends = true;
     await act(async () => unseen.connect());
     await waitFor(() => expect(mockMessages).toEqual([{ team: "t1", channel: "c-t1" }]));
+    // One's own message is read too, or the server would count it as unread.
+    await waitFor(() => expect(mockReads).toContainEqual({ team: "t1", upTo: "sent" }));
     // Once all is sent that connection ends, and nothing of it was shown.
     await waitFor(() => expect(unseen.close).toHaveBeenCalled());
     expect(seen(/Crimson/)).toEqual([]);
@@ -498,7 +507,81 @@ test("with one team there is nothing to change, and Account says what it always 
     expect(kept().homeTeamId).toBeUndefined();
 });
 
+test("a team whose copy cannot be opened leads back to the one that was open", async () => {
+    await openApp();
+    // As on a full phone: the first thing written for the new team fails, the open one works.
+    const leave = jest.spyOn(session, "changeTeam").mockImplementationOnce(async (id) => {
+        leave.mockRestore();
+        await session.changeTeam(id);
+        trouble.with = /FROM chat/;
+        const stop = session.subscribe(() => {
+            trouble.with = null;
+            stop();
+        });
+    });
+    try {
+        await change("Two");
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    } finally {
+        trouble.with = null;
+    }
+    expect(alert.mock.calls[0]![0]).toBe("Two did not open");
+    await chatOn("Crimson");
+    expect(kept().teamId).toBe("t1");
+    expect(seen(/^Account, One$/)).toEqual([]);
+    expect(screen.getAllByLabelText("Account, One").length).toBeGreaterThan(0);
+});
+
+test("the way back is known at a start with no network, right after the first change", async () => {
+    await openApp();
+    await change("Two");
+    await waitFor(() => expect(kept().teamId).toBe("t2"));
+    // It never gets as far as asking for its own list of teams.
+    online = false;
+    expect(await (await openNow()).store.mark("my-teams")).toContain("One");
+});
+
+test("what was read in the last moment before the change is told", async () => {
+    const first = await openApp();
+    await until(async () => expect(await first.store.messages("c-t1")).toHaveLength(1));
+    mockReads.length = 0;
+    await act(async () => router.push("/account"));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Team/ }));
+    const two = await screen.findByRole("button", { name: /^Two/ });
+    first.reads!.seen(line("Crimson", "c-t1") as never);
+    await fireEvent.press(two);
+    await connect("t2");
+    await connect("t1");
+    await waitFor(() => expect(mockReads).toContainEqual({ team: "t1", upTo: "m-c-t1" }));
+});
+
+test("who is taken out of the open team goes to another one, and nothing of that is lost", async () => {
+    await openApp();
+    await change("Two");
+    await connect("t2");
+    await chatOn("Turquoise");
+    await (await openNow()).store.setDraft("c-t2", "typed in two");
+    await change("One");
+    await chatOn("Crimson");
+    mine = ["t2", "t3"];
+    await act(async () => void (await (await openNow()).teams.refresh()));
+    await chatOn("Turquoise");
+    expect(kept().teamId).toBe("t2");
+    expect((await openNow()).chats.get().drafts).toEqual({ "c-t2": "typed in two" });
+    await connect("t2");
+    await waitFor(() => expect([...files.keys()]).toEqual([fileOf("t2")]));
+});
+
 describe("a tapped notification", () => {
+    test("while another team opens is followed after that", async () => {
+        await openApp();
+        await change("Two");
+        await tap("/workspace/chat/gm/c-t3", "t3");
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t3"));
+        expect(kept().teamId).toBe("t3");
+        expect(alert).not.toHaveBeenCalled();
+    });
+
     test("of another team's chat opens it there", async () => {
         await openApp();
         await tap("/workspace/chat/gm/c-t2", "t2");
@@ -552,13 +635,26 @@ describe("a tapped notification", () => {
     });
 
     test("that starts the app opens in its team", async () => {
+        // The app was closed: only the key store knows who is signed in.
+        await store().set(SESSION_KEYS.renewalToken, "r1");
+        await store().set(SESSION_KEYS.account, JSON.stringify(account));
+        const token = jest.spyOn(session, "accessToken").mockResolvedValue("a1");
+        const content = { data: { url: "/workspace/chat/gm/c-t2", team: "t2" } };
+        mockTapped = { notification: { request: { content } } };
+        await renderRouter("./src/app", { initialUrl: "/" });
+        await waitFor(() => expect(screen).toHavePathname("/chat/c-t2"));
+        expect(await screen.findByText("Turquoise line")).toBeOnTheScreen();
+        expect(kept()).toMatchObject({ teamId: "t2", homeTeamId: "t1" });
+        token.mockRestore();
+    });
+
+    test("of a team never opened here says that it needs a connection", async () => {
         await openApp();
-        await change("Two");
-        await connect("t2");
-        await chatOn("Turquoise");
-        await tap("/workspace/chat/gm/c-t1", "t1");
-        // It comes before anything else is ready, as at a start.
-        await waitFor(() => expect(screen).toHavePathname("/chat/c-t1"));
-        expect(await screen.findByText("Crimson line")).toBeOnTheScreen();
+        online = false;
+        await tap("/workspace/chat/gm/c-t2", "t2");
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+        expect(alert.mock.calls[0]![0]).toBe("Two did not open");
+        expect(screen).toHavePathname("/");
+        expect(kept().teamId).toBe("t1");
     });
 });
