@@ -48,7 +48,9 @@ import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-no
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamAdmin, type TeamAdmin } from "@shared/team-admin";
 import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
+import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -87,6 +89,8 @@ export interface Data {
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
     teamProfiles: TeamProfiles;
+    teamAdmin: TeamAdmin;
+    myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** What a chat is and who is in it, as it was last read. */
@@ -239,20 +243,16 @@ async function start(account: OpenAccount): Promise<Running> {
         return () => void unheard.delete(listener);
     };
     /** The team is long and changes rarely; one that could not be had is asked for again. */
-    const teamOf = (starter: Starter | null) => {
-        let asked: Promise<Person[]> | null = null;
-        return () =>
-            (asked ??= (starter?.people() ?? Promise.resolve([])).then(
-                (all) =>
-                    all
-                        .filter((one) => !one.external)
-                        .map(({ userId, name }) => ({ userId, name })),
-                (error: unknown) => {
-                    asked = null;
-                    throw error;
-                }
-            ));
-    };
+    let teamAsked: Promise<Person[]> | null = null;
+    const teamOf = (starter: Starter | null) => () =>
+        (teamAsked ??= (starter?.people() ?? Promise.resolve([])).then(
+            (all) =>
+                all.filter((one) => !one.external).map(({ userId, name }) => ({ userId, name })),
+            (error: unknown) => {
+                teamAsked = null;
+                throw error;
+            }
+        ));
     const capture = createCapture({
         store,
         server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
@@ -293,8 +293,35 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await profilePictures.open();
+    /** Set once there is a connection. */
+    let report = () => {};
+    const myProfile = createMyProfile({
+        api: liveBase ? api : null,
+        userId,
+        people: profilePictures,
+        onName: (name) => void session.rename(name).catch(onError),
+        onChanged: () => report(),
+    });
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
-    const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
+    const teamProfiles = createTeamProfiles({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        onError,
+    });
+    const teamAdmin = createTeamAdmin({
+        api: liveBase ? api : null,
+        teamId,
+        people: {
+            change: profilePictures.change,
+            remove: (userId) => {
+                profilePictures.remove(userId);
+                // Nor is their name offered after "@".
+                teamAsked = null;
+            },
+        },
+        teams: teamProfiles,
+    });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const chatProfiles = createChatProfiles({
         store,
@@ -416,7 +443,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
-            await fillWithTestPictures(store);
+            await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
             await profilePictures.open();
@@ -495,6 +522,8 @@ async function start(account: OpenAccount): Promise<Running> {
             profilePictures,
             mentionGroups,
             teamProfiles,
+            teamAdmin,
+            myProfile,
             projectProfiles,
             chatProfiles,
             chatPins,
@@ -706,6 +735,7 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
+    report = () => live.report();
     const ask = createAskWith(chats, {
         api,
         open: createStreams({
@@ -833,6 +863,8 @@ async function start(account: OpenAccount): Promise<Running> {
         profilePictures,
         mentionGroups,
         teamProfiles,
+        teamAdmin,
+        myProfile,
         projectProfiles,
         chatProfiles,
         chatPins,

@@ -58,10 +58,18 @@ const SCREENS = [
     "/chat/test-chat-1/thread/test-chat-1-last",
     "/person/Ben%20Okafor",
     "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
+    // One's own page, and what is changed from it.
+    "/person/test-user",
+    "/status",
+    "/edit-profile",
+    "/edit-team",
+    "/invite",
     "/group/7?name=design",
     "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
+    // A group, where messages of one person in a row are together.
+    "/chat/test-chat-8",
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */

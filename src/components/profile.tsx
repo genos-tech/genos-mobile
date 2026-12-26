@@ -151,6 +151,7 @@ export function ActionRow({
     color = "text",
     busy,
     onPress,
+    onSheet,
 }: {
     place: Place;
     icon: SymbolViewProps["name"];
@@ -164,11 +165,13 @@ export function ActionRow({
     busy?: boolean;
     /** Left out for a row that only says something. */
     onPress?: () => void;
+    onSheet?: boolean;
 }) {
     const scale = useIconScale();
     return (
         <CardRow
             {...place}
+            onSheet={onSheet}
             indent={ICON * scale + GAP}
             label={[text, value, detail].filter(Boolean).join(", ")}
             busy={busy}

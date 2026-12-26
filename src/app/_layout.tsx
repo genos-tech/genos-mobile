@@ -131,6 +131,26 @@ function Root() {
                             }}
                         />
                         <Stack.Screen
+                            name="status"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.status.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="edit-profile"
+                            options={{ presentation: "modal", title: t.editProfile.title }}
+                        />
+                        <Stack.Screen
+                            name="edit-team"
+                            options={{ presentation: "modal", title: t.team.editTitle }}
+                        />
+                        <Stack.Screen
+                            name="invite"
+                            options={{ presentation: "modal", title: t.invite.title }}
+                        />
+                        <Stack.Screen
                             name="todo"
                             options={{
                                 ...sheet,
