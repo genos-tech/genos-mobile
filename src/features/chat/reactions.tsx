@@ -32,8 +32,8 @@ export function Reactions({
     onPress: (emoji: string) => void;
     /** Shows who gave it. */
     onLongPress: (emoji: string) => void;
-    /** Chooses one from all of them. */
-    onAdd: () => void;
+    /** Chooses one from all of them. Left out where none can be given. */
+    onAdd?: () => void;
 }) {
     const t = useMessages();
     /** Those that were there when the message came on the screen do not move. */
@@ -50,27 +50,29 @@ export function Reactions({
                     />
                 </Comes>
             ))}
-            <Press
-                accessibilityRole="button"
-                accessibilityLabel={t.reactions.add}
-                hitSlop={AROUND}
-                onPress={onAdd}
-                style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
-                    minHeight: CHIP,
-                    minWidth: MIN_TOUCH,
-                    paddingHorizontal: 10,
-                    borderRadius: CHIP / 2,
-                    borderCurve: "continuous",
-                    backgroundColor: colors.fill,
-                }}
-            >
-                <LineSymbol name="face.smiling" tintColor={colors.textSecondary} size={17} />
-                <LineSymbol name="plus" tintColor={colors.textSecondary} size={10} />
-            </Press>
+            {onAdd ? (
+                <Press
+                    accessibilityRole="button"
+                    accessibilityLabel={t.reactions.add}
+                    hitSlop={AROUND}
+                    onPress={onAdd}
+                    style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 2,
+                        minHeight: CHIP,
+                        minWidth: MIN_TOUCH,
+                        paddingHorizontal: 10,
+                        borderRadius: CHIP / 2,
+                        borderCurve: "continuous",
+                        backgroundColor: colors.fill,
+                    }}
+                >
+                    <LineSymbol name="face.smiling" tintColor={colors.textSecondary} size={17} />
+                    <LineSymbol name="plus" tintColor={colors.textSecondary} size={10} />
+                </Press>
+            ) : null}
         </View>
     );
 }

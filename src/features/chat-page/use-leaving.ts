@@ -1,5 +1,5 @@
 /** Taking a chat out of one's list, which can be undone, and leaving it, which asks first. */
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 
@@ -15,11 +15,6 @@ import { format } from "@shared/format";
 
 type Leaving = Exclude<ReturnType<typeof leaving>, "owner" | null>;
 
-/** Back to the list it was opened from: the chat is not under this page any more. */
-const toList = () => {
-    if (router.canDismiss()) router.dismissAll();
-};
-
 export function useLeaving() {
     const t = useMessages();
     const state = useDataState();
@@ -27,6 +22,11 @@ export function useLeaving() {
     const tell = useTell();
     const [busy, setBusy] = useState(false);
     const asking = useRef(false);
+    const page = useNavigation();
+    /** To the list it was opened from. Not when the person has gone on to something else. */
+    const toList = useCallback(() => {
+        if (page.isFocused() && router.canDismiss()) router.dismissAll();
+    }, [page]);
 
     const leave = useCallback(
         (chat: { id: string; kind: number }, how: Leaving) => {
@@ -50,7 +50,7 @@ export function useLeaving() {
                 ]
             );
         },
-        [data, t, tell]
+        [data, t, tell, toList]
     );
 
     const remove = useCallback(
@@ -61,16 +61,20 @@ export function useLeaving() {
             rowLeaves();
             const done = chats.hide(id);
             toList();
-            offerUndo(format(t.chatPage.remove.done, { name }), () => {
+            const takeBack = offerUndo(format(t.chatPage.remove.done, { name }), () => {
                 rowLeaves();
                 // Not before the server has taken it out.
                 void done
                     .then((outcome) => (outcome === "done" ? chats.unhide(id) : "done"))
                     .then(tell, () => tell("refused"));
             });
-            void done.then(tell, () => tell("refused"));
+            void done.then((outcome) => {
+                if (outcome === "done") return;
+                takeBack();
+                tell(outcome);
+            });
         },
-        [data, t, tell]
+        [data, t, tell, toList]
     );
 
     return { busy, leave, remove };

@@ -75,8 +75,11 @@ function readMember(value: unknown): ChatMember | [] {
     };
 }
 
-/** `channel` can also be a row of the chat list: then who is in it is not known yet. */
-export function readChatProfile(channel: Raw, members?: unknown): ChatProfile {
+/**
+ * `channel` can also be a row of the chat list: then who is in it is not known yet. The answer
+ * about one chat names the team it belongs to, also to that team itself, which is `teamId`.
+ */
+export function readChatProfile(channel: Raw, members?: unknown, teamId?: string): ChatProfile {
     const ownerId = text(channel.ownerId);
     const partner = channel.kind === ChatKind.direct ? rowOf(channel.dmPartner) : null;
     const rank = (one: ChatMember) => (one.userId === ownerId ? 0 : 1);
@@ -88,7 +91,7 @@ export function readChatProfile(channel: Raw, members?: unknown): ChatProfile {
         ownerId,
         isPrivate: channel.isPrivate === true,
         description: text(channel.description).trim(),
-        hostTeam: text(channel.hostTeamName),
+        hostTeam: teamId && channel.teamId === teamId ? "" : text(channel.hostTeamName),
         external: channel.isExternal === true,
         archived: channel.archived === true,
         created: Date.parse(text(channel.tsCreated)) || null,
@@ -128,13 +131,25 @@ export function createChatProfiles(options: {
     store: ChatProfileStore;
     /** Null in a build with no servers. */
     api: Api | null;
+    teamId: string;
+    /** Whether the chat is in the list, which has no chat of an archived project. */
+    listed: (channelId: string) => boolean;
 }) {
-    const { store, api } = options;
-    const listeners = new Set<(channelId: string) => void>();
+    const { store, api, teamId, listed } = options;
+    const listeners = new Set<(channelId: string | null) => void>();
+
+    /** The chat of an archived project says nothing of it: only the project does. */
+    async function projectArchived(from: Api, id: number): Promise<boolean> {
+        const project = await from.get<Raw | null>("/api/v2/project/profile/", {
+            team_id: teamId,
+            project_id: String(id),
+        });
+        return project?.archived === true;
+    }
 
     return {
-        /** Called with the id of a chat that is no longer as it was read. */
-        onChange(listener: (channelId: string) => void) {
+        /** Called with the id of a chat that is no longer as it was read; null: it can be any. */
+        onChange(listener: (channelId: string | null) => void) {
             listeners.add(listener);
             return () => void listeners.delete(listener);
         },
@@ -145,6 +160,9 @@ export function createChatProfiles(options: {
             const id = text(event?.channelId) || text(event?.id);
             if (id) listeners.forEach((listener) => listener(id));
         },
+
+        /** What changed without a connection was not heard of. */
+        onConnected: () => listeners.forEach((listener) => listener(null)),
 
         /** What was kept the last time it was read. */
         async kept(channelId: string): Promise<ChatProfile | null> {
@@ -163,7 +181,10 @@ export function createChatProfiles(options: {
                 );
                 const channel = rowOf(answer?.channel);
                 if (!channel || !Array.isArray(answer?.members)) throw new ApiError("server");
-                profile = readChatProfile(channel, answer.members);
+                profile = readChatProfile(channel, answer.members, teamId);
+                if (profile.projectId !== null && !profile.archived && !listed(channelId)) {
+                    profile.archived = await projectArchived(api, profile.projectId);
+                }
             } catch (error) {
                 // Only the server's own no, not one from something between the app and it.
                 const refused =

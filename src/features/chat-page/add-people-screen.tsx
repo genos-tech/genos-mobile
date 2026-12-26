@@ -9,7 +9,7 @@ import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { ChoiceRow, Tick, useColleagues } from "@/features/chats/colleagues";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
-import { useOnline } from "@/features/chats/use-chats";
+import { useIsOffline, useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
@@ -37,6 +37,7 @@ export function AddPeopleScreen({ id, onReady }: { id: string; onReady?: () => v
     const state = useDataState();
     const chatMembers = state.status === "ready" ? state.data.chatMembers : null;
     const online = useOnline();
+    const offline = useIsOffline();
     const { answer, failed, retry } = useChatProfile(id);
     const profile = answer === "gone" ? null : answer;
     const { people, retry: retryPeople } = useColleagues();
@@ -83,6 +84,7 @@ export function AddPeopleScreen({ id, onReady }: { id: string; onReady?: () => v
 
     async function add() {
         if (!profile || !chatMembers || adding.current || !chosen.length) return;
+        if (offline) return Alert.alert(words.failed.title, words.failed.offline);
         adding.current = true;
         setBusy(true);
         const chat = { id, kind: profile.kind, name: profileName(profile, me, t.chats.row) };
@@ -92,9 +94,12 @@ export function AddPeopleScreen({ id, onReady }: { id: string; onReady?: () => v
         setBusy(false);
         // The chat's page below shows them.
         if (outcome === "done") return router.back();
-        const said =
-            outcome === "full" ? format(words.full, { max: MOST_PEOPLE }) : words.failed[outcome];
-        Alert.alert(words.failed.title, said);
+        const { title, refused, unsureTitle, unsure } = words.failed;
+        if (outcome === "unsure") return Alert.alert(unsureTitle, unsure);
+        Alert.alert(
+            title,
+            outcome === "full" ? format(words.full, { max: MOST_PEOPLE }) : refused
+        );
     }
 
     const shown = findColleagues(offered ?? NOBODY, query);

@@ -1458,7 +1458,9 @@ test("the bar follows a chat that drops to one member, and one that grows again"
 });
 
 test("an archived chat has its name, says that it is only to be read, and where the plan ends", async () => {
-    const { store, data } = await setup([message(1)]);
+    const { store, data } = await setup([
+        message(1, { sender: { userId: "me", userName: "Mika" } }),
+    ]);
     await store.putChats([], ["c1"]);
     const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
     await chats.open();
@@ -1466,7 +1468,7 @@ test("an archived chat has its name, says that it is only to be read, and where 
     const members = [{ userId: "b", user: { userName: "Ben" } }];
     const channel = { id: "c1", kind: 2, title: "Launch 2025", archived: true };
     const api = { get: async () => ({ channel, members }) } as unknown as Api;
-    const profiles = createChatProfiles({ store, api });
+    const profiles = createChatProfiles({ store, api, teamId: "t", listed: () => false });
     Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => 90 } });
     await show();
     await settle();
@@ -1474,6 +1476,13 @@ test("an archived chat has its name, says that it is only to be read, and where 
     expect(mockHeader.title).toBe("Launch 2025");
     expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
     expect(screen.queryByLabelText("Message")).toBeNull();
+    // What a message says can be taken along; nothing in it can be changed.
+    await openMenu("Text 1");
+    expect(choice("Copy")).toBeOnTheScreen();
+    for (const name of ["Reply in thread", "Edit", "Delete"]) expect(choice(name)).toBeNull();
+    expect(screen.queryByRole("button", { name: "More reactions" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await menuGone();
     // Up to the first message that can be read.
     const [open] = [...data.rooms] as { loadOlder(): Promise<void> }[];
     await act(() => open!.loadOlder());

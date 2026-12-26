@@ -68,6 +68,7 @@ const TEAM = [
 const NOBODY = new Set<string>();
 const send = jest.fn();
 const tell = jest.fn();
+const read = jest.fn();
 const load = jest.fn();
 const people = jest.fn();
 
@@ -77,7 +78,7 @@ function show(profile: ChatProfile) {
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
         data: {
-            chatMembers: createChatMembers({ send, userId: "me", tell }),
+            chatMembers: createChatMembers({ send, userId: "me", read, tell }),
             chatProfiles: { onChange: () => () => {}, kept: async () => null, load },
             presence: { ...none, get: () => NOBODY },
             starter: { people },
@@ -152,9 +153,11 @@ test("when it does not work, who was chosen stays and it is said why", async () 
     await show(chat(4, [member("me")]));
     await settle();
     await fireEvent.press(box("Clara Lind"));
+    // The answer was lost, and so was the question who is in it now.
     send.mockResolvedValueOnce(null);
+    read.mockRejectedValueOnce(new ApiError("offline"));
     await fireEvent.press(add());
-    expect(alert).toHaveBeenLastCalledWith("Nobody was added", expect.stringMatching(/offline/));
+    expect(alert).toHaveBeenLastCalledWith("Not sure they were added", expect.any(String));
     send.mockResolvedValueOnce({
         ok: false,
         message: "409: A multi-person DM can have at most 10 members.",
@@ -172,4 +175,16 @@ test("everyone is in it already; and a list that could not be read is read again
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     await settle();
     expect(screen.getByText("Everyone in your team is already here")).toBeOnTheScreen();
+});
+
+test("the answer was lost, but they are in it: they are told, and the page closes", async () => {
+    await show(GROUP);
+    await settle();
+    await fireEvent.press(box("Clara Lind"));
+    send.mockResolvedValueOnce(null);
+    read.mockResolvedValueOnce(["me", "ben", "clara"]);
+    await fireEvent.press(add());
+    expect(alert).not.toHaveBeenCalled();
+    expect(tell).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });

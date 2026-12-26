@@ -7,8 +7,8 @@ import type { Person } from "./mentions";
 /** How many a chat of several people can have, as on the server. A group has no such limit. */
 export const MOST_PEOPLE = 10;
 
-/** "full": they do not fit, and nobody was added. */
-export type AddOutcome = Outcome | "full";
+/** "full": they do not fit, and nobody was added. "unsure": nobody knows whether they were. */
+export type AddOutcome = Outcome | "full" | "unsure";
 
 /** The start of the server's own sentence for it. */
 const FULL = "A multi-person DM can have at most";
@@ -16,6 +16,8 @@ const FULL = "A multi-person DM can have at most";
 export interface ChatMembersOptions {
     send: (name: string, payload: unknown) => Promise<unknown>;
     userId: string;
+    /** The ids of those who are in a chat now, as the server says. */
+    read: (channelId: string) => Promise<string[]>;
     /** Tells people in their inbox that they were added to a group. */
     tell: (group: { id: string; name: string }, people: Person[]) => void;
 }
@@ -50,7 +52,7 @@ export const roomFor = ({ kind, members }: ChatProfile): number | null =>
 
 export type ChatMembers = ReturnType<typeof createChatMembers>;
 
-export function createChatMembers({ send, userId, tell }: ChatMembersOptions) {
+export function createChatMembers({ send, userId, read, tell }: ChatMembersOptions) {
     return {
         /** All of them or nobody. Adding someone who is in it already changes nothing. */
         async add(
@@ -61,7 +63,13 @@ export function createChatMembers({ send, userId, tell }: ChatMembersOptions) {
                 channel_id: chat.id,
                 user_ids: people.map((one) => one.userId),
             });
-            const outcome = outcomeOf(ack);
+            let outcome: AddOutcome = outcomeOf(ack);
+            if (outcome === "offline") {
+                // The answer was lost, which says nothing of what was done.
+                const inside = await read(chat.id).catch(() => null);
+                const all = inside && people.every((one) => inside.includes(one.userId));
+                outcome = all ? "done" : "unsure";
+            }
             // As the web does: only of a group.
             if (outcome === "done" && chat.kind === ChatKind.group) tell(chat, people);
             const said = String((ack as { message?: unknown } | null)?.message ?? "");

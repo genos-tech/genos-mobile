@@ -19,6 +19,7 @@ jest.mock("@/features/session/session", () => ({
 jest.mock("expo-router", () => ({
     Link: jest.requireActual("./helpers/link").Link,
     router: { push: jest.fn() },
+    useNavigation: () => ({ isFocused: () => true }),
     Stack: { Screen: () => null },
 }));
 
@@ -84,8 +85,16 @@ test("the list is read when a screen needs it, kept, and shown at once the next 
 });
 
 test("a server that does not know pins gives no list", async () => {
-    const { pins } = use(new ApiError("not-found", 404, false));
+    const { pins, get } = use(answer([row("m1")]), new ApiError("not-found", 404, false));
     pins.watch("c1");
+    await settle();
+    // Not the API's own word: something between the app and it.
+    pins.onConnected();
+    await settle();
+    expect(shown(pins)).toEqual(["m1"]);
+    expect(pins.failed("c1")).toBe(true);
+    get.mockRejectedValue(new ApiError("not-found", 404, true));
+    pins.onConnected();
     await settle();
     expect(pins.get("c1")).toBeNull();
 });
@@ -103,6 +112,9 @@ test("a pin shows at once; one that is refused goes away, and the others keep th
     // The list is read again after a failure, and has what was pinned.
     get.mockResolvedValue(answer([row("m4"), row("m1"), row("m2"), row("m3")]));
     send.mockResolvedValueOnce(null);
+    expect(await pins.pin(message("m2"), false)).toBe("offline");
+    expect(shown(pins)).toEqual(["m4", "m1", "m2", "m3"]);
+    send.mockRejectedValueOnce(new Error("closed"));
     expect(await pins.pin(message("m2"), false)).toBe("offline");
     expect(shown(pins)).toEqual(["m4", "m1", "m2", "m3"]);
 
@@ -127,6 +139,18 @@ test("what others do is heard, only for a chat that is on the screen", async () 
     pins.onEvent("message.deleted", { channelId: "c1", id: "m2" });
     pins.onEvent("messages.deleted", { channelId: "c1", messageIds: ["m1"] });
     expect(shown(pins)).toEqual([]);
+});
+
+test("a message that is deleted while its chat is closed does not stay in the kept list", async () => {
+    const { pins, kept } = use(answer([row("m1"), row("m2")]));
+    const over = pins.watch("c1");
+    await settle();
+    over();
+    expect(kept.get("chat-pins:c1")).toContain("Text m1");
+    pins.onEvent("message.deleted", { channelId: "c1", id: "m1" });
+    await settle();
+    expect(kept.get("chat-pins:c1")).not.toContain("Text m1");
+    expect(kept.get("chat-pins:c1")).toContain("Text m2");
 });
 
 test("a reply is not pinned, also not one that is in the chat as well", () => {
