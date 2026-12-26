@@ -324,3 +324,22 @@ test("a request of a sign-in that has ended does not leave under the next one", 
     await expect(mine.delete("/task/")).rejects.toBeInstanceOf(ApiError);
     expect(calls).toHaveLength(1);
 });
+
+test("a 403 gives its code, though a body can be read once only", async () => {
+    let reads = 0;
+    const api = createApi({
+        base: "https://api.example.com",
+        send: async () => ({
+            status: 403,
+            async json() {
+                if ((reads += 1) > 1) throw new Error("already read");
+                return { error: "Allow AI first.", code: "ai_consent_required" };
+            },
+        }),
+        token: async () => "a",
+    });
+    await expect(api.post("/api/v2/search/", {})).rejects.toMatchObject({
+        kind: "forbidden",
+        code: "ai_consent_required",
+    });
+});

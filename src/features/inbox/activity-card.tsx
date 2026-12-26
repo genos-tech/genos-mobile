@@ -6,6 +6,7 @@ import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
 import { openPerson } from "@/features/people/open-person";
@@ -57,6 +58,7 @@ export const ActivityCard = memo(function ActivityCard({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const [pressed, setPressed] = useState(false);
     const { entry, read } = activity;
     const row = activityRow(entry, t.inbox.words, t.chats.row, names, userId);
@@ -125,7 +127,7 @@ export const ActivityCard = memo(function ActivityCard({
                         >
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={label.filter(Boolean).join(". ")}
+                                accessibilityLabel={said(label.filter(Boolean).join(". "))}
                                 {...spokenActions(
                                     ...(looked
                                         ? [
@@ -177,12 +179,11 @@ export const ActivityCard = memo(function ActivityCard({
                                         </ThemedText>
                                     ) : null}
                                     {row.text ? (
-                                        <ThemedText
+                                        <EmojiText
                                             variant="secondary"
                                             numberOfLines={large ? undefined : 2}
-                                        >
-                                            {row.text}
-                                        </ThemedText>
+                                            text={row.text}
+                                        />
                                     ) : null}
                                 </View>
                             </Pressable>
@@ -219,7 +220,9 @@ export const ActivityCard = memo(function ActivityCard({
                             ) : (
                                 <Press
                                     accessibilityRole="button"
-                                    accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
+                                    accessibilityLabel={said(
+                                        `${t.inbox.done}: ${spoken(row.sentence)}`
+                                    )}
                                     onPress={() => {
                                         haptics.selection();
                                         onDone(entry.key);

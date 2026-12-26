@@ -49,6 +49,12 @@ export const testTeams = (): Promise<Team[]> | null =>
 export function testFlow(path: unknown): Partial<SignInFlow> {
     if (path === "/two-step") return { pending: "test" };
     if (path === "/sign-in-error") return { refused: refused("credentials") };
+    // Apple's button, and the step before a new account: a test session has no server to ask.
+    if (path === "/sign-in-apple") return { apple: true };
+    if (path === "/apple-account") {
+        const email = "k3x9q@privaterelay.appleid.com";
+        return { apple: true, signup: { token: "test", email, name: "Mika Lund" } };
+    }
     return {};
 }
 

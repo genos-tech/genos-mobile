@@ -185,7 +185,7 @@ shot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | sign-in-email | two-step | welcome | update) ;; # nothing is opened before it is clear for whom
+        sign-in | sign-in-email | two-step | apple-account | welcome | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -302,6 +302,16 @@ check sign-in-keyboard-light light sign-in-email "${email[@]}"
 largest sign-in-keyboard-large-text light sign-in-email "${email[@]}"
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
+# Apple's button, which is there only where the server has it on, and the step before a new account.
+check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
+more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
+more check sign-in-apple-japanese light sign-in -genosTestPath /sign-in-apple "${japanese[@]}"
+more largest sign-in-apple-large-text light sign-in -genosTestPath /sign-in-apple
+new_account=(-genosTestPath /apple-account)
+check apple-account-light light apple-account "${new_account[@]}"
+more check apple-account-dark dark apple-account "${new_account[@]}"
+more check apple-account-japanese light apple-account "${new_account[@]}" "${japanese[@]}"
+more largest apple-account-large-text light apple-account "${new_account[@]}"
 check two-step-light light two-step -genosTestPath /two-step
 check two-step-japanese dark two-step -genosTestPath /two-step "${japanese[@]}"
 # Which account it is, after a sign-in in the browser, and which team, for a person in several.
@@ -334,6 +344,12 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# Picture emoji in the short lines: the list, the peek, the inbox and the search.
+lines=(-genosTestCodes 1)
+check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
+check lines-chats-dark dark chats "${chats[@]}" "${lines[@]}"
+largest lines-chats-large-text light chats "${chats[@]}" "${lines[@]}"
+check lines-peek-light light chat-peek "${chats[@]}" "${lines[@]}" -genosTestPress chat-peek
 check chats-offline-light light chats "${chats[@]}" -genosTestOffline 1
 check chats-offline-dark dark chats "${chats[@]}" -genosTestOffline 1
 check chats-empty-light light chats "${chats[@]}" -genosTestChats empty
@@ -398,6 +414,9 @@ largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
     -genosTestOffline 1
 search_chat=("${chat[@]}" -genosTestPress search-chat -genosTestQuery hours)
+check lines-search-light light search "${search[@]}" -genosTestCodes 1
+check lines-search-dark dark search "${search[@]}" -genosTestCodes 1
+largest lines-search-large-text light search "${search[@]}" -genosTestCodes 1
 check search-chat-light light search-chat "${search_chat[@]}"
 check search-chat-dark dark search-chat "${search_chat[@]}"
 check search-chat-later-light light search-chat "${search_chat[@]}" "${search_later[@]}"
@@ -554,6 +573,9 @@ check inbox-rows-japanese light inbox "${inbox[@]}" "${rows[@]}" "${japanese[@]}
 largest inbox-large-text light inbox "${inbox[@]}"
 # A question answered in own words, with the keyboard open.
 words=(-genosTestInbox words -genosTestPress inbox-answer)
+check lines-inbox-light light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+check lines-inbox-dark dark inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
+largest lines-inbox-large-text light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
 largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
@@ -643,6 +665,11 @@ largest notes-folder-large-text light notes-section "${folder[@]}"
 # plays the server itself here, and no model is asked.
 genos=(-genosTestSession 1 -genosTestPath /ask)
 check ask-light light ask "${genos[@]}"
+# The question before AI is used for the first time.
+check ask-consent-light light ask "${genos[@]}" -genosTestAsk consent
+more check ask-consent-dark dark ask "${genos[@]}" -genosTestAsk consent
+more check ask-consent-japanese light ask "${genos[@]}" -genosTestAsk consent "${japanese[@]}"
+more largest ask-consent-large-text light ask "${genos[@]}" -genosTestAsk consent
 more check ask-dark dark ask "${genos[@]}"
 more check ask-japanese light ask "${genos[@]}" "${japanese[@]}"
 largest ask-large-text light ask "${genos[@]}"

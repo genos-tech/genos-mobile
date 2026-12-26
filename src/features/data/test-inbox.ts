@@ -58,6 +58,10 @@ const item = (id: number, over: Partial<Item>): Item => ({
     ...over,
 });
 
+/** With picture emoji in the words, for the lines that draw them. */
+const coded = (text: string): string =>
+    Settings.get("genosTestCodes") === "1" ? `${text} :party: :shape_05:` : text;
+
 const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed => ({
     kind: "feed",
     key: `test-inbox-${id}`,
@@ -74,7 +78,7 @@ const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed
         displayId: "",
         commentId: null,
         body: [],
-        text,
+        text: coded(text),
     },
     meta: {},
     read: false,

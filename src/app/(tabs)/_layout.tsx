@@ -38,7 +38,7 @@ export default function TabsLayout() {
             tintColor={colors.selectedTab}
             badgeBackgroundColor={colors.accent}
             hidden={writing}
-            minimizeBehavior="onScrollDown"
+            minimizeBehavior="never"
         >
             {hasTabBarAccessory && !writing ? (
                 <NativeTabs.BottomAccessory>

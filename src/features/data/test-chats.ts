@@ -6,8 +6,11 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { COMPARED } from "@/features/chat/field-samples";
+import { testQuery } from "@/platform/simulator-check";
 import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
+import { compose } from "@shared/compose";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
@@ -200,8 +203,8 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
     Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
         title: ja ? "デザイナー" : "Designer",
         about: ja
-            ? "受付とキオスクの画面を担当しています。急ぎの相談はチャットでどうぞ。"
-            : "Screens and signs for the front desk. For anything urgent, write in the chat.",
+            ? "**受付とキオスクの画面**を担当しています。急ぎの相談はチャットでどうぞ。\n\n- [デザインの手引き](https://example.com/style)\n- 印刷は火曜日"
+            : "**Screens and signs** for the front desk. For anything *urgent*, write in the chat.\n\n- [Our style guide](https://example.com/style)\n- Prints on Tuesdays",
         status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
         email: "ben@example.com",
         place: "Africa/Nairobi",
@@ -453,6 +456,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ],
         },
         { by: "نادية حداد", ago: 28, blocks: [line(words("شكراً، سأراجع النص العربي اليوم."))] },
+        { by: "Ben Okafor", ago: 23, blocks: [line(words("The new signs are here."))] },
+        { by: "Ben Okafor", ago: 22, blocks: [line(words("They fit the frames."))] },
         {
             by: "Ben Okafor",
             ago: 20,
@@ -736,6 +741,14 @@ export async function fillWithTestEmoji(
     await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
 
+/** Which chats of the list above end with pictures, or say nothing else. */
+const CODED: Record<number, { names: string[]; alone?: boolean }> = {
+    0: { names: ["party"] },
+    1: { names: ["shape_05", "genos"] },
+    2: { names: ["shape_12", "party", "shape_03"], alone: true },
+    4: { names: ["shape_07"] },
+};
+
 export async function fillWithTestChats(
     store: ChatListStore &
         Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
@@ -747,10 +760,23 @@ export async function fillWithTestChats(
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
     await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
     await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
+    // With picture emoji in the last messages, for the lines that draw them.
+    const coded = Settings.get("genosTestCodes") === "1" ? CODED : {};
     const rows = CHATS[language].map((chat, index): Chat => {
         const id = `test-chat-${index + 1}`;
         const sent = new Date(now - chat.ago * MINUTE).toISOString();
         const mention = { type: "mention", props: { userId, userName: "Mika Lund" } };
+        const { names = [], alone = false } = coded[index] ?? {};
+        const text = alone ? "" : chat.text;
+        const pictures = names.map((name) => ({
+            type: "customEmoji",
+            props: {
+                name,
+                url: name.startsWith("shape_")
+                    ? `/media/team_emoji/global/${name}.png`
+                    : `/media/test-emoji-${name}.png`,
+            },
+        }));
         const last: Message = {
             id: `${id}-last`,
             channelId: id,
@@ -766,11 +792,12 @@ export async function fillWithTestChats(
                     type: "paragraph",
                     content: [
                         ...(chat.mention ? [mention] : []),
-                        { type: "text", text: (chat.mention ? " " : "") + chat.text, styles: {} },
+                        { type: "text", text: (chat.mention ? " " : "") + text, styles: {} },
+                        ...(pictures.length ? [words(" "), ...pictures] : []),
                     ],
                 },
             ],
-            bodyText: chat.text,
+            bodyText: [text, ...names.map((name) => `:${name}:`)].join(" ").trim(),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,
@@ -807,11 +834,21 @@ export async function fillWithTestChats(
     }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
+    // For the pictures that put the message field next to a sent message: a test session cannot
+    // send, so the same text is here already, as the newest message.
+    const compared =
+        Settings.get("genosTestPress") === "formats"
+            ? compose(COMPARED[testQuery()] ?? COMPARED.mix!, [], [])
+            : null;
+    const talk = [
+        ...TALK[language],
+        ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
+    ];
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
         data: {
             messages: [
-                ...TALK[language],
+                ...talk,
                 ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
             ].map(toMessage(channelId, now, userId)),
         },
@@ -838,6 +875,8 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
+    // They would stand between that message and the field.
+    if (compared) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");

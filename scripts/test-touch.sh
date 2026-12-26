@@ -17,9 +17,7 @@ TEST_RUNNER_APP_ID="$bundle" xcodebuild test -project "$work/Touch.xcodeproj" -s
     -destination "id=$device" -derivedDataPath "$work/build" \
     -resultBundlePath "$work/touch.xcresult" >"$out/touch-log.txt" 2>&1 || said=$?
 grep -E "Test Case .*(passed|failed)|error:" "$out/touch-log.txt" || tail -40 "$out/touch-log.txt"
-if [ "$said" != 0 ]; then
-    # What was on the screen, with the screenshots.
-    xcrun xcresulttool export attachments --path "$work/touch.xcresult" \
-        --output-path "$out/touch" >/dev/null 2>&1 || true
-fi
+# The pictures it took, and what was on the screen when something failed.
+xcrun xcresulttool export attachments --path "$work/touch.xcresult" \
+    --output-path "$out/touch" >/dev/null 2>&1 || true
 exit "$said"

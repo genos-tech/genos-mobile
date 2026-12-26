@@ -406,23 +406,9 @@ export function Composer({
               }
             : null
     );
-    // For the pictures that put the field next to the sent message: the text is sent as the field
-    // gives it, and written into the field again. No keyboard, so that both have room.
-    useTestPress(
-        "formats",
-        rich
-            ? async () => {
-                  const sample = COMPARED[testQuery()] ?? COMPARED.mix!;
-                  const pause = () => new Promise((done) => setTimeout(done, 1000));
-                  put(sample);
-                  await pause();
-                  const value = await formatted.current?.read();
-                  if (value) deliver(value);
-                  await pause();
-                  put(sample);
-              }
-            : null
-    );
+    // For the pictures that put the field next to the sent message (`test-chats.ts`). No keyboard,
+    // so that both have room.
+    useTestPress("formats", rich ? () => put(COMPARED[testQuery()] ?? COMPARED.mix!) : null);
     // The one thing only the real field can show: what it is handed, it gives back.
     const roundTrip = useRef(false);
     useTestPress(
