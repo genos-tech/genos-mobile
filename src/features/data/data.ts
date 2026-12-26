@@ -538,6 +538,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-calendar")
             : null;
+    // Before the calendar is made: its copy is read once, at once.
+    await testCalendar?.fillWithTestCalendar(store);
     const calendar = createCalendar({
         store,
         load:
@@ -590,7 +592,6 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestTodos(store);
-            await testCalendar?.fillWithTestCalendar(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
