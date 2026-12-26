@@ -64,6 +64,7 @@ export function useMessageActions(
 ): {
     menu: ReactNode;
     rows: RowActions;
+    reportItems: (message: Message) => MenuItem[];
     editing: Editing | null;
     stopEditing: () => void;
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
@@ -330,6 +331,8 @@ export function useMessageActions(
             />
         ),
         rows,
+        /** The menu line that reports a message: none where it cannot be. */
+        reportItems: report,
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people, emoji) {

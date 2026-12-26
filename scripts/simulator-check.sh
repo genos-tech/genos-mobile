@@ -655,6 +655,41 @@ check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
 
+# Report and block, which the server has switched off: the test build switches it on. The value
+# names who is blocked.
+safety=(-genosTestSession 1 -genosTestSafety on)
+folded=(-genosTestSession 1 -genosTestSafety "Clara Lind,Ben Okafor")
+in_chat=("${safety[@]}" -genosTestPath /chat/test-chat-2)
+# safety_check <name> <screen> [launch arguments...]: light here; the others only when asked for.
+safety_check() {
+    local name="$1" screen="$2"
+    shift 2
+    check "$name-light" light "$screen" "$@"
+    more check "$name-dark" dark "$screen" "$@"
+    more check "$name-japanese" light "$screen" "$@" "${japanese[@]}"
+    more largest "$name-large-text" light "$screen" "$@"
+}
+safety_check safety-menu safety-menu "${in_chat[@]}" -genosTestPress safety-menu
+safety_check safety-report safety-report "${in_chat[@]}" -genosTestPress safety-report
+safety_check safety-folded chat "${folded[@]}" -genosTestPath /chat/test-chat-2
+safety_check safety-chats chats "${folded[@]}"
+safety_check safety-direct chat "${folded[@]}" -genosTestPath /chat/test-chat-1
+safety_check safety-filter chat "${in_chat[@]}" -genosTestRefused 1
+person=("${safety[@]}" -genosTestPath "/person/Daniel%20Reyes?name=Daniel%20Reyes")
+safety_check safety-person safety-person "${person[@]}" -genosTestPress safety-person
+safety_check safety-block safety-block "${person[@]}" -genosTestPress safety-block
+safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
+    -genosTestPress safety-blocked
+safety_check safety-account account "${safety[@]}" -genosTestPath /account
+safety_check safety-inbox inbox "${safety[@]}" -genosTestPath /inbox
+safety_check safety-task task-end "${safety[@]}" -genosTestPath /task/test-task-214 \
+    -genosTestPress task-end
+safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "Daniel Reyes" \
+    -genosTestPath /task/test-task-214 -genosTestPress task-end
+safety_check safety-answer ask "${safety[@]}" -genosTestPath /ask -genosTestAsk done
+safety_check safety-report-answer safety-report-answer "${safety[@]}" -genosTestPath /ask \
+    -genosTestAsk done -genosTestPress safety-report-answer
+
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual
 # minute, and stopping it ends it on the server too.

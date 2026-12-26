@@ -8,6 +8,7 @@ import { EmptyPlace, Message } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
 import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
+import { useTestPress } from "@/platform/test-press";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -48,6 +49,7 @@ export function BlockedScreen() {
 
     const list = state?.list ?? "loading";
     const people = state?.blocked ?? [];
+    useTestPress("safety-blocked", list === "ready" ? () => {} : null);
 
     return (
         <>

@@ -281,9 +281,14 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
     const tasks = createTasks({ store, server: taskServer, onError });
+    // Report and block for the pictures, when the check asks for them.
+    const testSafety =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-safety")
+            : null;
     const safety = createSafety({
         store,
-        api: api && liveBase ? api : null,
+        api: testSafety?.testSafetyApi() ?? (api && liveBase ? api : null),
         userId,
         teamId,
         onError,
@@ -335,6 +340,7 @@ async function start(account: OpenAccount): Promise<Running> {
             }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await testSafety?.fillWithTestReport(store);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             tasks.people = () => testTaskPeople(userId);
@@ -347,6 +353,10 @@ async function start(account: OpenAccount): Promise<Running> {
         }
         await emoji.open();
         await inbox.open();
+        if (testSafety) {
+            await safety.refresh();
+            testSafety.fillWithTestRefusal(refusals);
+        }
         const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({

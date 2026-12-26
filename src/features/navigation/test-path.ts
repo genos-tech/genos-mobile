@@ -11,6 +11,9 @@ import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
     "/account",
+    "/blocked",
+    "/chat/test-chat-1",
+    "/person/Daniel%20Reyes?name=Daniel%20Reyes",
     "/ask",
     "/capture",
     "/earlier-questions",

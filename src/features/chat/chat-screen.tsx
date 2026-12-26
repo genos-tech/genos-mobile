@@ -155,9 +155,17 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const { menu, rows, reportItems, editing, stopEditing, save } = useMessageActions(
+        me,
+        times,
+        openThread
+    );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    // Report and block, for the pictures: the newest message that can be reported.
+    const theirs = messages.find((message) => reportItems(message).length > 0);
+    useTestPress("safety-menu", theirs ? () => rows.menu(theirs) : null);
+    useTestPress("safety-report", theirs ? () => reportItems(theirs)[0]!.run() : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
     // Everybody else leaves and the chat gets a new name, for the picture of the bar.
     useTestPress(

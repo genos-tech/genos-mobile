@@ -13,6 +13,7 @@ import { dateOf, useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { useTestPress } from "@/platform/test-press";
 import { format } from "@shared/format";
 import type { Person, Profile } from "@shared/safety";
 
@@ -114,6 +115,8 @@ export function PersonScreen({ userId, name }: { userId: string; name: string })
         : [];
     /** Without the server's offer nothing of report and block is shown. */
     const safe = !!state?.on && !mine && !person.deleted && loaded.status !== "gone";
+    useTestPress("safety-person", safe && profile ? () => {} : null);
+    useTestPress("safety-block", safe && profile ? () => openBlock(person) : null);
 
     return (
         <ScrollView
