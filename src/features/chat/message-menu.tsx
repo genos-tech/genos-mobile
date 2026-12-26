@@ -72,7 +72,8 @@ interface MenuProps {
     me: Me;
     times: Times;
     items: MenuItem[];
-    onReact: (message: Message, emoji: string) => void;
+    /** Left out where nothing can be changed: then the emoji are not there either. */
+    onReact?: (message: Message, emoji: string) => void;
     /** Any other emoji. */
     onMore: (message: Message) => void;
 }
@@ -156,7 +157,7 @@ function Lifted({
 }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
-    const { height: screen } = useWindowDimensions();
+    const { height: screen, width } = useWindowDimensions();
     const still = useReducedMotion();
     const { quick } = useEmoji();
     const large = useLargeText();
@@ -171,7 +172,8 @@ function Lifted({
     const [leaving, setLeaving] = useState<{ by: number | null } | null>(null);
     const typing = useRef(false);
 
-    const { above, message: tall, head, below } = sizes;
+    const { message: tall, head, below } = sizes;
+    const above = onReact ? sizes.above : 0;
     const sized =
         [above, tall, below].every((one) => one !== undefined) &&
         (!row?.joined || head !== undefined);
@@ -277,7 +279,7 @@ function Lifted({
                     flexGrow: 1,
                     alignItems: "flex-start",
                     gap: MENU_GAP,
-                    paddingTop: place.top - MENU_GAP - (above ?? 0),
+                    paddingTop: place.top - (onReact ? MENU_GAP + (above ?? 0) : 0),
                     paddingBottom: insets.bottom + spacing.sm,
                 }}
             >
@@ -289,55 +291,57 @@ function Lifted({
                     onPress={() => close()}
                     style={StyleSheet.absoluteFill}
                 />
-                <Animated.View
-                    {...aboveSize}
-                    style={[
-                        card,
-                        {
-                            flexDirection: "row",
-                            borderRadius: 26,
-                            paddingHorizontal: 6,
-                            marginHorizontal: EDGE,
-                            transformOrigin: `${side} bottom`,
-                        },
-                        moves(grows),
-                    ]}
-                >
-                    {quick.map((emoji) => (
-                        <Quick
-                            key={emoji}
-                            label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
-                            selected={mine.has(emoji)}
-                            onPress={() => {
-                                if (left.current) return;
-                                onReact(message, emoji);
-                                close();
-                            }}
-                        >
-                            {/* Its button has a fixed size, so it has too. */}
-                            <EmojiGlyph value={emoji} size={25} scaled={false} />
+                {onReact ? (
+                    <Animated.View
+                        {...aboveSize}
+                        style={[
+                            card,
+                            {
+                                flexDirection: "row",
+                                borderRadius: 26,
+                                paddingHorizontal: 6,
+                                marginHorizontal: EDGE,
+                                transformOrigin: `${side} bottom`,
+                            },
+                            moves(grows),
+                        ]}
+                    >
+                        {quick.map((emoji) => (
+                            <Quick
+                                key={emoji}
+                                label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
+                                selected={mine.has(emoji)}
+                                onPress={() => {
+                                    if (left.current) return;
+                                    onReact(message, emoji);
+                                    close();
+                                }}
+                            >
+                                {/* Its button has a fixed size, so it has too. */}
+                                <EmojiGlyph value={emoji} size={25} scaled={false} />
+                            </Quick>
+                        ))}
+                        <Quick label={t.emoji.more} onPress={() => close(() => onMore(message))}>
+                            <View
+                                style={{
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: radius.full,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    backgroundColor: colors.fill,
+                                }}
+                            >
+                                <SymbolView
+                                    name="plus"
+                                    weight="semibold"
+                                    tintColor={colors.textSecondary}
+                                    size={18}
+                                />
+                            </View>
                         </Quick>
-                    ))}
-                    <Quick label={t.emoji.more} onPress={() => close(() => onMore(message))}>
-                        <View
-                            style={{
-                                width: 34,
-                                height: 34,
-                                borderRadius: radius.full,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                backgroundColor: colors.fill,
-                            }}
-                        >
-                            <SymbolView
-                                name="plus"
-                                weight="semibold"
-                                tintColor={colors.textSecondary}
-                                size={18}
-                            />
-                        </View>
-                    </Quick>
-                </Animated.View>
+                    </Animated.View>
+                ) : null}
                 <Animated.View
                     pointerEvents="none"
                     style={[
@@ -381,6 +385,9 @@ function Lifted({
                         card,
                         {
                             minWidth: 266,
+                            // A long line wraps in it and does not make it wider than the screen.
+                            maxWidth: width - 2 * EDGE,
+                            alignSelf: large ? "stretch" : undefined,
                             marginHorizontal: EDGE,
                             borderRadius: 26,
                             paddingVertical: spacing.sm,

@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useIconScale } from "@/theme";
 import type { Person } from "@shared/mentions";
-import type { CustomField, TaskPage } from "@shared/task-server";
+import type { CustomField, FieldChange, TaskPage } from "@shared/task-server";
 
 import { TagChip } from "./tag-chip";
 import { whyNot } from "./use-edits";
@@ -59,12 +59,9 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
     if (!values) return [];
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
-    const save = (field: CustomField, value: string | string[] | null) => {
-        const next = { ...values };
-        if (value === null || !value.length) delete next[field.id];
-        else next[field.id] = value;
+    const save = (field: CustomField, change: FieldChange) => {
         tasks
-            ?.relate(id, (server) => server.setValues(id, next))
+            ?.relate(id, (server) => server.setValue(id, field.id, change))
             .catch((error: unknown) => say(whyNot(error)));
     };
     const change = (field: CustomField) => {
@@ -77,7 +74,10 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
                 undefined,
                 [
                     { text: t.chat.cancel, style: "cancel" },
-                    { text: t.tasks.save, onPress: (next?: string) => save(field, next ?? "") },
+                    {
+                        text: t.tasks.save,
+                        onPress: (next?: string) => save(field, { value: next ?? "" }),
+                    },
                 ],
                 "plain-text",
                 word
@@ -87,7 +87,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
                 title: field.name,
                 day: word || null,
                 none: t.tasks.nothing,
-                onPick: (day) => save(field, day),
+                onPick: (day) => save(field, { value: day }),
             });
         } else if (field.type === "member") {
             openPick(router, {
@@ -118,7 +118,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
                         ),
                     })),
                 ],
-                onPick: (key) => save(field, key),
+                onPick: (key) => save(field, { value: key }),
             });
         } else {
             const on = new Set(Array.isArray(now) ? now : []);
@@ -134,8 +134,11 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
                     shown: <TagChip tag={{ ...option, name: option.label }} />,
                 })),
                 onPick: (key) => {
-                    if (!on.delete(key)) on.add(key);
-                    save(field, [...on]);
+                    if (on.delete(key)) save(field, { add: [], remove: [key] });
+                    else {
+                        on.add(key);
+                        save(field, { add: [key], remove: [] });
+                    }
                 },
             });
         }

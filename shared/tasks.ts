@@ -208,8 +208,8 @@ export function createTasks(options: TasksOptions) {
     let searching = 0;
     const followers = new Set<Follower>();
     const inTurn = createTurns();
-    /** The last change of each task: the next one waits for it. */
-    const lastOf = new Map<string, Promise<unknown>>();
+    /** What is written to one task goes one after the other. */
+    const writes = createTurns();
     /** Comments nobody knows about whether they arrived, with those that were there before. */
     const unclear = new Map<string, { body: unknown[]; known: Set<number> }>();
     /** Comments on their way, by task. */
@@ -544,14 +544,11 @@ export function createTasks(options: TasksOptions) {
             changes.push(mine);
             show();
             followers.forEach((follower) => follower(id, change));
-            // One after the other: the last choice must be the one that stays.
-            const saved = (lastOf.get(id) ?? Promise.resolve()).then(() =>
-                server.change(id, change)
-            );
-            const settled = saved.catch(() => {});
-            lastOf.set(id, settled);
             try {
-                await saved;
+                // One after the other: the last choice must be the one that stays.
+                const made = await writes(id, () => server.change(id, change));
+                // As it was made on what the server had.
+                if (made) mine.change = change = made;
                 mine.saved = ++count;
                 for (const [key, before] of truth) {
                     const value = changed(key, before, id, change);
@@ -569,7 +566,6 @@ export function createTasks(options: TasksOptions) {
                 if (!running.size && !searching)
                     changes = changes.filter((one) => one.saved === null);
                 show();
-                if (lastOf.get(id) === settled) lastOf.delete(id);
                 void refreshShown();
             }
         },
@@ -704,9 +700,13 @@ export function createTasks(options: TasksOptions) {
             void refreshShown();
         },
 
-        /** Changes something about a task, and reads the page of `id` again. */
+        /**
+         * Changes something about a task, and reads the page of `id` again. In its turn: `work`
+         * may read the task first and write what it made of it.
+         */
         async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
-            await work(online());
+            online();
+            await writes(id, () => work(online()));
             await refresh(`task:${id}`);
             void refreshShown();
         },

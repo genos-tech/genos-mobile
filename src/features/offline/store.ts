@@ -183,6 +183,17 @@ export interface Limit {
     messages: number;
 }
 export const DATABASE_LIMIT: Limit = { over: 150 * MB, messages: 80 * MB };
+
+/**
+ * The limit is the device's, not each team's. The open team may use what the others leave of it,
+ * and at least an equal part. `others`: what each of the other teams takes, in bytes.
+ */
+export function limitBeside(others: number[]): Limit {
+    const { over, messages } = DATABASE_LIMIT;
+    const left = over - others.reduce((sum, bytes) => sum + bytes, 0);
+    const mine = Math.max(left, over / (others.length + 1));
+    return { over: mine, messages: (mine / over) * messages };
+}
 /** What stays of each chat whatever its age, so none looks empty: of its main list and replies. */
 export const KEEP_EACH = 100;
 /** A row of the main timeline, also a deleted one. */
@@ -242,10 +253,48 @@ async function trimMessages(db: Database, limit: Limit, open: string[]): Promise
     return [...channels];
 }
 
+/** What a person wrote or did that the server does not have. */
+export interface NotSent {
+    /** Goes out by itself once there is a connection, what was read and ticked off included. */
+    waiting: number;
+    /** Messages, notes and to-dos in it or refused by the server: what a person would miss. */
+    written: number;
+}
+
+export async function notSent(db: Database): Promise<NotSent> {
+    const [row] = await db.all<NotSent>(
+        `WITH
+            message_ AS (SELECT failed FROM unsent),
+            note_ AS (SELECT json_extract(json, '$.stopped') IS NOT NULL AS failed FROM capture),
+            inbox_ AS (SELECT coalesce(json_extract(json, '$.refused'), 0) AS failed
+                FROM inbox_waiting),
+            todo_ AS (SELECT
+                    coalesce(json_extract(one.value, '$.stopped'), 0) AS failed,
+                    -- Quick capture has it too, or it is only ticked, moved or deleted.
+                    json_type(one.value, '$.captured') IS NULL
+                        AND json_type(one.value, '$.removeAt') IS NULL
+                        AND (json_type(one.value, '$.make') = 'object'
+                            OR json_type(one.value, '$.set.title') IS NOT NULL
+                            OR json_type(one.value, '$.set.notes') IS NOT NULL) AS typed
+                FROM mark, json_each(mark.value) AS one WHERE mark.key = 'todos.changes'),
+            read_ AS (SELECT 0 AS failed FROM mark
+                WHERE key = 'reads.waiting' AND value <> '{}')
+         SELECT
+            (SELECT count(*) FROM (SELECT * FROM message_ UNION ALL SELECT * FROM note_
+                UNION ALL SELECT * FROM inbox_ UNION ALL SELECT * FROM read_
+                UNION ALL SELECT failed FROM todo_)
+                WHERE failed = 0) AS waiting,
+            (SELECT count(*) FROM (SELECT * FROM message_ UNION ALL SELECT * FROM note_
+                UNION ALL SELECT failed FROM todo_ WHERE typed)) AS written`
+    );
+    return { waiting: row?.waiting ?? 0, written: row?.written ?? 0 };
+}
+
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
 } & Pick<NoteCopyStore, "keepPagesNamed"> &
+    Pick<ReturnType<typeof taskStore>, "taskPages"> &
     ChatStore &
     ChatListStore &
     RoomStore &

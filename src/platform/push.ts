@@ -8,6 +8,8 @@ import * as Notifications from "expo-notifications";
 import { IosAuthorizationStatus } from "expo-notifications";
 import { Platform } from "react-native";
 
+import { forgetKeptFaces } from "./push-faces";
+
 interface Native {
     isBuilt(): boolean;
     key(): Promise<string | null>;
@@ -73,6 +75,7 @@ export const phone: Phone = {
         if (!pushBuilt) return;
         // The key first: without it nothing that still arrives shows a word of a message.
         const removed = await native!.removeKey();
+        forgetKeptFaces();
         await Promise.allSettled([
             Notifications.unregisterForNotificationsAsync(),
             Notifications.dismissAllNotificationsAsync(),

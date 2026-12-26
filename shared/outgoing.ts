@@ -31,6 +31,9 @@ export type Uploader = (options: {
     from: string;
     name: string;
     mime: string;
+    /** What the server calls the file's field, and the other fields it asks for. */
+    field?: string;
+    fields?: Record<string, string>;
     onProgress: (done: number) => void;
 }) => Upload;
 

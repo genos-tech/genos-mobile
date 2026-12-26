@@ -25,8 +25,18 @@ const SCREENS = [
     "/chat/test-chat-people/profile",
     "/chat/test-chat-old/profile",
     "/chat/test-chat-old",
+    "/chat/test-chat-2/pinned",
+    // A group of one's own, and what is changed from its page.
+    "/chat/test-chat-own/profile",
+    "/edit-group?chat=test-chat-own",
+    "/delete-group?chat=test-chat-own",
+    "/add-people?chat=test-chat-4",
+    "/add-people?chat=test-chat-people",
+    "/chat/test-chat-4/pinned",
     "/flagged",
     "/inbox",
+    "/genos-report/test-inbox-6",
+    "/join-team",
     "/new-chat",
     // As the device has them: a note and a page note.
     "/note/test-note-1?kind=personal",
@@ -34,6 +44,8 @@ const SCREENS = [
     "/notes",
     "/notes/mine?folder=2",
     "/notes/team",
+    "/search?scope=all",
+    "/search?scope=chats",
     "/project/1",
     "/project/1/profile",
     // Without a reminder, and with one that is set.
@@ -54,10 +66,18 @@ const SCREENS = [
     "/chat/test-chat-1/thread/test-chat-1-last",
     "/person/Ben%20Okafor",
     "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
+    // One's own page, and what is changed from it.
+    "/person/test-user",
+    "/status",
+    "/edit-profile",
+    "/edit-team",
+    "/invite",
     "/group/7?name=design",
     "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
+    // A group, where messages of one person in a row are together.
+    "/chat/test-chat-8",
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */

@@ -63,6 +63,7 @@ export async function undoBlock(safety: Safety, person: Person) {
     const t = getMessages().safety;
     const values = { name: person.name };
     const outcome = await safety.unblock(person.id);
+    if (safety.hasEnded()) return;
     if (outcome === "done") {
         haptics.success();
         return showToast({ tone: "done", text: format(t.block.unblocked, values) });
@@ -81,6 +82,7 @@ export async function afterReport(
     goesTo: "team" | "support",
     block: Person | null
 ): Promise<void> {
+    if (safety.hasEnded()) return;
     const t = getMessages().safety;
     const sent = goesTo === "support" ? t.report.sentSupport : t.report.sentTeam;
     if (!block) {
@@ -88,6 +90,7 @@ export async function afterReport(
         return showToast({ tone: "done", text: sent });
     }
     const outcome = await safety.block(block);
+    if (safety.hasEnded()) return;
     if (outcome === "done") {
         haptics.success();
         return showToast({

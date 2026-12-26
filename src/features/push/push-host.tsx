@@ -12,17 +12,30 @@ import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
+import { openData, whenStarted } from "@/features/data/data";
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { openScreen } from "@/features/links/open-address";
 import { api, session } from "@/features/session/session";
+import { whenSettled } from "@/features/teams/change-team";
+import { useChangeTeam } from "@/features/teams/choose-team";
+import { otherTeamOf } from "@/features/teams/team-of-link";
 import { useLanguage } from "@/i18n";
 import { keyStore } from "@/platform/key-store";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
-import type { OpenAccount } from "@shared/session";
+import type { AppLink } from "@shared/links";
+import { isOpen, type OpenAccount } from "@shared/session";
 
-import { HEARTBEAT_MS, HEARTBEAT_PATH, isOnScreen, linkOf, register, surfaceOf } from "./push";
+import {
+    HEARTBEAT_MS,
+    HEARTBEAT_PATH,
+    isOnScreen,
+    linkOf,
+    register,
+    surfaceOf,
+    teamOf,
+} from "./push";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
@@ -75,6 +88,15 @@ function useInFront(): { front: boolean; since: number } {
     return state;
 }
 
+/** For an effect that must not run again when it changes. */
+function useLatest<T>(value: T) {
+    const latest = useRef(value);
+    useEffect(() => {
+        latest.current = value;
+    }, [value]);
+    return latest;
+}
+
 export function PushHost({ account }: { account: OpenAccount }) {
     return pushBuilt ? <Push account={account} /> : null;
 }
@@ -109,17 +131,38 @@ function Push({ account }: { account: OpenAccount }) {
 
     // A tap, also the one that started the app.
     const response = Notifications.useLastNotificationResponse();
+    const change = useLatest(useChangeTeam());
     useEffect(() => {
         if (!response) return;
         // After this render: the router takes nothing before its first one is done.
         const timer = setTimeout(() => {
-            const link = linkOf(response.notification.request.content.data);
+            const { data } = response.notification.request.content;
+            const link = linkOf(data);
             // Taken once: not again at the next sign-in.
             Notifications.clearLastNotificationResponse();
-            if (link) openScreen(link);
+            if (link) void follow(link, teamOf(data)).catch(failed("push.tap_failed"));
         });
         return () => clearTimeout(timer);
-    }, [response]);
+
+        async function follow(link: AppLink, named: unknown): Promise<void> {
+            // What is opened while the team changes would go with its screens.
+            await whenSettled();
+            await whenStarted();
+            const { state } = session;
+            const open = openData();
+            if (state.status !== "signed-in" || !isOpen(state.account)) return;
+            const here = state.account.teamId;
+            const other = open && (await otherTeamOf({ link, named, here, data: open, api }));
+            if (open && other) {
+                const name = open.teams.get()?.find((team) => team.id === other)?.name ?? "";
+                const result = await change.current(open.teams, other, name);
+                // Another change came in between.
+                if (result === "busy") return follow(link, named);
+                if (result !== "changed") return;
+            }
+            openScreen(link);
+        }
+    }, [response, change]);
 
     // At each start and return: the phone's address can change, and so can the permission.
     const [reachedChat, setReachedChat] = useState(false);

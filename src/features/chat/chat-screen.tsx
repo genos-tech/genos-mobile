@@ -16,8 +16,9 @@ import { BarLink } from "@/components/bar-link";
 import { Button } from "@/components/button";
 import { Message as Notice, MessageView } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
-import { useChatProfile, useHiddenAfter } from "@/features/chat-page/use-chat-profile";
-import { useChat, useChats, useOfflineSince } from "@/features/chats/use-chats";
+import { useHiddenAfter, useUnlisted } from "@/features/chat-page/use-chat-profile";
+import { usePins } from "@/features/chat-page/use-pins";
+import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
@@ -46,6 +47,7 @@ import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
 import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
 import { useOpened, useRead, useRoom } from "./use-room";
@@ -79,10 +81,10 @@ export function ChatScreen({
     const [at, setAt] = useState(messageId);
     const { room, state, data, broken } = useRoom(id, at);
     const chat = useChat(id);
-    const { list: chatList } = useChats();
-    /** An archived chat is not in the list, and one that was removed from it is not either. */
-    const { answer } = useChatProfile(id, chat === null && chatList?.status === "ready");
-    const unlisted = !chat && answer !== "gone" ? answer : null;
+    const unlisted = useUnlisted(id);
+    const archived = !!unlisted?.archived;
+    // Not in an archived chat: nothing can be pinned there.
+    usePins(id, chat !== null || (!!unlisted && !archived));
     const offlineSince = useOfflineSince();
     const seen = useRead(id, undefined, at !== undefined);
     useOpened(id);
@@ -173,7 +175,8 @@ export function ChatScreen({
     const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
         me,
         times,
-        openThread
+        openThread,
+        archived
     );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
@@ -349,8 +352,8 @@ export function ChatScreen({
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}
                 field={
-                    unlisted?.archived ? (
-                        <ReadOnly />
+                    unlisted && archived ? (
+                        <ReadOnly chat={unlisted} />
                     ) : // A message that is being changed can still be saved.
                     data && partner?.blocked && !editing ? (
                         <BlockedBar person={partner} />
@@ -470,7 +473,6 @@ export function ChatScreen({
                 <SearchResults
                     search={search}
                     chats={chat ? [chat] : NO_CHATS}
-                    channelId={id}
                     userId={userId}
                     times={times}
                     now={now}
@@ -506,23 +508,6 @@ function ToNewest({ bottom, onPress }: { bottom: number; onPress: () => void }) 
         >
             <SymbolView name="arrow.down" tintColor={colors.accentText} size={20} />
         </Pressable>
-    );
-}
-
-/** Where the message box is in any other chat. */
-function ReadOnly() {
-    const t = useMessages();
-    return (
-        <ThemedText
-            variant="secondary"
-            style={{
-                textAlign: "center",
-                paddingVertical: spacing.sm,
-                paddingHorizontal: spacing.md,
-            }}
-        >
-            {t.chatPage.readOnly}
-        </ThemedText>
     );
 }
 

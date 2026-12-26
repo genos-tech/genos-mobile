@@ -50,6 +50,18 @@ if (!entitlements.includes("<string>group.dev.genosai.app</string>")) {
 if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.notifications"?;/.test(project)) {
     problems.push("the notification extension must be in the project");
 }
+// Without one of these a notification of a message has no picture of who wrote it.
+if (!entitlements.includes("<key>com.apple.developer.usernotifications.communication</key>")) {
+    problems.push("a release must be able to show who a message is from");
+}
+if (!plist.includes("<string>INSendMessageIntent</string>")) {
+    problems.push("the app must name the message intent");
+}
+for (const mark of ["mark-claude.png", "mark-chatgpt.png"]) {
+    if (!project.includes(`${mark} in Resources`)) {
+        problems.push(`the notification extension must hold ${mark}`);
+    }
+}
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPush"))) {
     problems.push("the key of the notifications must be linked");
 }

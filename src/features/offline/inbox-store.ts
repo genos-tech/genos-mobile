@@ -4,11 +4,17 @@ import type { Entry } from "@shared/inbox-server";
 
 import type { Database } from "./database";
 
-export function inboxStore(
-    db: Database
-): Pick<InboxStore, "entries" | "putEntries" | "waiting" | "putWaiting" | "removeWaiting"> {
+export function inboxStore(db: Database): Omit<InboxStore, "mark" | "drafts" | "setDraft"> {
     const read = async <T>(sql: string) =>
         (await db.all<{ json: string }>(sql)).map((row) => JSON.parse(row.json) as T);
+    const put = (on: Pick<Database, "run">, waiting: Waiting) =>
+        on.run(
+            `INSERT INTO inbox_waiting (key, created, json) VALUES (?, ?, ?)
+             ON CONFLICT (key) DO UPDATE SET json = excluded.json`,
+            [waiting.entry.key, waiting.at, JSON.stringify(waiting)]
+        );
+    const remove = (on: Pick<Database, "run">, key: string) =>
+        on.run("DELETE FROM inbox_waiting WHERE key = ?", [key]);
     return {
         entries: () => read<Entry>("SELECT json FROM inbox"),
 
@@ -33,13 +39,14 @@ export function inboxStore(
 
         waiting: () => read<Waiting>("SELECT json FROM inbox_waiting ORDER BY created, rowid"),
 
-        putWaiting: (waiting) =>
-            db.run(
-                `INSERT INTO inbox_waiting (key, created, json) VALUES (?, ?, ?)
-                 ON CONFLICT (key) DO UPDATE SET json = excluded.json`,
-                [waiting.entry.key, waiting.at, JSON.stringify(waiting)]
-            ),
+        putWaiting: (waiting) => put(db, waiting),
 
-        removeWaiting: (key) => db.run("DELETE FROM inbox_waiting WHERE key = ?", [key]),
+        removeWaiting: (key) => remove(db, key),
+
+        changeWaiting: (changed, gone) =>
+            db.transaction(async (tx) => {
+                for (const key of gone) await remove(tx, key);
+                for (const waiting of changed) await put(tx, waiting);
+            }),
     };
 }

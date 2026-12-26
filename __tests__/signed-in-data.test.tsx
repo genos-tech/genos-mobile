@@ -572,6 +572,8 @@ test("what the parts ask for at once, at the first connection and at the next on
             "/api/v3/channels/c1/threads/",
             ...tasks,
             ...notes,
+            // Once a start: whether there is another team to change to.
+            TEAMS,
         ];
         // The to-dos, which are not asked for again so soon while nobody looks at them.
         const todos = ["categories", "groups", "reminders", "schedules"].map(

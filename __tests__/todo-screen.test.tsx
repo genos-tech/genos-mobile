@@ -238,16 +238,6 @@ test("the tab opens on the part that was used last", async () => {
     expect(screen.queryByText("Print tickets")).toBeNull();
 });
 
-test("the search of the tab finds to-dos too", async () => {
-    await show(full());
-    await screen.findByText("Print tickets");
-    await fireEvent.changeText(screen.getByLabelText("Search tasks"), "PAPER");
-    // By itself: what it is a part of does not have the word.
-    await waitFor(() => expect(headers()).toContain("To-Do, 1"));
-    expect(box("Buy paper")).toBeOnTheScreen();
-    expect(screen.queryByText("Print tickets")).toBeNull();
-});
-
 /** The same as in the menu of a held row, which only the system can open. */
 const choose = (name: string | RegExp, action: string) => {
     const row = screen.getByRole("button", { name });

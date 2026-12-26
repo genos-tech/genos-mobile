@@ -110,7 +110,7 @@ export async function fillWithTestChatPages(
                 partner: null,
                 members: (members as { name: string }[]).map((one) => ({
                     picture: testPicture(one.name) ?? "",
-                    readOnly: false,
+                    role: one.name === "Ben Okafor" ? "editor" : "viewer",
                     ...one,
                 })),
                 ...more,
@@ -142,6 +142,18 @@ export async function fillWithTestChatPages(
         [...people, ...crowd],
         { hostTeam: "Lindholm" }
     );
+    // The one that this person owns.
+    await page(
+        "test-chat-own",
+        ChatKind.group,
+        ja ? "展示チーム" : "Exhibition team",
+        [me, people[1]!, people[0]!],
+        {
+            ownerId: userId,
+            isPrivate: true,
+            description: ja ? "秋の展示の準備。" : "Getting the autumn show ready.",
+        }
+    );
     await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
     await page(
         "test-chat-old",
@@ -150,6 +162,15 @@ export async function fillWithTestChatPages(
         [people[0]!, me, people[2]!],
         { archived: true }
     );
+    // Of the chat that the pictures show from the inside.
+    const pins = TALK[testLanguage()].map(toMessage("test-chat-2", now, userId));
+    const pinned = [pins[4], pins[2], pins[0]].flatMap((message, index) =>
+        message ? [{ message, by: ["Clara Lind", "Mika Lund", ""][index] }] : []
+    );
+    for (const id of ["test-chat-2", "test-chat-4"]) {
+        const list = id === "test-chat-2" ? pinned : [];
+        await store.setMark(`chat-pins:${id}`, JSON.stringify({ list, hidden: 0, limit: 50 }));
+    }
     const sent = new Date(now - 80 * DAY).toISOString();
     await store.applyDelta("test-chat-old", "main", {
         server_time: new Date(now).toISOString(),
@@ -175,7 +196,10 @@ export async function fillWithTestChatPages(
 }
 
 /** The team's list of pictures, as it is kept on the device. */
-export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
+export async function fillWithTestPictures(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
     const language = testLanguage();
     const names = [
         ...CHATS[language].flatMap(({ kind, name, by }) =>
@@ -198,10 +222,25 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         place: "",
         timeZone: "",
         joined: null,
+        memberRole: "viewer",
     });
-    const people = [...new Set(names)]
+    const others = [...new Set(names)]
         .sort((one, two) => one.localeCompare(two))
         .map((name) => person(testId(name), name, testPicture(name) ?? ""));
+    const tonight = new Date().setHours(24, 0, 0, 0);
+    const me = {
+        ...person(userId, "Mika Lund", ""),
+        title: ja ? "プロダクトマネージャー" : "Product Manager",
+        about: ja
+            ? "**キオスクの立ち上げ**を担当しています。\n\n- 月曜日から木曜日は在宅"
+            : "I look after the **kiosk launch**.\n\n- At home from Monday to Thursday",
+        status: ja ? "🏡 在宅勤務" : "🏡 WFH",
+        statusUntil: tonight,
+        email: "mika@example.com",
+        joined: Date.UTC(2024, 8, 2),
+        memberRole: "editor" as const,
+    };
+    const people = [...others, me];
     // The one whose page the pictures show.
     Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
         title: ja ? "デザイナー" : "Designer",
@@ -358,6 +397,13 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day + 90,
             by: "Daniel Reyes",
             text: "リンドホルムの訪問は木曜日になりました",
+        },
+        {
+            name: "نادية حداد",
+            kind: direct,
+            ago: 3 * day - 30,
+            by: "نادية حداد",
+            text: "شكراً، الملف كامل الآن. أراك يوم 14.",
         },
         {
             name: "受付チーム",
@@ -575,6 +621,34 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             blocks: [line(words("いま電車の中で見ています。"), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["高橋 健一", "Clara Lind"] },
         },
+    ],
+};
+
+/** Messages in a row in the last group: a project's chat shows a name on each. */
+const GROUP_TALK: Record<"en" | "ja", [by: string, before: number, text: string][]> = {
+    en: [
+        ["Ben Okafor", 41, "The new badges are here."],
+        [
+            "Ben Okafor",
+            40,
+            "One for each of us, and two spare ones for the volunteers on Saturday.",
+        ],
+        ["Ben Okafor", 38, "They are in the top drawer."],
+        ["Clara Lind", 31, "Thank you! Who opens tomorrow?"],
+        ["me", 22, "I do."],
+        ["me", 21, "I’ll be there at half past nine and switch on the kiosks."],
+        ["Aiko Mori", 3, "Then I bring the tickets."],
+        ["Aiko Mori", 0, "See you all at ten"],
+    ],
+    ja: [
+        ["高橋 健一", 41, "新しい名札が届きました。"],
+        ["高橋 健一", 40, "全員分と、土曜日のボランティアの方のための予備が2枚あります。"],
+        ["高橋 健一", 38, "一番上の引き出しに入れてあります。"],
+        ["Clara Lind", 31, "ありがとうございます。明日は誰が開けますか？"],
+        ["me", 22, "わたしが開けます。"],
+        ["me", 21, "9時半に行って、キオスクの電源を入れておきます。"],
+        ["森 愛子", 3, "では、わたしはチケットを持っていきます。"],
+        ["森 愛子", 0, "では10時に集合しましょう"],
     ],
 };
 
@@ -860,10 +934,25 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
-    // For the search. The two chats that the pictures show from the inside have their own.
+    // For the search. The chats that the pictures show from the inside have their own.
+    const own = ["test-chat-2", "test-chat-3", "test-chat-8"];
     for (const { id, latestMessage } of rows) {
-        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+        if (!own.includes(id)) await store.save(latestMessage!);
     }
+    const { ago } = CHATS[language][7]!;
+    await store.applyDelta("test-chat-8", "main", {
+        server_time: new Date(now).toISOString(),
+        data: {
+            messages: GROUP_TALK[language]
+                .map(([by, before, text]) => ({
+                    by,
+                    ago: ago + before,
+                    blocks: [line(words(text))],
+                    ...(before === 40 && { reactions: { "🎉": ["Clara Lind", "me"] } }),
+                }))
+                .map(toMessage("test-chat-8", now, userId)),
+        },
+    });
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     // For the pictures that put the message field next to a sent message: a test session cannot

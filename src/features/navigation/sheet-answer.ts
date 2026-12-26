@@ -9,11 +9,12 @@ export function sheetAnswer<T>(route: Href) {
         waiting = null;
         next?.(value);
     };
-    const ask = (): Promise<T | null> => {
+    /** `to`: the same sheet, asked for something narrower. */
+    const ask = (to: Href = route): Promise<T | null> => {
         answer(null);
         return new Promise((resolve) => {
             waiting = resolve;
-            router.push(route);
+            router.push(to);
         });
     };
     return { ask, answer };

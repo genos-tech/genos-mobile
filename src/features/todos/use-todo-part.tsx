@@ -18,8 +18,7 @@ import { useToday } from "@/platform/use-today";
 import { colors } from "@/theme";
 import { format } from "@shared/format";
 import { nextDue } from "@shared/repeats";
-import { arrange, openCount, type TagFilter, titleText, type TodoEntry } from "@shared/todo-list";
-import { plain } from "@shared/search";
+import { arrange, openCount, type TagFilter, type TodoEntry } from "@shared/todo-list";
 
 import { Fold } from "./fold";
 import { RepeatLine, TodoLine } from "./todo-line";
@@ -42,21 +41,13 @@ export interface TodoPart {
     refresh: () => Promise<unknown> | void;
 }
 
-/** `front`: it is the part that is shown. `query`: only those with these words, all in one. */
-export function useTodoPart(front: boolean, query: string): TodoPart {
+/** `front`: it is the part that is shown. */
+export function useTodoPart(front: boolean): TodoPart {
     const t = useMessages();
     const times = useTimes();
     const today = useToday();
     const todos = useTodoActions();
-    const {
-        status,
-        todos: all,
-        tags,
-        repeats,
-        asOf,
-        offline,
-        putBack,
-    } = useTodos(front || query !== "");
+    const { status, todos: all, tags, repeats, asOf, offline, putBack } = useTodos(front);
     const { tick, stays } = useTick();
     const acts = useTodoActs();
     const [chosen, setTag] = useState<TagFilter>("all");
@@ -112,18 +103,6 @@ export function useTodoPart(front: boolean, query: string): TodoPart {
                 };
             });
         };
-        if (query) {
-            const words = plain(query).split(/\s+/);
-            const found = all.filter(({ done, title, key }) => {
-                const where = plain(titleText(title));
-                return (!done || stays.has(key)) && words.every((word) => where.includes(word));
-            });
-            // Each stands for itself here, also a part of another one.
-            return lines(
-                found.map((todo) => ({ todo, parts: [] })),
-                true
-            );
-        }
         const groups = arrange(all, { ...options, tag, stays });
         const again = repeats
             .filter(({ tagId }) => tag === "all" || tagId === (tag === "none" ? null : tag))
@@ -221,7 +200,7 @@ export function useTodoPart(front: boolean, query: string): TodoPart {
             ...fold("coming", t.todos.coming),
             ...fold("done", t.todos.doneToday),
         ];
-    }, [all, tags, repeats, query, tag, stays, open, today, times, tick, acts, t]);
+    }, [all, tags, repeats, tag, stays, open, today, times, tick, acts, t]);
 
     const retry = () => (todos ? void todos.again() : retryData());
     const empty = ready ? (

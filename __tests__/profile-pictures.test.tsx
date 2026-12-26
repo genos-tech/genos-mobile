@@ -17,6 +17,11 @@ jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
 }));
 
+const mockKeepFace = jest.fn();
+jest.mock("@/platform/push-faces", () => ({
+    keepFace: (...args: unknown[]) => mockKeepFace(...args),
+}));
+
 const BASE = "https://api.example.test";
 const PNG = Buffer.from("89504e470d0a1a0a0000000d494844520000000400000003", "hex");
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 10))));
@@ -155,6 +160,25 @@ test("a person's picture is fetched from our server and drawn over the letter", 
     ]);
     expect(picture()).toBeTruthy();
     expect(letter("B")).toBeTruthy();
+});
+
+test("a person's picture that is shown is kept for their notifications", async () => {
+    mockKeepFace.mockClear();
+    files();
+    await listOf(["ben", "user_profiles/ben/2.png"]);
+    await render(<Avatar name="Ben" size={40} userId="ben" />);
+    await settle();
+    expect(mockKeepFace.mock.calls).toEqual([["ben", expect.stringMatching(/^file:/)]]);
+});
+
+test("a picture of no person is not kept", async () => {
+    mockKeepFace.mockClear();
+    files();
+    await listOf();
+    await render(<Avatar name="Design" kind="group" size={40} path="user_profiles/g/1.png" />);
+    await settle();
+    expect(picture()).toBeTruthy();
+    expect(mockKeepFace).not.toHaveBeenCalled();
 });
 
 test("without a picture the letter stays and nothing is fetched", async () => {

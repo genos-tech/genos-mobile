@@ -6,12 +6,16 @@ import { colors, icons, radius } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
+/** Of the size, as the web app's. */
+const TEAM_CORNER = 0.28;
+
 /**
- * Stands for a person, a group or a project: their picture, else the first letter or a symbol. The
- * name next to it is what is read.
+ * Stands for a person, a group, a project or a team: their picture, else the first letter or a
+ * symbol. A team is a rounded square, as on the web. The name next to it is what is read.
  */
 export function Avatar({
     name,
+    letters,
     kind = "person",
     size,
     online,
@@ -21,7 +25,9 @@ export function Avatar({
     path,
 }: PictureOf & {
     name: string;
-    kind?: "person" | "group" | "project";
+    /** In place of the first letter, where that is not enough to tell two apart. */
+    letters?: string;
+    kind?: "person" | "group" | "project" | "team";
     size: number;
     /** Draws the green dot. Say it in words next to it. */
     online?: boolean;
@@ -38,7 +44,8 @@ export function Avatar({
             style={{
                 width: size,
                 height: size,
-                borderRadius: radius.full,
+                borderRadius: kind === "team" ? size * TEAM_CORNER : radius.full,
+                borderCurve: "continuous",
                 borderWidth: StyleSheet.hairlineWidth,
                 borderColor: colors.separator,
                 backgroundColor: onSheet ? colors.fill2 : colors.fill,
@@ -47,18 +54,18 @@ export function Avatar({
                 overflow: "hidden",
             }}
         >
-            {kind === "person" ? (
+            {kind === "person" || kind === "team" ? (
                 <ThemedText
                     // Its circle has a fixed size, so the letter has too.
                     allowFontScaling={false}
                     style={{
-                        fontSize: Math.round(size * 0.42),
+                        fontSize: Math.round(size * (letters && letters.length > 1 ? 0.36 : 0.42)),
                         fontWeight: "600",
                         color: colors.textSecondary,
                     }}
                 >
                     {/* A whole character, also when it is not a single unit of text. */}
-                    {[...name][0]?.toLocaleUpperCase() ?? ""}
+                    {letters ?? [...name][0]?.toLocaleUpperCase() ?? ""}
                 </ThemedText>
             ) : (
                 <SymbolView

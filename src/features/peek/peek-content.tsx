@@ -31,6 +31,7 @@ import { plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
 import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
+import { GENOS, isGenosAuthor } from "@shared/genos-author";
 import type { Message } from "@shared/messages";
 import { statusName } from "@shared/task-list";
 
@@ -420,7 +421,10 @@ function TaskPeek({ id }: { id: string }) {
                                 variant="footnote"
                                 style={{ flexShrink: 1, fontWeight: "600" }}
                             >
-                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                                {[
+                                    isGenosAuthor(comment.by.userId) ? GENOS : comment.by.name,
+                                    times.short(comment.at, now),
+                                ].join(" · ")}
                             </ThemedText>
                             {comment.app ? <ViaAppMark app={comment.app} /> : null}
                         </View>

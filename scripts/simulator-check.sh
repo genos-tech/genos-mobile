@@ -320,6 +320,14 @@ team=(-genosTestSession 1 -genosTestPath /choose-team)
 check choose-team-light light welcome "${team[@]}"
 check choose-team-dark dark welcome "${team[@]}"
 check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
+# A person in no team: their workspace is being made, or they join a team or create one here.
+none=(-genosTestSession 1)
+check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
+more check no-team-invited-japanese light welcome "${none[@]}" -genosTestPath /no-team-invited "${japanese[@]}"
+check no-team-waiting-dark dark welcome "${none[@]}" -genosTestPath /no-team-waiting
+more check no-team-waiting-japanese light welcome "${none[@]}" -genosTestPath /no-team-waiting "${japanese[@]}"
+largest no-team-waiting-large-text light welcome "${none[@]}" -genosTestPath /no-team-waiting
 # A version the server does not take any more.
 old=(-genosTestPath /update)
 check update-light light update "${old[@]}"
@@ -377,6 +385,12 @@ check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
+# Messages of one person in a row, in a group.
+group_chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-8)
+check chat-group-light light chat "${group_chat[@]}"
+check chat-group-dark dark chat "${group_chat[@]}"
+check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
+largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
 # Who somebody is, and who a group such as "@design" stands for.
 person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
@@ -385,6 +399,37 @@ check person-dark dark person "${person[@]}"
 check person-japanese light person -genosTestSession 1 \
     -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
 largest person-large-text light person "${person[@]}"
+
+# One's own page, and what is changed from it.
+own=(-genosTestSession 1 -genosTestPath /person/test-user)
+check own-page-light light person "${own[@]}"
+check own-page-dark dark person "${own[@]}"
+check own-page-japanese light person "${own[@]}" "${japanese[@]}"
+largest own-page-large-text light person "${own[@]}"
+status=(-genosTestSession 1 -genosTestPath /status)
+check status-light light status "${status[@]}"
+check status-dark dark status "${status[@]}"
+check status-japanese light status "${status[@]}" "${japanese[@]}"
+largest status-large-text light status "${status[@]}"
+check status-end-menu-light light status-end "${status[@]}" -genosTestPress status-end
+edit=(-genosTestSession 1 -genosTestPath /edit-profile)
+check edit-profile-light light edit-profile "${edit[@]}"
+check edit-profile-dark dark edit-profile "${edit[@]}"
+check edit-profile-japanese light edit-profile "${edit[@]}" "${japanese[@]}"
+largest edit-profile-large-text light edit-profile "${edit[@]}"
+check edit-picture-menu-light light edit-picture "${edit[@]}" -genosTestPress edit-picture
+
+# What an editor changes in the team. The page of the team and of a person in it are above and below.
+check member-role-menu-light light member-role "${person[@]}" -genosTestPress member-role
+team_edit=(-genosTestSession 1 -genosTestPath /edit-team)
+check edit-team-light light edit-team "${team_edit[@]}"
+check edit-team-dark dark edit-team "${team_edit[@]}"
+invite=(-genosTestSession 1 -genosTestPath /invite)
+check invite-light light invite "${invite[@]}"
+check invite-japanese light invite "${invite[@]}" "${japanese[@]}"
+check invite-results-light light invite-results "${invite[@]}" -genosTestPress invite-results
+check invite-results-dark dark invite-results "${invite[@]}" -genosTestPress invite-results
+largest invite-results-large-text light invite-results "${invite[@]}" -genosTestPress invite-results
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
 team_page=(-genosTestSession 1 -genosTestPath /team)
@@ -392,23 +437,38 @@ check team-light light team "${team_page[@]}"
 check team-dark dark team "${team_page[@]}"
 check team-japanese light team "${team_page[@]}" "${japanese[@]}"
 largest team-large-text light team "${team_page[@]}"
+# The one search: what stands there before anything is typed, then what is found, of every kind.
+find=(-genosTestSession 1 -genosTestPath "/search?scope=all")
+check find-light light find "${find[@]}"
+check find-dark dark find "${find[@]}"
+check find-japanese light find "${find[@]}" "${japanese[@]}"
+largest find-large-text light find "${find[@]}"
+find_demo=("${find[@]}" -genosTestPress search -genosTestQuery demo)
+check find-results-light light search "${find_demo[@]}"
+check find-results-dark dark search "${find_demo[@]}"
+check find-results-japanese light search "${find[@]}" -genosTestPress search \
+    -genosTestQuery デモ "${japanese[@]}"
+largest find-results-large-text light search "${find_demo[@]}"
+check find-results-offline-light light search "${find_demo[@]}" -genosTestOffline 1
+check find-none-light light search "${find[@]}" -genosTestPress search -genosTestQuery giraffe
+check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
-search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
+search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
+search=("${search_chats[@]}" -genosTestQuery demo)
 check search-light light search "${search[@]}"
 check search-dark dark search "${search[@]}"
-check search-japanese light search -genosTestSession 1 -genosTestPress search \
+check search-japanese light search "${search_chats[@]}" \
     -genosTestQuery デモ "${japanese[@]}"
 largest search-large-text light search "${search[@]}"
 check search-offline-light light search "${search[@]}" -genosTestOffline 1
-check search-none-light light search -genosTestSession 1 -genosTestPress search \
-    -genosTestQuery giraffe
+check search-none-light light search "${search_chats[@]}" -genosTestQuery giraffe
 # The same, typed a second after the field was opened, as a person does. Above it is typed at once,
 # while the bar still moves. In both the first result is below the field. A field that did not open,
 # or lost the keyboard before the picture, fails the check.
 search_later=(-genosTestTypeLater 1)
 check search-later-light light search "${search[@]}" "${search_later[@]}"
 check search-later-dark dark search "${search[@]}" "${search_later[@]}"
-check search-later-japanese light search -genosTestSession 1 -genosTestPress search \
+check search-later-japanese light search "${search_chats[@]}" \
     -genosTestQuery デモ "${search_later[@]}" "${japanese[@]}"
 largest search-later-large-text light search "${search[@]}" "${search_later[@]}"
 check search-later-offline-light light search "${search[@]}" "${search_later[@]}" \
@@ -648,6 +708,39 @@ check chat-profile-project-light light chat-profile -genosTestSession 1 \
 check chat-profile-archived-light light chat-profile -genosTestSession 1 \
     -genosTestPath /chat/test-chat-old/profile
 check chat-archived-light light chat -genosTestSession 1 -genosTestPath /chat/test-chat-old
+pins=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/pinned)
+check chat-pinned-light light chat-pinned "${pins[@]}"
+check chat-pinned-swipe-dark dark pinned-swipe "${pins[@]}" -genosTestPress pinned-swipe
+check chat-pinned-japanese light chat-pinned "${pins[@]}" "${japanese[@]}"
+largest chat-pinned-large-text light chat-pinned "${pins[@]}"
+check chat-pinned-empty-light light chat-pinned -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-4/pinned
+check chat-profile-people-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-people/profile
+check chat-profile-leave-dark dark chat-profile-leave -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-people/profile -genosTestPress chat-profile-leave
+own=(-genosTestSession 1 -genosTestPath /chat/test-chat-own/profile)
+check chat-own-light light chat-profile "${own[@]}"
+check chat-own-dark dark chat-profile "${own[@]}"
+check chat-own-japanese light chat-profile "${own[@]}" "${japanese[@]}"
+largest chat-own-large-text light chat-profile "${own[@]}"
+check chat-member-light light chat-member "${own[@]}" -genosTestPress chat-member
+check chat-member-japanese dark chat-member "${own[@]}" -genosTestPress chat-member "${japanese[@]}"
+edits=(-genosTestSession 1 -genosTestPath "/edit-group?chat=test-chat-own")
+check edit-group-light light edit-group "${edits[@]}"
+check edit-group-dark dark edit-group "${edits[@]}"
+check edit-group-japanese light edit-group "${edits[@]}" "${japanese[@]}"
+largest edit-group-large-text light edit-group "${edits[@]}"
+deletes=(-genosTestSession 1 -genosTestPath "/delete-group?chat=test-chat-own")
+check delete-group-light light delete-group "${deletes[@]}"
+check delete-group-hard-dark dark delete-group-hard "${deletes[@]}" -genosTestPress delete-group-hard
+check delete-group-japanese light delete-group "${deletes[@]}" "${japanese[@]}"
+largest delete-group-large-text light delete-group "${deletes[@]}"
+adds=(-genosTestSession 1 -genosTestPath "/add-people?chat=test-chat-people")
+check add-people-light light add-people-pick "${adds[@]}" -genosTestPress add-people-pick
+check add-people-dark dark add-people-pick "${adds[@]}" -genosTestPress add-people-pick
+check add-people-japanese light add-people "${adds[@]}" "${japanese[@]}"
+largest add-people-large-text light add-people "${adds[@]}"
 # A project's milestones and running sprint, and a new milestone.
 project=(-genosTestSession 1 -genosTestPath /project/1)
 milestones=("${project[@]}" -genosTestPress project-milestones)
@@ -802,6 +895,30 @@ check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
+# A person in several teams: the team that is open on every tab, the list of them, and the change.
+teams=(-genosTestSession 1 -genosTestTeams 1)
+check teams-chats-light light chats "${teams[@]}"
+check teams-chats-dark dark chats "${teams[@]}"
+more check teams-chats-japanese light chats "${teams[@]}" "${japanese[@]}"
+largest teams-chats-large-text light chats "${teams[@]}"
+check teams-account-light light account "${teams[@]}" -genosTestPath /account
+more check teams-account-dark dark account "${teams[@]}" -genosTestPath /account
+more check teams-account-japanese light account "${teams[@]}" -genosTestPath /account "${japanese[@]}"
+more largest teams-account-large-text light account "${teams[@]}" -genosTestPath /account
+check teams-list-light light teams "${teams[@]}" -genosTestPress teams
+check teams-list-dark dark teams "${teams[@]}" -genosTestPress teams
+more check teams-list-japanese light teams "${teams[@]}" -genosTestPress teams "${japanese[@]}"
+largest teams-list-large-text light teams "${teams[@]}" -genosTestPress teams
+check teams-changed-light light change-team "${teams[@]}" -genosTestPress change-team
+# Join a team or create one, for a person who is in one.
+join=(-genosTestSession 1 -genosTestPath /join-team)
+check join-team-found-light light team-find "${join[@]}" -genosTestPress team-find
+more check join-team-found-dark dark team-find "${join[@]}" -genosTestPress team-find
+more largest join-team-found-large-text light team-find "${join[@]}" -genosTestPress team-find
+more check join-team-invited-japanese light team-invited "${join[@]}" -genosTestPress team-invited "${japanese[@]}"
+check join-team-create-light light team-create "${join[@]}" -genosTestPress team-create
+more check join-team-create-japanese dark team-create "${join[@]}" -genosTestPress team-create "${japanese[@]}"
+more largest join-team-create-large-text light team-create "${join[@]}" -genosTestPress team-create
 
 # Report and block, which the server has switched off: the test build switches it on. The value
 # names who is blocked.
@@ -950,7 +1067,7 @@ touches() {
         echo "FAIL touch: a tap did not do what it should." >&2
         return 1
     fi
-    echo "PASS touch: names open under a finger."
+    echo "PASS touch: names open under a finger, and so does the list of teams."
 }
 if [ "$share" = 1 ] && ! touches; then
     failed=$((failed + 1))

@@ -29,6 +29,7 @@ jest.mock("react-native/Libraries/Settings/Settings", () => ({
     __esModule: true,
     default: { get: jest.fn(), set: jest.fn() },
 }));
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
 jest.mock("@/platform/key-store", () => {
     const { MemoryStore } = jest.requireActual("./helpers/fake-session");
     return {
@@ -158,6 +159,20 @@ test.each([
     await render(<WelcomeScreen />);
     expect(await screen.findByText("Mika Lund")).toBeOnTheScreen();
     expect(screen.queryAllByText(/Kiosk Works|Lindholm|佐藤/)).toHaveLength(count);
+});
+
+test.each([
+    ["/no-team", /Team ID or invitation link/],
+    ["/no-team-starting", /Setting up your workspace/],
+    ["/no-team-invited", /You were invited to a team/],
+    ["/no-team-waiting", /Waiting for the owner to agree/],
+])("a person in no team: %s", async (path, says) => {
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK = "1";
+    asked("genosTestPath", path);
+    const { account, ...tokens } = testGrant();
+    await session.start({ ...tokens, account: { ...account, teamId: null } });
+    await render(<WelcomeScreen />);
+    expect(await screen.findByText(says)).toBeOnTheScreen();
 });
 
 test("the notes of every picture are on the device", async () => {

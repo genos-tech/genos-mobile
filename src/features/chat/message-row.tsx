@@ -15,6 +15,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
+import { GenosMark } from "@/components/genos-mark";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
@@ -26,6 +27,7 @@ import {
     useOutgoing,
     useSending,
 } from "@/features/files/use-files";
+import { useIsPinned } from "@/features/chat-page/use-pins";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openScreen } from "@/features/links/open-address";
 import { FoldLine } from "@/features/safety/fold-line";
@@ -39,6 +41,7 @@ import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { shownName } from "@shared/file-kind";
 import { format } from "@shared/format";
+import { GENOS, isGenosAuthor } from "@shared/genos-author";
 import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
@@ -75,7 +78,8 @@ export interface RowActions {
     react: (message: Message, emoji: string) => void;
     /** Shows who reacted, starting with one emoji. */
     who: (message: Message, emoji?: string) => void;
-    reactMore: (message: Message) => void;
+    /** Left out where nothing can be changed. */
+    reactMore?: (message: Message) => void;
     /** What can be done with one that was not sent, or not yet. */
     notSent: (item: Unsent, text: string) => MenuItem[];
 }
@@ -207,8 +211,10 @@ const senderOf = (item: Item, me: Me) => {
               avatarImgPath?: string;
               isSystemUser?: boolean;
           } | null);
+    const genos = !isUnsent(item) && isGenosAuthor(sender?.userId);
     return {
-        name: sender?.userName ?? "",
+        genos,
+        name: genos ? GENOS : (sender?.userName ?? ""),
         mine: sender?.userId === me.userId,
         userId: sender?.userId,
         /** Whose page there is. A project writes some lines itself, and is nobody. */
@@ -226,7 +232,7 @@ function Content(props: RowProps) {
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine, userId, personId, picture } = senderOf(item, me);
+    const { genos, name, mine, userId, personId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -287,6 +293,7 @@ function Content(props: RowProps) {
     };
 
     const flag = useFlagMark(id, times);
+    const pinned = useIsPinned(bare ? null : message);
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
@@ -312,6 +319,7 @@ function Content(props: RowProps) {
             .join(", "),
         replies ? format(t.chat.thread.replies, { count: replies }) : null,
         failedReply ? t.chat.thread.notSent : null,
+        pinned ? t.pinned.mark : null,
         flag ? t.chat.flagged : null,
         flag?.remind ? format(t.chat.reminderSet, { time: flag.remind }) : null,
     ];
@@ -325,10 +333,10 @@ function Content(props: RowProps) {
         ...(personId ? [{ name: t.person.title, open: () => openPerson(personId, sender) }] : []),
         ...(message && reply ? [{ name: t.chat.thread.reply, open: () => reply(message) }] : []),
         ...(message && on && groups.length
-            ? [
-                  { name: t.reactions.who, open: () => on.who(message) },
-                  { name: t.reactions.add, open: () => on.reactMore(message) },
-              ]
+            ? [{ name: t.reactions.who, open: () => on.who(message) }]
+            : []),
+        ...(message && on?.reactMore && groups.length
+            ? [{ name: t.reactions.add, open: () => on.reactMore?.(message) }]
             : []),
         ...(openMenu ? [{ name: t.chat.menu, open: openMenu }] : []),
         // Two links can have the same words.
@@ -363,6 +371,7 @@ function Content(props: RowProps) {
                     <ViaAppMark app={app} spoken />
                 </View>
             ) : null}
+            {pinned ? <PinMark /> : null}
             {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
         </>
     );
@@ -410,6 +419,8 @@ function Content(props: RowProps) {
                 large ? null : (
                     <View style={{ width: AVATAR }} />
                 )
+            ) : genos ? (
+                <GenosMark size={AVATAR} />
             ) : bare || !personId ? (
                 <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             ) : (
@@ -445,7 +456,7 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
-                {joined && (edited || flag) ? <View style={line}>{marks}</View> : null}
+                {joined && (edited || pinned || flag) ? <View style={line}>{marks}</View> : null}
                 {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
                 ) : null}
@@ -484,7 +495,7 @@ function Content(props: RowProps) {
                         groups={groups}
                         onPress={(emoji) => on?.react(message, emoji)}
                         onLongPress={(emoji) => on?.who(message, emoji)}
-                        onAdd={() => on?.reactMore(message)}
+                        onAdd={on?.reactMore && (() => on.reactMore?.(message))}
                     />
                 ) : null}
                 {message && replies ? (
@@ -533,6 +544,20 @@ function Sending({ files }: { files: Attachment[] }) {
 }
 
 /** Beside the name: the person flagged this message, and when they are reminded of it. */
+/** As beside a pinned chat in the list. */
+function PinMark() {
+    const size = MARK * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <SymbolView
+            testID="mark-pinned"
+            name="pin.fill"
+            tintColor={colors.textTertiary}
+            size={size}
+            style={{ alignSelf: "center" }}
+        />
+    );
+}
+
 function FlagMark({ remind, large }: { remind: string | null; large: boolean }) {
     const size = MARK * Math.max(1, useWindowDimensions().fontScale);
     return (
