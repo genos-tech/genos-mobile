@@ -73,7 +73,8 @@ async function setup(rows: ReturnType<typeof row>[] = [row("d1")]) {
         },
     } as unknown as Api;
     const start = async (connect = true) => {
-        const drafts = createAppDrafts({ store, api, undoMs: () => 5_000 });
+        const isHere = (chat: string) => chat !== "elsewhere";
+        const drafts = createAppDrafts({ store, api, isHere, undoMs: () => 5_000 });
         made.push(drafts);
         await drafts.open();
         if (connect) await drafts.onConnected();
@@ -134,6 +135,38 @@ test("what is known stays on the device, also which one is in the field", async 
     await settle();
     server.down = true;
     expect(shown(await start())).toEqual({ c1: ["d1", "used"] });
+});
+
+test("a draft for a chat of another team is not written into this team's data", async () => {
+    const { server, store, start } = await setup([
+        row("d1"),
+        row("d2", "elsewhere"),
+        row("d3", "elsewhere", "m1"),
+    ]);
+    (await start()).use("c1");
+    await settle();
+    expect(await store.mark("chat.app_drafts")).not.toMatch(/d2|d3/);
+    server.down = true;
+    expect(shown(await start())).toEqual({ c1: ["d1", "used"] });
+});
+
+test("one in a field is kept whatever the list of chats says, so it is not offered again", async () => {
+    const { server, store, start } = await setup([row("d1", "elsewhere")]);
+    (await start()).use("elsewhere");
+    await settle();
+    server.down = true;
+    expect((await start()).take("elsewhere")).toBe("d1");
+    // As an earlier version of the app kept it, without its chat.
+    const kept = (chat?: string) => ({
+        ...{ id: "d2", field: "c1", body: [line("x")], at: 0 },
+        chat,
+    });
+    await store.setMark("chat.app_drafts", JSON.stringify({ drafts: [kept()], used: {} }));
+    server.down = false;
+    server.rows = [row("d2")];
+    await start();
+    await settle();
+    expect(await store.mark("chat.app_drafts")).toContain('"chat":"c1"');
 });
 
 test("an emptied field offers it again, and a newer one takes its place", async () => {

@@ -31,6 +31,7 @@ function conversation(options: { get?: Api["get"]; draft?: string } = {}) {
         locale: () => "ja",
         draft: options.draft,
         keepDraft: (value) => kept.push(value),
+        newId: () => "key",
     });
     const send = async (question: string) => {
         ask.write(question);
@@ -579,6 +580,7 @@ describe("about one thing", () => {
 describe("what can be done with an answer", () => {
     async function answered(api: Partial<Api>) {
         const server = askServer();
+        let keys = 0;
         const ask = createAsk({
             server: {
                 api: api as Api,
@@ -591,6 +593,7 @@ describe("what can be done with an answer", () => {
             teamId: "team",
             locale: () => "en",
             keepDraft: () => {},
+            newId: () => `key-${(keys += 1)}`,
         });
         ask.write("Close it");
         ask.send();
@@ -624,6 +627,17 @@ describe("what can be done with an answer", () => {
         await ask.rate(turn().id, 1);
         expect(turn().rating).toBeUndefined();
         expect(post).toHaveBeenLastCalledWith(expect.any(String), { rating: 0, comment: "" });
+    });
+
+    test("a note whose answer was lost is asked for again with the same key", async () => {
+        const post = jest.fn().mockRejectedValueOnce(new ApiError("offline"));
+        post.mockResolvedValue({ noteId: 41 });
+        const { ask, turn } = await answered({ post } as unknown as Partial<Api>);
+        const words = { userId: "me", fallback: "", intro: String, nameOf: () => "", web: "" };
+        expect(await ask.saveAsNote(turn().id, words)).toBe("failed");
+        expect(await ask.saveAsNote(turn().id, words)).toBe("saved");
+        expect(post.mock.calls.map(([, sent]) => sent.correlation_id)).toEqual(["key-1", "key-1"]);
+        expect(turn().noteId).toBe("41");
     });
 
     test("a rating that was not saved is taken off again", async () => {

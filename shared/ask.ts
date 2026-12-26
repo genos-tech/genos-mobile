@@ -104,6 +104,8 @@ export interface AskTurn {
     undo?: UndoStep[];
     /** The note it was saved as, and whether that is under way. */
     noteId?: string;
+    /** Goes with every try to save it, so that one whose answer was lost makes no second note. */
+    noteKey?: string;
     saving?: boolean;
 }
 
@@ -164,6 +166,8 @@ export interface AskOptions {
     /** The question as it was typed when the app was last open. */
     draft?: string;
     keepDraft: (text: string) => unknown;
+    /** A UUID. */
+    newId: () => string;
     onError?: (error: unknown) => void;
 }
 
@@ -280,6 +284,7 @@ export function createAsk({
     locale,
     draft = "",
     keepDraft,
+    newId,
     onError = () => {},
 }: AskOptions) {
     let state: AskState = { ...EMPTY, draft };
@@ -772,12 +777,13 @@ export function createAsk({
         async saveAsNote(id: string, words: NoteWords): Promise<"saved" | "limit" | "failed"> {
             const turn = turnBy(id);
             if (!turn || !server || turn.saving || turn.noteId) return "failed";
-            change(id, { saving: true });
+            const key = turn.noteKey ?? newId();
+            change(id, { saving: true, noteKey: key });
             try {
                 const title = answerTitle(turn.question, words.fallback);
                 const who = { teamId, userId: words.userId };
                 const body = noteBlocks(turn, words);
-                const noteId = await saveNote(server.api, who, { title, body });
+                const noteId = await saveNote(server.api, who, { key, title, body });
                 change(id, { saving: false, noteId });
                 return "saved";
             } catch (error) {

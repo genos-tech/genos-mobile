@@ -94,7 +94,9 @@ export function EventRow({
                     style={{
                         width: large ? undefined : TIME_WIDTH,
                         flexDirection: large ? "row" : "column",
-                        gap: large ? spacing.sm : 0,
+                        // At the largest sizes the two times do not fit side by side.
+                        flexWrap: large ? "wrap" : "nowrap",
+                        columnGap: large ? spacing.sm : 0,
                     }}
                 >
                     <ThemedText

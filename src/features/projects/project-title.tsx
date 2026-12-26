@@ -7,7 +7,7 @@ import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
 
 /** Of a project's tasks: one button before the title, and three after it. */
-const TASK_BUTTONS = 232;
+const TASK_BUTTONS = 248;
 
 export function ProjectTitle({
     id,

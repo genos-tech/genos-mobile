@@ -171,7 +171,9 @@ function isSame(a: unknown, b: unknown): boolean {
 /** The request may have done its work although it failed here. */
 export const isUnclear = (error: unknown): boolean =>
     !(error instanceof ApiError) ||
-    (!error.unsent && (error.kind === "offline" || error.kind === "server"));
+    (!error.unsent &&
+        !error.limitReached &&
+        (error.kind === "offline" || error.kind === "server"));
 
 /** Is told of each change made here, and with null when it was not saved after all. */
 export type Follower = (id: string, change: TaskChange | null) => void;
