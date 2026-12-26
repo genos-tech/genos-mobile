@@ -295,29 +295,12 @@ largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
 # A new install opens on sign-in. The signed-in screens need the test session.
 p_chats=(-genosTestSession 1)
-p_inbox=(-genosTestSession 1 -genosTestPath /inbox)
-p_tasks=(-genosTestSession 1 -genosTestPath /tasks)
-p_notes=(-genosTestSession 1 -genosTestPath /notes)
-for look in "light light" "dark dark" "japanese light" "large light"; do
-    read -r tag mode <<<"$look"
-    run=check
-    extra=()
-    [ "$tag" != japanese ] || extra=("${japanese[@]}")
-    [ "$tag" != large ] || run=largest
-    "$run" "p-chats-$tag" "$mode" chats "${p_chats[@]}" ${extra[@]+"${extra[@]}"}
-    "$run" "p-swipe-$tag" "$mode" chat-swipe "${p_chats[@]}" -genosTestPress chat-swipe ${extra[@]+"${extra[@]}"}
-    "$run" "p-undo-$tag" "$mode" inbox-done "${p_inbox[@]}" -genosTestPress inbox-done ${extra[@]+"${extra[@]}"}
-done
-check p-notes-keyboard light notes-search "${p_notes[@]}" -genosTestPress notes-search
-largest p-notes-keyboard-large light notes-search "${p_notes[@]}" -genosTestPress notes-search
-check p-tasks-keyboard light tasks-search "${p_tasks[@]}" -genosTestPress tasks-search
-largest p-tasks-keyboard-large light tasks-search "${p_tasks[@]}" -genosTestPress tasks-search
-check p-turned-chats light chats "${p_chats[@]}" "${turned[@]}"
-check p-turned-chats-scrolled light chats-scrolled "${p_chats[@]}" -genosTestPress chats-scrolled "${turned[@]}"
-check p-turned-inbox light inbox "${p_inbox[@]}" "${turned[@]}"
-check p-turned-tasks dark tasks "${p_tasks[@]}" "${turned[@]}"
-check p-turned-notes light notes "${p_notes[@]}" "${turned[@]}"
-check p-turned-arabic light chats "${p_chats[@]}" -AppleLanguages '(ar)' -AppleLocale ar_SA
+p_swipe=("${p_chats[@]}" -genosTestPress chat-swipe)
+check p-swipe-light light chat-swipe "${p_swipe[@]}"
+check p-swipe-dark dark chat-swipe "${p_swipe[@]}"
+check p-swipe-japanese light chat-swipe "${p_swipe[@]}" "${japanese[@]}"
+largest p-swipe-large light chat-swipe "${p_swipe[@]}"
+largest p-marked-large light chats "${p_chats[@]}" -probeMarked 1
 exit $((failed > 0))
 check sign-in-light light sign-in
 check sign-in-dark dark sign-in

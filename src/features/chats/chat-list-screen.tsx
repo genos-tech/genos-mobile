@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, View } from "react-native";
+import { RefreshControl, Settings, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -95,7 +95,8 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     );
     const unreadChat = chats.find(({ unreadCount }) => unreadCount > 0) ?? chats[0];
     useTestPress("chat-peek", unreadChat ? () => peek(unreadChat.id) : null);
-    const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
+    const some = filter === "all" ? chats : chats.filter(FILTERS[filter]);
+    const shown = Settings.get("probeMarked") ? some.filter((chat) => chat.markedUnread) : some;
     const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
 
     const pull = async () => {

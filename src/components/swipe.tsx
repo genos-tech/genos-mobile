@@ -219,9 +219,10 @@ export function Swipe({
         testPress ?? "",
         testPress
             ? () => {
-                  begin(-1);
+                  const side = testPress === "chat-swipe" ? 1 : -1;
+                  begin(side);
                   setOpen(true);
-                  x.set(least);
+                  x.set(side === 1 ? most : least);
               }
             : null
     );
