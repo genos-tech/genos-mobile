@@ -36,14 +36,16 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                 const kept = await copies.read(kind, id);
                 setCopy((shown) => (shown ? kept : shown));
             };
+            // A database that has closed meanwhile (a sign-out) leaves nothing to show anew.
+            const quietly = () => renew().catch(() => {});
             void copies
                 .read(kind, id)
                 .catch(() => null)
                 .then((kept) => {
                     setCopy((shown) => (shown === undefined ? kept : shown));
-                    return renew();
+                    return quietly();
                 });
-            return () => void setTimeout(() => void renew(), SAVED_AFTER_MS);
+            return () => void setTimeout(() => void quietly(), SAVED_AFTER_MS);
         }, [copies, kind, id])
     );
     // A device whose database did not open has no copy.

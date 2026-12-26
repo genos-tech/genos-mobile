@@ -60,7 +60,8 @@ export function NoteCopyView({
                 }}
                 scrollEventThrottle={100}
                 onScroll={({ nativeEvent }) => {
-                    if (Math.abs(nativeEvent.contentOffset.y) > MOVED) onMoved();
+                    // Pulled down at the top is not reading on.
+                    if (nativeEvent.contentOffset.y > MOVED) onMoved();
                 }}
             >
                 <View
