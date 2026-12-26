@@ -25,3 +25,15 @@ export function useTeamEmoji(name: string | null): TeamEmoji | undefined {
         return names.get(name);
     }, [team, name]);
 }
+
+const none = () => null;
+
+/** The small picture kept for this address, or null. */
+export function useKeptPicture(url: string): string | null {
+    const state = useDataState();
+    const pictures = state.status === "ready" ? state.data.pictures : null;
+    return useSyncExternalStore(
+        pictures?.subscribe ?? never,
+        pictures ? () => pictures.find(url) : none
+    );
+}

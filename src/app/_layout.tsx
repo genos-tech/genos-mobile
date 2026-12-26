@@ -12,6 +12,7 @@ import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
+import { NotNotified } from "@/features/chat/not-notified";
 import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
@@ -72,6 +73,7 @@ function Root() {
             <KeyboardProvider>
                 {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
                 {!outdated && open ? <KeptViewKeeper /> : null}
+                {!outdated && open ? <NotNotified /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />

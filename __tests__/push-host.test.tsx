@@ -2,6 +2,7 @@
 import { act } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { renderRouter, screen } from "expo-router/testing-library";
+import { AppState } from "react-native";
 
 import { session } from "@/features/session/session";
 import { HEARTBEAT_PATH, PUSH_PATH } from "@/features/push/push";
@@ -54,6 +55,39 @@ jest.mock("@/features/session/session", () => {
     };
 });
 
+// What the two lists say and when the server last answered them: played, as a server would.
+const mockLists = {
+    now: {
+        chats: 0,
+        inbox: 0,
+        chatsAsOf: null as number | null,
+        inboxAsOf: null as number | null,
+    },
+    told: new Set<() => void>(),
+};
+function answered(change: Partial<typeof mockLists.now>) {
+    mockLists.now = { ...mockLists.now, ...change };
+    mockLists.told.forEach((tell) => tell());
+}
+const mockList = (field: keyof typeof mockLists.now) => () =>
+    jest.requireActual("react").useSyncExternalStore(
+        (tell: () => void) => {
+            mockLists.told.add(tell);
+            return () => mockLists.told.delete(tell);
+        },
+        () => mockLists.now[field]
+    );
+jest.mock("@/features/chats/use-chats", () => ({
+    ...jest.requireActual("@/features/chats/use-chats"),
+    useUnreadChats: mockList("chats"),
+    useChatsAsOf: mockList("chatsAsOf"),
+}));
+jest.mock("@/features/inbox/use-inbox", () => ({
+    ...jest.requireActual("@/features/inbox/use-inbox"),
+    useInboxCount: mockList("inbox"),
+    useInboxAsOf: mockList("inboxAsOf"),
+}));
+
 let mockHandler: any = null;
 let mockTapped: any = null;
 jest.mock("expo-notifications", () => ({
@@ -81,6 +115,7 @@ async function start(path: string) {
 }
 
 beforeEach(() => {
+    answered({ chats: 0, inbox: 0, chatsAsOf: null, inboxAsOf: null });
     mockSent.length = 0;
     mockTapped = null;
     jest.clearAllMocks();
@@ -120,6 +155,51 @@ test("a tap opens a task, and nobody is asked for anything outside a chat", asyn
     expect(screen).toHavePathname("/task/57");
     expect(mockPhone.ask).not.toHaveBeenCalled();
     expect(posted(PUSH_PATH)).toEqual([]);
+});
+
+test("the icon keeps the notification's number until the server has answered", async () => {
+    // What the device kept from the last run: older than any notification since.
+    answered({ chats: 1, inbox: 2, chatsAsOf: 1000, inboxAsOf: 1000 });
+    await start("/inbox");
+    expect(mockPhone.setBadge).not.toHaveBeenCalled();
+    // One list is not the number.
+    await act(async () => answered({ chats: 4, chatsAsOf: Date.now() }));
+    expect(mockPhone.setBadge).not.toHaveBeenCalled();
+    await act(async () => answered({ inbox: 96, inboxAsOf: Date.now() }));
+    expect(mockPhone.setBadge).toHaveBeenLastCalledWith(100);
+    // Read here: the icon follows at once.
+    await act(async () => answered({ inbox: 95 }));
+    expect(mockPhone.setBadge).toHaveBeenLastCalledWith(99);
+});
+
+test("back in front, the old copy is not written over the notification's number", async () => {
+    const listeners: ((state: string) => void)[] = [];
+    const listen = jest.spyOn(AppState, "addEventListener").mockImplementation((_, listener) => {
+        listeners.push(listener as (state: string) => void);
+        return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const to = (state: string) => act(async () => listeners.forEach((tell) => tell(state)));
+    await start("/inbox");
+    await act(async () =>
+        answered({ chats: 1, inbox: 2, chatsAsOf: Date.now(), inboxAsOf: Date.now() })
+    );
+    expect(mockPhone.setBadge).toHaveBeenLastCalledWith(3);
+
+    await to("background");
+    mockPhone.setBadge.mockClear();
+    await act(async () => void jest.advanceTimersByTime(60_000));
+    await to("active");
+    expect(mockPhone.setBadge).not.toHaveBeenCalled();
+    // The same number as before still replaces what a notification left there.
+    await act(async () => answered({ chatsAsOf: Date.now(), inboxAsOf: Date.now() }));
+    expect(mockPhone.setBadge).toHaveBeenLastCalledWith(3);
+    // React Native's own is played already, and a restore would leave it answering nothing.
+    listen.mockImplementation(() => ({ remove: () => {} }) as never);
+});
+
+test("a notification that arrives while the app is open leaves the number to the app", async () => {
+    await start("/inbox");
+    expect((await about("/workspace/chat/gm/chat-2")).shouldSetBadge).toBe(false);
 });
 
 test("signing out forgets the phone", async () => {

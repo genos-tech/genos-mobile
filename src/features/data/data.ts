@@ -5,18 +5,20 @@
 import * as Crypto from "expo-crypto";
 import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Settings } from "react-native";
 
 import { api as anyones, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
+import { emojiFolder } from "@/platform/emoji-folder";
 import { openStream } from "@/platform/http";
 import { log } from "@/platform/log";
 import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
+import { download } from "@/platform/transfer";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
@@ -24,6 +26,14 @@ import { createCaptureServer } from "@shared/capture-server";
 import { type Chats, createChats } from "@shared/chats";
 import { createFlags, type Flags } from "@shared/flags";
 import { createInbox, type Inbox } from "@shared/inbox";
+import {
+    addedNotice,
+    type Group,
+    GROUPS_PATH,
+    type NonMembers,
+    readGroups,
+    readNonMembers,
+} from "@shared/naming";
 import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
@@ -33,6 +43,7 @@ import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
+import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
@@ -60,6 +71,16 @@ export interface Data {
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
+    /** Who else is in the team, for naming. Asked once. */
+    team: () => Promise<Person[]>;
+    /** The team's mention groups. */
+    groups: () => Promise<Group[]>;
+    /** Adds people to the chat or project they were named in. Resolves those it did not add. */
+    addMembers: (report: NonMembers) => Promise<string[]>;
+    /** Heard when a sent message names people who cannot read it. */
+    whenNotNotified: (listener: (report: NonMembers) => void) => () => void;
+    /** The small pictures of the built-in emoji, kept on the device. */
+    pictures: EmojiPictures;
     /** The server's GIF search; without words, what is popular now. */
     gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
@@ -168,6 +189,26 @@ async function start(account: OpenAccount): Promise<Running> {
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
     const me = { userId, userName: account.name };
+    const unheard = new Set<(report: NonMembers) => void>();
+    const whenNotNotified = (listener: (report: NonMembers) => void) => {
+        unheard.add(listener);
+        return () => void unheard.delete(listener);
+    };
+    /** The team is long and changes rarely; one that could not be had is asked for again. */
+    const teamOf = (starter: Starter | null) => {
+        let asked: Promise<Person[]> | null = null;
+        return () =>
+            (asked ??= (starter?.people() ?? Promise.resolve([])).then(
+                (all) =>
+                    all
+                        .filter((one) => !one.external)
+                        .map(({ userId, name }) => ({ userId, name })),
+                (error: unknown) => {
+                    asked = null;
+                    throw error;
+                }
+            ));
+    };
     const capture = createCapture({
         store,
         server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
@@ -180,6 +221,22 @@ async function start(account: OpenAccount): Promise<Running> {
     await capture.open();
     const presence = createPresence();
     const asked = api;
+    // Kept out of a release: `app.config.ts` refuses the switch there.
+    const testFiles =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-files")
+            : null;
+    const pictures = createEmojiPictures({
+        base: servers.api,
+        token: (refused) => session.accessToken(refused),
+        download,
+        folder: emojiFolder,
+        load: (url, name) => files.load(url, name, true),
+        onError,
+        ...testFiles?.TEST_PICTURES,
+    });
+    // "none", of the simulator check: the built-in pictures have not come yet.
+    if (!testFiles || Settings.get("genosTestPictures") !== "none") await pictures.open();
     const emoji = createEmoji({
         store,
         server:
@@ -190,6 +247,7 @@ async function start(account: OpenAccount): Promise<Running> {
                       settings: () => asked.get("/api/v2/user/preferences/ui-settings/"),
                   }
                 : null,
+        onCatalog: (team, version) => void pictures.catalog(team, version),
         onError,
     });
     const inbox = createInbox({
@@ -237,7 +295,12 @@ async function start(account: OpenAccount): Promise<Running> {
             } = await import("./test-chats");
             gifs = testGifs;
             await fillWithTestChats(store, userId);
-            await fillWithTestEmoji(store);
+            const { TEST_BUILT_IN, TEST_PICTURES_VERSION } = await import("./test-files");
+            await fillWithTestEmoji(store, TEST_BUILT_IN);
+            // As after a sign-in. "none": they have not come yet.
+            if (Settings.get("genosTestPictures") !== "none") {
+                await pictures.catalog([], TEST_PICTURES_VERSION);
+            }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
@@ -260,11 +323,12 @@ async function start(account: OpenAccount): Promise<Running> {
         });
         await flags.open();
         let starter: Starter | null = null;
+        let groups: Group[] = [];
         let ask: Ask | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { changeTestChat, goTestOffline, hearTestPeople, testStarter } = await import(
-                "./test-chats"
-            );
+            const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
+                await import("./test-chats");
+            groups = TEST_GROUPS;
             goTestOffline(chats, inbox, tasks, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
@@ -302,7 +366,12 @@ async function start(account: OpenAccount): Promise<Running> {
             chats,
             presence,
             starter,
+            team: teamOf(starter),
+            groups: async () => groups,
+            addMembers: async ({ users }) => users.map((user) => user.userId),
+            whenNotNotified,
             emoji,
+            pictures,
             gifs,
             capture,
             inbox,
@@ -327,6 +396,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     end,
                     () => presence.stop(),
                     () => emoji.stop(),
+                    () => pictures.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
                     () => flags.stop(),
@@ -407,6 +477,10 @@ async function start(account: OpenAccount): Promise<Running> {
         ],
         onOwn: (message) => void reads.wrote(message),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
+        onNotNotified: (value) => {
+            const report = readNonMembers(value);
+            if (report) unheard.forEach((listener) => listener(report));
+        },
         onError,
     });
 
@@ -453,6 +527,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => chats.stop(),
             () => presence.stop(),
             () => emoji.stop(),
+            () => pictures.stop(),
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
@@ -486,12 +561,52 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const from = api;
     const people = (channelId: string) => peopleOf(from, channelId, userId, onError);
+    const starter = createStarter({ api: from, teamId, userId });
+    // Each app tells the person it added; the server's join does not.
+    const tell = (report: NonMembers, added: string[]) =>
+        added.forEach((receiver) => {
+            const notice = addedNotice(teamId, { userId, name: account.name }, report, receiver);
+            void from.post("/api/v2/inbox/", notice).catch(onError);
+        });
+    const addMembers = async (report: NonMembers) => {
+        const ids = report.users.map((user) => user.userId);
+        let failed: string[] = [];
+        if (report.scope === "project") {
+            for (const id of ids) {
+                await from
+                    .post("/api/v2/project/join/", {
+                        team_id: teamId,
+                        project_id: Number(report.scopeId),
+                        attendee_id: id,
+                    })
+                    .catch((error: unknown) => {
+                        onError(error);
+                        failed.push(id);
+                    });
+            }
+        } else {
+            const ack = (await live
+                .request("channel.member.add", { channel_id: report.scopeId, user_ids: ids })
+                .catch(() => null)) as { ok?: boolean } | null;
+            if (!ack?.ok) failed = ids;
+        }
+        tell(
+            report,
+            ids.filter((id) => !failed.includes(id))
+        );
+        return failed;
+    };
     return {
         store,
         chats,
         presence,
-        starter: createStarter({ api: from, teamId, userId }),
+        starter,
+        team: teamOf(starter),
+        groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),
+        addMembers,
+        whenNotNotified,
         emoji,
+        pictures,
         gifs: async (query, offset) =>
             readGifs(
                 await from.get(GIF_PATH, {

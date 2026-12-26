@@ -21,6 +21,7 @@ import { format } from "@shared/format";
 import { messageAddress } from "@shared/links";
 import type { Message, Unsent } from "@shared/messages";
 import { reactionsOf } from "@shared/reactions";
+import { sameBody } from "@shared/rich";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
 import type { Me, RowActions } from "./message-row";
@@ -294,7 +295,9 @@ export function useMessageActions(
             if (!saved || !data) return;
             const changed = compose(text, people, emoji);
             if (!changed) return;
-            if (text.trim() !== saved.text.trim()) {
+            // The field writes the same message in its own way: what it says is compared.
+            const was = compose(saved.text, people, emoji);
+            if (!was || !sameBody(was.body, changed.body)) {
                 const { body, bodyText } = changed;
                 const outcome = await data.actions.edit(saved.message, body, bodyText);
                 if (outcome !== "done") throw new Error(outcome);

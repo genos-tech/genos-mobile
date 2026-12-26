@@ -5,7 +5,7 @@ import type { Person } from "@shared/mentions";
 /** Writes what is in a field: its text, and what was chosen for it. Rejects when it is not kept. */
 export async function writeMessage(
     data: Data | null,
-    field: { key: string; channelId: string; parentId: string | null },
+    field: { key: string; channelId: string; parentId: string | null; alsoInChannel?: boolean },
     text: string,
     people: Person[],
     emoji: NamedPicture[] = []
