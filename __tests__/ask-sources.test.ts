@@ -7,6 +7,7 @@ import {
     mergeSources,
     SOURCE_SCHEME,
     sourceTarget,
+    wordsOf,
 } from "@shared/ask-sources";
 
 const source = (entity_type: string, entity_id: string, more: Partial<AskSource> = {}) => ({
@@ -170,4 +171,15 @@ test("a long row of brackets is read quickly", () => {
     const started = Date.now();
     cited("(".repeat(20_000) + " task:12 " + "[".repeat(20_000));
     expect(Date.now() - started).toBeLessThan(5_000);
+});
+
+test("copied, a source is only its words, also when they have brackets", () => {
+    const known = byKey([source("task", "task:12"), source("task", "task:13")]);
+    const copy = (answer: string) => wordsOf(answer, known, (one) => one.entity_id);
+    expect(copy("[[Bug] Login fails](task:12) and [print](task:13).")).toBe(
+        "[Bug] Login fails and print."
+    );
+    expect(copy("A [site](https://example.com) stays.")).toBe(
+        "A [site](https://example.com) stays."
+    );
 });

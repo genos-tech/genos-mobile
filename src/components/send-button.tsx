@@ -18,7 +18,7 @@ export function SendButton({
     style,
 }: {
     label: string;
-    icon?: "arrow.up" | "checkmark" | "arrow.clockwise";
+    icon?: "arrow.up" | "checkmark" | "arrow.clockwise" | "stop.fill";
     ready: boolean;
     /** It is on its way: the button shows it and takes no second press. */
     busy: boolean;
@@ -30,7 +30,13 @@ export function SendButton({
     const still = useReducedMotion();
     const awake = ready || busy;
     const mark = (color: "onAccent" | "textTertiary") => (
-        <SymbolView name={icon} weight="semibold" tintColor={colors[color]} size={20} />
+        <SymbolView
+            name={icon}
+            weight="semibold"
+            tintColor={colors[color]}
+            // A filled square looks larger than an arrow.
+            size={icon === "stop.fill" ? 16 : 20}
+        />
     );
     return (
         <Press
