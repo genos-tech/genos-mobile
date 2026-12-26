@@ -4,6 +4,7 @@ import { type ComponentProps, memo } from "react";
 import { I18nManager, View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
+import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
@@ -68,6 +69,8 @@ export const NoteLine = memo(function NoteLine({
     last,
     today,
     times,
+    starred,
+    onStar,
     onOpen,
 }: Place & {
     note: NoteRow;
@@ -76,12 +79,16 @@ export const NoteLine = memo(function NoteLine({
     depth?: number;
     today: number;
     times: Times;
+    starred: boolean;
+    /** Left out: it cannot be starred now. */
+    onStar?: (note: NoteRow, on: boolean) => void;
     onOpen: (note: NoteRow) => void;
 }) {
     const t = useMessages();
     const large = useLargeText();
     const said = useSpokenEmoji();
     const title = note.title || t.notes.untitled;
+    const star = starred ? t.notes.folder.unstar : t.notes.folder.star;
     const time = note.at ? times.short(note.at, today) : "";
     const under = depth ? t.notes.under : "";
     const scale = useIconScale();
@@ -101,6 +108,10 @@ export const NoteLine = memo(function NoteLine({
             last={last}
             indent={indent}
             label={said([title, under, detail, time].filter(Boolean).join(". "))}
+            spoken={
+                onStar &&
+                spokenActions({ key: "favorite", title: star, run: () => onStar(note, !starred) })
+            }
             onPress={() => onOpen(note)}
             style={{
                 flexDirection: large ? "column" : "row",

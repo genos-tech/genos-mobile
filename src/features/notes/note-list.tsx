@@ -1,7 +1,7 @@
 /** The list that the tab, a folder and the search have in common. */
 import { router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -14,6 +14,7 @@ import { placeOf, type Place } from "@/components/rows";
 import { type RowAction, spokenActions } from "@/components/swipe";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { openScreen } from "@/features/links/open-address";
+import { toRoute } from "@/features/links/to-route";
 import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -21,8 +22,10 @@ import { useToday } from "@/platform/use-today";
 import { colors, radius, spacing } from "@/theme";
 import { format } from "@shared/format";
 import { keyOf, type NoteRow, type Section, type ShelfNote } from "@shared/notes";
+import type { Starred } from "@shared/note-folders";
 
 import { NoteLine, PlaceLine } from "./note-lines";
+import { useNoteFavorites } from "./use-note-favorites";
 import type { ShownNotes } from "./use-notes";
 
 export type ListRow =
@@ -45,6 +48,8 @@ export const openSection = (section: Section, folder?: number) =>
     router.push(pathOf(section, folder));
 
 const openNote = ({ id, kind }: NoteRow) => openScreen({ screen: "note", id, kind });
+
+const starredNote = ({ id, kind }: NoteRow): Starred => ({ kind: "note", id, noteKind: kind });
 
 export const noteRows = (
     notes: (NoteRow | ShelfNote)[],
@@ -75,6 +80,16 @@ export function NoteList({
     const times = useTimes();
     const today = useToday();
     const [pulled, setPulled] = useState(false);
+    const favorites = useNoteFavorites();
+    const star = useRef(favorites.set);
+    useEffect(() => {
+        star.current = favorites.set;
+    });
+    // One function for every row, so that a row is not drawn again for nothing.
+    const onStar = useCallback(
+        (note: NoteRow, on: boolean) => void star.current(starredNote(note), on),
+        []
+    );
     const { page, offline, refresh, retry } = shown;
     const pull = async () => {
         setPulled(true);
@@ -89,16 +104,32 @@ export function NoteList({
                 "heading" in item ? (
                     <Heading text={item.heading} count={0} />
                 ) : "note" in item ? (
-                    <NoteLine
-                        note={item.note}
-                        detail={item.detail}
-                        depth={item.depth}
-                        first={item.first}
-                        last={item.last}
-                        today={today}
-                        times={times}
-                        onOpen={openNote}
-                    />
+                    // Held: a look at it, and its star.
+                    <Peekable
+                        peek={{
+                            kind: "note",
+                            id: item.note.id,
+                            noteKind: item.note.kind,
+                            words: [item.note.title || t.notes.untitled, item.note.place],
+                        }}
+                        path={toRoute({ screen: "note", id: item.note.id, kind: item.note.kind })}
+                        actions={
+                            favorites.can ? [favorites.action(starredNote(item.note))] : undefined
+                        }
+                    >
+                        <NoteLine
+                            note={item.note}
+                            detail={item.detail}
+                            depth={item.depth}
+                            first={item.first}
+                            last={item.last}
+                            today={today}
+                            times={times}
+                            starred={favorites.has(starredNote(item.note))}
+                            onStar={favorites.can ? onStar : undefined}
+                            onOpen={openNote}
+                        />
+                    </Peekable>
                 ) : (
                     <Peekable
                         peek={null}

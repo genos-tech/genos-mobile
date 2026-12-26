@@ -1,4 +1,4 @@
-/** The tab: the to-dos, the person's own tasks and the projects, and a search in all of them. */
+/** The tab: the to-dos, the person's own tasks and the projects. */
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -14,22 +14,13 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { icons, spacing } from "@/theme";
 import type { Project } from "@shared/projects";
-import { byDay, finds, matches, type TaskFilter } from "@shared/task-list";
+import { byDay, matches, type TaskFilter } from "@shared/task-list";
 
 import { FilterChip, filterMenu, MY_FILTERS } from "./filter";
-import {
-    Failed,
-    group,
-    Line,
-    type ListRow,
-    OfflineLine,
-    shownOf,
-    TaskList,
-    useRetry,
-} from "./task-list";
+import { Failed, group, type ListRow, OfflineLine, TaskList, useRetry } from "./task-list";
 import { TaskSkeleton } from "./task-skeleton";
 import { type Part, usePart } from "./use-part";
-import { usePage, useTasks, useTaskSearch } from "./use-tasks";
+import { usePage, useTasks } from "./use-tasks";
 
 const projectRows = (projects: Project[]): ListRow[] =>
     projects.map((project, index) => ({
@@ -45,16 +36,11 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const tasks = useTasks();
     const [part, setPart] = usePart();
     const [filter, setFilter] = useState<TaskFilter>("all");
-    const [typed, setTyped] = useState("");
-    const query = typed.trim();
-    const searching = query !== "";
-
     const isTodo = part === "todo";
-    const todo = useTodoPart(isTodo, query);
-    const mine = usePage(isTodo && !searching ? null : "mine");
-    const projects = usePage(part === "projects" || searching ? "projects" : null);
+    const todo = useTodoPart(isTodo);
+    const mine = usePage(isTodo ? null : "mine");
+    const projects = usePage(part === "projects" ? "projects" : null);
     const page = part === "projects" ? projects : mine;
-    const search = useTaskSearch(searching ? query : null, {});
     const retry = useRetry(isTodo ? "mine" : part);
     const ready = isTodo ? todo.ready : page.status === "ready";
 
@@ -67,37 +53,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         () => [...(projects.value ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
         [projects.value]
     );
-    const here = useMemo(
-        () => (searching ? (mine.value ?? []).filter((row) => finds(row, query)) : []),
-        [mine.value, searching, query]
-    );
-    const found = searching ? shownOf(search, here) : null;
-
     const rows = useMemo((): ListRow[] => {
-        if (searching) {
-            const wanted = query.toLocaleLowerCase();
-            const named = sorted.filter(({ name }) => name.toLocaleLowerCase().includes(wanted));
-            return [
-                ...(todo.rows.length
-                    ? [
-                          { key: "todos", heading: t.todos.title, count: todo.rows.length },
-                          ...todo.rows,
-                      ]
-                    : []),
-                ...(named.length
-                    ? [{ key: "projects", heading: t.tasks.projects, count: named.length }]
-                    : []),
-                ...projectRows(named),
-                // How many tasks there are is not known: more come at the end.
-                ...((named.length || todo.rows.length) && found?.length
-                    ? [{ key: "tasks", heading: t.tabs.tasks, count: 0 }]
-                    : []),
-                ...group("found", null, found ?? [], (row) => ({
-                    status: row.status,
-                    detail: row.projectName,
-                })),
-            ];
-        }
         if (isTodo) return todo.rows;
         if (part === "projects") return projectRows(sorted);
         const shown = (mine.value ?? []).filter((row) => matches(row, filter, ""));
@@ -107,17 +63,9 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 detail: row.projectName,
             }))
         );
-    }, [searching, query, isTodo, part, todo.rows, sorted, found, mine.value, filter, today, t]);
+    }, [isTodo, part, todo.rows, sorted, mine.value, filter, today, t]);
 
-    const empty = searching ? (
-        found ? (
-            <Message icon="magnifyingglass" title={t.tasks.noneFound} />
-        ) : search.failed ? (
-            <Failed onRetry={search.again} />
-        ) : (
-            <TaskSkeleton rows={3} />
-        )
-    ) : isTodo ? (
+    const empty = isTodo ? (
         todo.empty
     ) : page.status === "loading" ? (
         <TaskSkeleton rows={5} screen />
@@ -138,77 +86,52 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     return (
         <>
             <TabToolbar
-                menu={
-                    searching
-                        ? null
-                        : [
-                              <Stack.Toolbar.Button
-                                  key="dashboard"
-                                  icon={icons.dashboard}
-                                  accessibilityLabel={t.tasks.dashboard}
-                                  onPress={() => router.push("/dashboard")}
-                              />,
-                              isTodo
-                                  ? todo.menu
-                                  : part === "mine"
-                                    ? filterMenu(MY_FILTERS, filter, setFilter, t)
-                                    : null,
-                          ]
-                }
-            />
-            <Stack.SearchBar
-                placeholder={t.tasks.search}
-                placement="integratedButton"
-                autoCapitalize="none"
-                onChangeText={(event) => setTyped(event.nativeEvent.text)}
-                onCancelButtonPress={() => setTyped("")}
+                search={isTodo ? "todos" : "tasks"}
+                menu={[
+                    <Stack.Toolbar.Button
+                        key="dashboard"
+                        icon={icons.dashboard}
+                        accessibilityLabel={t.tasks.dashboard}
+                        onPress={() => router.push("/dashboard")}
+                    />,
+                    isTodo
+                        ? todo.menu
+                        : part === "mine"
+                          ? filterMenu(MY_FILTERS, filter, setFilter, t)
+                          : null,
+                ]}
             />
             <TaskList
                 rows={rows}
-                // The projects can be there before the tasks, or without them.
-                footer={searching && !found ? empty : undefined}
-                onRefresh={
-                    searching
-                        ? search.again
-                        : part === "todo"
-                          ? todo.refresh
-                          : () => tasks?.refresh(part)
-                }
-                onEnd={searching ? search.more : null}
+                onRefresh={part === "todo" ? todo.refresh : () => tasks?.refresh(part)}
                 header={
-                    searching ? (
-                        search.offline ? (
-                            <Line text={t.tasks.searchOffline} />
-                        ) : null
-                    ) : (
-                        <>
-                            <View
-                                style={{
-                                    flexDirection: "row",
-                                    paddingHorizontal: spacing.md,
-                                    paddingVertical: 2,
+                    <>
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                paddingHorizontal: spacing.md,
+                                paddingVertical: 2,
+                            }}
+                        >
+                            <Segments<Part>
+                                grouped
+                                value={part}
+                                onChange={(next) => {
+                                    haptics.selection();
+                                    setPart(next);
                                 }}
-                            >
-                                <Segments<Part>
-                                    grouped
-                                    value={part}
-                                    onChange={(next) => {
-                                        haptics.selection();
-                                        setPart(next);
-                                    }}
-                                    options={[
-                                        { value: "todo", label: t.todos.title },
-                                        { value: "mine", label: t.tasks.mine },
-                                        { value: "projects", label: t.tasks.projects },
-                                    ]}
-                                />
-                            </View>
-                            {isTodo ? todo.header : <OfflineLine page={page} />}
-                            {part === "mine" ? (
-                                <FilterChip value={filter} onClear={() => setFilter("all")} />
-                            ) : null}
-                        </>
-                    )
+                                options={[
+                                    { value: "todo", label: t.todos.title },
+                                    { value: "mine", label: t.tasks.mine },
+                                    { value: "projects", label: t.tasks.projects },
+                                ]}
+                            />
+                        </View>
+                        {isTodo ? todo.header : <OfflineLine page={page} />}
+                        {part === "mine" ? (
+                            <FilterChip value={filter} onClear={() => setFilter("all")} />
+                        ) : null}
+                    </>
                 }
                 empty={empty}
             />

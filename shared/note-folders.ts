@@ -3,9 +3,17 @@
  * what is allowed. What is offered here follows its rules, so that a choice is rarely refused.
  */
 import { type Api, ApiError } from "./api";
+import type { NoteKind } from "./links";
 import type { Folder, NoteLists } from "./notes";
 
 export type FolderSection = Folder["section"];
+/** What can be starred here. */
+export type Starred =
+    | { kind: "note"; id: string; noteKind: NoteKind }
+    | { kind: "folder"; id: string };
+export const starredKey = (one: Starred) =>
+    one.kind === "note" ? `${one.noteKind}:${one.id}` : `folder:${one.id}`;
+const NOTE_TYPES: Record<NoteKind, number> = { personal: 1, task: 2, chat: 3 };
 /** "public": everyone in the team. "private": only the people added to it, on the web. */
 export type Visibility = "public" | "private";
 
@@ -167,6 +175,23 @@ export function createNoteFolders({
             return change((api) =>
                 api.delete(at(folder.section), { ...who, folder_id: String(folder.id) })
             );
+        },
+
+        /** Starred, for this person only, or no longer. */
+        async star(one: Starred, on: boolean) {
+            if (!api) throw new ApiError("offline");
+            const folder = one.kind === "folder";
+            const path = `/api/v2/note/favorite/${folder ? "folder/" : ""}`;
+            const what: Record<string, string> = folder
+                ? { folder_id: one.id }
+                : { note_id: one.id, note_type: String(NOTE_TYPES[one.noteKind]) };
+            if (on) await api.post(path, { ...who, ...what });
+            else {
+                await api.delete(path, { ...who, ...what }).catch((error: unknown) => {
+                    // Already taken away, on another device.
+                    if (!(error instanceof ApiError) || error.kind !== "not-found") throw error;
+                });
+            }
         },
 
         /** An empty note, in a folder or at the top of My Notes. Its id. */

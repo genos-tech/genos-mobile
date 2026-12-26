@@ -7,6 +7,7 @@ import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
+import { findParts, type FindParts } from "@/features/find/find-parts";
 import { api as anyones, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { dateOf } from "@/i18n/time";
@@ -150,6 +151,8 @@ export interface Data {
     /** Who can be named in a chat, or null without an answer. */
     people: (channelId: string) => Promise<Person[] | null>;
     userId: string;
+    /** What was opened lately, the favorites, and the search over everything. */
+    find: FindParts;
 }
 
 type Running = Data & { stop: () => Promise<void> };
@@ -350,6 +353,13 @@ async function start(account: OpenAccount): Promise<Running> {
     await safety.open();
     const blocked = () => safety.get().ids;
     const refusals = createRefusals();
+    const find = findParts({
+        store,
+        api: api && liveBase ? api : null,
+        teamId,
+        userId,
+        onError,
+    });
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -418,6 +428,8 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestPictures(store);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
+            const { fillWithTestFind } = await import("./test-find");
+            await fillWithTestFind(store);
             await profilePictures.open();
             const { chooseTestFiles } = await import("./test-files");
             await chooseTestFiles(outgoing);
@@ -507,6 +519,7 @@ async function start(account: OpenAccount): Promise<Running> {
             refusals,
             noteCopies,
             noteFolders,
+            find,
             sync: null,
             reads: null,
             room,
@@ -825,6 +838,7 @@ async function start(account: OpenAccount): Promise<Running> {
         refusals,
         noteCopies,
         noteFolders,
+        find,
         sync,
         reads,
         room,

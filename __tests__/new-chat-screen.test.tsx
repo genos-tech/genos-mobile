@@ -24,6 +24,7 @@ jest.mock("expo-router", () => {
             />
         ),
         Toolbar: Object.assign(({ children }: { children: unknown }) => children, {
+            Spacer: () => null,
             Button: (props: {
                 accessibilityLabel?: string;
                 children?: string;
@@ -269,7 +270,7 @@ test("the sheet closes with its own button", async () => {
 });
 
 test("the header of the chat list has the button for a new chat", async () => {
-    await render(<TabToolbar compose />);
+    await render(<TabToolbar search="chats" compose />);
     await fireEvent.press(row(/^New chat$/));
     expect(mockRouter.push).toHaveBeenCalledWith("/new-chat");
 });

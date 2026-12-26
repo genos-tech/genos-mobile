@@ -14,12 +14,15 @@ import { format } from "@shared/format";
 import { contentsOf, type FolderSection, problemOf, rightsOf } from "@shared/note-folders";
 import type { Folder, NoteLists } from "@shared/notes";
 
+import { useNoteFavorites } from "./use-note-favorites";
+
 export function useFolderActions() {
     const t = useMessages();
     const words = t.notes.folder;
     const state = useDataState();
     const does = state.status === "ready" ? state.data.noteFolders : null;
     const [making, setMaking] = useState(false);
+    const favorites = useNoteFavorites();
     const busy = useRef(false);
 
     /** One at a time. A failure says why, and the same can be tried again. */
@@ -113,6 +116,10 @@ export function useFolderActions() {
         if (!does) return [];
         const rights = rightsOf(folder);
         return [
+            // One that another team shared is not in the list of favorites on the phone.
+            ...(folder.external
+                ? []
+                : [favorites.action({ kind: "folder", id: String(folder.id) })]),
             ...(rights.rename
                 ? [
                       {

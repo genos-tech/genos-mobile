@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import { Message, MessageView } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { useMessages } from "@/i18n";
+import { useTestPress } from "@/platform/test-press";
 import { rightsOf } from "@shared/note-folders";
 import { isSection, type Section, shelfOf } from "@shared/notes";
 
@@ -50,6 +51,8 @@ function Shelf({
     // A team's notes stand in folders: at its top there is only a new folder.
     const takesNote = folder !== null || ours === "mine";
     const menu = here && value ? actionsFor(here, value, () => router.back()) : [];
+    // For the pictures: what deleting a folder asks.
+    useTestPress("folder-delete", menu.find(({ key }) => key === "delete")?.run ?? null);
 
     useEffect(() => {
         if (ready) onReady?.();
