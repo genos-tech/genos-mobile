@@ -21,6 +21,7 @@ import { Alert } from "react-native";
 
 import { redirectSystemPath } from "@/app/+native-intent";
 import { offerUndo, useUndo } from "@/components/undo";
+import { targetOf } from "@/features/chat/message-body";
 import { startData } from "@/features/data/data";
 import { PACE } from "@/features/data/other-teams";
 import { openAddress } from "@/features/links/open-address";
@@ -917,6 +918,19 @@ describe("a link of the website", () => {
         await chatOn("Turquoise");
         expect(seen(/Crimson/)).toEqual([]);
         expect(alert).not.toHaveBeenCalled();
+    });
+
+    test("a note that is named in a message opens in its team", async () => {
+        teamOfThing = "t2";
+        await openApp();
+        const chip = targetOf({
+            text: "#Plan",
+            link: { screen: "note", id: "9", kind: "personal" },
+        });
+        await act(async () => chip!());
+        await connect("t2");
+        await waitFor(() => expect(screen).toHavePathname("/note/9"));
+        expect(kept().teamId).toBe("t2");
     });
 
     test("what the phone has of the open team opens at once, and nobody is asked", async () => {
