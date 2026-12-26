@@ -14,6 +14,7 @@ import {
     type InboxServer,
     isRequest,
     type Item,
+    ItemType,
     type Notice,
     type Question,
     toFeed,
@@ -127,6 +128,14 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 const QUESTIONS_MS = 60_000;
 /** As far back as the server's feed goes. */
 const KEEP_MS = 30 * 24 * 60 * 60_000;
+
+/** The rows that the server's call for all of them takes, as genos-api lists them. */
+const BULK_TYPES: number[] = [
+    ItemType.notice,
+    ItemType.digest,
+    ItemType.reminder,
+    ItemType.report,
+];
 
 const isVerdict = (status: string): status is Verdict =>
     status === "approved" || status === "rejected";
@@ -580,24 +589,36 @@ export function createInbox(options: InboxOptions) {
     async function sendAll(from: InboxServer) {
         do {
             more = false;
+            let failure: unknown = null;
+            /** Marks that the server could not take together: they wait for the next try. */
+            const later = new Set<string>();
+            /** One call for many. Refused because of one of them: then each on its own, below. */
+            const together = async (group: Waiting[], call: () => Promise<unknown>) => {
+                try {
+                    await call();
+                } catch (error) {
+                    if (isFinal(error)) return;
+                    if (!(error instanceof ApiError) || error.kind !== "server") throw error;
+                    // What else waits, such as an answer, still goes.
+                    failure ??= error;
+                    for (const { entry } of group) later.add(entry.key);
+                    return;
+                }
+                for (const one of group) await marked(one, true);
+            };
             // "Mark all" of the inbox's own rows is one call, too: everything up to the newest.
             const own = [...waiting.values()].filter(
                 ({ entry, step, refused }) =>
                     entry.kind === "item" &&
+                    BULK_TYPES.includes(entry.type) &&
                     step.do === "mark" &&
                     step.all &&
                     !refused &&
                     !held.has(entry.key)
             );
             if (own.length > 1) {
-                const all = await from
-                    .markItemsRead(Math.max(...own.map(({ entry }) => (entry as Item).id)))
-                    .then(() => own)
-                    .catch((error: unknown) => {
-                        if (!isFinal(error)) throw error;
-                        return [];
-                    });
-                for (const one of all) await marked(one, true);
+                const newest = Math.max(...own.map(({ entry }) => (entry as Item).id));
+                await together(own, () => from.markItemsRead(newest));
             }
             // A day of mentions, ticked off without a network, is one call.
             const seen = [...waiting.values()].filter(
@@ -608,20 +629,12 @@ export function createInbox(options: InboxOptions) {
                     !held.has(entry.key)
             );
             if (seen.length > 1) {
-                const all = await from
-                    .markFeed(seen.map(({ entry }) => (entry as Feed).id))
-                    // Refused because of one of them: then each on its own, below.
-                    .then(() => seen)
-                    .catch((error: unknown) => {
-                        if (!isFinal(error)) throw error;
-                        return [];
-                    });
-                for (const one of all) await marked(one, true);
+                const ids = seen.map(({ entry }) => (entry as Feed).id);
+                await together(seen, () => from.markFeed(ids));
             }
-            let failure: unknown = null;
             for (const key of [...waiting.keys()]) {
                 const one = waiting.get(key);
-                if (!one || one.refused || held.has(key)) continue;
+                if (!one || one.refused || held.has(key) || later.has(key)) continue;
                 if (stopped) return;
                 try {
                     await perform(from, one);

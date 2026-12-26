@@ -1,25 +1,28 @@
+/** A row of choices above a list, of which one is taken. */
 import { ScrollView } from "react-native";
 
-import { Press } from "@/components/press";
-import { ThemedText } from "@/components/themed-text";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+
+import { Press } from "./press";
+import { ThemedText } from "./themed-text";
 
 const HEIGHT = 34;
 
-/** What a list shows, one of a few, in a line that scrolls sideways when it must. */
 export function Chips<T extends string>({
-    options,
     value,
+    options,
     onChange,
 }: {
-    options: { value: T; label: string }[];
     value: T;
+    options: { value: T; label: string }[];
     onChange: (value: T) => void;
 }) {
     return (
         <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            // A tap chooses also while the keyboard is up, and leaves it there.
+            keyboardShouldPersistTaps="always"
             contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.md }}
         >
             {options.map((option) => {

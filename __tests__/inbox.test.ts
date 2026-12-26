@@ -838,3 +838,22 @@ test("a lost answer about another team is this person's, not someone else's", as
     await settled(() => inbox.get().requests.some((one) => one.result !== null));
     expect(request(inbox, "item:3")!.result).toEqual({ is: "approved" });
 });
+
+test("when the call for all of them fails, an answer still goes, and they wait", async () => {
+    const server = many();
+    const { inbox, store } = await testInbox(server);
+    await inbox.onConnected();
+    server.refuse.set("POST /api/v2/inbox/mark-read/", new ApiError("server", 500));
+    await inbox.markAll(0);
+    await quiet();
+    await inbox.decide("item:6", "approved");
+    await settled(() => server.items[3]!.requestStatus === "approved");
+    expect(server.items[0]!.isRead).toBe(false);
+    expect((await store.waiting()).map(({ entry }) => entry.key).sort()).toEqual([
+        "item:3",
+        "item:5",
+    ]);
+    server.refuse.clear();
+    await inbox.onConnected();
+    await settled(() => server.items[0]!.isRead === true);
+});

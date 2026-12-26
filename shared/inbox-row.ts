@@ -270,6 +270,9 @@ const titled = (body: unknown): { title: string; text: string } => {
     return { title: string(title).trim(), text: string(text).trim() };
 };
 
+/** The server's sentence for credits that ran out also sells a plan, which the app does not. */
+export const sells = (text: string) => /\bupgrade your plan\b/i.test(text);
+
 /** The server writes this over a digest that has no headline of its own. */
 const NO_HEADLINE = "Your Genos digest";
 
@@ -290,7 +293,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
         return {
             picture: "genos",
             sentence: plain(own || fallback),
-            text: text.replace(/[*_#`]+/g, ""),
+            text: sells(text) ? "" : text.replace(/[*_#`]+/g, ""),
             target: { report: entry.key },
         };
     }

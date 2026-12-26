@@ -41,6 +41,8 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
         () =>
             report?.markdown
                 ? readMarkdown(report.markdown, {
+                      // Only what a line of a report may lead to.
+                      opens: (href) => linkOf(href) !== null,
                       link(href) {
                           const link = linkOf(href);
                           if (!link) return null;

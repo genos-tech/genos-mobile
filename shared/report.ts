@@ -4,7 +4,7 @@
  * people's, so each part is checked here and a link leads only into the app or to https.
  */
 import { ItemType, type Item } from "./inbox-server";
-import { targetOf, type Target } from "./inbox-row";
+import { sells, targetOf, type Target } from "./inbox-row";
 import { STATUSES, type Status } from "./task-server";
 
 type Row = Record<string, unknown>;
@@ -55,9 +55,6 @@ export interface Report {
     sections: ReportSection[];
 }
 
-/** The server's sentence for credits that ran out also sells a plan, which the app does not. */
-const SELLS = /\bupgrade your plan\b/i;
-
 export function linkOf(value: unknown): ReportLink | null {
     if (typeof value !== "string" || !value || value.length > 500) return null;
     if (/[\u0000-\u0020\u007f\\]/.test(value)) return null;
@@ -75,7 +72,7 @@ function lineOf(row: Row): ReportLine | null {
     const displayId = task ? line(row.display_id, 24) : "";
     const title = task ? line(row.title, 240) : "";
     const text = line(row.text, 240) || [displayId, title].filter(Boolean).join(" · ");
-    if (!text || (!row.kind && SELLS.test(text))) return null;
+    if (!text || (!row.kind && sells(text))) return null;
     const due = task && typeof row.due_date === "string" ? row.due_date : "";
     return {
         text,
@@ -103,13 +100,17 @@ export function reportOf({ type, body }: Item): Report | null {
     const title = line(of.title, 200);
     const text = typeof of.text === "string" ? of.text : "";
     if (type === ItemType.digest) {
-        return { kind: "digest", title, summary: "", markdown: text, sections: [] };
+        const markdown = text
+            .split("\n")
+            .filter((one) => !sells(one))
+            .join("\n");
+        return { kind: "digest", title, summary: "", markdown, sections: [] };
     }
     const summary = line(text, 280);
     return {
         kind: "report",
         title,
-        summary: SELLS.test(summary) ? "" : summary,
+        summary: sells(summary) ? "" : summary,
         markdown: "",
         sections: rowsOf(of.sections, MOST_SECTIONS).flatMap((section) => {
             const lines = rowsOf(section.items, MOST_LINES)

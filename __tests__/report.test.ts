@@ -1,4 +1,5 @@
 import { toItem } from "@shared/inbox-server";
+import { readMarkdown } from "@shared/markdown";
 import { linkOf, reportOf } from "@shared/report";
 
 import { item } from "./helpers/inbox";
@@ -78,4 +79,16 @@ test.each([
     ["/media/x", false],
 ])("where a line may lead: %s", (address, leads) => {
     expect(linkOf(address) !== null).toBe(leads);
+});
+
+test("a digest's Markdown links only where a report may lead", () => {
+    const text = [
+        "[plain](http://example.com) <http://example.com/b> http://example.com/c",
+        "[mail](mailto:a@example.com) <a@example.com> [ok](https://example.com)",
+    ].join("\n");
+    const blocks = readMarkdown(text, { opens: (href) => linkOf(href) !== null });
+    const links = blocks.flatMap((block) =>
+        block.kind === "text" ? block.content.flatMap((run) => (run.href ? [run.href] : [])) : []
+    );
+    expect(links).toEqual(["https://example.com"]);
 });
