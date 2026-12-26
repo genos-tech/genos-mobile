@@ -4,9 +4,9 @@ import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, TextInput, View } from "react-native";
-import { confirmButton } from "@/components/confirm-button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { confirmButton } from "@/components/confirm-button";
 import type { MenuItem } from "@/components/menu";
 import { MenuRow } from "@/components/menu-row";
 import { Press } from "@/components/press";

@@ -2,9 +2,9 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, FlatList, View } from "react-native";
 
-import { confirmButton } from "@/components/confirm-button";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { confirmButton } from "@/components/confirm-button";
 import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
