@@ -1,4 +1,4 @@
-import { ApiError, type FileApi } from "@shared/api";
+import { ApiError, type FileApi, type PatchApi } from "@shared/api";
 import {
     canArchive,
     canEditGroup,
@@ -100,7 +100,7 @@ function use(ack: unknown = { ok: true, data: {} }) {
         post: say("post"),
         putFile: say("putFile"),
         delete: say("delete"),
-    } as unknown as FileApi;
+    } as unknown as FileApi & PatchApi;
     const changed = jest.fn(async () => {});
     return { send, calls, changed, api, admin: createChatAdmin({ api, send, changed }) };
 }

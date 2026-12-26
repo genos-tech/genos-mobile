@@ -1,7 +1,9 @@
-/** What an owner or an editor does from the page of a chat, one at a time. What takes something
- * away, or gives it away, asks first. */
-import { useRouter } from "expo-router";
-import { createElement, useRef, useState } from "react";
+/**
+ * What an owner or an editor does from the page of a chat. What takes something away, or gives it
+ * away, asks first.
+ */
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { createElement, useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -20,8 +22,10 @@ import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { MemberRole } from "@shared/team-roles";
 
+import { askToDelete } from "./delete-group";
+
 /** Why it was not done, in words. `failed`: when nothing more is known. */
-export function useReason() {
+function useReason() {
     const words = useMessages().chatPage.manage;
     return (error: unknown, failed: string): string => {
         log.warn("chat.not_changed", { name: (error as Error).name });
@@ -42,18 +46,18 @@ export function useManaging(id: string, name: string) {
     const words = t.chatPage.manage;
     const state = useDataState();
     const admin = state.status === "ready" ? state.data.chatAdmin : null;
-    const router = useRouter();
     const reason = useReason();
     const scale = useIconScale();
-    const [busy, setBusy] = useState<Row | null>(null);
-    /** Shown before the server has it. */
-    const [wanted, setWanted] = useState<MemberRole | null>(null);
-    const running = useRef(false);
+    /** Each row by itself: a slow answer for one keeps nobody from the next. */
+    const [busy, setBusy] = useState<ReadonlySet<Row>>(new Set());
+    const running = useRef(new Set<Row>());
+    /** Shown before the server has it, by person. */
+    const [wanted, setWanted] = useState<Readonly<Record<string, MemberRole>>>({});
 
     const run = async (row: Row, title: string, failed: string, work: () => Promise<void>) => {
-        if (running.current) return;
-        running.current = true;
-        setBusy(row);
+        if (running.current.has(row)) return;
+        running.current.add(row);
+        setBusy(new Set(running.current));
         try {
             await work();
             haptics.success();
@@ -61,9 +65,9 @@ export function useManaging(id: string, name: string) {
             haptics.error();
             Alert.alert(title, reason(error, failed));
         } finally {
-            running.current = false;
-            setBusy(null);
-            setWanted(null);
+            running.current.delete(row);
+            setBusy(new Set(running.current));
+            setWanted(({ [row]: _, ...rest }) => rest);
         }
     };
     const ask = (title: string, body: string, yes: string, go: () => void, takes = false) =>
@@ -73,8 +77,8 @@ export function useManaging(id: string, name: string) {
         ]);
 
     const setRole = (member: ChatMember, role: MemberRole) => {
-        if (!admin || role === member.role || running.current) return;
-        setWanted(role);
+        if (!admin || role === member.role || running.current.has(member.userId)) return;
+        setWanted((before) => ({ ...before, [member.userId]: role }));
         void run(member.userId, member.name, words.roleFailed, async () => {
             await admin.setRole(id, member.userId, role);
             announce(`${member.name}, ${t.project.roles[role]}`);
@@ -89,9 +93,9 @@ export function useManaging(id: string, name: string) {
             scope: chat.kind === ChatKind.people ? words.conversation : name,
         };
         const go = () =>
-            void run(member.userId, member.name, words.takeOut.failed, async () => {
-                await admin.takeOut({ id, kind: chat.kind }, member.userId, rowLeaves);
-            });
+            void run(member.userId, member.name, words.takeOut.failed, () =>
+                admin.takeOut({ id, kind: chat.kind }, member.userId, rowLeaves)
+            );
         ask(
             format(words.takeOut.title, who),
             format(words.takeOut.body, who),
@@ -144,5 +148,22 @@ export function useManaging(id: string, name: string) {
         ask(title, body, yes, go);
     };
 
-    return { busy, wanted, setRole, takeOut, giveAway, archive };
+    const page = useNavigation();
+    const deleted = useRef(false);
+    /** To the list, but not before the sheet is gone: whichever of the two is heard of last. */
+    const toList = useCallback(() => {
+        if (!deleted.current || !page.isFocused() || !router.canDismiss()) return;
+        deleted.current = false;
+        router.dismissAll();
+    }, [page]);
+    useFocusEffect(toList);
+    const remove = () =>
+        void askToDelete(id).then((chosen) => {
+            if (chosen === "archive") archive(true);
+            if (chosen !== "deleted") return;
+            deleted.current = true;
+            toList();
+        });
+
+    return { busy, wanted, setRole, takeOut, giveAway, archive, remove };
 }

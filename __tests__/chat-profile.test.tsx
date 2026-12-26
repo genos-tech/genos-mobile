@@ -25,8 +25,12 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("expo-router", () => ({
     useNavigation: () => mockPage,
+    useFocusEffect: () => {},
     router: { push: jest.fn(), canDismiss: () => true, dismissAll: jest.fn() },
-    Stack: { Screen: () => null },
+    Stack: {
+        Screen: () => null,
+        Toolbar: Object.assign(() => null, { Button: () => null }),
+    },
 }));
 
 /** As the server sends it: everyone who is no editor is a viewer, the owner too. */
@@ -347,12 +351,12 @@ test("leaving asks first, then goes back to the list; when it fails the page sta
     alert.mockRestore();
 });
 
-test("the owner of a group reads why they cannot leave", async () => {
+test("the owner of a group reads how to leave it", async () => {
     await use([answer({ ownerId: "me" })]);
     await render(<ChatProfileScreen id="c1" />);
     await settle();
     expect(screen.queryByRole("button", { name: "Leave group" })).toBeNull();
-    expect(screen.getByLabelText(/^You own this group\./)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/To leave the group, transfer it first\.$/)).toBeOnTheScreen();
 });
 
 test("a direct chat is taken out of the list at once, and comes back", async () => {

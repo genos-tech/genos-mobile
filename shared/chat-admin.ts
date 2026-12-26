@@ -2,7 +2,7 @@
  * Changing a group from its page: who may do what, as in the web app, and the requests for it. The
  * server decides.
  */
-import { ApiError, type FileApi } from "./api";
+import { ApiError, type FileApi, type PatchApi } from "./api";
 import type { ChatMember, ChatProfile } from "./chat-profile";
 import { ChatKind } from "./chats";
 import type { FormFile } from "./form-body";
@@ -76,7 +76,7 @@ export type ChatAdmin = ReturnType<typeof createChatAdmin>;
 
 export function createChatAdmin(options: {
     /** Null in a build with no servers: nothing is changed then. */
-    api: FileApi | null;
+    api: (FileApi & Pick<PatchApi, "patch">) | null;
     /** Over the live connection: the others in the chat then see it at once. */
     send: (name: string, payload: unknown) => Promise<unknown>;
     /**

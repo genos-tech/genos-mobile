@@ -25,6 +25,7 @@ import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
+import { type ChatAdmin, createChatAdmin } from "@shared/chat-admin";
 import { type ChatMembers, createChatMembers } from "@shared/chat-members";
 import { type ChatPins, createChatPins } from "@shared/chat-pins";
 import { type ChatProfiles, createChatProfiles } from "@shared/chat-profile";
@@ -98,6 +99,7 @@ export interface Data {
     /** The messages pinned in a chat for everyone. */
     chatPins: ChatPins;
     chatMembers: ChatMembers;
+    chatAdmin: ChatAdmin;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
@@ -515,6 +517,7 @@ async function start(account: OpenAccount): Promise<Running> {
             tell: () => {},
         });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
+        const chatAdmin = createChatAdmin({ api: null, send: nothing, changed: async () => {} });
         return {
             store,
             chats,
@@ -528,6 +531,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chatProfiles,
             chatPins,
             chatMembers,
+            chatAdmin,
             starter,
             team: teamOf(starter),
             groups: async () => groups,
@@ -813,6 +817,14 @@ async function start(account: OpenAccount): Promise<Running> {
             const notice = addedNotice(teamId, { userId, name: account.name }, report, receiver);
             void from.post("/api/v2/inbox/", notice).catch(onError);
         });
+    const chatAdmin = createChatAdmin({
+        api,
+        send: (name, payload) => live.request(name, payload).catch(() => null),
+        changed: async (channelId, inList) => {
+            if (inList) void chats.refresh().catch(onError);
+            await chatProfiles.reread(channelId).catch(onError);
+        },
+    });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
         userId,
@@ -869,6 +881,7 @@ async function start(account: OpenAccount): Promise<Running> {
         chatProfiles,
         chatPins,
         chatMembers,
+        chatAdmin,
         starter,
         team: teamOf(starter),
         groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),

@@ -142,6 +142,18 @@ export async function fillWithTestChatPages(
         [...people, ...crowd],
         { hostTeam: "Lindholm" }
     );
+    // The one that this person owns.
+    await page(
+        "test-chat-own",
+        ChatKind.group,
+        ja ? "展示チーム" : "Exhibition team",
+        [me, people[1]!, people[0]!],
+        {
+            ownerId: userId,
+            isPrivate: true,
+            description: ja ? "秋の展示の準備。" : "Getting the autumn show ready.",
+        }
+    );
     await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
     await page(
         "test-chat-old",
