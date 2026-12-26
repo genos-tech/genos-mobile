@@ -300,7 +300,7 @@ async function setup(
         today: () => "2026-12-24",
     });
     running.push(flags, capture);
-    const appDrafts = createAppDrafts({ store, api });
+    const appDrafts = createAppDrafts({ store, api, isHere: () => true });
     if (Object.keys(answers).length) await appDrafts.onConnected();
     running.push(appDrafts);
     const threadLinks = createThreadLinks({ api, teamId: "t", userId: "me" });
