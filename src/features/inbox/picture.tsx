@@ -1,7 +1,8 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Image, View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
+import { ViaAppMark } from "@/components/via-app-mark";
+import { Face } from "@/features/people/face";
 import { colors, radius } from "@/theme";
 import type { ActivityRow } from "@shared/inbox-row";
 
@@ -31,11 +32,14 @@ export function Tile({ icon, size }: { icon: SymbolViewProps["name"]; size: numb
 }
 
 export function Picture({ of }: { of: ActivityRow["picture"] }) {
+    if (typeof of === "object" && "ai" in of) {
+        return <ViaAppMark app={of.ai} size={SIZE} fixed spoken />;
+    }
     if (of === "bell") return <Tile icon="bell.fill" size={21} />;
     if (of === "app") return <Tile icon="puzzlepiece.extension.fill" size={20} />;
     if (of === "genos") {
         // The mark has its own colors and is never tinted.
         return <Image source={genosMark} accessible={false} style={{ width: SIZE, height: 38 }} />;
     }
-    return <Avatar name={of.person} size={SIZE} userId={of.userId} />;
+    return <Face name={of.person} size={SIZE} userId={of.userId} />;
 }

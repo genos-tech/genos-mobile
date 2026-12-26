@@ -1,8 +1,8 @@
 /**
  * What is worth having before it is first opened, fetched once the app is up to date: the chats
  * that are not on the device yet, newest first, then the person's tasks, the projects' task lists
- * and the pages of their own open tasks, then the pictures at the end of the chats on top of the
- * list. One at a time, so what the person asks for is not kept
+ * and the pages of their own open tasks, then the notes, then the pictures at the end of the chats
+ * on top of the list. One thing at a time, so what the person asks for is not kept
  * waiting behind it. A chat or a page that is here already is left as it is: the rounds keep the
  * chats right, and a page is asked for again when it is opened.
  */
@@ -39,6 +39,8 @@ export interface AheadOptions {
     catchUp: (channelId: string) => Promise<boolean>;
     /** Left out: no tasks are fetched. */
     tasks?: TaskServer;
+    /** The lists of notes, and the notes the person is likely to open. */
+    notes?: () => Promise<unknown>;
     /** Left out: no pictures are fetched. It saves nothing over mobile data. */
     pictures?: (address: string) => Promise<boolean>;
     now?: () => number;
@@ -58,7 +60,7 @@ const picturesOf = ({ body, deletedAt }: Message): string[] =>
 export type Ahead = ReturnType<typeof createAhead>;
 
 export function createAhead(options: AheadOptions) {
-    const { chats, store, catchUp, tasks, pictures } = options;
+    const { chats, store, catchUp, tasks, notes, pictures } = options;
     const { now = Date.now, onError = () => {} } = options;
     let running: Promise<void> | null = null;
     let stopped = false;
@@ -118,6 +120,9 @@ export function createAhead(options: AheadOptions) {
             ...listed.projects
                 .slice(0, MOST_PROJECTS)
                 .map(({ id }) => ({ key: `project:${id}`, ask: () => from.project(id) })),
+            ...listed.projects
+                .slice(0, MOST_PROJECTS)
+                .map(({ id }) => ({ key: `plan:${id}`, ask: () => from.plan(id) })),
             ...listed.mine
                 .slice(0, MOST_TASKS)
                 .map(({ id }) => ({ key: `task:${id}`, ask: () => from.task(id) })),
@@ -158,6 +163,7 @@ export function createAhead(options: AheadOptions) {
         await fetchChats();
         // Tasks that do not come are no reason to leave the pictures.
         if (tasks && !stopped) await fetchTasks(tasks).catch(onError);
+        if (notes && !stopped) await notes().catch(onError);
         if (pictures && !stopped) await fetchPictures(pictures);
     }
 

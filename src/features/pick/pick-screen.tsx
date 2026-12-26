@@ -24,6 +24,10 @@ export function PickScreen() {
     const [query, setQuery] = useState("");
     /** One tap counts, also while the sheet is still on its way down. */
     const picked = useRef(false);
+    /** Where several can be ticked: what is ticked now. */
+    const [ticked, setTicked] = useState(
+        () => new Set(request?.options.filter((one) => one.selected).map((one) => one.key))
+    );
 
     // Opened by itself, with nothing asked: there is nothing to show.
     useEffect(() => {
@@ -33,7 +37,16 @@ export function PickScreen() {
 
     const wanted = query.trim().toLocaleLowerCase();
     const shown = request.options.filter(({ name }) => name.toLocaleLowerCase().includes(wanted));
+    const isOn = (option: PickOption) =>
+        request.multiple ? ticked.has(option.key) : !!option.selected;
     const pick = (option: PickOption) => {
+        if (request.multiple) {
+            const next = new Set(ticked);
+            if (!next.delete(option.key)) next.add(option.key);
+            setTicked(next);
+            request.onPick(option.key);
+            return;
+        }
         if (picked.current) return;
         picked.current = true;
         router.back();
@@ -74,7 +87,7 @@ export function PickScreen() {
                         {...placeOf(index, shown.length)}
                         onSheet
                         label={item.name}
-                        selected={!!item.selected}
+                        selected={isOn(item)}
                         onPress={() => pick(item)}
                         style={{
                             flexDirection: "row",
@@ -87,7 +100,7 @@ export function PickScreen() {
                         <View style={{ flex: 1, alignItems: "flex-start" }}>{item.shown}</View>
                         {/* The room stays without the tick, so long names break alike. */}
                         <View style={{ width: 20 * scale, alignItems: "center" }}>
-                            {item.selected ? (
+                            {isOn(item) ? (
                                 <SymbolView
                                     name="checkmark"
                                     weight="semibold"

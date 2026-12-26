@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
@@ -46,6 +47,7 @@ export const HitRow = memo(function HitRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const readOut = useSpokenEmoji();
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     const { sender, parts } = hit;
     const place = chat ? chatName(chat, userId, t.chats.row) : (hit.title ?? t.chats.row.unnamed);
@@ -72,7 +74,7 @@ export const HitRow = memo(function HitRow({
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={spoken.filter(Boolean).join(". ")}
+            accessibilityLabel={readOut(spoken.filter(Boolean).join(". "))}
             onPress={() => openHit(hit)}
             style={({ pressed }) => ({
                 flexDirection: large ? "column" : "row",
@@ -134,18 +136,21 @@ export const HitRow = memo(function HitRow({
                         </ThemedText>
                     </View>
                 </View>
-                <ThemedText variant="secondary" numberOfLines={large ? undefined : 2}>
-                    {from ? format(t.chats.row.said, { name: from, text: "" }) : null}
-                    {parts.map((part, index) =>
-                        part.found ? (
-                            <Text key={index} style={{ fontWeight: "700", color: colors.text }}>
-                                {part.text}
-                            </Text>
-                        ) : (
-                            part.text
-                        )
-                    )}
-                </ThemedText>
+                <EmojiText
+                    variant="secondary"
+                    numberOfLines={large ? undefined : 2}
+                    text={[
+                        ...(from
+                            ? [{ text: format(t.chats.row.said, { name: from, text: "" }) }]
+                            : []),
+                        ...parts.map((part) => ({
+                            text: part.text,
+                            ...(part.found && {
+                                style: { fontWeight: "700" as const, color: colors.text },
+                            }),
+                        })),
+                    ]}
+                />
             </View>
         </Pressable>
     );

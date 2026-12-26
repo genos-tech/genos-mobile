@@ -162,7 +162,7 @@ test.each<[AskSource, unknown]>([
         source("milestone", "milestone:7", { project_id: "1", task_id: "20" }),
         { web: "/workspace/tasks/project/1/milestone/7" },
     ],
-    [source("todo", "todo:2026-12-25:item:4"), { web: "/workspace/todo/2026-12-25/item/4" }],
+    [source("todo", "todo:2026-12-25:item:4"), { app: { screen: "todo", id: "4" } }],
     [source("task", "task:5"), null],
     [source("calendar_event", "calendar_event:x"), null],
 ])("a tap on %j", (one, expected) => expect(sourceTarget(one)).toEqual(expected));

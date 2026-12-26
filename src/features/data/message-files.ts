@@ -5,7 +5,8 @@ import { api, session } from "@/features/session/session";
 import { messageFiles } from "@/platform/file-folder";
 import { servers } from "@/platform/servers";
 import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
-import { discardAll } from "@/platform/pick";
+import { discardAll, pickedInUse } from "@/platform/pick";
+import type { TeamPlace } from "@/platform/team-place";
 import { download, upload } from "@/platform/transfer";
 import { createFiles, type Files } from "@shared/files";
 import { createOutgoing, type OutgoingOptions } from "@shared/outgoing";
@@ -35,11 +36,14 @@ export async function openMessageFiles(onError: (error: unknown) => void): Promi
 export function openOutgoing(
     store: OutgoingOptions["store"],
     files: Files,
+    place: TeamPlace,
+    /** Another team is open, where something may be being picked right now. */
+    unseen: boolean,
     onError: (error: unknown) => void
 ) {
     // The app was closed while something was being picked: no message has it, and none will.
     try {
-        discardAll();
+        if (!unseen && !pickedInUse()) discardAll();
     } catch (error) {
         onError(error);
     }
@@ -47,7 +51,7 @@ export function openOutgoing(
         base: servers.api,
         token: (refused) => session.accessToken(refused),
         upload,
-        folder: outgoingFiles,
+        folder: outgoingFiles(place),
         store,
         newId: () => Crypto.randomUUID(),
         async limitMb() {
@@ -60,6 +64,7 @@ export function openOutgoing(
     });
 }
 
+/** Of every team. */
 export function deleteMessageFiles(): void {
     try {
         messageFiles.clear();

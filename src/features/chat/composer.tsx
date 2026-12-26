@@ -21,6 +21,7 @@ import { pickEmoji } from "@/features/emoji/pick";
 import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
+import { FilterLine, useFilterNotice, useRefusedLine } from "@/features/safety/filter-line";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { markCheck, testQuery } from "@/platform/simulator-check";
@@ -114,6 +115,7 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
+    const notice = useRefusedLine(data.refusals, draftKey);
     // For the picture of a GIF that waits in the field.
     useTestPress(
         "gif-chosen",
@@ -144,8 +146,16 @@ export function MessageField({
             placeholder={placeholder}
             chosen={chosen}
             uriOf={data.outgoing.uri}
-            onDraft={(text) => void data.chats.saveDraft(draftKey, text)}
-            onSend={onSend}
+            onDraft={(text) => {
+                // The text was taken out of the field: the line about it goes, too.
+                if (!text) data.refusals?.clear(draftKey);
+                void data.chats.saveDraft(draftKey, text);
+            }}
+            onSend={(...written) => {
+                data.refusals?.clear(draftKey);
+                return onSend(...written);
+            }}
+            notice={notice}
             reply={reply}
         />
     );
@@ -171,6 +181,7 @@ export function Composer({
     refused,
     onCancel,
     reply,
+    notice,
 }: {
     /** With formatting: the chat's and a thread's field. */
     rich?: boolean;
@@ -199,6 +210,8 @@ export function Composer({
     /** Only while a sent message is changed. */
     onCancel?: () => void;
     reply?: boolean;
+    /** Why something sent from this field did not arrive: a line above it. */
+    notice?: string | null;
 }) {
     const t = useMessages();
     const name = short ?? t.chat.writeShort;
@@ -207,6 +220,8 @@ export function Composer({
     const paddingEnd = large ? spacing.md : undefined;
     const { height } = useWindowDimensions();
     const { team } = useEmoji();
+    /** What the content filter said of the text that is still in the field. */
+    const stopped = useFilterNotice(onCancel ? "saved" : "sent");
     const emojiName = useMessages().emoji.add;
     const gifName = useMessages().gif.add;
     const focused = useRef(false);
@@ -259,10 +274,17 @@ export function Composer({
     }, [draft]);
 
     const keep = (next: string) => {
+        const first = !kept.current.text;
         setText(next);
         kept.current.text = next;
         if (!onDraft) return;
         clearTimeout(timer.current);
+        // The first words of an empty field are kept at once, so that a message the content
+        // filter gives back does not take their place.
+        if (first && next) {
+            timer.current = undefined;
+            return kept.current.onDraft?.(next);
+        }
         timer.current = setTimeout(() => {
             timer.current = undefined;
             kept.current.onDraft?.(next);
@@ -302,6 +324,7 @@ export function Composer({
             reply && alsoInChat
         );
         setAlsoInChat(false);
+        stopped.clear();
         if (refused) {
             setBusy(true);
             sent.then(
@@ -314,6 +337,7 @@ export function Composer({
                 },
                 (error: unknown) => {
                     setBusy(false);
+                    if (stopped.show(error)) return;
                     const { title, body } = refused(error);
                     Alert.alert(title, body);
                 }
@@ -470,6 +494,7 @@ export function Composer({
 
     return (
         <View style={{ gap: spacing.sm }}>
+            <FilterLine text={stopped.text ?? notice} />
             {offered.length ? <Choices choices={offered} onPick={pick} /> : null}
             {reply && (typing || written !== "" || !!chosen?.files.length) ? (
                 <AlsoInChat

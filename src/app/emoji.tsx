@@ -1,5 +1,8 @@
+import { useLocalSearchParams } from "expo-router";
+
 import { PickerScreen } from "@/features/emoji/picker-screen";
 
 export default function Emoji() {
-    return <PickerScreen />;
+    const { plain } = useLocalSearchParams<{ plain?: string }>();
+    return <PickerScreen plain={plain === "1"} />;
 }

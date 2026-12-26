@@ -155,7 +155,7 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
             ...LOOKED,
             sources(t),
             { type: "answer_delta", text: t.half + t.rest },
-            { type: "done", session_id: "test" },
+            { type: "done", session_id: "test", run_id: "test-ask-run" },
         ],
         then: "ends",
     }),

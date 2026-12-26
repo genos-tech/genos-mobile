@@ -74,6 +74,8 @@ export interface AskTurn {
     card?: AskCard;
     /** What the person said to the last card. Kept, because a lost yes may have been heard. */
     decision?: "approve" | "reject";
+    /** The server's name for it, by which it is reported. */
+    runId?: string;
 }
 
 export interface AskState {
@@ -168,6 +170,7 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
     else if (value.status === "error") state = "refused";
     return {
         id: typeof value.run_id === "string" ? value.run_id : `earlier-${index}`,
+        ...(typeof value.run_id === "string" && { runId: value.run_id }),
         question: value.query,
         ...(skill && { skill }),
         steps: [],
@@ -291,7 +294,7 @@ export function createAsk({
                 cut({ state: "waiting", card: event.card, decision: undefined });
                 return;
             case "done":
-                cut({ state: "done" });
+                cut({ state: "done", ...(event.runId && { runId: event.runId }) });
                 if (event.sessionId) publish({ sessionId: event.sessionId });
                 return;
             case "error":

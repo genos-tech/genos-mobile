@@ -34,6 +34,12 @@ export interface Folder {
     section: "mine" | "team";
     name: string;
     parent: number | null;
+    /** What this person is in a team folder, as the server numbers it: 1 owns it. */
+    role?: number;
+    /** Another team shared it with this one. */
+    external?: boolean;
+    /** It takes its access from the folder above it. */
+    inherits?: boolean;
 }
 
 export interface NoteLists {
@@ -83,7 +89,26 @@ function placeIn(row: Raw, section: Section, folders: Map<number, Folder>): stri
     return folders.get(numberOf(row.folderId) ?? -1)?.name ?? "";
 }
 
-export async function loadNotes(api: Api, teamId: string, userId: string): Promise<NoteLists> {
+/** Each, in order, with no more of them on their way than `atOnce`. */
+async function inTurns<T, R>(all: T[], atOnce: number, run: (one: T) => Promise<R>): Promise<R[]> {
+    const results: R[] = [];
+    let next = 0;
+    const work = async () => {
+        while (next < all.length) {
+            const index = next++;
+            results[index] = await run(all[index]!);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(atOnce, all.length) }, work));
+    return results;
+}
+
+export async function loadNotes(
+    api: Api,
+    teamId: string,
+    userId: string,
+    atOnce = 8
+): Promise<NoteLists> {
     const ask = (list: string) =>
         api
             .get<unknown>(`/api/v2/note/${list}/`, { team_id: teamId, user_id: userId })
@@ -92,7 +117,7 @@ export async function loadNotes(api: Api, teamId: string, userId: string): Promi
                 if (error instanceof ApiError && error.kind === "forbidden") return [];
                 throw error;
             });
-    const [mine, team, task, shared, chat, myFolders, teamFolders, recent] = await Promise.all(
+    const [mine, team, task, shared, chat, myFolders, teamFolders, recent] = await inTurns(
         [
             "personal/meta",
             "team/meta",
@@ -102,14 +127,28 @@ export async function loadNotes(api: Api, teamId: string, userId: string): Promi
             "personal/folder",
             "team/folder",
             "recent/meta",
-        ].map(ask)
+        ],
+        atOnce,
+        ask
     );
 
     const foldersOf = (value: unknown, section: Folder["section"]) =>
         listOf(value).flatMap((row): Folder[] => {
             const id = numberOf(row.folderId);
             const parent = numberOf(row.parentFolderId);
-            return id === null ? [] : [{ id, section, name: text(row.name), parent }];
+            if (id === null) return [];
+            const role = numberOf(row.myRoleId);
+            return [
+                {
+                    id,
+                    section,
+                    name: text(row.name),
+                    parent,
+                    ...(role !== null && { role }),
+                    ...(row.isExternal === true && { external: true }),
+                    ...(section === "team" && row.visibility === null && { inherits: true }),
+                },
+            ];
         });
     const folders = [...foldersOf(myFolders, "mine"), ...foldersOf(teamFolders, "team")];
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
@@ -246,7 +285,8 @@ export function createNotes({
 }: {
     store: NoteStore;
     /** Null in a build with no servers. */
-    load: (() => Promise<NoteLists>) | null;
+    /** `atOnce`: how many requests may be on their way together. */
+    load: ((atOnce?: number) => Promise<NoteLists>) | null;
     now?: () => number;
     onError?: (error: unknown) => void;
 }) {
@@ -278,12 +318,13 @@ export function createNotes({
             })
             .catch(onError));
 
-    async function ask() {
+    /** `quiet`: nobody waits for it, so a failure is left for the screen's own request. */
+    async function ask(atOnce?: number, quiet = false) {
         await open();
         if (!load) return fail();
         const at = now();
         try {
-            const value = await load();
+            const value = await load(atOnce);
             if (stopped) return;
             // The same lists keep their identity, so nothing is drawn again.
             const same = JSON.stringify(value) === JSON.stringify(page.value);
@@ -292,13 +333,13 @@ export function createNotes({
             await store.setMark(MARK, JSON.stringify({ at, value })).catch(onError);
         } catch (error) {
             onError(error);
-            fail();
+            if (!quiet || watching) fail();
         }
     }
 
-    const refresh = (): Promise<void> => {
+    const refresh = (atOnce?: number, quiet?: boolean): Promise<void> => {
         if (stopped) return Promise.resolve();
-        return (running ??= ask().finally(() => {
+        return (running ??= ask(atOnce, quiet).finally(() => {
             running = null;
         }));
     };
@@ -312,7 +353,25 @@ export function createNotes({
             return () => void listeners.delete(listener);
         },
 
-        refresh,
+        refresh: () => refresh(),
+
+        /** Something was changed: a request that is on its way may not know it yet. */
+        async changed() {
+            await running;
+            await refresh();
+        },
+
+        /**
+         * The lists, when the server told them no longer ago than this: asked for only if the
+         * copy is older, and with few requests at once, as nobody waits for them. Null when it
+         * did not answer.
+         */
+        async fresh(maxAge: number): Promise<NoteLists | null> {
+            const recent = () => page.asOf !== null && now() - page.asOf < maxAge;
+            await open();
+            if (!recent()) await refresh(2, true);
+            return recent() ? page.value : null;
+        },
 
         /** While the lists are on a screen: asked for now, and with every new connection. */
         watch() {

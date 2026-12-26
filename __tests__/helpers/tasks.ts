@@ -63,6 +63,21 @@ export class FakeTaskServer {
         Object.assign(this.find(id)!, over, { changed: this.clock });
     }
 
+    /** What this person asked to be reminded of. */
+    reminders: Row[] = [];
+
+    notes: Row[] = [];
+    history: Row[] = [];
+
+    milestones: Row[] = [];
+    sprints: Row[] = [];
+
+    /** What this person muted. */
+    mutes: Row[] = [];
+
+    /** The fields the project added. */
+    fields: Row[] = [];
+
     /** What was written, in the order it came. */
     written: { path: string; body: Row }[] = [];
     /** It does its work, but its answer is lost on the way. */
@@ -78,20 +93,71 @@ export class FakeTaskServer {
         await this.slow;
         const no = this.refuse.get(`write ${path}`);
         if (no) throw no;
+        if (path.endsWith("notification-preferences/")) return;
+        if (path.endsWith("/reminder/")) return;
+        if (path === "/api/v2/milestone/") {
+            const made = 900 + this.milestones.length;
+            const row = {
+                project_id: String(body.project_id),
+                projectId: body.project_id,
+                milestoneId: made,
+                taskId: made,
+                title: body.title,
+                status: "Open",
+                dueDate: body.due_date,
+                sprintId: body.sprint_id,
+                tasksTotal: 0,
+                tasksClosed: 0,
+            };
+            this.milestones.push(row);
+            // It does its work, but its answer is lost on the way.
+            if (this.lose) throw new ApiError("server", 502);
+            return { milestone: row };
+        }
         const { task_id: id, ...fields } = body;
         if (this.off !== null && fields.custom_status === this.off)
             throw new ApiError("rejected", 400, true);
-        if (path === "/api/v2/task/") {
+        if (path === "/api/v2/task/" && id === undefined) {
+            if (!this.tasks.some((row) => row.correlationId === fields.correlation_id)) {
+                const parent = this.find(String(fields.parent_task_id))!;
+                this.tasks.push({
+                    ...parent,
+                    id: 500 + this.tasks.length,
+                    title: fields.title,
+                    status: "Open",
+                    assigneeId: null,
+                    assigneeName: null,
+                    parentTaskId: fields.parent_task_id,
+                    isMilestone: false,
+                    correlationId: fields.correlation_id,
+                });
+            }
+        } else if (path === "/api/v2/task/") {
             const own: Record<string, string> = {
                 custom_status: "customStatusId",
                 assignee: "assigneeId",
                 due_date: "dueDate",
                 effort_level: "effortLevel",
+                custom_field_values: "customFieldValues",
             };
+            // Read back as the server gives it: people with their names.
+            const given = (name: string, value: unknown) =>
+                name === "collaborators"
+                    ? (value as string[]).map((userId) => ({ userId, userName: userId }))
+                    : value;
+            // What a test put beside the task changes with it.
+            const beside = this.details[String(id)]?.task as Row | undefined;
+            for (const [name, value] of Object.entries(fields)) {
+                const read = own[name] ?? name;
+                if (beside && read in beside) beside[read] = given(name, value);
+            }
             this.change(
                 Number(id),
                 Object.fromEntries(
-                    Object.entries(fields).map(([name, value]) => [own[name] ?? name, value])
+                    Object.entries(fields).map(([name, value]) => [
+                        own[name] ?? name,
+                        given(name, value),
+                    ])
                 )
             );
             const names: Record<string, string> = {
@@ -99,8 +165,8 @@ export class FakeTaskServer {
                 ben: "Ben",
                 clara: "Clara Jensen",
             };
-            const given = names[fields.assignee as string];
-            if (given) this.find(id)!.assigneeName = given;
+            const chosen = names[fields.assignee as string];
+            if (chosen) this.find(id)!.assigneeName = chosen;
         } else {
             const all = (this.comments[String(id)] ??= []);
             // The server keeps the fields of a body in an order of its own.
@@ -117,6 +183,37 @@ export class FakeTaskServer {
         }
         if (this.lose) throw new ApiError("offline");
         return {};
+    }
+
+    /** A reaction, or the new words of a comment. */
+    private async amend(method: "post" | "put" | "delete", path: string, fields: Row) {
+        if (!this.up) throw new ApiError("offline", undefined, false, true);
+        this.written.push({ path: `${method} ${path}`, body: fields });
+        await this.slow;
+        const no = this.refuse.get(`write ${path}`);
+        if (no) throw no;
+        const all = (this.comments[String(fields.task_id)] ??= []);
+        const at = all.findIndex((one) => String(one.commentId) === String(fields.comment_id));
+        if (at < 0) throw new ApiError("not-found", 404, true);
+        const one = all[at]!;
+        const reactions = ((one.reactions as Row[]) ?? []).filter(
+            (r) => !(r.emoji === fields.reaction_emoji && (r.sender as Row).userId === "me")
+        );
+        if (path.endsWith("reaction/")) {
+            const mine = {
+                id: 900,
+                emoji: fields.reaction_emoji,
+                sender: { userId: "me", userName: "Mika" },
+            };
+            all[at] = {
+                ...one,
+                reactions: method === "post" ? [...reactions, mine] : reactions,
+            };
+        } else if (method === "put") {
+            all[at] = { ...one, commentBody: fields.comment_body };
+        } else {
+            all.splice(at, 1);
+        }
     }
 
     private card(row: Row): Row {
@@ -197,6 +294,25 @@ export class FakeTaskServer {
                     },
                 ];
             }
+            case "/api/v2/project/tag/":
+                return [
+                    { tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" },
+                    { tagName: "frontend", tagColor: "#dbeafe", tagTextColor: "#1e40af" },
+                ];
+            case "/api/v2/user/notification-preferences/":
+                return { muted_targets: this.mutes };
+            case "/api/v2/task/reminders/":
+                return { reminders: this.reminders };
+            case "/api/v2/note/task/":
+                return this.notes;
+            case "/api/v2/milestone/list/":
+                return { milestones: this.milestones.filter(inProject) };
+            case "/api/v2/sprint/list/":
+                return { sprints: this.sprints.filter(inProject) };
+            case "/api/v2/task/activity/":
+                return this.history;
+            case "/api/v2/project/custom-fields/":
+                return { fields: this.fields };
             case "/api/v2/project/members/":
                 return {
                     project_members: [
@@ -252,8 +368,14 @@ export class FakeTaskServer {
             // Its own copy, as from a network.
             return JSON.parse(JSON.stringify(answer)) as T;
         },
-        put: (path: string, body: Row) => this.write(path, body),
-        post: (path: string, body: Row) => this.write(path, body),
+        put: (path: string, body: Row) =>
+            path.endsWith("comment/") ? this.amend("put", path, body) : this.write(path, body),
+        post: (path: string, body: Row) =>
+            path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
+        delete: (path: string, query: Query) =>
+            /dependency\/|attachment\/|reminder\//.test(path)
+                ? this.write(`delete ${path}`, { task_id: 0 })
+                : this.amend("delete", path, query),
     } as unknown as Api;
 }
 

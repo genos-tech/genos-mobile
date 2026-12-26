@@ -3,8 +3,7 @@ import { router } from "expo-router";
 import { Dimensions } from "react-native";
 
 import { ProjectProfileScreen } from "@/features/projects/profile-screen";
-import { OpensProject, ProjectTitle } from "@/features/projects/project-title";
-import { ThemedText } from "@/components/themed-text";
+import { ProjectTitle } from "@/features/projects/project-title";
 import { type Api, ApiError } from "@shared/api";
 import { createProjectProfiles, type ProjectProfileStore } from "@shared/project-profile";
 
@@ -13,7 +12,14 @@ jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
     retryData: jest.fn(),
 }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("@/features/session/session", () => ({
+    useSessionState: () => ({ status: "signed-in", account: { userId: "me", name: "Me" } }),
+}));
+jest.mock("expo-router", () => ({
+    router: { push: jest.fn() },
+    useNavigation: () => ({ isFocused: () => true }),
+    Stack: { Screen: () => null, Toolbar: () => null },
+}));
 
 const answer = {
     projectId: 7,
@@ -73,6 +79,8 @@ test("only what the page shows is kept of the members, the owner first", async (
     expect(read).toMatchObject({
         name: "Kiosk launch",
         code: "KSK",
+        teamId: "t1",
+        external: false,
         isPrivate: true,
         workingDays: [1, 3, 5],
         labels: [{ id: 1, name: "Hardware" }],
@@ -84,6 +92,20 @@ test("only what the page shows is kept of the members, the owner first", async (
     });
     expect(kept.get("project-profile:7")).not.toMatch(/example|Oslo/);
     expect(await profiles.kept(7)).toEqual(read);
+});
+
+test("what an older app kept is completed", async () => {
+    const { kept, store } = keeping();
+    const { api } = server();
+    kept.set("project-profile:7", JSON.stringify({ name: "Kiosk launch", members: [] }));
+    const profiles = createProjectProfiles({ store, api, teamId: "t1" });
+    expect(await profiles.kept(7)).toMatchObject({
+        name: "Kiosk launch",
+        teamId: "t1",
+        external: false,
+        archived: null,
+    });
+    expect(await profiles.kept(8)).toBeNull();
 });
 
 test("a project this person may no longer see is not kept", async () => {
@@ -120,7 +142,7 @@ test("the page says what the project is and who is in it", async () => {
     expect(screen.getByText("Kiosk launch")).toBeOnTheScreen();
     expect(screen.getByText("Private")).toBeOnTheScreen();
     expect(screen.getByLabelText("Mika, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Clara, Viewer, Print")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Clara, Viewer, From Print")).toBeOnTheScreen();
     expect(screen.getByLabelText("Code, KSK")).toBeOnTheScreen();
     expect(screen.getByLabelText("Working days, Mon, Wed, Fri")).toBeOnTheScreen();
     expect(screen.getByLabelText("Tags, Hardware")).toBeOnTheScreen();
@@ -152,18 +174,11 @@ test("a project that is gone says so", async () => {
     expect(screen.getByText("This project isn’t available")).toBeOnTheScreen();
 });
 
-test("the project's name in a bar opens its page, other names do not", async () => {
+test("the project's name in a bar opens its page", async () => {
     await render(<ProjectTitle id={7} name="Kiosk launch" />);
     await fireEvent.press(screen.getByRole("button", { name: "Kiosk launch" }));
     expect(router.push).toHaveBeenCalledWith("/project/7/profile");
     // A longer one ends before the bar's buttons.
     const room = Dimensions.get("window").width - 232;
     expect(screen.getByRole("button")).toHaveStyle({ maxWidth: room });
-
-    await render(
-        <OpensProject id={null} name="Ana">
-            <ThemedText>Ana</ThemedText>
-        </OpensProject>
-    );
-    expect(screen.queryByRole("button")).toBeNull();
 });

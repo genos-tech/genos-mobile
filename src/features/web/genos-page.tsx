@@ -17,7 +17,7 @@ import { openable } from "@shared/safe-link";
 import type { Reader } from "@shared/web-address";
 import type { Bar } from "@shared/web-part";
 
-import { KeptWebPart } from "./kept-web-part";
+import { type KeptContent, KeptWebPart } from "./kept-web-part";
 import { PageBar } from "./page-bar";
 
 /** How long the title says that the link was copied, as on a task. */
@@ -37,6 +37,7 @@ export function GenosPage({
     page,
     modal = false,
     title,
+    kept,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
@@ -44,6 +45,8 @@ export function GenosPage({
     modal?: boolean;
     /** The bar's title while the page says none. Required: what is set here is what the bar says. */
     title: string;
+    /** For a page that shows only once its content is drawn (`kept-web-part.tsx`). */
+    kept?: KeptContent;
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -86,6 +89,7 @@ export function GenosPage({
                 onCopyLink={(url) => void copy(url)}
                 path={path}
                 cover={<TakingShape shape={pageShape(path)} />}
+                kept={kept}
                 onOpenLink={(url) => {
                     const target = openable(url);
                     if (modal && target && "app" in target && router.canDismiss())

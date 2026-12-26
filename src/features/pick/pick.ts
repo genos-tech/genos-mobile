@@ -22,6 +22,8 @@ export interface PickRequest {
     search?: string;
     /** Said in place of the list when there is nothing to choose from. */
     none?: string;
+    /** Several can be ticked: the sheet stays, and each tap is told, also one that unticks. */
+    multiple?: boolean;
     onPick: (key: string) => void;
 }
 
