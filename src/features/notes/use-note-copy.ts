@@ -8,6 +8,8 @@ import type { NoteCopy } from "@shared/kept-notes";
 
 /** What the person wrote in the editor is with the server this long after they left it. */
 export const SAVED_AFTER_MS = 2_000;
+/** A request that did not arrive is tried again: the connection may never have gone. */
+export const RETRY_MS = 5_000;
 const never = () => () => {};
 
 /**
@@ -33,10 +35,14 @@ export function useNoteCopy(kind: NoteKind, id: string) {
         useCallback(() => {
             if (!copies || !data) return;
             let lost = false;
+            let again: ReturnType<typeof setTimeout> | undefined;
+            let front = true;
             const renew = async () => {
+                clearTimeout(again);
                 const answer = await copies.refresh(kind, id);
                 lost = answer === "offline";
                 setUnreached(lost);
+                if (lost && front) again = setTimeout(() => void quietly(), RETRY_MS);
                 if (answer === "gone") setGone(true);
                 if (answer === "failed" || answer === "offline") return;
                 setCopy(await copies.read(kind, id));
@@ -57,6 +63,8 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                     return quietly();
                 });
             return () => {
+                front = false;
+                clearTimeout(again);
                 unsubscribe();
                 setTimeout(() => void quietly(), SAVED_AFTER_MS);
             };

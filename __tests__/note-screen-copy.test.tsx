@@ -1,7 +1,7 @@
 /** Which copy the note screen holds up, as the server's answers come in. */
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useNoteCopy } from "@/features/notes/use-note-copy";
+import { RETRY_MS, useNoteCopy } from "@/features/notes/use-note-copy";
 import type { NoteCopy } from "@shared/kept-notes";
 
 jest.mock("expo-router", () => {
@@ -62,4 +62,16 @@ test("a request with no connection says offline before the live connection does"
     const { result } = await renderHook(() => useNoteCopy("personal", "1"));
     await settle();
     expect(result.current.offline).toBe(true);
+});
+
+test("a request that did not arrive is tried again, so offline does not stick", async () => {
+    jest.useFakeTimers();
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValueOnce("offline").mockResolvedValue("kept");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.offline).toBe(true);
+    await act(async () => jest.advanceTimersByTime(RETRY_MS));
+    expect(result.current.offline).toBe(false);
+    jest.useRealTimers();
 });

@@ -217,6 +217,33 @@ test("without a connection and without a copy the page says what it can", async 
     expect(editor()).toBe(true);
 });
 
+test("a page that was shown is not covered again when the connection returns", async () => {
+    net.copy = false;
+    net.offline = true;
+    await open();
+    await ready();
+    expect(editor()).toBe(true);
+
+    Object.assign(net, { offline: false, copy: true });
+    await again();
+    await later(SLOW_MS);
+    expect(editor()).toBe(true);
+});
+
+test("another try that fails too does not swap the copy later by itself", async () => {
+    await open();
+    await later(LONGEST_PAGE_MS);
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await later(LONGEST_PAGE_MS);
+    expect(screen.getByText("Couldn’t open the editor")).toBeOnTheScreen();
+
+    await act(async () => keptView.retry());
+    await ready();
+    await drawn();
+    expect(reading()).toBe(true);
+    expect(edit()).not.toBeNull();
+});
+
 test("a note the server does not give is not waited for", async () => {
     net.copy = false;
     net.gone = true;

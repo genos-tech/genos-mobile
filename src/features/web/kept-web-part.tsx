@@ -106,8 +106,10 @@ export function KeptWebPart({
         const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
         return () => clearTimeout(timer);
     }, [counted, view.visit]);
-    // Once it was waited for, it stays drawn.
-    const drawn = arrived && (!waits || view.drawn || overdue === view.visit);
+    /** The visit whose page was put before the person: it is not covered again. */
+    const [seen, setSeen] = useState(-1);
+    const drawn =
+        arrived && (!waits || view.drawn || overdue === view.visit || seen === view.visit);
     const failed = mine && view.failed;
 
     /** The copy is on the screen; the person asked for the editor; the wait has been long. */
@@ -117,6 +119,9 @@ export function KeptWebPart({
     const lifted = drawn && (!up || asked || !copy);
     // The copy stands in where the editor cannot, or is very slow.
     if (copy && !up && !drawn && (kept.offline || failed || late)) setUp(true);
+    if (lifted && seen !== view.visit) setSeen(view.visit);
+    // Another try that failed too is over: the copy is taken away only when asked again.
+    if (asked && failed) setAsked(false);
     // The editor has taken over: the next wait starts from nothing.
     if (lifted && (up || asked || late)) {
         setUp(false);
