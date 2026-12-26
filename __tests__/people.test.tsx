@@ -10,6 +10,8 @@ import { createMentionGroups } from "@shared/mention-group";
 import { createProfilePictures } from "@shared/profile-pictures";
 import { createTeamProfiles } from "@shared/team-profile";
 
+import { safetyOf } from "./helpers/safety";
+
 const mockData: Record<string, unknown> = {};
 const mockPush = jest.fn();
 let mockFocused = true;
@@ -29,7 +31,15 @@ jest.mock("expo-router", () => ({
     router: { push: jest.fn() },
     useRouter: () => ({ push: mockPush }),
     useIsFocused: () => mockFocused,
-    Stack: { Screen: () => null },
+    Stack: {
+        Screen: () => null,
+        Toolbar: Object.assign(({ children }: { children: unknown }) => children, {
+            Button: ({ children, onPress }: { children: string; onPress: () => void }) => {
+                const { Text } = jest.requireActual("react-native");
+                return <Text onPress={onPress}>{children}</Text>;
+            },
+        }),
+    },
 }));
 
 const ben = {
@@ -149,7 +159,22 @@ test("one's own page has no way to write, and a status that ended is gone", asyn
     await settle();
     expect(screen.getByText("Mika Lund (you)")).toBeOnTheScreen();
     expect(screen.queryByText("Message")).toBeNull();
-    expect(screen.queryByLabelText(/^Status/)).toBeNull();
+    expect(screen.queryByText(/Lunch/)).toBeNull();
+    // Both lead to where it is changed.
+    await fireEvent.press(screen.getByText("Set your status…"));
+    expect(mockPush).toHaveBeenLastCalledWith("/status");
+    await fireEvent.press(screen.getByText("Edit"));
+    expect(mockPush).toHaveBeenLastCalledWith("/edit-profile");
+});
+
+test("a status says until when, and only one's own can be changed", async () => {
+    const customStatusExpiry = new Date(Date.now() + 3_600_000).toISOString();
+    const { people } = serve({ getTeamMembers: list({ ...ben, customStatusExpiry }) });
+    await people.refresh();
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByLabelText(/^Status, Away\s+until /)).toBeOnTheScreen();
+    expect(screen.queryByText("Edit")).toBeNull();
 });
 
 test("a person of another team says which, and is read with the whole list", async () => {
@@ -267,11 +292,11 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
     expect(screen.getByLabelText("Ben Okafor, Owner, Designer")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
     // She works with the team and is in another one.
     expect(screen.queryByText("Clara")).toBeNull();
     expect(screen.getByLabelText("Created, Sep 2, 2024")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Mika Lund (you)"));
+    await fireEvent.press(screen.getByLabelText("Mika Lund (you), Viewer"));
     expect(router.push).toHaveBeenCalledWith("/person/me?name=Mika%20Lund");
     // The next time without a network it is there from the phone's copy.
     await screen.unmount();
@@ -280,7 +305,7 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await render(<TeamScreen />);
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
 });
 
 test("a face opens its person, and one of nobody known does nothing", async () => {
@@ -295,4 +320,22 @@ test("a face opens its person, and one of nobody known does nothing", async () =
     expect(face).toHaveProp("hitSlop", 6);
     await fireEvent.press(face!);
     expect(router.push).toHaveBeenCalledWith("/person/ben?name=Ben");
+});
+
+test("the one page of a person also reports and blocks them", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const { safety } = await safetyOf();
+    mockData.safety = safety;
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByRole("button", { name: "Report person" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Block" })).toBeOnTheScreen();
+    // Not one's own.
+    await screen.unmount();
+    await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    safety.stop();
+    delete mockData.safety;
 });

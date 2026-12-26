@@ -88,7 +88,8 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 
 - A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
   them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
-  Notifications and App Groups for the app, and App Groups for its extension. Choose the team in
+  Notifications, Communication Notifications and App Groups for the app, and App Groups for its
+  extension. Choose the team in
   Xcode for both targets, `Genos…` and `GenosNotifications`.
 - The permission is asked at the first chat the person opens, and only when the server sends
   notifications at all.
@@ -97,8 +98,13 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   notification service extension opens it on the phone; when it cannot, iOS shows "You have a new
   notification" and nothing of the message. `scripts/test-push-seal.sh` tries it on a sample the
   server sealed.
-- Sign-out removes the key and what is in the notification centre, and the server's registration
-  ends with the session.
+- A notification shows who did it: the person's picture, or the mark of the AI app that did it for
+  them. Which one is sealed with the words. A message, a comment or a mention shows it in place of
+  the app's icon, as a communication notification (Apple allows those for direct communications
+  only); anything else shows it small, on the right. The faces are copies the app made of pictures
+  it has shown, so no notification waits for a server, and without a copy it comes without one.
+- Sign-out removes the key, the copies of faces and what is in the notification centre, and the
+  server's registration ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
 
 ## Links that open the app
@@ -187,6 +193,26 @@ screen has no Update button.
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
 
+## Several teams
+
+A person in several teams changes between them without signing out: from Account, or by holding the
+Account button, which then shows the team that is open. With one team nothing of this is there.
+
+- One team is open at a time, with its own database and its own folder for files that are not sent
+  yet ([`team-place.ts`](src/platform/team-place.ts)), so nothing of one can turn up in another. The
+  team that was open first keeps the places every phone with one team has. All files have the one
+  key, and a sign-out deletes all of them, of every team.
+- To change ([`change-team.ts`](src/features/teams/change-team.ts)), every screen goes first, which
+  keeps what was being typed; then the open team's data layer ends and the other one's starts, from
+  the copy on the phone if there is one. The sign-in is the person's and stays as it is.
+- What waits to be sent in a team that is not open goes out unseen, over that team's own connection
+  ([`other-teams.ts`](src/features/data/other-teams.ts)), and the list of teams says how much is
+  left.
+- The limit for the database is the phone's, not each team's: the open team gets what the others
+  leave, and at least an equal part. The folder of fetched files has one limit for all.
+- When the server no longer names a team as the person's, its copy is deleted.
+- A tapped notification of another team's chat opens it there.
+
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
@@ -215,7 +241,8 @@ iOS shows an app's screen in the app switcher and keeps a picture of it on the p
 [`modules/genos-cover`](modules/genos-cover) covers the screen with the Genos mark as soon as the app
 stops being active, so neither shows a chat, note or task, and takes the cover away when the app is
 active again. It is therefore also behind Control Center, the notification list and a permission
-question of the system.
+question of the system. A keyboard that is up stays: it is the system's, above every window of the
+app.
 
 ## Libraries, and why
 

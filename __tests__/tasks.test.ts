@@ -410,7 +410,9 @@ describe("while it is on a screen", () => {
     test("a part of an open task, or what blocks it, brings a new answer", async () => {
         const { server, tasks, count } = await setup();
         server.tasks.push(task(3, { parentTaskId: 1 }));
-        server.details["1"] = { card: { blockedBy: [{ taskId: 4, title: "First" }] } };
+        server.details["1"] = {
+            blockers: [{ otherTaskId: 4, title: "First", effectiveStatus: "Open" }],
+        };
         await tasks.refresh("task:1");
         for (const [id, asked] of [
             [3, 3],

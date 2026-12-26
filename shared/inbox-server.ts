@@ -89,6 +89,8 @@ export const ItemType = {
     share: 8,
     reminder: 9,
     report: 10,
+    /** Somebody reported something, and the reader may answer it. */
+    contentReport: 11,
 } as const;
 
 export const FeedType = { reply: 1, reaction: 2, mention: 3, assigned: 4, message: 5, app: 6 };
@@ -103,10 +105,36 @@ const REQUESTS: number[] = [
     ItemType.ownership,
     ItemType.connection,
     ItemType.share,
+    ItemType.contentReport,
 ];
 
-/** What the app itself can answer. The others need more words than a card has. */
-const ANSWERED_HERE: number[] = [ItemType.team, ItemType.project, ItemType.group, ItemType.note];
+/** The join requests and a note's: the app tells whoever asked. */
+const TOLD_BY_APP: number[] = [ItemType.team, ItemType.project, ItemType.group, ItemType.note];
+
+/** Answered at a route of their own, where the server does all that follows. */
+const OWN_ROUTE: Record<
+    number,
+    (item: Item, accept: boolean) => [path: string, body: Row] | null
+> = {
+    [ItemType.ownership]: ({ id }, accept) => [
+        "/api/v2/team/ownership-claim/respond/",
+        { item_id: id, decision: accept ? "approve" : "reject" },
+    ],
+    [ItemType.connection]: ({ optionals }, accept) =>
+        idOf(optionals.connection_id)
+            ? [
+                  "/api/v2/team/connection/respond/",
+                  { connection_id: optionals.connection_id, accept },
+              ]
+            : null,
+    [ItemType.share]: ({ optionals }, accept) =>
+        idOf(optionals.grant_id)
+            ? ["/api/v2/team/share/respond/", { grant_id: optionals.grant_id, accept }]
+            : null,
+};
+
+/** Whether this request is answered at its own route. */
+export const hasOwnRoute = (item: Item): boolean => !!OWN_ROUTE[item.type]?.(item, true);
 
 /** About what a plan costs, which has no place in this app. The web shows it. */
 const TRIAL_NOTICE = "core_trial_notice";
@@ -115,8 +143,9 @@ const TRIAL_NOTICE = "core_trial_notice";
 export const isRequest = (entry: Entry): entry is Question | Item =>
     entry.kind === "question" || (entry.kind === "item" && REQUESTS.includes(entry.type));
 
+/** Without the id its route needs, a request is left to the website. */
 export const canAnswer = (entry: Entry): entry is Item =>
-    entry.kind === "item" && ANSWERED_HERE.includes(entry.type);
+    entry.kind === "item" && (TOLD_BY_APP.includes(entry.type) || hasOwnRoute(entry));
 
 const isRow = (value: unknown): value is Row =>
     !!value && typeof value === "object" && !Array.isArray(value);
@@ -184,7 +213,12 @@ export function toItem(row: Row): Item | null {
         body: Array.isArray(body)
             ? body.slice(0, FIRST_BLOCKS)
             : isRow(body)
-              ? { title: text(body.title), text: text(body.text) }
+              ? {
+                    title: text(body.title),
+                    text: text(body.text),
+                    // A report's parts, which its own screen reads.
+                    ...(Array.isArray(body.sections) && { sections: body.sections }),
+                }
               : null,
         optionals,
     };
@@ -383,6 +417,13 @@ export function createInboxServer(api: Api, teamId: string) {
         };
     }
 
+    /** A repeat is refused, and the list then says how the request stands. */
+    async function answerAtItsRoute(item: Item, accept: boolean): Promise<Answered> {
+        const [path, body] = OWN_ROUTE[item.type]!(item, accept)!;
+        await api.post<unknown>(path, body);
+        return { now: true, notice: null };
+    }
+
     return {
         questions: async (): Promise<Question[]> => all((await questionLists()).open, toQuestion),
 
@@ -419,6 +460,14 @@ export function createInboxServer(api: Api, teamId: string) {
                 is_read: read,
             }),
 
+        /** Every activity of the inbox's own list up to this one. Requests are never touched. */
+        markItemsRead: (upTo: number) =>
+            api.post<unknown>("/api/v2/inbox/mark-read/", {
+                team_id: teamId,
+                scope: "activities",
+                up_to_item_id: upTo,
+            }),
+
         markFeed: (ids: string[]) =>
             api.put<unknown>("/api/v3/activities/read-batch/", { activity_ids: ids }),
 
@@ -453,6 +502,7 @@ export function createInboxServer(api: Api, teamId: string) {
 
         /** Also a repeat is fine: the server then says that it had this answer before. */
         async approve(item: Item): Promise<Answered> {
+            if (hasOwnRoute(item)) return answerAtItsRoute(item, true);
             const answer = await api.post<Row>(APPROVE[item.type]!.path, {
                 team_id: teamId,
                 item_id: item.id,
@@ -465,6 +515,7 @@ export function createInboxServer(api: Api, teamId: string) {
 
         /** For an approval whose answer was lost: the request says the same. */
         approvalNotice: (item: Item): Notice | null => {
+            if (!TOLD_BY_APP.includes(item.type)) return null;
             const { optionals } = item;
             return approvalNotice(item, {
                 attendee: item.sender?.userId,
@@ -478,6 +529,7 @@ export function createInboxServer(api: Api, teamId: string) {
         },
 
         async reject(item: Item): Promise<Answered> {
+            if (hasOwnRoute(item)) return answerAtItsRoute(item, false);
             const answer = await api.put<Row>("/api/v2/inbox/", {
                 team_id: teamId,
                 item_id: item.id,

@@ -7,7 +7,11 @@ type Answer = { status: number; body?: unknown; headers?: Record<string, string>
 function server(answer: Answer) {
     const sent: { url: string; body: unknown; headers: Record<string, string> }[] = [];
     const send: Transport = async (url, init) => {
-        sent.push({ url, body: JSON.parse(init.body ?? "null"), headers: init.headers });
+        sent.push({
+            url,
+            body: JSON.parse((init.body as string) ?? "null"),
+            headers: init.headers,
+        });
         if (answer === "none") throw new Error("offline");
         return {
             status: answer.status,

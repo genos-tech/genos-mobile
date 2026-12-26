@@ -2,7 +2,9 @@
 import { type Api, ApiError } from "./api";
 import type { MediaKind } from "./body";
 import type { Person } from "./mentions";
+import type { Reaction } from "./reactions";
 import { type Project, myProjects, projectPeople } from "./projects";
+import { type ViaApp, viaApp } from "./via-app";
 
 /** In the order of the web app. */
 export const STATUSES = [
@@ -60,8 +62,25 @@ export const PRIORITIES = ["Critical", "High", "Normal", "Low", "Minimal"] as co
 /** From the smallest, as in the web app. */
 export const EFFORTS = ["Minimal", "Low", "Moderate", "High", "Extensive"] as const;
 
+/** A label of a project, in the colours it has on the website. */
+export interface Tag {
+    name: string;
+    color: string;
+    textColor: string;
+}
+
+const toTags = (value: unknown): Tag[] =>
+    rowsOf(value).flatMap(({ tagName, tagColor, tagTextColor }) =>
+        text(tagName)
+            ? { name: text(tagName), color: text(tagColor), textColor: text(tagTextColor) }
+            : []
+    );
+
 /** What a person changes of a task: only the fields that are there. */
 export interface TaskChange {
+    title?: string;
+    /** All of them: what is left out is taken off. */
+    tags?: Tag[];
     /** With the project's own name for it, where it has names. */
     status?: { status: Status; customStatus: number | null };
     priority?: string;
@@ -69,6 +88,9 @@ export interface TaskChange {
     assignee?: Person;
     /** Null takes the date away. */
     due?: string | null;
+    start?: string | null;
+    /** All of them: who is left out is taken off. */
+    collaborators?: Person[];
 }
 
 /** Another task or a milestone that a task names. */
@@ -83,12 +105,44 @@ export interface TaskComment {
     by: { userId: string; name: string };
     body: unknown[];
     at: number;
+    /** The AI app it was written through. Missing in a page kept by an older version of the app. */
+    app?: ViaApp;
+    /** Missing, as `messageId` is, in a page kept by an older version of the app. */
+    reactions?: Reaction[];
+    /** The chat message that repeats it: a flag and a reminder hang on that. */
+    messageId?: string | null;
+}
+
+/** A field that a project added to its tasks. */
+export interface CustomField {
+    id: number;
+    name: string;
+    type: "tag" | "text" | "date" | "member";
+    options: { id: string; label: string; color: string; textColor: string }[];
+}
+
+/** By the field's id. A tag field holds the ids of its options, the others one string. */
+export type FieldValues = Record<string, string | string[]>;
+
+/** One entry of a task's history. */
+export interface Change {
+    id: number;
+    action: string;
+    /** What it became, where that is a word, a day or a name. */
+    value: string;
+    by: string;
+    at: number;
 }
 
 export interface TaskPage {
     task: TaskRow & {
         /** How much work it is. Missing in a page kept by an older version of the app. */
         effort?: string | null;
+        /** Missing when they are not known, as in a page kept by an older version of the app. */
+        tags?: Tag[];
+        /** Missing as `tags` is. */
+        start?: string | null;
+        collaborators?: Person[];
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
@@ -96,8 +150,17 @@ export interface TaskPage {
         milestone: TaskRef | null;
         parent: TaskRef | null;
         blockedBy: TaskRef[];
+        /** Missing, as `edges` is, in a page kept by an older version of the app. */
+        blocking?: TaskRef[];
+        /** Missing where they are not known, as `tags` is: none must not be written over them. */
+        values?: FieldValues;
+        /** The chat thread that talks about it, when there is one. */
+        thread?: { chatId: string; threadId: string } | null;
+        /** By the other task's id: what takes that "blocks" away. */
+        edges?: Record<string, number>;
         links: { title: string; url: string }[];
-        files: { name: string; url: string; kind: MediaKind }[];
+        /** `id` is missing in a page kept by an older version of the app. */
+        files: { id?: number; name: string; url: string; kind: MediaKind }[];
     };
     children: TaskRow[];
     /** How many of the tasks under it are finished, of how many. */
@@ -215,6 +278,11 @@ function wanted(rows: TaskRow[]): TaskRow[] {
 /** How many a search gives at once, and how often it is asked for more of one milestone. */
 const PAGE = 50;
 const MOST_PAGES = 6;
+
+/** An id of a chat or a message: the server writes -1 for none. */
+const isId = (value: unknown) => typeof value === "string" && !!value && value !== "-1";
+
+const PREFERENCES = "/api/v2/user/notification-preferences/";
 
 export function createTaskServer(api: Api, teamId: string, userId: string) {
     let known: Promise<Project[]> | null = null;
@@ -368,30 +436,52 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         return [...direct, ...others.filter((row) => !ids.has(row.id))];
     }
 
-    /** The card names the first two only. */
-    async function blockersOf(id: string, card: Raw): Promise<TaskRef[]> {
-        const first = rowsOf(card.blockedBy).flatMap((one) => toRef(one) ?? []);
-        if ((numberOf(card.blockedByCount) ?? 0) <= first.length) return first;
-        const answer = await api.get<{ blockedBy?: unknown } | null>("/api/v2/task/dependency/", {
-            task_id: id,
-        });
-        return rowsOf(answer?.blockedBy)
-            .filter((row) => ACTIVE.includes(statusOf(row.effectiveStatus)))
-            .flatMap((row) => toRef({ ...row, taskId: row.otherTaskId }) ?? []);
+    /** Both sides of what blocks what. Only the unfinished ones count. */
+    async function dependenciesOf(id: string) {
+        const answer = await api.get<{ blockedBy?: unknown; blocking?: unknown } | null>(
+            "/api/v2/task/dependency/",
+            { task_id: id }
+        );
+        const edges: Record<string, number> = {};
+        const side = (value: unknown): TaskRef[] =>
+            rowsOf(value)
+                .filter((row) => ACTIVE.includes(statusOf(row.effectiveStatus)))
+                .flatMap((row) => {
+                    const ref = toRef({ ...row, taskId: row.otherTaskId });
+                    const edge = numberOf(row.dependencyId);
+                    if (ref && edge !== null) edges[ref.id] = edge;
+                    return ref ?? [];
+                });
+        return { blockedBy: side(answer?.blockedBy), blocking: side(answer?.blocking), edges };
     }
 
     async function comments(id: string): Promise<TaskComment[]> {
         const answer = await api.get<unknown>("/api/v2/task/comment/", { task_id: id });
-        return listOf(answer, "comments").flatMap((row) =>
-            typeof row.commentId === "number"
+        return listOf(answer, "comments").flatMap((row) => {
+            const app = viaApp(row.via);
+            return typeof row.commentId === "number"
                 ? {
                       id: row.commentId,
                       by: { userId: text(row.senderId), name: text(row.senderName) },
                       body: Array.isArray(row.commentBody) ? row.commentBody : [],
                       at: timeOf(row.tsSent),
+                      ...(app && { app }),
+                      reactions: rowsOf(row.reactions).flatMap(({ id, emoji, sender }) =>
+                          text(emoji) && isRow(sender)
+                              ? {
+                                    id: String(id),
+                                    emoji: text(emoji),
+                                    user: {
+                                        userId: text(sender.userId),
+                                        userName: text(sender.userName),
+                                    },
+                                }
+                              : []
+                      ),
+                      messageId: text(row.messageId) || null,
                   }
-                : []
-        );
+                : [];
+        });
     }
 
     return {
@@ -401,13 +491,34 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         comments,
         me: userId,
 
+        /** The tags a task of this project can have. */
+        async tags(projectId: number): Promise<Tag[]> {
+            return toTags(
+                await api.get<unknown>("/api/v2/project/tag/", {
+                    team_id: await teamOf(projectId),
+                    project_id: String(projectId),
+                })
+            );
+        },
+
         /** Who a task can be given to, and who can be named on it. */
         people: (projectId: number) => projectPeople(api, projectId),
 
         /** Safe to repeat. A milestone is changed the same way, by its task. */
-        async change(id: string, { status, priority, effort, assignee, due }: TaskChange) {
+        async change(
+            id: string,
+            { title, tags, status, priority, effort, assignee, due, ...more }: TaskChange
+        ) {
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
+                ...(title !== undefined && { title }),
+                ...(tags && {
+                    tags: tags.map((tag) => ({
+                        tagName: tag.name,
+                        tagColor: tag.color,
+                        tagTextColor: tag.textColor,
+                    })),
+                }),
                 ...(status && {
                     status: status.status,
                     ...(status.customStatus !== null && { custom_status: status.customStatus }),
@@ -416,12 +527,227 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 ...(effort !== undefined && { effort_level: effort }),
                 ...(assignee && { assignee: assignee.userId }),
                 ...(due !== undefined && { due_date: due }),
+                ...(more.start !== undefined && { start_date: more.start }),
+                ...(more.collaborators && {
+                    collaborators: more.collaborators.map(({ userId }) => userId),
+                }),
+            });
+        },
+
+        /** A new task under this one. The server makes one task for one `correlationId`. */
+        async addSubTask(parent: string, projectId: number, title: string, correlationId: string) {
+            await api.post("/api/v2/task/", {
+                correlation_id: correlationId,
+                team: await teamOf(projectId),
+                project: projectId,
+                assignee: null,
+                reporter: userId,
+                title,
+                priority: null,
+                effort_level: null,
+                status: "Open",
+                content: [{ type: "paragraph", content: [] }],
+                due_date: null,
+                links: null,
+                tags: [],
+                parent_task_id: Number(parent),
+                is_init_task: false,
+            });
+        },
+
+        /** The fields the project added, in its order. */
+        async customFields(projectId: number): Promise<CustomField[]> {
+            const answer = await api.get<{ fields?: unknown } | null>(
+                "/api/v2/project/custom-fields/",
+                { project_id: String(projectId) }
+            );
+            return rowsOf(answer?.fields).flatMap((row) => {
+                const id = numberOf(row.fieldId);
+                const type = text(row.fieldType) as CustomField["type"];
+                if (id === null || !["tag", "text", "date", "member"].includes(type)) return [];
+                const options = rowsOf(row.options).flatMap((one) =>
+                    text(one.id)
+                        ? {
+                              id: text(one.id),
+                              label: text(one.label),
+                              color: text(one.color),
+                              textColor: text(one.textColor),
+                          }
+                        : []
+                );
+                return { id, name: text(row.fieldName), type, options };
+            });
+        },
+
+        /** All the values of a task at once: the server replaces what it has. */
+        async setValues(id: string, values: FieldValues) {
+            await api.put("/api/v2/task/", { task_id: Number(id), custom_field_values: values });
+        },
+
+        /** It can be brought back on the website. */
+        async remove(id: string) {
+            await api.put("/api/v2/task/", { task_id: Number(id), status: "Deleted" });
+        },
+
+        /** Whether this person muted the notifications of the task. */
+        async muted(id: string): Promise<boolean> {
+            const now = await api.get<{ muted_targets?: unknown }>(PREFERENCES);
+            return rowsOf(now?.muted_targets).some(
+                (one) => one.target_type === "task" && String(one.target_id) === id
+            );
+        },
+
+        async mute(id: string, on: boolean, label: string) {
+            const now = await api.get<{ muted_targets?: unknown }>(PREFERENCES);
+            // Never written over when it cannot be understood.
+            if (!Array.isArray(now?.muted_targets)) throw new ApiError("server");
+            const others = (now.muted_targets as Raw[]).filter(
+                (one) => !(one?.target_type === "task" && String(one.target_id) === id)
+            );
+            const mine = { target_type: "task", target_id: id, label };
+            await api.put(PREFERENCES, { muted_targets: on ? [...others, mine] : others });
+        },
+
+        /** When this person asked to be reminded of the task. Theirs only. */
+        async reminder(id: string): Promise<number | null> {
+            const answer = await api.get<{ reminders?: unknown } | null>(
+                "/api/v2/task/reminders/"
+            );
+            const mine = rowsOf(answer?.reminders).find((one) => String(one.taskId) === id);
+            return mine ? timeOf(mine.remindAt) : null;
+        },
+
+        /** One for each task: a new time takes the place of the old. */
+        async remind(id: string, at: number) {
+            await api.post(`/api/v2/task/${id}/reminder/`, {
+                remindAt: new Date(at).toISOString(),
+            });
+        },
+
+        async cancelReminder(id: string) {
+            await api.delete(`/api/v2/task/${id}/reminder/`);
+        },
+
+        /** The task's own note, the first one that is no page under another. */
+        async note(id: string, projectId: number): Promise<string | null> {
+            const rows = rowsOf(
+                await api.get<unknown>("/api/v2/note/task/", {
+                    team_id: await teamOf(projectId),
+                    project_id: String(projectId),
+                    task_id: id,
+                })
+            );
+            const note = rows.find((row) => !row.parentNoteId) ?? rows[0];
+            const noteId = numberOf(note?.noteId);
+            return noteId === null ? null : String(noteId);
+        },
+
+        async history(id: string, projectId: number): Promise<Change[]> {
+            const answer = await api.get<unknown>("/api/v2/task/activity/", {
+                team_id: await teamOf(projectId),
+                task_id: id,
+                limit: "100",
+            });
+            return rowsOf(answer).flatMap((row) => {
+                const changeId = numberOf(row.activityId);
+                if (changeId === null) return [];
+                const more = isRow(row.metadata) ? row.metadata : {};
+                // An id would say nothing: a name, where the server sends one.
+                const action = text(row.actionType);
+                const plain = /^(title|status|priority|effort|due_date|start_date)_changed$/;
+                return {
+                    id: changeId,
+                    action,
+                    value: text(more.newLabel) || (plain.test(action) ? text(row.newValue) : ""),
+                    by: isRow(row.actor) ? text(row.actor.userName) : "",
+                    at: timeOf(row.tsCreatedAt),
+                };
+            });
+        },
+
+        /** All the links of a task at once. */
+        async setLinks(id: string, links: { url: string; title: string }[]) {
+            await api.put("/api/v2/task/", { task_id: Number(id), links });
+        },
+
+        async removeFile(id: string, fileId: number) {
+            await api.delete("/api/v2/task/attachment/", {
+                task: id,
+                attachment_id: String(fileId),
+            });
+        },
+
+        /** Where a task hangs. Null takes it out. */
+        async move(id: string, to: { parent: string | null } | { milestone: number | null }) {
+            await api.put("/api/v2/task/", {
+                task_id: Number(id),
+                ...("parent" in to
+                    ? { parent_task_id: to.parent === null ? null : Number(to.parent) }
+                    : { milestone: to.milestone }),
+            });
+        },
+
+        /** `blocker` has to be done before `blocked`. */
+        async block(blocker: string, blocked: string) {
+            await api.post("/api/v2/task/dependency/", {
+                blocker_task_id: Number(blocker),
+                blocked_task_id: Number(blocked),
+            });
+        },
+
+        async unblock(edge: number) {
+            await api.delete(`/api/v2/task/dependency/${edge}/`).catch((error: unknown) => {
+                if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
             });
         },
 
         /** Not safe to repeat: every call is one more comment. */
         async comment(id: string, body: unknown[]) {
             await api.post("/api/v2/task/comment/", { task_id: Number(id), comment_body: body });
+        },
+
+        /** Adds the person's own reaction to a comment, or takes it back. Safe to repeat. */
+        async react(id: string, commentId: number, emoji: string, on: boolean) {
+            const path = "/api/v2/task/comment/reaction/";
+            if (on) {
+                await api.post(path, {
+                    task_id: Number(id),
+                    comment_id: commentId,
+                    reaction_emoji: emoji,
+                });
+                return;
+            }
+            // The server takes only the caller's own. It asks for the other two all the same.
+            await api
+                .delete(path, {
+                    team_id: teamId,
+                    sender_id: userId,
+                    task_id: id,
+                    comment_id: String(commentId),
+                    reaction_emoji: emoji,
+                })
+                .catch((error: unknown) => {
+                    // It is not there, which is what was wanted.
+                    if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
+                });
+        },
+
+        /** New words for one of the person's own comments. */
+        async editComment(id: string, commentId: number, body: unknown[]) {
+            await api.put("/api/v2/task/comment/", {
+                task_id: Number(id),
+                comment_id: commentId,
+                comment_body: body,
+            });
+        },
+
+        /** Takes one of the person's own comments away. Safe to repeat. */
+        async deleteComment(id: string, commentId: number) {
+            await api
+                .delete("/api/v2/task/comment/", { task_id: id, comment_id: String(commentId) })
+                .catch((error: unknown) => {
+                    if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
+                });
         },
 
         /** The person's own unfinished tasks, of all their projects. */
@@ -486,10 +812,10 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 parentTaskId: whole?.parentTaskId,
                 milestoneId: whole?.milestoneId ?? card.milestoneId,
             })!;
-            const [children, names, blockedBy] = await Promise.all([
+            const [children, names, dependencies] = await Promise.all([
                 projectId === null ? [] : childrenOf(row, projectId),
                 projectId === null ? [] : statuses(projectId),
-                blockersOf(id, card),
+                dependenciesOf(id),
             ]);
             const assignees = rowsOf(card.assignees).map((one) => text(one.userName));
             const progress = isRow(card.progress) ? card.progress : null;
@@ -497,6 +823,25 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 task: {
                     ...row,
                     effort: named(card.effortLevel ?? whole?.effortLevel, "level") || null,
+                    // Left out when they are not known: none must not be written over them.
+                    ...(whole && {
+                        tags: toTags(whole.tags),
+                        thread:
+                            isId(whole.chatId) && isId(whole.threadId)
+                                ? {
+                                      chatId: String(whole.chatId),
+                                      threadId: String(whole.threadId),
+                                  }
+                                : null,
+                        values: (isRow(whole.customFieldValues)
+                            ? whole.customFieldValues
+                            : {}) as FieldValues,
+                        start: /^\d{4}-\d{2}-\d{2}/.exec(text(whole.startDate))?.[0] ?? null,
+                        collaborators: rowsOf(whole.collaborators).flatMap(
+                            ({ userId, userName }) =>
+                                text(userId) ? { userId: text(userId), name: text(userName) } : []
+                        ),
+                    }),
                     assignees,
                     moreAssignees: Math.max(
                         0,
@@ -508,13 +853,14 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                         : [{ type: "paragraph", content: text(card.excerpt) }],
                     milestone: toRef(card.milestone),
                     parent: toRef(card.parent),
-                    blockedBy,
+                    ...dependencies,
                     links: rowsOf(whole?.links).flatMap(({ url, title }) =>
                         text(url) ? { url: text(url), title: text(title) } : []
                     ),
                     files: rowsOf(whole?.attachments).flatMap((file) =>
                         text(file.file_url)
                             ? {
+                                  id: numberOf(file.attachment_id) ?? undefined,
                                   url: text(file.file_url),
                                   name: text(file.name),
                                   kind: kindOf(file),

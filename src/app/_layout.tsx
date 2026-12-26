@@ -10,7 +10,10 @@ import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
+import { useChangingTeam } from "@/features/teams/change-team";
+import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
+import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
@@ -40,6 +43,9 @@ function Root() {
     const account = session.status === "signed-in" ? session.account : null;
     /** The app itself opens, and loads anything, only once it is clear for whom. */
     const open = account && isOpen(account) ? account : null;
+    /** While another team opens, no screen of either is there. */
+    const changing = useChangingTeam() !== null;
+    const inTeam = !outdated && open !== null && !changing;
 
     useTestPath(open !== null);
     useWaitingLink(restoring, open !== null);
@@ -74,14 +80,22 @@ function Root() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
-                {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
-                {!outdated && open ? <KeptViewKeeper /> : null}
-                {!outdated && open ? <NotNotified /> : null}
+                {/* Before the screens, so that it waits under them. Taken down with the sign-in,
+                    and when another team opens. */}
+                {inTeam ? <KeptViewKeeper /> : null}
+                {inTeam ? <NotNotified /> : null}
+                {inTeam ? <TeamGone /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
                     </Stack.Protected>
-                    <Stack.Protected guard={!outdated && open !== null}>
+                    <Stack.Protected guard={!outdated && open !== null && changing}>
+                        <Stack.Screen
+                            name="changing-team"
+                            options={{ headerShown: false, animation: "none" }}
+                        />
+                    </Stack.Protected>
+                    <Stack.Protected guard={inTeam}>
                         {/* The title is what the back button of a screen over the tabs says. */}
                         <Stack.Screen
                             name="(tabs)"
@@ -104,6 +118,10 @@ function Root() {
                             options={{ presentation: "modal", title: t.newChat.title }}
                         />
                         <Stack.Screen
+                            name="add-people"
+                            options={{ presentation: "modal", title: t.chatPage.add.title }}
+                        />
+                        <Stack.Screen
                             name="capture"
                             options={{
                                 ...sheet,
@@ -123,6 +141,47 @@ function Root() {
                                 ...sheet,
                                 sheetAllowedDetents: [0.7, 1],
                                 title: t.remind.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="status"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.status.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="edit-profile"
+                            options={{ presentation: "modal", title: t.editProfile.title }}
+                        />
+                        <Stack.Screen
+                            name="edit-team"
+                            options={{ presentation: "modal", title: t.team.editTitle }}
+                        />
+                        <Stack.Screen
+                            name="edit-group"
+                            options={{ presentation: "modal", title: t.chatPage.manage.title }}
+                        />
+                        <Stack.Screen
+                            name="delete-group"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.chatPage.manage.delete.open,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="invite"
+                            options={{ presentation: "modal", title: t.invite.title }}
+                        />
+                        <Stack.Screen
+                            name="todo"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todos.title,
                             }}
                         />
                         {/* One of a list: a status, a priority, a person. */}
@@ -147,6 +206,10 @@ function Root() {
                             options={{ ...sheet, title: t.reactions.title, headerShown: false }}
                         />
                         <Stack.Screen
+                            name="history"
+                            options={{ ...sheet, ...solidBar, title: t.tasks.history }}
+                        />
+                        <Stack.Screen
                             name="gif"
                             options={{
                                 ...sheet,
@@ -155,9 +218,44 @@ function Root() {
                                 headerShown: false,
                             }}
                         />
+                        {/* Report and block. Nothing opens them while the server has them off. */}
+                        <Stack.Screen
+                            name="report"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [1],
+                                title: t.safety.report.message,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="block"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.65, 1],
+                                title: t.safety.block.action,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="blocked"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.safety.people.title,
+                            }}
+                        />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
+                        />
+                        <Stack.Screen
+                            name="join-team"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.joinTeam.title,
+                            }}
                         />
                         <Stack.Screen
                             name="settings"
@@ -181,6 +279,8 @@ function Root() {
                 {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
                 {open ? <WebPartCheck /> : null}
                 {open && !outdated ? <PushHost account={open} /> : null}
+                {/* What report and block say afterwards, over whatever screen is up. */}
+                {open && !outdated ? <SafetyToast /> : null}
             </KeyboardProvider>
         </ThemeProvider>
     );

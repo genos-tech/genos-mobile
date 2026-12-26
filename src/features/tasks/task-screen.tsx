@@ -13,9 +13,10 @@ import {
     Linking,
     RefreshControl,
     View,
+    Pressable,
 } from "react-native";
 
-import { Menu, type MenuItem } from "@/components/menu";
+import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { FoldRow } from "@/components/fold-row";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -23,14 +24,20 @@ import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ListWithField } from "@/features/chat/conversation";
+import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
-import { EmojiText } from "@/features/emoji/emoji-text";
+import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
+import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
+import { useCommentFold, useReportItems } from "@/features/safety/comment-safety";
+import { FoldLine } from "@/features/safety/fold-line";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
@@ -40,8 +47,10 @@ import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "
 import { readBody } from "@shared/body";
 import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
-import { statusName, statusRow } from "@shared/task-list";
-import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
+import type { Message as ChatMessage } from "@shared/messages";
+import { groupReactions } from "@shared/reactions";
+import { dayOf, statusName, statusRow } from "@shared/task-list";
+import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
 import { openProject } from "./project-line";
@@ -57,6 +66,14 @@ import {
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { AddSubTask } from "./add-sub-task";
+import { useTaskActions } from "./use-task-actions";
+import { useAttach } from "./use-attach";
+import { useCustomFields } from "./use-custom-fields";
+import { type Relation, useRelations } from "./use-relations";
+import { TagChips } from "./tag-chip";
+import { TitleRow } from "./title-row";
+import { useCommentActions } from "./use-comment-actions";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
 import { useFolds } from "./use-folds";
@@ -65,13 +82,19 @@ import { usePage, useTasks } from "./use-tasks";
 type Row =
     | { key: string; heading: string; count: number | string }
     | ({ key: string; child: TaskRow } & Place)
-    | { key: string; attached: TaskPage["task"] }
+    | { key: string; attached: TaskPage }
     | { key: string; note: string }
     | { key: string; fold: "closed" | "earlier"; count: number; open: boolean }
     | { key: string; comment: TaskComment };
 
 const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
+const RELATION_ICON: Record<Relation, SymbolViewProps["name"]> = {
+    milestone: "flag",
+    parent: "arrow.turn.left.up",
+    blockedBy: "nosign",
+    blocking: "hand.raised",
+};
 /** How long the title says that the link was copied. */
 const COPIED_MS = 1_600;
 /** The rows above a comment must be measured before the list can go there, a few at a time. */
@@ -138,7 +161,8 @@ export function TaskScreen({
             ...(finished
                 ? [{ key: "fold:closed", fold: "closed" as const, count: finished, open: closed }]
                 : []),
-            { key: "attached", attached: task },
+            // The line that adds a sub-task stands over the links, in the same row of the list.
+            { key: "attached", attached: value },
             { key: "comments", heading: t.tasks.comments, count: comments.length },
             ...(older
                 ? [{ key: "fold:earlier", fold: "earlier" as const, count: older, open: earlier }]
@@ -213,6 +237,9 @@ export function TaskScreen({
         setCopied(true);
     };
 
+    const actions = useTaskActions(task);
+    const comments = useCommentActions(task, address, (link) => void copy(link));
+
     return (
         <>
             <Stack.Screen
@@ -230,6 +257,16 @@ export function TaskScreen({
                         >
                             {t.tasks.openWeb}
                         </Stack.Toolbar.MenuAction>
+                        {actions.items.map((one) => (
+                            <Stack.Toolbar.MenuAction
+                                key={one.title}
+                                icon={one.icon as "trash"}
+                                destructive={one.destructive}
+                                onPress={one.run}
+                            >
+                                {one.title}
+                            </Stack.Toolbar.MenuAction>
+                        ))}
                     </Stack.Toolbar.Menu>
                 </Stack.Toolbar>
             ) : null}
@@ -237,7 +274,13 @@ export function TaskScreen({
                 ground="grouped"
                 field={
                     value ? (
-                        <CommentField page={value} onSent={() => (wrote.current = true)} />
+                        <CommentField
+                            page={value}
+                            onSent={() => (wrote.current = true)}
+                            editing={comments.editing}
+                            onSave={comments.save}
+                            onStopEditing={comments.stopEditing}
+                        />
                     ) : null
                 }
             >
@@ -283,12 +326,20 @@ export function TaskScreen({
                                         }
                                     />
                                 ) : "attached" in item ? (
-                                    <Attached task={item.attached} />
+                                    <>
+                                        {item.attached.task.projectId === null ? null : (
+                                            <AddLine page={item.attached} />
+                                        )}
+                                        <Attached task={item.attached.task} />
+                                    </>
                                 ) : (
                                     <Comment
+                                        taskId={id}
                                         comment={item.comment}
                                         time={times.moment(item.comment.at, today)}
                                         marked={String(item.comment.id) === commentId}
+                                        me={tasks?.me ?? ""}
+                                        actions={comments}
                                     />
                                 )
                             }
@@ -332,7 +383,7 @@ export function TaskScreen({
                                 value ? (
                                     <>
                                         <OfflineLine page={page} />
-                                        <Top page={value} />
+                                        <Top page={value} more={actions.rows} />
                                     </>
                                 ) : undefined
                             }
@@ -371,7 +422,14 @@ export function TaskScreen({
 }
 
 /** Everything above the sub-tasks. */
-function Top({ page: { task, statuses } }: { page: TaskPage }) {
+function Top({
+    page: { task, statuses },
+    more: own,
+}: {
+    page: TaskPage;
+    /** What this person has set on it. */
+    more: ReturnType<typeof useTaskActions>["rows"];
+}) {
     const t = useMessages();
     const times = useTimes();
     const today = useToday();
@@ -380,9 +438,14 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const edit = useEdits({ task, statuses });
     useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
+    useTestPress("task-collaborators", edit.collaborators ?? null);
+    useTestPress("task-start", edit.start);
+    useTestPress("task-tags", edit.tags ?? null);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
     const due = dueText(task, today, times, t);
+    // In the words a due date has, without its warning colours: a start is never late.
+    const start = task.start ? times.coming(dayOf(task.start), today) : null;
     const people = task.assignees.length
         ? task.assignees
         : task.assignee
@@ -390,17 +453,11 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
           : [];
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
-    const refs = (name: string, icon: SymbolViewProps["name"], list: (TaskRef | null)[]) =>
-        list.flatMap((one) =>
-            one
-                ? {
-                      name,
-                      value: one.title,
-                      mark: <Mark icon={icon} />,
-                      open: () => openTask(one.id),
-                  }
-                : []
-        );
+    const relations = useRelations(task);
+    const custom = useCustomFields(task);
+    /** The rows with nothing in them wait until they are asked for. */
+    const [more, setMore] = useState(false);
+    useTestPress("task-more", () => setMore(true));
     const fields: Field[] = [
         {
             name: t.tasks.assignee,
@@ -421,8 +478,32 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             choose: edit.assignee,
             person:
                 people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
-            busy: edit.asking,
+            busy: edit.asking === "assignee",
         },
+        ...(task.collaborators && !task.isMilestone
+            ? [
+                  {
+                      name: t.tasks.collaborators,
+                      value:
+                          task.collaborators.map((one) => one.name).join(", ") || t.tasks.nobody,
+                      quiet: !task.collaborators.length,
+                      mark: null,
+                      choose: edit.collaborators ?? edit.sayOffline,
+                      busy: edit.asking === "collaborators",
+                  },
+              ]
+            : []),
+        ...(task.start !== undefined
+            ? [
+                  {
+                      name: t.tasks.start,
+                      value: start ?? t.tasks.nothing,
+                      quiet: !start,
+                      mark: start ? <Mark icon="calendar" /> : null,
+                      choose: edit.start,
+                  },
+              ]
+            : []),
         {
             name: t.tasks.due,
             value: due?.text ?? t.tasks.nothing,
@@ -451,9 +532,54 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             choose: edit.offline ? edit.sayOffline : undefined,
             menu: edit.offline ? undefined : { items: edit.effortItems, testPress: "task-effort" },
         },
-        ...refs(t.tasks.milestone, "flag", [task.milestone]),
-        ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
-        ...refs(t.tasks.blockedBy, "nosign", task.blockedBy),
+        ...(task.tags
+            ? [
+                  {
+                      name: t.tasks.tags,
+                      value: task.tags.map((tag) => tag.name).join(", ") || t.tasks.nothing,
+                      quiet: !task.tags.length,
+                      mark: null,
+                      shown: task.tags.length ? <TagChips tags={task.tags} /> : undefined,
+                      choose: edit.tags ?? edit.sayOffline,
+                      busy: edit.asking === "tags",
+                  },
+              ]
+            : []),
+        ...relations.flatMap(({ kind, name, refs, items, add }) =>
+            refs.length || more
+                ? {
+                      name,
+                      value: refs.map((one) => one.title).join(", ") || t.tasks.nothing,
+                      quiet: !refs.length,
+                      mark: refs.length ? <Mark icon={RELATION_ICON[kind]} /> : null,
+                      choose: refs.length ? undefined : edit.offline ? edit.sayOffline : add,
+                      menu:
+                          refs.length && !edit.offline
+                              ? { items, testPress: `task-${kind}` }
+                              : undefined,
+                      // Without a connection a tap still leads to what is named.
+                      open: refs.length && edit.offline ? () => openTask(refs[0]!.id) : undefined,
+                  }
+                : []
+        ),
+        ...custom.flatMap(({ field, value, empty, tags, change }) =>
+            !empty || more
+                ? {
+                      name: field.name,
+                      value,
+                      quiet: empty,
+                      mark: null,
+                      shown: tags.length ? <TagChips tags={tags} /> : undefined,
+                      choose: change,
+                  }
+                : []
+        ),
+        ...own.map(({ name, value, icon, choose }) => ({
+            name,
+            value,
+            mark: <Mark icon={icon} />,
+            choose,
+        })),
         ...(task.projectName
             ? [
                   {
@@ -477,12 +603,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
-                <EmojiText
-                    variant="title"
-                    accessibilityRole="header"
-                    selectable
-                    text={task.title}
-                />
+                <TitleRow title={task.title} canEdit={edit.canEdit} onSave={edit.title} />
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
                     {edit.offline ? (
                         <StatusPill {...pill} onPress={edit.sayOffline} />
@@ -505,6 +626,9 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     {...placeOf(index, fields.length)}
                 />
             ))}
+            {relations.some(({ refs }) => !refs.length) || custom.some(({ empty }) => empty) ? (
+                <FoldRow text={t.tasks.moreFields} open={more} onToggle={() => setMore(!more)} />
+            ) : null}
             <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: spacing.sm }}>
                 <View style={{ flex: 1 }}>
                     <Heading text={t.tasks.description} count={0} />
@@ -542,54 +666,135 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     );
 }
 
+function AddLine({ page: { task, statuses } }: { page: TaskPage }) {
+    const t = useMessages();
+    const edit = useEdits({ task, statuses });
+    return (
+        <AddSubTask
+            label={task.isMilestone ? t.tasks.addTask : t.tasks.addSubTask}
+            canAdd={edit.canEdit}
+            onAdd={edit.addSubTask}
+        />
+    );
+}
+
 /** The links and files of the task. */
 function Attached({ task }: { task: TaskPage["task"] }) {
     const t = useMessages();
     const scale = useIconScale();
+    const attach = useAttach(task);
+    const editable = task.projectId !== null;
+    const more = (name: string, items: MenuItem[]) => (
+        <Menu
+            label={format(t.tasks.optionsFor, { name })}
+            items={items}
+            style={{
+                width: MIN_TOUCH,
+                height: MIN_TOUCH,
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            <SymbolView name="ellipsis" tintColor={colors.textSecondary} size={17 * scale} />
+        </Menu>
+    );
     return (
         <View>
-            {task.links.length ? <Heading text={t.tasks.links} count={0} /> : null}
+            {task.links.length || editable ? <Heading text={t.tasks.links} count={0} /> : null}
             {task.links.map((link, index) => (
-                <CardRow
-                    key={link.url}
-                    {...placeOf(index, task.links.length)}
-                    indent={22 * scale + 12}
-                    label={link.title || link.url}
-                    onPress={() => openAddress(link.url)}
+                <View key={link.url} style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                        <CardRow
+                            {...placeOf(index, task.links.length)}
+                            indent={22 * scale + 12}
+                            label={link.title || link.url}
+                            onPress={() => openAddress(link.url)}
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 12,
+                                minHeight: 48,
+                                paddingVertical: 10,
+                            }}
+                        >
+                            <SymbolView
+                                name="link"
+                                tintColor={colors.textSecondary}
+                                size={22 * scale}
+                            />
+                            <ThemedText
+                                numberOfLines={2}
+                                style={{ flex: 1, color: colors.accentText }}
+                            >
+                                {link.title || link.url}
+                            </ThemedText>
+                        </CardRow>
+                    </View>
+                    {editable
+                        ? more(
+                              link.title || link.url,
+                              attach.linkItems(link.url, link.title || link.url)
+                          )
+                        : null}
+                </View>
+            ))}
+            {editable ? (
+                <AddSubTask
+                    link
+                    label={t.tasks.addLink}
+                    canAdd={attach.canAdd}
+                    onAdd={attach.addLink}
+                />
+            ) : null}
+            {task.files.length || editable ? <Heading text={t.tasks.files} count={0} /> : null}
+            {task.files.length ? (
+                <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                    {task.files.map(({ id, url, name, kind }) => (
+                        <View
+                            key={url}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+                        >
+                            <View style={{ flex: 1 }}>
+                                <Media
+                                    block={{
+                                        key: url,
+                                        depth: 0,
+                                        kind: "media",
+                                        media: kind,
+                                        url,
+                                        name,
+                                        caption: "",
+                                    }}
+                                />
+                            </View>
+                            {editable && id !== undefined
+                                ? more(name, attach.fileItems(id, name))
+                                : null}
+                        </View>
+                    ))}
+                </View>
+            ) : null}
+            {editable ? (
+                <Menu
+                    label={t.tasks.addFile}
+                    items={attach.sources}
                     style={{
                         flexDirection: "row",
                         alignItems: "center",
-                        gap: 12,
-                        minHeight: 48,
-                        paddingVertical: 10,
+                        gap: spacing.sm,
+                        minHeight: MIN_TOUCH,
+                        paddingHorizontal: spacing.md,
                     }}
                 >
-                    <SymbolView name="link" tintColor={colors.textSecondary} size={22 * scale} />
-                    <ThemedText numberOfLines={2} style={{ flex: 1, color: colors.accentText }}>
-                        {link.title || link.url}
+                    {attach.busy ? (
+                        <ActivityIndicator size="small" color={colors.textSecondary} />
+                    ) : (
+                        <LineSymbol name="plus" tintColor={colors.accentText} size={15 * scale} />
+                    )}
+                    <ThemedText style={{ flexShrink: 1, color: colors.accentText }}>
+                        {t.tasks.addFile}
                     </ThemedText>
-                </CardRow>
-            ))}
-            {task.files.length ? (
-                <>
-                    <Heading text={t.tasks.files} count={0} />
-                    <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
-                        {task.files.map(({ url, name, kind }) => (
-                            <Media
-                                key={url}
-                                block={{
-                                    key: url,
-                                    depth: 0,
-                                    kind: "media",
-                                    media: kind,
-                                    url,
-                                    name,
-                                    caption: "",
-                                }}
-                            />
-                        ))}
-                    </View>
-                </>
+                </Menu>
             ) : null}
         </View>
     );
@@ -610,6 +815,8 @@ interface Field {
     value: string;
     /** Nothing is set. */
     quiet?: boolean;
+    /** Drawn in place of the words of the value, which are still what is read out. */
+    shown?: ReactNode;
     color?: typeof colors.text;
     mark: ReactNode;
     /** Leads to another screen. */
@@ -628,7 +835,7 @@ interface Field {
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, menu, busy, person } = field;
+    const { name, value, shown, quiet, color, mark, open, choose, menu, busy, person } = field;
     const t = useMessages();
     const row = (held?: boolean) => (
         <CardRow
@@ -668,14 +875,16 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 }}
             >
                 {mark}
-                <ThemedText
-                    style={{
-                        flexShrink: 1,
-                        color: color ?? (quiet ? colors.textTertiary : colors.textSecondary),
-                    }}
-                >
-                    {value}
-                </ThemedText>
+                {shown ?? (
+                    <ThemedText
+                        style={{
+                            flexShrink: 1,
+                            color: color ?? (quiet ? colors.textTertiary : colors.textSecondary),
+                        }}
+                    >
+                        {value}
+                    </ThemedText>
+                )}
                 {busy ? (
                     <ActivityIndicator size="small" color={colors.textSecondary} />
                 ) : open || choose || menu ? (
@@ -699,19 +908,44 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
 const PICTURE = 32;
 
 function Comment({
+    taskId,
     comment,
     time,
     marked,
+    me,
+    actions,
 }: {
+    taskId: string;
     comment: TaskComment;
     time: string;
     /** The one that a link led to. */
     marked: boolean;
+    me: string;
+    actions: ReturnType<typeof useCommentActions>;
 }) {
     const t = useMessages();
+    const times = useTimes();
+    const scale = useIconScale();
+    const flag = useFlagMark(comment.messageId ?? null, times);
+    /** Holding the comment opens the same menu as its button. */
+    const menu = useRef<MenuHandle>(null);
+    const blocked = useBlockedIds();
+    const groups = groupReactions(
+        { reactions: comment.reactions } as unknown as ChatMessage,
+        me,
+        blocked
+    );
+    const report = useReportItems(taskId);
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    const { line, hidden } = useCommentFold(comment, marked);
+    if (line && hidden) {
+        return <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />;
+    }
     return (
-        <View
+        <Pressable
+            accessible={false}
+            testID={`comment-${comment.id}`}
+            onLongPress={() => menu.current?.open()}
             style={{
                 flexDirection: "row",
                 gap: 10,
@@ -725,6 +959,9 @@ function Comment({
         >
             <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
+                {line ? (
+                    <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />
+                ) : null}
                 <View
                     style={{
                         flexDirection: "row",
@@ -742,9 +979,54 @@ function Comment({
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
                     </ThemedText>
+                    {comment.app ? (
+                        <View style={{ alignSelf: "center" }}>
+                            <ViaAppMark app={comment.app} />
+                        </View>
+                    ) : null}
+                    {flag ? (
+                        <View
+                            accessible
+                            accessibilityLabel={t.chat.flagged}
+                            style={{ alignSelf: "center" }}
+                        >
+                            <SymbolView
+                                name="flag.fill"
+                                tintColor={colors.warn}
+                                size={13 * scale}
+                            />
+                        </View>
+                    ) : null}
+                    <Menu
+                        ref={menu}
+                        label={format(t.tasks.commentMenu.open, { name: comment.by.name })}
+                        items={[...actions.itemsOf(comment), ...report(comment, time)]}
+                        testPress={marked ? "task-comment-menu" : undefined}
+                        style={{
+                            width: MIN_TOUCH,
+                            height: MIN_TOUCH,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            // The row of the name keeps its height; the button reaches past it.
+                            marginVertical: -12,
+                            marginStart: "auto",
+                        }}
+                    >
+                        <SymbolView
+                            name="ellipsis"
+                            tintColor={colors.textSecondary}
+                            size={17 * scale}
+                        />
+                    </Menu>
                 </View>
                 <MessageBody blocks={blocks} />
+                <Reactions
+                    groups={groups}
+                    onPress={(emoji) => actions.toggle(comment, emoji)}
+                    onLongPress={(emoji) => actions.who(comment, emoji)}
+                    onAdd={() => actions.reactMore(comment)}
+                />
             </View>
-        </View>
+        </Pressable>
     );
 }

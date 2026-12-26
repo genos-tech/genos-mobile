@@ -30,7 +30,10 @@ const TEXTS = {
         comment: "The Lindholm team asked for Danish too.",
         todo: "Call the print shop",
         report: ["Morning report", "2 tasks are late, 3 are due today"],
+        sections: ["Overdue", "Waiting on you"],
+        lines: ["Order printer paper", "Test the ticket printer", "Ben asked about the wording"],
         reply: "The blue one, please.",
+        other: "Lindholm Print",
     },
     ja: {
         question: "チケットプリンターの用紙幅はどちらにしますか？",
@@ -40,7 +43,10 @@ const TEXTS = {
         comment: "リンドホルムの担当者から、デンマーク語も希望とのことです。",
         todo: "印刷会社に電話する",
         report: ["朝のレポート", "遅れているタスク2件、今日が締切のタスク3件"],
+        sections: ["期限切れ", "あなた待ち"],
+        lines: ["用紙の発注", "チケットプリンターの確認", "高橋さんから文面の質問"],
         reply: "青いほうでお願いします。",
+        other: "リンドホルム印刷",
     },
 };
 
@@ -145,6 +151,24 @@ export async function fillWithTestInbox(
                 via: { kind: "oauth", app: "claude" },
             },
         }),
+        // What the person's own AI app did.
+        feed(9, "", "", {
+            at: now - 75 * MINUTE,
+            type: FeedType.app,
+            surface: Surface.app,
+            chatId: null,
+            actor: null,
+            message: null,
+            meta: {
+                app: "ChatGPT",
+                appFamily: "chatgpt",
+                verb: "created",
+                kind: "task",
+                count: 1,
+                url: "/workspace/tasks/project/1/task/207",
+                items: [{ kind: "task", id: 207, displayId: "KSK-207", title: t.task }],
+            },
+        }),
         item(5, {
             at: now - 100 * MINUTE,
             type: ItemType.reminder,
@@ -154,10 +178,80 @@ export async function fillWithTestInbox(
             at: now - 130 * MINUTE,
             type: ItemType.report,
             read: true,
-            body: { title: t.report[0], text: t.report[1] },
+            body: {
+                title: t.report[0],
+                text: t.report[1],
+                sections: [
+                    {
+                        heading: t.sections[0]!,
+                        emoji: "🔥",
+                        items: [
+                            {
+                                kind: "task",
+                                display_id: "KSK-198",
+                                title: t.lines[0]!,
+                                status: "WIP",
+                                due_date: dateOf(now - 2 * DAY),
+                                overdue_days: 2,
+                                link: "/workspace/tasks/project/1/task/198",
+                            },
+                            {
+                                kind: "task",
+                                display_id: "KSK-207",
+                                title: t.lines[1]!,
+                                status: "Open",
+                                due_date: dateOf(now),
+                                link: "/workspace/tasks/project/1/task/207",
+                            },
+                        ],
+                    },
+                    {
+                        heading: t.sections[1]!,
+                        emoji: "🙋",
+                        items: [{ text: t.lines[2]! }],
+                    },
+                ],
+            },
         }),
         feed(7, "Aiko Mori", t.reply, { at: now - 3 * DAY, type: FeedType.reply, read: true }),
     ];
+    // The requests about the team and about another team, for their own picture.
+    if (Settings.get("genosTestInbox") === "requests") {
+        const from = { userId: "clara", name: "Clara Jensen" };
+        entries.splice(
+            0,
+            entries.length,
+            item(10, {
+                at: now - 2 * MINUTE,
+                type: ItemType.ownership,
+                sender: from,
+                status: "pending",
+                optionals: {
+                    team_name: "Kiosk",
+                    deadline: new Date(now + 30 * DAY).toISOString(),
+                },
+            }),
+            item(11, {
+                at: now - 3 * MINUTE,
+                type: ItemType.connection,
+                sender: from,
+                status: "pending",
+                optionals: { connection_id: "c-1", requesting_team_name: t.other },
+            }),
+            item(12, {
+                at: now - 4 * MINUTE,
+                type: ItemType.share,
+                sender: from,
+                status: "pending",
+                optionals: {
+                    grant_id: "g-1",
+                    object_type: "project",
+                    object_name: t.task,
+                    owner_team_name: t.other,
+                },
+            })
+        );
+    }
     // Without the requests, so that the picture shows the first activities whole.
     const shown =
         Settings.get("genosTestInbox") === "activities"

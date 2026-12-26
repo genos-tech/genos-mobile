@@ -8,7 +8,7 @@ import { myTeams } from "./teams";
 /** The same as in the web and desktop apps: a longer first line is cut, and kept whole below. */
 export const TITLE_LENGTH = 200;
 
-const paragraph = (text: string) => ({
+export const paragraph = (text: string) => ({
     type: "paragraph",
     props: { textColor: "default", textAlignment: "left", backgroundColor: "default" },
     content: text ? [{ type: "text", text, styles: {} }] : [],
@@ -35,7 +35,7 @@ const linkBack = ({ href, from }: CaptureSource) => ({
 });
 
 /** The lines under the title and the link back, or null when there are none. */
-function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
+export function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
     const all = lines(text);
     const rest = all[0]!.trim().length > TITLE_LENGTH ? all : all.slice(1);
     const blocks = [...rest.map(paragraph), ...(source ? [linkBack(source)] : [])];

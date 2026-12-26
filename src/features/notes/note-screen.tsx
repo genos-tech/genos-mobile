@@ -20,7 +20,7 @@ export function NoteScreen() {
     const t = useMessages();
     const { id, kind } = useLocalSearchParams<{ id: string; kind?: string }>();
     // The note says its own title, in the page.
-    if (isNoteKind(kind)) return <Note id={id} kind={kind} />;
+    if (isNoteKind(kind)) return <Note key={`${kind}:${id}`} id={id} kind={kind} />;
     return (
         <>
             <Stack.Screen options={{ title: "" }} />

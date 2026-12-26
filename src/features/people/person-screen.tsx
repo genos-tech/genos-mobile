@@ -15,6 +15,7 @@ import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
+import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -23,8 +24,11 @@ import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
+import { lastMoment, statusNow } from "@shared/my-profile";
+import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
+import { MemberAdmin } from "./member-admin";
 import { usePerson } from "./use-people";
 
 const ONLY = placeOf(0, 1);
@@ -80,7 +84,10 @@ export function PersonScreen({
     const { person: listed, state, retry } = usePerson(userId);
     // A guest is not in the team's list, and is somebody all the same.
     const own = account?.userId === userId ? { ...NOTHING, ...account } : null;
-    const person = listed ?? own;
+    /** As they were, while the page of somebody just removed from the team closes. */
+    const [removed, setRemoved] = useState<TeamPerson | null>(null);
+    const inTeam = listed ?? removed;
+    const person = inTeam ?? own;
     const focused = useIsFocused();
     /** The chat may come when they have gone back, or on to something else. */
     const inFront = useRef(focused);
@@ -93,7 +100,7 @@ export function PersonScreen({
     const [writing, setWriting] = useState(false);
     const [problem, setProblem] = useState(false);
 
-    const gone = state === "gone" && !own;
+    const gone = state === "gone" && !own && !removed;
     const about = readProfileText(person?.about ?? "");
     const shown = !!person && !gone;
     useEffect(() => {
@@ -121,14 +128,20 @@ export function PersonScreen({
     const mine = userId === me;
     const name = person?.name || known || t.chat.someone;
     const there = !mine && online.has(userId);
-    const status =
-        person && !(person.statusUntil && person.statusUntil <= now) ? person.status : "";
+    const status = statusNow(person, now);
+    const until = status && person?.statusUntil;
     // Both are names of time zones: the one they chose, and the one of their browser.
     const zone = [person?.place, person?.timeZone].find((one) => one && times.clockIn(now, one));
     const time = zone && times.clockIn(now, zone);
     const details = person
         ? [
-              status && { name: words.status, value: status },
+              status &&
+                  !mine && {
+                      name: words.status,
+                      value: until
+                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now) })}`
+                          : status,
+                  },
               time && {
                   name: words.time,
                   value: [time, cityOf(zone!)].filter(Boolean).join(t.project.between),
@@ -150,6 +163,13 @@ export function PersonScreen({
             contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
         >
             <Stack.Screen options={{ title: words.title }} />
+            {mine && listed ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button onPress={() => router.push("/edit-profile")}>
+                        {words.edit}
+                    </Stack.Toolbar.Button>
+                </Stack.Toolbar>
+            ) : null}
             {person && state === "failed" ? (
                 <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
                     <Pill grouped icon="wifi.slash" text={t.project.old} />
@@ -166,6 +186,8 @@ export function PersonScreen({
                     .filter(Boolean)
                     .join(" · ")}
             />
+
+            {shown && !mine ? <YouBlocked userId={userId} name={name} /> : null}
 
             {shown && !mine && starter ? (
                 <View style={{ alignItems: "center", gap: spacing.sm }}>
@@ -220,6 +242,22 @@ export function PersonScreen({
                 )
             ) : (
                 <>
+                    {mine && listed ? (
+                        <ActionRow
+                            place={ONLY}
+                            icon="face.smiling"
+                            text={status || t.status.empty}
+                            detail={
+                                until
+                                    ? format(t.status.until, {
+                                          time: times.ahead(lastMoment(until), now),
+                                      })
+                                    : undefined
+                            }
+                            opens
+                            onPress={() => router.push("/status")}
+                        />
+                    ) : null}
                     {about.length ? (
                         <CardRow {...ONLY} apart style={{ paddingVertical: 11 }}>
                             <MessageBody blocks={about} gap={spacing.sm} selectable />
@@ -246,8 +284,24 @@ export function PersonScreen({
                             ))}
                         </View>
                     ) : null}
-                    {/* The place for what can be done about a person, such as Report and Block
-                        (MIP-3632): `ActionRow`s in one card, not on one's own page (`mine`). */}
+                    {inTeam && !inTeam.team && !mine ? (
+                        <MemberAdmin
+                            person={inTeam}
+                            me={me}
+                            onRemove={() => setRemoved(inTeam)}
+                            onRemoved={() => {
+                                if (inFront.current) router.back();
+                            }}
+                        />
+                    ) : null}
+                    {mine ? null : (
+                        <PersonSafety
+                            userId={userId}
+                            name={name}
+                            detail={[person.title, person.team].filter(Boolean).join(", ")}
+                            picture={listed?.picture ?? ""}
+                        />
+                    )}
                 </>
             )}
         </ScrollView>

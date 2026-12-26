@@ -528,6 +528,7 @@ test("what the parts ask for at once, at the first connection and at the next on
     });
     const lists = [
         "/api/v2/inbox/",
+        "/api/v2/runtime-config/",
         "/api/v2/task/questions/open/",
         "/api/v2/user/notification-preferences/",
         "/api/v3/activities/",
@@ -543,6 +544,10 @@ test("what the parts ask for at once, at the first connection and at the next on
     answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
     const tasks = ["/api/v2/task/getMyAssignedTasks/", "/api/v2/project/projects/"];
     tasks.forEach((path) => (answers[path] = []));
+    answers["/api/v2/todo/groups/"] = { groups: [] };
+    answers["/api/v2/todo/reminders/"] = { reminders: [] };
+    answers["/api/v2/todo/categories/"] = [];
+    answers["/api/v2/todo/schedules/"] = [];
     const notes = [
         "personal/meta",
         "team/meta",
@@ -567,8 +572,15 @@ test("what the parts ask for at once, at the first connection and at the next on
             "/api/v3/channels/c1/threads/",
             ...tasks,
             ...notes,
+            // Once a start: whether there is another team to change to.
+            TEAMS,
         ];
-        const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/", ...ahead].sort();
+        // The to-dos, which are not asked for again so soon while nobody looks at them.
+        const todos = ["categories", "groups", "reminders", "schedules"].map(
+            (one) => `/api/v2/todo/${one}/`
+        );
+        const members = "/api/v2/team/getTeamMembers/";
+        const first = [...lists, ...emoji, members, ...ahead, ...todos].sort();
         await waitFor(() => expect(paths().sort()).toEqual(first));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;

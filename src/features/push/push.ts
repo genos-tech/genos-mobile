@@ -72,6 +72,10 @@ export function linkOf(data: unknown): AppLink | null {
     return typeof url === "string" && url ? parseLink(url) : null;
 }
 
+/** The team a notification says it is about. Not there from a server that does not say it yet. */
+export const teamOf = (data: unknown): unknown =>
+    (data as { team?: unknown } | null | undefined)?.team;
+
 /** The app's path of what a link shows, as `usePathname` says it. */
 function pathOf(link: AppLink): string {
     if (link.screen === "chat" && link.threadId && !link.commentId) {
@@ -88,6 +92,8 @@ export function isOnScreen(data: unknown, path: string): boolean {
     const category = (data as { category?: unknown } | null | undefined)?.category;
     if (typeof category === "string" && category.endsWith("_reminder")) return false;
     const link = linkOf(data);
+    // The path does not say which to-do is open.
+    if (link?.screen === "todo") return false;
     return link !== null && "id" in link && pathOf(link) === path;
 }
 

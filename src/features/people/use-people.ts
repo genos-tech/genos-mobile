@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { retryData, useDataState } from "@/features/data/data";
 import { log } from "@/platform/log";
 import type { TeamPerson } from "@shared/profile-pictures";
+import { roleIn, type TeamRole } from "@shared/team-roles";
 import type { Team } from "@shared/teams";
 
 const never = () => () => {};
@@ -90,14 +91,18 @@ export function useGroupPeople(id: string) {
 /** The team that is open, and its people as they are now. */
 export function useTeam() {
     const { teams, people, broken } = usePeople();
-    const [team, setTeam] = useState<Team | null>(null);
+    const team = useSyncExternalStore(teams?.subscribe ?? never, () => teams?.team() ?? null);
     const ask = useCallback(async (): Promise<Asked> => {
-        const kept = await teams!.kept().catch(() => null);
-        if (kept) setTeam(kept);
-        const [now] = await Promise.all([teams!.load(), people!.load()]);
-        if (now) setTeam(now);
+        await teams!.open().catch(() => {});
+        await Promise.all([teams!.load(), people!.load()]);
         return "ready";
     }, [teams, people]);
     const { state, retry } = useAsk(teams && people && ask);
     return { team, state: broken ? "failed" : state, retry };
+}
+
+/** What the person themselves may do in the team that is open. Null while it is not known. */
+export function useMyRole(team: Team | null, me: string): TeamRole | null {
+    const mine = useTeamPeople().get(me);
+    return team && !team.guest && mine && !mine.team ? roleIn(team, mine) : null;
 }

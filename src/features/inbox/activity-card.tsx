@@ -6,6 +6,7 @@ import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
@@ -90,7 +91,7 @@ export const ActivityCard = memo(function ActivityCard({
           ]
         : [];
     const who =
-        typeof row.picture === "object" && row.picture.userId
+        typeof row.picture === "object" && "userId" in row.picture && row.picture.userId
             ? { id: row.picture.userId, name: row.picture.person }
             : null;
     const justDone = useChanged(read);
@@ -170,14 +171,6 @@ export const ActivityCard = memo(function ActivityCard({
                                         nameWeight={read ? "600" : "700"}
                                         style={{ fontWeight: "500", color: colors.text }}
                                     />
-                                    {row.via ? (
-                                        <ThemedText
-                                            variant="footnote"
-                                            style={{ color: colors.textTertiary }}
-                                        >
-                                            {row.via}
-                                        </ThemedText>
-                                    ) : null}
                                     {row.text ? (
                                         <EmojiText
                                             variant="secondary"
@@ -199,22 +192,31 @@ export const ActivityCard = memo(function ActivityCard({
                                 paddingEnd: large ? spacing.md : END,
                             }}
                         >
-                            <ThemedText
-                                variant="footnote"
-                                // Said with the row.
-                                accessible={false}
-                                accessibilityElementsHidden
-                                importantForAccessibility="no"
+                            <View
                                 style={{
-                                    color: read ? colors.textTertiary : colors.accentText,
-                                    fontWeight: read ? "400" : "500",
-                                    fontVariant: ["tabular-nums"],
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: spacing.xs,
                                     // The check below has room around it, so that it ends here too.
                                     marginEnd: large ? 0 : (MIN_TOUCH - CHECK) / 2,
                                 }}
                             >
-                                {time}
-                            </ThemedText>
+                                {row.viaApp ? <ViaAppMark app={row.viaApp} spoken /> : null}
+                                <ThemedText
+                                    variant="footnote"
+                                    // Said with the row.
+                                    accessible={false}
+                                    accessibilityElementsHidden
+                                    importantForAccessibility="no"
+                                    style={{
+                                        color: read ? colors.textTertiary : colors.accentText,
+                                        fontWeight: read ? "400" : "500",
+                                        fontVariant: ["tabular-nums"],
+                                    }}
+                                >
+                                    {time}
+                                </ThemedText>
+                            </View>
                             {read ? (
                                 justDone && <DoneMark />
                             ) : (

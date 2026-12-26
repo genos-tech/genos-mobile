@@ -22,6 +22,11 @@ test.each([
     ["https://genosai.dev/workspace/notes/folder/3", "/notes"],
     ["https://genosai.dev/workspace/tasks/project/1/task/57/comment/9", "/task/57?commentId=9"],
     ["https://genosai.dev/workspace/tasks/project/1/milestone/3", "/tasks"],
+    ["https://genosai.dev/workspace/todo/2026-12-24/item/5", "/todo?id=5"],
+    ["https://genosai.dev/workspace/todo/2026-12-24", "/tasks?part=todo"],
+    ["https://genosai.dev/workspace/todo", "/tasks?part=todo"],
+    ["https://genosai.dev/workspace/todo/2026-12-24/item/own-1", "/tasks?part=todo"],
+    ["genos://todo/5", "/todo?id=5"],
     [`https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`, "/task/7?commentId=9"],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
     ["https://genosai.dev/workspace/settings?tab=developer", "/settings?tab=developer"],
@@ -57,6 +62,7 @@ test.each([
     "genos://task/57/delete",
     "genos://unknown",
     "genos://capture",
+    "genos://todo/own-1",
     "genos://note/12",
     "genos://note/12?kind=secret",
     "https://genosai.dev/pricing",
@@ -115,18 +121,18 @@ const reply = (over: Partial<Message> = {}) =>
     message({ id: "m2", isThreadReply: true, threadRootId: "m1", ...over });
 
 test.each([
-    ["in the chat", message(), 2, null, "gm/%/message/m1"],
-    ["a reply also sent to the chat, in the chat", reply(), 2, null, "gm/%/message/m2"],
-    ["the thread", message(), 1, {}, "dm/%/thread/m1"],
-    ["a reply in its thread", reply(), 4, {}, "mdm/%/thread/m1/message/m2"],
+    ["in the chat", message(), 2, null, "gm/CHAT/message/m1"],
+    ["a reply also sent to the chat, in the chat", reply(), 2, null, "gm/CHAT/message/m2"],
+    ["the thread", message(), 1, {}, "dm/CHAT/thread/m1"],
+    ["a reply in its thread", reply(), 4, {}, "mdm/CHAT/thread/m1/message/m2"],
     // The website addresses a project chat's threads by the task.
-    ["a task's thread", message({ taskId: 57 }), 3, { taskId: 57 }, "pm/%/thread/57"],
-    ["a reply to a task", reply(), 3, { taskId: 57 }, "pm/%/thread/57/message/m2"],
-    ["a task's card in the chat", message({ taskId: 57 }), 3, null, "pm/%/message/m1"],
-    ["a project chat's other thread", reply(), 3, {}, "pm/%/thread/m1/message/m2"],
+    ["a task's thread", message({ taskId: 57 }), 3, { taskId: 57 }, "pm/CHAT/thread/57"],
+    ["a reply to a task", reply(), 3, { taskId: 57 }, "pm/CHAT/thread/57/message/m2"],
+    ["a task's card in the chat", message({ taskId: 57 }), 3, null, "pm/CHAT/message/m1"],
+    ["a project chat's other thread", reply(), 3, {}, "pm/CHAT/thread/m1/message/m2"],
 ])("the link to copy: %s", (_, of, kind, thread, address) => {
     const link = messageLink(of as Message, { kind }, thread);
-    expect(link).toBe(`https://genosai.dev/workspace/chat/${address.replace("%", uuid)}`);
+    expect(link).toBe(`https://genosai.dev/workspace/chat/${address.replaceAll("CHAT", uuid)}`);
     // The app opens what it copies.
     expect(redirectSystemPath({ path: link, initial: false })).not.toBe("/");
 });

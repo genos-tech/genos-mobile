@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ChatSkeleton } from "@/features/chat/chat-skeleton";
 import { joins } from "@/features/chat/message-groups";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
@@ -15,6 +16,8 @@ import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
 import { EmojiText } from "@/features/emoji/emoji-text";
 import { useNotes } from "@/features/notes/use-notes";
+import { useFolds } from "@/features/safety/use-folds";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { useSessionState } from "@/features/session/session";
 import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
 import { TaskSkeleton } from "@/features/tasks/task-skeleton";
@@ -177,12 +180,20 @@ function Messages({
     const times = useTimes();
     const now = useToday();
     const me = useMe();
+    const dated = useMemo(
+        () =>
+            messages.map((message, i) => ({
+                message,
+                newDay: i === 0 || daysBetween(sentAt(messages[i - 1]!), sentAt(message)) !== 0,
+            })),
+        [messages]
+    );
+    const foldOf = useFolds(dated, kind);
     return (
         <View>
-            {messages.map((message, index) => {
-                const before = messages[index - 1];
+            {dated.map(({ message, newDay: startsDay }, index) => {
+                const before = dated[index - 1]?.message;
                 const at = sentAt(message);
-                const startsDay = !before || daysBetween(sentAt(before), at) !== 0;
                 const isNew = message.id === newFrom;
                 return (
                     <View key={message.id}>
@@ -198,9 +209,12 @@ function Messages({
                                 !isNew &&
                                 // Replies may be left out between the first message and these.
                                 !(thread && index === 1) &&
+                                // Who wrote it is said again under a message that is folded away.
+                                !foldOf(before!.id)?.hidden &&
                                 joins(before, message, { me: me.userId, thread, kind })
                             }
                             day={startsDay ? times.day(at, now) : null}
+                            fold={foldOf(message.id)}
                         />
                     </View>
                 );
@@ -315,7 +329,7 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={null} thread />
+                <Messages messages={shown} newFrom={null} thread kind={chat?.kind} />
             ) : failed ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (
@@ -326,6 +340,7 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
 }
 
 function TaskPeek({ id }: { id: string }) {
+    const blocked = useBlockedIds();
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
@@ -398,16 +413,28 @@ function TaskPeek({ id }: { id: string }) {
                             gap: 2,
                         }}
                     >
-                        <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
-                            {[comment.by.name, times.short(comment.at, now)].join(" · ")}
-                        </ThemedText>
+                        <View
+                            style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
+                        >
+                            <ThemedText
+                                variant="footnote"
+                                style={{ flexShrink: 1, fontWeight: "600" }}
+                            >
+                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                            </ThemedText>
+                            {comment.app ? <ViaAppMark app={comment.app} /> : null}
+                        </View>
                         <EmojiText
                             variant="secondary"
                             numberOfLines={3}
-                            text={plainText(
-                                readBody(comment.body, t.chats.row.refs),
-                                t.chats.row.media
-                            )}
+                            text={
+                                blocked.has(comment.by.userId ?? "")
+                                    ? format(t.safety.fold.comment, { name: comment.by.name })
+                                    : plainText(
+                                          readBody(comment.body, t.chats.row.refs),
+                                          t.chats.row.media
+                                      )
+                            }
                         />
                     </View>
                 ))}

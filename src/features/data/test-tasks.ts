@@ -164,6 +164,12 @@ export async function fillWithTestTasks(
         task: {
             ...mine[2]!,
             effort: "Moderate",
+            start: null,
+            collaborators: [daniel],
+            tags: [
+                { name: "bug", color: "mistyrose", textColor: "darkred" },
+                { name: "frontend", color: "lightblue", textColor: "darkblue" },
+            ],
             assignees: [],
             moreAssignees: 0,
             body: namesWanted() ? NAMES_IN_TASK : text(t.body),
@@ -180,8 +186,17 @@ export async function fillWithTestTasks(
             return {
                 id: index + 1,
                 by: last ? me : daniel,
+                ...(last === 1 && { app: "claude" as const }),
                 body: namesWanted() && last ? NAMES_IN_COMMENT : text(t.comments[last]!),
                 at: now - (shape === "long" ? (14 - index) * 30 : last ? 40 : 95) * MINUTE,
+                messageId: `test-comment-message-${index + 1}`,
+                reactions: index
+                    ? []
+                    : ["👍", "👀"].map((emoji) => ({
+                          id: emoji,
+                          emoji,
+                          user: { userId: daniel.userId, userName: daniel.name },
+                      })),
             };
         }),
         statuses: [],
