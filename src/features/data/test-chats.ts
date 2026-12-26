@@ -6,8 +6,11 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { COMPARED } from "@/features/chat/field-samples";
+import { testQuery } from "@/platform/simulator-check";
 import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
+import { compose } from "@shared/compose";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
@@ -589,9 +592,19 @@ export async function fillWithTestChats(
     }
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
+    // For the pictures that put the message field next to a sent message: a test session cannot
+    // send, so the same text is here already, as the newest message.
+    const compared =
+        Settings.get("genosTestPress") === "formats"
+            ? compose(COMPARED[testQuery()] ?? COMPARED.mix!, [], [])
+            : null;
+    const talk = [
+        ...TALK[language],
+        ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
+    ];
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
-        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+        data: { messages: talk.map(toMessage(channelId, now, userId)) },
     });
     await store.applyDelta(channelId, "threads", {
         server_time: new Date(now).toISOString(),
@@ -615,6 +628,8 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
+    // They would stand between that message and the field.
+    if (compared) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");
