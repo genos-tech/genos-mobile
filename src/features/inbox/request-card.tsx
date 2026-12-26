@@ -2,13 +2,15 @@ import type { SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
 import { TextInput, View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
+import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
@@ -74,6 +76,7 @@ function QuestionCard({
     actions,
 }: Props & { question: Question }) {
     const t = useMessages();
+    const said = useSpokenEmoji();
     const { key, askedBy, options } = question;
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
@@ -132,7 +135,7 @@ function QuestionCard({
                                     />
                                 ) : undefined
                             }
-                            title={option}
+                            title={said(option)}
                             accessibilityHint={
                                 option === recommended ? t.inbox.question.recommended : undefined
                             }
@@ -162,7 +165,8 @@ function ItemCard({ item, request, names, offline, actions }: Props & { item: It
     const { target } = row;
     return (
         <Card
-            picture={<Avatar name={row.person} size={AVATAR} userId={row.userId} />}
+            picture={<Face name={row.person} size={AVATAR} userId={row.userId} />}
+            who={row.userId ? { id: row.userId, name: row.person } : null}
             sentence={row.sentence}
             meta={
                 row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []
@@ -209,9 +213,12 @@ function Card({
     meta,
     opens,
     onOpen,
+    who,
     children,
 }: {
     picture: ReactNode;
+    /** Whose page the picture opens. */
+    who?: { id: string; name: string } | null;
     sentence: Sentence;
     /** Lines of small facts. */
     meta: Fact[][];
@@ -222,6 +229,7 @@ function Card({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const facts = meta.filter((line) => line.length);
     return (
         <View
@@ -238,13 +246,21 @@ function Card({
             <Press
                 accessible
                 accessibilityRole={onOpen ? "button" : "text"}
-                accessibilityLabel={[
-                    spoken(sentence),
-                    ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
-                ].join(". ")}
+                accessibilityLabel={said(
+                    [
+                        spoken(sentence),
+                        ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
+                    ].join(". ")
+                )}
                 accessibilityHint={
-                    onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
+                    onOpen && opens ? said(format(t.inbox.open, { name: opens })) : undefined
                 }
+                {...(who &&
+                    spokenActions({
+                        key: "person",
+                        title: t.person.title,
+                        run: () => openPerson(who.id, who.name),
+                    }))}
                 disabled={!onOpen}
                 onPress={onOpen}
                 style={{
@@ -288,9 +304,11 @@ function Card({
                                             size={icon === "star.fill" ? 12 : 14}
                                         />
                                     ) : null}
-                                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
-                                        {text}
-                                    </ThemedText>
+                                    <EmojiText
+                                        variant="footnote"
+                                        style={{ flexShrink: 1 }}
+                                        text={text}
+                                    />
                                 </View>
                             ))}
                         </View>
@@ -437,9 +455,10 @@ function Said({
     /** Whether the card was there before. */
     shown: Shown;
 }) {
+    const said = useSpokenEmoji();
     useEffect(() => {
-        if (shown.current) announce(text);
-    }, [text, shown]);
+        if (shown.current) announce(said(text));
+    }, [text, shown, said]);
     return (
         <View
             accessible
@@ -452,9 +471,7 @@ function Said({
             }}
         >
             <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
-            <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
-                {text}
-            </ThemedText>
+            <EmojiText variant="secondary" style={{ flexShrink: 1 }} text={text} />
         </View>
     );
 }

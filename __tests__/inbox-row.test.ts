@@ -110,6 +110,7 @@ test("a row written through an AI app says which, and no other row changes", () 
     const through = (via: unknown) => activity("a", { meta: { via } });
     expect(row(through({ kind: "oauth", app: "claude" })).via).toBe("via Claude");
     expect(row(through({ kind: "api_key", app: "chatgpt" }), ja).via).toBe("ChatGPT 経由");
+    expect(row(through({ kind: "oauth", app: "claude" })).viaApp).toBe("claude");
     for (const via of [undefined, null, {}, { kind: "oauth" }, { app: "toString" }, { app: 7 }]) {
         expect(row(through(via))).not.toHaveProperty("via");
     }

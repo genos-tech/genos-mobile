@@ -10,6 +10,7 @@ import { Bone } from "@/components/loading/bone";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { retryData } from "@/features/data/data";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { colors, spacing, useLargeText } from "@/theme";
@@ -202,7 +203,7 @@ function Row({
                 }}
             >
                 <View style={{ flex: 1, gap: 2 }}>
-                    <ThemedText numberOfLines={large ? 5 : 2}>{question}</ThemedText>
+                    <EmojiText numberOfLines={large ? 5 : 2} text={question} />
                     <ThemedText variant="footnote">{detail}</ThemedText>
                 </View>
                 {current ? (

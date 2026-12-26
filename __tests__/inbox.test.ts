@@ -89,11 +89,81 @@ test("done is done at once, and on the server; the count follows", async () => {
     await Promise.all([inbox.mark("item:3", true), inbox.mark("feed:a", true)]);
     expect(inbox.get().unread).toBe(0);
     await settled(() => server.items[1]!.isRead === true && server.activities[0]!.isRead === true);
-    // An item of the inbox can be taken back; the feed has no way back.
+    // Both can be taken back.
     await inbox.mark("item:3", false);
     await inbox.mark("feed:a", false);
     await settled(() => server.items[1]!.isRead === false);
-    expect(activities(inbox)).toEqual(["feed:a read", "feed:b read", "item:3", "item:4 read"]);
+    await settled(() => server.activities[0]!.isRead === false);
+    expect(server.calls).toContain("PUT /api/v3/activities/a/read/");
+    expect(activities(inbox)).toEqual(["feed:a", "feed:b read", "item:3", "item:4 read"]);
+});
+
+test("taken back without a network: the Done that waited is not sent", async () => {
+    const { inbox, server, open, store } = await testInbox(full());
+    await inbox.onConnected();
+    server.up = false;
+    inbox.onOffline();
+    const entry = inbox.get().activities[0]!.entry;
+    await inbox.mark("feed:a", true);
+    await inbox.takeBack(entry);
+    expect(activities(inbox)[0]).toBe("feed:a");
+    inbox.stop();
+
+    const next = await open();
+    server.up = true;
+    server.calls = [];
+    await next.onConnected();
+    await settled(() => server.calls.includes("PUT /api/v3/activities/a/read/"));
+    expect(server.calls).not.toContain("PUT /api/v3/activities/read-batch/");
+    expect(server.activities[0]!.isRead).toBe(false);
+    expect(activities(next)[0]).toBe("feed:a");
+    expect(await store.waiting()).toEqual([]);
+});
+
+test("an old row taken back while its Done is being sent stays", async () => {
+    const server = new FakeServer();
+    const old = new Date(NOW - 40 * 86_400_000).toISOString();
+    server.items = [item(1, 9, { tsSent: old })];
+    const { inbox } = await testInbox(server);
+    await inbox.onConnected();
+    const entry = inbox.get().activities[0]!.entry;
+    let release = () => {};
+    server.gate = new Promise((done) => (release = done));
+    await inbox.mark("item:1", true);
+    await settled(() => server.calls.includes("PUT /api/v2/inbox/"));
+    await inbox.takeBack(entry);
+    server.gate = null;
+    release();
+    await settled(() => server.items[0]!.isRead === false);
+    expect(activities(inbox)).toEqual(["item:1"]);
+});
+
+test("a row the server took away after its Done does not come back with Undo", async () => {
+    const { inbox, server, store } = await testInbox(full());
+    await inbox.onConnected();
+    const entry = inbox.get().activities[0]!.entry;
+    await inbox.mark("feed:a", true);
+    await settled(() => server.activities[0]!.isRead === true);
+    server.activities = server.activities.slice(1);
+    await inbox.refresh();
+    await inbox.takeBack(entry);
+    await settled(() => server.calls.includes("PUT /api/v3/activities/a/read/"));
+    expect(activities(inbox)).not.toContain("feed:a");
+    expect((await store.entries()).map(({ key }) => key)).not.toContain("feed:a");
+});
+
+test("an old row that left with its Done comes back when it is taken back", async () => {
+    const server = new FakeServer();
+    const old = new Date(NOW - 40 * 86_400_000).toISOString();
+    server.items = [item(1, 9, { tsSent: old })];
+    const { inbox } = await testInbox(server);
+    await inbox.onConnected();
+    const entry = inbox.get().activities[0]!.entry;
+    await inbox.mark("item:1", true);
+    await settled(() => server.items[0]!.isRead === true && !inbox.get().activities.length);
+    await inbox.takeBack(entry);
+    await settled(() => server.items[0]!.isRead === false);
+    expect(activities(inbox)).toEqual(["item:1"]);
 });
 
 test("without a network everything waits on the device, also when the app ends, and goes once", async () => {
@@ -558,6 +628,13 @@ test("changes elsewhere are asked for soon, and only when they matter", async ()
         expect(await soon("channel.member_removed", { userId: "ben" })).toBe(0);
         expect(await soon("channel.member_removed", { userId: "me" })).toBe(1);
         expect(await soon("membership.removed", {})).toBe(1);
+        // Done or not done elsewhere; the echo of what is so here already asks nothing.
+        const done = (activityIds: string[], isRead: boolean) =>
+            soon("activity.read_changed", { activityIds, isRead });
+        expect(await done(["a"], false)).toBe(0);
+        expect(await done(["b"], true)).toBe(0);
+        expect(await done(["a"], true)).toBe(1);
+        expect(await done(["b"], false)).toBe(1);
         // An open inbox asks for questions every minute, and stops when it is left.
         const stop = inbox.watch();
         for (let i = 0; i < 40; i += 1) await new Promise((done) => setImmediate(done));

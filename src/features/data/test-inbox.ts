@@ -16,6 +16,8 @@ import {
     Surface,
 } from "@shared/inbox-server";
 
+import { testId } from "./test-names";
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -56,6 +58,10 @@ const item = (id: number, over: Partial<Item>): Item => ({
     ...over,
 });
 
+/** With picture emoji in the words, for the lines that draw them. */
+const coded = (text: string): string =>
+    Settings.get("genosTestCodes") === "1" ? `${text} :party: :shape_05:` : text;
+
 const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed => ({
     kind: "feed",
     key: `test-inbox-${id}`,
@@ -64,7 +70,7 @@ const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed
     type: FeedType.mention,
     surface: null,
     chatId: "test-chat-2",
-    actor: { userId: name, name },
+    actor: { userId: testId(name), name },
     message: {
         id: `test-inbox-message-${id}`,
         rootId: null,
@@ -72,7 +78,7 @@ const feed = (id: number, name: string, text: string, over: Partial<Feed>): Feed
         displayId: "",
         commentId: null,
         body: [],
-        text,
+        text: coded(text),
     },
     meta: {},
     read: false,
@@ -137,6 +143,24 @@ export async function fillWithTestInbox(
                 isComment: true,
                 firstLineContent: t.comment,
                 via: { kind: "oauth", app: "claude" },
+            },
+        }),
+        // What the person's own AI app did.
+        feed(9, "", "", {
+            at: now - 75 * MINUTE,
+            type: FeedType.app,
+            surface: Surface.app,
+            chatId: null,
+            actor: null,
+            message: null,
+            meta: {
+                app: "ChatGPT",
+                appFamily: "chatgpt",
+                verb: "created",
+                kind: "task",
+                count: 1,
+                url: "/workspace/tasks/project/1/task/207",
+                items: [{ kind: "task", id: 207, displayId: "KSK-207", title: t.task }],
             },
         }),
         item(5, {

@@ -1,27 +1,45 @@
-/** One note, in the editor of the web app, with everybody who writes in it at the same time. */
+/**
+ * One note, in the editor of the web app, with everybody who writes in it at the same time. Until
+ * that is there, and when it cannot be, the device's copy of the note is read (`note-copy.tsx`).
+ */
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
 
 import { MessageView } from "@/components/message-view";
 import { GenosPage } from "@/features/web/genos-page";
 import { useMessages } from "@/i18n";
-import { isNoteKind } from "@shared/links";
+import { isNoteKind, type NoteKind } from "@shared/links";
 import { notePage, type Reader } from "@shared/web-address";
+
+import { NoteCopyView } from "./note-copy";
+import { useNoteCopy } from "./use-note-copy";
 
 export function NoteScreen() {
     const t = useMessages();
     const { id, kind } = useLocalSearchParams<{ id: string; kind?: string }>();
-    const known = isNoteKind(kind) ? kind : null;
-    const page = useCallback(
-        (reader: Reader) => notePage(known ?? "personal", id, reader),
-        [known, id]
-    );
     // The note says its own title, in the page.
-    if (known) return <GenosPage page={page} title="" />;
+    if (isNoteKind(kind)) return <Note key={`${kind}:${id}`} id={id} kind={kind} />;
     return (
         <>
             <Stack.Screen options={{ title: "" }} />
             <MessageView title={t.notFound.title} body={t.notFound.body} />
         </>
+    );
+}
+
+function Note({ id, kind }: { id: string; kind: NoteKind }) {
+    const page = useCallback((reader: Reader) => notePage(kind, id, reader), [kind, id]);
+    const { copy, offline } = useNoteCopy(kind, id);
+    return (
+        <GenosPage
+            page={page}
+            title=""
+            reading={copy === undefined}
+            kept={
+                copy
+                    ? { offline, render: (cover) => <NoteCopyView copy={copy} {...cover} /> }
+                    : undefined
+            }
+        />
     );
 }

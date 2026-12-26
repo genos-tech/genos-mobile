@@ -141,3 +141,38 @@ const RECENT = 24;
 
 export const usedEmoji = (recent: string[], value: string): string[] =>
     [value, ...recent.filter((one) => one !== value)].slice(0, RECENT);
+
+/** A code inside a text. The closing colon is left, as it may open the next one. */
+const INSIDE = /:([a-z0-9_+-]{1,50})(?=:)/g;
+
+export type EmojiPart = string | { name: string; url: string };
+
+/**
+ * A line split at the codes of pictures the team has. `urlOf` says which names are pictures:
+ * anything else that looks like a code, such as a part of a time, stays as it was written.
+ */
+export function emojiParts(
+    text: string,
+    urlOf: (name: string) => string | undefined
+): EmojiPart[] {
+    const parts: EmojiPart[] = [];
+    const codes = new RegExp(INSIDE);
+    let done = 0;
+    for (let found = codes.exec(text); found; found = codes.exec(text)) {
+        const [before, name] = found as unknown as [string, string];
+        const url = urlOf(name);
+        if (url === undefined) continue;
+        if (found.index > done) parts.push(text.slice(done, found.index));
+        parts.push({ name, url });
+        done = codes.lastIndex = found.index + before.length + 1;
+    }
+    if (done < text.length) parts.push(text.slice(done));
+    return parts;
+}
+
+/** The line as it is read out, or written where only text can be: a picture is said by its name. */
+export function spokenEmoji(text: string, urlOf: (name: string) => string | undefined): string {
+    return emojiParts(text, urlOf)
+        .map((part) => (typeof part === "string" ? part : part.name))
+        .join("");
+}

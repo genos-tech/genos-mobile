@@ -3,15 +3,18 @@
  * screens of a chat and of the inbox do that.
  */
 import { SymbolView } from "expo-symbols";
-import { useMemo, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { createContext, type ReactNode, use, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ChatSkeleton } from "@/features/chat/chat-skeleton";
+import { joins } from "@/features/chat/message-groups";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
 import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useNotes } from "@/features/notes/use-notes";
 import { useSessionState } from "@/features/session/session";
 import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
@@ -24,7 +27,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
-import { ChatKind } from "@shared/chats";
+import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { statusName } from "@shared/task-list";
@@ -35,7 +38,24 @@ import { firstUnread, type Peek } from "./peek";
 const SHOWN = 15;
 const COMMENTS = 3;
 
-export function PeekContent({ peek }: { peek: Peek }) {
+/** Is told how high the whole of what is looked into is. */
+const OnHeight = createContext<((height: number) => void) | undefined>(undefined);
+
+export function PeekContent({
+    peek,
+    onHeight,
+}: {
+    peek: Peek;
+    onHeight?: (height: number) => void;
+}) {
+    return (
+        <OnHeight value={onHeight}>
+            <Looked peek={peek} />
+        </OnHeight>
+    );
+}
+
+function Looked({ peek }: { peek: Peek }) {
     switch (peek.kind) {
         case "chat":
             return <ChatPeek id={peek.id} messageId={peek.messageId} />;
@@ -48,10 +68,32 @@ export function PeekContent({ peek }: { peek: Peek }) {
     }
 }
 
-function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
+/**
+ * What fits stands at the top. Of what is longer, `end` shows the end. `loading` fills the room
+ * there is, so it says nothing about the height.
+ */
+function Frame({
+    head,
+    end = false,
+    loading = false,
+    children,
+}: {
+    head: ReactNode;
+    end?: boolean;
+    loading?: boolean;
+    children: ReactNode;
+}) {
+    const onHeight = use(OnHeight);
+    const [top, setTop] = useState(0);
+    const [body, setBody] = useState(0);
+    useEffect(() => {
+        if (top && body) onHeight?.(top + body);
+    }, [top, body, onHeight]);
     return (
         <View style={{ flex: 1, backgroundColor: colors.background }}>
             <View
+                testID="looked-into-head"
+                onLayout={({ nativeEvent }) => setTop(nativeEvent.layout.height)}
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -64,7 +106,26 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
             >
                 {head}
             </View>
-            <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
+            {loading ? (
+                <View style={{ flex: 1, overflow: "hidden" }}>{children}</View>
+            ) : (
+                <View
+                    style={{
+                        flex: 1,
+                        overflow: "hidden",
+                        justifyContent: end ? "flex-end" : "flex-start",
+                    }}
+                >
+                    <View style={{ flexShrink: 0, minHeight: "100%" }}>
+                        <View
+                            testID="looked-into"
+                            onLayout={({ nativeEvent }) => setBody(nativeEvent.layout.height)}
+                        >
+                            {children}
+                        </View>
+                    </View>
+                </View>
+            )}
         </View>
     );
 }
@@ -74,9 +135,12 @@ function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?
         <>
             {mark}
             <View style={{ flex: 1 }}>
-                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
-                    {title}
-                </ThemedText>
+                <EmojiText
+                    variant="headline"
+                    numberOfLines={2}
+                    accessibilityRole="header"
+                    text={title}
+                />
                 {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
             </View>
         </>
@@ -99,38 +163,45 @@ function useMe(): Me {
     return useMemo(() => ({ userId, name }), [userId, name]);
 }
 
-/** Messages, oldest first. From the top where they start at a place, else down at their end. */
+/** Messages, oldest first. */
 function Messages({
     messages,
     newFrom,
-    fromTop,
+    thread,
+    kind,
 }: {
     messages: Message[];
     newFrom: string | null;
-    fromTop: boolean;
+    thread?: boolean;
+    kind?: number;
 }) {
     const times = useTimes();
     const now = useToday();
     const me = useMe();
     return (
-        <View style={{ flex: 1, justifyContent: fromTop ? "flex-start" : "flex-end" }}>
+        <View>
             {messages.map((message, index) => {
                 const before = messages[index - 1];
                 const at = sentAt(message);
+                const startsDay = !before || daysBetween(sentAt(before), at) !== 0;
+                const isNew = message.id === newFrom;
                 return (
-                    <View key={message.id} style={{ flexShrink: 0 }}>
+                    <View key={message.id}>
                         <MessageRow
                             bare
                             item={message}
                             me={me}
                             times={times}
                             offline={false}
-                            isNew={message.id === newFrom}
-                            day={
-                                !before || daysBetween(sentAt(before), at) !== 0
-                                    ? times.day(at, now)
-                                    : null
+                            isNew={isNew}
+                            joined={
+                                !startsDay &&
+                                !isNew &&
+                                // Replies may be left out between the first message and these.
+                                !(thread && index === 1) &&
+                                joins(before, message, { me: me.userId, thread, kind })
                             }
+                            day={startsDay ? times.day(at, now) : null}
                         />
                     </View>
                 );
@@ -163,8 +234,19 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
         [messages, place]
     );
     const failed = broken || status === "failed";
+    const said =
+        status === "gone"
+            ? t.chat.gone.title
+            : failed
+              ? t.chat.failed.title
+              : status === "ready" && target !== "looking"
+                ? format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })
+                : null;
     return (
         <Frame
+            // From the place it starts at, else its end.
+            end={place < 0}
+            loading={!shown.length && !said}
             head={
                 <Head
                     mark={
@@ -185,19 +267,17 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
                     detail={
                         chat?.unreadCount
                             ? format(t.chats.row.unread, { count: chat.unreadCount })
-                            : undefined
+                            : chat && isUnread(chat)
+                              ? t.chats.row.marked
+                              : undefined
                     }
                 />
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={unread} fromTop={place >= 0} />
-            ) : status === "gone" ? (
-                <Said text={t.chat.gone.title} />
-            ) : failed ? (
-                <Said text={t.chat.failed.title} />
-            ) : status === "ready" && target !== "looking" ? (
-                <Said text={format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })} />
+                <Messages messages={shown} newFrom={unread} kind={chat?.kind} />
+            ) : said ? (
+                <Said text={said} />
             ) : (
                 <ChatSkeleton />
             )}
@@ -216,8 +296,11 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
         const latest = replies.slice(0, SHOWN).reverse();
         return root ? [root, ...latest] : latest;
     }, [root, replies]);
+    const failed = missing || status === "failed" || broken;
     return (
         <Frame
+            end
+            loading={!shown.length && !failed && status !== "ready"}
             head={
                 <Head
                     mark={
@@ -233,9 +316,8 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
             }
         >
             {shown.length ? (
-                // A short thread stands at the top, a long one shows its end.
-                <Messages messages={shown} newFrom={null} fromTop={shown.length <= 3} />
-            ) : missing || status === "failed" || broken ? (
+                <Messages messages={shown} newFrom={null} thread />
+            ) : failed ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (
                 <ChatSkeleton />
@@ -257,7 +339,10 @@ function TaskPeek({ id }: { id: string }) {
     );
     if (!page.value || !task) {
         return (
-            <Frame head={<Head mark={null} title={t.detail.task} />}>
+            <Frame
+                loading={page.status === "loading"}
+                head={<Head mark={null} title={t.detail.task} />}
+            >
                 {page.status === "loading" ? (
                     <TaskSkeleton screen />
                 ) : (
@@ -279,55 +364,63 @@ function TaskPeek({ id }: { id: string }) {
                 />
             }
         >
-            <ScrollView scrollEnabled={false} contentContainerStyle={{ padding: spacing.md }}>
-                <View style={{ gap: spacing.sm }}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
-                        <ThemedText variant="secondary">
-                            {statusName(task, page.value.statuses)}
-                        </ThemedText>
-                        {task.priority ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <PriorityBars priority={task.priority} scale={scale} />
-                                <ThemedText variant="secondary">
-                                    {priorityName(task.priority, t)}
-                                </ThemedText>
-                            </View>
-                        ) : null}
-                        {task.assignee ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <Avatar
-                                    name={task.assignee.name}
-                                    size={22 * scale}
-                                    userId={task.assignee.userId}
-                                />
-                                <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
-                            </View>
-                        ) : null}
-                    </View>
-                    {body ? <ThemedText numberOfLines={8}>{body}</ThemedText> : null}
-                    {talk.map((comment) => (
-                        <View
-                            key={comment.id}
-                            style={{
-                                borderTopWidth: 1,
-                                borderTopColor: colors.separator,
-                                paddingTop: spacing.sm,
-                                gap: 2,
-                            }}
-                        >
-                            <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
-                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
-                            </ThemedText>
-                            <ThemedText variant="secondary" numberOfLines={3}>
-                                {plainText(
-                                    readBody(comment.body, t.chats.row.refs),
-                                    t.chats.row.media
-                                )}
+            <View style={{ gap: spacing.sm, padding: spacing.md }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+                    <ThemedText variant="secondary">
+                        {statusName(task, page.value.statuses)}
+                    </ThemedText>
+                    {task.priority ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <PriorityBars priority={task.priority} scale={scale} />
+                            <ThemedText variant="secondary">
+                                {priorityName(task.priority, t)}
                             </ThemedText>
                         </View>
-                    ))}
+                    ) : null}
+                    {task.assignee ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Avatar
+                                name={task.assignee.name}
+                                size={22 * scale}
+                                userId={task.assignee.userId}
+                            />
+                            <ThemedText variant="secondary">{task.assignee.name}</ThemedText>
+                        </View>
+                    ) : null}
                 </View>
-            </ScrollView>
+                {body ? <EmojiText numberOfLines={8} text={body} /> : null}
+                {talk.map((comment) => (
+                    <View
+                        key={comment.id}
+                        style={{
+                            borderTopWidth: 1,
+                            borderTopColor: colors.separator,
+                            paddingTop: spacing.sm,
+                            gap: 2,
+                        }}
+                    >
+                        <View
+                            style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
+                        >
+                            <ThemedText
+                                variant="footnote"
+                                style={{ flexShrink: 1, fontWeight: "600" }}
+                            >
+                                {[comment.by.name, times.short(comment.at, now)].join(" · ")}
+                            </ThemedText>
+                            {comment.app ? <ViaAppMark app={comment.app} /> : null}
+                        </View>
+                        <EmojiText
+                            variant="secondary"
+                            numberOfLines={3}
+                            text={plainText(
+                                readBody(comment.body, t.chats.row.refs),
+                                t.chats.row.media
+                            )}
+                        />
+                    </View>
+                ))}
+            </View>
         </Frame>
     );
 }
@@ -358,9 +451,7 @@ function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
         >
             <View style={{ padding: spacing.md, gap: spacing.sm }}>
                 {peek.words.filter(Boolean).map((words, index) => (
-                    <ThemedText key={index} variant={index ? "body" : "secondary"}>
-                        {words}
-                    </ThemedText>
+                    <EmojiText key={index} variant={index ? "body" : "secondary"} text={words} />
                 ))}
             </View>
         </Frame>

@@ -33,6 +33,14 @@ const chat = (last: Partial<Message> | null, over: Partial<Chat> = {}): Chat => 
 });
 const row = (...args: Parameters<typeof chat>) => chatRow(chat(...args), "me", words);
 
+test("a line written through an AI app has its mark, a draft and a deleted one have none", () => {
+    const through = { metadata: { via: { kind: "oauth", app: "claude" } } };
+    expect(row(through).viaApp).toBe("claude");
+    expect(row({})).not.toHaveProperty("viaApp");
+    expect(chatRow(chat(through), "me", words, "Not sent yet")).not.toHaveProperty("viaApp");
+    expect(row({ ...through, deletedAt: "2026-01-02T00:00:00Z" })).not.toHaveProperty("viaApp");
+});
+
 test("the name: the other person, oneself, the members, the title", () => {
     expect(row(null, { kind: 1, title: "", dmPartner: ben }).name).toBe("Ben Okafor");
     const me = { userId: "me", userName: "Mika" };
