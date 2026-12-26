@@ -17,15 +17,18 @@ const NOTHING: SearchState = {
     back: null,
 };
 
-/** Search in every chat, or in one. Only what the person types now is asked for. */
-export function useSearch(channelId?: string) {
+/**
+ * Search in every chat, or in one. Only what the person types now is asked for. `wanted`: false
+ * while what is typed is looked for elsewhere, and not in messages.
+ */
+export function useSearch(channelId?: string, wanted = true) {
     const [typed, setTyped] = useState("");
     const { refs } = useMessages().chats.row;
     const data = useDataState();
     const ready = data.status === "ready" ? data.data : null;
     const search = useMemo(() => ready?.search(refs, channelId) ?? null, [ready, refs, channelId]);
     useEffect(() => () => search?.close(), [search]);
-    useEffect(() => search?.ask(typed), [search, typed]);
+    useEffect(() => search?.ask(wanted ? typed : ""), [search, typed, wanted]);
     const state = useSyncExternalStore(search?.subscribe ?? never, () => search?.get() ?? NOTHING);
 
     // What was found without a connection is not all: back online, the same is asked again.
