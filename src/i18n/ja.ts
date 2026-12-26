@@ -176,6 +176,7 @@ export const ja: Messages = {
     inbox: {
         requests: "リクエスト",
         activities: "アクティビティ",
+        marked: "完了にしました",
         offline: "オフラインです。受信箱は {time} 時点の内容です",
         empty: {
             title: "すべて確認済みです",
