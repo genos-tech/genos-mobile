@@ -83,7 +83,7 @@ jobs:
                   node scripts/check-ios-project.mjs
 
     # The iPhone simulator. Linux makes the app's JavaScript and puts it into the app of an earlier
-    # build if nothing native changed since; otherwise a Mac builds the app. Three Macs share the
+    # build if nothing native changed since; otherwise a Mac builds the app. Four Macs share the
     # pictures, and the last job puts them together and says how it went.
     simulator-javascript:
         name: iPhone simulator, JavaScript
@@ -91,7 +91,11 @@ jobs:
         needs: [checks, ios-project]
         runs-on: ubuntu-24.04
         timeout-minutes: 15
+        permissions:
+            contents: read
+            checks: read
         outputs:
+            checked: ${{ steps.before.outputs.checked }}
             native: ${{ steps.native.outputs.key }}
             reused: ${{ steps.earlier.outputs.cache-matched-key }}
         env:
@@ -106,6 +110,14 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  # With the parents of a merge.
+                  fetch-depth: 2
+            - name: Were these very files checked before the merge?
+              id: before
+              if: github.event_name == 'push'
+              run: scripts/already-checked.sh | tee -a "$GITHUB_OUTPUT"
+              env:
+                  GH_TOKEN: ${{ github.token }}
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
@@ -225,6 +237,7 @@ jobs:
         # The build is skipped when an earlier one is used.
         if: >-
             !cancelled() && needs.simulator-javascript.result == 'success' &&
+            !needs.simulator-javascript.outputs.checked &&
             (needs.simulator-build.result == 'success' || needs.simulator-build.result == 'skipped')
         runs-on: macos-26
         timeout-minutes: 75
@@ -233,7 +246,7 @@ jobs:
             fail-fast: false
             matrix:
                 # Each takes its share of the list. If they get slow again, add a number.
-                part: [1, 2, 3]
+                part: [1, 2, 3, 4]
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -292,17 +305,20 @@ jobs:
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+            - if: "!needs.simulator-javascript.outputs.checked"
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   pattern: simulator-part-*
                   path: ${{ runner.temp }}/parts
                   merge-multiple: true
             - name: Put the screenshots together
+              if: "!needs.simulator-javascript.outputs.checked"
               run: |
                   mkdir -p "$RUNNER_TEMP/parts" "$RUNNER_TEMP/screenshots"
                   find "$RUNNER_TEMP/parts" -mindepth 2 -type f \
                       -exec cp {} "$RUNNER_TEMP/screenshots/" \;
             - name: Keep all the screenshots as one
+              if: "!needs.simulator-javascript.outputs.checked"
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: simulator-screenshots
@@ -310,15 +326,22 @@ jobs:
                   retention-days: 7
                   if-no-files-found: ignore
             - name: Every screen of the list passed and has its picture
+              if: "!needs.simulator-javascript.outputs.checked"
               run: node scripts/gather-pictures.mjs "$RUNNER_TEMP/parts" "$RUNNER_TEMP/screenshots"
             - name: Every job before passed
               if: always()
               env:
+                  CHECKED: ${{ needs.simulator-javascript.outputs.checked }}
                   JAVASCRIPT: ${{ needs.simulator-javascript.result }}
                   REUSED: ${{ needs.simulator-javascript.outputs.reused }}
                   BUILD: ${{ needs.simulator-build.result }}
                   PICTURES: ${{ needs.simulator-pictures.result }}
               run: |
                   echo "JavaScript: $JAVASCRIPT. Build: $BUILD (used again: ${REUSED:-none})."
+                  if [ -n "$CHECKED" ]; then
+                      echo "The same files had their pictures taken at $CHECKED, before the merge."
+                      [ "$JAVASCRIPT" = success ] && [ "$BUILD" != failure ]
+                      exit
+                  fi
                   echo "Pictures: $PICTURES. A failure is explained in that job's log."
                   [ "$JAVASCRIPT" = success ] && [ "$PICTURES" = success ]

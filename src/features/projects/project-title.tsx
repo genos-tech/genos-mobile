@@ -4,10 +4,14 @@ import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
+import { useBarRoom } from "@/components/bar-room";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH } from "@/theme";
+
+/** Of a project's tasks: one button before the title, and three after it. */
+const TASK_BUTTONS = 232;
 
 const openProfile = (id: number) => router.push(`/project/${id}/profile`);
 
@@ -15,14 +19,18 @@ const openProfile = (id: number) => router.push(`/project/${id}/profile`);
 export function OpensProject({
     id,
     name,
+    buttons,
     children,
 }: {
     /** Null when the bar is not about a project. */
     id: number | null;
     name: string;
+    /** The room of the bar's buttons, where there are more than one on each side. */
+    buttons?: number;
     children: ReactNode;
 }) {
     const t = useMessages();
+    const maxWidth = useBarRoom(buttons);
     if (id === null) return children;
     return (
         <Press
@@ -31,6 +39,7 @@ export function OpensProject({
             accessibilityHint={t.project.about}
             onPress={() => openProfile(id)}
             style={{
+                maxWidth,
                 minHeight: MIN_TOUCH,
                 flexDirection: "row",
                 alignItems: "center",
@@ -46,7 +55,7 @@ export function OpensProject({
 
 export function ProjectTitle({ id, name }: { id: number; name: string }) {
     return (
-        <OpensProject id={id} name={name}>
+        <OpensProject id={id} name={name} buttons={TASK_BUTTONS}>
             {/* The bar has a fixed height, as the system's own title has. */}
             <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
                 {name}

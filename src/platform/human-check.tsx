@@ -118,6 +118,9 @@ export function HumanCheck({
                 onContentProcessDidTerminate={() => setLife((n) => n + 1)}
                 onRenderProcessGone={() => setLife((n) => n + 1)}
                 incognito
+                // As every web view of the app (`WKAppBoundDomains` in app.config.ts): without it
+                // iOS may give the page no scripts. The provider's frames load all the same.
+                limitsNavigationsToAppBoundDomains
                 allowFileAccess={false}
                 allowsLinkPreview={false}
                 javaScriptCanOpenWindowsAutomatically={false}

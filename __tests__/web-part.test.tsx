@@ -4,7 +4,7 @@ import { Linking, Text } from "react-native";
 
 import { session } from "@/features/session/session";
 import { servers } from "@/platform/servers";
-import { WebPart } from "@/platform/web-part";
+import { WebPart, type WebPartHandle } from "@/platform/web-part";
 import { isAllowedAddress, pageUrl, parseFromWeb, type WebPartSource } from "@shared/web-part";
 
 const mockView = { injected: [] as string[], props: {} as Record<string, any> };
@@ -131,6 +131,7 @@ test("the view keeps nothing and lets the library open nothing by itself", async
         originWhitelist: ["*"],
         incognito: true,
         allowFileAccess: false,
+        limitsNavigationsToAppBoundDomains: true,
         setSupportMultipleWindows: false,
     });
 });
@@ -156,6 +157,29 @@ test("an inline frame loads, but never as the page itself", async () => {
     expect(
         start({ url: "https://other.example/", isTopFrame: false, navigationType: "other" })
     ).toBe(false);
+});
+
+test("the code goes to the start page alone, which alone can ask for it", async () => {
+    const asked: string[] = [];
+    const ref: { current: WebPartHandle | null } = { current: null };
+    await render(
+        <WebPart ref={ref} source={page} accept={(message) => !asked.push(message.type)} />
+    );
+    const site = "https://genosai.dev";
+    for (const url of [`${site}/app/workspace/notes/my/1`, `${site}/app/code-boot.html.other`])
+        await send('{"type":"code-wanted"}', url);
+    expect(asked).toEqual([]);
+    await send('{"type":"code-wanted"}', `${site}/app/code-boot.html?next=%2Fapp%2Fidle`);
+    expect(asked).toEqual(["code-wanted"]);
+    // Asked again where the view is at the moment of handing over.
+    ref.current!.tell({ type: "code", files: [] });
+    ref.current!.tell({ type: "code-done" });
+    ref.current!.tell({ type: "token-unavailable" });
+    for (const code of mockView.injected.slice(0, 2))
+        expect(code).toContain(
+            'if(location.origin==="https://genosai.dev"&&location.pathname==="/app/code-boot.html")'
+        );
+    expect(mockView.injected[2]).not.toContain("code-boot");
 });
 
 test("with no token to be had, the page is told so", async () => {
