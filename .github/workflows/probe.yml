@@ -1,0 +1,46 @@
+name: probe (temporary)
+on:
+    push:
+        branches: [a-rbphone-probe]
+permissions:
+    contents: read
+concurrency:
+    group: probe-report-block
+    cancel-in-progress: true
+jobs:
+    pictures:
+        runs-on: macos-26
+        timeout-minutes: 90
+        env:
+            EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+            EXPO_PUBLIC_TEST_SESSION: "1"
+            EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
+            # Also the dark, Japanese and largest-text pictures.
+            ALL: "1"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - run: npm ci
+            - run: npm run prebuild:ios
+            - working-directory: ios
+              run: pod install
+            - run: |
+                  xcodebuild -quiet -workspace ios/GenosDev.xcworkspace -scheme GenosDev \
+                      -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' \
+                      -derivedDataPath "$RUNNER_TEMP/build" \
+                      CODE_SIGN_IDENTITY=- ARCHS=arm64 build
+            - run: |
+                  bash scripts/simulator-check.sh "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app" "$RUNNER_TEMP/out/pictures"
+            - if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: out
+                  path: ${{ runner.temp }}/out
+                  retention-days: 1

@@ -252,6 +252,8 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
+    # Probe: only the screens of report and block.
+    case "$1" in safety-*) ;; *) return 0 ;; esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
@@ -724,6 +726,13 @@ safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "D
 safety_check safety-answer ask "${safety[@]}" -genosTestPath /ask -genosTestAsk done
 safety_check safety-report-answer safety-report-answer "${safety[@]}" -genosTestPath /ask \
     -genosTestAsk done -genosTestPress safety-report-answer
+
+# Probe: nothing else runs.
+if [ "$failed" -gt 0 ]; then
+    echo "$failed of the checks failed." >&2
+    exit 1
+fi
+exit 0
 
 # The same over a real connection, to a small server on this machine: the first half of an answer is
 # on the screen before the second is sent, an answer may be silent for longer than the system's usual
