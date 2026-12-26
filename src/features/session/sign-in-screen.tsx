@@ -9,6 +9,7 @@ import { Notice } from "@/components/notice";
 import { Press } from "@/components/press";
 import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
+import { useInvitation } from "@/features/teams/invitation";
 import { useMessages } from "@/i18n";
 import { AppleButton } from "@/platform/apple-sign-in";
 import { openWebsite } from "@/platform/browser";
@@ -20,18 +21,20 @@ import type { Refused } from "@shared/app-session";
 
 import { flow, useFlow } from "./flow";
 import { AppleAccount } from "./apple-account";
+import { PasskeyIcon } from "./passkey-icon";
 import { problemText } from "./problem";
 import { session, useSessionState, useSignOutUnconfirmed } from "./session";
 import {
-    findApple,
+    findWays,
     signInForTest,
     signInWithApple,
     signInWithBrowser,
+    signInWithPasskey,
     signInWithPassword,
 } from "./sign-in";
 import { TEST_SESSION_ENABLED } from "./test-session";
 
-type Way = "password" | "apple" | "google" | "github" | "test";
+type Way = "password" | "passkey" | "apple" | "google" | "github" | "test";
 
 const ICON = { width: 20, height: 20 };
 const google = <Image source={require("../../../assets/google.png")} style={ICON} />;
@@ -45,7 +48,8 @@ const github = (
 export function SignInScreen() {
     const t = useMessages();
     const router = useRouter();
-    const { pending, refused, apple, signup } = useFlow();
+    const invited = useInvitation() !== null;
+    const { pending, refused, apple, passkey, signup } = useFlow();
     /** Came back from the terms of a new account, to use the account they have. */
     const [wentBack, setWentBack] = useState(false);
     const [email, setEmail] = useState("");
@@ -59,7 +63,7 @@ export function SignInScreen() {
     useTestPress("sign-in-email", () => emailField.current?.focus());
 
     useEffect(() => {
-        void findApple();
+        void findWays();
     }, []);
 
     useEffect(() => {
@@ -120,6 +124,7 @@ export function SignInScreen() {
                 {t.signIn.title}
             </ThemedText>
             <SignedOutNotice />
+            {invited ? <Notice kind="info" text={t.signIn.invited} /> : null}
             {wentBack ? <Notice kind="info" text={t.appleAccount.useOther} /> : null}
             <TextField
                 ref={emailField}
@@ -162,6 +167,16 @@ export function SignInScreen() {
                 onPress={() => void openWebsite("/signin")}
             />
             <Divider>{t.signIn.or}</Divider>
+            {passkey ? (
+                <Button
+                    variant="neutral"
+                    icon={<PasskeyIcon />}
+                    title={t.signIn.passkey}
+                    busy={running === "passkey"}
+                    disabled={running !== null && running !== "passkey"}
+                    onPress={() => void run("passkey", signInWithPasskey)}
+                />
+            ) : null}
             {!apple ? null : running === "apple" ? (
                 <Button variant="neutral" title={t.signIn.apple} busy onPress={() => {}} />
             ) : (

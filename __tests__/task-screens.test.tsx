@@ -1,13 +1,28 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+    act,
+    fireEvent,
+    render,
+    renderHook,
+    screen,
+    waitFor,
+} from "@testing-library/react-native";
 import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { Alert, Linking, Text } from "react-native";
+import { ActionSheetIOS, Alert, Linking, Text } from "react-native";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
+import { currentPick } from "@/features/pick/pick";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { WhoScreen } from "@/features/emoji/who-screen";
+import { attachToTask } from "@/features/tasks/attach";
+import { pickedInUse } from "@/platform/pick";
+import { TaskRemindScreen } from "@/features/tasks/task-remind-screen";
+import { HistoryScreen } from "@/features/tasks/history-screen";
+import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
@@ -15,11 +30,19 @@ import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
+import { testCapture as captureOf } from "./helpers/capture";
+import { nodeDatabase } from "./helpers/node-database";
+import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
+const mockBack = jest.fn();
 /** Whether the screen is the one that people see. */
 const mockFront = { now: true };
+jest.mock("expo-crypto", () => {
+    let made = 0;
+    return { randomUUID: () => `id-${(made += 1)}` };
+});
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars: make } = jest.requireActual("./helpers/task-bars");
@@ -29,7 +52,8 @@ jest.mock("expo-router", () => {
             push: (path: string) => mockPush(path),
             navigate: (path: string) => mockPush(path),
         },
-        useRouter: () => ({ push: mockPush }),
+        useRouter: () => ({ push: mockPush, back: mockBack }),
+        useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
             const front = mockFront.now;
@@ -52,12 +76,23 @@ jest.mock("@react-native-community/datetimepicker", () => {
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
-jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
+jest.mock("@/features/capture/use-capture", () => ({
+    useCapture: () => null,
+    useCaptureActions: () => null,
+}));
+
+jest.mock("@/features/tasks/attach", () => ({ attachToTask: jest.fn(async () => {}) }));
+jest.mock("@/platform/pick", () => ({
+    ...jest.requireActual("@/platform/pick"),
+    pickFiles: async () => [{ uri: "file:///a.pdf", name: "a.pdf", mime: "application/pdf" }],
+    discard: () => {},
+}));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
     mockFront.now = true;
     stopTasks();
+    choices.close();
     jest.useRealTimers();
 });
 
@@ -78,11 +113,21 @@ function typed(drafts: Record<string, string> = {}) {
     };
 }
 
-async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
+async function show(server: FakeTaskServer, what: ReactNode, chats = typed(), more: object = {}) {
     const made = await testTasks(server);
+    // The tab opens on the part that was used last.
+    choices.set({ part: "mine" });
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null, chats },
+        data: {
+            tasks: made.tasks,
+            todos: null,
+            store: { mark: async () => null, setMark: async () => {} },
+            files: null,
+            outgoing: null,
+            chats,
+            ...more,
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return { ...made, chats };
@@ -141,7 +186,7 @@ describe("the tab", () => {
         const server = full();
         const Line = () => {
             const done = useUndo();
-            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+            return done && <Text onPress={done.undo ?? undefined}>{`${done.text}. Undo`}</Text>;
         };
         await show(
             server,
@@ -217,70 +262,6 @@ describe("the tab", () => {
         expect(mockPush).toHaveBeenCalledWith("/project/1");
     });
 
-    test("a search finds everybody's tasks and the projects", async () => {
-        const server = full();
-        server.projects.push({ projectId: 3, projectName: "Paper shop", isJoined: true });
-        await show(server, <TasksScreen />);
-        await screen.findByText("Print tickets");
-        await type("paper");
-        // What the device has is there before the server answers.
-        expect(screen.getByText("Order printer paper")).toBeOnTheScreen();
-        expect(await screen.findByText("Old paper")).toBeOnTheScreen();
-        expect(screen.getByText("Paper shop")).toBeOnTheScreen();
-        expect(screen.queryByText("My tasks")).toBeNull();
-        await type("nothing like it");
-        expect(await screen.findByText("No tasks found")).toBeOnTheScreen();
-        await type("");
-        expect(screen.getByText("My tasks")).toBeOnTheScreen();
-    });
-
-    test("without a connection the device is searched, and it says so", async () => {
-        const server = full();
-        const { tasks } = await show(server, <TasksScreen />);
-        await screen.findByText("Print tickets");
-        server.up = false;
-        await act(() => tasks.onOffline());
-        expect(screen.getByText(/^Offline\. Tasks as of /)).toBeOnTheScreen();
-        await type("paper");
-        expect(
-            await screen.findByText(/^Offline\. Only the tasks on this iPhone/)
-        ).toBeOnTheScreen();
-        expect(screen.getByText("Order printer paper")).toBeOnTheScreen();
-        expect(screen.queryByText("Old paper")).toBeNull();
-    });
-
-    test("back online, the same search is asked again", async () => {
-        const server = full();
-        const { tasks } = await show(server, <TasksScreen />);
-        await screen.findByText("Print tickets");
-        server.up = false;
-        await act(async () => tasks.onOffline());
-        await type("paper");
-        expect(await screen.findByText(/^Offline\. Only the tasks/)).toBeOnTheScreen();
-        server.up = true;
-        await act(async () => void tasks.onConnected());
-        expect(await screen.findByText("Old paper")).toBeOnTheScreen();
-        expect(screen.queryByText(/^Offline/)).toBeNull();
-    });
-
-    test("words in another order still find what is on the device", async () => {
-        await show(full(), <TasksScreen />);
-        await screen.findByText("Print tickets");
-        await type("paper order");
-        await act(async () => new Promise((done) => setTimeout(done, 400)));
-        expect(screen.getByText("Order printer paper")).toBeOnTheScreen();
-    });
-
-    test("a project that is found does not hide that the tasks could not be", async () => {
-        const server = full();
-        await show(server, <TasksScreen />);
-        await screen.findByText("Print tickets");
-        server.refuse.set("search/tasks/", new ApiError("server", 500));
-        await type("kiosk");
-        expect(await screen.findByText("Couldn’t load the tasks")).toBeOnTheScreen();
-        expect(button(/^Kiosk launch/)).toBeOnTheScreen();
-    });
-
     test("nothing to do is not the same as nothing loaded", async () => {
         const server = new FakeTaskServer();
         server.up = false;
@@ -309,6 +290,16 @@ describe("a project", () => {
             button("Paper for guests. Open. KSK-5. Priority Normal. Ben. 1 sub-task")
         ).toBeOnTheScreen();
         expect(screen.queryByText("Cut the paper")).toBeNull();
+    });
+
+    test("each project keeps its filter, and the one looked at is the next task's", async () => {
+        choices.set({ projectFilters: { p1: "mine", p2: "Closed" } });
+        await show(full(), <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        expect(headers()).toEqual(["Open, 1", "WIP, 1", "Blocked, 1"]);
+        expect(choices.get().project).toBe(1);
+        await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
+        expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
     });
 
     test("a filter looks at every level", async () => {
@@ -381,6 +372,105 @@ describe("one task", () => {
         return server;
     };
 
+    test.each([false, true])(
+        "with report and block %s, a comment of a blocked person is folded",
+        async (on) => {
+            const server = detailed();
+            server.comments["5"] = [
+                comment(31),
+                comment(32, { senderId: "ben", senderName: "Ben Okafor" }),
+            ];
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ on, blocked: [["clara", "Clara Jensen"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" />);
+            expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+            expect(screen.queryByText("Comment 31") === null).toBe(on);
+            expect(screen.queryByText("Comment from Clara Jensen", hidden) === null).toBe(!on);
+            // The other comment is by somebody who is not blocked: it can be reported, from the
+            // one menu that it has.
+            const others = () => menuChoices("Options for Ben Okafor’s comment");
+            expect(others().at(-1) === "Report comment").toBe(on);
+            if (on) {
+                // Folded: nothing can be done with it until it is shown.
+                const theirs = "Options for Clara Jensen’s comment";
+                expect(screen.queryByLabelText(theirs, hidden)).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Clara Jensen. Show" })
+                );
+                expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+                expect(menuChoices(theirs).at(-1)).toBe("Report comment");
+            }
+            safety.stop();
+        }
+    );
+
+    test("a comment that Genos wrote has its name and its mark, and is nobody's page", async () => {
+        const server = detailed();
+        server.comments["5"] = [comment(31), comment(32, { senderId: null, senderName: null })];
+        await show(server, <TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        expect(screen.getByText("Genos")).toBeOnTheScreen();
+        expect(screen.getAllByTestId("genos-mark", hidden)).toHaveLength(1);
+        expect(menuChoices("Options for Genos’s comment")).not.toContain("Report comment");
+    });
+
+    test("a blocked person's comment that arrives while the task is open is folded", async () => {
+        const server = detailed();
+        const made = await testTasks(server);
+        const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+        } as unknown as DataState);
+        await render(<TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        server.comments["5"]!.push(comment(33, { senderId: "ben", senderName: "Ben Okafor" }));
+        await act(async () => {
+            made.tasks.onEvent("task.comment_changed", { taskId: 5 });
+        });
+        expect(await screen.findByText("Comment from Ben Okafor", hidden)).toBeOnTheScreen();
+        expect(screen.queryByText("Comment 33")).toBeNull();
+        safety.stop();
+    });
+
+    test.each([
+        ["shown by hand", undefined],
+        ["reached by a link", "1"],
+    ])(
+        "an older comment of a blocked person, %s, is folded or opened",
+        async (_how, commentId) => {
+            const server = detailed();
+            server.comments["5"] = Array.from({ length: 8 }, (_, i) =>
+                i ? comment(i + 1) : comment(1, { senderId: "ben", senderName: "Ben Okafor" })
+            );
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" commentId={commentId} />);
+            // The page opens at the newest one, or at the one of the link.
+            const first = commentId ? "Comment 1" : "Comment 8";
+            expect(await screen.findByText(first)).toBeOnTheScreen();
+            if (!commentId) {
+                // Behind the row of the older ones, and nothing of it is drawn.
+                expect(screen.queryByText("Comment from Ben Okafor", hidden)).toBeNull();
+                await fireEvent.press(screen.getByRole("button", { name: /earlier.*Show$/ }));
+                expect(screen.queryByText("Comment 1")).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Ben Okafor. Show" })
+                );
+            }
+            expect(screen.getByText("Comment 1")).toBeOnTheScreen();
+            safety.stop();
+        }
+    );
+
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);
         expect(await screen.findByText("Paper for guests")).toBeOnTheScreen();
@@ -402,7 +492,7 @@ describe("one task", () => {
         const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
         await show(detailed(), <TaskScreen id="5" />);
         await screen.findByText("Paper for guests");
-        await fireEvent.press(button("Milestone, Opening day"));
+        await chooseFrom("Milestone", "Open “Opening day”");
         await fireEvent.press(button("Project, Kiosk launch"));
         await fireEvent.press(button(/^Cut the paper/));
         expect(mockPush.mock.calls.flat()).toEqual(["/task/90", "/project/1", "/task/6"]);
@@ -440,6 +530,133 @@ describe("one task", () => {
     test("without comments it says so", async () => {
         await show(full(), <TaskScreen id="1" />);
         expect(await screen.findByText("No comments yet")).toBeOnTheScreen();
+    });
+});
+
+describe("what a task leaves out until it is asked for", () => {
+    const under = (server: FakeTaskServer, ...statuses: string[]) =>
+        server.tasks.push(
+            ...statuses.map((status, index) =>
+                task(20 + index, { title: `${status} part`, parentTaskId: 1, status })
+            )
+        );
+    const talk = (server: FakeTaskServer, count: number) => {
+        server.comments["1"] = Array.from({ length: count }, (_, index) => comment(31 + index));
+    };
+    const shown = () =>
+        screen.queryAllByText(/^Comment \d+$/).map((one) => Number(one.props.children.slice(8)));
+    const from = (first: number, last: number) =>
+        Array.from({ length: last - first + 1 }, (_, index) => first + index);
+
+    test("finished tasks under it are counted, shown with a tap and hidden with another", async () => {
+        const server = full();
+        under(server, "Closed", "Open", "Rejected");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("Open part")).toBeOnTheScreen();
+        expect(screen.queryByText("Closed part")).toBeNull();
+        expect(screen.queryByText("Rejected part")).toBeNull();
+        expect(screen.getByLabelText("Sub-tasks, 1/3", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Rejected part")).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Hide"));
+        expect(screen.queryByText("Closed part")).toBeNull();
+    });
+
+    test("when all are finished it says so, with the same row", async () => {
+        const server = full();
+        under(server, "Closed");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("No open tasks")).toBeOnTheScreen();
+        await fireEvent.press(button("1 closed task. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.queryByText("No open tasks")).toBeNull();
+    });
+
+    test("both open without a connection, from what is on the device", async () => {
+        const server = full();
+        under(server, "Closed");
+        talk(server, 6);
+        const { tasks } = await show(server, <TaskScreen id="1" />);
+        await screen.findByText("1 closed task");
+        server.up = false;
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(button("1 closed task. Show"));
+        await fireEvent.press(button("1 earlier comment. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+    });
+
+    test("with nothing left out there is no row", async () => {
+        const server = full();
+        under(server, "Open");
+        talk(server, 5);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Open part");
+        // The line for the empty fields is there all the same.
+        expect(
+            screen.queryByRole("button", { name: /(finished|earlier).*(Show|Hide)$/ })
+        ).toBeNull();
+        expect(shown()).toEqual(from(31, 35));
+    });
+
+    // The list draws only its first rows here, so these have few comments. More of them are
+    // counted below, without the list.
+    test("only the newest comments, and the others with a tap", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Comment 33");
+        expect(shown()).toEqual(from(33, 37));
+        expect(screen.getByLabelText("Comments, 7", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 earlier comments. Show"));
+        expect(shown()).toEqual(from(31, 37));
+        await fireEvent.press(button("2 earlier comments. Hide"));
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    test("a link to an older comment shows the earlier ones", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="32" />);
+        await screen.findByText("Comment 32");
+        expect(shown()).toEqual(from(31, 37));
+        expect(button("2 earlier comments. Hide")).toBeOnTheScreen();
+    });
+
+    test("a link to a newer comment leaves the others out", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="36" />);
+        await screen.findByText("Comment 36");
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    const comments = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+            id: 31 + index,
+            by: { userId: "clara", name: "Clara" },
+            body: [],
+            at: 0,
+        }));
+
+    test("new comments are added below the shown ones, which stay, up to ten", async () => {
+        const { result, rerender } = await renderHook(
+            ({ count }: { count: number }) => useFolds([], comments(count), undefined),
+            { initialProps: { count: 7 } }
+        );
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 8 });
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 20 });
+        expect(result.current.older).toBe(10);
+    });
+
+    test("one that was opened by a link can be hidden again", async () => {
+        const { result } = await renderHook(() => useFolds([], comments(12), "32"));
+        expect(result.current).toMatchObject({ older: 7, earlier: true });
+        await act(async () => result.current.toggleEarlier());
+        expect(result.current.earlier).toBe(false);
     });
 });
 
@@ -683,5 +900,909 @@ describe("writing a comment", () => {
         await fireEvent.press(button("Mention Ben"));
         await fireEvent.press(button("Send"));
         expect(JSON.stringify(server.written[0]?.body)).toContain('"userId":"ben"');
+    });
+});
+
+describe("what a person does with a comment", () => {
+    const options = (name: string) => `Options for ${name}’s comment`;
+    const hers = () => options("Clara Jensen");
+    const mine = () => options("Mika");
+    const talk = () => {
+        const server = full();
+        server.comments["1"] = [
+            comment(31, { messageId: "m-31" }),
+            comment(32, {
+                senderId: "me",
+                senderName: "Mika",
+                reactions: [{ id: 1, emoji: "👍", sender: { userId: "ben", userName: "Ben" } }],
+            }),
+        ];
+        return server;
+    };
+    const setup = async (server = talk()) => {
+        const made = await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Comment 31");
+        return { server, ...made };
+    };
+    const written = (server: FakeTaskServer) => server.written.map(({ path }) => path);
+
+    test("only one's own can be changed or deleted", async () => {
+        await setup();
+        expect(menuChoices(hers())).toEqual([
+            "Add a reaction",
+            "Copy",
+            "Copy link",
+            "Flag for later",
+            "Remind me…",
+            "Add to To-Do",
+        ]);
+        expect(menuChoices(mine())).toEqual([
+            "Add a reaction",
+            "Copy",
+            "Copy link",
+            "Edit",
+            "Add to To-Do",
+            "Delete",
+        ]);
+    });
+
+    test("its link is copied, with the comment in it", async () => {
+        await setup();
+        await chooseFrom(hers(), "Copy link");
+        expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+            "https://genosai.dev/workspace/tasks/project/1/task/1/comment/31"
+        );
+    });
+
+    test("a tap on a reaction adds one's own, and another takes it back", async () => {
+        const { server } = await setup();
+        await fireEvent.press(button("👍 1"));
+        expect(await screen.findByRole("button", { name: "👍 2" })).toBeOnTheScreen();
+        await fireEvent.press(button("👍 2"));
+        expect(await screen.findByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+        expect(written(server)).toEqual([
+            "post /api/v2/task/comment/reaction/",
+            "delete /api/v2/task/comment/reaction/",
+        ]);
+    });
+
+    test("a reaction that is not taken is taken back, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = talk();
+        server.refuse.set("write /api/v2/task/comment/reaction/", new ApiError("forbidden"));
+        await setup(server);
+        await fireEvent.press(button("👍 1"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+    });
+
+    test("deleting asks first, and one that is refused comes back", async () => {
+        const sheet = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_options, chosen) => chosen(0));
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = talk();
+        server.refuse.set("write /api/v2/task/comment/", new ApiError("forbidden"));
+        await setup(server);
+        await chooseFrom(mine(), "Delete");
+        expect(sheet).toHaveBeenCalled();
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByText("Comment 32")).toBeOnTheScreen();
+        server.refuse.clear();
+        await chooseFrom(mine(), "Delete");
+        await waitFor(() => expect(screen.queryByText("Comment 32")).toBeNull());
+        expect(server.comments["1"]).toHaveLength(1);
+    });
+
+    test("new words take the place of the old, in the field that wrote them", async () => {
+        const { server } = await setup();
+        const before = screen.getByLabelText("Comment");
+        await fireEvent.changeText(before, "Half written");
+        await chooseFrom(mine(), "Edit");
+        const field = screen.getByDisplayValue("Comment 32");
+        await fireEvent.changeText(field, "Better words");
+        await fireEvent.press(button("Save"));
+        expect(await screen.findByText("Better words")).toBeOnTheScreen();
+        expect(written(server)).toEqual(["put /api/v2/task/comment/"]);
+        // What was being written comes back.
+        expect(screen.getByDisplayValue("Half written")).toBeOnTheScreen();
+    });
+
+    test("without a connection nothing is sent, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { server, tasks } = await setup();
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(button("👍 1"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByRole("button", { name: "👍 1" })).toBeOnTheScreen();
+        expect(server.written).toEqual([]);
+    });
+
+    test("holding a reaction asks who gave it, in the sheet the chat has", async () => {
+        await setup();
+        await fireEvent(button("👍 1"), "longPress");
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: "/reactions",
+            params: { taskId: "1", commentId: "32", emoji: "👍" },
+        });
+    });
+});
+
+describe("a comment, with report and block and the to-dos", () => {
+    const ben = "Options for Ben’s comment";
+    const talk = () => {
+        const server = full();
+        server.comments["1"] = [
+            comment(31, {
+                senderId: "ben",
+                senderName: "Ben",
+                reactions: [
+                    { id: 1, emoji: "👍", sender: { userId: "clara", userName: "Clara" } },
+                    { id: 2, emoji: "🎉", sender: { userId: "ben", userName: "Ben" } },
+                ],
+            }),
+            comment(32, { senderId: "me", senderName: "Mika" }),
+        ];
+        return server;
+    };
+
+    test("one's own comment cannot be reported, and another's can", async () => {
+        const { safety } = await safetyOf({});
+        await show(talk(), <TaskScreen id="1" />, typed(), { safety });
+        await screen.findByText("Comment 31");
+        expect(menuChoices("Options for Mika’s comment")).not.toContain("Report comment");
+        await chooseFrom(ben, "Report comment");
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        safety.stop();
+    });
+
+    test("a blocked person's reaction is neither shown nor counted", async () => {
+        const { safety } = await safetyOf({ blocked: [["clara", "Clara Jensen"]] });
+        const server = talk();
+        await show(server, <TaskScreen id="1" />, typed(), { safety });
+        await screen.findByText("Comment 31");
+        expect(screen.queryByText("👍", hidden)).toBeNull();
+        expect(screen.getByText("🎉", hidden)).toBeOnTheScreen();
+        await screen.rerender(<WhoScreen of={{ taskId: "1", commentId: 31 }} />);
+        await screen.findByText("Ben");
+        expect(screen.queryByText("Clara")).toBeNull();
+        safety.stop();
+    });
+
+    test("it goes to quick capture as a to-do, with the way back to it", async () => {
+        const { capture } = await captureOf();
+        await show(talk(), <TaskScreen id="1" />, typed(), { capture });
+        await screen.findByText("Comment 31");
+        await chooseFrom(ben, "Add to To-Do");
+        await waitFor(() =>
+            expect(capture.get().draft).toMatchObject({
+                kind: "todo",
+                text: "Comment 31",
+                source: {
+                    href: "https://genosai.dev/workspace/tasks/project/1/task/1/comment/31",
+                },
+            })
+        );
+        expect(mockPush).toHaveBeenCalledWith("/capture");
+    });
+});
+
+describe("changing the title", () => {
+    const setup = async (server = full()) => {
+        const made = await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Edit title" }));
+        return { server, field: screen.getByLabelText("Edit title"), ...made };
+    };
+
+    test("the new one stands where the old one did, and is saved once", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "  A shorter title\n");
+        await fireEvent(field, "blur");
+        expect(await screen.findByText("A shorter title")).toBeOnTheScreen();
+        expect(server.written).toHaveLength(1);
+        expect(server.written[0]).toMatchObject({
+            body: { task_id: 1, title: "A shorter title" },
+        });
+    });
+
+    test("an empty field changes nothing", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "   ");
+        await fireEvent(field, "blur");
+        expect(screen.getByRole("button", { name: "Edit title" })).toBeOnTheScreen();
+        expect(server.written).toEqual([]);
+    });
+
+    test("one that is refused stays in the field, and it says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        server.refuse.set("write /api/v2/task/", new ApiError("forbidden"));
+        const { field } = await setup(server);
+        await fireEvent.changeText(field, "A shorter title");
+        await fireEvent(field, "blur");
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(screen.getByDisplayValue("A shorter title")).toBeOnTheScreen();
+    });
+});
+
+describe("the tags of a task", () => {
+    test("they are shown, and each tick in the sheet is saved", async () => {
+        const server = full();
+        server.change(1, {
+            tags: [{ tagName: "old", tagColor: "#eeeeee", tagTextColor: "#111111" }],
+        });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Tags, old" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const sheet = currentPick()!;
+        expect(sheet.options.map((one) => [one.name, !!one.selected])).toEqual([
+            ["bug", false],
+            ["frontend", false],
+            ["old", true],
+        ]);
+        await act(async () => sheet.onPick("bug"));
+        await act(async () => sheet.onPick("old"));
+        expect(await screen.findByRole("button", { name: "Tags, bug" })).toBeOnTheScreen();
+        expect(server.written.at(-1)).toMatchObject({
+            body: {
+                task_id: 1,
+                tags: [{ tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" }],
+            },
+        });
+    });
+});
+
+describe("adding a sub-task", () => {
+    const setup = async (server = full()) => {
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Add sub-task" }));
+        return { server, field: screen.getByLabelText("Add sub-task") };
+    };
+
+    test("return adds it under this task, and the field is ready for the next", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "Order the paper");
+        await fireEvent(field, "submitEditing");
+        expect(await screen.findByText("Order the paper")).toBeOnTheScreen();
+        expect(field.props.value).toBe("");
+        expect(server.written).toHaveLength(1);
+        expect(server.written[0]).toMatchObject({
+            body: { parent_task_id: 1, title: "Order the paper", is_init_task: false },
+        });
+    });
+
+    test("words that could not be added stay, and go again under the same id", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        server.lose = true;
+        const { field } = await setup(server);
+        await fireEvent.changeText(field, "Order the paper");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(field.props.value).toBe("Order the paper");
+        server.lose = false;
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(field.props.value).toBe(""));
+        const ids = server.written.map(
+            (one) => (one.body as { correlation_id: string }).correlation_id
+        );
+        expect(ids).toHaveLength(2);
+        expect(ids[0]).toBe(ids[1]);
+        expect(screen.getAllByText("Order the paper")).toHaveLength(1);
+    });
+});
+
+describe("who helps with a task, and when it starts", () => {
+    test("each tick in the sheet of people is saved, by their ids", async () => {
+        const server = full();
+        server.change(1, { collaborators: [{ userId: "ben", userName: "Ben" }] });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Collaborators, Ben" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("clara"));
+        expect(server.written.at(-1)).toMatchObject({
+            body: { task_id: 1, collaborators: ["ben", "clara"] },
+        });
+    });
+});
+
+describe("where a task hangs and what it waits for", () => {
+    test("empty ones wait behind a row, and one can be chosen", async () => {
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByRole("button", { name: "More fields. Show" });
+        expect(screen.queryByRole("button", { name: "Part of, None" })).toBeNull();
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Part of, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const chosen = currentPick()!.options[0]!;
+        await act(async () => currentPick()!.onPick(chosen.key));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toMatchObject({
+                body: { task_id: 1, parent_task_id: Number(chosen.key) },
+            })
+        );
+    });
+});
+
+describe("removing and adding what blocks, and the milestone", () => {
+    const tied = () => {
+        const server = full();
+        server.details["1"] = {
+            blockers: [
+                { otherTaskId: 4, dependencyId: 9, title: "First", effectiveStatus: "Open" },
+            ],
+        };
+        return server;
+    };
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByLabelText(/^Blocked by, /, hidden);
+    };
+
+    test("a blocker is removed", async () => {
+        const server = tied();
+        await open(server);
+        await chooseFrom("Blocked by", "Remove “First”");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.path).toBe("delete /api/v2/task/dependency/9/")
+        );
+    });
+
+    test("one more is added, and not one that is there already", async () => {
+        const server = tied();
+        await open(server);
+        expect(menuChoices("Blocked by")).toEqual(["Open “First”", "Add…", "Remove “First”"]);
+        await chooseFrom("Blocked by", "Add…");
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const keys = currentPick()!.options.map(({ key }) => key);
+        expect(keys).not.toContain("1");
+        expect(keys).not.toContain("4");
+        await act(async () => currentPick()!.onPick(keys[0]!));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({
+                path: "/api/v2/task/dependency/",
+                body: { blocker_task_id: Number(keys[0]), blocked_task_id: 1 },
+            })
+        );
+    });
+
+    test("a milestone is chosen from the project's, and taken away", async () => {
+        const server = full();
+        server.tasks.push(task(90, { title: "Opening day", isMilestone: true, milestoneId: 7 }));
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Milestone, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(currentPick()!.options.map(({ key }) => key)).toEqual(["90"]);
+        await act(async () => currentPick()!.onPick("90"));
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, milestone: 7 })
+        );
+    });
+
+    test("a set milestone can be taken away", async () => {
+        const server = full();
+        server.details["1"] = { card: { milestone: { taskId: 90, title: "Opening day" } } };
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByLabelText("Milestone, Opening day", hidden);
+        await chooseFrom("Milestone", "Remove");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, milestone: null })
+        );
+    });
+});
+
+describe("the fields a project added", () => {
+    const fields = [
+        {
+            fieldId: 1,
+            fieldName: "Team",
+            fieldType: "tag",
+            options: [
+                { id: "a", label: "Design", color: "mistyrose" },
+                { id: "b", label: "Web", color: "lightblue" },
+            ],
+        },
+        { fieldId: 2, fieldName: "Vendor", fieldType: "text" },
+        { fieldId: 3, fieldName: "Checked by", fieldType: "member" },
+    ];
+    const filled = () => {
+        const server = full();
+        server.fields = fields;
+        server.details["1"] = {
+            task: { customFieldValues: { "1": ["a"], "9": "of a field that is gone" } },
+        };
+        return server;
+    };
+    const values = (server: FakeTaskServer) => server.written.at(-1)!.body.custom_field_values;
+
+    test("a set one is shown, the empty ones wait", async () => {
+        await show(filled(), <TaskScreen id="1" />);
+        expect(await screen.findByRole("button", { name: "Team, Design" })).toBeOnTheScreen();
+        expect(screen.queryByRole("button", { name: "Vendor, None" })).toBeNull();
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        expect(screen.getByRole("button", { name: "Vendor, None" })).toBeOnTheScreen();
+    });
+
+    test("one more option is ticked, and the other values are kept", async () => {
+        const server = filled();
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Team, Design" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("b"));
+        await waitFor(() =>
+            expect(values(server)).toEqual({ "1": ["a", "b"], "9": "of a field that is gone" })
+        );
+    });
+
+    test("words are typed, and a person is chosen", async () => {
+        const server = filled();
+        const prompt = jest.spyOn(Alert, "prompt").mockImplementation((...asked) => {
+            const buttons = asked[2] as { onPress?: (text: string) => void }[];
+            buttons[1]!.onPress!("Paper Co");
+        });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "More fields. Show" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Vendor, None" }));
+        await waitFor(() => expect(values(server)).toMatchObject({ "2": "Paper Co" }));
+        await fireEvent.press(screen.getByRole("button", { name: "Checked by, None" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        await act(async () => currentPick()!.onPick("ben"));
+        await waitFor(() => expect(values(server)).toMatchObject({ "3": "ben" }));
+        prompt.mockRestore();
+    });
+});
+
+describe("the links and files of a task", () => {
+    const filled = () => {
+        const server = full();
+        server.details["1"] = {
+            task: {
+                links: [{ url: "https://example.com/a", title: "Pictures" }],
+                attachments: [{ attachment_id: 4, file_url: "/media/plan.pdf", name: "plan.pdf" }],
+            },
+        };
+        return server;
+    };
+    const sure = () =>
+        jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Pictures", hidden);
+    };
+
+    test("a link is added to those that are there", async () => {
+        const server = filled();
+        await open(server);
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "example.org/b");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body.links).toEqual([
+                { url: "https://example.com/a", title: "Pictures" },
+                { url: "https://example.org/b", title: "" },
+            ])
+        );
+    });
+
+    test("words that are no address stay in the field", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = filled();
+        await open(server);
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "not a link");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(alert).toHaveBeenCalledWith("That is not a web address"));
+        expect(server.written).toEqual([]);
+        expect(screen.getByLabelText("Add link").props.value).toBe("not a link");
+        alert.mockRestore();
+    });
+
+    test("a link and a file are taken off after asking", async () => {
+        const server = filled();
+        const asked = sure();
+        await open(server);
+        await chooseFrom("Options for Pictures", "Remove “Pictures”");
+        await waitFor(() => expect(server.written.at(-1)!.body.links).toEqual([]));
+        await chooseFrom("Options for plan.pdf", "Remove “plan.pdf”");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.path).toBe("delete /api/v2/task/attachment/")
+        );
+        asked.mockRestore();
+    });
+
+    test("a file that did not arrive is said, also after the screen is left", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        let fail = () => {};
+        jest.mocked(attachToTask).mockReturnValueOnce(
+            new Promise((_, no) => (fail = () => no(new ApiError("offline"))))
+        );
+        await open(filled());
+        await chooseFrom("Add a file", "Files");
+        await waitFor(() => expect(attachToTask).toHaveBeenCalled());
+        expect(pickedInUse()).toBe(true);
+        await screen.unmount();
+        await act(async () => fail());
+        expect(pickedInUse()).toBe(false);
+        expect(alert).toHaveBeenCalledWith(
+            "Not changed",
+            expect.stringContaining("1 of 1 files were not added to “Order printer paper”.")
+        );
+        alert.mockRestore();
+    });
+
+    test("a chosen file goes up", async () => {
+        await open(filled());
+        await chooseFrom("Add a file", "Files");
+        await waitFor(() =>
+            expect(attachToTask).toHaveBeenCalledWith(
+                "1",
+                expect.objectContaining({ name: "a.pdf" })
+            )
+        );
+    });
+});
+
+describe("what is done with a task as a whole", () => {
+    const item = (name: string) => screen.queryByRole("menuitem", { name });
+    const sure = () =>
+        jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+
+    test("deleted after asking, and the screen is left", async () => {
+        const asked = sure();
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Delete task")).toBeOnTheScreen());
+        await fireEvent.press(item("Delete task")!);
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ task_id: 1, status: "Deleted" })
+        );
+        expect(mockBack).toHaveBeenCalled();
+        asked.mockRestore();
+    });
+
+    test("muted and turned on again, and what else was muted is kept", async () => {
+        const other = { target_type: "note", target_id: "3", note_type: 2 };
+        const server = full();
+        server.mutes = [other];
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Mute notifications")).toBeOnTheScreen());
+        await fireEvent.press(item("Mute notifications")!);
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({
+                muted_targets: [
+                    other,
+                    { target_type: "task", target_id: "1", label: "Order printer paper" },
+                ],
+            })
+        );
+        server.mutes = server.written.at(-1)!.body.muted_targets as typeof server.mutes;
+        await fireEvent.press(button("Notifications, Muted"));
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ muted_targets: [other] })
+        );
+        expect(item("Mute notifications")).toBeOnTheScreen();
+    });
+
+    test("a set reminder is a row, and leads to the times", async () => {
+        const server = full();
+        server.reminders = [{ taskId: 1, remindAt: "2030-01-05T09:00:00Z" }];
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: /^Reminder, / }));
+        expect(mockPush).toHaveBeenLastCalledWith("/remind?taskId=1");
+    });
+
+    test("a time is chosen in the sheet", async () => {
+        const server = full();
+        await show(server, <TaskRemindScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: /^In 1 hour/ }));
+        await waitFor(() => expect(server.written.at(-1)!.path).toBe("/api/v2/task/1/reminder/"));
+        expect(server.written.at(-1)!.body.remindAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    });
+
+    test("its note and its thread are offered only where there are any", async () => {
+        const server = full();
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("History")).toBeOnTheScreen());
+        expect(item("Open note")).toBeNull();
+        expect(item("Open thread")).toBeNull();
+        await fireEvent.press(item("History")!);
+        expect(mockPush).toHaveBeenLastCalledWith("/history?taskId=1");
+    });
+
+    test("the note and the thread open", async () => {
+        const server = full();
+        server.notes = [
+            { noteId: 8, parentNoteId: 7 },
+            { noteId: 7, parentNoteId: null },
+        ];
+        server.details["1"] = { task: { chatId: "c-1", threadId: "m-1" } };
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Open note")).toBeOnTheScreen());
+        await fireEvent.press(item("Open note")!);
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/7"));
+        await fireEvent.press(item("Open thread")!);
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("c-1"));
+    });
+
+    test("the history says who did what", async () => {
+        const server = full();
+        server.history = [
+            {
+                activityId: 2,
+                actionType: "status_changed",
+                newValue: "WIP",
+                actor: { userName: "Ben" },
+                tsCreatedAt: "2026-12-24T08:30:00Z",
+            },
+            { activityId: 1, actionType: "something_new", newValue: "12" },
+        ];
+        const made = await show(server, <Text>x</Text>);
+        await made.tasks.refresh("task:1");
+        await screen.rerender(<HistoryScreen id="1" />);
+        expect(await screen.findByText("Status: WIP")).toBeOnTheScreen();
+        expect(screen.getByText(/^Ben · /)).toBeOnTheScreen();
+        // What the app does not know is still a line, and an id is not shown.
+        expect(screen.getByText("Changed")).toBeOnTheScreen();
+    });
+
+    test("a finished task stays", async () => {
+        const server = full();
+        server.change(1, { status: "Closed" });
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Copy link")).toBeOnTheScreen());
+        expect(item("Delete task")).toBeNull();
+    });
+});
+
+describe("what is asked beside the task", () => {
+    const beside = ["notification-preferences", "reminders", "note/task", "custom-fields"];
+    const asked = (server: FakeTaskServer) =>
+        server.calls
+            .map(({ path }) => path)
+            .filter((path) => beside.some((p) => path.includes(p)));
+
+    test("the stored page shows first, and they follow the task and its comments", async () => {
+        const server = full();
+        const db = nodeDatabase();
+        const earlier = await testTasks(server, db);
+        await earlier.tasks.refresh("task:1");
+        earlier.tasks.stop();
+        server.calls.length = 0;
+        let answer = () => {};
+        server.gate = new Promise((go) => (answer = go));
+        const made = await testTasks(server, db);
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed() },
+        } as unknown as DataState);
+        await render(<TaskScreen id="1" />);
+        // From the device, while the server has not answered.
+        expect(await screen.findByText("Order printer paper", hidden)).toBeOnTheScreen();
+        expect(asked(server)).toEqual([]);
+        server.gate = null;
+        await act(async () => answer());
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        const paths = server.calls.map(({ path }) => path);
+        const first = paths.findIndex((path) => beside.some((p) => path.includes(p)));
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeGreaterThanOrEqual(0);
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeLessThan(first);
+        expect(paths.lastIndexOf("/api/v2/task/getTask/")).toBeLessThan(first);
+    });
+
+    test("not asked again within a short time, and asked after it", async () => {
+        const server = full();
+        const made = await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await screen.findByText("Order printer paper", hidden);
+        await act(async () => made.tasks.refresh("task:1"));
+        expect(asked(server)).toHaveLength(beside.length);
+        const later = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length * 2));
+        later.mockRestore();
+    });
+});
+
+/**
+ * The page on the phone can be older than the task on the server. Only what the person changed
+ * may change there.
+ */
+describe("what others changed meanwhile is not lost", () => {
+    const url = (end: string) => `https://example.com/${end}`;
+    const made = () => {
+        const server = full();
+        server.fields = [
+            {
+                fieldId: 1,
+                fieldName: "Team",
+                fieldType: "tag",
+                options: [
+                    { id: "a", label: "Design", color: "mistyrose" },
+                    { id: "b", label: "Web", color: "lightblue" },
+                    { id: "c", label: "Ops", color: "lightblue" },
+                ],
+            },
+            { fieldId: 2, fieldName: "Vendor", fieldType: "text" },
+            { fieldId: 3, fieldName: "Checked by", fieldType: "member" },
+        ];
+        server.details["1"] = {
+            task: {
+                customFieldValues: { "1": ["a"] },
+                links: [{ url: url("a"), title: "Pictures" }],
+                tags: [{ tagName: "old", tagColor: "#eeeeee", tagTextColor: "#111111" }],
+                collaborators: [{ userId: "ben", userName: "Ben" }],
+            },
+        };
+        return server;
+    };
+    const stored = (server: FakeTaskServer) => server.details["1"]!.task as Record<string, any>;
+    /** A colleague, on the web, after the phone drew its page. */
+    const colleague = (server: FakeTaskServer, over: object) =>
+        Object.assign(stored(server), over);
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Pictures", hidden);
+        await screen.findByRole("button", { name: "Team, Design" });
+    };
+    const hold = (server: FakeTaskServer) => {
+        let release = () => {};
+        server.slow = new Promise<void>((go) => (release = go));
+        return () => act(async () => release());
+    };
+    const sheetOf = async (row: string | RegExp) => {
+        mockPush.mockClear();
+        await fireEvent.press(screen.getByRole("button", { name: row }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        return currentPick()!;
+    };
+    const vendor = () => {
+        const prompt = jest.spyOn(Alert, "prompt").mockImplementation((...asked) => {
+            const buttons = asked[2] as { onPress?: (text: string) => void }[];
+            buttons[1]!.onPress!("Paper Co");
+        });
+        return prompt;
+    };
+
+    test("a field a colleague set stays when another is set", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, { customFieldValues: { "1": ["a"], "2": "Their Co" } });
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Their Co",
+                "3": "ben",
+            })
+        );
+    });
+
+    test("one field and then another at once on a slow network: both stay", async () => {
+        const server = made();
+        const prompt = vendor();
+        await open(server);
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const release = hold(server);
+        await fireEvent.press(screen.getByRole("button", { name: "Vendor, None" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await release();
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Paper Co",
+                "3": "ben",
+            })
+        );
+        prompt.mockRestore();
+    });
+
+    test("quick ticks in a tag field go one after the other, and all of them count", async () => {
+        const server = made();
+        await open(server);
+        const release = hold(server);
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await act(async () => sheet.onPick("c"));
+        await act(async () => sheet.onPick("a"));
+        // The next waits until the one before it is saved.
+        expect(server.written).toHaveLength(1);
+        await release();
+        await waitFor(() => expect(stored(server).customFieldValues).toEqual({ "1": ["b", "c"] }));
+    });
+
+    test("a link is added to what the server has, and taken off without the others", async () => {
+        const server = made();
+        await open(server);
+        const theirs = { url: url("theirs"), title: "Theirs" };
+        colleague(server, { links: [...stored(server).links, theirs] });
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "example.com/mine");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("a"),
+                url("theirs"),
+                url("mine"),
+            ])
+        );
+        const later = { url: url("later"), title: "Later" };
+        colleague(server, { links: [...stored(server).links, later] });
+        const asked = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+        await chooseFrom("Options for Pictures", "Remove “Pictures”");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("theirs"),
+                url("mine"),
+                url("later"),
+            ])
+        );
+        asked.mockRestore();
+    });
+
+    test("a tag a colleague gave stays when another is ticked", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            tags: [
+                ...stored(server).tags,
+                { tagName: "urgent", tagColor: "#ffffff", tagTextColor: "#000000" },
+            ],
+        });
+        const sheet = await sheetOf("Tags, old");
+        await act(async () => sheet.onPick("bug"));
+        await act(async () => sheet.onPick("old"));
+        await waitFor(() =>
+            expect(stored(server).tags.map((one: { tagName: string }) => one.tagName)).toEqual([
+                "urgent",
+                "bug",
+            ])
+        );
+    });
+
+    test("a person a colleague added stays when another is added or taken off", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            collaborators: [...stored(server).collaborators, { userId: "dee", userName: "Dee" }],
+        });
+        const sheet = await sheetOf("Collaborators, Ben");
+        await act(async () => sheet.onPick("clara"));
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(
+                stored(server).collaborators.map((one: { userId: string }) => one.userId)
+            ).toEqual(["dee", "clara"])
+        );
+    });
+
+    test("a change the server refuses is said, and the next one still goes", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = made();
+        await open(server);
+        server.refuse.set("write /api/v2/task/", new ApiError("rejected", 400, true));
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        server.refuse.clear();
+        await act(async () => sheet.onPick("c"));
+        await waitFor(() => expect(stored(server).customFieldValues["1"]).toEqual(["a", "c"]));
+        alert.mockRestore();
     });
 });

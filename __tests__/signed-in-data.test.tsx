@@ -528,6 +528,7 @@ test("what the parts ask for at once, at the first connection and at the next on
     });
     const lists = [
         "/api/v2/inbox/",
+        "/api/v2/runtime-config/",
         "/api/v2/task/questions/open/",
         "/api/v2/user/notification-preferences/",
         "/api/v3/activities/",
@@ -543,6 +544,21 @@ test("what the parts ask for at once, at the first connection and at the next on
     answers[changed] = { all: false, channel_ids: [], known_ids: ["c1"], server_time: TIME };
     const tasks = ["/api/v2/task/getMyAssignedTasks/", "/api/v2/project/projects/"];
     tasks.forEach((path) => (answers[path] = []));
+    answers["/api/v2/todo/groups/"] = { groups: [] };
+    answers["/api/v2/todo/reminders/"] = { reminders: [] };
+    answers["/api/v2/todo/categories/"] = [];
+    answers["/api/v2/todo/schedules/"] = [];
+    const notes = [
+        "personal/meta",
+        "team/meta",
+        "task/meta",
+        "personal/shared/meta",
+        "chat/meta",
+        "personal/folder",
+        "team/folder",
+        "recent/meta",
+    ].map((list) => `/api/v2/note/${list}/`);
+    notes.forEach((path) => (answers[path] = []));
     try {
         await openChats();
         const data = (await startData(account))!;
@@ -550,9 +566,24 @@ test("what the parts ask for at once, at the first connection and at the next on
         // Also the team's emoji and the account's quick reactions.
         const emoji = ["/api/v2/team-emoji/", "/api/v2/user/preferences/ui-settings/"];
         // And whose picture is where: after that not for half an hour. And then, one at a time, the
-        // chat that is not on the device yet, and the tasks.
-        const ahead = ["/api/v3/channels/c1/messages/", "/api/v3/channels/c1/threads/", ...tasks];
-        const first = [...lists, ...emoji, "/api/v2/team/getTeamMembers/", ...ahead].sort();
+        // chat that is not on the device yet, the tasks and the lists of notes.
+        const ahead = [
+            "/api/v3/channels/c1/messages/",
+            "/api/v3/channels/c1/threads/",
+            ...tasks,
+            ...notes,
+            // Once a start: whether there is another team to change to.
+            TEAMS,
+            // Today's events, for the first look at the to-dos.
+            "/api/v2/calendar/list/",
+            "/api/v2/user/preferences/ui-settings/",
+        ];
+        // The to-dos, which are not asked for again so soon while nobody looks at them.
+        const todos = ["categories", "groups", "reminders", "schedules"].map(
+            (one) => `/api/v2/todo/${one}/`
+        );
+        const members = "/api/v2/team/getTeamMembers/";
+        const first = [...lists, ...emoji, members, ...ahead, ...todos].sort();
         await waitFor(() => expect(paths().sort()).toEqual(first));
         mockFetch.mockClear();
         const asOf = data.inbox.get().asOf!;
@@ -563,7 +594,7 @@ test("what the parts ask for at once, at the first connection and at the next on
         await waitFor(() => expect(paths().sort()).toEqual(lists));
         expect(most).toBeLessThanOrEqual(6);
     } finally {
-        [changed, ...tasks].forEach((path) => delete answers[path]);
+        [changed, ...tasks, ...notes].forEach((path) => delete answers[path]);
         mockFetch.mockImplementation(answer);
     }
 });

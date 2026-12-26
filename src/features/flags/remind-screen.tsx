@@ -25,7 +25,7 @@ import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, radius, spacing, useLargeText } from "@/theme";
-import type { Flags, RemindOutcome } from "@shared/flags";
+import type { RemindOutcome } from "@shared/flags";
 import { format } from "@shared/format";
 
 import { useFlagActions, useReminder } from "./use-flags";
@@ -54,11 +54,21 @@ export function RemindScreen({ messageId }: { messageId: string }) {
     const t = useMessages();
     const flags = useFlagActions();
     const failed = useDataState().status === "failed";
+    const current = useReminder(messageId);
     const ready = flags !== null;
     useEffect(() => {
         if (ready) markScreenOpened("remind");
     }, [ready]);
-    if (flags) return <RemindSheet flags={flags} messageId={messageId} />;
+    if (flags) {
+        return (
+            <RemindSheet
+                body={t.remind.body}
+                current={current}
+                remind={(at) => flags.remind(messageId, at)}
+                cancel={() => flags.cancelReminder(messageId)}
+            />
+        );
+    }
     return failed ? (
         <Message icon="exclamationmark.circle" title={t.error.title}>
             <Button title={t.error.retry} onPress={retryData} />
@@ -68,13 +78,24 @@ export function RemindScreen({ messageId }: { messageId: string }) {
     );
 }
 
-function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) {
+export function RemindSheet({
+    body,
+    current,
+    remind,
+    cancel,
+}: {
+    /** What becomes of it. */
+    body: string;
+    /** The reminder that is set. */
+    current: number | null;
+    remind: (at: number) => Promise<RemindOutcome>;
+    cancel: () => Promise<RemindOutcome>;
+}) {
     const t = useMessages().remind;
     const times = useTimes();
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const large = useLargeText();
-    const current = useReminder(messageId);
     /** The times that are shown are those of the moment the sheet came up. */
     const [now] = useState(() => Date.now());
     const [custom, setCustom] = useState(() => current ?? reminderTimes(now).mornings[0]!);
@@ -115,11 +136,7 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
         announce(text);
     };
     const set = (place: Place, at: number) =>
-        void run(
-            place,
-            () => flags.remind(messageId, at),
-            format(t.saved, { time: times.ahead(at, now) })
-        );
+        void run(place, () => remind(at), format(t.saved, { time: times.ahead(at, now) }));
     const problemAt = (place: Place) =>
         problem?.place === place ? <Problem text={problem.text} /> : null;
 
@@ -135,9 +152,7 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
             }}
         >
             <ThemedText variant="footnote" style={{ textAlign: "center" }}>
-                {current === null
-                    ? t.body
-                    : format(t.current, { time: times.ahead(current, now) })}
+                {current === null ? body : format(t.current, { time: times.ahead(current, now) })}
             </ThemedText>
             <View style={group}>
                 {shown.map(([place, at], index) => (
@@ -232,9 +247,7 @@ function RemindSheet({ flags, messageId }: { flags: Flags; messageId: string }) 
                         busy={busy === "remove"}
                         disabled={busy !== null && busy !== "remove"}
                         onSheet
-                        onPress={() =>
-                            void run("remove", () => flags.cancelReminder(messageId), t.removed)
-                        }
+                        onPress={() => void run("remove", cancel, t.removed)}
                     />
                     {problemAt("remove")}
                 </View>

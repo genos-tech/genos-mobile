@@ -50,7 +50,7 @@ func download(
 
 func upload(
     _ path: String, _ name: String = "a.png", size: Int = 3_000_000, cancelAfter: Double? = nil,
-    wait: Double = 15
+    wait: Double = 15, field: String = "file", fields: [String: String] = [:]
 ) -> (Transfer.Answer, [Double], Bool) {
     let source = folder.appendingPathComponent(UUID().uuidString)
     if size > 0 { try? Data(repeating: 120, count: size).write(to: source) }
@@ -64,7 +64,9 @@ func upload(
             answer = $0
             done.signal()
         })
-    transfer.upload(request(path), from: source, name: name, mime: "image/png", form: form)
+    transfer.upload(
+        request(path), from: source, name: name, mime: "image/png", form: form, field: field,
+        fields: fields)
     if let cancelAfter {
         Thread.sleep(forTimeInterval: cancelAfter)
         transfer.cancel()
@@ -83,6 +85,13 @@ do {
 do {
     let (answer, _, _) = upload("/upload-refused")
     check("a refusal has its words", answer.status == 413 && !answer.body.isEmpty, answer)
+}
+do {
+    // A route that asks for more than the file, such as a task's.
+    let (_, _, left) = upload(
+        "/upload-fields", field: "attached_file",
+        fields: ["task": "7", "attached_type": "image/png\r\n--x"])
+    check("its form is deleted as well", !left)
 }
 #if canImport(Darwin)
 do {
@@ -154,6 +163,33 @@ do {
 do {
     let (answer, file, _) = download("/slow", cancelAfter: 0.3)
     check("cancelled", answer.problem == .cancelled && size(file) == nil, answer)
+}
+
+// Several at once, and one of them given up: each ends for itself.
+do {
+    let done = DispatchGroup()
+    let lock = NSLock()
+    var answers: [Int: Transfer.Answer] = [:]
+    let files = (0..<6).map { _ in folder.appendingPathComponent(UUID().uuidString) }
+    let transfers = files.indices.map { n in
+        done.enter()
+        return Transfer(
+            onProgress: { _ in },
+            onEnd: { answer in
+                lock.lock()
+                answers[n] = answer
+                lock.unlock()
+                done.leave()
+            })
+    }
+    for (n, transfer) in transfers.enumerated() {
+        transfer.download(request(n == 0 ? "/slow" : "/file?w=800"), to: files[n], most: 1_000_000)
+    }
+    Thread.sleep(forTimeInterval: 0.3)
+    transfers[0].cancel()
+    check("several at once end", done.wait(timeout: .now() + 15) == .success)
+    check("the one given up is cancelled", answers[0]?.problem == .cancelled, answers)
+    check("and the others are saved", (1..<6).allSatisfy { size(files[$0]) == 13 }, answers)
 }
 
 // The system's web cache, with sessions made as any library makes them.
@@ -250,6 +286,7 @@ struct Report: Decodable {
         let url: String
         let authorization: String?
         let cookie: String?
+        let port: Int
     }
     struct Upload: Decodable {
         let type: String
@@ -274,11 +311,23 @@ if let form = report.uploads.first {
             && lines[1].hasSuffix(".png\"") && lines[2] == "Content-Type: image/png"
             && lines[3].isEmpty && lines[4].hasPrefix("xxx"), lines)
 }
-check("only what was meant arrived", report.uploads.count == 2, report.uploads.count)
+if let form = report.uploads.last {
+    let lines = form.body.components(separatedBy: "\r\n")
+    check(
+        "the other fields come before the file, and cannot add a line",
+        lines[1] == "Content-Disposition: form-data; name=\"attached_type\""
+            && lines[3] == "image/png--x"
+            && lines[5] == "Content-Disposition: form-data; name=\"task\"" && lines[7] == "7"
+            && lines[9].hasPrefix("Content-Disposition: form-data; name=\"attached_file\"; "),
+        lines)
+}
+check("only what was meant arrived", report.uploads.count == 3, report.uploads.count)
 check("the other server heard nothing", report.other == 0, report.other)
 check("nothing was asked after a cancel", !report.own.contains { $0.url == "/never" }, report)
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
 check("no cookie was sent", report.own.allSatisfy { $0.cookie == nil }, report)
+let ports = report.own.filter { $0.url == "/file" }.map { $0.port }
+check("downloads share a connection", Set(ports).count < ports.count, ports)
 check("nothing came from a cache", report.own.filter { $0.url == "/file" }.count == 3, report)
 check(
     "nor when a session of the system asked",

@@ -41,6 +41,12 @@ jest.mock("expo-router", () => {
     };
 });
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+// The line with "Undo" is its own component, with its own tests.
+const mockOffered = jest.fn();
+jest.mock("@/components/undo", () => ({
+    offerUndo: (text: string, undo: () => void) => mockOffered(text, undo),
+    UndoBar: () => null,
+}));
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
@@ -168,27 +174,45 @@ test("a tap opens the thing and ticks it off; the check mark only ticks it off",
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /^Mark as done/ })).toBeNull();
     expect(screen.getByLabelText("Activities")).toBeOnTheScreen();
-    // What the app has no screen for yet opens on the website.
     await fireEvent.press(button(/^Reminder for this to-do/));
-    expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/todo/2026-12-24/item/5");
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/todo?id=5");
+    expect(open).not.toHaveBeenCalled();
 });
 
 test("a swipe ticks a row off, or asks when to be reminded of its message", async () => {
     const { server } = await setup();
     const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
     const names = () => row().props.accessibilityActions.map(({ name }: { name: string }) => name);
-    expect(names()).toEqual(["peek", "done", "remind"]);
+    expect(names()).toEqual(["peek", "done", "remind", "person"]);
     await swipe(0, 20, 700);
     await after(() => server.activities[0]!.isRead === true);
     // It stays in its place, and there is nothing more to tick off.
-    expect(names()).toEqual(["peek", "remind"]);
+    expect(names()).toEqual(["peek", "remind", "person"]);
     await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "remind" } });
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/remind\?messageId=.+/));
     // A to-do has no message.
     expect(button(/^(New\. )?Reminder for this to-do/).props.accessibilityActions).toEqual([
         { name: "done", label: "Done" },
     ]);
+});
+
+test("a Done can be taken back for a moment, and the row is new again", async () => {
+    const { server } = await setup();
+    const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
+    await swipe(0, 20, 700);
+    await after(() => server.activities[0]!.isRead === true);
+    expect(mockOffered).toHaveBeenCalledWith("Marked done", expect.any(Function));
+    const [, undo] = mockOffered.mock.calls[0]!;
+    await act(async () => undo());
+    await after(() => server.activities[0]!.isRead === false);
+    expect(row().props.accessibilityLabel).toMatch(/^New\. /);
+});
+
+test("opening a row ticks it off without offering to take it back", async () => {
+    const { server } = await setup();
+    await fireEvent.press(screen.getAllByRole("button", { name: /^New\. Ben Okafor/ })[0]!);
+    await after(() => server.activities[0]!.isRead === true);
+    expect(mockOffered).not.toHaveBeenCalled();
 });
 
 test("a question opens its task, a request its note, a reply its thread", async () => {
@@ -353,4 +377,101 @@ test("the keyboard gets its room without the list jumping under the bar", async 
     // Room below the field for the button that sends.
     expect(props.bottomOffset).toBeGreaterThanOrEqual(MIN_TOUCH);
     expect(props).not.toHaveProperty("automaticallyAdjustKeyboardInsets");
+});
+
+test("mark all says how many it did, and takes them back", async () => {
+    const server = full();
+    server.activities.push(activity("e"));
+    const { inbox } = await setup(server);
+    const unread = inbox.get().unread;
+    await fireEvent.press(button("Mark all as done"));
+    await after(() => mockOffered.mock.calls.length === 1);
+    expect(mockOffered).toHaveBeenCalledWith(`${unread} marked done`, expect.any(Function));
+    expect(inbox.get().unread).toBe(0);
+    // Nothing new, nothing to mark.
+    expect(screen.queryByRole("button", { name: "Mark all as done" })).toBeNull();
+    const [, undo] = mockOffered.mock.calls[0]!;
+    await act(async () => undo());
+    await after(() => inbox.get().unread === unread);
+    expect(server.calls.some((call) => /mark-read|read-batch/.test(call))).toBe(false);
+});
+
+test("only the unread, when asked for; what is opened stays until the filter is touched", async () => {
+    const { inbox } = await setup();
+    const row = (words: string) => screen.queryByRole("button", { name: new RegExp(words) });
+    expect(button("All")).toBeSelected();
+    await fireEvent.press(button("Unread"));
+    expect(row("Words of a")).toBeOnTheScreen();
+    expect(row("Words of b")).toBeNull();
+    // A request waits, so it is there.
+    expect(button("80 mm")).toBeOnTheScreen();
+    await fireEvent.press(row("Words of a")!);
+    await after(() =>
+        inbox.get().activities.every((one) => one.entry.key !== "feed:a" || one.read)
+    );
+    expect(row("Words of a")).toBeOnTheScreen();
+    await fireEvent.press(button("All"));
+    await fireEvent.press(button("Unread"));
+    expect(row("Words of a")).toBeNull();
+    expect(row("Words of b")).toBeNull();
+});
+
+test("nothing unread says so, and gives everything back", async () => {
+    const server = new FakeServer();
+    server.activities = [activity("b", { isRead: true })];
+    await setup(server);
+    await fireEvent.press(button("Unread"));
+    expect(screen.getByText("Nothing unread")).toBeOnTheScreen();
+    await fireEvent.press(button("Show all"));
+    expect(button(/Words of b/)).toBeOnTheScreen();
+});
+
+test("giving the team away is asked about once more; turning it down is not", async () => {
+    const server = new FakeServer();
+    server.items = [
+        item(1, 5, {
+            requestStatus: "pending",
+            itemOptionals: { team_name: "Kiosk", deadline: "2027-01-20T09:00:00.000Z" },
+        }),
+    ];
+    await setup(server);
+    expect(screen.getByText(/^Answer by .+, or they can take ownership$/)).toBeOnTheScreen();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await fireEvent.press(button("Approve"));
+    expect(server.decided).toEqual([]);
+    const [title, body, buttons] = alert.mock.calls[0]!;
+    expect(title).toBe("Make Clara Jensen the owner?");
+    expect(body).toContain("Kiosk");
+    await act(async () => buttons![1]!.onPress!());
+    await after(() => server.decided.length === 1);
+    expect(server.decided[0]).toEqual({ item_id: 1, decision: "approve" });
+});
+
+test("a share says where it is once it is accepted", async () => {
+    const server = new FakeServer();
+    server.items = [
+        item(3, 8, {
+            requestStatus: "pending",
+            itemOptionals: {
+                grant_id: "g-1",
+                object_type: "project",
+                object_name: "Order paper",
+                owner_team_name: "Lindholm",
+            },
+        }),
+    ];
+    await setup(server);
+    expect(
+        screen.getByLabelText(/^Lindholm wants to share a project with your team\. Order paper/)
+    ).toBeOnTheScreen();
+    await fireEvent.press(button("Approve"));
+    expect(await screen.findByText("Approved. It’s in your projects now.")).toBeOnTheScreen();
+});
+
+test("a report opens in the app, not in the browser", async () => {
+    const server = new FakeServer();
+    server.items = [item(1, 10, { itemBody: { title: "Morning report", text: "2 late" } })];
+    await setup(server);
+    await fireEvent.press(button(/^New\. Morning report/));
+    expect(mockRouter.push.mock.calls).toEqual([["/genos-report/item%3A1"]]);
 });

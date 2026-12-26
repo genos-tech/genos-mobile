@@ -8,21 +8,30 @@
  */
 import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
-import { router, usePathname } from "expo-router";
+import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
-import { openScreen } from "@/features/links/open-address";
+import { arrived } from "@/features/links/arrival";
 import { api, session } from "@/features/session/session";
+import { openInItsTeam } from "@/features/teams/open-in-team";
 import { useLanguage } from "@/i18n";
 import { keyStore } from "@/platform/key-store";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
 import type { OpenAccount } from "@shared/session";
 
-import { HEARTBEAT_MS, HEARTBEAT_PATH, isOnScreen, linkOf, register, surfaceOf } from "./push";
+import {
+    HEARTBEAT_MS,
+    HEARTBEAT_PATH,
+    isOnScreen,
+    linkOf,
+    register,
+    surfaceOf,
+    teamOf,
+} from "./push";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
@@ -113,13 +122,13 @@ function Push({ account }: { account: OpenAccount }) {
         if (!response) return;
         // After this render: the router takes nothing before its first one is done.
         const timer = setTimeout(() => {
-            const link = linkOf(response.notification.request.content.data);
+            const { data } = response.notification.request.content;
+            const link = linkOf(data);
             // Taken once: not again at the next sign-in.
             Notifications.clearLastNotificationResponse();
             if (!link) return;
-            if (link.screen === "chat" && link.threadId) {
-                router.push(`/chat/${link.id}/thread/${link.threadId}`);
-            } else openScreen(link);
+            arrived();
+            openInItsTeam(link, { named: teamOf(data) });
         });
         return () => clearTimeout(timer);
     }, [response]);

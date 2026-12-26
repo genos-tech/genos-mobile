@@ -33,6 +33,29 @@ const chat = (last: Partial<Message> | null, over: Partial<Chat> = {}): Chat => 
 });
 const row = (...args: Parameters<typeof chat>) => chatRow(chat(...args), "me", words);
 
+test("a line written through an AI app has its mark, a draft and a deleted one have none", () => {
+    const through = { metadata: { via: { kind: "oauth", app: "claude" } } };
+    expect(row(through).viaApp).toBe("claude");
+    expect(row({})).not.toHaveProperty("viaApp");
+    expect(chatRow(chat(through), "me", words, "Not sent yet")).not.toHaveProperty("viaApp");
+    expect(row({ ...through, deletedAt: "2026-01-02T00:00:00Z" })).not.toHaveProperty("viaApp");
+});
+
+test("what an AI app wrote for the person shows as a draft with its mark, after their own", () => {
+    const body = [paragraph(text("Thursday")), paragraph(text("works."))];
+    const waiting = (own: string, app: "claude" | null = "claude") =>
+        chatRow(chat({ bodyText: "older" }), "me", words, own, { body, app });
+    expect(waiting("")).toMatchObject({
+        from: words.draft,
+        text: "Thursday works.",
+        draft: true,
+        viaApp: "claude",
+    });
+    expect(waiting("", null).viaApp).toBeFalsy();
+    expect(waiting("My own")).toMatchObject({ text: "My own", draft: true });
+    expect(waiting("My own")).not.toHaveProperty("viaApp");
+});
+
 test("the name: the other person, oneself, the members, the title", () => {
     expect(row(null, { kind: 1, title: "", dmPartner: ben }).name).toBe("Ben Okafor");
     const me = { userId: "me", userName: "Mika" };

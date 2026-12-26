@@ -15,12 +15,25 @@ export async function writeMessage(
     const chosen = data.outgoing.take(key);
     const message = compose(text, people, emoji) ?? { body: [], bodyText: "" };
     if (!message.body.length && !chosen.files.length) return;
+    // Before anything is awaited: the field is emptied now, which would offer the draft again.
+    const draftId = data.appDrafts.take(key);
+    let kept = false;
     try {
         await data.sync.write(
-            { ...place, ...message, ...(chosen.files.length && { attachments: chosen.files }) },
-            chosen.kept
+            {
+                ...place,
+                ...message,
+                ...(chosen.files.length && { attachments: chosen.files }),
+                ...(draftId && { draftId }),
+            },
+            async () => {
+                kept = true;
+                if (draftId) await data.appDrafts.taken(draftId);
+                await chosen.kept?.();
+            }
         );
     } catch (error) {
+        if (draftId && !kept) data.appDrafts.giveBack(key, draftId);
         await chosen.putBack();
         throw error;
     }

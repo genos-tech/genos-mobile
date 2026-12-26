@@ -24,6 +24,7 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
@@ -33,7 +34,7 @@ import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useReducedMotion } from "@/platform/reduced-motion";
 import { type Size, useSize } from "@/platform/size";
-import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing } from "@/theme";
+import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing, useLargeText } from "@/theme";
 import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
@@ -41,7 +42,7 @@ import { groupReactions } from "@shared/reactions";
 
 import { setHeld, whereIs } from "./held";
 import { MENU_GAP, placeMenu } from "./menu-place";
-import { type Me, MessageRow } from "./message-row";
+import { ABOVE_NAME, GROUP_GAP, type Me, MessageRow } from "./message-row";
 
 /** Longer than the menu needs to fade away. */
 const GONE_MS = Platform.OS === "ios" ? 700 : 0;
@@ -72,7 +73,8 @@ interface MenuProps {
     me: Me;
     times: Times;
     items: MenuItem[];
-    onReact: (message: Message, emoji: string) => void;
+    /** Left out where nothing can be changed: then the emoji are not there either. */
+    onReact?: (message: Message, emoji: string) => void;
     /** Any other emoji. */
     onMore: (message: Message) => void;
 }
@@ -156,17 +158,30 @@ function Lifted({
 }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
-    const { height: screen } = useWindowDimensions();
+    const { height: screen, width } = useWindowDimensions();
     const still = useReducedMotion();
     const { quick } = useEmoji();
-    const [rowTop, setRowTop] = useState<number | null>(null);
-    const [sizes, setSizes] = useState<{ above?: number; message?: number; below?: number }>({});
+    const large = useLargeText();
+    const [row, setRow] = useState<{ top: number | null; joined: boolean } | null>(null);
+    const [sizes, setSizes] = useState<{
+        above?: number;
+        message?: number;
+        head?: number;
+        below?: number;
+    }>({});
     /** How far it is to the row when it goes back. Null before that. */
     const [leaving, setLeaving] = useState<{ by: number | null } | null>(null);
     const typing = useRef(false);
 
-    const { above, message: tall, below } = sizes;
-    const sized = above !== undefined && tall !== undefined && below !== undefined;
+    const { message: tall, head, below } = sizes;
+    const above = onReact ? sizes.above : 0;
+    const sized =
+        [above, tall, below].every((one) => one !== undefined) &&
+        (!row?.joined || head !== undefined);
+    /** Where the message begins that has its words where the row has them: here it says who. */
+    const topOf = (top: number, joined: boolean) =>
+        top - GROUP_GAP - (joined ? (head ?? 0) + (large ? ABOVE_NAME : 0) : 0);
+    const rowTop = row && row.top !== null ? topOf(row.top, row.joined) : null;
     const ready = sized && shown;
     const place = placeMenu({
         top: insets.top + spacing.sm,
@@ -186,10 +201,11 @@ function Lifted({
     // Without all three it would lie over the chat unseen.
     const aboveSize = useSize(size("above"));
     const messageSize = useSize(size("message"));
+    const headSize = useSize(size("head"));
     const belowSize = useSize(size("below"));
 
     useLayoutEffect(() => {
-        whereIs(message.id, setRowTop);
+        whereIs(message.id, (top, joined) => setRow({ top, joined }));
         // It would cover the menu. What is typed stays, and it comes back afterwards.
         typing.current = Keyboard.isVisible();
         if (typing.current) Keyboard.dismiss();
@@ -208,7 +224,9 @@ function Lifted({
     const close = (then?: () => void, stays = !then) => {
         if (left.current) return;
         left.current = true;
-        whereIs(message.id, (now) => setLeaving({ by: now === null ? null : place.toRow(now) }));
+        whereIs(message.id, (now, joined) =>
+            setLeaving({ by: now === null ? null : place.toRow(topOf(now, joined)) })
+        );
         timer.current = setTimeout(() => {
             setHeld(null);
             onGone(then);
@@ -262,7 +280,7 @@ function Lifted({
                     flexGrow: 1,
                     alignItems: "flex-start",
                     gap: MENU_GAP,
-                    paddingTop: place.top - MENU_GAP - (above ?? 0),
+                    paddingTop: place.top - (onReact ? MENU_GAP + (above ?? 0) : 0),
                     paddingBottom: insets.bottom + spacing.sm,
                 }}
             >
@@ -274,55 +292,57 @@ function Lifted({
                     onPress={() => close()}
                     style={StyleSheet.absoluteFill}
                 />
-                <Animated.View
-                    {...aboveSize}
-                    style={[
-                        card,
-                        {
-                            flexDirection: "row",
-                            borderRadius: 26,
-                            paddingHorizontal: 6,
-                            marginHorizontal: EDGE,
-                            transformOrigin: `${side} bottom`,
-                        },
-                        moves(grows),
-                    ]}
-                >
-                    {quick.map((emoji) => (
-                        <Quick
-                            key={emoji}
-                            label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
-                            selected={mine.has(emoji)}
-                            onPress={() => {
-                                if (left.current) return;
-                                onReact(message, emoji);
-                                close();
-                            }}
-                        >
-                            {/* Its button has a fixed size, so it has too. */}
-                            <EmojiGlyph value={emoji} size={25} scaled={false} />
+                {onReact ? (
+                    <Animated.View
+                        {...aboveSize}
+                        style={[
+                            card,
+                            {
+                                flexDirection: "row",
+                                borderRadius: 26,
+                                paddingHorizontal: 6,
+                                marginHorizontal: EDGE,
+                                transformOrigin: `${side} bottom`,
+                            },
+                            moves(grows),
+                        ]}
+                    >
+                        {quick.map((emoji) => (
+                            <Quick
+                                key={emoji}
+                                label={format(t.chat.react, { emoji: nameOf(emoji) ?? emoji })}
+                                selected={mine.has(emoji)}
+                                onPress={() => {
+                                    if (left.current) return;
+                                    onReact(message, emoji);
+                                    close();
+                                }}
+                            >
+                                {/* Its button has a fixed size, so it has too. */}
+                                <EmojiGlyph value={emoji} size={25} scaled={false} />
+                            </Quick>
+                        ))}
+                        <Quick label={t.emoji.more} onPress={() => close(() => onMore(message))}>
+                            <View
+                                style={{
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: radius.full,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    backgroundColor: colors.fill,
+                                }}
+                            >
+                                <SymbolView
+                                    name="plus"
+                                    weight="semibold"
+                                    tintColor={colors.textSecondary}
+                                    size={18}
+                                />
+                            </View>
                         </Quick>
-                    ))}
-                    <Quick label={t.emoji.more} onPress={() => close(() => onMore(message))}>
-                        <View
-                            style={{
-                                width: 34,
-                                height: 34,
-                                borderRadius: radius.full,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                backgroundColor: colors.fill,
-                            }}
-                        >
-                            <SymbolView
-                                name="plus"
-                                weight="semibold"
-                                tintColor={colors.textSecondary}
-                                size={18}
-                            />
-                        </View>
-                    </Quick>
-                </Animated.View>
+                    </Animated.View>
+                ) : null}
                 <Animated.View
                     pointerEvents="none"
                     style={[
@@ -340,7 +360,11 @@ function Lifted({
                     <View style={{ flexShrink: 1, overflow: "hidden", borderRadius: 20 }}>
                         <View
                             {...messageSize}
-                            style={{ flexShrink: 0, marginHorizontal: -LIFTED_EDGE }}
+                            style={{
+                                flexShrink: 0,
+                                marginHorizontal: -LIFTED_EDGE,
+                                paddingBottom: GROUP_GAP,
+                            }}
                         >
                             <MessageRow
                                 item={message}
@@ -350,6 +374,7 @@ function Lifted({
                                 isNew={false}
                                 offline={false}
                                 bare
+                                headSize={headSize}
                             />
                         </View>
                     </View>
@@ -361,6 +386,9 @@ function Lifted({
                         card,
                         {
                             minWidth: 266,
+                            // A long line wraps in it and does not make it wider than the screen.
+                            maxWidth: width - 2 * EDGE,
+                            alignSelf: large ? "stretch" : undefined,
                             marginHorizontal: EDGE,
                             borderRadius: 26,
                             paddingVertical: spacing.sm,
@@ -447,7 +475,7 @@ function Row({ title, icon, run, destructive, apart }: MenuItem) {
                     backgroundColor: pressed ? colors.fill : undefined,
                 })}
             >
-                <SymbolView name={icon} tintColor={color} size={21} />
+                <LineSymbol name={icon} tintColor={color} size={21} />
                 <ThemedText style={{ flexShrink: 1, color }}>{title}</ThemedText>
             </Pressable>
         </>

@@ -3,8 +3,10 @@ import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { Linking, Settings } from "react-native";
 
+import { redirectSystemPath } from "@/app/+native-intent";
 import { flow } from "@/features/session/flow";
 import { session } from "@/features/session/session";
+import { invitationShown } from "@/features/teams/invitation";
 import { SESSION_KEYS } from "@shared/session";
 
 import { clearBars } from "./helpers/bars";
@@ -52,6 +54,8 @@ jest.mock("@/features/data/data", () => {
     return {
         startData: (account: unknown) => mockStartData(account),
         pauseData: async () => {},
+        openData: () => null,
+        whenStarted: async () => {},
         useDataState: () => starting,
     };
 });
@@ -97,6 +101,7 @@ beforeEach(async () => {
     await session.signOut();
     keyStore.values.clear();
     flow.reset();
+    invitationShown();
     mockServer.mockReset();
     mockWindow.mockReset();
     mockStartData.mockClear();
@@ -366,16 +371,161 @@ describe("no team known", () => {
         expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t8" }));
     });
 
-    test("with none, it says so and can look again", async () => {
-        const browser = jest.spyOn(Linking, "openURL").mockResolvedValue();
-        teams(refusal(200, [] as never), refusal(200, [team("t7")] as never));
+    /** A person in no team. `start` is what the server says to a workspace of their own. */
+    const alone = (start: Answer, more: Record<string, Answer> = {}) => {
+        const found: unknown[] = [];
+        mockServer.mockImplementation((path) => {
+            if (path === "team/getMyTeams/") return { status: 200, body: [...found] };
+            if (path === "team/start/") return start;
+            const route = Object.keys(more).find((one) => path.startsWith(one));
+            return route ? more[route]! : signedIn(null);
+        });
+        return found;
+    };
+    const no = (reason: string) => refusal(409, { created: false, reason });
+    const made = (id: string) => ({
+        status: 201,
+        body: { created: true, teamDetails: { teamId: id, teamName: "Sample's workspace" } },
+    });
+
+    test("a new person gets a workspace of their own, without a form", async () => {
+        alone(made("t9"));
         await open();
         await submitPassword();
-        expect(await screen.findByText(/not in a team yet/)).toBeOnTheScreen();
-        await fireEvent.press(screen.getByRole("link", { name: "Open genosai.dev" }));
-        expect(browser).toHaveBeenCalledWith("https://genosai.dev/signin");
+        await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+        expect(requests("team/start/")).toEqual([
+            ["team/start/", { team_name: "Sample’s workspace", with_starter: true }],
+        ]);
+        expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t9" }));
+    });
+
+    test("nothing is made before the person said that it is this account", async () => {
+        const found = alone(made("t9"));
+        await open();
+        await act(async () => {
+            const { account, ...tokens } = {
+                accessToken: "a1",
+                expiresIn: 1800,
+                renewalToken: "r1",
+                account: { userId: "u1", teamId: null, name: "Sample", email: "s@example.com" },
+            };
+            await session.start({ ...tokens, account: { ...account, toConfirm: true } });
+        });
+        expect(await screen.findByText("s@example.com")).toBeOnTheScreen();
+        await screen.findByRole("button", { name: "Open Genos" });
+        expect(requests("team/start/")).toHaveLength(0);
+        await press("Open Genos");
+        await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+        expect(requests("team/start/")).toHaveLength(1);
+        expect(found).toHaveLength(0);
+    });
+
+    describe("a tapped invitation", () => {
+        const LINK = "https://genosai.dev/accept-invite?token=abc";
+        const NOTE = /sign in with the address the invitation was sent to/;
+        const invitation = {
+            "team/invite/preview/": refusal(200, {
+                valid: true,
+                invited_email: "s@example.com",
+                team_name: "Kiosk Works",
+            }),
+            "team/invite/accept/": refusal(200, { team_id: "t5" }),
+        };
+        const card = () => screen.findByLabelText("Kiosk Works, You are invited");
+
+        test("waits for a new person's sign-in, and they join only by a tap", async () => {
+            alone(made("t9"), invitation);
+            await renderRouter("./src/app", { initialUrl: LINK });
+            expect(await screen.findByText(NOTE)).toBeOnTheScreen();
+            await submitPassword();
+            expect(await card()).toBeOnTheScreen();
+            // No workspace of their own beside it, and no other word about how to join.
+            expect(requests("team/start/")).toHaveLength(0);
+            expect(screen.queryByText(/You were invited to a team/)).toBeNull();
+            expect(requests("team/invite/accept/")).toHaveLength(0);
+            await press("Join team");
+            await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+            expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t5" }));
+            // It is done: it does not open again.
+            await act(async () => jest.runOnlyPendingTimers());
+            expect(screen).toHaveSegments(["(tabs)", "(chats)"]);
+        });
+
+        test("tapped on the sign-in screen, opens for who is in a team already", async () => {
+            mockServer.mockImplementation((path) => {
+                const route = Object.keys(invitation).find((one) => path.startsWith(one));
+                return route ? invitation[route as keyof typeof invitation] : signedIn();
+            });
+            await open();
+            expect(screen.queryByText(NOTE)).toBeNull();
+            await act(async () => {
+                expect(redirectSystemPath({ path: LINK, initial: false })).toBeNull();
+            });
+            expect(screen.getByText(NOTE)).toBeOnTheScreen();
+            await submitPassword();
+            await waitFor(() => expect(screen).toHavePathname("/join-team"));
+            expect(await card()).toBeOnTheScreen();
+            expect(requests("team/invite/accept/")).toHaveLength(0);
+        });
+    });
+
+    test("a server without the route: the person joins or creates one", async () => {
+        alone(refusal(404, {}));
+        await open();
+        await submitPassword();
+        expect(await screen.findByLabelText("Team ID or invitation link")).toBeOnTheScreen();
+        expect(screen.queryByText(/could not be set up/)).toBeNull();
+    });
+
+    test("when it could not be made, the person creates one by hand", async () => {
+        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+        alone(refusal(500, {}), { "team/create/": made("t9") });
+        await open();
+        await submitPassword();
+        expect(await screen.findByText(/could not be set up/)).toBeOnTheScreen();
+        await press("Create team");
+        expect(screen.getByText("Enter a name for the team.")).toBeOnTheScreen();
+        await fireEvent.changeText(screen.getByLabelText("Team name"), "  Kiosk   Works ");
+        await press("Create team");
+        await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+        const [[, sent]] = requests("team/create/") as [[string, Body]];
+        expect(sent).toMatchObject({ team_name: "Kiosk Works", with_starter: true });
+        expect(sent.team_email).toMatch(/^kiosk-works-[0-9a-f]+@teams\.genosai\.dev$/);
+        spy.mockRestore();
+    });
+
+    test("an invited person is told where the link is", async () => {
+        alone(no("invite"));
+        await open();
+        await submitPassword();
+        expect(await screen.findByText(/You were invited to a team/)).toBeOnTheScreen();
+    });
+
+    test("whoever asked to join waits here, and the team opens once the owner agreed", async () => {
+        const found = alone(no("join_request"), {
+            "team/join/requests/": {
+                status: 200,
+                body: { requests: [{ teamId: "t7", teamName: "Team t7", status: "waiting" }] },
+            },
+        });
+        await open();
+        await submitPassword();
+        const row = "Team t7, Waiting for the owner to agree";
+        expect(await screen.findByLabelText(row)).toBeOnTheScreen();
+        await press("Check again");
+        expect(screen).toHavePathname("/welcome");
+        found.push(team("t7"));
         await press("Check again");
         await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+        expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t7" }));
+    });
+
+    test("a server that cannot list the requests: it says so without the name", async () => {
+        alone(no("join_request"), { "team/join/requests/": refusal(404, {}) });
+        await open();
+        await submitPassword();
+        expect(await screen.findByText(/You asked to join a team/)).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Check again" })).toBeOnTheScreen();
     });
 
     test("offline, it says so, signs nobody out and can try again", async () => {

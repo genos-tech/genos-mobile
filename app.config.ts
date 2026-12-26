@@ -45,10 +45,14 @@ if (
     throw new Error("EXPO_PUBLIC_STORE_PAGE must be the app's page in its store.");
 }
 
+/** The website whose links open the app, and whose passkeys and saved passwords it may use. */
+const site = "genosai.dev";
+
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 // Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
-// build has them only when asked for, and a release always.
+// build has them only when asked for, and a release always. The link between the website and the app
+// needs the paid team too, so it is in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
@@ -67,6 +71,10 @@ const config: ExpoConfig = {
     ios: {
         bundleIdentifier: id,
         usesAppleSignIn: push,
+        // A link of the website to a chat, task or note opens the app, and the app may use the
+        // passkeys and saved passwords of the website. Which pages, and that this app may, the
+        // website says, in `/.well-known/apple-app-site-association` (genos-frontend).
+        ...(push ? { associatedDomains: [`applinks:${site}`, `webcredentials:${site}`] } : {}),
         // The Genos mark alone, edge to edge: on white, and on the system's own dark background.
         icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon-dark.png" },
         // iPad can be added later; Apple does not allow taking it away again.
@@ -76,7 +84,9 @@ const config: ExpoConfig = {
             // Lets the web app's worker run in a web view, which serves the kept code (MIP-3847).
             // With it, every web view of the app must set `limitsNavigationsToAppBoundDomains`
             // (`__tests__/web-views.test.ts`): it stays on genosai.dev or pages of the app's own.
-            WKAppBoundDomains: ["genosai.dev"],
+            WKAppBoundDomains: [site],
+            // Read by `modules/genos-passkey`: without it the app has no passkey button.
+            ...(push ? { GenosPasskeySite: site } : {}),
             NSAppTransportSecurity: {
                 NSAllowsArbitraryLoads: false,
                 NSAllowsLocalNetworking: !production,

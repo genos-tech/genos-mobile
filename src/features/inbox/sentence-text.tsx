@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
-import { Text, type TextStyle } from "react-native";
+import type { TextStyle } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
+import type { ThemedText } from "@/components/themed-text";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import type { Sentence } from "@shared/inbox-row";
 
 /** A sentence in which the person's name stands out. */
@@ -15,11 +16,14 @@ export function SentenceText({
 }) {
     const { before, name, after } = sentence;
     return (
-        <ThemedText {...text}>
-            {before}
-            {/* Only the weight: size and color come from the sentence around it. */}
-            {name ? <Text style={{ fontWeight: nameWeight }}>{name}</Text> : null}
-            {after}
-        </ThemedText>
+        <EmojiText
+            {...text}
+            text={[
+                { text: before },
+                // Only the weight: size and color come from the sentence around it.
+                { text: name, style: { fontWeight: nameWeight } },
+                { text: after },
+            ].filter((run) => run.text)}
+        />
     );
 }

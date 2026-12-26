@@ -8,6 +8,8 @@ import * as Notifications from "expo-notifications";
 import { IosAuthorizationStatus } from "expo-notifications";
 import { Platform } from "react-native";
 
+import { forgetKeptFaces } from "./push-faces";
+
 interface Native {
     isBuilt(): boolean;
     key(): Promise<string | null>;
@@ -18,6 +20,10 @@ const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("Geno
 
 /** Whether this build was made with notifications (`app.config.ts`). */
 export const pushBuilt = native?.isBuilt() === true;
+
+/** A tapped notification started the app or brought it back, and is not followed yet. */
+export const tapWaits = (): boolean =>
+    pushBuilt && Notifications.getLastNotificationResponse() !== null;
 
 export type Permission = "granted" | "denied" | "undetermined";
 
@@ -73,6 +79,7 @@ export const phone: Phone = {
         if (!pushBuilt) return;
         // The key first: without it nothing that still arrives shows a word of a message.
         const removed = await native!.removeKey();
+        forgetKeptFaces();
         await Promise.allSettled([
             Notifications.unregisterForNotificationsAsync(),
             Notifications.dismissAllNotificationsAsync(),

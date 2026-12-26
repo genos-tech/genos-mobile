@@ -7,24 +7,55 @@ import { Notice } from "@/components/notice";
 import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
+import { closePasskeySheet } from "@/platform/passkey";
 import { markScreenOpened } from "@/platform/simulator-check";
+import type { Refused } from "@shared/app-session";
 
-import { flow } from "./flow";
+import { flow, useFlow } from "./flow";
+import { PasskeyIcon } from "./passkey-icon";
 import { problemText } from "./problem";
-import { signInWithCode } from "./sign-in";
+import { confirmWithPasskey, signInWithCode } from "./sign-in";
 
-/** The code from the authenticator app, or a recovery code, after the password was right. */
+/** The code from the authenticator app, a recovery code or a passkey, after the password was right. */
 export function TwoStepScreen() {
     const t = useMessages();
     const router = useRouter();
     const [recovery, setRecovery] = useState(false);
     const [code, setCode] = useState("");
     const [problem, setProblem] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const { passkeyStep } = useFlow();
+    const [running, setRunning] = useState<"code" | "passkey" | null>(null);
+    const busy = running !== null;
     const field = useRef<TextFieldRef>(null);
 
     // Going back, by button or by swipe, starts over at the password.
-    useEffect(() => () => flow.set({ pending: null }), []);
+    useEffect(
+        () => () => {
+            flow.set({ pending: null, passkeyStep: false });
+            closePasskeySheet();
+        },
+        []
+    );
+
+    const run = async (way: "code" | "passkey", prove: () => Promise<Refused | null>) => {
+        setRunning(way);
+        setProblem(null);
+        const refused = await prove();
+        setRunning(null);
+        // Done, or the person went back while the answer was on its way.
+        if (!refused || !flow.get().pending) return;
+        if (refused.problem === "expired") {
+            flow.set({ refused });
+            router.back();
+            return;
+        }
+        const passkey = refused.problem === "passkey-refused";
+        setProblem(passkey ? t.twoStep.passkeyRefused : problemText(t, refused));
+        if (refused.problem === "wrong-code") {
+            setCode("");
+            field.current?.focus();
+        }
+    };
 
     const submit = async (typed: string) => {
         if (busy) return;
@@ -34,22 +65,7 @@ export function TwoStepScreen() {
             field.current?.focus();
             return;
         }
-        setBusy(true);
-        setProblem(null);
-        const refused = await signInWithCode(entered);
-        setBusy(false);
-        // Done, or the person went back while the answer was on its way.
-        if (!refused || !flow.get().pending) return;
-        if (refused.problem === "expired") {
-            flow.set({ refused });
-            router.back();
-            return;
-        }
-        setProblem(problemText(t, refused));
-        if (refused.problem === "wrong-code") {
-            setCode("");
-            field.current?.focus();
-        }
+        await run("code", () => signInWithCode(entered));
     };
 
     const change = (typed: string) => {
@@ -85,9 +101,20 @@ export function TwoStepScreen() {
             <Button
                 variant="primary"
                 title={t.twoStep.submit}
-                busy={busy}
+                busy={running === "code"}
+                disabled={running === "passkey"}
                 onPress={() => void submit(code)}
             />
+            {passkeyStep ? (
+                <Button
+                    variant="neutral"
+                    icon={<PasskeyIcon />}
+                    title={t.twoStep.usePasskey}
+                    busy={running === "passkey"}
+                    disabled={running === "code"}
+                    onPress={() => void run("passkey", confirmWithPasskey)}
+                />
+            ) : null}
             <Button
                 variant="link"
                 title={recovery ? t.twoStep.useApp : t.twoStep.useRecovery}

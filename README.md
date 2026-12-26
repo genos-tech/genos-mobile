@@ -88,7 +88,8 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 
 - A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
   them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
-  Notifications and App Groups for the app, and App Groups for its extension. Choose the team in
+  Notifications, Communication Notifications and App Groups for the app, and App Groups for its
+  extension. Choose the team in
   Xcode for both targets, `Genos…` and `GenosNotifications`.
 - The permission is asked at the first chat the person opens, and only when the server sends
   notifications at all.
@@ -97,9 +98,48 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   notification service extension opens it on the phone; when it cannot, iOS shows "You have a new
   notification" and nothing of the message. `scripts/test-push-seal.sh` tries it on a sample the
   server sealed.
-- Sign-out removes the key and what is in the notification centre, and the server's registration
-  ends with the session.
+- A notification shows who did it: the person's picture, or the mark of the AI app that did it for
+  them. Which one is sealed with the words. A message, a comment or a mention shows it in place of
+  the app's icon, as a communication notification (Apple allows those for direct communications
+  only); anything else shows it small, on the right. The faces are copies the app made of pictures
+  it has shown, so no notification waits for a server, and without a copy it comes without one.
+- Sign-out removes the key, the copies of faces and what is in the notification centre, and the
+  server's registration ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
+
+## Links that open the app
+
+A link of genosai.dev to a chat, a task, a note or an invitation opens the installed app; without the app it
+opens in the browser. Which pages do is said by the website, in
+`/.well-known/apple-app-site-association` (genos-frontend), and by the app's entitlement
+`applinks:genosai.dev`, which needs a paid Apple developer team and so is in the builds with
+notifications. [`shared/links.ts`](shared/links.ts) reads the address;
+[`to-route.ts`](src/features/links/to-route.ts) says which screen it is. Signed out, the link waits
+for the sign-in ([`waiting-link.ts`](src/features/links/waiting-link.ts)).
+
+A link to another team of the person changes to that team first, as a tapped notification does
+([`open-in-team.ts`](src/features/teams/open-in-team.ts)). The server is asked for the team only
+when the person has several and the phone does not have the thing in the open one. No answer after
+three seconds: it opens where the person is.
+
+The link of an invitation (`/accept-invite`) opens "Join a team" with that team on it; a person who
+is signed out sees it after signing in. Its token is kept in memory only
+([`invitation.ts`](src/features/teams/invitation.ts)), and is in no route and no log. The website
+names this page for iOS only once people have a version of the app that knows it.
+
+A link typed into Safari's address bar, or followed inside genosai.dev in the browser, stays in the
+browser: that is how iOS works. iOS learns which pages open the app when the app is installed, from
+a copy Apple keeps of the website's file.
+
+## Passkeys and saved passwords
+
+The same file of the website names this app under `webcredentials`, and the app's entitlement is
+`webcredentials:genosai.dev`, in the builds with notifications. With both, iOS offers the passwords
+saved for genosai.dev above the keyboard, and the app may ask for a passkey of genosai.dev, in place
+of the password or of the code. [`modules/genos-passkey`](modules/genos-passkey) opens the sheet of
+iOS; the server makes the challenge and checks the answer. The button is there only when the server
+offers it for this website. A passkey is made and removed on the website, not in the app, and a
+security key works only there.
 
 ## A version that is too old
 
@@ -119,8 +159,9 @@ screen has no Update button.
   once: each message carries its own id. A chat's copy is removed only on the API's own word, and
   what was not sent stays.
 - Search ([`shared/search.ts`](shared/search.ts)) reads the messages on the device first, then asks
-  the server, by words only, without AI. What the server adds comes after. The server has no
-  search inside one chat, so there the app fetches older messages page by page and reads those.
+  the server, by words only, without AI, for one result for each message, inside one chat or in all.
+  What the server adds comes after. With a server that cannot do that, the app searches inside one
+  chat by fetching older messages page by page and reading those.
 - An answer of Genos arrives in pieces, one JSON object in each line
   ([`shared/ask.ts`](shared/ask.ts)). Nothing is asked before the person sends it. Stopping closes
   the connection, which also ends it on the server; one that breaks off cannot be picked up again,
@@ -128,8 +169,13 @@ screen has no Update button.
   link only if the server found that source ([`shared/ask-sources.ts`](shared/ask-sources.ts)). The
   server's own words about limits are never shown, because they speak of buying.
 - `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
-  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
-  pages until it is there, at most ten before it asks the person.
+  A message the device has is there at once. For any other, [`shared/room.ts`](shared/room.ts) asks
+  once for the messages around it and holds them apart from the chat's copy, which has no gap, until
+  the two meet. A server that cannot give them is asked for older pages until the message is there,
+  at most ten before the person is asked.
+- "Copy link" on a message gives the website's address of it, with ids: a number in a project chat's
+  address is a task's there. A link of the website opens here too. Where it counts in numbers,
+  [`shared/linked.ts`](shared/linked.ts) finds the ids, on the device first.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
@@ -167,6 +213,26 @@ screen has no Update button.
   random key is in the key store. The app refuses to write if encryption is missing, and sign-out
   deletes the file and the key.
 
+## Several teams
+
+A person in several teams changes between them without signing out: from Account, or by holding the
+Account button, which then shows the team that is open. With one team nothing of this is there.
+
+- One team is open at a time, with its own database and its own folder for files that are not sent
+  yet ([`team-place.ts`](src/platform/team-place.ts)), so nothing of one can turn up in another. The
+  team that was open first keeps the places every phone with one team has. All files have the one
+  key, and a sign-out deletes all of them, of every team.
+- To change ([`change-team.ts`](src/features/teams/change-team.ts)), every screen goes first, which
+  keeps what was being typed; then the open team's data layer ends and the other one's starts, from
+  the copy on the phone if there is one. The sign-in is the person's and stays as it is.
+- What waits to be sent in a team that is not open goes out unseen, over that team's own connection
+  ([`other-teams.ts`](src/features/data/other-teams.ts)), and the list of teams says how much is
+  left.
+- The limit for the database is the phone's, not each team's: the open team gets what the others
+  leave, and at least an equal part. The folder of fetched files has one limit for all.
+- When the server no longer names a team as the person's, its copy is deleted.
+- A tapped notification of another team's chat opens it there.
+
 ## Web parts
 
 [`src/platform/web-part.tsx`](src/platform/web-part.tsx) is the one way to show web content inside
@@ -184,10 +250,26 @@ language. A screen shows it only once the page of that screen says it is there. 
 web app and hears from it is in [`shared/kept-web.ts`](shared/kept-web.ts); a web app that does not
 answer that way gets a view per screen.
 
+A board, a project's page, the dashboard and the settings show at the tap as they last opened, until
+the page itself is drawn: the app takes a picture of the page
+([`modules/genos-picture`](modules/genos-picture)) and keeps it in the encrypted store
+([`shared/page-pictures.ts`](shared/page-pictures.ts)), which sign-out deletes. It is only a picture,
+so nothing of it can be saved back. The settings are pictured only as they open, because a key may be
+shown there once.
+
 A screen uses [`GenosPage`](src/features/web/genos-page.tsx) with one of the addresses in
 [`shared/web-address.ts`](shared/web-address.ts). They all start with `/app/workspace`: there the
 web app takes its token from the app and leaves out its own menus (`src/features/webPart` in
 genos-frontend). A new kind of page has to be let in there first.
+
+## The app switcher
+
+iOS shows an app's screen in the app switcher and keeps a picture of it on the phone.
+[`modules/genos-cover`](modules/genos-cover) covers the screen with the Genos mark as soon as the app
+stops being active, so neither shows a chat, note or task, and takes the cover away when the app is
+active again. It is therefore also behind Control Center, the notification list and a permission
+question of the system. A keyboard that is up stays: it is the system's, above every window of the
+app.
 
 ## Libraries, and why
 

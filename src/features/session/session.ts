@@ -10,7 +10,13 @@ import { createAppSession } from "@shared/app-session";
 import { Session, type SessionServer } from "@shared/session";
 
 import { flow } from "./flow";
-import { TEST_SESSION_ENABLED, testFlow, testGrant, withTestSessions } from "./test-session";
+import {
+    hasNoTeam,
+    TEST_SESSION_ENABLED,
+    testFlow,
+    testGrant,
+    withTestSessions,
+} from "./test-session";
 
 /** Null in a build that names no server. */
 export const appSession = servers.api ? createAppSession({ base: servers.api, send }) : null;
@@ -96,7 +102,8 @@ export async function startSession(): Promise<void> {
             const { account, ...tokens } = testGrant();
             const path: unknown = Settings.get("genosTestPath");
             const toConfirm = path === "/welcome" || undefined;
-            const teamId = path === "/choose-team" ? null : account.teamId;
+            const none = path === "/choose-team" || hasNoTeam(path);
+            const teamId = none ? null : account.teamId;
             await session.start({ ...tokens, account: { ...account, toConfirm, teamId } });
         }
     }

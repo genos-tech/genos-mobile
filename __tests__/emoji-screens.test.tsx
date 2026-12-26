@@ -10,19 +10,41 @@ import type { Message } from "@shared/messages";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const mockSheet = jest.fn();
-jest.mock("expo-router", () => ({
-    Color: {},
-    Stack: {
-        Screen: ({ options }: { options: object }) => {
-            mockSheet(options);
-            return null;
+jest.mock("expo-router", () => {
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    /** The system's button, as a screen reader finds it. */
+    const Button = ({
+        accessibilityLabel,
+        disabled,
+        onPress,
+    }: {
+        accessibilityLabel?: string;
+        disabled?: boolean;
+        onPress: () => void;
+    }) => (
+        <Text
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={{ disabled: !!disabled }}
+            onPress={disabled ? undefined : onPress}
+        />
+    );
+    const Toolbar = Object.assign(({ children }: { children: unknown }) => children, { Button });
+    return {
+        Color: {},
+        Stack: {
+            Toolbar,
+            Screen: ({ options }: { options: object }) => {
+                mockSheet(options);
+                return null;
+            },
         },
-    },
-    useRouter: () => mockRouter,
-    get router() {
-        return mockRouter;
-    },
-}));
+        useRouter: () => mockRouter,
+        get router() {
+            return mockRouter;
+        },
+    };
+});
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -102,6 +124,13 @@ test("search finds by the English name, and says when there is nothing", async (
     expect(screen.getByRole("header", { name: "Recently used" })).toBeOnTheScreen();
 });
 
+test("search finds by a Japanese word too", async () => {
+    await ready();
+    await render(<PickerScreen />);
+    await search("ろけっと");
+    expect(cell("🚀")).toBeOnTheScreen();
+});
+
 test("a long press offers the other skin colors", async () => {
     await ready();
     const show = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation();
@@ -138,7 +167,7 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
         by("clara", "Clara Lind", "🎉"),
     ];
     const { change } = await ready({ id: "m1", reactions } as Partial<Message>);
-    await render(<WhoScreen messageId="m1" emoji="👍" />);
+    await render(<WhoScreen of={{ messageId: "m1" }} emoji="👍" />);
     await settle();
     expect(screen.getByLabelText("Ben Okafor, 👍")).toBeOnTheScreen();
     expect(screen.getByLabelText("Mika Lund (You), 👍")).toBeOnTheScreen();
@@ -158,15 +187,15 @@ test("who reacted: one emoji first, or everyone with what each gave", async () =
 
 test("the sheet of who reacted is as high as its content, up to half the screen", async () => {
     await ready({ id: "m1", reactions: [by("ben", "Ben Okafor", "👍")] } as Partial<Message>);
-    await render(<WhoScreen messageId="m1" />);
+    await render(<WhoScreen of={{ messageId: "m1" }} />);
     await settle();
-    const list = screen.getByRole("header", { name: "Reactions" });
+    const list = screen.getByLabelText("Ben Okafor, 👍");
     const tall = async (height: number) => {
         await fireEvent(list, "contentSizeChange", 390, height);
         return mockSheet.mock.calls.at(-1)![0].sheetAllowedDetents;
     };
-    // The test window is 1334 high, with 34 under it.
-    expect(await tall(390)).toEqual([0.3]);
+    // The test window is 1334 high, with 34 under it. The bar over the list is 84.
+    expect(await tall(306)).toEqual([0.3]);
     expect(await tall(100)).toEqual([0.2]);
     expect(await tall(900)).toEqual([0.5, 1]);
 });

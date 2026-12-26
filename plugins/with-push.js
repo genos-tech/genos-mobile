@@ -14,8 +14,21 @@ const {
 } = require("expo/config-plugins");
 
 const NAME = "GenosNotifications";
-/** Compiled into the extension. The app has the last two through the module's pod. */
-const SOURCES = ["extension/NotificationService.swift", "ios/PushSeal.swift", "ios/PushKey.swift"];
+/** Compiled into the extension. The app has those of `ios/` through the module's pod. */
+const SOURCES = [
+    "extension/NotificationService.swift",
+    "ios/PushSeal.swift",
+    "ios/PushKey.swift",
+    "ios/PushPictures.swift",
+    "ios/PushRemoval.swift",
+    "ios/PushLook.swift",
+];
+/** The AI apps' marks, which lie in the extension: `assets/ai-apps/<name>.png`. */
+const MARKS = ["claude", "chatgpt"];
+const markFile = (name) => `mark-${name}.png`;
+/** Without it a notification cannot look like a message, with a picture of who wrote it. */
+const COMMUNICATION = "com.apple.developer.usernotifications.communication";
+const INTENT = "INSendMessageIntent";
 const APP_GROUPS = "com.apple.security.application-groups";
 const MINIMUM_IOS = "16.4";
 
@@ -51,6 +64,10 @@ const infoPlist = (config) =>
     <string>${config.ios.buildNumber ?? "1"}</string>
     <key>GenosPushGroup</key>
     <string>${groupOf(config)}</string>
+    <key>NSUserActivityTypes</key>
+    <array>
+        <string>${INTENT}</string>
+    </array>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>
@@ -72,11 +89,15 @@ const withAppSettings = (config) => {
     const group = groupOf(config);
     config = withInfoPlist(config, (mod) => {
         mod.modResults.GenosPushGroup = group;
+        const types = new Set(mod.modResults.NSUserActivityTypes ?? []);
+        mod.modResults.NSUserActivityTypes = [...types.add(INTENT)];
         return mod;
     });
     return withEntitlementsPlist(config, (mod) => {
         const groups = new Set(mod.modResults[APP_GROUPS] ?? []);
         mod.modResults[APP_GROUPS] = [...groups.add(group)];
+        // The app only: Apple refuses a provisioning profile that asks it for the extension.
+        mod.modResults[COMMUNICATION] = true;
         return mod;
     });
 };
@@ -90,6 +111,12 @@ const withExtensionFiles = (config) =>
             fs.mkdirSync(to, { recursive: true });
             for (const source of SOURCES) {
                 fs.copyFileSync(path.join(from, source), path.join(to, path.basename(source)));
+            }
+            for (const name of MARKS) {
+                fs.copyFileSync(
+                    path.join(mod.modRequest.projectRoot, `assets/ai-apps/${name}.png`),
+                    path.join(to, markFile(name))
+                );
             }
             fs.writeFileSync(path.join(to, "Info.plist"), infoPlist(mod));
             fs.writeFileSync(path.join(to, `${NAME}.entitlements`), entitlements(mod));
@@ -108,11 +135,12 @@ function addTarget(project, bundleId) {
 
     const target = project.addTarget(NAME, "app_extension", NAME, bundleId);
     const files = SOURCES.map((source) => path.basename(source));
+    const marks = MARKS.map(markFile);
     project.addBuildPhase(files, "PBXSourcesBuildPhase", "Sources", target.uuid);
     project.addBuildPhase([], "PBXFrameworksBuildPhase", "Frameworks", target.uuid);
-    project.addBuildPhase([], "PBXResourcesBuildPhase", "Resources", target.uuid);
+    project.addBuildPhase(marks, "PBXResourcesBuildPhase", "Resources", target.uuid);
     const group = project.addPbxGroup(
-        [...files, "Info.plist", `${NAME}.entitlements`],
+        [...files, ...marks, "Info.plist", `${NAME}.entitlements`],
         NAME,
         NAME
     );

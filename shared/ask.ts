@@ -3,6 +3,7 @@
  * while another screen is open. Earlier conversations are on the server.
  *
  * Nothing is asked before `send`, and a question the server did not take is back in the field.
+ * A conversation can be about a task or a thread, which the server then reads for every question.
  */
 import { type Api, ApiError, type OpenStream, type Stream } from "./api";
 import {
@@ -13,7 +14,18 @@ import {
     isValues,
     readEvent,
 } from "./ask-events";
+import {
+    appendRef,
+    type AskAbout,
+    type AskRef,
+    refsIn,
+    tokenOf,
+    wireMentions,
+    wireSkill,
+} from "./ask-refs";
+import { type NameOf, answerTitle, noteBlocks, saveNote } from "./ask-save";
 import { type AskSource, asSources, mergeSources } from "./ask-sources";
+import { notUndone, readUndos, undone, type UndoStep } from "./ask-undo";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -30,7 +42,15 @@ const SILENCE_MS = 300_000;
 const KEEP_MS = 400;
 
 /** Why a question was not taken. The server's own words speak of buying, so they are not kept. */
-export type AskProblem = "consent" | "limit" | "busy" | "away" | "offline" | "failed";
+export type AskProblem =
+    | "consent"
+    | "limit"
+    | "busy"
+    | "away"
+    | "offline"
+    | "failed"
+    /** A skill that wants a look before it runs. That is done on the web. */
+    | "skill";
 
 /**
  * The wording of the question about AI that this app shows (`ask.consent` in its words). The
@@ -50,8 +70,10 @@ export interface AskStep {
 export interface AskTurn {
     id: string;
     question: string;
-    /** The Genos skill that it ran, on the web. Asked again, it runs again. */
-    skill?: { id: string; version_no?: number };
+    /** The Genos skill that it ran. Asked again, it runs again. */
+    skill?: { id: string; version_no?: number } | { name: string; optional: true };
+    /** What it named. Asked again, it names the same. */
+    refs?: AskRef[];
     steps: AskStep[];
     answer: string;
     sources: AskSource[];
@@ -74,6 +96,33 @@ export interface AskTurn {
     card?: AskCard;
     /** What the person said to the last card. Kept, because a lost yes may have been heard. */
     decision?: "approve" | "reject";
+    /** The server's name for it, by which it is reported, rated and undone. */
+    runId?: string;
+    /** Good answer (1) or needs work (-1), as said here. */
+    rating?: 1 | -1;
+    /** The changes it made that can be taken back, the latest first. */
+    undo?: UndoStep[];
+    /** The note it was saved as, and whether that is under way. */
+    noteId?: string;
+    saving?: boolean;
+}
+
+/** A skill that "/" offers. */
+export interface AskSkill {
+    id: string;
+    name: string;
+    title: string;
+}
+
+/** What a note of an answer is written with. */
+export interface NoteWords {
+    userId: string;
+    /** For a question without words. */
+    fallback: string;
+    intro: (question: string) => string;
+    nameOf: NameOf;
+    /** The website's address. */
+    web: string;
 }
 
 export interface AskState {
@@ -84,6 +133,12 @@ export interface AskState {
     problem: AskProblem | null;
     /** An earlier conversation that is being fetched, or that could not be. */
     opening: AskOpening | null;
+    /** The task or thread the conversation is about. */
+    about?: AskAbout | null;
+    /** What was chosen for the question in the field. Sent while its token is there. */
+    picked?: AskRef[];
+    /** The conversation is kept at the top of the earlier ones. */
+    pinned?: boolean;
 }
 
 export interface AskOpening {
@@ -112,7 +167,14 @@ export interface AskOptions {
     onError?: (error: unknown) => void;
 }
 
-const EMPTY = { turns: [], sessionId: null, problem: null, opening: null };
+const EMPTY = {
+    turns: [],
+    sessionId: null,
+    problem: null,
+    opening: null,
+    about: null,
+    pinned: false,
+};
 const RUNS = "/api/v2/agent";
 /** The header with the conversation that a question was put into. */
 const SESSION = "X-Genos-Session";
@@ -130,9 +192,18 @@ const FAILURES: [RegExp, AskFailure][] = [
 const failureOf = (message: string): AskFailure =>
     FAILURES.find(([pattern]) => pattern.test(message))?.[1] ?? "failed";
 
+/** Where the question is about a task or a thread, as the server names it. */
+function scopeOf(about: AskAbout | null | undefined): object {
+    if (!about) return {};
+    if (about.kind === "task") return { task_context: { task_id: about.taskId } };
+    const { chatType, chatId, rootId } = about;
+    return { thread_context: { chat_type: chatType, chat_id: chatId, thread_id: rootId } };
+}
+
 function problemOf(error: unknown): AskProblem {
     if (!(error instanceof ApiError)) return "failed";
     if (error.code === "ai_consent_required") return "consent";
+    if (error.code === "skill_needs_confirmation") return "skill";
     if (error.limitReached) return "limit";
     if (error.status === 429) return "busy";
     if (error.kind === "offline") return "offline";
@@ -158,6 +229,7 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
     const error = typeof value.error === "string" ? value.error : "";
     const card = value.status === "awaiting_approval" ? asCard(value.pending_approval) : null;
     const skill = readSkill(value.skill);
+    const undo = readUndos(value.undo);
     let state: AskTurn["state"] = "done";
     if (value.status === "awaiting_approval") {
         // Only the last question can still be decided: the others were left behind.
@@ -168,8 +240,10 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
     else if (value.status === "error") state = "refused";
     return {
         id: typeof value.run_id === "string" ? value.run_id : `earlier-${index}`,
+        ...(typeof value.run_id === "string" && { runId: value.run_id }),
         question: value.query,
         ...(skill && { skill }),
+        ...(undo.length && { undo }),
         steps: [],
         answer,
         sources: asSources(value.sources),
@@ -178,6 +252,11 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
         ...(state === "waiting" && { card: card! }),
     };
 }
+
+const readTurns = (value: unknown): AskTurn[] => {
+    const rows = Array.isArray(value) ? value : [];
+    return rows.flatMap((row, index) => readTurn(row, index, index === rows.length - 1) ?? []);
+};
 
 function readSessions(value: unknown): AskSession[] {
     const rows = isValues(value) && Array.isArray(value.sessions) ? value.sessions : [];
@@ -272,7 +351,7 @@ export function createAsk({
         const turn = last()!;
         switch (event.type) {
             case "step": {
-                const { type: _, ...step } = event;
+                const { type: _, undo, ...step } = event;
                 const at = turn.steps.findIndex(
                     (one) => one.step === step.step && one.tool === step.tool
                 );
@@ -281,6 +360,12 @@ export function createAsk({
                         at < 0
                             ? [...turn.steps, step]
                             : turn.steps.map((one, index) => (index === at ? step : one)),
+                    ...(undo && {
+                        undo: [
+                            undo,
+                            ...(turn.undo ?? []).filter((one) => one.stepId !== undo.stepId),
+                        ],
+                    }),
                 });
                 return;
             }
@@ -291,7 +376,7 @@ export function createAsk({
                 cut({ state: "waiting", card: event.card, decision: undefined });
                 return;
             case "done":
-                cut({ state: "done" });
+                cut({ state: "done", ...(event.runId && { runId: event.runId }) });
                 if (event.sessionId) publish({ sessionId: event.sessionId });
                 return;
             case "error":
@@ -340,7 +425,7 @@ export function createAsk({
 
     /** `typed`: from the field, where it goes back to when the server does not take it. */
     async function ask(
-        { question, skill }: Pick<AskTurn, "question" | "skill">,
+        { question, skill, refs = [] }: Pick<AskTurn, "question" | "skill" | "refs">,
         turns: AskTurn[],
         typed: boolean
     ) {
@@ -349,20 +434,33 @@ export function createAsk({
             id: `asked-${(count += 1)}`,
             question,
             ...(skill && { skill }),
+            ...(refs.length && { refs }),
             steps: [],
             answer: "",
             sources: [],
             state: "running",
         };
         const before = state.turns;
-        publish({ turns: [...turns, turn], problem: null, opening: null });
-        const { sessionId } = state;
+        const picked = state.picked;
+        publish({
+            turns: [...turns, turn],
+            problem: null,
+            opening: null,
+            ...(typed && { picked: [] }),
+        });
+        const { sessionId, about } = state;
+        const mentions = wireMentions(refs);
         const stream = server.open(`${RUNS}/ask/`, {
             query: question,
             ...(skill && { skill }),
+            ...(mentions.length && { mentions }),
+            ...scopeOf(about),
             team_id: teamId,
-            // Its questions are on the screen, so it goes on however long ago it was.
-            ...(sessionId ? { session_id: sessionId, resume: true } : { new_conversation: true }),
+            // Its questions are on the screen, so it goes on however long ago it was. A task has
+            // one conversation, which the server finds by the task.
+            ...(sessionId
+                ? { session_id: sessionId, resume: true }
+                : about?.kind !== "task" && { new_conversation: true }),
             locale: locale(),
         });
         // The field's copy on the device stays until now: the app may be closed before that.
@@ -375,7 +473,7 @@ export function createAsk({
         } catch (error) {
             onError(error);
             current = null;
-            publish({ turns: before, problem: problemOf(error) });
+            publish({ turns: before, problem: problemOf(error), picked });
             if (typed) write([question, state.draft].filter((text) => text.trim()).join("\n"));
         }
     }
@@ -399,9 +497,44 @@ export function createAsk({
     async function turnsOf(id: string): Promise<AskTurn[]> {
         const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
         const session = await server!.api.get<unknown>(path, { team_id: teamId });
-        const rows = isValues(session) && Array.isArray(session.turns) ? session.turns : [];
-        return rows.flatMap((row, index) => readTurn(row, index, index === rows.length - 1) ?? []);
+        return readTurns(isValues(session) ? session.turns : null);
     }
+
+    async function list(words = ""): Promise<AskSession[]> {
+        const found = await server!.api.get<unknown>(`${RUNS}/sessions/`, {
+            team_id: teamId,
+            search: words.trim() || undefined,
+        });
+        return readSessions(found).sort((a, b) => b.at - a.at);
+    }
+
+    /** Whether a task's conversation is pinned is only said by the list of conversations. */
+    async function findPin(id: string) {
+        try {
+            const found = (await list()).find((one) => one.id === id);
+            if (found && state.sessionId === id) publish({ pinned: found.pinned });
+        } catch (error) {
+            onError(error);
+        }
+    }
+
+    /** Of two with the same token the later one is meant. */
+    function pick(ref: AskRef) {
+        const others = (state.picked ?? []).filter((one) => tokenOf(one) !== tokenOf(ref));
+        publish({ picked: [...others, ref] });
+    }
+
+    const turnBy = (id: string) => state.turns.find((turn) => turn.id === id);
+    const change = (id: string, how: Partial<AskTurn>) =>
+        publish({
+            turns: state.turns.map((turn) => (turn.id === id ? { ...turn, ...how } : turn)),
+        });
+    const changeUndo = (id: string, stepId: number, how: Partial<UndoStep>) =>
+        change(id, {
+            undo: turnBy(id)?.undo?.map((one) =>
+                one.stepId === stepId ? { ...one, ...how } : one
+            ),
+        });
 
     return {
         get: () => state,
@@ -440,7 +573,63 @@ export function createAsk({
             const turns = state.turns.map(
                 (one): AskTurn => (one.state === "waiting" ? { ...one, state: "undecided" } : one)
             );
-            void ask({ question }, turns, true);
+            const refs = refsIn(question, state.picked ?? []);
+            const skill = wireSkill(question, refs);
+            void ask({ question, skill, refs }, turns, true);
+        },
+
+        /** Something was chosen from the list over the field. */
+        pick,
+
+        /**
+         * A new conversation about one thing named in the field, such as a message. Nothing is
+         * sent: the person says what they want to know.
+         */
+        askAbout(ref: AskRef) {
+            cut({ state: "stopped" });
+            publish(EMPTY);
+            pick(ref);
+            write(appendRef(state.draft, ref));
+        },
+
+        /**
+         * The conversation about one task, as it was, or a new one about a thread. Nothing is
+         * sent.
+         */
+        async about(about: AskAbout) {
+            if (!server) return;
+            const now = state.about;
+            // Already there, such as when the person comes back to it.
+            if (now && JSON.stringify(now) === JSON.stringify(about)) return;
+            cut({ state: "stopped" });
+            publish({ ...EMPTY, about, picked: [] });
+            if (about.kind !== "task") return;
+            const id = `task:${about.taskId}`;
+            publish({ opening: { id, status: "loading" } });
+            const isWanted = () => state.opening?.id === id;
+            try {
+                const found = await server.api.get<unknown>(`${RUNS}/task-session/`, {
+                    team_id: teamId,
+                    task_id: String(about.taskId),
+                });
+                if (!isWanted()) return;
+                const { agent_session_id: session, turns } = (found ?? {}) as {
+                    agent_session_id?: unknown;
+                    turns?: unknown;
+                };
+                publish({
+                    opening: null,
+                    ...(typeof session === "string" && {
+                        sessionId: session,
+                        turns: readTurns(turns),
+                    }),
+                });
+                if (typeof session === "string") void findPin(session);
+            } catch (error) {
+                onError(error);
+                // The question can be asked all the same: the server knows the task's conversation.
+                if (isWanted()) publish({ opening: null });
+            }
         },
 
         /** Asks the last question again. What was already answered of it stays. */
@@ -503,7 +692,7 @@ export function createAsk({
         },
 
         /** Goes on with an earlier conversation. */
-        async open(id: string) {
+        async open(id: string, pinned = false) {
             if (!server) return;
             cut({ state: "stopped" });
             publish({ ...EMPTY, opening: { id, status: "loading" } });
@@ -511,7 +700,7 @@ export function createAsk({
             try {
                 const turns = await turnsOf(id);
                 if (!isWanted()) return;
-                if (turns.length) publish({ turns, sessionId: id, opening: null });
+                if (turns.length) publish({ turns, sessionId: id, opening: null, pinned });
                 else publish({ opening: { id, status: "unanswered" } });
             } catch (error) {
                 // Something in between can answer "not found" too, and that says nothing.
@@ -524,12 +713,95 @@ export function createAsk({
 
         /** Earlier conversations, the newest first. With words: those with a question like it. */
         async sessions(words = ""): Promise<AskSession[]> {
+            return server ? list(words) : [];
+        },
+
+        /** Keeps a conversation at the top of the earlier ones, or lets it go. */
+        async pin(id: string, pinned: boolean): Promise<boolean> {
+            if (!server) return false;
+            const before = state.pinned;
+            if (state.sessionId === id) publish({ pinned });
+            const path = `${RUNS}/sessions/${encodeURIComponent(id)}/pin/`;
+            try {
+                await (pinned ? server.api.post(path, {}) : server.api.delete(path));
+                return true;
+            } catch (error) {
+                onError(error);
+                if (state.sessionId === id) publish({ pinned: before });
+                return false;
+            }
+        },
+
+        /** Good answer or needs work. Said again, it is taken back. False: it was not saved. */
+        async rate(id: string, rating: 1 | -1): Promise<boolean> {
+            const turn = turnBy(id);
+            if (!turn?.runId || !server) return false;
+            const before = turn.rating;
+            const next = before === rating ? undefined : rating;
+            change(id, { rating: next });
+            try {
+                const path = `${RUNS}/runs/${encodeURIComponent(turn.runId)}/feedback/`;
+                await server.api.post(path, { rating: next ?? 0, comment: "" });
+                return true;
+            } catch (error) {
+                onError(error);
+                if (turnBy(id)?.rating === next) change(id, { rating: before });
+                return false;
+            }
+        },
+
+        /** Takes back one change that Genos made. */
+        async undo(id: string, stepId: number): Promise<UndoStep | null> {
+            const turn = turnBy(id);
+            const step = turn?.undo?.find((one) => one.stepId === stepId);
+            // A change that was allowed belongs to the answer that asked for it.
+            const runId = turn?.card?.runId ?? turn?.runId;
+            if (!step || !runId || !server || step.state === "undoing") return null;
+            changeUndo(id, stepId, { state: "undoing", why: undefined });
+            try {
+                const path = `${RUNS}/runs/${encodeURIComponent(runId)}/steps/${stepId}/undo/`;
+                changeUndo(id, stepId, undone(await server.api.post(path, {})));
+            } catch (error) {
+                onError(error);
+                changeUndo(id, stepId, notUndone(error));
+            }
+            return turnBy(id)?.undo?.find((one) => one.stepId === stepId) ?? null;
+        },
+
+        /** Saves an answer in My Notes. "limit": the plan has no room for another note. */
+        async saveAsNote(id: string, words: NoteWords): Promise<"saved" | "limit" | "failed"> {
+            const turn = turnBy(id);
+            if (!turn || !server || turn.saving || turn.noteId) return "failed";
+            change(id, { saving: true });
+            try {
+                const title = answerTitle(turn.question, words.fallback);
+                const who = { teamId, userId: words.userId };
+                const body = noteBlocks(turn, words);
+                const noteId = await saveNote(server.api, who, { title, body });
+                change(id, { saving: false, noteId });
+                return "saved";
+            } catch (error) {
+                onError(error);
+                change(id, { saving: false });
+                return error instanceof ApiError && error.limitReached ? "limit" : "failed";
+            }
+        },
+
+        /** The skills this person can run here. Metadata only. */
+        async skills(): Promise<AskSkill[]> {
             if (!server) return [];
-            const found = await server.api.get<unknown>(`${RUNS}/sessions/`, {
+            const found = await server.api.get<unknown>("/api/v2/skills/", {
                 team_id: teamId,
-                search: words.trim() || undefined,
+                tab: "runnable",
             });
-            return readSessions(found).sort((a, b) => b.at - a.at);
+            const rows = isValues(found) && Array.isArray(found.skills) ? found.skills : [];
+            return rows.flatMap((row: unknown): AskSkill[] => {
+                if (!isValues(row) || typeof row.id !== "string" || typeof row.slug !== "string") {
+                    return [];
+                }
+                const title = typeof row.title === "string" ? row.title : "";
+                return [{ id: row.id, name: row.slug, title }];
+            });
         },
 
         /** Signed out, or another account: nothing goes on. */

@@ -1,7 +1,9 @@
 /** Chats, typed text and unsent messages on the device. */
 import type { CaptureStore } from "@shared/capture";
+import { chatMarks, marksOf } from "@shared/chat-profile";
 import type { Chat, ChatListStore } from "@shared/chats";
 import type { InboxStore } from "@shared/inbox";
+import type { NoteCopyStore } from "@shared/kept-notes";
 import {
     type ChatStore,
     type Delta,
@@ -16,6 +18,7 @@ import {
 } from "@shared/messages";
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
+import type { LinkedStore } from "@shared/linked";
 import { plain, type SearchStore, searchText } from "@shared/search";
 import type { TaskStore } from "@shared/tasks";
 import type { ThreadStore } from "@shared/thread";
@@ -180,6 +183,17 @@ export interface Limit {
     messages: number;
 }
 export const DATABASE_LIMIT: Limit = { over: 150 * MB, messages: 80 * MB };
+
+/**
+ * The limit is the device's, not each team's. The open team may use what the others leave of it,
+ * and at least an equal part. `others`: what each of the other teams takes, in bytes.
+ */
+export function limitBeside(others: number[]): Limit {
+    const { over, messages } = DATABASE_LIMIT;
+    const left = over - others.reduce((sum, bytes) => sum + bytes, 0);
+    const mine = Math.max(left, over / (others.length + 1));
+    return { over: mine, messages: (mine / over) * messages };
+}
 /** What stays of each chat whatever its age, so none looks empty: of its main list and replies. */
 export const KEEP_EACH = 100;
 /** A row of the main timeline, also a deleted one. */
@@ -239,14 +253,54 @@ async function trimMessages(db: Database, limit: Limit, open: string[]): Promise
     return [...channels];
 }
 
+/** What a person wrote or did that the server does not have. */
+export interface NotSent {
+    /** Goes out by itself once there is a connection, what was read and ticked off included. */
+    waiting: number;
+    /** Messages, notes and to-dos in it or refused by the server: what a person would miss. */
+    written: number;
+}
+
+export async function notSent(db: Database): Promise<NotSent> {
+    const [row] = await db.all<NotSent>(
+        `WITH
+            message_ AS (SELECT failed FROM unsent),
+            note_ AS (SELECT json_extract(json, '$.stopped') IS NOT NULL AS failed FROM capture),
+            inbox_ AS (SELECT coalesce(json_extract(json, '$.refused'), 0) AS failed
+                FROM inbox_waiting),
+            todo_ AS (SELECT
+                    coalesce(json_extract(one.value, '$.stopped'), 0) AS failed,
+                    -- Quick capture has it too, or it is only ticked, moved or deleted.
+                    json_type(one.value, '$.captured') IS NULL
+                        AND json_type(one.value, '$.removeAt') IS NULL
+                        AND (json_type(one.value, '$.make') = 'object'
+                            OR json_type(one.value, '$.set.title') IS NOT NULL
+                            OR json_type(one.value, '$.set.notes') IS NOT NULL) AS typed
+                FROM mark, json_each(mark.value) AS one WHERE mark.key = 'todos.changes'),
+            read_ AS (SELECT 0 AS failed FROM mark
+                WHERE key = 'reads.waiting' AND value <> '{}')
+         SELECT
+            (SELECT count(*) FROM (SELECT * FROM message_ UNION ALL SELECT * FROM note_
+                UNION ALL SELECT * FROM inbox_ UNION ALL SELECT * FROM read_
+                UNION ALL SELECT failed FROM todo_)
+                WHERE failed = 0) AS waiting,
+            (SELECT count(*) FROM (SELECT * FROM message_ UNION ALL SELECT * FROM note_
+                UNION ALL SELECT failed FROM todo_ WHERE typed)) AS written`
+    );
+    return { waiting: row?.waiting ?? 0, written: row?.written ?? 0 };
+}
+
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
-} & ChatStore &
+} & Pick<NoteCopyStore, "dropPagesNamed"> &
+    Pick<ReturnType<typeof taskStore>, "taskPages"> &
+    ChatStore &
     ChatListStore &
     RoomStore &
     ThreadStore &
     SearchStore &
+    LinkedStore &
     CaptureStore &
     InboxStore &
     TaskStore {
@@ -365,6 +419,15 @@ export function createStore(db: Database): {
                         }
                     }
                 }
+                if (timeline === "main") {
+                    const { truncated, days } = delta.retention ?? {};
+                    await tx.run(
+                        `INSERT INTO mark (key, value) VALUES (?, ?)
+                         ON CONFLICT (key) DO UPDATE SET value = excluded.value
+                         WHERE value <> excluded.value`,
+                        [chatMarks.history(channelId), truncated && days ? String(days) : ""]
+                    );
+                }
                 await tx.run(
                     `INSERT INTO cursor (channel_id, timeline, value) VALUES (?, ?, ?)
                      ON CONFLICT (channel_id, timeline) DO UPDATE SET value = excluded.value`,
@@ -378,6 +441,14 @@ export function createStore(db: Database): {
         async save(message) {
             await db.transaction((tx) => upsert(tx, message));
             tell({ kind: "messages", ids: [message.id] });
+        },
+
+        async saveAll(messages) {
+            if (!messages.length) return;
+            await db.transaction(async (tx) => {
+                for (const message of messages) await upsert(tx, message);
+            });
+            tell({ kind: "messages", ids: messages.map((message) => message.id) });
         },
 
         async page(channelId, before, limit) {
@@ -562,6 +633,9 @@ export function createStore(db: Database): {
                     await tx.run(`DELETE FROM ${table} WHERE channel_id = ?`, [channelId]);
                 }
                 await dropFullThreads(tx, channelId);
+                for (const key of marksOf(channelId)) {
+                    await tx.run("DELETE FROM mark WHERE key = ?", [key]);
+                }
                 await tx.run("UPDATE unsent SET failed = 1 WHERE channel_id = ?", [channelId]);
             });
             tell({ kind: "forgotten", channelId });
@@ -641,7 +715,21 @@ export function createStore(db: Database): {
             });
         },
 
-        async unreadAfter(channelId, messageId, userId, latest) {
+        async numbered(channelId, key, value, rootId) {
+            const field = key === "seq" ? "$.seq" : "$.taskId";
+            const [row] = await db.all<{ id: string }>(
+                `SELECT id FROM message WHERE channel_id = ?
+                    AND CAST(json_extract(json, '${field}') AS INTEGER) = ?
+                    AND ${rootId ? "thread = 1 AND json_extract(json, '$.threadRootId') = ?" : SHOWN}
+                    ${key === "task_id" ? "AND thread = 0" : ""}
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 ORDER BY ts_sent LIMIT 1`,
+                [channelId, value, ...(rootId ? [rootId] : [])]
+            );
+            return row?.id ?? null;
+        },
+
+        async unreadAfter(channelId, messageId, userId, latest, blocked = []) {
             // Every message of a chat takes the next number, replies too, so a missing one shows.
             const [row] = await db.all<{ place: number; later: number; unread: number }>(
                 `SELECT json_extract(seen.json, '$.seq') AS place,
@@ -649,14 +737,16 @@ export function createStore(db: Database): {
                     total(later.id IS NOT NULL
                         AND (later.thread = 0 OR json_extract(later.json, '$.alsoInChannel') = 1)
                         AND json_extract(later.json, '$.deletedAt') IS NULL
-                        AND json_extract(later.json, '$.sender.userId') IS NOT ?) AS unread
+                        AND json_extract(later.json, '$.sender.userId') IS NOT ?
+                        AND NOT EXISTS (SELECT 1 FROM json_each(?)
+                            WHERE value = json_extract(later.json, '$.sender.userId'))) AS unread
                  FROM message AS seen
                  LEFT JOIN message AS later ON later.channel_id = seen.channel_id
                     AND json_extract(later.json, '$.seq') > json_extract(seen.json, '$.seq')
                     AND json_extract(later.json, '$.seq') <= ?
                     AND later.ts_sent >= seen.ts_sent
                  WHERE seen.channel_id = ? AND seen.id = ? GROUP BY seen.id`,
-                [userId, latest, channelId, messageId]
+                [userId, JSON.stringify(blocked), latest, channelId, messageId]
             );
             if (!row || row.later < latest - row.place) return null;
             return { place: row.place, unread: row.unread };

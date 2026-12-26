@@ -1,6 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+    type ComponentRef,
+    type ReactNode,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+} from "react";
 import {
     Alert,
     Pressable,
@@ -21,6 +28,7 @@ import { pickEmoji } from "@/features/emoji/pick";
 import { useEmoji } from "@/features/emoji/use-emoji";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
+import { FilterLine, useFilterNotice, useRefusedLine } from "@/features/safety/filter-line";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { markCheck, testQuery } from "@/platform/simulator-check";
@@ -33,15 +41,19 @@ import { type Choice, groupPart, personPart } from "@shared/naming";
 import type { Outgoing } from "@shared/outgoing";
 import { draftPlain, sameBody } from "@shared/rich";
 
+import { AppDraftCard, AppDraftSource } from "./app-draft";
 import { Choices, useChoices } from "./choices";
 import { COMPARED, EVERY_KIND, SAMPLE } from "./field-samples";
 import { FormatBar } from "./format-bar";
 import { type Formats, type Naming, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
+import { type AppDraftField, useAppDraft } from "./use-app-draft";
 import type { Editing } from "./use-message-actions";
 import { usePeople } from "./use-room";
 
 /** Typing pauses this long before the text is kept on the device. */
 const KEEP_MS = 400;
+/** Nobody has read a text that was put in the field this short a time ago. */
+const UNSEEN_MS = 600;
 
 const shape = { borderRadius: MIN_TOUCH / 2, borderCurve: "continuous" } as const;
 
@@ -114,6 +126,8 @@ export function MessageField({
     const people = usePeople(channelId, messages, signs);
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
+    const notice = useRefusedLine(data.refusals, draftKey);
+    const appDraft = useAppDraft(data.appDrafts, draftKey);
     // For the picture of a GIF that waits in the field.
     useTestPress(
         "gif-chosen",
@@ -144,8 +158,17 @@ export function MessageField({
             placeholder={placeholder}
             chosen={chosen}
             uriOf={data.outgoing.uri}
-            onDraft={(text) => void data.chats.saveDraft(draftKey, text)}
-            onSend={onSend}
+            onDraft={(text) => {
+                // The text was taken out of the field: the line about it goes, too.
+                if (!text) data.refusals?.clear(draftKey);
+                void data.chats.saveDraft(draftKey, text);
+            }}
+            onSend={(...written) => {
+                data.refusals?.clear(draftKey);
+                return onSend(...written);
+            }}
+            notice={notice}
+            appDraft={appDraft}
             reply={reply}
         />
     );
@@ -171,6 +194,8 @@ export function Composer({
     refused,
     onCancel,
     reply,
+    notice,
+    appDraft,
 }: {
     /** With formatting: the chat's and a thread's field. */
     rich?: boolean;
@@ -199,6 +224,10 @@ export function Composer({
     /** Only while a sent message is changed. */
     onCancel?: () => void;
     reply?: boolean;
+    /** Why something sent from this field did not arrive: a line above it. */
+    notice?: string | null;
+    /** What an AI app wrote for this person to send from here. */
+    appDraft?: AppDraftField | null;
 }) {
     const t = useMessages();
     const name = short ?? t.chat.writeShort;
@@ -207,6 +236,8 @@ export function Composer({
     const paddingEnd = large ? spacing.md : undefined;
     const { height } = useWindowDimensions();
     const { team } = useEmoji();
+    /** What the content filter said of the text that is still in the field. */
+    const stopped = useFilterNotice(onCancel ? "saved" : "sent");
     const emojiName = useMessages().emoji.add;
     const gifName = useMessages().gif.add;
     const focused = useRef(false);
@@ -258,11 +289,26 @@ export function Composer({
         formatted.current?.write(draft);
     }, [draft]);
 
+    // The app was closed before the words were kept: what is typed now did not come from there.
+    const isLeft = useEffectEvent(() => {
+        if (appDraft?.state === "used" && !draftPlain(draft).trim()) appDraft.release();
+    });
+    useEffect(() => isLeft(), []);
+
     const keep = (next: string) => {
+        const first = !kept.current.text;
         setText(next);
         kept.current.text = next;
+        // At once: words typed into an emptied field are the person's own.
+        if (appDraft?.state === "used" && !draftPlain(next).trim()) appDraft.release();
         if (!onDraft) return;
         clearTimeout(timer.current);
+        // The first words of an empty field are kept at once, so that a message the content
+        // filter gives back does not take their place.
+        if (first && next) {
+            timer.current = undefined;
+            return kept.current.onDraft?.(next);
+        }
         timer.current = setTimeout(() => {
             timer.current = undefined;
             kept.current.onDraft?.(next);
@@ -302,6 +348,7 @@ export function Composer({
             reply && alsoInChat
         );
         setAlsoInChat(false);
+        stopped.clear();
         if (refused) {
             setBusy(true);
             sent.then(
@@ -314,6 +361,7 @@ export function Composer({
                 },
                 (error: unknown) => {
                     setBusy(false);
+                    if (stopped.show(error)) return;
                     const { title, body } = refused(error);
                     Alert.alert(title, body);
                 }
@@ -327,8 +375,26 @@ export function Composer({
         });
         leave("");
     };
+    /** When the words of an AI app came into the field. */
+    const cameIn = useRef(-Infinity);
+    /** Puts them in place of nothing, or under what is there. They are sent with "Send" only. */
+    const putAppText = async () => {
+        if (!appDraft || reading.current) return;
+        reading.current = true;
+        // Asked of the field itself, as before sending: typed words are never replaced.
+        const now = await (formatted.current?.read() ?? Promise.reject()).catch(
+            () => kept.current.text
+        );
+        reading.current = false;
+        if (!here.current) return;
+        cameIn.current = Date.now();
+        appDraft.use();
+        put(joinDrafts(draftPlain(now).trim() ? now : "", appDraft.text, t.chats.row.refs));
+    };
     const send = () => {
         if (!canSend || reading.current) return;
+        // The second tap of a double one, where "Use" was: the words were not even seen here yet.
+        if (Date.now() - cameIn.current < UNSEEN_MS) return;
         if (!rich) return deliver(text);
         // Asked of the field itself: while a word is being converted it has not told yet.
         reading.current = true;
@@ -470,6 +536,15 @@ export function Composer({
 
     return (
         <View style={{ gap: spacing.sm }}>
+            {appDraft && !(appDraft.state === "used" && written.trim()) ? (
+                <AppDraftCard
+                    field={appDraft}
+                    hasText={written.trim() !== ""}
+                    typing={typing}
+                    onUse={() => void putAppText()}
+                />
+            ) : null}
+            <FilterLine text={stopped.text ?? notice} />
             {offered.length ? <Choices choices={offered} onPick={pick} /> : null}
             {reply && (typing || written !== "" || !!chosen?.files.length) ? (
                 <AlsoInChat
@@ -521,6 +596,9 @@ export function Composer({
                                     />
                                 </Press>
                             </View>
+                        ) : null}
+                        {appDraft?.state === "used" && written.trim() ? (
+                            <AppDraftSource app={appDraft.draft.app} />
                         ) : null}
                         <View
                             // Large words need the whole width: the buttons go below them.

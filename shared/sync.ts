@@ -2,6 +2,7 @@
  * Keeps the device's copy of chats right: what is sent live is saved, what was missed is fetched,
  * and what was written here is sent until the server has it.
  */
+import { type Refusal, refusalFrom } from "./refusal";
 import { type Api, ApiError } from "./api";
 import { isReaction, type ReactionChange } from "./reactions";
 import {
@@ -45,6 +46,8 @@ type Ack = {
     data?: unknown;
     /** On a 403 or 404: whether genos-api wrote the answer. An older genos-sockets does not say. */
     api_refusal?: boolean;
+    /** Why the content filter did not take the text. */
+    refusal?: unknown;
 };
 
 /** genos-sockets answers an API refusal as `BACKEND_ERROR` with "<status>: <why>". */
@@ -85,8 +88,15 @@ export interface SyncOptions {
     upload?: (file: Attachment, channelId: string) => Promise<Uploaded>;
     /** The chats to bring up to date before the others after a break, in this order. */
     first?: () => string[];
+    /**
+     * Whether a chat is the open team's. The connection brings the news of every team, and the
+     * device keeps each team's apart. Left out: every chat is.
+     */
+    here?: (channelId: string) => boolean;
     /** A message of this person is on the server and in the store. */
     onOwn?: (message: Message) => void;
+    /** The content filter did not take a waiting message or one of its files. It stays, as failed. */
+    onRefused?: (message: Unsent, refusal: Refusal) => void;
     /** The device has everything of this chat, as far as it goes back. */
     onCaughtUp?: (channelId: string) => void;
     /** A message that was just sent names people who cannot read it, so they were not told. */
@@ -116,7 +126,9 @@ function inOrder(channels: string[], first: string[]): string[] {
 export function createSync(options: SyncOptions) {
     const { store, api, send, userId, newId, now = Date.now, onError = () => {} } = options;
     const { onOwn = () => {}, onCaughtUp = () => {}, upload, first = () => [] } = options;
-    const { onNotNotified = () => {} } = options;
+    const { onNotNotified = () => {}, onRefused = () => {}, here = () => true } = options;
+    /** Chats whose news was not kept: should one be this team's after all, it has a gap. */
+    const passed = new Set<string>();
     const running = new Map<string, Promise<boolean>>();
     const again = new Set<string>();
     let flushing: Promise<void> | null = null;
@@ -271,6 +283,7 @@ export function createSync(options: SyncOptions) {
             if (problem === "cancelled") return false;
             if (problem === "offline" || problem === "server") return "later";
             await store.failUnsent(message.correlationId, problem);
+            if (result.refusal) onRefused(message, result.refusal);
             return false;
         }
         return true;
@@ -360,6 +373,7 @@ export function createSync(options: SyncOptions) {
                 body_text: next.bodyText,
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
                 ...(next.parentId && next.alsoInChannel ? { also_in_channel: true } : {}),
+                ...(next.draftId ? { metadata: { draftId: next.draftId } } : {}),
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
                 // For the sender alone: it is not part of the message.
@@ -369,8 +383,10 @@ export function createSync(options: SyncOptions) {
                 await store.confirm(message as typeof ack.data, next.correlationId);
                 onOwn(message as typeof ack.data);
                 if (nonMemberMentions) onNotNotified(nonMemberMentions);
-            } else if (ack && isFinal(ack)) {
+            } else if (ack && (isFinal(ack) || refusalFrom(ack.refusal))) {
                 await store.failUnsent(next.correlationId);
+                const refusal = refusalFrom(ack.refusal);
+                if (refusal) onRefused(next, refusal);
             } else if (!ack || isAboutConnection(ack)) {
                 // One held back now or by an earlier pass still has to be tried again.
                 if (held.size || pause > FIRST_PAUSE_MS) retryLater();
@@ -397,6 +413,15 @@ export function createSync(options: SyncOptions) {
         catchUp,
         flush,
 
+        /** The list of chats changed: what was passed over of a chat that is in it now is fetched. */
+        listed() {
+            for (const channelId of passed) {
+                if (!here(channelId)) continue;
+                passed.delete(channelId);
+                void catchUp(channelId);
+            }
+        },
+
         /** At sign-out: nothing is sent again by itself after this. */
         stop() {
             stopped = true;
@@ -412,7 +437,13 @@ export function createSync(options: SyncOptions) {
         async write(
             message: Pick<
                 Unsent,
-                "channelId" | "body" | "bodyText" | "parentId" | "alsoInChannel" | "attachments"
+                | "channelId"
+                | "body"
+                | "bodyText"
+                | "parentId"
+                | "alsoInChannel"
+                | "attachments"
+                | "draftId"
             >,
             onKept?: () => Promise<void>
         ) {
@@ -448,6 +479,13 @@ export function createSync(options: SyncOptions) {
                 const { correlation_id: correlationId, ...message } = event as typeof event & {
                     correlation_id?: unknown;
                 };
+                const waited =
+                    typeof correlationId === "string" &&
+                    (await store.unsent()).some((one) => one.correlationId === correlationId);
+                if (!waited && !here(event.channelId)) {
+                    passed.add(event.channelId);
+                    return;
+                }
                 if (typeof correlationId === "string") {
                     await store.confirm(message as typeof event, correlationId);
                 } else {
@@ -458,6 +496,7 @@ export function createSync(options: SyncOptions) {
                 if (name === "message.created" && sender?.userId === userId) {
                     onOwn(message as typeof event);
                 }
+                if (passed.delete(event.channelId)) await catchUp(event.channelId);
             } else if (name === "channel.member_removed") {
                 if (channelId && event.userId === userId) await store.forget(channelId);
             } else if (name === "membership.removed") {
@@ -480,7 +519,7 @@ export function createSync(options: SyncOptions) {
                 if (channelId && running.has(channelId)) again.add(channelId);
                 await store.react(event.messageId, change);
             } else if (channelId && name === "message.deleted") {
-                await catchUp(channelId);
+                if (here(channelId)) await catchUp(channelId);
             }
         },
     };

@@ -1,22 +1,37 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
+import { ActionSheetIOS, Alert } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
+import { MoveFolderScreen } from "@/features/notes/move-folder-screen";
 import { NotesScreen } from "@/features/notes/notes-screen";
 import { SectionScreen } from "@/features/notes/section-screen";
+import { ApiError } from "@shared/api";
+import type { Found } from "@shared/find";
 import type { NoteLists, NoteRow } from "@shared/notes";
 
 import { title } from "./helpers/task-bars";
 
 const mockPush = jest.fn();
+const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars: make } = jest.requireActual("./helpers/task-bars");
     return {
         Stack: make(),
-        router: { push: (path: string) => mockPush(path), navigate: mockPush },
+        router: {
+            push: (path: string) => mockPush(path),
+            navigate: mockPush,
+            back: () => mockBack(),
+        },
         useRouter: () => ({ push: mockPush }),
+        useNavigation: () => ({
+            isFocused: () => true,
+            getState: () => undefined,
+            dispatch: jest.fn(),
+            goBack: jest.fn(),
+        }),
         useLocalSearchParams: () => mockParams,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Link: jest.requireActual("./helpers/link").Link,
@@ -24,6 +39,9 @@ jest.mock("expo-router", () => {
     };
 });
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
 
 const at = new Date().setMinutes(10, 0, 0);
@@ -53,9 +71,24 @@ const lists: NoteLists = {
     recent: [decision, visit, script],
 };
 
+/** What the person starred, as the search has it too. */
+let starred: Found[] = [];
+/** What the server has when the lists are read anew: null is what the screen shows. */
+let server: NoteLists | null | "no answer" = null;
+const does = {
+    create: jest.fn(async () => {}),
+    rename: jest.fn(async () => {}),
+    move: jest.fn(async () => {}),
+    remove: jest.fn(async () => {}),
+    newNote: jest.fn(async () => "41"),
+    star: jest.fn(async () => {}),
+};
+
 beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
+    starred = [];
+    server = null;
 });
 
 async function show(
@@ -71,48 +104,51 @@ async function show(
         watch: jest.fn(() => () => {}),
         refresh: jest.fn(async () => {}),
         retry: jest.fn(async () => {}),
+        anew: jest.fn(async () => (server === "no answer" ? null : (server ?? value))),
     };
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { notes },
+        data: {
+            notes,
+            noteFolders: does,
+            find: {
+                favorites: {
+                    get: () => starred,
+                    subscribe: () => () => {},
+                    open: jest.fn(async () => {}),
+                    refresh: jest.fn(async () => {}),
+                },
+            },
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return notes;
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** The rows, without the buttons of the bar. */
 const rows = () =>
-    screen.getAllByRole("button").map((one) => String(one.props.accessibilityLabel));
+    screen
+        .getAllByRole("button")
+        .map((one) => String(one.props.accessibilityLabel))
+        .filter((name) => !/^(More|New note or folder)$/.test(name));
 
 describe("the tab", () => {
     test("where the notes are, then the ones opened last", async () => {
         const notes = await show(<NotesScreen />, lists);
         expect(notes.watch).toHaveBeenCalled();
-        expect(rows().filter((name) => !/Account|capture|Genos/.test(name))).toEqual([
+        expect(rows().filter((name) => !/Account|capture|Genos|^Search$/.test(name))).toEqual([
             "My Notes, 4 notes",
             "Team Notes, 0 notes",
-            "Task notes, 1 note",
+            "Task Notes, 1 note",
             expect.stringMatching(/^Decision\. KSK-214 Hours\. \d+:10/),
             expect.stringMatching(/^Lindholm visit\. Visits\. /),
             // It is in no folder, so its section says where it is.
             expect.stringMatching(/^Demo script\. My Notes\. /),
         ]);
-        await fireEvent.press(button("Task notes, 1 note"));
+        await fireEvent.press(button("Task Notes, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
         await fireEvent.press(button(/^Decision/));
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");
-    });
-
-    test("the search looks in all of them, and says when there is none", async () => {
-        await show(<NotesScreen />, lists);
-        const type = (text: string) =>
-            fireEvent.changeText(screen.getByLabelText("Search notes by title"), text);
-        await type("ques");
-        expect(button(/^Questions\. Visits/)).toBeOnTheScreen();
-        expect(screen.queryByText("My Notes")).toBeNull();
-        await type("xyz");
-        expect(screen.getByText("No notes found")).toBeOnTheScreen();
-        await type("");
-        expect(button("My Notes, 4 notes")).toBeOnTheScreen();
     });
 
     test("loading, then failed with another try", async () => {
@@ -170,4 +206,224 @@ describe("a section", () => {
         await show(<SectionScreen />, lists);
         expect(screen.getByText(says)).toBeOnTheScreen();
     });
+});
+
+const item = (name: string) => screen.getByRole("menuitem", { name });
+/** What a screen reader can do with a row, besides opening it. */
+const spoken = (name: RegExp) =>
+    button(name).props.accessibilityActions.map((one: { label: string }) => one.label);
+const does_ = (name: RegExp, label: string) =>
+    act(async () => {
+        const row = button(name);
+        const action = row.props.accessibilityActions.find(
+            (one: { label: string }) => one.label === label
+        );
+        row.props.onAccessibilityAction({ nativeEvent: { actionName: action.name } });
+    });
+/** Types into the system's own question and taps the button that keeps it. */
+function answerPrompt(name: string) {
+    return jest.spyOn(Alert, "prompt").mockImplementation((_title, _message, buttons) => {
+        (buttons as { onPress?: (text: string) => void }[])[1]!.onPress!(name);
+    });
+}
+
+describe("new, and what is done with a folder", () => {
+    test("a new note from the tab opens in the editor", async () => {
+        await show(<NotesScreen />, lists);
+        await fireEvent.press(item("New note"));
+        expect(does.newNote).toHaveBeenCalledWith("Untitled", null);
+        expect(mockPush).toHaveBeenLastCalledWith("/note/41?kind=personal");
+    });
+
+    test("a new note and folder land where the person is", async () => {
+        mockParams = { section: "mine", folder: "1" };
+        await show(<SectionScreen />, lists);
+        await fireEvent.press(item("New note"));
+        expect(does.newNote).toHaveBeenCalledWith("Untitled", 1);
+        answerPrompt("  Flights  ");
+        await fireEvent.press(item("New folder"));
+        expect(does.create).toHaveBeenCalledWith("mine", "Flights", 1, null);
+    });
+
+    test("a team folder at the top asks who can open it; a team's top takes no note", async () => {
+        mockParams = { section: "team" };
+        await show(<SectionScreen />, lists);
+        expect(screen.queryByRole("menuitem", { name: "New note" })).toBeNull();
+        answerPrompt("Design");
+        const sheet = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_options, choose) => choose(1));
+        await fireEvent.press(item("New folder"));
+        expect(sheet.mock.calls[0]![0].options).toEqual([
+            "Everyone in the team",
+            "Only me, for now",
+            "Cancel",
+        ]);
+        expect(does.create).toHaveBeenCalledWith("team", "Design", null, "private");
+    });
+
+    test("a failure says so and can be tried again", async () => {
+        await show(<NotesScreen />, lists);
+        does.newNote.mockRejectedValueOnce(new ApiError("offline"));
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await fireEvent.press(item("New note"));
+        const [message, , buttons] = alert.mock.calls[0]!;
+        expect(message).toBe("You’re offline. Try again when you’re connected.");
+        await act(async () => buttons![1]!.onPress!());
+        expect(mockPush).toHaveBeenLastCalledWith("/note/41?kind=personal");
+    });
+
+    test("a folder's menu renames, moves and deletes; deleting says what goes", async () => {
+        mockParams = { section: "mine", folder: "1" };
+        await show(<SectionScreen />, lists);
+        answerPrompt("Trips");
+        await fireEvent.press(item("Rename folder"));
+        expect(does.rename).toHaveBeenCalledWith(lists.folders[0], "Trips");
+        await fireEvent.press(item("Move folder"));
+        expect(mockPush).toHaveBeenLastCalledWith("/move-folder?id=1");
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await fireEvent.press(item("Delete folder"));
+        expect(does.remove).not.toHaveBeenCalled();
+        const [heading, body, buttons] = alert.mock.calls[0]!;
+        expect(heading).toBe("Delete “Visits”?");
+        expect(body).toContain("2 notes, 0 folders");
+        await act(async () => buttons![1]!.onPress!());
+        expect(does.remove).toHaveBeenCalledWith(lists.folders[0]);
+        expect(mockBack).toHaveBeenCalled();
+    });
+
+    test("a held folder offers the same; a reader of a team folder only its star", async () => {
+        const team = { id: 8, section: "team" as const, name: "Manuals", parent: null, role: 3 };
+        await show(<SectionScreen />, { ...lists, folders: [...lists.folders, team] });
+        mockParams = { section: "mine" };
+        await show(<SectionScreen />, lists);
+        expect(spoken(/^Visits, /)).toEqual([
+            "Add to Favorites",
+            "Rename folder",
+            "Move folder",
+            "Delete folder",
+        ]);
+        mockParams = { section: "team" };
+        await show(<SectionScreen />, { ...lists, folders: [team] });
+        expect(spoken(/^Manuals, /)).toEqual(["Add to Favorites"]);
+    });
+});
+
+describe("a folder is read anew before it is deleted", () => {
+    const later = note("7", "Added on the web", { folder: 1, place: "Visits" });
+    const more = { ...lists, notes: [...lists.notes, later] };
+    const open = async (offline = false) => {
+        mockParams = { section: "mine", folder: "1" };
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await show(<SectionScreen />, lists, { offline });
+        return alert;
+    };
+    const press = (alert: jest.SpyInstance, call = 0, at = 1) =>
+        act(async () => alert.mock.calls[call]![2]![at].onPress!());
+
+    test("a note added on the web is counted", async () => {
+        server = more;
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert.mock.calls[0]![1]).toContain("3 notes, 0 folders");
+    });
+
+    test("one added while the question stands: it is asked again, with the new count", async () => {
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        server = more;
+        await press(alert);
+        expect(does.remove).not.toHaveBeenCalled();
+        expect(alert.mock.calls[1]![1]).toContain("3 notes, 0 folders");
+        await press(alert, 1);
+        expect(does.remove).toHaveBeenCalledTimes(1);
+    });
+
+    test("no answer from the server: nothing is asked and nothing deleted", async () => {
+        server = "no answer";
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert.mock.calls.map(([title]) => title)).toEqual([
+            "You’re offline. Try again when you’re connected.",
+        ]);
+        expect(does.remove).not.toHaveBeenCalled();
+    });
+
+    test("without a connection the delete is not offered", async () => {
+        await open(true);
+        expect(screen.queryByRole("menuitem", { name: "Delete folder" })).toBeNull();
+        expect(item("Rename folder")).toBeOnTheScreen();
+    });
+
+    test("one that is gone on the server is not asked about", async () => {
+        server = { ...lists, folders: [] };
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert).not.toHaveBeenCalled();
+        expect(mockBack).toHaveBeenCalled();
+    });
+});
+
+describe("favorites", () => {
+    test("they stand first, as they are now, and can be taken away", async () => {
+        starred = [
+            { kind: "note", id: "1", noteKind: "personal", title: "Old name", place: "" },
+            { kind: "folder", id: "1", section: "mine", title: "Visits" },
+            { kind: "folder", id: "99", section: "mine", title: "Deleted" },
+        ];
+        await show(<NotesScreen />, lists);
+        expect(screen.getByRole("header", { name: /Favorites/ })).toBeOnTheScreen();
+        const named = rows().filter((name) => /^(Visits, |Demo script)/.test(name));
+        expect(named.slice(0, 2)).toEqual([
+            "Visits, 2 notes",
+            expect.stringMatching(/^Demo script\. My Notes/),
+        ]);
+        expect(screen.queryByText("Deleted")).toBeNull();
+        await does_(/^Visits, /, "Remove from Favorites");
+        expect(does.star).toHaveBeenCalledWith({ kind: "folder", id: "1" }, false);
+    });
+
+    test("a held note can be starred", async () => {
+        await show(<NotesScreen />, lists);
+        await does_(/^Decision/, "Add to Favorites");
+        expect(does.star).toHaveBeenCalledWith({ kind: "note", id: "5", noteKind: "task" }, true);
+    });
+});
+
+test("the move sheet ticks where the folder is, and moves it to what is tapped", async () => {
+    mockParams = { id: "2" };
+    const folders = [
+        { id: 1, section: "mine" as const, name: "Visits", parent: null },
+        { id: 2, section: "mine" as const, name: "Spring", parent: 1 },
+    ];
+    await show(<MoveFolderScreen />, { ...lists, folders });
+    expect(button("Visits")).toBeSelected();
+    expect(screen.queryByRole("button", { name: "Spring" })).toBeNull();
+    await fireEvent.press(button("My Notes"));
+    expect(does.move).toHaveBeenCalledWith(folders[1], null);
+    expect(mockBack).toHaveBeenCalled();
+});
+
+test("a star taken by the server stays, also when the list cannot be read after it", async () => {
+    mockParams = { section: "mine" };
+    await show(<SectionScreen />, lists);
+    await does_(/^Visits, /, "Add to Favorites");
+    expect(spoken(/^Visits, /)[0]).toBe("Remove from Favorites");
+    expect(does.star).toHaveBeenCalledTimes(1);
+});
+
+test("a star in a folder that another team shared", async () => {
+    mockParams = { section: "team", folder: "8" };
+    const shared = { id: 8, section: "team" as const, name: "Theirs", parent: null, role: 2 };
+    await show(<SectionScreen />, {
+        notes: [note("9", "Their note", { section: "team", folder: 8 })],
+        folders: [{ ...shared, external: true }],
+        recent: [],
+    });
+    await does_(/^Their note/, "Add to Favorites");
+    expect(does.star).toHaveBeenLastCalledWith(
+        { kind: "note", id: "9", noteKind: "personal" },
+        true
+    );
+    expect(spoken(/^Their note/)[0]).toBe("Remove from Favorites");
 });

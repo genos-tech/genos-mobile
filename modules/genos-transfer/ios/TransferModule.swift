@@ -23,10 +23,11 @@ public final class TransferModule: Module {
 
         AsyncFunction("upload") {
             (id: String, url: URL, headers: [String: String], from: URL, form: URL,
-                name: String, mime: String, promise: Promise) in
+                file: [String: String], fields: [String: String], promise: Promise) in
             let request = self.request(url, headers)
-            self.transfer(id, promise)
-                .upload(request, from: from, name: name, mime: mime, form: form)
+            self.transfer(id, promise).upload(
+                request, from: from, name: file["name"] ?? "", mime: file["mime"] ?? "",
+                form: form, field: file["field"] ?? "file", fields: fields)
         }
 
         // A folder whose files are in no backup of the device.

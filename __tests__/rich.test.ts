@@ -5,6 +5,9 @@ import {
     htmlToBlocks,
     RICH,
     sameBody,
+    mentionHtml,
+    withEmojiNames,
+    withEmojiPictures,
     withColorNames,
     withColorValues,
 } from "@shared/rich";
@@ -201,5 +204,27 @@ test("colors are kept by name and drawn by value", () => {
     // Pasted from somewhere else: a color the web has no name for is left out.
     expect(withColorNames('<span style="color: #123456;">a</span>', [light], [grounds])).toBe(
         '<span style="">a</span>'
+    );
+});
+
+test("a team emoji is a picture in the field where the phone holds one, and a name outside it", () => {
+    const party = { type: "customEmoji" as const, props: { name: "party", url: "/a&b.png" } };
+    const other = { type: "customEmoji" as const, props: { name: "away", url: "/away.png" } };
+    const kept = html(
+        `<p>a ${mentionHtml(party, refs)} ${mentionHtml(other, refs)} ${mentionHtml(party, refs)}</p>`
+    );
+    const stands = new Map<string, string>();
+    const on = (url: string) => (url === "/a&b.png" ? "file:///small/a&b.webp" : null);
+    const drawn = withEmojiPictures(kept, on, 20, stands);
+    const picture = '<img src="file:///small/a&amp;b.webp" width="20" height="20" />';
+    expect(drawn.split(picture)).toHaveLength(3);
+    expect(drawn).toContain(mentionHtml(other, refs));
+    expect(withEmojiNames(drawn, stands)).toBe(kept);
+    // As the field writes it, and a picture it was not given.
+    expect(withEmojiNames('<img src="file:///small/a&amp;b.webp">', stands)).toBe(
+        mentionHtml(party, refs)
+    );
+    expect(withEmojiNames('<img src="file:///else.png" />', stands)).toBe(
+        '<img src="file:///else.png" />'
     );
 });
