@@ -14,6 +14,7 @@ import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, useIconScale } from "@/theme";
 
+import { NotLoaded } from "./not-loaded";
 import { TagDot } from "./use-todo-acts";
 import { useTodos } from "./use-todos";
 
@@ -85,7 +86,9 @@ export function TagsScreen() {
                 <Message icon="tag" title={words.none} body={words.private}>
                     <Button variant="primary" title={words.new} onPress={add} />
                 </Message>
-            ) : null}
+            ) : (
+                <NotLoaded status={status} />
+            )}
         </>
     );
 }

@@ -206,3 +206,13 @@ test("it is paused and deleted here, the made to-dos stay", async () => {
     await waitFor(() => expect(server.schedules).toEqual([]));
     alert.mockRestore();
 });
+
+test("with no list yet it says it did not come, and can be asked again", async () => {
+    const server = withTags();
+    server.up = false;
+    await show(<TagsScreen />, server);
+    expect(screen.queryByText("No tags yet")).toBeNull();
+    server.up = true;
+    await press("Try again");
+    await waitFor(() => expect(screen.getByText("Sales")).toBeOnTheScreen());
+});

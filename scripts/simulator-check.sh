@@ -742,6 +742,40 @@ check new-todo-light light new-todo "${new_todo[@]}"
 check new-todo-dark dark new-todo "${new_todo[@]}"
 check new-todo-japanese light new-todo "${new_todo[@]}" "${japanese[@]}"
 largest new-todo-large-text light new-todo "${new_todo[@]}"
+# The tags and the repeating to-dos (MIP-4002), reached from the menu of the list.
+tags=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-tags)
+check todo-tags-light light todo-tags "${tags[@]}"
+check todo-tags-dark dark todo-tags "${tags[@]}"
+check todo-tags-japanese light todo-tags "${tags[@]}" "${japanese[@]}"
+largest todo-tags-large-text light todo-tags "${tags[@]}"
+check todo-tags-empty-light light todo-tags "${tags[@]}" -genosTestTodos empty
+tag=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo-tag?id=2")
+check todo-tag-light light todo-tag "${tag[@]}"
+check todo-tag-dark dark todo-tag "${tag[@]}"
+check todo-tag-japanese light todo-tag "${tag[@]}" "${japanese[@]}"
+largest todo-tag-large-text light todo-tag "${tag[@]}"
+repeats=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-repeats)
+check todo-repeats-light light todo-repeats "${repeats[@]}"
+check todo-repeats-dark dark todo-repeats "${repeats[@]}"
+check todo-repeats-japanese light todo-repeats "${repeats[@]}" "${japanese[@]}"
+largest todo-repeats-large-text light todo-repeats "${repeats[@]}"
+check todo-repeats-empty-light light todo-repeats "${repeats[@]}" -genosTestTodos empty
+# A paused one that ends, a weekly one with its days, and a new one.
+repeat=(-genosTestSession 1 -genosTestPart todo -genosTestPath "/todo-repeat?id=2")
+check todo-repeat-light light todo-repeat "${repeat[@]}"
+check todo-repeat-dark dark todo-repeat "${repeat[@]}"
+check todo-repeat-japanese light todo-repeat "${repeat[@]}" "${japanese[@]}"
+largest todo-repeat-large-text light todo-repeat "${repeat[@]}"
+check todo-repeat-weekly-light light todo-repeat -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath "/todo-repeat?id=1"
+check todo-repeat-new-light light todo-repeat -genosTestSession 1 -genosTestPart todo \
+    -genosTestPath /todo-repeat
+# The star of a milestone, filled (MIP-4018). The pictures of the project show a project's.
+starred=(-genosTestSession 1 -genosTestPath /task/test-task-180 -genosTestStar milestone)
+check milestone-star-light light task "${starred[@]}"
+check milestone-star-dark dark task "${starred[@]}"
+largest milestone-star-large-text light task "${starred[@]}"
+largest project-large-text light project -genosTestSession 1 -genosTestPath /project/1
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"

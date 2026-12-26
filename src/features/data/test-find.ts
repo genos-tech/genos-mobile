@@ -2,6 +2,8 @@
  * What was opened lately and starred, for the pictures of the search. Invented, as the rest of the
  * test session, and never part of a release.
  */
+import { Settings } from "react-native";
+
 import type { Found } from "@shared/find";
 import type { RecentItem, RecentStore } from "@shared/recent";
 
@@ -18,6 +20,17 @@ export async function fillWithTestFind(store: Pick<RecentStore, "setMark">): Pro
         { kind: "project", id: "1", title: "" },
         { kind: "note", id: "test-note-2", noteKind: "personal", title: "", place: "" },
     ];
+    if (Settings.get("genosTestStar") === "milestone") {
+        favorites.push({
+            kind: "task",
+            id: "test-task-180",
+            displayId: "",
+            title: "",
+            status: null,
+            milestone: true,
+            project: "",
+        });
+    }
     await store.setMark("recent", JSON.stringify(recent));
     await store.setMark("favorites", JSON.stringify(favorites));
 }

@@ -31,6 +31,7 @@ import { format } from "@shared/format";
 import { isDueOn, nextDue, type RepeatSpec, ruleOf, specOf, weekdayOfDay } from "@shared/repeats";
 import { TODO_TITLE_LENGTH } from "@shared/todo-server";
 
+import { NotLoaded } from "./not-loaded";
 import { fromMonday } from "./repeat-words";
 import { useTodoActions, useTodos } from "./use-todos";
 
@@ -79,7 +80,11 @@ export function RepeatScreen({ id }: { id: number | null }) {
         return (
             <>
                 <SheetClose />
-                {status === "ready" ? <Message icon="repeat" title={words.gone} /> : null}
+                {status === "ready" ? (
+                    <Message icon="repeat" title={words.gone} />
+                ) : (
+                    <NotLoaded status={status} />
+                )}
             </>
         );
     }
@@ -95,15 +100,13 @@ export function RepeatScreen({ id }: { id: number | null }) {
     const ruled = written.spec !== undefined && ruleOf(spec) !== ruleOf(before);
     // Only what was changed is sent: the first day and the days already made stay.
     const change = {
-        ...(wanted !== was?.title && { title: wanted }),
+        // Words that were not touched are not tidied behind the person's back.
+        ...((!was || written.title !== undefined) && wanted !== was?.title && { title: wanted }),
         ...(tagId !== was?.tagId && { tagId }),
         ...(paused !== !!was?.paused && { paused }),
         ...(ruled && { rule: ruleOf(spec) }),
     };
-    const changed = was
-        ? (written.title !== undefined && wanted !== was.title) ||
-          Object.keys(change).some((key) => key !== "title")
-        : wanted !== "";
+    const changed = was ? Object.keys(change).length > 0 : wanted !== "";
     const set = (next: typeof written) => {
         clear();
         setWritten((old) => ({ ...old, ...next }));

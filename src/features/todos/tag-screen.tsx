@@ -18,6 +18,7 @@ import { format } from "@shared/format";
 import { NEW_TAG_COLOR, TAG_PALETTE } from "@shared/tag-palette";
 import { TAG_NAME_LENGTH, textColorOn } from "@shared/todo-server";
 
+import { NotLoaded } from "./not-loaded";
 import { useTodoActions, useTodos } from "./use-todos";
 
 /** `forTodo`: a new one is put on this to-do. */
@@ -45,7 +46,11 @@ export function TagScreen({ id, forTodo }: { id: number | null; forTodo: string 
         return (
             <>
                 <SheetClose />
-                {status === "ready" ? <Message icon="tag" title={words.gone} /> : null}
+                {status === "ready" ? (
+                    <Message icon="tag" title={words.gone} />
+                ) : (
+                    <NotLoaded status={status} />
+                )}
             </>
         );
     }

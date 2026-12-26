@@ -20,6 +20,7 @@ import { format } from "@shared/format";
 import { nextDue, specOf } from "@shared/repeats";
 import { titleText } from "@shared/todo-list";
 
+import { NotLoaded } from "./not-loaded";
 import { ruleWords } from "./repeat-words";
 import { TagDot } from "./use-todo-acts";
 import { useTodos } from "./use-todos";
@@ -136,7 +137,9 @@ export function RepeatsScreen() {
                 <Message icon="repeat" title={words.none} body={words.noneBody}>
                     <Button variant="primary" title={words.new} onPress={add} />
                 </Message>
-            ) : null}
+            ) : (
+                <NotLoaded status={status} />
+            )}
         </>
     );
 }
