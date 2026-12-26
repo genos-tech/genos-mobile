@@ -1161,6 +1161,70 @@ export const en = {
         failed: { title: "Couldn’t load the group", body: "Genos didn’t answer." },
     },
     chatPage: {
+        /** What its owner and its editors change. The same words as on the web. */
+        manage: {
+            edit: "Edit",
+            title: "Edit group",
+            name: "Group name",
+            description: "Description",
+            private: "Private",
+            privateHint: "People join by asking the owner. The name shows with a lock.",
+            hidden: "Hidden",
+            hiddenHint:
+                "Only members can see this exists. It is not listed or searchable, and people join by invitation only.",
+            hiddenNeedsPrivate: "Turn on Private to hide it.",
+            offline: "No connection. Try again when you’re online.",
+            forbidden: "You can’t do this in this chat any more.",
+            /** What a screen reader calls the menu of one person. */
+            person: "Manage {name}",
+            roles: {
+                editor: "Can edit the group, change roles, and remove viewers",
+                viewer: "Can write and add people",
+            },
+            roleFailed: "Couldn’t change that member’s role.",
+            conversation: "this conversation",
+            takeOut: {
+                open: "Remove",
+                title: "Remove {name} from {scope}?",
+                body: "{name} will no longer see or get messages from {scope}. Past messages stay. You can add them back later.",
+                failed: "Couldn’t remove that member. Please try again.",
+            },
+            transfer: {
+                open: "Transfer ownership",
+                hint: "To leave the group, transfer it first.",
+                nobody: "No other members to transfer ownership to.",
+                search: "Search members",
+                title: "Transfer ownership to {name}?",
+                body: "You’ll become a regular member of this group.",
+                transfer: "Transfer",
+                failed: "Couldn’t transfer ownership. Please try again.",
+            },
+            archive: {
+                open: "Archive group",
+                title: "Archive this group?",
+                body: "Keeps everything. It becomes read-only until you unarchive it.",
+                archive: "Archive",
+                failed: "Couldn’t archive it. Please try again.",
+            },
+            unarchive: {
+                open: "Unarchive group",
+                failed: "Couldn’t unarchive it. Please try again.",
+            },
+            delete: {
+                open: "Delete group",
+                title: "Delete this group?",
+                body: "The group disappears for everyone in it. Notes written in this chat are kept, either way.",
+                soft: "Delete",
+                softHint:
+                    "Hides the group from everyone. Nothing is erased, so it can still be recovered.",
+                hard: "Delete permanently",
+                hardHint:
+                    "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
+                confirm: "Type the group’s name to confirm",
+                instead: "Archive instead",
+                failed: "Couldn’t delete the group. Please try again.",
+            },
+        },
         remove: {
             title: "Remove from the list",
             body: "For you only. It comes back when a new message arrives.",
@@ -1169,7 +1233,6 @@ export const en = {
         leave: {
             chat: "Leave conversation",
             group: "Leave group",
-            owner: "You own this group. To leave it, transfer ownership on the web first.",
             confirm: "Leave",
             chatTitle: "Leave this conversation?",
             groupTitle: "Leave group?",
