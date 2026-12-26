@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import { type IKeyboardState, useKeyboardState } from "react-native-keyboard-controller";
 
 import { ChatListScreen } from "@/features/chats/chat-list-screen";
@@ -95,8 +95,8 @@ afterEach(() => {
     seen.splice(0).forEach((presence) => presence.stop());
 });
 /** The ids of the pinned and the muted chats on the server. */
-const marked = { pins: [] as string[], muted: [] as string[] };
-beforeEach(() => Object.assign(marked, { pins: [], muted: [] }));
+const marked = { pins: [] as string[], muted: [] as string[], offline: false };
+beforeEach(() => Object.assign(marked, { pins: [], muted: [], offline: false }));
 beforeEach(() => jest.clearAllMocks());
 
 function setup(answer: () => Chat[]) {
@@ -112,6 +112,12 @@ function setup(answer: () => Chat[]) {
             unreadAfter: async () => null,
         },
         api: {
+            post: async () => {
+                if (marked.offline) throw new ApiError("offline");
+            },
+            delete: async () => {
+                if (marked.offline) throw new ApiError("offline");
+            },
             get: async (path: string) => {
                 if (path === "/api/v3/pins/") {
                     return { pins: marked.pins.map((channelId) => ({ channelId })) };
@@ -248,6 +254,60 @@ test("a chat is read, muted or pinned from its row, which offers the way back", 
     expect(pin).toHaveBeenCalledWith("a", true);
     await say("Chat b", "mute");
     expect(mute).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }), "Chat b", true);
+});
+
+test("a read chat is marked unread from its row, and the mark is taken off again", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const chats = setup(() => [
+        chat("a", 5, { markedUnread: false }),
+        chat("none", 6, { markedUnread: false, latestMessage: null }),
+    ]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    // A chat with no message is called by its name alone.
+    const row = (name: string) =>
+        screen.getByRole("button", { name: new RegExp(`^${name}(\\.|$)`) });
+    const labels = (name: string) =>
+        row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
+    const say = (actionName: string) =>
+        fireEvent(row("Chat a"), "accessibilityAction", { nativeEvent: { actionName } });
+    const dots = () => screen.queryAllByTestId("mark-unread", { includeHiddenElements: true });
+    // A chat with nothing in it has nothing to come back for.
+    expect(labels("Chat none")).toEqual(["Preview", "Mute", "Pin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Unread", "Mute", "Pin"]);
+
+    await say("unread");
+    expect(spoken("Chat a")).toMatch(/^Chat a\. Unread\. /);
+    expect(dots()).toHaveLength(1);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    await fireEvent.press(screen.getByRole("button", { name: "Unread" }));
+    expect(names()).toEqual(["Chat a"]);
+
+    await say("read");
+    expect(screen.getByText("No chats here")).toBeOnTheScreen();
+    expect(alert).not.toHaveBeenCalled();
+
+    // Without a connection it says so and nothing changes.
+    await fireEvent.press(screen.getByRole("button", { name: "All" }));
+    marked.offline = true;
+    await say("unread");
+    expect(dots()).toHaveLength(0);
+    expect(alert).toHaveBeenCalledTimes(1);
+});
+
+test("read without a connection, a marked chat loses its count and keeps its mark, quietly", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const chats = setup(() => [chat("a", 5, { markedUnread: true, unreadCount: 2 })]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    marked.offline = true;
+    await fireEvent(screen.getByRole("button", { name: /^Chat a\./ }), "accessibilityAction", {
+        nativeEvent: { actionName: "read" },
+    });
+    await act(async () => {});
+    expect(screen.getAllByTestId("mark-unread", { includeHiddenElements: true })).toHaveLength(1);
+    expect(chats.get().chats[0]!.unreadCount).toBe(0);
+    expect(alert).not.toHaveBeenCalled();
 });
 
 test("a pinned chat comes first with a pin, a muted one has its mark, and both are said", async () => {

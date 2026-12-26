@@ -103,6 +103,7 @@ export const en = {
             unnamed: "Chat",
             said: "{name}: {text}",
             unread: "{count} unread",
+            marked: "Unread",
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
@@ -170,6 +171,8 @@ export const en = {
     inbox: {
         requests: "Requests",
         activities: "Activities",
+        /** Said after "Done", next to "Undo". */
+        marked: "Marked done",
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",
@@ -488,6 +491,7 @@ export const en = {
     /** Actions of a row that is swiped aside or held. */
     swipe: {
         read: "Read",
+        unread: "Unread",
         mute: "Mute",
         unmute: "Unmute",
         pin: "Pin",

@@ -104,6 +104,7 @@ export const ja: Messages = {
             unnamed: "チャット",
             said: "{name}: {text}",
             unread: "未読{count}件",
+            marked: "未読",
             pinned: "ピン留め",
             muted: "ミュート中",
             online: "オンライン",
@@ -175,6 +176,7 @@ export const ja: Messages = {
     inbox: {
         requests: "リクエスト",
         activities: "アクティビティ",
+        marked: "完了にしました",
         offline: "オフラインです。受信箱は {time} 時点の内容です",
         empty: {
             title: "すべて確認済みです",
@@ -498,6 +500,7 @@ export const ja: Messages = {
     },
     swipe: {
         read: "既読",
+        unread: "未読",
         mute: "ミュート",
         unmute: "ミュート解除",
         pin: "ピン留め",

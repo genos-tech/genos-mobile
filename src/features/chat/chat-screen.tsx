@@ -45,7 +45,7 @@ import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
-import { useRead, useRoom } from "./use-room";
+import { useOpened, useRead, useRoom } from "./use-room";
 import { writeMessage } from "./write-message";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
@@ -82,6 +82,7 @@ export function ChatScreen({
     const unlisted = !chat && answer !== "gone" ? answer : null;
     const offlineSince = useOfflineSince();
     const seen = useRead(id, undefined, at !== undefined);
+    useOpened(id);
     const list = useRef<FlatList<Item>>(null);
     const offset = useRef(0);
     // The list moved by as much to keep its place, which would hide the newest message. Its offset
