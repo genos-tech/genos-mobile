@@ -1,6 +1,6 @@
 /** What a chat is, who is in it, and what this person can set for it. */
 import { router, Stack } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -18,10 +18,14 @@ import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing } from "@/theme";
+import { canAddPeople, leaving, MOST_PEOPLE, roomFor } from "@shared/chat-members";
 import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
+import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
+import { useLeaving } from "./use-leaving";
+import { usePins } from "./use-pins";
 import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
 
 /** Up to so many are all shown; of more, the first ones and a row that shows the rest. */
@@ -43,16 +47,29 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const act = useChatAct();
     const hiddenAfter = useHiddenAfter(id);
     const { answer, failed, retry } = useChatProfile(id);
+    const pins = usePins(id);
     const [all, setAll] = useState(false);
 
     // The row of the chat list says most of it at once.
     const known = useMemo(() => (row ? readChatProfile(row) : null), [row]);
     const profile = answer === "gone" ? null : (answer ?? known);
-    const settled = !!profile?.members || (failed && !!profile);
+    // A project's page has them, with what each may do in the project.
+    const listed =
+        !!profile && profile.kind !== ChatKind.direct && profile.kind !== ChatKind.project;
+    const settled = !!profile && (!listed || !!profile.members || failed);
     useEffect(() => {
         if (settled) onReady?.();
     }, [settled, onReady]);
     useTestPress("chat-profile-all", settled ? () => setAll(true) : null);
+
+    const { busy, leave, remove } = useLeaving();
+    const leaves = profile && leaving(profile, me);
+    useTestPress(
+        "chat-profile-leave",
+        profile && leaves && leaves !== "owner"
+            ? () => leave({ id, kind: profile.kind }, leaves)
+            : null
+    );
 
     if (!profile) {
         return (
@@ -85,13 +102,19 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
 
     const { kind, partner, projectId, archived } = profile;
     const direct = kind === ChatKind.direct;
-    const name = profileName(profile, me, t.chats.row);
+    // The row knows who is in it by name, which the profile made of it does not say.
+    const name =
+        answer === null && row
+            ? chatName(row, me, t.chats.row)
+            : profileName(profile, me, t.chats.row);
     const there = !!partner && partner.userId !== me && online.has(partner.userId);
     const muted = !!list?.muted.has(id);
     const pinned = !!list?.pinned.has(id);
-    // A project's page has them, with what each may do in the project.
-    const listed = !direct && kind !== ChatKind.project;
     const members = (listed && profile.members) || NOBODY;
+    // One that is out of the list already is only opened from a search.
+    const removable = !!row && (direct || kind === ChatKind.people);
+    const adds = canAddPeople(profile, me);
+    const full = roomFor(profile) === 0;
     const cut = !all && members.length > MANY;
     const shown = cut ? members.slice(0, FIRST) : members;
     const line = profile.hostTeam
@@ -112,6 +135,39 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
               ? t.project.roles.viewer
               : null;
 
+    /** Where the page leads. */
+    const places: Omit<ComponentProps<typeof ActionRow>, "place">[] = [
+        // A server that does not know pins has none to show.
+        ...(pins
+            ? [
+                  {
+                      icon: "pin.square" as const,
+                      text: t.pinned.title,
+                      value: pins.list.length ? String(pins.list.length) : undefined,
+                      onPress: () => router.push(`/chat/${id}/pinned`),
+                  },
+              ]
+            : []),
+        // Where one also blocks or reports them.
+        ...(partner
+            ? [
+                  {
+                      icon: "person.crop.circle" as const,
+                      text: t.person.title,
+                      onPress: () => openPerson(partner.userId, name),
+                  },
+              ]
+            : []),
+        ...(projectId === null
+            ? []
+            : [
+                  {
+                      icon: icons.task,
+                      text: t.project.about,
+                      onPress: () => router.push(`/project/${projectId}/profile`),
+                  },
+              ]),
+    ];
     const head = (
         <View style={{ gap: spacing.md, paddingBottom: listed ? 0 : spacing.md }}>
             {failed || offline ? (
@@ -138,7 +194,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 <ActionRow
                     place={ONLY}
                     icon="archivebox"
-                    text={words.archived.title}
+                    text={projectId === null ? words.archived.title : words.archived.project}
                     detail={words.archived.body}
                 />
             ) : null}
@@ -173,32 +229,50 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 </View>
             )}
-            {partner ? (
-                <ActionRow
-                    place={ONLY}
-                    icon="person.crop.circle"
-                    text={t.person.title}
-                    opens
-                    onPress={() => openPerson(partner.userId, name)}
-                />
+            {places.length ? (
+                <View>
+                    {places.map((place, index) => (
+                        <ActionRow
+                            key={place.text}
+                            {...place}
+                            place={placeOf(index, places.length)}
+                            opens
+                        />
+                    ))}
+                </View>
             ) : null}
-            {projectId === null ? null : (
-                <ActionRow
-                    place={ONLY}
-                    icon={icons.task}
-                    text={t.project.about}
-                    opens
-                    onPress={() => router.push(`/project/${projectId}/profile`)}
-                />
-            )}
             {listed ? (
-                <Heading text={t.project.members} count={profile.members?.length ?? 0} />
+                <View>
+                    <Heading text={t.project.members} count={profile.members?.length ?? 0} />
+                    {adds ? (
+                        <ActionRow
+                            place={{ first: true, last: false }}
+                            icon="person.badge.plus"
+                            text={
+                                full
+                                    ? format(words.add.full, { max: MOST_PEOPLE })
+                                    : words.add.title
+                            }
+                            color={full ? "text" : "accentText"}
+                            onPress={
+                                full ? undefined : () => router.push(`/add-people?chat=${id}`)
+                            }
+                        />
+                    ) : null}
+                </View>
             ) : null}
         </View>
     );
 
     const foot = (
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+        <View
+            style={{
+                gap: spacing.md,
+                // What follows the last person is a card of its own; "Show all" is in theirs.
+                paddingTop: shown.length > 0 && !cut ? spacing.md : 0,
+                paddingBottom: spacing.lg,
+            }}
+        >
             {cut ? (
                 <CardRow
                     first={false}
@@ -223,6 +297,31 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                         style={{ padding: spacing.md }}
                     />
                 )
+            ) : null}
+            {removable || leaves ? (
+                <View>
+                    {removable ? (
+                        <ActionRow
+                            place={{ first: true, last: !leaves }}
+                            icon="eye.slash"
+                            text={words.remove.title}
+                            detail={words.remove.body}
+                            onPress={() => remove(id, name)}
+                        />
+                    ) : null}
+                    {leaves === "owner" ? (
+                        <ActionRow place={ONLY} icon="person.badge.key" text={words.leave.owner} />
+                    ) : leaves ? (
+                        <ActionRow
+                            place={{ first: !removable, last: true }}
+                            icon="rectangle.portrait.and.arrow.right"
+                            text={kind === ChatKind.group ? words.leave.group : words.leave.chat}
+                            color="danger"
+                            busy={busy}
+                            onPress={() => leave({ id, kind }, leaves)}
+                        />
+                    ) : null}
+                </View>
             ) : null}
             {listed && profile.created ? (
                 <DetailRow
@@ -249,7 +348,10 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 ListFooterComponent={foot}
                 renderItem={({ item, index }) => (
                     <PersonRow
-                        place={{ first: index === 0, last: !cut && index === shown.length - 1 }}
+                        place={{
+                            first: index === 0 && !adds,
+                            last: !cut && index === shown.length - 1,
+                        }}
                         name={
                             item.userId === me
                                 ? format(t.chats.row.self, { name: item.name })
