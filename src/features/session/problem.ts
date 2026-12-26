@@ -15,10 +15,20 @@ const TEXTS: Record<SignInProblem, keyof Messages["signInProblem"]> = {
     offline: "offline",
     "not-ready": "notReady",
     server: "server",
+    "apple-failed": "appleFailed",
+    "apple-unavailable": "appleUnavailable",
+    "email-in-use": "emailInUse",
     device: "device",
 };
 
-export function problemText(t: Messages, { problem, retryAfterSeconds }: Refused): string {
+const IN_USE: Record<string, keyof Messages["signInProblem"]> = {
+    email: "emailInUsePassword",
+    google: "emailInUseGoogle",
+    github: "emailInUseGitHub",
+};
+
+export function problemText(t: Messages, { problem, retryAfterSeconds, way }: Refused): string {
+    if (problem === "email-in-use" && way && IN_USE[way]) return t.signInProblem[IN_USE[way]];
     if (problem === "too-many-tries" && retryAfterSeconds) {
         return format(t.signInProblem.tooManyTriesFor, {
             minutes: Math.ceil(retryAfterSeconds / 60),

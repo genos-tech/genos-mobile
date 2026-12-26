@@ -26,6 +26,12 @@ export type SignInProblem =
     /** Signing in from the app is not switched on. */
     | "not-ready"
     | "server"
+    /** Apple's sign-in did not go through, or waited too long. */
+    | "apple-failed"
+    /** The server could not reach Apple. */
+    | "apple-unavailable"
+    /** Another account has this email. It is never joined to it by the address alone. */
+    | "email-in-use"
     /** The device could not keep the session. */
     | "device";
 
@@ -34,6 +40,8 @@ export interface Refused {
     problem: SignInProblem;
     /** With "too-many-tries", when the server says how long. */
     retryAfterSeconds?: number;
+    /** With "email-in-use": how that account signs in ("email", "google" or "github"). */
+    way?: string;
 }
 
 export type SignInAnswer =
@@ -43,6 +51,23 @@ export type SignInAnswer =
     | Refused;
 
 export type Provider = "google" | "github";
+
+/** What Apple gave the app after the person agreed to sign in. */
+export interface AppleProof {
+    challengeId: string;
+    identityToken: string;
+    authorizationCode: string;
+    /** Apple tells the app once, the first time. Empty after that. */
+    name: string;
+}
+
+/** A person with no account yet. The server holds this sign-in while they read the terms. */
+export interface AppleSignup {
+    token: string;
+    email: string;
+}
+
+export type AppleAnswer = SignInAnswer | { kind: "terms-needed"; signup: AppleSignup };
 
 /** What the browser sign-in ends with (`browser-sign-in.ts`). */
 export interface BrowserCode {
@@ -79,6 +104,23 @@ export function createAppSession({ base, send }: { base: string; send: Transport
             return { kind: "code-needed", pending: answer.body.mfa_token };
         }
         const grant = readGrant(answer.body);
+        return grant ? { kind: "signed-in", grant } : refused("server");
+    }
+
+    async function appleAsk(path: string, body: Body): Promise<AppleAnswer> {
+        const answer = await post(`${SESSION}/apple/${path}`, body);
+        if (!answer) return refused("offline");
+        const { reply, body: said } = answer;
+        if (reply.status !== 200) {
+            const why = refusal(reply, said);
+            // The words for the browser's sign-in do not fit Apple's.
+            return why.problem === "not-finished" ? refused("apple-failed") : why;
+        }
+        if (said.terms_required === true && typeof said.signup_token === "string") {
+            const email = typeof said.email === "string" ? said.email : "";
+            return { kind: "terms-needed", signup: { token: said.signup_token, email } };
+        }
+        const grant = readGrant(said);
         return grant ? { kind: "signed-in", grant } : refused("server");
     }
 
@@ -122,6 +164,33 @@ export function createAppSession({ base, send }: { base: string; send: Transport
             if (answer.body.error === "invalid_client") return refused("not-ready");
             return refusal(answer.reply, answer.body);
         },
+        /**
+         * A nonce for one press of Sign in with Apple. Null when the server does not offer it,
+         * or cannot be asked: the app then has no Apple button.
+         */
+        async appleNonce(): Promise<{ challengeId: string; nonce: string } | Refused> {
+            const answer = await post(`${SESSION}/apple/nonce/`, {});
+            if (!answer) return refused("offline");
+            if (answer.reply.status !== 200) return refusal(answer.reply, answer.body);
+            const { challenge_id, nonce } = answer.body;
+            return typeof challenge_id === "string" && typeof nonce === "string"
+                ? { challengeId: challenge_id, nonce }
+                : refused("server");
+        },
+        apple: ({ challengeId, identityToken, authorizationCode, name }: AppleProof) =>
+            appleAsk("", {
+                challenge_id: challengeId,
+                identity_token: identityToken,
+                authorization_code: authorizationCode,
+                ...(name ? { name } : {}),
+            }),
+        /** After the person agreed to the terms. */
+        appleCreate: (signupToken: string, teamName: string) =>
+            appleAsk("create/", {
+                signup_token: signupToken,
+                accepted_terms: true,
+                team_name: teamName,
+            }),
         browserStartUrl: (provider: Provider, request: { challenge: string; state: string }) =>
             `${base}${BROWSER}/${provider}/start/?` +
             Object.entries({
@@ -164,6 +233,11 @@ function refusal(reply: Reply, body: Body): Refused {
     if (says("invalid_code")) return refused("wrong-code");
     if (says("mfa_password_only")) return refused("two-step-needed");
     if (says("account_inactive")) return refused("suspended");
+    if (says("apple_unavailable")) return refused("apple-unavailable");
+    if (says("email_in_use")) {
+        const way = typeof body.primary === "string" ? body.primary : undefined;
+        return { ...refused("email-in-use"), ...(way && { way }) };
+    }
     if (says("invalid_grant")) return refused("not-finished");
     if (status === 401) return refused("credentials");
     if (status === 404) return refused("not-ready");

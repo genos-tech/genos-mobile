@@ -34,6 +34,19 @@ export const send: Transport = async (url, init) => {
     }
 };
 
+/** A public file as text, asked for with nothing of the person. Throws on anything but success. */
+export async function fetchText(url: string): Promise<string> {
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), LONGEST_MS);
+    try {
+        const reply = await fetch(url, { ...SAFE, signal: giveUp.signal });
+        if (!reply.ok) throw new Error(`fetch: ${reply.status}`);
+        return await reply.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /**
  * An answer that arrives in pieces. It has no time limit here, because a long answer is a good
  * one: whoever reads it closes it when nothing comes any more.

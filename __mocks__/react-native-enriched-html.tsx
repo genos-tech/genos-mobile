@@ -4,7 +4,7 @@
  * it was told to do is in `commands`. It does not draw or apply a format: only an iPhone does.
  */
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
-import { TextInput } from "react-native";
+import { TextInput, type ViewStyle } from "react-native";
 
 import { draftPlain, RICH } from "../shared/rich";
 
@@ -18,6 +18,7 @@ type Props = {
     placeholder?: string;
     accessibilityLabel?: string;
     autoFocus?: boolean;
+    style?: ViewStyle;
     onChangeText?: (e: { nativeEvent: { value: string } }) => void;
     onChangeHtml?: (e: { nativeEvent: { value: string } }) => void;
     onChangeState?: (e: { nativeEvent: unknown }) => void;
@@ -114,6 +115,7 @@ export function EnrichedTextInput(props: Props) {
             placeholder={props.placeholder}
             accessibilityLabel={props.accessibilityLabel}
             autoFocus={props.autoFocus}
+            style={props.style}
             onFocus={props.onFocus}
             onBlur={props.onBlur}
         />
