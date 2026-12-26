@@ -38,6 +38,8 @@ export interface TaskRow {
     projectName: string;
     isMilestone: boolean;
     milestoneId: number | null;
+    /** Missing in a page kept by an older version of the app. */
+    sprintId?: number | null;
 }
 
 /** One status as a project calls it. */
@@ -93,6 +95,9 @@ export interface TaskChange {
     collaborators?: Person[];
 }
 
+const dayIn = (value: unknown): string | null =>
+    /^\d{4}-\d{2}-\d{2}/.exec(text(value))?.[0] ?? null;
+
 /** Another task or a milestone that a task names. */
 export interface TaskRef {
     id: string;
@@ -132,6 +137,41 @@ export interface Change {
     value: string;
     by: string;
     at: number;
+}
+
+export interface Milestone {
+    id: number;
+    /** Its own task: the screen that shows it, and its tasks. */
+    taskId: string;
+    title: string;
+    status: Status;
+    customStatus: number | null;
+    due: string | null;
+    sprintId: number | null;
+    /** Its tasks, and how many of them are finished. */
+    total: number;
+    closed: number;
+}
+
+export interface Sprint {
+    id: number;
+    name: string;
+    /** Its first and last day. */
+    start: string;
+    end: string;
+    archived: boolean;
+}
+
+/** The milestones and sprints of a project. */
+export interface ProjectPlan {
+    milestones: Milestone[];
+    sprints: Sprint[];
+}
+
+export interface NewMilestone {
+    title: string;
+    due: string | null;
+    sprintId: number | null;
 }
 
 export interface TaskPage {
@@ -229,6 +269,7 @@ function toRow(row: Raw): TaskRow | null {
         projectName: text(isRow(project) ? project.projectName : row.projectName),
         isMilestone: row.isMilestone === true,
         milestoneId: numberOf(row.milestoneId),
+        sprintId: numberOf(row.sprintId),
     };
 }
 
@@ -553,6 +594,54 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 parent_task_id: Number(parent),
                 is_init_task: false,
             });
+        },
+
+        async plan(projectId: number): Promise<ProjectPlan> {
+            const query = { project_id: String(projectId) };
+            const [milestones, sprints] = await Promise.all([
+                api.get<{ milestones?: unknown } | null>("/api/v2/milestone/list/", {
+                    ...query,
+                    without: "description",
+                }),
+                api.get<{ sprints?: unknown } | null>("/api/v2/sprint/list/", query),
+            ]);
+            return {
+                milestones: rowsOf(milestones?.milestones).flatMap((row) => {
+                    const id = numberOf(row.milestoneId);
+                    const taskId = idOf(row.taskId);
+                    if (id === null || !taskId) return [];
+                    return {
+                        id,
+                        taskId,
+                        title: text(row.title),
+                        status: statusOf(row.status),
+                        customStatus: numberOf(row.customStatusId),
+                        due: dayIn(row.dueDate),
+                        sprintId: numberOf(row.sprintId),
+                        total: numberOf(row.tasksTotal) ?? 0,
+                        closed: numberOf(row.tasksClosed) ?? 0,
+                    };
+                }),
+                sprints: rowsOf(sprints?.sprints).flatMap((row) => {
+                    const id = numberOf(row.sprintId);
+                    const [start, end] = [dayIn(row.startDate), dayIn(row.endDate)];
+                    if (id === null || !start || !end) return [];
+                    const archived = text(row.status).toLowerCase() === "archived";
+                    return { id, name: text(row.name), start, end, archived };
+                }),
+            };
+        },
+
+        /** Not safe to repeat. Returns the id of the milestone's own task. */
+        async createMilestone(projectId: number, fields: NewMilestone): Promise<string> {
+            const answer = await api.post<{ milestone?: unknown } | null>("/api/v2/milestone/", {
+                project_id: projectId,
+                title: fields.title,
+                due_date: fields.due,
+                sprint_id: fields.sprintId,
+            });
+            const made = answer?.milestone;
+            return (isRow(made) && idOf(made.taskId)) || "";
         },
 
         /** The fields the project added, in its order. */

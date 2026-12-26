@@ -130,6 +130,15 @@ function Root() {
                             options={{ presentation: "modal", title: t.chatPage.add.title }}
                         />
                         <Stack.Screen
+                            name="new-milestone"
+                            options={{
+                                ...sheet,
+                                ...solidBar,
+                                sheetAllowedDetents: [1],
+                                title: t.tasks.plan.new,
+                            }}
+                        />
+                        <Stack.Screen
                             name="capture"
                             options={{
                                 ...sheet,
