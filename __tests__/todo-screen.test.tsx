@@ -226,6 +226,16 @@ test("a change that the server refuses is told once, with its name", async () =>
     expect(box("Order ink").props.accessibilityState).toEqual({ checked: false });
 });
 
+test("the menu leads to the tags and the repeating ones, also before there is a tag", async () => {
+    await show(new FakeTodoServer());
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "Tags and repeating to-dos" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Edit tags" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/todo-tags");
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Repeating to-dos" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/todo-repeats");
+});
+
 test("the tab opens on the part that was used last", async () => {
     const tasks = new FakeTaskServer();
     tasks.tasks = [task(1, { title: "Label the keys" })];
@@ -309,7 +319,11 @@ describe("what a row offers", () => {
         expect(currentPick()!.options.map(({ name, selected }) => [name, selected])).toEqual([
             ["Sales", false],
             ["No tag", true],
+            ["New tag", false],
         ]);
+        // A new one is made on its own sheet, and put on this to-do.
+        await act(async () => currentPick()!.onPick("new"));
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/todo-tag?forTodo="));
         await act(async () => currentPick()!.onPick("3"));
         await waitFor(() => expect(server.rows[0]!.categoryId).toBe(3));
         await choose(/^Print tickets/, "tag");

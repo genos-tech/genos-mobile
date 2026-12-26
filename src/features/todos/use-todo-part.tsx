@@ -1,5 +1,5 @@
 /** The to-dos as a part of the Tasks tab: its rows, what stands there without any, its filter. */
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { type ReactElement, useMemo } from "react";
 
 import { Button } from "@/components/button";
@@ -37,8 +37,8 @@ export interface TodoPart {
     empty: ReactElement;
     /** Above the rows. */
     header: ReactElement;
-    /** For the bar. Null when there is nothing to choose from. */
-    menu: ReactElement | null;
+    /** For the bar: the filter by tag, and the ways to the tags and the repeating ones. */
+    menu: ReactElement;
     refresh: () => Promise<unknown> | void;
 }
 
@@ -47,6 +47,7 @@ export function useTodoPart(front: boolean): TodoPart {
     const t = useMessages();
     const times = useTimes();
     const today = useToday();
+    const router = useRouter();
     const todos = useTodoActions();
     const { status, todos: all, tags, repeats, asOf, offline, putBack } = useTodos(front);
     const { tick, stays } = useTick();
@@ -106,6 +107,7 @@ export function useTodoPart(front: boolean): TodoPart {
         };
         const groups = arrange(all, { ...options, tag, stays });
         const again = repeats
+            .filter(({ paused }) => !paused)
             .filter(({ tagId }) => tag === "all" || tagId === (tag === "none" ? null : tag))
             .flatMap((repeat) => {
                 const next = nextDue(repeat.rule, repeat.start, options.today);
@@ -143,6 +145,7 @@ export function useTodoPart(front: boolean): TodoPart {
                                   next={next}
                                   today={today}
                                   times={times}
+                                  onPress={() => router.push(`/todo-repeat?id=${repeat.id}`)}
                                   {...placeOf(entries.length + index, count)}
                               />
                           ),
@@ -201,7 +204,7 @@ export function useTodoPart(front: boolean): TodoPart {
             ...fold("coming", t.todos.coming),
             ...fold("done", t.todos.doneToday),
         ];
-    }, [all, tags, repeats, tag, stays, open, setOpen, today, times, tick, acts, t]);
+    }, [all, tags, repeats, tag, stays, open, setOpen, today, times, tick, acts, t, router]);
 
     const retry = () => (todos ? void todos.again() : retryData());
     const empty = ready ? (
@@ -246,28 +249,49 @@ export function useTodoPart(front: boolean): TodoPart {
                 )}
             </>
         ),
-        menu: tags.length ? (
+        menu: (
             <Stack.Toolbar.Menu
                 key="tags"
                 icon={
-                    tag === "all"
-                        ? "line.3.horizontal.decrease"
-                        : "line.3.horizontal.decrease.circle.fill"
+                    tag !== "all"
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : tags.length
+                          ? "line.3.horizontal.decrease"
+                          : "tag"
                 }
                 accessibilityLabel={
-                    tag === "all" ? t.tasks.filter.open : `${t.tasks.filter.open}, ${tagName}`
+                    tag !== "all"
+                        ? `${t.tasks.filter.open}, ${tagName}`
+                        : tags.length
+                          ? t.tasks.filter.open
+                          : t.todoSetup.more
                 }
             >
-                {choices.map(({ key, name }) => (
-                    <Stack.Toolbar.MenuAction
-                        key={key}
-                        isOn={key === tag}
-                        onPress={() => setTag(key)}
-                    >
-                        {name}
+                {tags.length ? (
+                    <Stack.Toolbar.Menu inline>
+                        {choices.map(({ key, name }) => (
+                            <Stack.Toolbar.MenuAction
+                                key={key}
+                                isOn={key === tag}
+                                onPress={() => setTag(key)}
+                            >
+                                {name}
+                            </Stack.Toolbar.MenuAction>
+                        ))}
+                    </Stack.Toolbar.Menu>
+                ) : null}
+                <Stack.Toolbar.Menu inline>
+                    <Stack.Toolbar.MenuAction icon="tag" onPress={() => router.push("/todo-tags")}>
+                        {t.todoSetup.editTags}
                     </Stack.Toolbar.MenuAction>
-                ))}
+                    <Stack.Toolbar.MenuAction
+                        icon="repeat"
+                        onPress={() => router.push("/todo-repeats")}
+                    >
+                        {t.todoSetup.repeating}
+                    </Stack.Toolbar.MenuAction>
+                </Stack.Toolbar.Menu>
             </Stack.Toolbar.Menu>
-        ) : null,
+        ),
     };
 }

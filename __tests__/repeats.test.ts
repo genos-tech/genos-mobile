@@ -1,4 +1,4 @@
-import { isDueOn, nextDue } from "@shared/repeats";
+import { isDueOn, nextDue, ruleOf, specOf } from "@shared/repeats";
 
 /** The days of the first weeks or months after its start that a rule is due on. */
 const days = (rule: string, start: string, most: number) => {
@@ -49,4 +49,36 @@ test("what cannot be read is never due", () => {
     }
     expect(isDueOn("RRULE:FREQ=DAILY", "someday", "2026-12-26")).toBe(false);
     expect(isDueOn("RRULE:FREQ=DAILY", "2026-12-27", "2026-12-26")).toBe(false);
+});
+
+describe("a rule as the person sets it", () => {
+    test("is read and written back as the web app writes it", () => {
+        for (const rule of [
+            "RRULE:FREQ=DAILY",
+            "RRULE:FREQ=DAILY;INTERVAL=3;COUNT=10",
+            "RRULE:FREQ=WEEKLY;BYDAY=SU,TU,SA",
+            "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;UNTIL=20271231",
+            "RRULE:FREQ=MONTHLY",
+            "RRULE:FREQ=YEARLY;UNTIL=20300101",
+        ]) {
+            expect(ruleOf(specOf(rule)!)).toBe(rule);
+        }
+    });
+
+    test("an end with a time is its day, and a rule that is not one is null", () => {
+        expect(specOf("RRULE:FREQ=DAILY;UNTIL=20271231T145959Z")!.ends).toEqual({
+            kind: "on",
+            day: "2027-12-31",
+        });
+        expect(specOf("RRULE:FREQ=HOURLY")).toBeNull();
+        expect(specOf("")).toBeNull();
+    });
+
+    test("days are written once and in order, and only for a weekly one", () => {
+        const spec = { interval: 1, ends: { kind: "never" } } as const;
+        expect(ruleOf({ ...spec, every: "WEEKLY", weekdays: [5, 1, 5] })).toBe(
+            "RRULE:FREQ=WEEKLY;BYDAY=MO,FR"
+        );
+        expect(ruleOf({ ...spec, every: "DAILY", weekdays: [1] })).toBe("RRULE:FREQ=DAILY");
+    });
 });
