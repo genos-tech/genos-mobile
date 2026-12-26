@@ -5,8 +5,9 @@ folder = ARGV.fetch(0)
 project = Xcodeproj::Project.new(File.join(folder, "Touch.xcodeproj"))
 host = project.new_target(:application, "Host", :ios, "18.0", nil, :swift)
 tests = project.new_target(:ui_test_bundle, "Touch", :ios, "18.0", nil, :swift)
-{ host => "Host.swift", tests => "TouchTests.swift" }.each do |target, file|
-    target.add_file_references([project.new_file(File.join(folder, file))])
+names = Dir.glob("*Tests.swift", base: folder).sort
+{ host => ["Host.swift"], tests => names }.each do |target, files|
+    target.add_file_references(files.map { |file| project.new_file(File.join(folder, file)) })
     target.build_configurations.each do |configuration|
         configuration.build_settings.merge!(
             "GENERATE_INFOPLIST_FILE" => "YES",

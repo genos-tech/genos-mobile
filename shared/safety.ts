@@ -114,10 +114,15 @@ export function createSafety(options: {
     userId: string;
     /** The open team: a person is reported in it. */
     teamId: string;
+    /**
+     * What was known in the person's team that was open before. Blocking someone is for the whole
+     * account, so it is newer than what this team's copy says.
+     */
+    known?: SafetyState | null;
     now?: () => number;
     onError?: (error: unknown) => void;
 }) {
-    const { store, api, userId: me, teamId, now = Date.now, onError = () => {} } = options;
+    const { store, api, userId: me, teamId, known, now = Date.now, onError = () => {} } = options;
     let state: SafetyState = { ...OFF, round: 0 };
     const listeners = new Set<() => void>();
     /** Counts the blocks and unblocks made here: a list asked for before one is from before it. */
@@ -231,6 +236,8 @@ export function createSafety(options: {
         /** Reading and answering reports, for those who do. */
         answers: createReportAnswers(api, onError),
         get: () => state,
+        /** Its team is not the open one any more: what comes of a request is not told there. */
+        hasEnded: () => stopped,
 
         subscribe(listener: () => void) {
             listeners.add(listener);
@@ -240,11 +247,24 @@ export function createSafety(options: {
         /** What is on the device. */
         async open() {
             try {
-                const kept = JSON.parse((await store.mark(KEY)) ?? "null") as {
+                let kept = JSON.parse((await store.mark(KEY)) ?? "null") as {
                     supportReasons?: string[];
                     blocked?: Blocked[];
                     complete?: boolean;
                 } | null;
+                if (known?.on) {
+                    const all = known.list === "ready";
+                    // Without the whole list, those from before still count.
+                    const before = (all ? null : kept?.blocked) ?? [];
+                    kept = {
+                        supportReasons: [...known.supportReasons],
+                        blocked: [
+                            ...known.blocked,
+                            ...before.filter(({ id }) => !known.ids.has(id)),
+                        ],
+                        complete: all || kept?.complete,
+                    };
+                }
                 if (!kept) return;
                 const blocked = Array.isArray(kept.blocked) ? kept.blocked : [];
                 publish({
@@ -254,6 +274,7 @@ export function createSafety(options: {
                     ids: new Set(blocked.map(({ id }) => id)),
                     list: kept.complete ? "ready" : "loading",
                 });
+                if (known?.on) keep();
             } catch (error) {
                 onError(error);
             }

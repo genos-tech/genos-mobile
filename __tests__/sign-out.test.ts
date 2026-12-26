@@ -10,7 +10,12 @@ import { session } from "@/features/session/session";
 import { testGrant } from "@/features/session/test-session";
 
 import { account } from "./helpers/fake-session";
-import { files, openDatabaseAsync, trouble } from "./helpers/fake-sqlite";
+import {
+    defaultDatabaseDirectory,
+    files,
+    openDatabaseAsync,
+    trouble,
+} from "./helpers/fake-sqlite";
 
 jest.mock("expo-sqlite", () => jest.requireActual("./helpers/fake-sqlite"));
 jest.mock("expo-crypto", () => ({
@@ -157,7 +162,7 @@ test("a chat that is taken away takes the files with it", async () => {
 test("the database is left out of backups", async () => {
     await session.start(testGrant());
     await startData(account);
-    expect(mockLeftOut).toContain("file:///var/mobile/My%20App/Documents/SQLite");
+    expect(mockLeftOut).toContain(`file://${encodeURI(defaultDatabaseDirectory)}`);
     await session.signOut();
 });
 

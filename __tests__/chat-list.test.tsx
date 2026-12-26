@@ -19,6 +19,10 @@ jest.mock("expo-router", () => ({
     Color: {},
 }));
 const mockRouter = { push: mockPush };
+jest.mock(
+    "react-native-safe-area-context",
+    () => jest.requireActual("react-native-safe-area-context/jest/mock").default
+);
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),

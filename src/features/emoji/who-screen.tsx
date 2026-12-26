@@ -1,6 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { openPersonUnder } from "@/features/people/open-person";
 import { useBlockedIds } from "@/features/safety/use-safety";
+import { useTasks } from "@/features/tasks/use-tasks";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
@@ -23,13 +24,29 @@ function detentsFor(height: number, room: number): number[] {
     return part < 0.5 ? [Math.max(0.2, part)] : [0.5, 1];
 }
 
+/** What the reactions are on: a message of a chat, or a comment of a task. */
+export type Reacted = { messageId: string } | { taskId: string; commentId: number };
+
+/** The reactions of a comment as the task's page has them now, or null for a message. */
+function useCommentReactions(of: Reacted): Reaction[] | null {
+    const tasks = useTasks();
+    const key = "taskId" in of ? (`task:${of.taskId}` as const) : null;
+    const page = useSyncExternalStore(tasks?.subscribe ?? never, () =>
+        key && tasks ? tasks.get(key).value : null
+    );
+    if (!("commentId" in of) || !page) return null;
+    return page.comments.find((one) => one.id === of.commentId)?.reactions ?? [];
+}
+
+const never = () => () => {};
+
 /** The reactions of one message as they are on the device now. */
-function useReactions(messageId: string): Reaction[] | null {
+function useMessageReactions(messageId: string | null): Reaction[] | null {
     const state = useDataState();
     const store = state.status === "ready" ? state.data.store : null;
     const [reactions, setReactions] = useState<Reaction[] | null>(null);
     useEffect(() => {
-        if (!store) return;
+        if (!store || messageId === null) return;
         let here = true;
         const read = () =>
             void store.byIds([messageId]).then(([message]) => {
@@ -46,7 +63,7 @@ function useReactions(messageId: string): Reaction[] | null {
 }
 
 /** Who reacted to a message, all together or one emoji at a time. */
-export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: string }) {
+export function WhoScreen({ of, emoji }: { of: Reacted; emoji?: string }) {
     const t = useMessages();
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -54,9 +71,11 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
     const [height, setHeight] = useState<number | null>(null);
     const state = useDataState();
     const me = state.status === "ready" ? state.data.userId : null;
+    const onMessage = useMessageReactions("messageId" in of ? of.messageId : null);
+    const onComment = useCommentReactions(of);
     const blocked = useBlockedIds();
     const reactions =
-        useReactions(messageId)?.filter(({ user }) => !blocked.has(user?.userId ?? "")) ?? null;
+        (onComment ?? onMessage)?.filter(({ user }) => !blocked.has(user?.userId ?? "")) ?? null;
     const [wanted, setWanted] = useState<string | null>(emoji ?? null);
     const read = reactions !== null;
     useEffect(() => {

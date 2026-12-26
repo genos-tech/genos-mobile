@@ -3,7 +3,6 @@ import type { Strings } from "./types";
 
 export const safetyJa: Strings<typeof safetyEn> = {
     report: {
-        options: "{name}さんのコメントのメニュー",
         message: "メッセージを報告",
         comment: "コメントを報告",
         person: "この人を報告",

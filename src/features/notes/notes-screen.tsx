@@ -1,5 +1,6 @@
 /** The tab: where the notes are, and the ones opened last. */
 import { Stack } from "expo-router";
+import { UndoBar } from "@/components/undo";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
 
@@ -130,6 +131,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 // The rows of the sections are there also with nothing in them.
                 empty={<Message title={t.notes.empty} />}
             />
+            <UndoBar />
         </>
     );
 }

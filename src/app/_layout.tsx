@@ -10,6 +10,8 @@ import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
+import { useChangingTeam } from "@/features/teams/change-team";
+import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
@@ -41,6 +43,9 @@ function Root() {
     const account = session.status === "signed-in" ? session.account : null;
     /** The app itself opens, and loads anything, only once it is clear for whom. */
     const open = account && isOpen(account) ? account : null;
+    /** While another team opens, no screen of either is there. */
+    const changing = useChangingTeam() !== null;
+    const inTeam = !outdated && open !== null && !changing;
 
     useTestPath(open !== null);
     useWaitingLink(restoring, open !== null);
@@ -75,14 +80,22 @@ function Root() {
     return (
         <ThemeProvider value={navigationTheme(scheme === "dark" ? "dark" : "light")}>
             <KeyboardProvider>
-                {/* Before the screens, so that it waits under them. Taken down with the sign-in. */}
-                {!outdated && open ? <KeptViewKeeper /> : null}
-                {!outdated && open ? <NotNotified /> : null}
+                {/* Before the screens, so that it waits under them. Taken down with the sign-in,
+                    and when another team opens. */}
+                {inTeam ? <KeptViewKeeper /> : null}
+                {inTeam ? <NotNotified /> : null}
+                {inTeam ? <TeamGone /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
                     </Stack.Protected>
-                    <Stack.Protected guard={!outdated && open !== null}>
+                    <Stack.Protected guard={!outdated && open !== null && changing}>
+                        <Stack.Screen
+                            name="changing-team"
+                            options={{ headerShown: false, animation: "none" }}
+                        />
+                    </Stack.Protected>
+                    <Stack.Protected guard={inTeam}>
                         {/* The title is what the back button of a screen over the tabs says. */}
                         <Stack.Screen
                             name="(tabs)"
@@ -103,6 +116,10 @@ function Root() {
                         <Stack.Screen
                             name="new-chat"
                             options={{ presentation: "modal", title: t.newChat.title }}
+                        />
+                        <Stack.Screen
+                            name="add-people"
+                            options={{ presentation: "modal", title: t.chatPage.add.title }}
                         />
                         <Stack.Screen
                             name="capture"
@@ -129,6 +146,39 @@ function Root() {
                                 sheetAllowedDetents: [0.7, 1],
                                 title: t.remind.title,
                             }}
+                        />
+                        <Stack.Screen
+                            name="status"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.status.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="edit-profile"
+                            options={{ presentation: "modal", title: t.editProfile.title }}
+                        />
+                        <Stack.Screen
+                            name="edit-team"
+                            options={{ presentation: "modal", title: t.team.editTitle }}
+                        />
+                        <Stack.Screen
+                            name="edit-group"
+                            options={{ presentation: "modal", title: t.chatPage.manage.title }}
+                        />
+                        <Stack.Screen
+                            name="delete-group"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.chatPage.manage.delete.open,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="invite"
+                            options={{ presentation: "modal", title: t.invite.title }}
                         />
                         <Stack.Screen
                             name="todo"
@@ -158,6 +208,10 @@ function Root() {
                         <Stack.Screen
                             name="reactions"
                             options={{ ...sheet, title: t.reactions.title, headerShown: false }}
+                        />
+                        <Stack.Screen
+                            name="history"
+                            options={{ ...sheet, ...solidBar, title: t.tasks.history }}
                         />
                         <Stack.Screen
                             name="gif"
@@ -198,6 +252,14 @@ function Root() {
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
+                        />
+                        <Stack.Screen
+                            name="join-team"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.joinTeam.title,
+                            }}
                         />
                         <Stack.Screen
                             name="settings"

@@ -2,6 +2,8 @@ import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 
 import { useCapture } from "@/features/capture/use-capture";
+import { TeamAccountButton } from "@/features/teams/account-button";
+import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
 import type { Scope } from "@shared/find";
@@ -21,15 +23,22 @@ export function TabToolbar({
 }) {
     const t = useMessages();
     const router = useRouter();
+    const { teams, open } = useTeams();
     const toCheck = useCapture()?.items.filter((item) => item.stopped).length ?? 0;
     return (
         <>
             <Stack.Toolbar placement="left">
-                <Stack.Toolbar.Button
-                    icon="person.crop.circle"
-                    accessibilityLabel={t.account.open}
-                    onPress={() => router.push("/account")}
-                />
+                {teams && open && teams.length > 1 ? (
+                    <Stack.Toolbar.View>
+                        <TeamAccountButton team={open} teams={teams} />
+                    </Stack.Toolbar.View>
+                ) : (
+                    <Stack.Toolbar.Button
+                        icon="person.crop.circle"
+                        accessibilityLabel={t.account.open}
+                        onPress={() => router.push("/account")}
+                    />
+                )}
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
                 {/* Where the system has no line above the tab bar, its two buttons are here. */}

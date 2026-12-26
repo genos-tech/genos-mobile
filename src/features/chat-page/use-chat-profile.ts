@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useChat, useChats } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
 import { log } from "@/platform/log";
-import type { ChatProfileAnswer } from "@shared/chat-profile";
+import type { ChatProfile, ChatProfileAnswer } from "@shared/chat-profile";
 
 interface Read {
     /** Null while nothing was read. */
@@ -19,8 +20,10 @@ export function useChatProfile(id: string, wanted = true) {
     const [attempt, setAttempt] = useState(0);
     useEffect(
         () =>
-            profiles?.onChange((channelId) => {
-                if (channelId === id) setAttempt((n) => n + 1);
+            profiles?.onChange((channelId, answer) => {
+                if (channelId !== id && channelId !== null) return;
+                if (answer) setRead({ answer, failed: false });
+                else setAttempt((n) => n + 1);
             }),
         [profiles, id]
     );
@@ -48,6 +51,17 @@ export function useChatProfile(id: string, wanted = true) {
         setAttempt((n) => n + 1);
     }, [profiles]);
     return { ...read, failed: read.failed || state.status === "failed", retry };
+}
+
+/**
+ * What is known of a chat that is not in the list: one that is archived, or that was taken out of
+ * it. Null for any other, and while it is not known.
+ */
+export function useUnlisted(id: string): ChatProfile | null {
+    const chat = useChat(id);
+    const { list } = useChats();
+    const { answer } = useChatProfile(id, chat === null && list?.status === "ready");
+    return !chat && answer !== "gone" ? answer : null;
 }
 
 /** After how many days the person's plan hides messages of a chat; null when it hides none. */

@@ -5,6 +5,7 @@ import { Alert, RefreshControl, type ScrollViewProps, View } from "react-native"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
+import { Chips } from "@/components/chips";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
@@ -19,6 +20,7 @@ import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
+import { noticeMs } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -36,6 +38,9 @@ type Row =
     | { key: string; activity: Activity; first: boolean; last: boolean };
 
 const keyOf = (row: Row) => row.key;
+
+/** A little longer than "Undo" stays, so a tap at its end still finds nothing sent. */
+const SEND_AFTER_UNDO_MS = 500;
 
 /** Below a focused field, for the button that sends what is in it. */
 const BELOW_FIELD = MIN_TOUCH + spacing.lg;
@@ -55,6 +60,13 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
     const names = useChatNames(userId);
     const { inbox, state, failed } = useInbox();
     const [pulled, setPulled] = useState(false);
+    const [filter, setFilter] = useState<"all" | "unread">("all");
+    /** Opened while only the unread are shown: they stay until the filter is touched again. */
+    const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+    const show = (next: "all" | "unread") => {
+        setOpened(new Set());
+        setFilter(next);
+    };
     const ready = state?.status === "ready";
 
     useEffect(() => {
@@ -107,13 +119,27 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         },
         [inbox, notKept, t]
     );
+    const markAll = useCallback(() => {
+        if (!inbox) return;
+        haptics.selection();
+        rowLeaves();
+        setOpened(new Set());
+        void inbox.markAll(noticeMs() + SEND_AFTER_UNDO_MS).then((marked) => {
+            if (!marked) return;
+            offerUndo(format(t.inbox.markedAll, { count: marked.count }), () => {
+                rowLeaves();
+                void marked.undo().catch(notKept);
+            });
+        }, notKept);
+    }, [inbox, notKept, t]);
     /** Opening it is seeing it. */
     const open = useCallback(
         (key: string, target: Target | null) => {
+            if (filter === "unread") setOpened((before) => new Set(before).add(key));
             inbox?.mark(key, true).catch(notKept);
             if (target) openTarget(target);
         },
-        [inbox, notKept]
+        [inbox, notKept, filter]
     );
 
     const router = useRouter();
@@ -142,6 +168,10 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
             : null
     );
 
+    // For the pictures: what is left with only the unread, and after "Mark all".
+    useTestPress("inbox-unread", state?.activities.length ? () => show("unread") : null);
+    useTestPress("inbox-mark-all", state?.unread ? markAll : null);
+
     const remind = useCallback(
         (messageId: string) => router.push(`/remind?messageId=${messageId}`),
         [router]
@@ -149,6 +179,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
 
     const pull = async () => {
         setPulled(true);
+        setOpened(new Set());
         inbox?.tidy();
         await inbox?.refresh();
         setPulled(false);
@@ -157,7 +188,12 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
 
     const rows = useMemo((): Row[] => {
         if (!state || state.status !== "ready") return [];
-        const { requests, activities, open: toAnswer, unread } = state;
+        const { requests, open: toAnswer, unread } = state;
+        // A request waits for an answer, so it is always among what is unread.
+        const activities =
+            filter === "all"
+                ? state.activities
+                : state.activities.filter((one) => !one.read || opened.has(one.entry.key));
         return [
             ...(requests.length
                 ? [{ key: "requests", heading: t.inbox.requests, count: toAnswer }]
@@ -173,7 +209,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 last: index === activities.length - 1,
             })),
         ];
-    }, [state, t]);
+    }, [state, t, filter, opened]);
 
     const offline = state?.offline ?? false;
     return (
@@ -183,7 +219,20 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 keyExtractor={keyOf}
                 renderItem={({ item }) =>
                     "heading" in item ? (
-                        <Heading text={item.heading} count={item.count} />
+                        <Heading
+                            text={item.heading}
+                            count={item.count}
+                            action={
+                                item.key === "activities" && item.count ? (
+                                    <Button
+                                        small
+                                        variant="link"
+                                        title={t.inbox.markAll}
+                                        onPress={markAll}
+                                    />
+                                ) : undefined
+                            }
+                        />
                     ) : "request" in item ? (
                         <RequestCard
                             request={item.request}
@@ -222,27 +271,51 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                 }
                 ListHeaderComponent={
-                    ready && offline && state.asOf ? (
-                        <View
-                            style={{
-                                flexDirection: "row",
-                                paddingHorizontal: spacing.md,
-                                paddingVertical: spacing.xs,
-                            }}
-                        >
-                            <Pill
-                                grouped
-                                icon="wifi.slash"
-                                text={format(t.inbox.offline, {
-                                    time: times.moment(state.asOf, now),
-                                })}
+                    <>
+                        {ready && offline && state.asOf ? (
+                            <View
+                                style={{
+                                    flexDirection: "row",
+                                    paddingHorizontal: spacing.md,
+                                    paddingVertical: spacing.xs,
+                                }}
+                            >
+                                <Pill
+                                    grouped
+                                    icon="wifi.slash"
+                                    text={format(t.inbox.offline, {
+                                        time: times.moment(state.asOf, now),
+                                    })}
+                                />
+                            </View>
+                        ) : null}
+                        {ready && (state.requests.length || state.activities.length) ? (
+                            <Chips
+                                value={filter}
+                                onChange={show}
+                                options={[
+                                    { value: "all", label: t.inbox.filters.all },
+                                    { value: "unread", label: t.inbox.filters.unread },
+                                ]}
                             />
-                        </View>
-                    ) : undefined
+                        ) : null}
+                    </>
                 }
                 ListEmptyComponent={
                     <EmptyPlace>
-                        {ready ? (
+                        {ready && filter === "unread" && state.activities.length ? (
+                            <Message
+                                icon="checkmark.circle"
+                                title={t.inbox.nothingUnread.title}
+                                body={t.inbox.nothingUnread.body}
+                            >
+                                <Button
+                                    variant="link"
+                                    title={t.inbox.nothingUnread.showAll}
+                                    onPress={() => show("all")}
+                                />
+                            </Message>
+                        ) : ready ? (
                             <Message
                                 icon="tray"
                                 title={t.inbox.empty.title}

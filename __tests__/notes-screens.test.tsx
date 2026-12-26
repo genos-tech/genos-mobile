@@ -33,6 +33,9 @@ jest.mock("expo-router", () => {
     };
 });
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("react-native-safe-area-context", () => ({
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
 
 const at = new Date().setMinutes(10, 0, 0);

@@ -1,10 +1,8 @@
 /** Report and block on a task's comments: what folds, and the way to report one. */
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 
-import { Menu } from "@/components/menu";
+import type { MenuItem } from "@/components/menu";
 import { useMessages } from "@/i18n";
-import { colors, MIN_TOUCH, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { format } from "@shared/format";
 import type { TaskComment } from "@shared/task-server";
@@ -30,50 +28,25 @@ export function useCommentFold(comment: TaskComment, marked: boolean) {
     };
 }
 
-/** "…" beside a comment of somebody else: report it. Nothing while report and block is off. */
-export function CommentMenu({
-    taskId,
-    comment,
-    time,
-}: {
-    taskId: string;
-    comment: TaskComment;
-    time: string;
-}) {
+/** The end of a comment's menu: report it. Somebody else's only, and not while this is off. */
+export function useReportItems(taskId: string) {
     const t = useMessages();
     const safety = useSafety();
     const state = useSafetyState();
-    const scale = useIconScale();
-    const person = writer(comment);
-    if (!state?.on || !person || person.id === safety?.userId) return null;
-    const report = () =>
-        openReport({
-            item: { kind: "task_comment", taskId: Number(taskId), commentId: comment.id },
-            title: "comment",
-            quote: {
-                name: person.name,
-                time,
-                text: plainText(readBody(comment.body, t.chats.row.refs), t.chats.row.media),
-            },
-            person,
-        });
-    return (
-        <Menu
-            label={format(t.safety.report.options, { name: person.name })}
-            items={[
-                { title: t.safety.report.comment, icon: "exclamationmark.bubble", run: report },
-            ]}
-            style={{
-                width: MIN_TOUCH,
-                height: MIN_TOUCH,
-                alignItems: "center",
-                justifyContent: "center",
-                // The row of the name keeps its height; the button reaches past it.
-                marginVertical: -12,
-                marginStart: "auto",
-            }}
-        >
-            <SymbolView name="ellipsis" tintColor={colors.textSecondary} size={17 * scale} />
-        </Menu>
-    );
+    return (comment: TaskComment, time: string): MenuItem[] => {
+        const person = writer(comment);
+        if (!state?.on || !person || person.id === safety?.userId) return [];
+        const report = () =>
+            openReport({
+                item: { kind: "task_comment", taskId: Number(taskId), commentId: comment.id },
+                title: "comment",
+                quote: {
+                    name: person.name,
+                    time,
+                    text: plainText(readBody(comment.body, t.chats.row.refs), t.chats.row.media),
+                },
+                person,
+            });
+        return [{ title: t.safety.report.comment, icon: "exclamationmark.bubble", run: report }];
+    };
 }

@@ -11,18 +11,16 @@ import { openWebsite } from "@/platform/browser";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { spacing } from "@/theme";
 import { format } from "@shared/format";
+import { namePart } from "@shared/team-door";
 
 import { type Signup, useFlow } from "./flow";
 import { problemText } from "./problem";
 import { createAppleAccount } from "./sign-in";
 
-/** The web's rule for the first workspace's name (`firstWorkspace.ts` in genos-frontend). */
-const NAME_PART_MAX = 40;
-
-function workspaceName(name: string, template: string): string {
-    const part = Array.from(name.replace(/\s+/g, " ").trim()).slice(0, NAME_PART_MAX).join("");
-    // Without a name the server picks one. An address must not become a team's name.
-    return part && !part.includes("@") ? format(template, { name: part.trim() }) : "";
+/** Without a name the server picks one. */
+export function workspaceName(name: string, template: string): string {
+    const part = namePart(name);
+    return part ? format(template, { name: part }) : "";
 }
 
 // Apple's own forwarding addresses: the second domain is for new ones from late 2026
