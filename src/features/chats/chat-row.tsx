@@ -59,13 +59,15 @@ export const ChatListRow = memo(function ChatListRow({
     // The marks grow with the words beside them.
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     const row = chatRow(chat, userId, t.chats.row, draft);
-    const unread = row.unread !== null;
+    const unread = row.unread !== null || row.marked;
     const time = row.at === null ? "" : times.short(row.at, now);
     const line = row.from
         ? format(t.chats.row.said, { name: row.from, text: row.text })
         : row.text;
 
-    const { leading, trailing } = chatSwipe(t, { unread, muted, pinned }, (act) =>
+    // Offered by a server that keeps the mark, for a chat with something in it.
+    const canUnread = chat.markedUnread !== undefined && chat.latestMessage !== null;
+    const { leading, trailing } = chatSwipe(t, { unread, canUnread, muted, pinned }, (act) =>
         onAct(chat, act, row.name)
     );
 
@@ -75,6 +77,7 @@ export const ChatListRow = memo(function ChatListRow({
         muted && t.chats.row.muted,
         online && t.chats.row.online,
         row.unread && format(t.chats.row.unread, { count: row.unread }),
+        row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
         row.text && line,
         time,
@@ -208,7 +211,9 @@ export const ChatListRow = memo(function ChatListRow({
                             >
                                 {line}
                             </ThemedText>
-                            {unread ? (
+                            {row.marked ? (
+                                <Dot />
+                            ) : unread ? (
                                 <Badge label={row.unread ?? ""} mentioned={row.mentioned} />
                             ) : null}
                         </View>
@@ -218,6 +223,23 @@ export const ChatListRow = memo(function ChatListRow({
         </Swipe>
     );
 });
+
+/** The badge of a chat marked unread by hand: the same circle, with nothing to count. */
+function Dot() {
+    const size = 12 * Math.max(1, useWindowDimensions().fontScale);
+    return (
+        <View
+            testID="mark-unread"
+            style={{
+                width: size,
+                height: size,
+                marginTop: 4,
+                borderRadius: radius.full,
+                backgroundColor: colors.accent,
+            }}
+        />
+    );
+}
 
 function Badge({ label, mentioned }: { label: string; mentioned: boolean }) {
     // It grows with its number, and one digit stays in a circle.

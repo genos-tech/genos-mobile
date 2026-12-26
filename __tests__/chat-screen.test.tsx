@@ -1663,3 +1663,13 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     await act(async () => answerGif(null));
     expect(field().props.value).toBe("Well");
 });
+
+test("opening a chat takes the person's unread mark off it", async () => {
+    const { chats } = await setup([]);
+    const leave = jest.fn();
+    const opened = jest.spyOn(chats, "opened").mockReturnValue(leave);
+    const view = await show();
+    expect(opened).toHaveBeenCalledWith("c1");
+    await view.unmount();
+    expect(leave).toHaveBeenCalled();
+});
