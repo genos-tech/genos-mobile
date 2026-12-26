@@ -353,7 +353,7 @@ test("a star taken by the server stays, also when the list cannot be read after 
     expect(does.star).toHaveBeenCalledTimes(1);
 });
 
-test("no star in a folder that another team shared", async () => {
+test("a star in a folder that another team shared", async () => {
     mockParams = { section: "team", folder: "8" };
     const shared = { id: 8, section: "team" as const, name: "Theirs", parent: null, role: 2 };
     await show(<SectionScreen />, {
@@ -361,5 +361,10 @@ test("no star in a folder that another team shared", async () => {
         folders: [{ ...shared, external: true }],
         recent: [],
     });
-    expect(button(/^Their note/).props.accessibilityActions).toBeUndefined();
+    await does_(/^Their note/, "Add to Favorites");
+    expect(does.star).toHaveBeenLastCalledWith(
+        { kind: "note", id: "9", noteKind: "personal" },
+        true
+    );
+    expect(spoken(/^Their note/)[0]).toBe("Remove from Favorites");
 });

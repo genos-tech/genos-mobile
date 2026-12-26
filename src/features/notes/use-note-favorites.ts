@@ -12,23 +12,9 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import type { Found } from "@shared/find";
 import { problemOf, type Starred, starredKey } from "@shared/note-folders";
-import type { NoteLists } from "@shared/notes";
 
 const never = () => () => {};
 const NONE: Found[] = [];
-
-/**
- * A star on something of a folder that another team shared is kept with that team's, and so is not
- * in this list.
- */
-function listedHere(one: Starred, lists: NoteLists | null | undefined): boolean {
-    const folder =
-        one.kind === "folder"
-            ? Number(one.id)
-            : lists?.notes.find((note) => note.id === one.id && note.kind === one.noteKind)
-                  ?.folder;
-    return !lists?.folders.some((known) => known.id === folder && known.external);
-}
 
 /** The list is asked for again when the screen comes to the front. */
 export function useFreshFavorites() {
@@ -80,8 +66,8 @@ export function useNoteFavorites() {
         }
     }
 
-    /** Whether a star can be offered on it. */
-    const offers = (one: Starred) => !!does && listedHere(one, data?.notes.get().value);
+    /** Whether stars can be offered at all. */
+    const offers = !!does;
 
     /** The one choice a menu offers: to star it, or to take the star away. */
     const action = (one: Starred): RowAction => {

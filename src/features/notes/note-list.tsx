@@ -115,7 +115,7 @@ export function NoteList({
                         }}
                         path={toRoute({ screen: "note", id: item.note.id, kind: item.note.kind })}
                         actions={
-                            favorites.offers(starredNote(item.note))
+                            favorites.offers
                                 ? [favorites.action(starredNote(item.note))]
                                 : undefined
                         }
@@ -129,7 +129,7 @@ export function NoteList({
                             today={today}
                             times={times}
                             starred={favorites.has(starredNote(item.note))}
-                            onStar={favorites.offers(starredNote(item.note)) ? onStar : undefined}
+                            onStar={favorites.offers ? onStar : undefined}
                             onOpen={openNote}
                         />
                     </Peekable>
