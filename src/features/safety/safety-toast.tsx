@@ -1,4 +1,5 @@
 import { SymbolView } from "expo-symbols";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -6,7 +7,8 @@ import { ThemedText } from "@/components/themed-text";
 import { UndoButton } from "@/features/capture/undo-button";
 import { colors, radius, spacing } from "@/theme";
 
-import { useToast } from "./toast";
+import { hideToast, useToast } from "./toast";
+import { useSafety } from "./use-safety";
 
 /** Over the whole app, above the message field and the tab bar. */
 const ABOVE_BOTTOM = 72;
@@ -14,7 +16,12 @@ const ABOVE_BOTTOM = 72;
 export function SafetyToast() {
     const toast = useToast();
     const insets = useSafeAreaInsets();
-    if (!toast) return null;
+    const signedIn = useSafety() !== null;
+    // It names a person: it does not outlast a sign-out.
+    useEffect(() => {
+        if (!signedIn) hideToast();
+    }, [signedIn]);
+    if (!toast || !signedIn) return null;
     const { action } = toast;
     return (
         <View

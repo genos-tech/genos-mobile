@@ -136,6 +136,33 @@ test("an answer that does not go through says so, and one given already is read 
     expect(screen.queryByRole("button")).toBeNull();
 });
 
+test("an answer somebody else gave first is told to the Inbox, once", async () => {
+    const server = await setup();
+    const onAnswered = jest.fn();
+    await card({ onAnswered });
+    await settle();
+    server.report = { ...open, status: "answered", outcome: "kept" };
+    server.refuses = new ApiError("rejected", 409, false, false, false, "already_answered");
+    await fireEvent.press(button("Handled"));
+    await settle();
+    expect(screen.getByText("No action")).toBeOnTheScreen();
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+});
+
+test("a card on the screen reads again when the Inbox says it was answered", async () => {
+    const server = await setup();
+    const view = await card();
+    await settle();
+    expect(button("Handled")).toBeOnTheScreen();
+    server.report = { ...open, status: "answered", outcome: "handled" };
+    await view.rerender(
+        <ReportCard reportId="r1" fallback="Somebody reported a message" closed />
+    );
+    await settle();
+    expect(screen.getByText("Handled")).toBeOnTheScreen();
+    expect(screen.queryByRole("button")).toBeNull();
+});
+
 test("a report that cannot be read keeps its row's words", async () => {
     const server = await setup();
     server.unreadable = new ApiError("not-found", 404);

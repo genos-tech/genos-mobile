@@ -1,5 +1,5 @@
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -62,6 +62,21 @@ export function ReportCard({
         return known && !(closed && !known.outcome) ? known : "loading";
     });
 
+    // The Inbox may learn of an answer later than this card was drawn.
+    const [wasClosed, setWasClosed] = useState(closed);
+    if (closed !== wasClosed) {
+        setWasClosed(closed);
+        if (closed && typeof state !== "string" && !state.outcome) setState("loading");
+    }
+    /** Answered, and the Inbox does not know yet: by the reader, or by somebody who was first. */
+    const answered = !closed && typeof state !== "string" && !!state.outcome;
+    const tell = useRef(onAnswered);
+    useEffect(() => {
+        tell.current = onAnswered;
+    }, [onAnswered]);
+    useEffect(() => {
+        if (answered) tell.current?.();
+    }, [answered]);
     const loading = state === "loading";
     useEffect(() => {
         if (!loading || !safety || !on) return;
@@ -80,7 +95,6 @@ export function ReportCard({
     const update = (next: ReportDetail) => {
         kept(safety).set(reportId, next);
         setState(next);
-        if (next.outcome) onAnswered?.();
     };
     const reload = () => {
         kept(safety).delete(reportId);

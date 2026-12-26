@@ -12,7 +12,7 @@ import { announce } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { format } from "@shared/format";
 
-import { toBlock } from "./actions";
+import { doneWithBlock, toBlock } from "./actions";
 import { useSafety } from "./use-safety";
 
 /** Says what a block does before it is made. */
@@ -22,6 +22,7 @@ export function BlockScreen() {
     const insets = useSafeAreaInsets();
     const safety = useSafety();
     const [person] = useState(toBlock);
+    useEffect(() => doneWithBlock, []);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const here = useRef(true);

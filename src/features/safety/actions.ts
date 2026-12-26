@@ -34,6 +34,15 @@ export function openBlock(person: Person) {
 export const toReport = (): ReportSubject | null => reporting;
 export const toBlock = (): Person | null => blocking;
 
+/** When the sheet is gone: what others wrote is not kept longer than it is shown. */
+export function doneWithReport() {
+    reporting = null;
+}
+
+export function doneWithBlock() {
+    blocking = null;
+}
+
 /** Undoes a block from the line that told of it, and says how that went. */
 export async function undoBlock(safety: Safety, person: Person) {
     const t = getMessages().safety;
@@ -58,15 +67,14 @@ export async function afterReport(
     block: Person | null
 ): Promise<void> {
     const t = getMessages().safety;
-    haptics.success();
+    const sent = goesTo === "support" ? t.report.sentSupport : t.report.sentTeam;
     if (!block) {
-        return showToast({
-            tone: "done",
-            text: goesTo === "support" ? t.report.sentSupport : t.report.sentTeam,
-        });
+        haptics.success();
+        return showToast({ tone: "done", text: sent });
     }
     const outcome = await safety.block(block);
     if (outcome === "done") {
+        haptics.success();
         return showToast({
             tone: "done",
             text: t.toast.reportedAndBlocked,
@@ -74,6 +82,10 @@ export async function afterReport(
         });
     }
     haptics.error();
+    // Trying again cannot help at the limit: it says what to do instead.
+    if (outcome === "limit") {
+        return showToast({ tone: "problem", text: `${sent} ${t.block.limit}` });
+    }
     showToast({
         tone: "problem",
         text: format(t.toast.notBlocked, { name: block.name }),

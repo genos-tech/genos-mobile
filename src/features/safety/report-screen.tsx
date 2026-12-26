@@ -15,7 +15,7 @@ import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme"
 import { format } from "@shared/format";
 import { REPORT_REASONS, type ReportReason, type Safety } from "@shared/safety";
 
-import { afterReport, type ReportSubject, toReport } from "./actions";
+import { afterReport, doneWithReport, type ReportSubject, toReport } from "./actions";
 import { Card, ChoiceRow, SwitchRow } from "./sheet-parts";
 import { useSafety, useSafetyState } from "./use-safety";
 
@@ -24,6 +24,7 @@ export function ReportScreen() {
     const t = useMessages().safety.report;
     const safety = useSafety();
     const [subject] = useState(toReport);
+    useEffect(() => doneWithReport, []);
     if (safety && subject) return <ReportForm safety={safety} subject={subject} />;
     return <Message icon="exclamationmark.bubble" title={t.nothing} />;
 }
