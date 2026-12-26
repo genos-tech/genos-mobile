@@ -107,14 +107,18 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
     const named = { color: values.accentText, backgroundColor: values.accentSubtle };
     const code = { color: values.text, backgroundColor: values.fieldFill };
     const heading = { fontSize: type.headline.style.fontSize, bold: true };
-    // A mark is drawn centred at `marginLeft`, so that is at least half as wide as the widest one,
-    // or the mark is cut. The words start at `marginLeft + gapWidth`: a mark and `spacing.sm`, as
-    // in a message. One number column has to hold "10.".
-    const list = (middle: number) => ({
+    // Where the library draws each mark: a bullet from `marginLeft - bulletSize` to `marginLeft`,
+    // a number centred on `marginLeft`, a box from `marginLeft`. None may start below 0, or it is
+    // cut. The words start at `marginLeft + gapWidth`.
+    const list = (marginLeft: number, words: number) => ({
         // eslint-disable-next-line no-restricted-syntax -- the library's own name
-        marginLeft: middle * scale,
-        gapWidth: middle * scale + spacing.sm,
+        marginLeft,
+        gapWidth: words - marginLeft,
     });
+    // One size up from the dot, so that it does not touch the edge either.
+    const bullet = 6 * scale;
+    // Half the widest number that one column has to hold, "10.".
+    const number = 13 * scale;
     return {
         mention: {
             "@": { ...named, textDecorationLine: "none" },
@@ -140,8 +144,12 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
             gapWidth: 12,
             color: values.textSecondary,
         },
-        ul: { bulletColor: values.text, bulletSize: 6 * scale, ...list(4) },
-        ol: { markerColor: values.text, ...list(13) },
+        ul: {
+            bulletColor: values.text,
+            bulletSize: bullet,
+            ...list(bullet + scale, 8 * scale + spacing.sm),
+        },
+        ol: { markerColor: values.text, ...list(number, 2 * number + spacing.sm) },
         // The box starts at the edge and is as large as in a message, which does not grow it.
         ulCheckbox: {
             boxColor: values.accentText,
