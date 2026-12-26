@@ -137,8 +137,9 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
         marginLeft,
         gapWidth: words - marginLeft,
     });
-    // As large as the "•" of a sent message.
-    const bullet = 4 * scale;
+    // As large as the "•" of a sent message, measured: 3.3 points at the usual size and 9 at the
+    // largest. The dot of that letter grows less than its text does.
+    const bullet = 1 + 2.25 * scale;
     // Half the widest number that one column has to hold, "10.".
     const number = 13 * scale;
     return {
