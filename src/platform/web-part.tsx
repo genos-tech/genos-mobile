@@ -147,6 +147,12 @@ export function WebPart({
     const setUp =
         `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";` +
         `window.genosViewChoices=${JSON.stringify(chosen)};true;`;
+    // The script a view starts with stays as it is while the view lives: to change it, the library
+    // takes the page's message channel down and puts it up again, and what the page says in that
+    // moment is lost. What changes later is run in the page.
+    const build = failed ? -1 : life;
+    const [start, setStart] = useState({ build, script: setUp });
+    if (start.build !== build) setStart({ build, script: setUp });
     // The size or a choice changed, or the kept view went on to another kind of page.
     const told = useRef(setUp);
     useEffect(() => {
@@ -197,7 +203,9 @@ export function WebPart({
         <WebView<object>
             ref={view}
             source={source.kind === "page" ? { uri: pageUrl(source.path) } : { html: source.html }}
-            injectedJavaScriptBeforeContentLoaded={setUp}
+            injectedJavaScriptBeforeContentLoaded={start.script}
+            // A change made while the page was loading did not reach it.
+            onLoadEnd={() => view.current?.injectJavaScript(setUp)}
             // Every address is decided below. A narrower list would make the library hand the
             // others to the system by itself.
             originWhitelist={["*"]}
