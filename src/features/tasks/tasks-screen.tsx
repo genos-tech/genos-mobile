@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { Segments } from "@/components/segments";
+import { TodayCalendar, useCalendarRefresh } from "@/features/calendar/today-calendar";
 import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useTodoPart } from "@/features/todos/use-todo-part";
@@ -39,6 +40,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const [filter, setFilter] = useChoice("myTasks");
     const isTodo = part === "todo";
     const todo = useTodoPart(isTodo);
+    const refreshCalendar = useCalendarRefresh();
     const mine = usePage(isTodo ? null : "mine");
     const projects = usePage(part === "projects" ? "projects" : null);
     const page = part === "projects" ? projects : mine;
@@ -104,7 +106,14 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             />
             <TaskList
                 rows={rows}
-                onRefresh={part === "todo" ? todo.refresh : () => tasks?.refresh(part)}
+                onRefresh={
+                    part === "todo"
+                        ? () => {
+                              refreshCalendar();
+                              return todo.refresh();
+                          }
+                        : () => tasks?.refresh(part)
+                }
                 header={
                     <>
                         <View
@@ -128,7 +137,14 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                                 ]}
                             />
                         </View>
-                        {isTodo ? todo.header : <OfflineLine page={page} />}
+                        {isTodo ? (
+                            <>
+                                <TodayCalendar />
+                                {todo.header}
+                            </>
+                        ) : (
+                            <OfflineLine page={page} />
+                        )}
                         {part === "mine" ? (
                             <FilterChip value={filter} onClear={() => setFilter("all")} />
                         ) : null}

@@ -713,6 +713,9 @@ check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
 largest todos-large-text light tasks "${todos[@]}"
 check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
+# Above the to-dos stands what is left of today's calendar; without Google, one row that closes.
+check todos-no-calendar-light light tasks "${todos[@]}" -genosTestCalendar none
+check todos-turned light tasks "${todos[@]}" "${turned[@]}"
 folds=("${todos[@]}" -genosTestTodos few -genosTestPress todo-folds)
 check todo-folds-light light todo-folds "${folds[@]}"
 check todo-folds-dark dark todo-folds "${folds[@]}"
@@ -880,7 +883,7 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
     -genosTestPress task-description
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
-# The calendar and one of its events. Nothing opens them yet: where the way in goes is not chosen.
+# The calendar and one of its events.
 calendar=(-genosTestSession 1 -genosTestPath /calendar)
 check calendar-light light calendar "${calendar[@]}"
 check calendar-dark dark calendar "${calendar[@]}"

@@ -538,6 +538,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             (asked && liveBase ? (now) => loadCalendar(asked, now) : null),
         onError,
     });
+    // The copy is on the screen with the first drawing of the to-dos, so nothing moves under them.
+    void calendar.open();
     const noteCopies = createNoteCopies({
         store,
         load:
@@ -792,6 +794,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         await Promise.all([listed, sync.onConnected()]).finally(() => (rounds -= 1));
         if (unseen) return;
         await ahead.run();
+        // So the first look at the to-dos has today's events, and nothing moves under them.
+        await calendar.refreshIfOld();
         await tidy();
     };
 

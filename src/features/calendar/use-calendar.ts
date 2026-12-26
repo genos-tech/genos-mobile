@@ -19,22 +19,21 @@ export function useCalendar() {
     const data = useDataState();
     const calendar = data.status === "ready" ? data.data.calendar : null;
     const failed = data.status === "failed";
+    // Also read anew while the screen stays in front, when the connection is back or it is another
+    // day. A screen that is only mounted behind another asks for nothing.
+    const offline = useOffline();
+    const today = useToday();
     useFocusEffect(
         useCallback(() => {
             if (!calendar) return;
             void calendar.refreshIfOld();
             const subscription = AppState.addEventListener("change", (state) => {
-                if (state === "active") void calendar.refreshIfOld();
+                if (state === "active") void calendar.refreshIfOld(true);
             });
             return () => subscription.remove();
-        }, [calendar])
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [calendar, offline, today])
     );
-    // Also while the screen stays in front: the connection is back, or it is another day.
-    const offline = useOffline();
-    const today = useToday();
-    useEffect(() => {
-        if (!offline) void calendar?.refreshIfOld();
-    }, [calendar, offline, today]);
     const state = useSyncExternalStore(
         calendar?.subscribe ?? never,
         () => calendar?.get() ?? (failed ? NOT_OPENED : NOT_YET)

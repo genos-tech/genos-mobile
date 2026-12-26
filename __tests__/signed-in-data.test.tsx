@@ -574,6 +574,9 @@ test("what the parts ask for at once, at the first connection and at the next on
             ...notes,
             // Once a start: whether there is another team to change to.
             TEAMS,
+            // Today's events, for the first look at the to-dos.
+            "/api/v2/calendar/list/",
+            "/api/v2/user/preferences/ui-settings/",
         ];
         // The to-dos, which are not asked for again so soon while nobody looks at them.
         const todos = ["categories", "groups", "reminders", "schedules"].map(
