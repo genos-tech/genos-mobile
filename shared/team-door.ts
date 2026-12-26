@@ -101,8 +101,12 @@ export function teamEmail(name: string, suffix: string): string {
     return `${slug || "team"}-${suffix}@teams.genosai.dev`;
 }
 
-/** The words genos-sockets files a request with, for a server without the route below. */
-const requestBody = (userId: string, userName: string, team: { id: string; name: string }) => {
+/** The words genos-sockets files a request with: who asks, and for what. */
+export const joinRequestBody = (
+    { userId, name: userName }: { userId: string; name: string },
+    teamId: string,
+    [before, name, after]: [string, string, string]
+) => {
     const text = (words: string, styles = {}) => ({ type: "text", text: words, styles });
     const props = { textColor: "default", textAlignment: "left", backgroundColor: "default" };
     const paragraph = (...content: unknown[]) => ({
@@ -111,14 +115,14 @@ const requestBody = (userId: string, userName: string, team: { id: string; name:
         content,
         children: [],
     });
-    const person = { teamId: team.id, userId, teamName: "N/A", userName, userEmail: "" };
+    const person = { teamId, userId, teamName: "N/A", userName, userEmail: "" };
     const more = { avatarImgPath: "", tsLastSeen: "", tsJoined: "", customStatus: "" };
     return [
         paragraph(
             { type: "mention", props: { ...person, ...more } },
-            text(" wants to join "),
-            text(team.name, { bold: true, textColor: "pink" }),
-            text(" team.")
+            text(before),
+            text(name, { bold: true, textColor: "pink" }),
+            text(after)
         ),
         paragraph(text("Waiting for your approval...")),
         paragraph(),
@@ -209,7 +213,11 @@ export function createTeamDoor(
             }
             await api.post("/api/v2/inbox/joinTeamRequest/", {
                 team_id: team.id,
-                item_body: requestBody(userId, userName, team),
+                item_body: joinRequestBody({ userId, name: userName }, team.id, [
+                    " wants to join ",
+                    team.name,
+                    " team.",
+                ]),
                 item_optionals: { team_name: team.name },
             });
             return "asked";

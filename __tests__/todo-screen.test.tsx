@@ -186,7 +186,7 @@ test("the tag filter shows what it does, and one tap takes it back", async () =>
 
 test("nothing to do is not the same as nothing loaded", async () => {
     await show(new FakeTodoServer());
-    expect(await screen.findByText("All caught up!")).toBeOnTheScreen();
+    expect(await screen.findByText("All caught up")).toBeOnTheScreen();
 
     const server = full();
     server.up = false;

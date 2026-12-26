@@ -55,7 +55,8 @@ export function MenuRow({
                     <View
                         style={{
                             flexShrink: 1,
-                            maxWidth: "100%",
+                            // A value of two lines leaves room for the arrows beside it.
+                            alignSelf: large ? "stretch" : undefined,
                             flexDirection: "row",
                             alignItems: "center",
                             gap: 6,

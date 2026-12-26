@@ -1,17 +1,16 @@
-import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, TextInput, View } from "react-native";
+import { Alert, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
+import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
-import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, radius, spacing, type } from "@/theme";
 import { format } from "@shared/format";
 import { REPORT_REASONS, type ReportReason, type Safety } from "@shared/safety";
 
@@ -26,7 +25,12 @@ export function ReportScreen() {
     const [subject] = useState(toReport);
     useEffect(() => doneWithReport, []);
     if (safety && subject) return <ReportForm safety={safety} subject={subject} />;
-    return <Message icon="exclamationmark.bubble" title={t.nothing} />;
+    return (
+        <>
+            <SheetClose />
+            <Message icon="exclamationmark.bubble" title={t.nothing} />
+        </>
+    );
 }
 
 function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubject }) {
@@ -34,7 +38,6 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
     const t = all.report;
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const large = useLargeText();
     const state = useSafetyState();
     const [reason, setReason] = useState<ReportReason | null>(null);
     const [note, setNote] = useState("");
@@ -83,33 +86,6 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
         await afterReport(safety, outcome.goesTo, block);
     };
 
-    const close = (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.close}
-            onPress={() => router.back()}
-            style={({ pressed }) => ({
-                width: MIN_TOUCH,
-                height: MIN_TOUCH,
-                borderRadius: radius.full,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.sheetFill,
-                opacity: pressed ? 0.6 : 1,
-            })}
-        >
-            <SymbolView name="xmark" tintColor={colors.text} size={18} />
-        </Pressable>
-    );
-    const title = (
-        <ThemedText
-            variant="headline"
-            accessibilityRole="header"
-            style={large ? { width: "100%" } : { flex: 1, textAlign: "center" }}
-        >
-            {t[subject.title]}
-        </ThemedText>
-    );
     const help = answer
         ? t.answerSupportOnly
         : [forced ? t.alwaysSupport : "", format(person ? t.whoSeesPerson : t.whoSees, values)]
@@ -117,151 +93,143 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
               .join(" ");
 
     return (
-        <KeyboardAwareScrollView
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            bottomOffset={spacing.lg}
-            contentContainerStyle={{
-                gap: spacing.md,
-                paddingTop: 18,
-                paddingHorizontal: spacing.md,
-                paddingBottom: insets.bottom + spacing.md,
-            }}
-        >
-            <View
-                style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: spacing.sm,
+        <>
+            <Stack.Screen options={{ title: t[subject.title] }} />
+            <SheetClose />
+            <Stack.Toolbar placement="right">
+                <Stack.Toolbar.Button
+                    variant="done"
+                    tintColor={colors.accent}
+                    accessibilityLabel={t.sendLabel}
+                    disabled={!reason || busy}
+                    onPress={() => void send()}
+                >
+                    {busy ? t.sending : t.send}
+                </Stack.Toolbar.Button>
+            </Stack.Toolbar>
+            <KeyboardAwareScrollView
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                bottomOffset={spacing.lg}
+                contentContainerStyle={{
+                    gap: spacing.md,
+                    paddingTop: spacing.sm,
+                    paddingHorizontal: spacing.md,
+                    paddingBottom: insets.bottom + spacing.md,
                 }}
             >
-                {close}
-                {large ? null : title}
-                <Button
-                    title={t.send}
-                    variant="primary"
-                    small
-                    busy={busy}
-                    disabled={!reason}
-                    accessibilityHint={t.sendLabel}
-                    onPress={() => void send()}
-                />
-                {large ? title : null}
-            </View>
-
-            {problem ? (
-                <ThemedText variant="secondary" style={{ color: colors.danger }}>
-                    {problem}
-                </ThemedText>
-            ) : null}
-
-            {subject.quote ? (
-                <View
-                    accessible
-                    style={{
-                        gap: spacing.xs,
-                        padding: spacing.md,
-                        borderRadius: radius.card,
-                        borderCurve: "continuous",
-                        backgroundColor: colors.sheetFill,
-                    }}
-                >
-                    <ThemedText variant="footnote">
-                        {[subject.quote.name, subject.quote.time].filter(Boolean).join(", ")}
+                {problem ? (
+                    <ThemedText variant="secondary" style={{ color: colors.danger }}>
+                        {problem}
                     </ThemedText>
-                    <ThemedText
-                        variant="secondary"
-                        numberOfLines={4}
-                        style={{ color: colors.text }}
+                ) : null}
+
+                {subject.quote ? (
+                    <View
+                        accessible
+                        style={{
+                            gap: spacing.xs,
+                            padding: spacing.md,
+                            borderRadius: radius.card,
+                            borderCurve: "continuous",
+                            backgroundColor: colors.sheetFill,
+                        }}
                     >
-                        {subject.quote.text}
-                    </ThemedText>
-                </View>
-            ) : null}
+                        <ThemedText variant="footnote">
+                            {[subject.quote.name, subject.quote.time].filter(Boolean).join(", ")}
+                        </ThemedText>
+                        <ThemedText
+                            variant="secondary"
+                            numberOfLines={4}
+                            style={{ color: colors.text }}
+                        >
+                            {subject.quote.text}
+                        </ThemedText>
+                    </View>
+                ) : null}
 
-            <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
-                <Card>
-                    {REPORT_REASONS.map((one, index) => (
-                        <ChoiceRow
-                            key={one}
-                            first={index === 0}
-                            title={t.reasons[one]}
-                            chosen={reason === one}
-                            onPress={() => {
-                                haptics.selection();
-                                setReason(one);
-                            }}
-                        />
-                    ))}
-                </Card>
-            </View>
-
-            <Card>
-                <TextInput
-                    accessibilityLabel={t.note}
-                    accessibilityHint={t.noteHint}
-                    placeholder={t.note}
-                    placeholderTextColor={colors.textSecondary}
-                    selectionColor={colors.accent}
-                    value={note}
-                    onChangeText={setNote}
-                    multiline
-                    maxLength={1_000}
-                    style={[
-                        type.body.style,
-                        { minHeight: MIN_TOUCH + spacing.xs, padding: spacing.md },
-                    ]}
-                />
-            </Card>
-
-            <View style={{ gap: spacing.xs }}>
-                <ThemedText variant="footnote" style={{ marginStart: spacing.md }}>
-                    {t.sendTo}
-                </ThemedText>
-                <View accessibilityRole="radiogroup" accessibilityLabel={t.sendTo}>
+                <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
                     <Card>
-                        <ChoiceRow
-                            first
-                            title={t.managers}
-                            chosen={!toSupport}
-                            disabled={answer || forced}
-                            onPress={() => setPickedSupport(false)}
-                        />
-                        <ChoiceRow
-                            title={t.support}
-                            chosen={toSupport}
-                            onPress={() => setPickedSupport(true)}
-                        />
+                        {REPORT_REASONS.map((one, index) => (
+                            <ChoiceRow
+                                key={one}
+                                first={index === 0}
+                                title={t.reasons[one]}
+                                chosen={reason === one}
+                                onPress={() => {
+                                    haptics.selection();
+                                    setReason(one);
+                                }}
+                            />
+                        ))}
                     </Card>
                 </View>
-                <ThemedText variant="footnote" style={{ marginHorizontal: spacing.md }}>
-                    {help}
-                </ThemedText>
-            </View>
 
-            {answer || blockable ? (
                 <Card>
-                    {answer ? (
-                        <SwitchRow
-                            first
-                            title={t.includeQuestion}
-                            hint={t.includeQuestionHint}
-                            value={includeQuestion}
-                            onChange={setIncludeQuestion}
-                        />
-                    ) : (
-                        <SwitchRow
-                            first
-                            title={format(t.alsoBlock, values)}
-                            hint={t.alsoBlockHint}
-                            value={alsoBlock}
-                            onChange={setAlsoBlock}
-                        />
-                    )}
+                    <TextInput
+                        accessibilityLabel={t.note}
+                        accessibilityHint={t.noteHint}
+                        placeholder={t.note}
+                        placeholderTextColor={colors.textSecondary}
+                        selectionColor={colors.accent}
+                        value={note}
+                        onChangeText={setNote}
+                        multiline
+                        maxLength={1_000}
+                        style={[
+                            type.body.style,
+                            { minHeight: MIN_TOUCH + spacing.xs, padding: spacing.md },
+                        ]}
+                    />
                 </Card>
-            ) : null}
-        </KeyboardAwareScrollView>
+
+                <View style={{ gap: spacing.xs }}>
+                    <ThemedText variant="footnote" style={{ marginStart: spacing.md }}>
+                        {t.sendTo}
+                    </ThemedText>
+                    <View accessibilityRole="radiogroup" accessibilityLabel={t.sendTo}>
+                        <Card>
+                            <ChoiceRow
+                                first
+                                title={t.managers}
+                                chosen={!toSupport}
+                                disabled={answer || forced}
+                                onPress={() => setPickedSupport(false)}
+                            />
+                            <ChoiceRow
+                                title={t.support}
+                                chosen={toSupport}
+                                onPress={() => setPickedSupport(true)}
+                            />
+                        </Card>
+                    </View>
+                    <ThemedText variant="footnote" style={{ marginHorizontal: spacing.md }}>
+                        {help}
+                    </ThemedText>
+                </View>
+
+                {answer || blockable ? (
+                    <Card>
+                        {answer ? (
+                            <SwitchRow
+                                first
+                                title={t.includeQuestion}
+                                hint={t.includeQuestionHint}
+                                value={includeQuestion}
+                                onChange={setIncludeQuestion}
+                            />
+                        ) : (
+                            <SwitchRow
+                                first
+                                title={format(t.alsoBlock, values)}
+                                hint={t.alsoBlockHint}
+                                value={alsoBlock}
+                                onChange={setAlsoBlock}
+                            />
+                        )}
+                    </Card>
+                ) : null}
+            </KeyboardAwareScrollView>
+        </>
     );
 }

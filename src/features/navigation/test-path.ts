@@ -40,6 +40,7 @@ const SCREENS = [
     "/genos-report/test-inbox-6",
     "/join-team",
     "/new-chat",
+    "/find-groups",
     // As the device has them: a note and a page note.
     "/note/test-note-1?kind=personal",
     "/note/test-note-2?kind=personal",
@@ -51,12 +52,16 @@ const SCREENS = [
     "/search?scope=chats",
     "/project/1",
     "/project/1/profile",
+    "/new-milestone?project=1&sprint=1",
     "/edit-project?project=1",
     "/add-people?project=1",
     // Without a reminder, and with one that is set.
     "/remind?messageId=test-chat-2-0",
     "/remind?messageId=test-chat-2-2",
     "/task/test-task-214",
+    // At one comment, one's own and another's.
+    "/task/test-task-214?commentId=1",
+    "/task/test-task-214?commentId=2",
     // With parts, and with notes.
     "/todo?id=2",
     "/todo?id=6",

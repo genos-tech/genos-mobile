@@ -3,7 +3,7 @@
  * shows at once, and goes back if the server does not take it.
  */
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 
 import type { RowAction } from "@/components/swipe";
@@ -53,6 +53,9 @@ export function useNoteFavorites() {
     /** What was tapped here. `until`: the list it outlasts, null while it is on its way. */
     const [asked, setAsked] = useState<Record<string, { on: boolean; until: Found[] | null }>>({});
 
+    /** The number of the last tap on each. */
+    const taps = useRef<Record<string, number>>({});
+
     const has = (one: Starred) => {
         const key = starredKey(one);
         const tapped = asked[key];
@@ -67,14 +70,18 @@ export function useNoteFavorites() {
         if (!does || !store) return;
         const key = starredKey(one);
         haptics.selection();
+        const tap = (taps.current[key] ?? 0) + 1;
+        taps.current[key] = tap;
         setAsked((before) => ({ ...before, [key]: { on, until: null } }));
         try {
             await does.star(one, on);
             await store.refresh();
+            if (taps.current[key] !== tap) return;
             // The server has it, also when the list could not be read just now.
             setAsked((before) => ({ ...before, [key]: { on, until: store.get() } }));
         } catch (error) {
             haptics.error();
+            if (taps.current[key] !== tap) return;
             setAsked(({ [key]: _, ...others }) => others);
             Alert.alert(words.problem[problemOf(error)]);
         }

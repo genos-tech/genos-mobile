@@ -1,17 +1,18 @@
 import { Stack, useRouter } from "expo-router";
-import { LineSymbol } from "@/components/line-symbol";
 import { useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Switch, View } from "react-native";
+import { Alert, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
+import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import { partnerId } from "@shared/chat-row";
 import { type Colleague, findColleagues } from "@shared/start-chat";
@@ -36,7 +37,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
     const [group, setGroup] = useState(false);
     const [query, setQuery] = useState("");
     const [name, setName] = useState("");
-    const [hidden, setHidden] = useState(false);
+    const [isPrivate, setIsPrivate] = useState(false);
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
     /** What is being made: a person's id, or "group". */
     const [busy, setBusy] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
 
     function create() {
         const starter = data?.starter;
-        if (starter) void make("group", () => starter.group(name, hidden, [...picked]));
+        if (starter) void make("group", () => starter.group(name, isPrivate, [...picked]));
     }
 
     // A group takes people of this team only.
@@ -177,66 +178,53 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 style={{ backgroundColor: colors.background }}
                 ListHeaderComponent={
                     searching || !people ? undefined : group ? (
-                        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
-                            <TextField
-                                label={words.groupName}
-                                value={name}
-                                onChangeText={setName}
-                                maxLength={100}
-                                returnKeyType="done"
-                            />
+                        <View>
                             <View
                                 style={{
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    gap: spacing.sm,
-                                    minHeight: MIN_TOUCH,
-                                    paddingVertical: spacing.sm,
+                                    paddingHorizontal: spacing.md,
+                                    paddingTop: spacing.md,
+                                    gap: spacing.md,
                                 }}
                             >
-                                {/* VoiceOver reads it as the switch's name. */}
-                                <ThemedText accessible={false} style={{ flexShrink: 1 }}>
-                                    {words.private}
-                                </ThemedText>
-                                <Switch
-                                    accessibilityRole="switch"
-                                    accessibilityLabel={words.private}
-                                    value={hidden}
-                                    onValueChange={setHidden}
-                                    trackColor={{ true: colors.accent }}
+                                <TextField
+                                    label={words.groupName}
+                                    value={name}
+                                    onChangeText={setName}
+                                    maxLength={100}
+                                    returnKeyType="done"
                                 />
+                                <Card>
+                                    <SwitchRow
+                                        first
+                                        title={t.chatPage.manage.private}
+                                        hint={t.chatPage.manage.privateHint}
+                                        value={isPrivate}
+                                        onChange={setIsPrivate}
+                                    />
+                                </Card>
                             </View>
-                            <View
-                                style={{
-                                    flexDirection: "row",
-                                    justifyContent: "space-between",
-                                    paddingTop: spacing.sm,
-                                }}
-                            >
-                                <ThemedText variant="secondary" accessibilityRole="header">
-                                    {words.members}
-                                </ThemedText>
-                                {/* Also the chosen ones a search hides. */}
-                                <ThemedText variant="secondary">
-                                    {picked.size ? String(picked.size) : ""}
-                                </ThemedText>
-                            </View>
+                            {/* Also the chosen ones a search hides. */}
+                            <Heading text={words.members} count={picked.size} />
                         </View>
                     ) : (
-                        <ChoiceRow
-                            spoken={words.group}
-                            picture={<GroupPicture />}
-                            title={words.group}
-                            onPress={() => setGroup(true)}
-                            end={
-                                <LineSymbol
-                                    name="chevron.forward"
-                                    tintColor={colors.textTertiary}
-                                    size={14}
+                        <>
+                            <ChoiceRow
+                                spoken={words.group}
+                                picture={<GroupPicture />}
+                                title={words.group}
+                                onPress={() => setGroup(true)}
+                                end={<Onward />}
+                            />
+                            {data?.groupFinder ? (
+                                <ChoiceRow
+                                    spoken={t.findGroups.open}
+                                    picture={<SearchPicture />}
+                                    title={t.findGroups.open}
+                                    onPress={() => router.push("/find-groups")}
+                                    end={<Onward />}
                                 />
-                            }
-                        />
+                            ) : null}
+                        </>
                     )
                 }
                 renderItem={({ item }) => {
@@ -289,4 +277,25 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
 
 function GroupPicture() {
     return <Avatar name="" kind="group" size={AVATAR} />;
+}
+
+function SearchPicture() {
+    return (
+        <View
+            style={{
+                width: AVATAR,
+                height: AVATAR,
+                borderRadius: AVATAR / 2,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.fill,
+            }}
+        >
+            <LineSymbol name="magnifyingglass" tintColor={colors.textSecondary} size={18} />
+        </View>
+    );
+}
+
+function Onward() {
+    return <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={14} />;
 }

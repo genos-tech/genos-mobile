@@ -67,13 +67,13 @@ const started = jest.fn(async () => "listed");
 const refresh = jest.fn(async () => {});
 const online = new Set(["clara"]);
 
-function setup(rows: Chat[] = [], offline = false) {
+function setup(rows: Chat[] = [], offline = false, groupFinder: object | null = null) {
     const list = { chats: rows, offline, status: "ready" };
     const chats = { subscribe: () => () => {}, get: () => list, started, refresh };
     const presence = { subscribe: () => () => {}, get: () => online };
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { chats, presence, starter },
+        data: { chats, presence, starter, groupFinder },
     } as never);
 }
 
@@ -157,10 +157,17 @@ test("a group: choose people of the team, name it, create it", async () => {
     expect(opened()).toEqual(["/chat/g-new"]);
 });
 
+test("leads to the groups one is not in", async () => {
+    setup([], false, {});
+    await render(<NewChatScreen />);
+    await fireEvent.press(row(/^Browse group chats$/));
+    expect(opened()).toEqual(["/find-groups"]);
+});
+
 test("a private group is asked for as one", async () => {
     await render(<NewChatScreen />);
     await fireEvent.press(row(/^New group$/));
-    await fireEvent(screen.getByRole("switch", { name: "Private group" }), "valueChange", true);
+    await fireEvent(screen.getByRole("switch", { name: "Private" }), "valueChange", true);
     await fireEvent.changeText(screen.getByLabelText("Group name"), "Pay");
     await fireEvent.press(create());
     expect(starter.group).toHaveBeenCalledWith("Pay", true, []);

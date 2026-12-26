@@ -11,8 +11,9 @@ import { askName } from "@/platform/ask-name";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { format } from "@shared/format";
-import { contentsOf, type FolderSection, problemOf, rightsOf } from "@shared/note-folders";
-import type { Folder, NoteLists } from "@shared/notes";
+import { ApiError } from "@shared/api";
+import { contentsOf, type FolderSection, heldBy, problemOf, rightsOf } from "@shared/note-folders";
+import type { Folder } from "@shared/notes";
 
 import { useNoteFavorites } from "./use-note-favorites";
 
@@ -21,7 +22,9 @@ export function useFolderActions() {
     const words = t.notes.folder;
     const state = useDataState();
     const does = state.status === "ready" ? state.data.noteFolders : null;
-    const [making, setMaking] = useState(false);
+    const notes = state.status === "ready" ? state.data.notes : null;
+    /** What the list says it waits for. */
+    const [making, setMaking] = useState<"note" | "folder" | null>(null);
     const favorites = useNoteFavorites();
     const busy = useRef(false);
 
@@ -45,13 +48,13 @@ export function useFolderActions() {
             // A second tap must not make a second note.
             if (busy.current) return;
             busy.current = true;
-            setMaking(true);
+            setMaking("note");
             try {
                 const id = await does.newNote(t.notes.untitled, folder);
                 openScreen({ screen: "note", id, kind: "personal" });
             } finally {
                 busy.current = false;
-                setMaking(false);
+                setMaking(null);
             }
         });
     }
@@ -90,8 +93,30 @@ export function useFolderActions() {
         });
     }
 
-    function remove(folder: Folder, lists: NoteLists, then?: () => void) {
-        const inside = contentsOf(lists, folder);
+    /**
+     * The folder and what goes with it, as the server has them now: the device's copy may lack what
+     * was added elsewhere, and the server deletes that too. Null when the folder is gone.
+     */
+    async function readFolder(id: number) {
+        if (busy.current) return undefined;
+        busy.current = true;
+        setMaking("folder");
+        try {
+            const lists = await notes?.anew();
+            if (!lists) throw new ApiError("offline");
+            const folder = lists.folders.find((one) => one.id === id);
+            if (!folder) return null;
+            return { folder, held: heldBy(lists, folder), inside: contentsOf(lists, folder) };
+        } finally {
+            busy.current = false;
+            setMaking(null);
+        }
+    }
+
+    type Told = NonNullable<Awaited<ReturnType<typeof readFolder>>>;
+
+    function ask(told: Told, then?: () => void) {
+        const { folder, inside } = told;
         const body =
             inside.notes || inside.folders
                 ? format(words.deleteWith, { notes: inside.notes, folders: inside.folders })
@@ -103,7 +128,13 @@ export function useFolderActions() {
                 style: "destructive",
                 onPress: () =>
                     void run(async () => {
-                        await does?.remove(folder);
+                        // The question may have stood for a while.
+                        const now = await readFolder(folder.id);
+                        if (now === undefined) return;
+                        if (now === null) return then?.();
+                        const before = new Set(told.held);
+                        if (now.held.some((one) => !before.has(one))) return ask(now, then);
+                        await does?.remove(now.folder);
                         haptics.success();
                         then?.();
                     }),
@@ -111,8 +142,17 @@ export function useFolderActions() {
         ]);
     }
 
+    function remove({ id }: Folder, then?: () => void) {
+        haptics.selection();
+        void run(async () => {
+            const told = await readFolder(id);
+            if (told === null) then?.();
+            else if (told) ask(told, then);
+        });
+    }
+
     /** What can be done with a folder, as its menus offer it. */
-    function actionsFor(folder: Folder, lists: NoteLists, removed?: () => void): RowAction[] {
+    function actionsFor(folder: Folder, removed?: () => void): RowAction[] {
         if (!does) return [];
         const rights = rightsOf(folder);
         return [
@@ -142,7 +182,8 @@ export function useFolderActions() {
                       },
                   ]
                 : []),
-            ...(rights.remove
+            // Without a connection nobody knows what would go with it.
+            ...(rights.remove && !notes?.isOffline()
                 ? [
                       {
                           key: "delete",
@@ -150,7 +191,7 @@ export function useFolderActions() {
                           icon: "trash" as const,
                           color: "textSecondary" as const,
                           destructive: true,
-                          run: () => remove(folder, lists, removed),
+                          run: () => remove(folder, removed),
                       },
                   ]
                 : []),

@@ -196,7 +196,6 @@ export const en = {
         search: "Search people",
         group: "New group",
         groupName: "Group name",
-        private: "Private group",
         members: "Members",
         create: "Create",
         creating: "Creating…",
@@ -212,6 +211,35 @@ export const en = {
             limit: "Your plan has no room for another chat.",
             elsewhere: "Your chat with this person is in another of your teams. Open it there.",
         },
+    },
+    /** The groups of the team one is not in: joined at once, or asked for. */
+    findGroups: {
+        open: "Browse group chats",
+        title: "Group chats",
+        search: "Search group chats",
+        members: "Members: {count}",
+        private: "Private",
+        join: "Join",
+        ask: "Ask to join",
+        asked: "Asked",
+        /** The owner of a private group is asked only after a yes. */
+        confirm: {
+            title: "Ask to join {name}?",
+            body: "Its owner gets your request.",
+            cancel: "Cancel",
+        },
+        /** Said once the request is with the owner. */
+        sent: "Request sent",
+        none: "No other group chats in your team",
+        noMatch: "No group chats match",
+        loadFailed: "Couldn’t load the group chats",
+        failed: {
+            title: "Couldn’t join this group chat",
+            askTitle: "Couldn’t send your request",
+        },
+        /** Where a link leads to a group one is not in. */
+        notIn: "You’re not in this group chat.",
+        notInPrivate: "This group chat is private. Its owner can let you in.",
     },
     inbox: {
         requests: "Requests",
@@ -884,7 +912,7 @@ export const en = {
         showAll: "Show all {count}",
         untitled: "Untitled to-do",
         empty: {
-            title: "All caught up!",
+            title: "All caught up",
             body: "Write something down, and it shows up here.",
         },
         failed: { title: "Couldn’t load your to-dos", body: "Genos didn’t answer." },
@@ -943,9 +971,9 @@ export const en = {
         sections: {
             mine: "My Notes",
             team: "Team Notes",
-            task: "Task notes",
+            task: "Task Notes",
             shared: "Shared with me",
-            chat: "Chat notes",
+            chat: "Chat Notes",
         },
         count: "{count, plural, one {# note} other {# notes}}",
         recent: "Recent",
@@ -974,6 +1002,7 @@ export const en = {
                 "What’s in it is deleted too: {notes, plural, one {# note} other {# notes}}, {folders, plural, one {# folder} other {# folders}}. This can’t be undone.",
             deleteEmpty: "It’s empty. This can’t be undone.",
             making: "Making a note",
+            reading: "Checking the folder…",
             star: "Add to Favorites",
             unstar: "Remove from Favorites",
             problem: {

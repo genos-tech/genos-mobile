@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { Chips } from "@/components/chips";
+import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { ListSkeleton } from "@/features/chats/list-skeleton";
@@ -125,20 +126,7 @@ export function FindScreen({ start }: { start: Scope }) {
 
     const renderItem = ({ item }: { item: Row }) => {
         if ("heading" in item) {
-            return (
-                <ThemedText
-                    variant="secondary"
-                    accessibilityRole="header"
-                    style={{
-                        paddingHorizontal: spacing.md,
-                        paddingTop: spacing.md,
-                        paddingBottom: spacing.xs,
-                        fontWeight: "600",
-                    }}
-                >
-                    {t.find.headings[item.heading]}
-                </ThemedText>
-            );
+            return <Heading text={t.find.headings[item.heading]} count={0} />;
         }
         if ("chat" in item) return renderChat(item.chat);
         if ("hit" in item) {

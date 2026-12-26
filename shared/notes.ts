@@ -296,6 +296,8 @@ export function createNotes({
     let watching = 0;
     let opening: Promise<void> | null = null;
     let running: Promise<void> | null = null;
+    /** How often the server has told the lists. */
+    let told = 0;
     const listeners = new Set<() => void>();
 
     function set(next: Page<NoteLists>) {
@@ -326,6 +328,7 @@ export function createNotes({
         try {
             const value = await load(atOnce);
             if (stopped) return;
+            told += 1;
             // The same lists keep their identity, so nothing is drawn again.
             const same = JSON.stringify(value) === JSON.stringify(page.value);
             set({ status: "ready", value: same ? page.value : value, asOf: at });
@@ -359,6 +362,18 @@ export function createNotes({
         async changed() {
             await running;
             await refresh();
+        },
+
+        /**
+         * The lists as the server has them now, asked for after any request already on its way.
+         * Null when it did not answer: for what must not go by the device's copy.
+         */
+        async anew(): Promise<NoteLists | null> {
+            await open();
+            await running;
+            const before = told;
+            await refresh(undefined, true);
+            return told > before ? page.value : null;
         },
 
         /**

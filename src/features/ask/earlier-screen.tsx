@@ -1,11 +1,11 @@
 /** Earlier questions to Genos, also those asked on the web. A tap goes on with that conversation. */
 import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, SectionList, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
+import { LineSymbol } from "@/components/line-symbol";
 import { Bone } from "@/components/loading/bone";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
@@ -207,7 +207,7 @@ function Row({
                     <ThemedText variant="footnote">{detail}</ThemedText>
                 </View>
                 {current ? (
-                    <SymbolView name="checkmark" tintColor={colors.accentText} size={17} />
+                    <LineSymbol name="checkmark" tintColor={colors.accentText} size={17} />
                 ) : null}
             </View>
         </Pressable>

@@ -194,7 +194,6 @@ export const ja: Messages = {
         search: "メンバーを検索",
         group: "新しいグループ",
         groupName: "グループ名",
-        private: "プライベートグループ",
         members: "メンバー",
         create: "作成",
         creating: "作成中…",
@@ -213,6 +212,31 @@ export const ja: Messages = {
             limit: "ご利用プランでは、これ以上チャットを作成できません。",
             elsewhere: "この相手とのチャットは別のチームにあります。そのチームで開いてください。",
         },
+    },
+    findGroups: {
+        open: "グループチャットを探す",
+        title: "グループチャット",
+        search: "グループチャットを検索",
+        members: "メンバー: {count}人",
+        private: "プライベート",
+        join: "参加",
+        ask: "参加をリクエスト",
+        asked: "リクエスト済み",
+        confirm: {
+            title: "「{name}」への参加をリクエストしますか？",
+            body: "グループのオーナーにリクエストが届きます。",
+            cancel: "キャンセル",
+        },
+        sent: "リクエストを送信しました",
+        none: "チームに他のグループチャットはありません",
+        noMatch: "一致するグループチャットがありません",
+        loadFailed: "グループチャットを読み込めませんでした",
+        failed: {
+            title: "このグループチャットに参加できませんでした",
+            askTitle: "リクエストを送信できませんでした",
+        },
+        notIn: "このグループチャットに参加していません。",
+        notInPrivate: "プライベートグループです。オーナーが承認すると参加できます。",
     },
     inbox: {
         requests: "リクエスト",
@@ -892,7 +916,7 @@ export const ja: Messages = {
         showAll: "{count}件すべて表示",
         untitled: "無題の To-Do",
         empty: {
-            title: "すべて完了しました！",
+            title: "すべて完了しました",
             body: "書きとめたことがここに表示されます。",
         },
         failed: {
@@ -983,6 +1007,7 @@ export const ja: Messages = {
                 "中のものも削除されます（ノート{notes}件、フォルダ{folders}件）。元に戻せません。",
             deleteEmpty: "中は空です。元に戻せません。",
             making: "ノートを作成中",
+            reading: "フォルダを確認しています…",
             star: "お気に入りに追加",
             unstar: "お気に入りから削除",
             problem: {

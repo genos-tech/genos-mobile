@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { MessageBody } from "@/features/chat/message-body";
@@ -258,7 +259,7 @@ function Ending({ turn, ask, offline }: { turn: AskTurn; ask: Ask | null; offlin
     return (
         <View style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                <SymbolView name={icon} tintColor={colors[color]} size={20} />
+                <LineSymbol name={icon} tintColor={colors[color]} size={20} />
                 <ThemedText variant="secondary" style={{ flex: 1 }}>
                     {text}
                 </ThemedText>

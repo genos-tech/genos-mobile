@@ -1,11 +1,11 @@
 /** Who somebody is, and the way to write to them. The same page for everybody, oneself too. */
 import { Stack, useIsFocused, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ActionRow, DetailRow, HEAD_PICTURE, ProfileHead } from "@/components/profile";
@@ -196,7 +196,7 @@ export function PersonScreen({
                         variant="primary"
                         busy={writing}
                         icon={
-                            <SymbolView
+                            <LineSymbol
                                 name="bubble.left.and.bubble.right"
                                 tintColor={colors.onAccent}
                                 size={18}

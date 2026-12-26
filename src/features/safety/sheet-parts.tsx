@@ -1,8 +1,8 @@
 /** The parts of the sheets of report and block, which stand on a raised ground. */
-import { SymbolView } from "expo-symbols";
 import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
@@ -67,7 +67,7 @@ export function ChoiceRow({
                 {hint ? <ThemedText variant="footnote">{hint}</ThemedText> : null}
             </View>
             {chosen ? (
-                <SymbolView name="checkmark" tintColor={colors.accentText} size={18} />
+                <LineSymbol name="checkmark" tintColor={colors.accentText} size={18} />
             ) : null}
         </Pressable>
     );

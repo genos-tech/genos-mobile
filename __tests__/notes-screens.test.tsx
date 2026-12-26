@@ -73,6 +73,8 @@ const lists: NoteLists = {
 
 /** What the person starred, as the search has it too. */
 let starred: Found[] = [];
+/** What the server has when the lists are read anew: null is what the screen shows. */
+let server: NoteLists | null | "no answer" = null;
 const does = {
     create: jest.fn(async () => {}),
     rename: jest.fn(async () => {}),
@@ -86,6 +88,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
     starred = [];
+    server = null;
 });
 
 async function show(
@@ -101,6 +104,7 @@ async function show(
         watch: jest.fn(() => () => {}),
         refresh: jest.fn(async () => {}),
         retry: jest.fn(async () => {}),
+        anew: jest.fn(async () => (server === "no answer" ? null : (server ?? value))),
     };
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
@@ -135,13 +139,13 @@ describe("the tab", () => {
         expect(rows().filter((name) => !/Account|capture|Genos|^Search$/.test(name))).toEqual([
             "My Notes, 4 notes",
             "Team Notes, 0 notes",
-            "Task notes, 1 note",
+            "Task Notes, 1 note",
             expect.stringMatching(/^Decision\. KSK-214 Hours\. \d+:10/),
             expect.stringMatching(/^Lindholm visit\. Visits\. /),
             // It is in no folder, so its section says where it is.
             expect.stringMatching(/^Demo script\. My Notes\. /),
         ]);
-        await fireEvent.press(button("Task notes, 1 note"));
+        await fireEvent.press(button("Task Notes, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
         await fireEvent.press(button(/^Decision/));
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");
@@ -302,6 +306,61 @@ describe("new, and what is done with a folder", () => {
         mockParams = { section: "team" };
         await show(<SectionScreen />, { ...lists, folders: [team] });
         expect(spoken(/^Manuals, /)).toEqual(["Add to Favorites"]);
+    });
+});
+
+describe("a folder is read anew before it is deleted", () => {
+    const later = note("7", "Added on the web", { folder: 1, place: "Visits" });
+    const more = { ...lists, notes: [...lists.notes, later] };
+    const open = async (offline = false) => {
+        mockParams = { section: "mine", folder: "1" };
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        await show(<SectionScreen />, lists, { offline });
+        return alert;
+    };
+    const press = (alert: jest.SpyInstance, call = 0, at = 1) =>
+        act(async () => alert.mock.calls[call]![2]![at].onPress!());
+
+    test("a note added on the web is counted", async () => {
+        server = more;
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert.mock.calls[0]![1]).toContain("3 notes, 0 folders");
+    });
+
+    test("one added while the question stands: it is asked again, with the new count", async () => {
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        server = more;
+        await press(alert);
+        expect(does.remove).not.toHaveBeenCalled();
+        expect(alert.mock.calls[1]![1]).toContain("3 notes, 0 folders");
+        await press(alert, 1);
+        expect(does.remove).toHaveBeenCalledTimes(1);
+    });
+
+    test("no answer from the server: nothing is asked and nothing deleted", async () => {
+        server = "no answer";
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert.mock.calls.map(([title]) => title)).toEqual([
+            "You’re offline. Try again when you’re connected.",
+        ]);
+        expect(does.remove).not.toHaveBeenCalled();
+    });
+
+    test("without a connection the delete is not offered", async () => {
+        await open(true);
+        expect(screen.queryByRole("menuitem", { name: "Delete folder" })).toBeNull();
+        expect(item("Rename folder")).toBeOnTheScreen();
+    });
+
+    test("one that is gone on the server is not asked about", async () => {
+        server = { ...lists, folders: [] };
+        const alert = await open();
+        await fireEvent.press(item("Delete folder"));
+        expect(alert).not.toHaveBeenCalled();
+        expect(mockBack).toHaveBeenCalled();
     });
 });
 

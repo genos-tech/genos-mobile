@@ -46,6 +46,8 @@ export function EditProjectScreen({ id }: { id: number }) {
     const project = answer === "gone" ? null : answer;
     /** What was set here. What was not touched follows what the server has. */
     const [written, setWritten] = useState<ProjectChanges>({});
+    /** The working days as they were when the person first changed them. */
+    const [daysWas, setDaysWas] = useState<number[] | null>(null);
     const [picture, setPicture] = useState<Picked | null>(null);
     const { busy, problem, say, clear, run } = useSaving({
         title: words.title,
@@ -71,7 +73,9 @@ export function EditProjectScreen({ id }: { id: number }) {
     };
     const change = Object.fromEntries(
         Object.entries(wanted).filter(
-            ([key, value]) => String(value) !== String(now[key as keyof ProjectChanges])
+            ([key, value]) =>
+                String(value) !== String(now[key as keyof ProjectChanges]) &&
+                (key !== "workingDays" || String(value) !== String(daysWas ?? now.workingDays))
         )
     ) as ProjectChanges;
     const renewed = Object.keys(change).length > 0;
@@ -86,7 +90,7 @@ export function EditProjectScreen({ id }: { id: number }) {
         void run(
             async () => {
                 // First what can be refused.
-                if (renewed) await admin!.edit(id, change);
+                if (renewed) await admin!.edit(id, change, daysWas ?? undefined);
                 if (picture) {
                     await admin!.savePicture(id, {
                         ...picture,
@@ -160,7 +164,10 @@ export function EditProjectScreen({ id }: { id: number }) {
                 <DaysField
                     days={shown.workingDays}
                     disabled={busy}
-                    onChange={(workingDays) => set({ workingDays })}
+                    onChange={(workingDays) => {
+                        setDaysWas((was) => was ?? shown.workingDays);
+                        set({ workingDays });
+                    }}
                 />
             ) : null}
             {project && canSetPrivacy(project, me) ? (
