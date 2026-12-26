@@ -605,3 +605,79 @@ describe("what waits in quick capture", () => {
         expect(todos.get().todos).toEqual([]);
     });
 });
+
+describe("a part that is sent later", () => {
+    const TOMORROW = "2026-12-27";
+    async function offline() {
+        const server = new FakeTodoServer();
+        const row = server.add("Pack the boxes");
+        const made = await testTodos(server);
+        await made.todos.onConnected();
+        server.up = false;
+        return { ...made, server, row, id: String(row.itemId) };
+    }
+    const part = (parentId: string) => ({ title: "Buy tape", day: TODAY, parentId });
+
+    test("goes to the day that the whole has by then", async () => {
+        const { server, todos, id } = await offline();
+        await todos.edit(id, { title: "Pack all the boxes" });
+        await todos.add(part(id));
+        await todos.edit(id, { day: TOMORROW });
+        await todos.flush();
+        server.up = true;
+        await todos.onConnected();
+        expect(server.rows).toMatchObject([
+            { title: "Pack all the boxes", localDate: TOMORROW },
+            { title: "Buy tape", localDate: TOMORROW, parentItemId: Number(id) },
+        ]);
+        expect(todos.get().todos.some(({ refused }) => refused)).toBe(false);
+    });
+
+    test("does not come back by itself when the whole was deleted", async () => {
+        const { server, todos, clock, id, row } = await offline();
+        const known = server.add("Find a pen", { parentItemId: row.itemId });
+        server.up = true;
+        await todos.refresh();
+        server.up = false;
+        await todos.remove(id);
+        await todos.add(part(id));
+        await todos.edit(String(known.itemId), { title: "Find two pens" });
+        await todos.flush();
+        clock.now += 10_000;
+        server.up = true;
+        await todos.onConnected();
+        await todos.flush();
+        expect(server.titles()).toEqual([]);
+        expect(todos.get().todos).toEqual([]);
+    });
+
+    test("waits for a whole that is still in quick capture", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server, {
+            captured: [captured("Pack the boxes", { stopped: "refused" as never })],
+        });
+        await todos.onConnected();
+        await todos.add(part("cap-1"));
+        await todos.flush();
+        const [whole, tape] = server.rows;
+        expect(server.titles()).toEqual(["Pack the boxes", "Buy tape"]);
+        expect(tape!.parentItemId).toBe(whole!.itemId);
+    });
+
+    test("is not asked for again and again while the whole is refused", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.trouble = () => {
+            throw new ApiError("rejected", 400, false, false, false);
+        };
+        const whole = await todos.add({ title: "Pack the boxes", day: TODAY });
+        await todos.add(part(whole));
+        await todos.flush();
+        expect(server.writes()).toHaveLength(1);
+        server.trouble = null;
+        await todos.retry(whole);
+        await todos.flush();
+        expect(server.rows[1]!.parentItemId).toBe(server.rows[0]!.itemId);
+    });
+});

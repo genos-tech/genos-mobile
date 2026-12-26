@@ -158,3 +158,48 @@ test("one that is deleted elsewhere says so; words typed before that become a ne
     await act(() => todos.refresh());
     expect(await screen.findByText("This to-do is gone")).toBeOnTheScreen();
 });
+
+test("a tick by mistake is taken back whole: parts and reminder too", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Plan the visit");
+    const [open, done] = [
+        server.add("Book a room", { parentItemId: row.itemId }),
+        server.add("Ask Priya", { parentItemId: row.itemId, isCompleted: true }),
+    ];
+    server.reminders.set(row.itemId, Date.UTC(2027, 0, 5));
+    const { todos } = await show(server, row.itemId);
+    const circle = () => screen.getByRole("checkbox", { name: "Plan the visit" });
+    // A sub-item that is typed and not added yet belongs to it as well.
+    await type(adding(), "Call Clara");
+    await fireEvent.press(circle());
+    await act(() => todos.flush());
+    expect(server.rows.map((one) => one.isCompleted)).toEqual([true, true, true, true]);
+    expect(server.reminders.size).toBe(0);
+    await fireEvent.press(circle());
+    await act(() => todos.flush());
+    expect([row, open, done].map((one) => one.isCompleted)).toEqual([false, false, true]);
+    expect(server.rows[3]).toMatchObject({ title: "Call Clara", isCompleted: false });
+    expect(server.reminders.size).toBe(1);
+});
+
+test("notes with a format that come while someone types are not written over", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos } = await show(server, row.itemId);
+    await type(notes(), "From the phone");
+    const bold = { type: "text", text: "From the web", styles: { bold: true } };
+    row.notes = [{ type: "paragraph", content: [bold] }];
+    await act(() => todos.refresh());
+    await waitFor(() => expect(row.notes).toHaveLength(2));
+    expect(JSON.stringify(row.notes)).toMatch(/From the web.*From the phone/);
+});
+
+test("a typed sub-item is kept when the app is left", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    const server = new FakeTodoServer();
+    const { todos } = await show(server, server.add("One").itemId);
+    await type(adding(), "Buy tape");
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
+    expect(todos.get().todos.map(({ title: words }) => words)).toContain("Buy tape");
+    expect(adding().props.value).toBe("");
+});

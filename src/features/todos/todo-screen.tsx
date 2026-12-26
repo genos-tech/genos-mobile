@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, AppState, StyleSheet, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -79,16 +79,36 @@ function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; part
     });
     const plain = useMemo(() => plainNotes(notes), [notes]);
     const written = useText(plain ?? "", (text) => {
-        todos.edit(todo.id, { notes: notesOf(text) }, todo).catch(notKept);
+        const now = todos.find(todo.id)?.notes ?? null;
+        // Notes with a format came from the web meanwhile. Both stay: neither is written over.
+        const above = now && plainNotes(now) === null ? now : [];
+        todos.edit(todo.id, { notes: [...above, ...(notesOf(text) ?? [])] }, todo).catch(notKept);
     });
     const blocks = useMemo(
         () => (plain === null ? readBody(notes, all.chats.row.refs) : []),
         [plain, notes, all]
     );
+    /** What is typed for a new part, to be added now. */
+    const addTypedRef = useRef(() => {});
+    /** The way back of each that was ticked here: with its parts and its reminder. */
+    const back = useRef(new Map<string, Promise<() => Promise<void>>>());
     const tick = (one: ShownTodo) => {
-        if (one.done) haptics.selection();
-        else haptics.success();
-        todos.tick(one.id, !one.done).catch(notKept);
+        if (one.done) {
+            haptics.selection();
+            const undo = back.current.get(one.key);
+            back.current.delete(one.key);
+            const opened = undo ? undo.then((run) => run()) : todos.tick(one.id, false);
+            return void opened.catch(notKept);
+        }
+        haptics.success();
+        // Before the tick, so that it is ticked with the other parts.
+        if (one === todo) addTypedRef.current();
+        const ticked = todos.tick(one.id, true);
+        back.current.set(one.key, ticked);
+        ticked.catch(() => {
+            back.current.delete(one.key);
+            notKept();
+        });
     };
     const sorted = [...parts].sort(byOrder);
     const canAdd = todo.parentId === null && !done;
@@ -195,7 +215,14 @@ function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; part
                             onTick={() => tick(part)}
                         />
                     ))}
-                    {canAdd ? <NewPart todos={todos} todo={todo} notKept={notKept} /> : null}
+                    {canAdd ? (
+                        <NewPart
+                            todos={todos}
+                            todo={todo}
+                            notKept={notKept}
+                            addTypedRef={addTypedRef}
+                        />
+                    ) : null}
                 </View>
             ) : null}
         </KeyboardAwareScrollView>
@@ -269,10 +296,12 @@ function NewPart({
     todos,
     todo,
     notKept,
+    addTypedRef,
 }: {
     todos: Todos;
     todo: ShownTodo;
     notKept: () => void;
+    addTypedRef: RefObject<() => void>;
 }) {
     const t = useMessages().todos;
     const scale = useIconScale();
@@ -287,12 +316,22 @@ function NewPart({
         latest.current.text = "";
         if (title) todos.add({ title, day: whole.day, parentId: whole.id }).catch(notKept);
     });
-    // Also when the sheet is swiped away with words in the field.
-    useEffect(() => add, [add]);
-    const keep = () => {
+    const [keep] = useState(() => () => {
         add();
         setText("");
-    };
+    });
+    // Also when the sheet is swiped away with words in the field, or the app is left.
+    useEffect(() => {
+        addTypedRef.current = keep;
+        const listening = AppState.addEventListener("change", (state) => {
+            if (state !== "active") keep();
+        });
+        return () => {
+            listening.remove();
+            addTypedRef.current = () => {};
+            add();
+        };
+    }, [add, keep, addTypedRef]);
     return (
         <View style={{ flexDirection: "row" }}>
             <View style={partIcon}>

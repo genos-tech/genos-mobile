@@ -358,8 +358,13 @@ export function createTodos(options: TodosOptions) {
                 kind: "make",
                 async send() {
                     const parent = make.parentId === null ? null : idOf(make.parentId);
-                    const whole = parent !== null && itemOf(parent) ? parent : null;
-                    const made = await from.create(id, { ...make, parentId: whole });
+                    const whole = parent === null ? undefined : itemOf(parent);
+                    const made = await from.create(id, {
+                        ...make,
+                        parentId: whole?.id ?? null,
+                        // The whole can have gone to another day since.
+                        day: whole?.day ?? make.day,
+                    });
                     await isMade(id, made);
                     if (captured().some((one) => one.id === id)) onMade(id, made.id);
                 },
@@ -370,6 +375,11 @@ export function createTodos(options: TodosOptions) {
                 kind: "remove",
                 async send() {
                     if (!make) await from.remove(id);
+                    // Its parts went with it, and so does what was still to be sent of them.
+                    for (const [part, { make: made, was }] of changes) {
+                        const parent = (made ?? itemOf(part) ?? was)?.parentId;
+                        if (parent && idOf(parent) === id) drop(part);
+                    }
                     await took({ items: without(id), reminders: remindersWith(id, null) });
                     drop(id);
                 },
@@ -483,7 +493,9 @@ export function createTodos(options: TodosOptions) {
             if (!change || change.stopped || stopped || isHeld(change)) return "done";
             // The whole goes first.
             const parent = change.make?.parentId;
-            if (parent && changes.get(idOf(parent))?.make) return "later";
+            const whole = parent ? changes.get(idOf(parent)) : undefined;
+            // Were the whole refused, only another try of the person sends it.
+            if (whole?.make) return whole.stopped ? "done" : "later";
             const step = stepOf(from, change);
             if (!step) {
                 drop(id);
@@ -725,7 +737,14 @@ export function createTodos(options: TodosOptions) {
                 done: false,
                 doneAt: null,
             };
-            await act(() => put({ id, make, set: {}, tried: false }));
+            await act(() => {
+                // One that waits in quick capture is sent from here now, before its part.
+                if (parentId !== null && !changes.has(parentId) && !itemOf(parentId)) {
+                    const whole = changeOf(parentId);
+                    if (whole.make) put(whole);
+                }
+                put({ id, make, set: {}, tried: false });
+            });
             return id;
         },
 
