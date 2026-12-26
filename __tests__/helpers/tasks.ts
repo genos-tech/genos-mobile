@@ -63,6 +63,9 @@ export class FakeTaskServer {
         Object.assign(this.find(id)!, over, { changed: this.clock });
     }
 
+    /** What this person muted. */
+    mutes: Row[] = [];
+
     /** The fields the project added. */
     fields: Row[] = [];
 
@@ -81,6 +84,7 @@ export class FakeTaskServer {
         await this.slow;
         const no = this.refuse.get(`write ${path}`);
         if (no) throw no;
+        if (path.endsWith("notification-preferences/")) return;
         const { task_id: id, ...fields } = body;
         if (this.off !== null && fields.custom_status === this.off)
             throw new ApiError("rejected", 400, true);
@@ -251,6 +255,8 @@ export class FakeTaskServer {
                     { tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" },
                     { tagName: "frontend", tagColor: "#dbeafe", tagTextColor: "#1e40af" },
                 ];
+            case "/api/v2/user/notification-preferences/":
+                return { muted_targets: this.mutes };
             case "/api/v2/project/custom-fields/":
                 return { fields: this.fields };
             case "/api/v2/project/members/":

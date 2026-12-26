@@ -257,7 +257,7 @@ export function TaskScreen({
                         >
                             {t.tasks.openWeb}
                         </Stack.Toolbar.MenuAction>
-                        {actions.map((one) => (
+                        {actions.items.map((one) => (
                             <Stack.Toolbar.MenuAction
                                 key={one.title}
                                 icon={one.icon as "trash"}
@@ -383,7 +383,7 @@ export function TaskScreen({
                                 value ? (
                                     <>
                                         <OfflineLine page={page} />
-                                        <Top page={value} />
+                                        <Top page={value} more={actions.rows} />
                                     </>
                                 ) : undefined
                             }
@@ -422,7 +422,14 @@ export function TaskScreen({
 }
 
 /** Everything above the sub-tasks. */
-function Top({ page: { task, statuses } }: { page: TaskPage }) {
+function Top({
+    page: { task, statuses },
+    more: own,
+}: {
+    page: TaskPage;
+    /** What this person has set on it. */
+    more: ReturnType<typeof useTaskActions>["rows"];
+}) {
     const t = useMessages();
     const times = useTimes();
     const today = useToday();
@@ -567,6 +574,12 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                   }
                 : []
         ),
+        ...own.map(({ name, value, icon, choose }) => ({
+            name,
+            value,
+            mark: <Mark icon={icon} />,
+            choose,
+        })),
         ...(task.projectName
             ? [
                   {

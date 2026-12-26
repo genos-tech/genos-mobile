@@ -1485,6 +1485,29 @@ describe("what is done with a task as a whole", () => {
         asked.mockRestore();
     });
 
+    test("muted and turned on again, and what else was muted is kept", async () => {
+        const other = { target_type: "note", target_id: "3", note_type: 2 };
+        const server = full();
+        server.mutes = [other];
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Mute notifications")).toBeOnTheScreen());
+        await fireEvent.press(item("Mute notifications")!);
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({
+                muted_targets: [
+                    other,
+                    { target_type: "task", target_id: "1", label: "Order printer paper" },
+                ],
+            })
+        );
+        server.mutes = server.written.at(-1)!.body.muted_targets as typeof server.mutes;
+        await fireEvent.press(button("Notifications, Muted"));
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body).toEqual({ muted_targets: [other] })
+        );
+        expect(item("Mute notifications")).toBeOnTheScreen();
+    });
+
     test("a finished task stays", async () => {
         const server = full();
         server.change(1, { status: "Closed" });

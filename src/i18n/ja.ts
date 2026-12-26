@@ -686,6 +686,10 @@ export const ja: Messages = {
         optionsFor: "{name}のメニュー",
         deleteTask: "タスクを削除",
         deleteTitle: "このタスクを削除しますか？",
+        mute: "通知をオフ",
+        unmute: "通知をオン",
+        muted: "オフ",
+        notifications: "通知",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

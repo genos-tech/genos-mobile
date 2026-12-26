@@ -663,6 +663,10 @@ export const en = {
         optionsFor: "Options for {name}",
         deleteTask: "Delete task",
         deleteTitle: "Delete this task?",
+        mute: "Mute notifications",
+        unmute: "Turn notifications on",
+        muted: "Muted",
+        notifications: "Notifications",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

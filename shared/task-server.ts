@@ -267,6 +267,8 @@ function wanted(rows: TaskRow[]): TaskRow[] {
 const PAGE = 50;
 const MOST_PAGES = 6;
 
+const PREFERENCES = "/api/v2/user/notification-preferences/";
+
 export function createTaskServer(api: Api, teamId: string, userId: string) {
     let known: Promise<Project[]> | null = null;
 
@@ -570,6 +572,25 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         /** It can be brought back on the website. */
         async remove(id: string) {
             await api.put("/api/v2/task/", { task_id: Number(id), status: "Deleted" });
+        },
+
+        /** Whether this person muted the notifications of the task. */
+        async muted(id: string): Promise<boolean> {
+            const now = await api.get<{ muted_targets?: unknown }>(PREFERENCES);
+            return rowsOf(now?.muted_targets).some(
+                (one) => one.target_type === "task" && String(one.target_id) === id
+            );
+        },
+
+        async mute(id: string, on: boolean, label: string) {
+            const now = await api.get<{ muted_targets?: unknown }>(PREFERENCES);
+            // Never written over when it cannot be understood.
+            if (!Array.isArray(now?.muted_targets)) throw new ApiError("server");
+            const others = (now.muted_targets as Raw[]).filter(
+                (one) => !(one?.target_type === "task" && String(one.target_id) === id)
+            );
+            const mine = { target_type: "task", target_id: id, label };
+            await api.put(PREFERENCES, { muted_targets: on ? [...others, mine] : others });
         },
 
         /** All the links of a task at once. */
