@@ -48,6 +48,8 @@ export type FromWeb =
     | { type: "copy-shown" }
     /** What the page was opened for could not be fetched. */
     | { type: "load-failed" }
+    /** The person wrote in the page. */
+    | { type: "edited" }
     | { type: "need-token" }
     | { type: "open-link"; url: string }
     | { type: "close" }
@@ -172,6 +174,7 @@ export function parseFromWeb(data: unknown): FromWeb | null {
         type === "copy-wanted" ||
         type === "copy-shown" ||
         type === "load-failed" ||
+        type === "edited" ||
         type === "need-token" ||
         type === "close" ||
         type === "account-changed" ||

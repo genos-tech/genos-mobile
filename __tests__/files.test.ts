@@ -559,3 +559,18 @@ test("fetched ahead, one that is gone is no failure of the connection", async ()
     await asked[0]!.reply(404, "");
     expect(await ahead).toBe(true);
 });
+
+test("a picture goes from the device when what had it is gone", async () => {
+    const { files, asked } = setup();
+    const load = files.load(picture, "one.png", true);
+    await settle();
+    await asked[0]!.reply(200, PNG);
+    await load;
+
+    await files.drop([picture, "https://elsewhere.example/two.png"]);
+    expect(files.state(picture)).toEqual({ status: "none" });
+    const later = setup();
+    void later.files.load(picture, "one.png");
+    await settle();
+    expect(later.asked).toHaveLength(1);
+});

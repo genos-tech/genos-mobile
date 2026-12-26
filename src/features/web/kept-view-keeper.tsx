@@ -265,6 +265,10 @@ function Page({
         const { visit, front, shown, ready } = keptView.state();
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;
+        if (message.type === "edited") {
+            keptView.handlers(shown.key)?.edited?.();
+            return false;
+        }
         if (message.type === "copy-wanted") {
             void giveCopy(handle, shown.key, visit);
             return false;

@@ -62,6 +62,8 @@ export interface KeptContent {
     render?: (cover: CopyCover) => ReactNode;
     /** The device's copy, for the page to draw while it loads. */
     stored?: () => Promise<StoredNote | null>;
+    /** The person wrote in the page: a copy from before is old. */
+    edited?: () => void;
 }
 
 export interface PictureCover {
@@ -124,6 +126,7 @@ export function KeptWebPart({
                     },
                     copyLink: (url) => handlers.current.onCopyLink(url),
                     stored: async () => (await handlers.current.kept?.stored?.()) ?? null,
+                    edited: () => handlers.current.kept?.edited?.(),
                     picture: pictured
                         ? {
                               title: () => held.current?.title ?? "",

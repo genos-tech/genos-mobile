@@ -29,6 +29,7 @@ const copy: NoteCopy = { title: "Shopping", body, html: false, at: 1 };
 
 /** What the device and the server say about the note. */
 const net = { offline: false, stored: null as StoredNote | null };
+const edited = jest.fn();
 
 function Layout() {
     const state = useSessionState();
@@ -51,6 +52,7 @@ function Note() {
                 offline: net.offline,
                 render: (cover) => <NoteCopyView copy={copy} {...cover} />,
                 stored: async () => net.stored,
+                edited,
             }}
             onOpenLink={() => {}}
             onClose={() => {}}
@@ -175,4 +177,10 @@ test("a note that could not be fetched leaves the app's copy, with another try",
     await say({ type: "load-failed" });
     expect(reading()).toBe(true);
     expect(screen.getByText("Couldn’t open the editor")).toBeOnTheScreen();
+});
+
+test("what the person writes in the page is heard by the screen that shows it", async () => {
+    await open();
+    await say({ type: "edited" });
+    expect(edited).toHaveBeenCalledTimes(1);
 });

@@ -30,6 +30,7 @@ export interface KeptHandlers {
     copyLink: (url: string) => void;
     /** The phone's copy of what the page is for. Null: there is none to draw. */
     stored?: () => Promise<StoredNote | null>;
+    edited?: () => void;
     /** Takes a picture of the page as it opened. */
     picture?: {
         /** What the screen's bar says now. */

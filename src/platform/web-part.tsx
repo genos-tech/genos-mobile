@@ -189,6 +189,7 @@ export function WebPart({
             case "copy-wanted":
             case "copy-shown":
             case "load-failed":
+            case "edited":
                 return;
             case "account-changed":
                 onClose?.();

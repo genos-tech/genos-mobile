@@ -274,12 +274,20 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const files = await openMessageFiles(onError);
+    // Made further down, and asked only once the app is under way.
+    let keptNotes: NoteCopies | undefined;
     const store: typeof stored = {
         ...stored,
-        // With a chat that is gone here, its files go too. The others are fetched again.
+        // With a chat that is gone here, its files go too. The others are fetched again. So do
+        // the notes of chats: a copy does not say which chat it is of.
         async forget(channelId) {
             await stored.forget(channelId);
             files.clear();
+            await keptNotes?.lost("chat").catch(onError);
+        },
+        async keepTaskPagesOf(projectIds) {
+            await stored.keepTaskPagesOf(projectIds);
+            await keptNotes?.ofProjects(projectIds).catch(onError);
         },
     };
     const outgoing = openOutgoing(store, files, place, unseen, onError);
@@ -543,8 +551,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         store,
         load:
             asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
+        drop: (addresses) => files.drop(addresses),
         onError,
     });
+    keptNotes = noteCopies;
     const pagePictures = createPagePictures({ store, onError });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
@@ -931,7 +941,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         tasks: taskServer ?? undefined,
         notes: async () => {
             const lists = await notes.fresh(FRESH_NOTES_MS);
-            if (lists && !ended) await noteCopies.ahead(lists, notes.get().asOf ?? 0);
+            if (lists && !ended) return noteCopies.ahead(lists, notes.get().asOf ?? 0);
         },
         pictures: files.ahead,
         onError,
