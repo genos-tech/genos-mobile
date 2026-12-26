@@ -76,6 +76,8 @@ export function createProfilePictures(options: {
     const { store, api, teamId, now = Date.now, onError = () => {} } = options;
     let people: ReadonlyMap<string, TeamPerson> = new Map();
     let asked: number | null = null;
+    /** What was changed here while the list was on its way: it may be of the moment before. */
+    let changed: [string, Partial<TeamPerson>][] = [];
     let stopped = false;
     const listeners = new Set<() => void>();
 
@@ -83,6 +85,8 @@ export function createProfilePictures(options: {
         people = new Map([...next].map((person) => [person.userId, person]));
         listeners.forEach((listener) => listener());
     }
+    const withChange = (all: TeamPerson[], [userId, change]: [string, Partial<TeamPerson>]) =>
+        all.map((one) => (one.userId === userId ? { ...one, ...change } : one));
     const keep = () => store.setMark(KEY, JSON.stringify([...people.values()]));
 
     async function fetchAll(from: Api): Promise<TeamPerson[]> {
@@ -107,10 +111,11 @@ export function createProfilePictures(options: {
 
     async function readAll(from: Api) {
         asked = now();
+        changed = [];
         try {
             const found = await fetchAll(from);
             if (stopped) return;
-            publish(found);
+            publish(changed.reduce(withChange, found));
             await keep();
         } catch (error) {
             // What was kept stays, and the next connection asks again.
@@ -165,6 +170,14 @@ export function createProfilePictures(options: {
         },
 
         load,
+
+        /** Something of a person was changed from here. Every screen shows it at once. */
+        change(userId: string, change: Partial<TeamPerson>) {
+            changed.push([userId, change]);
+            if (!people.has(userId)) return;
+            publish(withChange([...people.values()], [userId, change]));
+            void keep().catch(onError);
+        },
 
         /**
          * Whether they are in this team now. The list is asked, not the address for one person:

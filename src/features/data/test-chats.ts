@@ -172,7 +172,10 @@ export async function fillWithTestChatPages(
 }
 
 /** The team's list of pictures, as it is kept on the device. */
-export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
+export async function fillWithTestPictures(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
     const language = testLanguage();
     const names = [
         ...CHATS[language].flatMap(({ kind, name, by }) =>
@@ -196,9 +199,22 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         timeZone: "",
         joined: null,
     });
-    const people = [...new Set(names)]
+    const others = [...new Set(names)]
         .sort((one, two) => one.localeCompare(two))
         .map((name) => person(testId(name), name, testPicture(name) ?? ""));
+    const tonight = new Date().setHours(24, 0, 0, 0);
+    const me = {
+        ...person(userId, "Mika Lund", ""),
+        title: ja ? "プロダクトマネージャー" : "Product Manager",
+        about: ja
+            ? "**キオスクの立ち上げ**を担当しています。\n\n- 月曜日から木曜日は在宅"
+            : "I look after the **kiosk launch**.\n\n- At home from Monday to Thursday",
+        status: ja ? "🏡 在宅勤務" : "🏡 WFH",
+        statusUntil: tonight,
+        email: "mika@example.com",
+        joined: Date.UTC(2024, 8, 2),
+    };
+    const people = [...others, me];
     // The one whose page the pictures show.
     Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
         title: ja ? "デザイナー" : "Designer",

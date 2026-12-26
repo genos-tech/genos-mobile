@@ -20,7 +20,14 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { markScreenOpened, testQuery } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
-import { type Choice, nameOf, searchEmoji, type Section, teamChoices } from "@shared/emoji";
+import {
+    type Choice,
+    nameOf,
+    searchEmoji,
+    type Section,
+    teamChoices,
+    type TeamEmoji,
+} from "@shared/emoji";
 
 import { EmojiGlyph } from "./glyph";
 import { allEmoji } from "./list";
@@ -32,6 +39,8 @@ const GLYPH = 30;
 const SIDE = spacing.sm;
 /** Larger than this, the words of the search field and the titles push the emoji off the sheet. */
 const MOST_SCALE = 1.4;
+
+const NONE: TeamEmoji[] = [];
 
 type Id = "recent" | "team" | (string & {});
 type Row = { key: string } & ({ title: string } | { choices: Choice[] });
@@ -50,7 +59,7 @@ const ICONS: Record<string, SymbolViewProps["name"]> = {
 };
 
 /** Every emoji and the team's own, to react with or to put into a text. */
-export function PickerScreen() {
+export function PickerScreen({ plain = false }: { plain?: boolean }) {
     const t = useMessages().emoji;
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -58,7 +67,9 @@ export function PickerScreen() {
     const cancel = useMessages().chat.cancel;
     const state = useDataState();
     const emoji = state.status === "ready" ? state.data.emoji : null;
-    const { team, recent } = useEmoji();
+    const { team: teams, recent } = useEmoji();
+    /** None of them in a text that is shown as it is written. */
+    const team = plain ? NONE : teams;
     const [query, setQuery] = useState(testQuery);
     const [at, setAt] = useState<Id | null>(null);
     const list = useRef<FlatList<Row>>(null);

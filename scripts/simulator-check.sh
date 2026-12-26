@@ -385,6 +385,25 @@ check person-dark dark person "${person[@]}"
 check person-japanese light person -genosTestSession 1 \
     -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
 largest person-large-text light person "${person[@]}"
+
+# One's own page, and what is changed from it.
+own=(-genosTestSession 1 -genosTestPath /person/test-user)
+check own-page-light light person "${own[@]}"
+check own-page-dark dark person "${own[@]}"
+check own-page-japanese light person "${own[@]}" "${japanese[@]}"
+largest own-page-large-text light person "${own[@]}"
+status=(-genosTestSession 1 -genosTestPath /status)
+check status-light light status "${status[@]}"
+check status-dark dark status "${status[@]}"
+check status-japanese light status "${status[@]}" "${japanese[@]}"
+largest status-large-text light status "${status[@]}"
+check status-end-menu-light light status-end "${status[@]}" -genosTestPress status-end
+edit=(-genosTestSession 1 -genosTestPath /edit-profile)
+check edit-profile-light light edit-profile "${edit[@]}"
+check edit-profile-dark dark edit-profile "${edit[@]}"
+check edit-profile-japanese light edit-profile "${edit[@]}" "${japanese[@]}"
+largest edit-profile-large-text light edit-profile "${edit[@]}"
+check edit-picture-menu-light light edit-picture "${edit[@]}" -genosTestPress edit-picture
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
 team_page=(-genosTestSession 1 -genosTestPath /team)

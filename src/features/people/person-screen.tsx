@@ -23,6 +23,7 @@ import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
+import { statusNow } from "@shared/my-profile";
 import { readProfileText } from "@shared/profile-text";
 
 import { usePerson } from "./use-people";
@@ -121,14 +122,20 @@ export function PersonScreen({
     const mine = userId === me;
     const name = person?.name || known || t.chat.someone;
     const there = !mine && online.has(userId);
-    const status =
-        person && !(person.statusUntil && person.statusUntil <= now) ? person.status : "";
+    const status = statusNow(person, now);
+    const until = status && person?.statusUntil;
     // Both are names of time zones: the one they chose, and the one of their browser.
     const zone = [person?.place, person?.timeZone].find((one) => one && times.clockIn(now, one));
     const time = zone && times.clockIn(now, zone);
     const details = person
         ? [
-              status && { name: words.status, value: status },
+              status &&
+                  !mine && {
+                      name: words.status,
+                      value: until
+                          ? `${status}\n${format(t.status.until, { time: times.ahead(until, now) })}`
+                          : status,
+                  },
               time && {
                   name: words.time,
                   value: [time, cityOf(zone!)].filter(Boolean).join(t.project.between),
@@ -150,6 +157,13 @@ export function PersonScreen({
             contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
         >
             <Stack.Screen options={{ title: words.title }} />
+            {mine && listed ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button onPress={() => router.push("/edit-profile")}>
+                        {words.edit}
+                    </Stack.Toolbar.Button>
+                </Stack.Toolbar>
+            ) : null}
             {person && state === "failed" ? (
                 <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
                     <Pill grouped icon="wifi.slash" text={t.project.old} />
@@ -220,6 +234,20 @@ export function PersonScreen({
                 )
             ) : (
                 <>
+                    {mine && listed ? (
+                        <ActionRow
+                            place={ONLY}
+                            icon="face.smiling"
+                            text={status || t.status.empty}
+                            detail={
+                                until
+                                    ? format(t.status.until, { time: times.ahead(until, now) })
+                                    : undefined
+                            }
+                            opens
+                            onPress={() => router.push("/status")}
+                        />
+                    ) : null}
                     {about.length ? (
                         <CardRow {...ONLY} apart style={{ paddingVertical: 11 }}>
                             <MessageBody blocks={about} gap={spacing.sm} selectable />

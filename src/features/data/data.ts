@@ -45,6 +45,7 @@ import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
 import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
+import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -78,6 +79,7 @@ export interface Data {
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
     teamProfiles: TeamProfiles;
+    myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** What a chat is and who is in it, as it was last read. */
@@ -241,6 +243,15 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await profilePictures.open();
+    /** Set once there is a connection. */
+    let report = () => {};
+    const myProfile = createMyProfile({
+        api: liveBase ? api : null,
+        userId,
+        people: profilePictures,
+        onName: (name) => void session.rename(name).catch(onError),
+        onChanged: () => report(),
+    });
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
     const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
@@ -334,7 +345,7 @@ async function start(account: OpenAccount): Promise<Running> {
             await fillWithTestTasks(store, userId);
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
-            await fillWithTestPictures(store);
+            await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
             await profilePictures.open();
@@ -400,6 +411,7 @@ async function start(account: OpenAccount): Promise<Running> {
             profilePictures,
             mentionGroups,
             teamProfiles,
+            myProfile,
             projectProfiles,
             chatProfiles,
             starter,
@@ -567,6 +579,7 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
+    report = () => live.report();
     const ask = createAskWith(chats, {
         api,
         open: createStreams({
@@ -673,6 +686,7 @@ async function start(account: OpenAccount): Promise<Running> {
         profilePictures,
         mentionGroups,
         teamProfiles,
+        myProfile,
         projectProfiles,
         chatProfiles,
         starter,

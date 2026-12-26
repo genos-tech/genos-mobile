@@ -29,7 +29,15 @@ jest.mock("expo-router", () => ({
     router: { push: jest.fn() },
     useRouter: () => ({ push: mockPush }),
     useIsFocused: () => mockFocused,
-    Stack: { Screen: () => null },
+    Stack: {
+        Screen: () => null,
+        Toolbar: Object.assign(({ children }: { children: unknown }) => children, {
+            Button: ({ children, onPress }: { children: string; onPress: () => void }) => {
+                const { Text } = jest.requireActual("react-native");
+                return <Text onPress={onPress}>{children}</Text>;
+            },
+        }),
+    },
 }));
 
 const ben = {
@@ -149,7 +157,22 @@ test("one's own page has no way to write, and a status that ended is gone", asyn
     await settle();
     expect(screen.getByText("Mika Lund (you)")).toBeOnTheScreen();
     expect(screen.queryByText("Message")).toBeNull();
-    expect(screen.queryByLabelText(/^Status/)).toBeNull();
+    expect(screen.queryByText(/Lunch/)).toBeNull();
+    // Both lead to where it is changed.
+    await fireEvent.press(screen.getByText("Set your status…"));
+    expect(mockPush).toHaveBeenLastCalledWith("/status");
+    await fireEvent.press(screen.getByText("Edit"));
+    expect(mockPush).toHaveBeenLastCalledWith("/edit-profile");
+});
+
+test("a status says until when, and only one's own can be changed", async () => {
+    const customStatusExpiry = new Date(Date.now() + 3_600_000).toISOString();
+    const { people } = serve({ getTeamMembers: list({ ...ben, customStatusExpiry }) });
+    await people.refresh();
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByLabelText(/^Status, Away\s+until /)).toBeOnTheScreen();
+    expect(screen.queryByText("Edit")).toBeNull();
 });
 
 test("a person of another team says which, and is read with the whole list", async () => {

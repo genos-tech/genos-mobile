@@ -36,6 +36,8 @@ test("who it is, the team of this phone, and the settings", async () => {
     await fireEvent.press(screen.getByRole("button", { name: /^Signed in as/ }));
     expect(mockRouter.back).toHaveBeenCalledTimes(2);
     expect(mockRouter.push).toHaveBeenLastCalledWith("/person/u1?name=Mika%20Lund");
+    await fireEvent.press(screen.getByRole("button", { name: /^Status/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/status");
     await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
 });

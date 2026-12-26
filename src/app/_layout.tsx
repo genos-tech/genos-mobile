@@ -123,6 +123,18 @@ function Root() {
                                 title: t.remind.title,
                             }}
                         />
+                        <Stack.Screen
+                            name="status"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.status.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="edit-profile"
+                            options={{ presentation: "modal", title: t.editProfile.title }}
+                        />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
