@@ -1,10 +1,10 @@
-import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { Stack } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
+import { SHEET_BAR, SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { openPersonUnder } from "@/features/people/open-person";
@@ -65,7 +65,6 @@ function useMessageReactions(messageId: string | null): Reaction[] | null {
 /** Who reacted to a message, all together or one emoji at a time. */
 export function WhoScreen({ of, emoji }: { of: Reacted; emoji?: string }) {
     const t = useMessages();
-    const router = useRouter();
     const insets = useSafeAreaInsets();
     const window = useWindowDimensions();
     const [height, setHeight] = useState<number | null>(null);
@@ -110,11 +109,12 @@ export function WhoScreen({ of, emoji }: { of: Reacted; emoji?: string }) {
     // Drawn beside the list, not around it: the sheet takes the list as its whole content.
     return (
         <>
+            <SheetClose />
             {height === null ? null : (
                 <Stack.Screen
                     options={{
                         sheetAllowedDetents: detentsFor(
-                            height,
+                            height + SHEET_BAR,
                             window.height - insets.top - insets.bottom
                         ),
                     }}
@@ -124,47 +124,10 @@ export function WhoScreen({ of, emoji }: { of: Reacted; emoji?: string }) {
                 onContentSizeChange={(_, next) => reactions && setHeight(next)}
                 contentContainerStyle={{
                     gap: spacing.sm,
-                    paddingTop: 18,
+                    paddingTop: spacing.sm,
                     paddingBottom: insets.bottom + spacing.md,
                 }}
             >
-                <View
-                    style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        paddingHorizontal: spacing.md,
-                    }}
-                >
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t.chat.close}
-                        onPress={() => router.back()}
-                        style={({ pressed }) => ({
-                            width: MIN_TOUCH,
-                            height: MIN_TOUCH,
-                            borderRadius: radius.full,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            backgroundColor: colors.sheetFill,
-                            opacity: pressed ? 0.6 : 1,
-                        })}
-                    >
-                        <SymbolView
-                            name="xmark"
-                            weight="semibold"
-                            tintColor={colors.text}
-                            size={16}
-                        />
-                    </Pressable>
-                    <ThemedText
-                        variant="headline"
-                        accessibilityRole="header"
-                        style={{ flexShrink: 1 }}
-                    >
-                        {t.reactions.title}
-                    </ThemedText>
-                </View>
                 {reactions && !reactions.length ? (
                     <ThemedText
                         variant="secondary"

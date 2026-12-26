@@ -2,7 +2,7 @@
 import { DarkTheme, DefaultTheme } from "expo-router";
 import { Platform } from "react-native";
 
-import { palette } from "./colors";
+import { colors, palette } from "./colors";
 
 export function navigationTheme(scheme: "light" | "dark") {
     const base = scheme === "dark" ? DarkTheme : DefaultTheme;
@@ -32,6 +32,9 @@ export const solidBar = {
     headerTransparent: false,
     scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
 } as const;
+
+/** The same on a sheet, whose ground is lighter than a screen's in the dark. */
+export const sheetBar = { ...solidBar, headerStyle: { backgroundColor: colors.raised } } as const;
 
 /**
  * For a screen with rows that are swiped. From iOS 26 on, a swipe anywhere goes back; here it does

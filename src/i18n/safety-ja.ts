@@ -9,6 +9,7 @@ export const safetyJa: Strings<typeof safetyEn> = {
         answer: "回答を報告",
         close: "閉じる",
         send: "送信",
+        sending: "送信中…",
         sendLabel: "報告を送信",
         reason: "理由",
         reasons: {

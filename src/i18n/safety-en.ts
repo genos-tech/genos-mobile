@@ -7,6 +7,7 @@ export const safetyEn = {
         answer: "Report answer",
         close: "Close",
         send: "Send",
+        sending: "Sending…",
         sendLabel: "Send report",
         reason: "Reason",
         reasons: {
