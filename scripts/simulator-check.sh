@@ -254,9 +254,9 @@ check() {
     taken=""
     # Probe only: the pictures of the chat's own page.
     case "$1" in
-        chat-profile-* | chat-archived-* | chat-pinned-* | add-people-* | project-profile-light | \
-            chat-light | chat-dark | message-menu-light | message-menu-japanese | message-menu-large-text | \
-            new-chat-light) ;;
+        chat-profile-light | chat-profile-people-light | chat-profile-direct-light | \
+            chat-profile-project-light | chat-profile-archived-light | chat-profile-large-text | \
+            message-menu-large-text) ;;
         *) return 0 ;;
     esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
