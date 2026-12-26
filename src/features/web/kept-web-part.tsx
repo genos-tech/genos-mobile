@@ -4,8 +4,10 @@
  * the view is elsewhere, the cover is up. With a web app that cannot be sent from page to page it
  * is a view of its own, as before.
  *
- * With a copy of what the page is opened for, the copy is the cover, and it stays until the page
- * has that drawn: the two are never seen together, and nothing blank stands between them.
+ * A page with `kept` (a note) shows only when what it was opened for is drawn on it, so nothing
+ * changes in front of the person. The device's copy of it is for when the editor cannot show:
+ * without a connection, when it does not load, or when it is very slow. Once it is on the screen,
+ * only the person takes it away.
  */
 import { useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -20,15 +22,15 @@ import type { Bar } from "@shared/web-part";
 import { keptView, useKeptView } from "./kept-view";
 import { useViewOwner } from "./view-owner";
 
-/** A page that never says its content is there is shown all the same after this. */
+/** With nothing to see for this long, the device's copy comes in place of the animation. */
+export const SLOW_MS = 5_000;
+/** A page that never says its content is there counts as drawn after this. */
 export const LONGEST_DRAW_MS = 10_000;
 
 /** What a copy on the cover is told, and can ask. */
 export interface CopyCover {
-    /** `drawn`: the page is ready, and waits for the person, who reads further down. */
+    /** `drawn`: the editor is ready, and waits for the person, who is reading the copy. */
     editor: "opening" | "offline" | "failed" | "drawn";
-    /** The person moved the copy: taking it away by itself would move what they read. */
-    onMoved: () => void;
     onShow: () => void;
     onRetry: () => void;
 }
@@ -44,8 +46,8 @@ export function KeptWebPart({
 }: {
     path: string;
     cover: ReactNode;
-    /** Takes the place of `cover` when the device has the content. */
-    kept?: { offline: boolean; render: (cover: CopyCover) => ReactNode };
+    /** The page is waited for until its content is drawn. `render`: the device's copy of that. */
+    kept?: { offline: boolean; render?: (cover: CopyCover) => ReactNode };
     onOpenLink: (url: string) => void;
     onClose: () => void;
     /** As on `WebPart`. */
@@ -92,36 +94,55 @@ export function KeptWebPart({
     }, [mine, view.visit, view.failed]);
 
     const arrived = mine && view.ready && view.shown?.path === path;
-    const holds = kept !== undefined;
+    const copy = kept?.render;
+    // Without a connection and without a copy, whatever the page says is all there is.
+    const waits = kept !== undefined && !(kept.offline && !copy);
     /** The visit whose page was waited for long enough. */
     const [overdue, setOverdue] = useState(-1);
     // Without a connection a page that says nothing has nothing to show, so it is not counted.
-    const counted = holds && arrived && !view.drawn && !kept?.offline;
+    const counted = waits && arrived && !view.drawn && !kept?.offline;
     useEffect(() => {
         if (!counted) return;
         const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
         return () => clearTimeout(timer);
     }, [counted, view.visit]);
-    /** The visit in which the person moved the copy, and the one in which they asked to go on. */
-    const [moved, setMoved] = useState(-1);
-    const [asked, setAsked] = useState(-1);
-    // Once it was waited for, it stays drawn: a copy never comes back over an editor in use.
-    const drawn = arrived && (view.drawn || overdue === view.visit);
+    /** The visit whose page was put before the person: it is not covered again. */
+    const [seen, setSeen] = useState(-1);
+    const drawn =
+        arrived && (!waits || view.drawn || overdue === view.visit || seen === view.visit);
     const failed = mine && view.failed;
-    const lifted = kept ? drawn && (moved !== view.visit || asked === view.visit) : arrived;
+
+    /** The copy is on the screen; the person asked for the editor; the wait has been long. */
+    const [up, setUp] = useState(false);
+    const [asked, setAsked] = useState(false);
+    const [late, setLate] = useState(false);
+    const lifted = drawn && (!up || asked || !copy);
+    // The copy stands in where the editor cannot, or is very slow.
+    if (copy && !up && !drawn && (kept.offline || failed || late)) setUp(true);
+    if (lifted && seen !== view.visit) setSeen(view.visit);
+    // Another try that failed too is over: the copy is taken away only when asked again.
+    if (asked && failed) setAsked(false);
+    // The editor has taken over: the next wait starts from nothing.
+    if (lifted && (up || asked || late)) {
+        setUp(false);
+        setAsked(false);
+        setLate(false);
+    }
+    // Counted only while this screen has the view.
+    const waiting = mine && kept !== undefined && !drawn;
+    useEffect(() => {
+        if (!waiting) return;
+        const timer = setTimeout(() => setLate(true), SLOW_MS);
+        return () => clearTimeout(timer);
+    }, [waiting]);
 
     if (view.unsupported) {
         return (
             <WebPart
                 source={{ kind: "page", path }}
                 cover={
-                    kept
-                        ? kept.render({
-                              editor: kept.offline ? "offline" : "opening",
-                              onMoved: () => {},
-                              onShow: () => {},
-                              onRetry: () => {},
-                          })
+                    kept?.offline && copy
+                        ? copy({ editor: "offline", onShow: () => {}, onRetry: () => {} })
                         : // Never nothing: the view would be built anew when a cover appears.
                           (cover ?? <View />)
                 }
@@ -133,7 +154,7 @@ export function KeptWebPart({
         );
     }
     // With a copy, a page that did not load takes nothing away: the copy stays where it is.
-    if (failed && !kept) {
+    if (failed && !copy) {
         return <ErrorScreen error={new Error("web part did not load")} retry={keptView.retry} />;
     }
     return (
@@ -148,8 +169,8 @@ export function KeptWebPart({
             </View>
             {lifted ? null : (
                 <View style={styles.cover}>
-                    {kept
-                        ? kept.render({
+                    {up && copy
+                        ? copy({
                               editor: failed
                                   ? "failed"
                                   : drawn
@@ -157,9 +178,11 @@ export function KeptWebPart({
                                     : kept.offline
                                       ? "offline"
                                       : "opening",
-                              onMoved: () => setMoved(view.visit),
-                              onShow: () => setAsked(view.visit),
-                              onRetry: keptView.retry,
+                              onShow: () => setAsked(true),
+                              onRetry: () => {
+                                  setAsked(true);
+                                  keptView.retry();
+                              },
                           })
                         : cover}
                 </View>
