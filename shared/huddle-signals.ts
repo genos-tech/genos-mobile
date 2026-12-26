@@ -14,6 +14,12 @@ export const REACTION_MS = 4000;
 /** One answer to the same person's question in this time. */
 const ANSWER_EVERY_MS = 1000;
 
+/**
+ * What is said right after joining comes before the others have been told who joined, and is dropped
+ * there: it was more than two seconds on a server of our own. So it is said again.
+ */
+const SAY_AGAIN_MS = [2000, 5000];
+
 /** The part of the media room that this needs. */
 export interface SignalLine {
     /** Whether the server lets this call send them. */
@@ -43,6 +49,9 @@ export function createSignals({
     const hands = new Set<string>();
     const reactions = new Map<string, { emoji: CallReaction; timer: number }>();
     const answered = new Map<string, number>();
+    /** Whose hand was told: a break in the connection does not raise it anew. */
+    const told = new Set<string>();
+    let again: number[] = [];
 
     function send(message: Message, to?: string) {
         if (!line?.canSend()) return;
@@ -54,7 +63,11 @@ export function createSignals({
         if (up) hands.add(id);
         else hands.delete(id);
         onChange();
-        if (up) onHand(id);
+        if (!up) told.delete(id);
+        else if (!told.has(id)) {
+            told.add(id);
+            onHand(id);
+        }
     }
     function unshow(id: string) {
         clearTimeout(reactions.get(id)?.timer);
@@ -74,6 +87,7 @@ export function createSignals({
     /** What the others said is no longer known. */
     function forget() {
         line = null;
+        again.forEach(clearTimeout);
         clearTimeout(myTimer);
         mine = null;
         reactions.forEach(({ timer }) => clearTimeout(timer));
@@ -92,14 +106,22 @@ export function createSignals({
         /** In the call, at first or again: who has a hand up, and here is mine. */
         connected(next: SignalLine) {
             line = next;
-            send({ t: "ask" });
-            if (myHand) send({ t: "hand", up: true });
+            again.forEach(clearTimeout);
+            // Somebody may have lowered it meanwhile.
+            hands.clear();
+            const say = () => {
+                send({ t: "ask" });
+                if (myHand) send({ t: "hand", up: true });
+            };
+            say();
+            again = SAY_AGAIN_MS.map((ms) => setTimeout(say, ms));
         },
         arrived(id: string) {
             if (myHand) send({ t: "hand", up: true }, id);
         },
         gone(id: string) {
             hand(id, false);
+            told.delete(id);
             unshow(id);
             answered.delete(id);
         },
@@ -137,6 +159,7 @@ export function createSignals({
         /** The call is over here. */
         reset() {
             forget();
+            told.clear();
             myHand = false;
         },
     };

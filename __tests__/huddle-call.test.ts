@@ -407,6 +407,27 @@ describe("reactions and hands", () => {
         expect(sent.filter(([, to]) => to === "place-ben")).toHaveLength(1);
     });
 
+    test("what is said on the way in is said again: the others may not know yet who joined", async () => {
+        const { call, enter, sent, room, onHand, wait } = setUp();
+        await enter();
+        const { events } = room();
+        call.raiseHand(true);
+        events.onMessage("place-ben", HAND);
+        sent.length = 0;
+        await wait(5000);
+        expect(sent).toEqual([['{"t":"ask"}'], [HAND], ['{"t":"ask"}'], [HAND]]);
+        sent.length = 0;
+        await wait(20_000);
+        expect(sent).toEqual([]);
+        // After a break: who lowered it meanwhile has none, who did not is not told anew.
+        events.onReconnecting();
+        events.onReconnected();
+        expect(of(call, "ben").handUp).toBe(false);
+        events.onMessage("place-ben", HAND);
+        expect(of(call, "ben").handUp).toBe(true);
+        expect(onHand).toHaveBeenCalledTimes(1);
+    });
+
     test("one's hand stays up through a lost connection, and goes with the call", async () => {
         const { call, enter, room, rooms, sent, wait } = setUp();
         await enter();

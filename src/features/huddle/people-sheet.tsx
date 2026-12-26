@@ -28,6 +28,8 @@ const SEARCH_FROM = 9;
 
 type Row =
     | { key: string; heading: string; count: number }
+    /** Why nobody to ring is listed. */
+    | { key: string; standing: true }
     | { key: string; here: CallPerson<Picture>; name: string; place: Place }
     | { key: string; away: string; name: string; place: Place };
 
@@ -101,26 +103,26 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
         // Who wants to say something stands first.
         .sort((a, b) => Number(b.person.handUp) - Number(a.person.handUp));
     const shownAway = away.filter(isWanted);
-    const rows: Row[] = [
-        ...(shownHere.length
-            ? [{ key: "here", heading: words.inCall, count: shownHere.length }]
-            : []),
-        ...shownHere.map(({ person, name }, at) => ({
-            key: person.id,
-            here: person,
-            name,
-            place: placeOf(at, shownHere.length),
-        })),
-        ...(wanted && !shownAway.length
-            ? []
-            : [{ key: "away", heading: words.notHere, count: shownAway.length }]),
-        ...shownAway.map(({ id, name }, at) => ({
-            key: `away ${id}`,
-            away: id,
-            name,
-            place: placeOf(at, shownAway.length),
-        })),
-    ];
+    const here: Row[] = shownHere.map(({ person, name }, at) => ({
+        key: person.id,
+        here: person,
+        name,
+        place: placeOf(at, shownHere.length),
+    }));
+    if (here.length) here.unshift({ key: "here", heading: words.inCall, count: here.length });
+    const missing: Row[] = shownAway.map(({ id, name }, at) => ({
+        key: `away ${id}`,
+        away: id,
+        name,
+        place: placeOf(at, shownAway.length),
+    }));
+    if (missing.length || !wanted) {
+        missing.unshift({ key: "away", heading: words.notHere, count: missing.length });
+    }
+    if (failed || !away.length) missing.push({ key: "standing", standing: true });
+    // The call shows who is in it, so those to ring stand first: the sheet opens at half height.
+    const everyone = ids !== null && !failed && !away.length;
+    const rows = everyone ? [...here, ...missing] : [...missing, ...here];
 
     const ring = async (userId: string, name: string) => {
         haptics.selection();
@@ -161,6 +163,8 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
                 renderItem={({ item }) =>
                     "heading" in item ? (
                         <Heading text={item.heading} count={item.count} />
+                    ) : "standing" in item ? (
+                        <Standing failed={failed} loading={ids === null} onAgain={again} />
                     ) : "here" in item ? (
                         <Here person={item.here} name={item.name} place={item.place} />
                     ) : (
@@ -173,27 +177,36 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
                         />
                     )
                 }
-                ListFooterComponent={
-                    failed ? (
-                        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
-                            <ThemedText variant="secondary">{words.loadFailed}</ThemedText>
-                            <Button
-                                onSheet
-                                title={words.tryAgain}
-                                onPress={again}
-                                style={{ alignSelf: "flex-start" }}
-                            />
-                        </View>
-                    ) : ids === null ? (
-                        <ActivityIndicator style={{ padding: spacing.md }} />
-                    ) : !away.length ? (
-                        <ThemedText variant="secondary" style={{ paddingHorizontal: spacing.md }}>
-                            {words.everyoneHere}
-                        </ThemedText>
-                    ) : undefined
-                }
             />
         </>
+    );
+}
+
+function Standing({
+    failed,
+    loading,
+    onAgain,
+}: {
+    failed: boolean;
+    loading: boolean;
+    onAgain: () => void;
+}) {
+    const words = useMessages().huddle.invite;
+    if (!failed && loading) return <ActivityIndicator style={{ padding: spacing.md }} />;
+    return (
+        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
+            <ThemedText variant="secondary">
+                {failed ? words.loadFailed : words.everyoneHere}
+            </ThemedText>
+            {failed ? (
+                <Button
+                    onSheet
+                    title={words.tryAgain}
+                    onPress={onAgain}
+                    style={{ alignSelf: "flex-start" }}
+                />
+            ) : null}
+        </View>
     );
 }
 

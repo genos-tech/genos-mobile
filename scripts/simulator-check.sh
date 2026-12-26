@@ -591,6 +591,8 @@ check huddle-tray-light light call-tray "${huddle[@]}" "${tray[@]}"
 more check huddle-tray-japanese dark call-tray "${huddle[@]}" "${tray[@]}" "${japanese[@]}"
 more largest huddle-tray-large-text light call-tray "${huddle[@]}" "${tray[@]}"
 for sheet in people things; do
+    # With few people in the call, there are more to ring.
+    if [ "$sheet" = people ]; then huddle_in call-2; else huddle_in call-5; fi
     over=(-genosTestPath "/call-$sheet")
     check "huddle-$sheet-light" light "call-$sheet" "${huddle[@]}" "${over[@]}"
     more check "huddle-$sheet-japanese" dark "call-$sheet" "${huddle[@]}" "${over[@]}" "${japanese[@]}"
