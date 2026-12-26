@@ -19,17 +19,22 @@ import {
 } from "expo-router/testing-library";
 import { Alert } from "react-native";
 
+import { redirectSystemPath } from "@/app/+native-intent";
 import { offerUndo, useUndo } from "@/components/undo";
+import { targetOf } from "@/features/chat/message-body";
 import { startData } from "@/features/data/data";
 import { PACE } from "@/features/data/other-teams";
+import { openAddress } from "@/features/links/open-address";
 import { showToast, useToast } from "@/features/safety/toast";
 import { session } from "@/features/session/session";
+import { invitationShown } from "@/features/teams/invitation";
 import { SESSION_KEYS, type Account, type OpenAccount } from "@shared/session";
 
 import { account, grant } from "./helpers/fake-session";
 import { files, trouble } from "./helpers/fake-sqlite";
 
 const TEAMS = "/api/v2/team/getMyTeams/";
+const ROLE = "/api/v2/note/role/check/";
 const TODOS = "/api/v2/todo/items/";
 
 interface FakeSocket {
@@ -182,6 +187,8 @@ let online = true;
 let todosDown = false;
 /** What a chat that is in no list says, as an app from before asks for it. */
 let channel: unknown = null;
+/** The team of a task or a note, as the server says it. Undefined: it does not say. */
+let teamOfThing: string | undefined;
 /** Whom the person blocked: for the whole account. */
 let blocks: string[] = [];
 /** What was changed of a to-do. */
@@ -190,6 +197,13 @@ const posted: { path: string; body: Record<string, unknown> }[] = [];
 
 function answer(url: URL): unknown {
     const path = url.pathname;
+    if (path === "/api/v3/tasks/cards/" && url.searchParams.get("ids") === "57") {
+        return { cards: [{ taskId: 57, title: "Errand", teamId: teamOfThing }] };
+    }
+    if (path === ROLE) return teamOfThing ? { role_id: 1, team_id: teamOfThing } : null;
+    if (path === "/api/v2/team/invite/preview/") {
+        return { valid: true, invited_email: account.email, team_name: "Four", status: "exists" };
+    }
     if (path === TEAMS) return mine.map((id) => ({ teamId: id, teamName: NAMES[id] }));
     const team = url.searchParams.get("team_id");
     const word = team ? WORDS[team]! : "";
@@ -329,6 +343,9 @@ beforeEach(() => {
     mockRefuses = false;
     todosDown = false;
     blocks = [];
+    channel = null;
+    teamOfThing = undefined;
+    invitationShown();
     channel = null;
     mockTapped = null;
     alert.mockClear();
@@ -862,6 +879,146 @@ describe("a tapped notification", () => {
         await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
         expect(alert.mock.calls[0]![0]).toBe("Two did not open");
         expect(screen).toHavePathname("/");
+        expect(kept().teamId).toBe("t1");
+    });
+});
+
+describe("a link of the website", () => {
+    const SITE = "https://genosai.dev";
+    /** From another app: the router follows what comes back. */
+    const outside = (path: string) =>
+        act(async () => {
+            const route = redirectSystemPath({ path: `${SITE}${path}`, initial: false });
+            if (route) router.push(route);
+        });
+    const inMessage = (path: string) => act(async () => openAddress(`${SITE}${path}`));
+    const lookups = () =>
+        mockFetch.mock.calls
+            .map(([address]) => new URL(address).pathname)
+            .filter((path) => /channels\/[^/]+\/$|tasks\/cards|role\/check/.test(path));
+
+    const task = "/workspace/tasks/project/3/task/57";
+    const note = "/workspace/notes/my/9";
+    test.each([
+        ["a chat, from outside", outside, "/workspace/chat/gm/c-t2", "/chat/c-t2"],
+        ["a chat, in a message", inMessage, "/workspace/chat/gm/c-t2", "/chat/c-t2"],
+        ["a task, from outside", outside, task, "/task/57"],
+        ["a task, in a message", inMessage, task, "/task/57"],
+        ["a note, from outside", outside, note, "/note/9"],
+        ["a note, in a message", inMessage, note, "/note/9"],
+    ])("of another team opens there: %s", async (_, open, path, there) => {
+        channel = { id: "c-t2", teamId: "t2" };
+        teamOfThing = "t2";
+        await openApp();
+        await open(path);
+        await connect("t2");
+        await waitFor(() => expect(screen).toHavePathname(there));
+        expect(kept().teamId).toBe("t2");
+        // And back is that team, not the one before.
+        await act(async () => router.back());
+        await chatOn("Turquoise");
+        expect(seen(/Crimson/)).toEqual([]);
+        expect(alert).not.toHaveBeenCalled();
+    });
+
+    test("a note that is named in a message opens in its team", async () => {
+        teamOfThing = "t2";
+        await openApp();
+        const chip = targetOf({
+            text: "#Plan",
+            link: { screen: "note", id: "9", kind: "personal" },
+        });
+        await act(async () => chip!());
+        await connect("t2");
+        await waitFor(() => expect(screen).toHavePathname("/note/9"));
+        expect(kept().teamId).toBe("t2");
+    });
+
+    test("what the phone has of the open team opens at once, and nobody is asked", async () => {
+        const data = await openApp();
+        await waitFor(() => expect(data.notes.get().value?.notes).toHaveLength(1));
+        mockFetch.mockClear();
+        await inMessage("/workspace/chat/gm/c-t1");
+        expect(screen).toHavePathname("/chat/c-t1");
+        await inMessage("/workspace/notes/my/1");
+        expect(screen).toHavePathname("/note/1");
+        expect(lookups()).toEqual([]);
+        expect(kept().teamId).toBe("t1");
+    });
+
+    test("with one team nobody is asked, and the router follows it as before", async () => {
+        mine = ["t1"];
+        await openApp();
+        mockFetch.mockClear();
+        for (const path of ["/workspace/chat/gm/c-t9", note]) {
+            const address = `${SITE}${path}`;
+            expect(redirectSystemPath({ path: address, initial: false })).not.toBeNull();
+        }
+        await inMessage("/workspace/chat/gm/c-t9");
+        expect(screen).toHavePathname("/chat/c-t9");
+        expect(posted.map(({ path }) => path)).not.toContain(ROLE);
+    });
+
+    test.each([
+        ["the server does not say it", undefined],
+        ["it is one the person is not in", "t7"],
+        ["it is the open one", "t1"],
+    ])("opens here when %s", async (_, team) => {
+        teamOfThing = team;
+        await openApp();
+        await inMessage(task);
+        await waitFor(() => expect(screen).toHavePathname("/task/57"));
+        await outside(note);
+        await waitFor(() => expect(screen).toHavePathname("/note/9"));
+        expect(kept().teamId).toBe("t1");
+        expect(alert).not.toHaveBeenCalled();
+    });
+
+    test("opens here with no network, and when the answer takes too long", async () => {
+        await openApp();
+        online = false;
+        await inMessage(task);
+        await waitFor(() => expect(screen).toHavePathname("/task/57"));
+        online = true;
+        const slow = (address: string) =>
+            address.includes(ROLE) ? new Promise<never>(() => {}) : null;
+        const usual = mockFetch.getMockImplementation()!;
+        mockFetch.mockImplementation((address, init) => slow(address) ?? usual(address, init));
+        await inMessage(note);
+        await act(async () => void (await jest.advanceTimersByTimeAsync(2_900)));
+        expect(screen).toHavePathname("/task/57");
+        await act(async () => void (await jest.advanceTimersByTimeAsync(200)));
+        await waitFor(() => expect(screen).toHavePathname("/note/9"));
+        mockFetch.mockImplementation(usual);
+        expect(kept().teamId).toBe("t1");
+    });
+
+    test("of a team that was joined since the app was opened is found too", async () => {
+        teamOfThing = "t4";
+        await openApp();
+        mine = [...mine, "t4"];
+        await inMessage(task);
+        await waitFor(() => expect(kept().teamId).toBe("t4"));
+        await waitFor(() => expect(screen).toHavePathname("/task/57"));
+    });
+
+    test("that starts the app opens in its team", async () => {
+        teamOfThing = "t2";
+        await store().set(SESSION_KEYS.renewalToken, "r1");
+        await store().set(SESSION_KEYS.account, JSON.stringify(account));
+        const token = jest.spyOn(session, "accessToken").mockResolvedValue("a1");
+        await renderRouter("./src/app", { initialUrl: `${SITE}${task}` });
+        await waitFor(() => expect(kept().teamId).toBe("t2"));
+        await waitFor(() => expect(screen).toHavePathname("/task/57"));
+        token.mockRestore();
+    });
+
+    test("an invitation shows its team, and only a tap joins it", async () => {
+        await openApp();
+        await outside("/accept-invite?token=abc");
+        await waitFor(() => expect(screen).toHavePathname("/join-team"));
+        expect(await screen.findByLabelText("Four, You are invited")).toBeOnTheScreen();
+        expect(posted.map(({ path }) => path).join()).not.toMatch(/accept/);
         expect(kept().teamId).toBe("t1");
     });
 });

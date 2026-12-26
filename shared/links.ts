@@ -20,13 +20,17 @@ export type AppLink =
     /** The settings, on one of their tabs. */
     | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
-    | { screen: "task"; id: string; commentId?: string }
-    | { screen: "note"; id: string; kind: NoteKind }
+    /** `projectId`, here and below: as the website's address says it. It tells the team. */
+    | { screen: "task"; id: string; commentId?: string; projectId?: string }
+    | { screen: "note"; id: string; kind: NoteKind; projectId?: string }
     | { screen: "project"; id: string }
+    /** To a team, or to a project as a guest. Whoever has the token and its address can take it. */
+    | { screen: "invitation"; token: string }
     /** A person, or the people a group such as "@design" stands for. `name` is what is known. */
     | { screen: "person" | "group"; id: string; name?: string };
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
+const TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
 const NOTE_KINDS: readonly unknown[] = ["personal", "task", "chat"];
 
@@ -109,6 +113,10 @@ export function parseLink(url: string): AppLink | null {
     if (!address) return null;
     const { parts, query, web } = address;
     if (parts[0] === "workspace") return parseWeb(parts.slice(1), query);
+    if (parts.length === 1 && parts[0] === "accept-invite") {
+        const token = /[?&]token=([^&]*)/.exec(query)?.[1] ?? "";
+        return TOKEN.test(token) ? { screen: "invitation", token } : null;
+    }
     // Other pages of the site (the public pages) are not screens of the app.
     if (web) return parts.length === 0 ? { screen: "chats" } : null;
 
@@ -166,8 +174,16 @@ function parseWeb(parts: string[], query: string): AppLink | null {
             // A milestone has no screen of its own yet: its link opens the tasks.
             const id = after("task");
             const commentId = after("comment");
-            if (id) return { screen: "task", id, ...(commentId && { commentId }) };
-            const project = rest.length === 2 ? after("project") : undefined;
+            const projectId = after("project");
+            if (id) {
+                return {
+                    screen: "task",
+                    id,
+                    ...(commentId && { commentId }),
+                    ...(projectId && { projectId }),
+                };
+            }
+            const project = rest.length === 2 ? projectId : undefined;
             return project ? { screen: "project", id: project } : { screen: "tasks" };
         }
         case "notes": {
@@ -178,9 +194,9 @@ function parseWeb(parts: string[], query: string): AppLink | null {
                     : { screen: "notes" };
             }
             const id = after("note");
-            return id && (section === "task" || section === "chat")
-                ? { screen: "note", id, kind: section }
-                : { screen: "notes" };
+            if (!id || (section !== "task" && section !== "chat")) return { screen: "notes" };
+            const projectId = section === "task" ? after("project") : undefined;
+            return { screen: "note", id, kind: section, ...(projectId && { projectId }) };
         }
         case "todo": {
             const id = after("item");

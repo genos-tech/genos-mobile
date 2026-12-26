@@ -78,7 +78,8 @@ export function ThreadScreen({
         me,
         times,
         undefined,
-        archived
+        archived,
+        state.replies.length ? rootId : undefined
     );
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;

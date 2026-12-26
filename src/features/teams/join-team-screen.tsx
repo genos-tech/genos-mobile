@@ -5,7 +5,7 @@ import { openData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
 import { markScreenOpened } from "@/platform/simulator-check";
 
-import { useChangeTeam } from "./choose-team";
+import { changeOrSay } from "./say-change";
 import { TeamEntry } from "./team-entry";
 import { useJoinRequests, useLookAgain, useTeamDoor } from "./use-team-door";
 import { useTeams } from "./use-teams";
@@ -18,7 +18,6 @@ export function JoinTeamScreen() {
     const door = useTeamDoor(account);
     const requests = useJoinRequests(door);
     const { teams } = useTeams();
-    const change = useChangeTeam();
     const { look } = requests;
     const lookAgain = useCallback(() => {
         look();
@@ -44,7 +43,7 @@ export function JoinTeamScreen() {
                         if (!data) return;
                         // An answer that is on its way may be from before the team was there.
                         await data.teams.refresh().catch(() => {});
-                        await change(data.teams, id, "");
+                        await changeOrSay(data.teams, id, "");
                     }}
                 />
             ) : null}

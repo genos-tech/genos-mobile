@@ -302,6 +302,10 @@ check sign-in-keyboard-light light sign-in-email "${email[@]}"
 largest sign-in-keyboard-large-text light sign-in-email "${email[@]}"
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
+# The link of an invitation was tapped by a person who is signed out.
+check sign-in-invited-light light sign-in -genosTestPath /sign-in-invited
+more check sign-in-invited-japanese dark sign-in -genosTestPath /sign-in-invited "${japanese[@]}"
+more largest sign-in-invited-large-text light sign-in -genosTestPath /sign-in-invited
 # Apple's button, which is there only where the server has it on, and the step before a new account.
 check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
@@ -936,6 +940,17 @@ largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
 more check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
 more check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
 more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
+# Asked from a task, a thread or a message; what "#" and "/" offer; and what an answer allows.
+check ask-about-task-light light ask "${genos[@]}" -genosTestAsk about-task
+check ask-about-thread-japanese dark ask "${genos[@]}" -genosTestAsk about-thread "${japanese[@]}"
+largest ask-about-task-large-text light ask "${genos[@]}" -genosTestAsk about-task
+more check ask-about-message-light light ask "${genos[@]}" -genosTestAsk about-message
+check ask-name-light light ask "${genos[@]}" -genosTestAsk name
+more check ask-skill-dark dark ask "${genos[@]}" -genosTestAsk skill
+check ask-undo-light light ask "${genos[@]}" -genosTestAsk undo
+check ask-save-light light ask-save "${genos[@]}" -genosTestAsk done -genosTestPress ask-save
+check task-ask-light light task-ask -genosTestSession 1 -genosTestPath /task/test-task-214 \
+    -genosTestPress task-ask
 earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
 check ask-earlier-light light ask-earlier "${earlier[@]}"
 more check ask-earlier-dark dark ask-earlier "${earlier[@]}"

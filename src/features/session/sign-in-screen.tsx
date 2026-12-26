@@ -9,6 +9,7 @@ import { Notice } from "@/components/notice";
 import { Press } from "@/components/press";
 import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
+import { useInvitation } from "@/features/teams/invitation";
 import { useMessages } from "@/i18n";
 import { AppleButton } from "@/platform/apple-sign-in";
 import { openWebsite } from "@/platform/browser";
@@ -45,6 +46,7 @@ const github = (
 export function SignInScreen() {
     const t = useMessages();
     const router = useRouter();
+    const invited = useInvitation() !== null;
     const { pending, refused, apple, signup } = useFlow();
     /** Came back from the terms of a new account, to use the account they have. */
     const [wentBack, setWentBack] = useState(false);
@@ -120,6 +122,7 @@ export function SignInScreen() {
                 {t.signIn.title}
             </ThemedText>
             <SignedOutNotice />
+            {invited ? <Notice kind="info" text={t.signIn.invited} /> : null}
             {wentBack ? <Notice kind="info" text={t.appleAccount.useOther} /> : null}
             <TextField
                 ref={emailField}
