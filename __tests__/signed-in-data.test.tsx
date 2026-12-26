@@ -386,6 +386,35 @@ test("the inbox is counted on its tab, and goes with the sign-out", async () => 
     expect(asked().filter((path) => path.includes("/answer/"))).toEqual([]);
 });
 
+test("a question goes out with the session's token, and its conversation with the sign-out", async () => {
+    await openChats();
+    const lines = [{ type: "answer_delta", text: "A private answer" }, { type: "done" }];
+    const answer = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+        if (!url.endsWith("/api/v2/agent/ask/")) return answer(url, init);
+        const body = new Response(lines.map((line) => `${JSON.stringify(line)}\n`).join("")).body;
+        const headers = new Headers({ "X-Genos-Session": "s1" });
+        return { ...(await answer(url, init)), body, headers };
+    });
+    try {
+        await act(async () => router.push("/ask"));
+        const field = await screen.findByLabelText("Question");
+        await fireEvent.changeText(field, "A private question");
+        await fireEvent.press(screen.getByRole("button", { name: "Send question" }));
+        expect(await screen.findByText("A private answer")).toBeOnTheScreen();
+    } finally {
+        mockFetch.mockImplementation(answer);
+    }
+    const [, init] = mockFetch.mock.calls.find(([url]) => url.endsWith("/agent/ask/"))!;
+    expect(init.headers).toMatchObject({ Authorization: `Bearer ${grant.accessToken}` });
+
+    const { ask } = (await startData(account))!;
+    expect(ask.get().sessionId).toBe("s1");
+    await fireEvent.changeText(screen.getByLabelText("Question"), "A private thought");
+    await act(async () => session.signOut());
+    expect(files.size).toBe(0);
+});
+
 test("quick capture over a chat leaves its text and its chosen files where they are", async () => {
     await openChats();
     const data = (await startData(account))!;
