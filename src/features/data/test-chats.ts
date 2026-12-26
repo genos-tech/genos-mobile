@@ -172,9 +172,12 @@ export async function fillWithTestChatPages(
 export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
     const language = testLanguage();
     const names = [
-        ...CHATS[language].flatMap(({ name, by }) => [name, by]),
+        ...CHATS[language].flatMap(({ kind, name, by }) =>
+            kind === ChatKind.direct ? [name, by] : [by]
+        ),
         ...TALK[language].map(({ by }) => by),
-    ];
+        "Clara Lind",
+    ].filter((name) => name !== "me");
     const ja = language === "ja";
     const person = (userId: string, name: string, picture: string): TeamPerson => ({
         userId,
@@ -190,7 +193,9 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         timeZone: "",
         joined: null,
     });
-    const people = [...new Set(names)].map((name) => person(name, name, testPicture(name) ?? ""));
+    const people = [...new Set(names)]
+        .sort((one, two) => one.localeCompare(two))
+        .map((name) => person(name, name, testPicture(name) ?? ""));
     // Who does the test tasks.
     people.push(person("daniel", "Daniel Reyes", "user_profiles/test-person-a.png"));
     // The one whose page the pictures show.
