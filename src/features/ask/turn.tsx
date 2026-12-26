@@ -182,7 +182,6 @@ function Copy({ answer, sources }: { answer: string; sources: AskSource[] }) {
             accessibilityLabel={copied ? t.copied : t.copy}
             onPress={() => void copy()}
             style={({ pressed }) => ({
-                alignSelf: "flex-start",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
