@@ -3,6 +3,8 @@
  * as they are plain lines: anything else would lose its format.
  */
 import { paragraph } from "./capture-server";
+import type { AppLink } from "./links";
+import { openable } from "./safe-link";
 
 const PLAIN: Record<string, unknown> = paragraph("").props;
 
@@ -35,3 +37,44 @@ export function plainNotes(notes: unknown[] | null): string | null {
 
 export const notesOf = (text: string): unknown[] | null =>
     text.trim() ? text.trimEnd().split(/\r?\n/).map(paragraph) : null;
+
+export interface TodoSource {
+    /** Such as "From DM", in the language in which it was made. */
+    from: string;
+    href: string;
+    link: Extract<AppLink, { id: string }>;
+    block: unknown;
+    /** The notes without it. */
+    rest: unknown[];
+}
+
+const parts = (value: unknown) =>
+    Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+
+/**
+ * What a to-do was made from. The web app and this one write the way back to a message in the same
+ * way under the notes: "From DM: " and its address.
+ */
+export function sourceOf(notes: unknown[] | null): TodoSource | null {
+    for (const block of [...(notes ?? [])].reverse()) {
+        const { type, content } = (block ?? {}) as Record<string, unknown>;
+        const [words, address, ...others] = parts(content);
+        if (type !== "paragraph" || others.length || !words || address?.type !== "link") continue;
+        const { href } = address;
+        const from = /^(.+): $/.exec(typeof words.text === "string" ? words.text : "")?.[1];
+        const isBare =
+            parts(address.content)
+                .map(({ text }) => text)
+                .join("") === href;
+        const target = from && isBare && typeof href === "string" ? openable(href) : null;
+        if (!target || !("app" in target) || !("id" in target.app)) continue;
+        return {
+            from: from!,
+            href: href as string,
+            link: target.app,
+            block,
+            rest: notes!.filter((one) => one !== block),
+        };
+    }
+    return null;
+}

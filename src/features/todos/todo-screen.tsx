@@ -12,6 +12,7 @@ import { Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
 import { MessageBody } from "@/features/chat/message-body";
+import { openScreen } from "@/features/links/open-address";
 import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -21,13 +22,13 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, type, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { titleText } from "@shared/todo-list";
-import { notesOf, plainNotes } from "@shared/todo-notes";
+import { notesOf, plainNotes, sourceOf } from "@shared/todo-notes";
 import { TODO_TITLE_LENGTH } from "@shared/todo-server";
 import type { ShownTodo, Todos } from "@shared/todos";
 
 import { Check } from "./check";
 import { useText } from "./use-text";
-import { TagDot, todoActions, useTodoActs } from "./use-todo-acts";
+import { sourceKind, TagDot, todoActions, useTodoActs } from "./use-todo-acts";
 import { useTodoActions, useTodos } from "./use-todos";
 
 const ICON = 28;
@@ -125,16 +126,21 @@ function TodoSheet({
         // Without any words it keeps those that it had.
         if (words) todos.edit(todo.id, { title: words }, todo).catch(notKept);
     });
-    const plain = useMemo(() => plainNotes(notes), [notes]);
+    const source = useMemo(() => sourceOf(notes), [notes]);
+    const own = source ? source.rest : notes;
+    const plain = useMemo(() => plainNotes(own), [own]);
     const written = useText(plain ?? "", (text) => {
         const now = todos.find(todo.id)?.notes ?? null;
         // Notes with a format came from the web meanwhile. Both stay: neither is written over.
-        const above = now && plainNotes(now) === null ? now : [];
-        todos.edit(todo.id, { notes: [...above, ...(notesOf(text) ?? [])] }, todo).catch(notKept);
+        const made = sourceOf(now);
+        const others = made ? made.rest : now;
+        const above = others && plainNotes(others) === null ? others : [];
+        const all = [...above, ...(notesOf(text) ?? []), ...(made ? [made.block] : [])];
+        todos.edit(todo.id, { notes: all.length ? all : null }, todo).catch(notKept);
     });
     const blocks = useMemo(
-        () => (plain === null ? readBody(notes, all.chats.row.refs) : []),
-        [plain, notes, all]
+        () => (plain === null ? readBody(own, all.chats.row.refs) : []),
+        [plain, own, all]
     );
     /** What is typed for a new part, to be added now. */
     const addTypedRef = useRef(() => {});
@@ -268,6 +274,22 @@ function TodoSheet({
                         />
                     )}
                 </View>
+                {source ? (
+                    <View style={group}>
+                        <Choice
+                            icon={sourceKind(all, source).icon}
+                            name={source.from}
+                            value={sourceKind(all, source).action}
+                            opens
+                            last
+                            onPress={() => {
+                                // The chat is under the sheet.
+                                router.dismiss();
+                                openScreen(source.link);
+                            }}
+                        />
+                    </View>
+                ) : null}
                 {sorted.length || canAdd ? (
                     <View style={group}>
                         {sorted.map((part, index) => (
@@ -446,6 +468,7 @@ function Choice({
     name,
     value,
     mark,
+    opens = false,
     last = false,
     onPress,
 }: {
@@ -453,6 +476,8 @@ function Choice({
     name: string;
     value: string;
     mark?: ReactNode;
+    /** It leads to another screen, and `value` says to what. */
+    opens?: boolean;
     last?: boolean;
     onPress: () => void;
 }) {
@@ -487,7 +512,12 @@ function Choice({
                     style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}
                 >
                     {mark}
-                    <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>
+                    <ThemedText
+                        style={{
+                            flexShrink: 1,
+                            color: opens ? colors.accentText : colors.textSecondary,
+                        }}
+                    >
                         {value}
                     </ThemedText>
                 </View>

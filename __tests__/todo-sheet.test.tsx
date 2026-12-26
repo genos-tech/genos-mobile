@@ -6,11 +6,13 @@ import { type DataState, useDataState } from "@/features/data/data";
 import { TodoRemindScreen } from "@/features/todos/todo-remind-screen";
 import { TodoScreen } from "@/features/todos/todo-screen";
 import { ApiError } from "@shared/api";
+import { bodyOf } from "@shared/capture-server";
 
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockDismiss = jest.fn();
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@react-native-community/datetimepicker", () => ({
     __esModule: true,
@@ -20,8 +22,8 @@ jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     return {
         Stack: jest.requireActual("./helpers/task-bars").bars(),
-        router: { push: jest.fn(), navigate: jest.fn() },
-        useRouter: () => ({ push: mockPush, back: mockBack }),
+        router: { push: (path: string) => mockPush(path), navigate: jest.fn() },
+        useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss }),
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Color: {},
     };
@@ -299,4 +301,22 @@ test("a typed sub-item is kept when the app is left", async () => {
     await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
     expect(todos.get().todos.map(({ title: words }) => words)).toContain("Buy tape");
     expect(adding().props.value).toBe("");
+});
+
+test("one that was made from a message opens it, and its notes can be changed", async () => {
+    const server = new FakeTodoServer();
+    const href = "https://genosai.dev/workspace/chat/dm/c1/message/9";
+    const made = bodyOf({ text: "Send the plan\nBefore noon", source: { href, from: "From DM" } });
+    const row = server.add("Send the plan", { notes: made });
+    await show(server, row.itemId);
+    expect(notes().props.value).toBe("Before noon");
+    expect(screen.queryByText(/genosai\.dev/)).toBeNull();
+    await type(notes(), "Before one");
+    await fireEvent(notes(), "blur");
+    await waitFor(() => expect(JSON.stringify(row.notes)).toContain("Before one"));
+    // The way back is still there.
+    expect((row.notes as unknown[]).at(-1)).toEqual(made!.at(-1));
+    await fireEvent.press(screen.getByRole("button", { name: "From DM, Open message" }));
+    expect(mockDismiss).toHaveBeenCalled();
+    expect(mockPush).toHaveBeenLastCalledWith("/chat/c1?messageId=9");
 });

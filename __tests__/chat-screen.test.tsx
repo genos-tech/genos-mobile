@@ -1347,6 +1347,13 @@ describe("search and one message", () => {
         expect(screen.queryByRole("button", { name: "Newest messages" })).toBeNull();
     });
 
+    test("opened at a number, as in a link of the website: the same message is marked", async () => {
+        await setup(many);
+        await render(<ChatScreen id="c1" messageId="50" />);
+        await pause(1_300);
+        expect(screen.getByLabelText(/^Found message/)).toHaveTextContent(/Text 50/);
+    });
+
     test("what was read long ago does not become the last thing that was read", async () => {
         const { reads, store, chats } = await setup(many);
         let see: (m: Message) => void = () => {};
@@ -1404,6 +1411,9 @@ describe("search and one message", () => {
         const view = await render(<ThreadScreen chatId="c1" rootId="m00005" messageId="m00502" />);
         await pause(1_300);
         expect(screen.getByLabelText(/^Found message/)).toHaveTextContent(/Text 502/);
+        await view.rerender(<ThreadScreen key="a" chatId="c1" rootId="m00005" messageId="503" />);
+        await pause(1_300);
+        expect(screen.getByLabelText(/^Found message/)).toHaveTextContent(/Text 503/);
         await view.rerender(
             <ThreadScreen key="b" chatId="c1" rootId="m00005" messageId="m00599" />
         );

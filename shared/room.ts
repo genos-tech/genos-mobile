@@ -42,6 +42,8 @@ export interface RoomState {
     target: null | "looking" | "here" | "missing" | "far" | "failed";
     /** The first message that was unread when the chat was opened. */
     newFrom: string | null;
+    /** The id of the message it was opened at, which a link can also name by its number. */
+    at?: string;
     /** Who answered, by message. */
     threads: Record<string, ThreadSummary>;
     /** Messages with a reply from here that could not be sent. */
@@ -50,7 +52,7 @@ export interface RoomState {
 
 export interface RoomOptions {
     channelId: string;
-    /** Opens the chat at this message instead of at its end. */
+    /** Opens the chat at this message instead of at its end: its id, or its number in the chat. */
     at?: string;
     store: RoomStore;
     /** Null in a build with no servers. */
@@ -72,7 +74,8 @@ export interface RoomOptions {
 }
 
 export function createRoom(options: RoomOptions) {
-    const { channelId, at, store, api, catchUp, userId, unread, onError = () => {} } = options;
+    const { channelId, store, api, catchUp, userId, unread, onError = () => {} } = options;
+    let { at } = options;
     let state: RoomState = {
         messages: [],
         unsent: [],
@@ -196,8 +199,13 @@ export function createRoom(options: RoomOptions) {
         });
     }
 
+    /** A link of the website names a message by its number. */
+    const isNumber = () => /^\d+$/.test(at ?? "");
+
     /** The part of the chat with the message it was opened at. False when that is not here. */
     async function readAround(): Promise<boolean> {
+        if (isNumber()) at = (await store.numbered(channelId, at!)) ?? at;
+        if (isNumber()) return false;
         // As much on both sides as is there already: someone may be reading at its end.
         const place = state.messages.findIndex((message) => message.id === at);
         const newer = Math.max(AFTER_FOUND, place);
@@ -212,6 +220,7 @@ export function createRoom(options: RoomOptions) {
             older: "more",
             newer: after < newer ? "end" : "more",
             target: "here",
+            at,
         });
         return true;
     }
@@ -233,6 +242,14 @@ export function createRoom(options: RoomOptions) {
                 if (!api) return await giveUp();
                 // The chat itself could not be loaded, so there is nothing to go back from.
                 if (state.status !== "ready") return publish({ target: "failed" });
+                if (isNumber()) {
+                    const { messageId } = await api.get<{ messageId?: unknown }>(
+                        `/api/v3/channels/${encodeURIComponent(channelId)}/messages/around/`,
+                        { seq: at!, before: "0", after: "0" }
+                    );
+                    if (typeof messageId !== "string") return await giveUp();
+                    at = messageId;
+                }
                 const path = `/api/v3/messages/${encodeURIComponent(at!)}/`;
                 const message = await api.get<unknown>(path);
                 const shown =

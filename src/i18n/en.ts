@@ -690,6 +690,8 @@ export const en = {
         addPart: "Add sub-item",
         day: "Day",
         tomorrow: "Tomorrow",
+        openMessage: "Open message",
+        openTask: "Open task",
         anotherDay: "Another day",
         toToday: "Move to today",
         toTomorrow: "Move to tomorrow",

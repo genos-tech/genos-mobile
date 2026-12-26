@@ -717,6 +717,8 @@ export const ja: Messages = {
         addPart: "サブ項目を追加",
         day: "日付",
         tomorrow: "明日",
+        openMessage: "メッセージを開く",
+        openTask: "タスクを開く",
         anotherDay: "別の日",
         toToday: "今日に移動",
         toTomorrow: "明日に移動",

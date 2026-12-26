@@ -27,9 +27,10 @@ test.each([
     ["https://genosai.dev/workspace/todo", "/tasks?part=todo"],
     ["https://genosai.dev/workspace/todo/2026-12-24/item/own-1", "/tasks?part=todo"],
     ["genos://todo/5", "/todo?id=5"],
+    [`https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`, "/task/7?commentId=9"],
     [
-        `https://genosai.dev/workspace/chat/pm/${uuid}/thread/7/comment/9`,
-        `/chat/${uuid}?threadId=7&commentId=9`,
+        `https://genosai.dev/workspace/chat/dm/${uuid}/thread/${uuid}/message/9`,
+        `/chat/${uuid}/thread/${uuid}?messageId=9`,
     ],
     ["https://GENOSAI.DEV/workspace/inbox/all", "/inbox"],
     ["https://genosai.dev/workspace/settings?tab=developer", "/settings?tab=developer"],
