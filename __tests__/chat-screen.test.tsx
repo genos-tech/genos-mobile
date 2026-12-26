@@ -47,6 +47,7 @@ import { createSync } from "@shared/sync";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { nodeDatabase } from "./helpers/node-database";
 import { enriched } from "../__mocks__/react-native-enriched-html";
+import { RICH } from "../shared/rich";
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -1645,12 +1646,36 @@ test("a team emoji that the phone holds stands in the field as its picture, and 
     await act(async () => answerEmoji(":party:"));
     expect(enriched.html).toContain('<img src="file:///small/party.webp"');
     expect(enriched.html).not.toContain(":party:");
+    // VoiceOver is told the name, which a picture does not say.
+    expect(field().props.accessibilityValue).toEqual({ text: "Well done:party:" });
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
     await settle();
     expect((sent[0] as { body: { content: unknown[] }[] }).body[0]!.content).toContainEqual({
         type: "customEmoji",
         props: PARTY,
     });
+});
+
+test("an emoji put into a formatted draft is a picture again when the chat is opened again", async () => {
+    const { store, emoji, data, chats } = await setup([message(1)]);
+    Object.assign(data, {
+        pictures: {
+            find: () => "file:///small/party.webp",
+            subscribe: () => () => {},
+            ready: () => true,
+        },
+    });
+    await withTeamEmoji(store);
+    await emoji.open();
+    chats.saveDraft("c1", `${RICH}<html>\n<p><b>Well</b></p>\n</html>`);
+    const first = await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Add emoji" }));
+    await act(async () => answerEmoji(":party:"));
+    await act(async () => first.unmount());
+    expect(chats.get().drafts.c1).toContain('kind="customEmoji"');
+    enriched.html = undefined;
+    await show();
+    expect(enriched.props!.defaultValue).toContain('<img src="file:///small/party.webp"');
 });
 
 test("closing the picker without a choice leaves the text as it was", async () => {
