@@ -409,6 +409,24 @@ export function Composer({
     // For the pictures that put the field next to the sent message (`test-chats.ts`). No keyboard,
     // so that both have room.
     useTestPress("formats", rich ? () => put(COMPARED[testQuery()] ?? COMPARED.mix!) : null);
+    // Probe only: team emoji put into the field, one built-in and one of the team's own.
+    useTestPress(
+        "probe-emoji",
+        rich
+            ? async () => {
+                  const rest = () => new Promise((done) => setTimeout(done, 700));
+                  focus();
+                  await rest();
+                  put("Great work :genos: ");
+                  await rest();
+                  formatted.current?.insert(":shape_05:");
+                  await rest();
+                  formatted.current?.insert(":party:");
+                  await rest();
+                  markCheck("genosProbeBox", (await formatted.current?.read()) ?? "");
+              }
+            : null
+    );
     // The one thing only the real field can show: what it is handed, it gives back.
     const roundTrip = useRef(false);
     useTestPress(
