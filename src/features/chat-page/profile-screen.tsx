@@ -1,0 +1,258 @@
+/** What a chat is, who is in it, and what this person can set for it. */
+import { router, Stack } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, View } from "react-native";
+
+import { Avatar } from "@/components/avatar";
+import { Button } from "@/components/button";
+import { Heading } from "@/components/heading";
+import { EmptyPlace, Message } from "@/components/message-view";
+import { Pill } from "@/components/pill";
+import { ActionRow, DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
+import { CardRow, placeOf } from "@/components/rows";
+import { ThemedText } from "@/components/themed-text";
+import { useChatAct } from "@/features/chats/use-chat-swipe";
+import { useChat, useChats, useIsOffline, useOnline } from "@/features/chats/use-chats";
+import { useSessionState } from "@/features/session/session";
+import { useLanguage, useMessages } from "@/i18n";
+import { useTestPress } from "@/platform/test-press";
+import { colors, icons, spacing } from "@/theme";
+import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
+import { ChatKind } from "@shared/chats";
+import { format } from "@shared/format";
+
+import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
+
+/** Up to so many are all shown; of more, the first ones and a row that shows the rest. */
+const MANY = 10;
+const FIRST = 8;
+const NOBODY: ChatMember[] = [];
+const keyOf = (member: ChatMember) => member.userId;
+
+export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () => void }) {
+    const t = useMessages();
+    const words = t.chatPage;
+    const language = useLanguage();
+    const session = useSessionState();
+    const me = session.status === "signed-in" ? session.account.userId : "";
+    const row = useChat(id);
+    const { list } = useChats();
+    const offline = useIsOffline();
+    const online = useOnline();
+    const act = useChatAct();
+    const hiddenAfter = useHiddenAfter(id);
+    const { answer, failed, retry } = useChatProfile(id);
+    const [all, setAll] = useState(false);
+
+    // The row of the chat list says most of it at once.
+    const known = useMemo(() => (row ? readChatProfile(row) : null), [row]);
+    const profile = answer === "gone" ? null : (answer ?? known);
+    const settled = !!profile?.members || (failed && !!profile);
+    useEffect(() => {
+        if (settled) onReady?.();
+    }, [settled, onReady]);
+    useTestPress("chat-profile-all", settled ? () => setAll(true) : null);
+
+    if (!profile) {
+        return (
+            <>
+                <Stack.Screen options={{ title: words.title }} />
+                <View style={{ flex: 1, backgroundColor: colors.grouped }}>
+                    <EmptyPlace>
+                        {answer === "gone" ? (
+                            <Message
+                                icon="bubble.left.and.bubble.right"
+                                title={t.chat.gone.title}
+                                body={t.chat.gone.body}
+                            />
+                        ) : failed ? (
+                            <Message
+                                icon="exclamationmark.circle"
+                                title={t.chat.failed.title}
+                                body={t.chat.target.failed.body}
+                            >
+                                <Button title={t.error.retry} onPress={retry} />
+                            </Message>
+                        ) : (
+                            <ActivityIndicator accessibilityLabel={t.loading} />
+                        )}
+                    </EmptyPlace>
+                </View>
+            </>
+        );
+    }
+
+    const { kind, partner, projectId, archived } = profile;
+    const direct = kind === ChatKind.direct;
+    const name = profileName(profile, me, t.chats.row);
+    const there = !!partner && partner.userId !== me && online.has(partner.userId);
+    const muted = !!list?.muted.has(id);
+    const pinned = !!list?.pinned.has(id);
+    // A project's page has them, with what each may do in the project.
+    const listed = !direct && kind !== ChatKind.project;
+    const members = (listed && profile.members) || NOBODY;
+    const cut = !all && members.length > MANY;
+    const shown = cut ? members.slice(0, FIRST) : members;
+    const line = profile.hostTeam
+        ? format(words.shared, { team: profile.hostTeam })
+        : profile.external
+          ? words.external
+          : profile.isPrivate && kind === ChatKind.group
+            ? t.project.private
+            : there
+              ? t.chats.row.online
+              : null;
+    const roleOf = (member: ChatMember) =>
+        member.userId === profile.ownerId
+            ? kind === ChatKind.people
+                ? words.creator
+                : t.project.roles.owner
+            : member.readOnly
+              ? t.project.roles.viewer
+              : null;
+
+    const head = (
+        <View style={{ gap: spacing.md, paddingBottom: listed ? 0 : spacing.md }}>
+            {failed || offline ? (
+                <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
+                    <Pill grouped icon="wifi.slash" text={t.project.old} />
+                </View>
+            ) : null}
+            <ProfileHead
+                picture={
+                    <Avatar
+                        name={name}
+                        kind={direct ? "person" : kind === ChatKind.project ? "project" : "group"}
+                        size={HEAD_PICTURE}
+                        online={there}
+                        userId={partner?.userId}
+                        path={partner ? partner.picture : profile.picture}
+                    />
+                }
+                name={name}
+                icon={line === t.project.private ? "lock.fill" : undefined}
+                line={line}
+            />
+            {archived ? (
+                <ActionRow
+                    place={ONLY}
+                    icon="archivebox"
+                    text={words.archived.title}
+                    detail={words.archived.body}
+                />
+            ) : null}
+            {hiddenAfter ? (
+                <ActionRow
+                    place={ONLY}
+                    icon="clock.arrow.circlepath"
+                    text={format(words.hidden, { days: hiddenAfter })}
+                />
+            ) : null}
+            {profile.description ? (
+                <CardRow {...ONLY} style={{ paddingVertical: 11 }}>
+                    <ThemedText selectable>{profile.description}</ThemedText>
+                </CardRow>
+            ) : null}
+            {/* An archived chat is in no list and sends nothing. */}
+            {archived ? null : (
+                <View>
+                    <ActionRow
+                        place={{ first: true, last: false }}
+                        icon={muted ? "speaker.slash" : "speaker.wave.2"}
+                        text={words.mute}
+                        on={muted}
+                        onPress={() => act({ id, kind }, muted ? "unmute" : "mute", name)}
+                    />
+                    <ActionRow
+                        place={{ first: false, last: true }}
+                        icon="pin"
+                        text={words.pin}
+                        on={pinned}
+                        onPress={() => act({ id, kind }, pinned ? "unpin" : "pin", name)}
+                    />
+                </View>
+            )}
+            {projectId === null ? null : (
+                <ActionRow
+                    place={ONLY}
+                    icon={icons.task}
+                    text={t.project.about}
+                    opens
+                    onPress={() => router.push(`/project/${projectId}/profile`)}
+                />
+            )}
+            {listed ? (
+                <Heading text={t.project.members} count={profile.members?.length ?? 0} />
+            ) : null}
+        </View>
+    );
+
+    const foot = (
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+            {cut ? (
+                <CardRow
+                    first={false}
+                    last
+                    onPress={() => setAll(true)}
+                    label={format(words.showAll, { count: members.length })}
+                    style={{ minHeight: 52, justifyContent: "center" }}
+                >
+                    <ThemedText style={{ color: colors.accentText }}>
+                        {format(words.showAll, { count: members.length })}
+                    </ThemedText>
+                </CardRow>
+            ) : listed && !profile.members ? (
+                failed ? (
+                    <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}>
+                        <ThemedText variant="secondary">{words.membersFailed}</ThemedText>
+                        <Button title={t.error.retry} onPress={retry} />
+                    </View>
+                ) : (
+                    <ActivityIndicator
+                        accessibilityLabel={words.loadingMembers}
+                        style={{ padding: spacing.md }}
+                    />
+                )
+            ) : null}
+            {listed && profile.created ? (
+                <DetailRow
+                    place={ONLY}
+                    name={t.project.created}
+                    // It may be years back, so with its year.
+                    value={new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+                        profile.created
+                    )}
+                />
+            ) : null}
+        </View>
+    );
+
+    return (
+        <>
+            <Stack.Screen options={{ title: words.title }} />
+            <FlatList
+                data={shown}
+                keyExtractor={keyOf}
+                contentInsetAdjustmentBehavior="automatic"
+                style={{ backgroundColor: colors.grouped }}
+                ListHeaderComponent={head}
+                ListFooterComponent={foot}
+                renderItem={({ item, index }) => (
+                    <PersonRow
+                        place={{ first: index === 0, last: !cut && index === shown.length - 1 }}
+                        name={
+                            item.userId === me
+                                ? format(t.chats.row.self, { name: item.name })
+                                : item.name || t.chat.someone
+                        }
+                        role={roleOf(item)}
+                        userId={item.userId}
+                        picture={item.picture}
+                    />
+                )}
+            />
+        </>
+    );
+}
+
+const ONLY = placeOf(0, 1);

@@ -1,5 +1,6 @@
 /** Chats, typed text and unsent messages on the device. */
 import type { CaptureStore } from "@shared/capture";
+import { chatMarks, marksOf } from "@shared/chat-profile";
 import type { Chat, ChatListStore } from "@shared/chats";
 import type { InboxStore } from "@shared/inbox";
 import {
@@ -365,6 +366,15 @@ export function createStore(db: Database): {
                         }
                     }
                 }
+                if (timeline === "main") {
+                    const { truncated, days } = delta.retention ?? {};
+                    await tx.run(
+                        `INSERT INTO mark (key, value) VALUES (?, ?)
+                         ON CONFLICT (key) DO UPDATE SET value = excluded.value
+                         WHERE value <> excluded.value`,
+                        [chatMarks.history(channelId), truncated && days ? String(days) : ""]
+                    );
+                }
                 await tx.run(
                     `INSERT INTO cursor (channel_id, timeline, value) VALUES (?, ?, ?)
                      ON CONFLICT (channel_id, timeline) DO UPDATE SET value = excluded.value`,
@@ -562,6 +572,9 @@ export function createStore(db: Database): {
                     await tx.run(`DELETE FROM ${table} WHERE channel_id = ?`, [channelId]);
                 }
                 await dropFullThreads(tx, channelId);
+                for (const key of marksOf(channelId)) {
+                    await tx.run("DELETE FROM mark WHERE key = ?", [key]);
+                }
                 await tx.run("UPDATE unsent SET failed = 1 WHERE channel_id = ?", [channelId]);
             });
             tell({ kind: "forgotten", channelId });

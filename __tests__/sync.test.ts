@@ -220,6 +220,22 @@ test("moved messages, new reactions and history past the plan's limit are applie
     expect((await store.messages("c1"))[0]?.reactions).toEqual(["+1"]);
 });
 
+test("the device knows after how many days the plan hides messages, and forgets it with the chat", async () => {
+    const { store, sync, answers } = await setup();
+    const hidden = () => store.mark("chat-history:c1");
+    answers.main = delta([message("m1")], { retention: { days: 90, truncated: true } });
+    await sync.catchUp("c1");
+    expect(await hidden()).toBe("90");
+    // Another plan, or nothing that old.
+    answers.main = delta([], { retention: { days: 90, truncated: false } });
+    await sync.catchUp("c1");
+    expect(await hidden()).toBe("");
+    answers.main = delta([], { retention: { days: 90, truncated: true } });
+    await sync.catchUp("c1");
+    await store.forget("c1");
+    expect(await hidden()).toBeNull();
+});
+
 /** A copy of chat c1 with one message, and one written here that has not gone out. */
 test("one's own message is reported once the server has it, not before", async () => {
     const { sync, link, log, write } = await setup();
