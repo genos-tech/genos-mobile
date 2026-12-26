@@ -440,6 +440,11 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                     blocks: [line(words("了解です。28文字以内で3案つくります。"))],
                     reactions: { "🙏": ["me", "Clara Lind"] },
                 },
+                {
+                    by: "佐藤 美咲",
+                    ago: 22,
+                    blocks: [line(words("明日の朝に共有します。"))],
+                },
             ],
             blocks: [
                 line(
@@ -536,6 +541,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                 }),
             ],
         },
+        { by: "高橋 健一", ago: 23, blocks: [line(words("新しい案内板が届きました。"))] },
+        { by: "高橋 健一", ago: 22, blocks: [line(words("枠にも合います。"))] },
         {
             by: "高橋 健一",
             ago: 20,
