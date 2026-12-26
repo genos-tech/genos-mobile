@@ -284,6 +284,15 @@ test("a page is drawn at the iPhone's text size, and again when the kept view go
     expect(mockView.injected).toEqual([]);
     await view.rerender(part(notePage("personal", "1", reader)));
     expect(mockView.injected.at(-1)).toContain(sized(214));
+    // The start-up script is not touched: changing it would drop what the page says just then.
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(135));
+    // Said again once a load ends, for a change that came while it was loading.
+    const before = mockView.injected.length;
+    await act(async () => mockView.props.onLoadEnd());
+    expect(mockView.injected).toHaveLength(before + 1);
+    expect(mockView.injected.at(-1)).toContain(sized(214));
+    // A view built anew, after the system ended the page's process, starts with what holds now.
+    await act(async () => mockView.props.onContentProcessDidTerminate());
     expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(214));
 });
 
