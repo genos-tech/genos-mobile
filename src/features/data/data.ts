@@ -5,18 +5,20 @@
 import * as Crypto from "expo-crypto";
 import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Settings } from "react-native";
 
 import { api as anyones, session } from "@/features/session/session";
 import { migrate, createStore } from "@/features/offline/store";
 import { dateOf } from "@/i18n/time";
 import { openDatabase, removeDatabase } from "@/platform/database";
+import { emojiFolder } from "@/platform/emoji-folder";
 import { openStream } from "@/platform/http";
 import { log } from "@/platform/log";
 import { noticeMs } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
+import { download } from "@/platform/transfer";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
@@ -41,6 +43,7 @@ import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createPresence, type Presence } from "@shared/presence";
 import type { RefWords } from "@shared/body";
+import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
@@ -76,6 +79,8 @@ export interface Data {
     addMembers: (report: NonMembers) => Promise<string[]>;
     /** Heard when a sent message names people who cannot read it. */
     whenNotNotified: (listener: (report: NonMembers) => void) => () => void;
+    /** The small pictures of the built-in emoji, kept on the device. */
+    pictures: EmojiPictures;
     /** The server's GIF search; without words, what is popular now. */
     gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
@@ -216,6 +221,22 @@ async function start(account: OpenAccount): Promise<Running> {
     await capture.open();
     const presence = createPresence();
     const asked = api;
+    // Kept out of a release: `app.config.ts` refuses the switch there.
+    const testFiles =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-files")
+            : null;
+    const pictures = createEmojiPictures({
+        base: servers.api,
+        token: (refused) => session.accessToken(refused),
+        download,
+        folder: emojiFolder,
+        load: (url, name) => files.load(url, name, true),
+        onError,
+        ...testFiles?.TEST_PICTURES,
+    });
+    // "none", of the simulator check: the built-in pictures have not come yet.
+    if (!testFiles || Settings.get("genosTestPictures") !== "none") await pictures.open();
     const emoji = createEmoji({
         store,
         server:
@@ -226,6 +247,7 @@ async function start(account: OpenAccount): Promise<Running> {
                       settings: () => asked.get("/api/v2/user/preferences/ui-settings/"),
                   }
                 : null,
+        onCatalog: (team, version) => void pictures.catalog(team, version),
         onError,
     });
     const inbox = createInbox({
@@ -273,7 +295,12 @@ async function start(account: OpenAccount): Promise<Running> {
             } = await import("./test-chats");
             gifs = testGifs;
             await fillWithTestChats(store, userId);
-            await fillWithTestEmoji(store);
+            const { TEST_BUILT_IN, TEST_PICTURES_VERSION } = await import("./test-files");
+            await fillWithTestEmoji(store, TEST_BUILT_IN);
+            // As after a sign-in. "none": they have not come yet.
+            if (Settings.get("genosTestPictures") !== "none") {
+                await pictures.catalog([], TEST_PICTURES_VERSION);
+            }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
             await fillWithTestFlags(store, userId);
@@ -344,6 +371,7 @@ async function start(account: OpenAccount): Promise<Running> {
             addMembers: async ({ users }) => users.map((user) => user.userId),
             whenNotNotified,
             emoji,
+            pictures,
             gifs,
             capture,
             inbox,
@@ -368,6 +396,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     end,
                     () => presence.stop(),
                     () => emoji.stop(),
+                    () => pictures.stop(),
                     () => capture.stop(),
                     () => inbox.stop(),
                     () => flags.stop(),
@@ -498,6 +527,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => chats.stop(),
             () => presence.stop(),
             () => emoji.stop(),
+            () => pictures.stop(),
             () => reads.stop(),
             () => capture.stop(),
             () => inbox.stop(),
@@ -576,6 +606,7 @@ async function start(account: OpenAccount): Promise<Running> {
         addMembers,
         whenNotNotified,
         emoji,
+        pictures,
         gifs: async (query, offset) =>
             readGifs(
                 await from.get(GIF_PATH, {
