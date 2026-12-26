@@ -17,10 +17,13 @@ import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { arrived } from "@/features/links/arrival";
 import { api, session } from "@/features/session/session";
 import { openInItsTeam } from "@/features/teams/open-in-team";
-import { useLanguage } from "@/i18n";
+import { useDataState } from "@/features/data/data";
+import { useLanguage, useMessages } from "@/i18n";
 import { keyStore } from "@/platform/key-store";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
+import { pushReplies } from "@/platform/push-replies";
+import { servers } from "@/platform/servers";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -32,6 +35,7 @@ import {
     surfaceOf,
     teamOf,
 } from "./push";
+import { takeReplies } from "./replies";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
@@ -116,10 +120,27 @@ function Push({ account }: { account: OpenAccount }) {
         return () => Notifications.setNotificationHandler(null);
     }, []);
 
+    // An answer typed in a notification. The native part sends it, also with the app closed.
+    const { push: words } = useMessages();
+    useEffect(() => {
+        if (servers.api) pushReplies.offer(servers.api, words);
+    }, [words]);
+    const data = useDataState();
+    const sync = data.status === "ready" ? data.data.sync : null;
+    useEffect(() => {
+        if (!front || !sync) return;
+        takeReplies({ from: pushReplies, sync, teamId }).catch(failed("push.replies_failed"));
+    }, [front, sync, teamId]);
+
     // A tap, also the one that started the app.
     const response = Notifications.useLastNotificationResponse();
     useEffect(() => {
         if (!response) return;
+        // Of the notification's own buttons only a tap on it leads anywhere.
+        if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+            Notifications.clearLastNotificationResponse();
+            return;
+        }
         // After this render: the router takes nothing before its first one is done.
         const timer = setTimeout(() => {
             const { data } = response.notification.request.content;

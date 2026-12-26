@@ -26,12 +26,44 @@ public class GenosPushModule: Module {
             return PushPictures.forget()
         }
 
-        /// The key, and with it what notifications left on the phone: the copies of faces, and
-        /// what iOS was told of who writes.
+        /// The server an answer in a notification goes to, and the words of its button.
+        Function("setReply") { (settings: PushReplyDelegate.Settings) in
+            guard PushKey.group != nil else { return }
+            PushReplyDelegate.set(settings)
+        }
+
+        /// The answers the server does not have yet, the earliest first.
+        AsyncFunction("replies") { () -> [[String: Any]] in
+            (PushReplyDelegate.waiting?.all() ?? []).map { answer in
+                var said: [String: Any] = [
+                    "id": answer.reply.id, "chat": answer.reply.chat, "text": answer.text,
+                    "at": answer.at,
+                ]
+                said["thread"] = answer.reply.thread
+                said["team"] = answer.team
+                return said
+            }
+        }
+
+        /// The app has it among its own messages now.
+        AsyncFunction("takeReply") { (id: String) in
+            _ = PushReplyDelegate.waiting?.remove(id)
+        }
+
+        /// Once more from here: one of a team that is not open.
+        AsyncFunction("sendReply") { (id: String) in
+            guard let answer = PushReplyDelegate.waiting?.all().first(where: { $0.reply.id == id })
+            else { return }
+            Task { await PushReplyDelegate.send(answer) }
+        }
+
+        /// The key, and with it what notifications left on the phone: the copies of faces,
+        /// what iOS was told of who writes, and answers that were not sent.
         AsyncFunction("removeKey") { () -> Bool in
             PushPictures.forget()
             INInteraction.deleteAll(completion: nil)
-            return PushKey.remove()
+            let forgot = PushReplyDelegate.forget()
+            return PushKey.remove() && forgot
         }
     }
 }

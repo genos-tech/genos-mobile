@@ -97,12 +97,16 @@ jest.mock("@/features/inbox/use-inbox", () => ({
 let mockHandler: any = null;
 let mockTapped: any = null;
 jest.mock("expo-notifications", () => ({
+    DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
     setNotificationHandler: (handler: unknown) => (mockHandler = handler),
     useLastNotificationResponse: () => mockTapped,
     clearLastNotificationResponse: () => (mockTapped = null),
 }));
 
-const tap = (url: string) => ({ notification: { request: { content: { data: { url } } } } });
+const tap = (url: string, actionIdentifier = "expo.modules.notifications.actions.DEFAULT") => ({
+    actionIdentifier,
+    notification: { request: { content: { data: { url } } } },
+});
 const about = (url: string) => mockHandler.handleNotification(tap(url).notification);
 const posted = (path: string) =>
     mockSent.filter(([method, to]) => method === "POST" && to === path).map(([, , body]) => body);
@@ -168,6 +172,13 @@ test("a tap on the reminder of a to-do opens the to-do", async () => {
     await start("/inbox");
     expect(screen).toHavePathname("/todo");
     expect(screen).toHaveSearchParams({ id: "5" });
+});
+
+test("an answer typed in a notification opens nothing", async () => {
+    mockTapped = tap("/workspace/tasks/project/1/task/5", "genos.reply");
+    await start("/");
+    expect(mockTapped).toBeNull();
+    expect(screen).toHavePathname("/");
 });
 
 test("the icon keeps the notification's number until the server has answered", async () => {
