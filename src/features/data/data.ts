@@ -481,6 +481,7 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
+            tasks.onDropped();
         },
         onOffline: () => {
             chats.onOffline();
