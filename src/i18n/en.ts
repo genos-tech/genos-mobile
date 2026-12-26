@@ -1011,7 +1011,6 @@ export const en = {
         noChat: "The chat could not be opened. Try again.",
         status: "Status",
         time: "Local time",
-        place: "Location",
         joined: "Joined",
         gone: {
             title: "Not in your team",

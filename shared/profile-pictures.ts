@@ -12,6 +12,8 @@ const PAGE = "100";
 const MOST_PAGES = 100;
 /** Not asked again sooner than this, however often the connection comes back. */
 const FRESH_MS = 30 * 60 * 1000;
+/** For a page, a list as old as this is as it is now: people look at one after another. */
+const NOW_MS = 60 * 1000;
 const KEY = "team:people";
 
 export interface TeamPerson {
@@ -103,7 +105,6 @@ export function createProfilePictures(options: {
         return found;
     }
 
-    /** Fails as any request does. */
     async function readAll(from: Api) {
         asked = now();
         try {
@@ -116,6 +117,21 @@ export function createProfilePictures(options: {
             asked = null;
             throw error;
         }
+    }
+
+    /** Those who come while the list is on its way wait for the same answer. */
+    let reading: Promise<void> | null = null;
+    const read = (from: Api) =>
+        (reading ??= readAll(from).finally(() => {
+            reading = null;
+        }));
+
+    /** The list as it is now, for a page that shows it. Fails as any request does. */
+    async function load() {
+        if (stopped) throw new ApiError("offline");
+        if (!api) return;
+        if (!reading && asked !== null && now() - asked < NOW_MS) return;
+        await read(api);
     }
 
     return {
@@ -145,38 +161,18 @@ export function createProfilePictures(options: {
 
         async refresh() {
             if (!api || stopped || (asked !== null && now() - asked < FRESH_MS)) return;
-            await readAll(api).catch(onError);
+            await read(api).catch(onError);
         },
 
-        /** The whole list now, for a page that shows it. Fails as any request does. */
-        async load() {
-            if (stopped) throw new ApiError("offline");
-            if (api) await readAll(api);
-        },
+        load,
 
-        /** One person as they are now. "gone": not in this team. Fails as any request does. */
+        /**
+         * Whether they are in this team now. The list is asked, not the address for one person:
+         * that has nobody of another team, and answers for one who left and not to a guest.
+         */
         async loadPerson(userId: string): Promise<"ready" | "gone"> {
-            if (stopped) throw new ApiError("offline");
-            const known = people.get(userId);
-            if (!api) return known ? "ready" : "gone";
-            // The answer for one person does not have those of another team, nor all of a person.
-            if (!known || known.team) {
-                await readAll(api);
-                return people.has(userId) ? "ready" : "gone";
-            }
-            const answer = await api.get<Raw | null>("/api/v2/team/getTeamMemberInfo/", {
-                team_id: teamId,
-                user_id: userId,
-            });
-            if (stopped) return "ready";
-            if (text(answer?.userId) !== userId) throw new ApiError("server");
-            const person = { ...personOf(answer!), joined: known.joined };
-            if (JSON.stringify(person) !== JSON.stringify(known)) {
-                // In its place, as the list is in order.
-                publish([...people.values()].map((one) => (one.userId === userId ? person : one)));
-                await keep();
-            }
-            return "ready";
+            await load();
+            return people.has(userId) ? "ready" : "gone";
         },
 
         stop() {
