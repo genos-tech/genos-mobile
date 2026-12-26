@@ -571,7 +571,7 @@ check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
 largest todos-large-text light tasks "${todos[@]}"
 check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
-folds=("${todos[@]}" -genosTestPress todo-folds)
+folds=("${todos[@]}" -genosTestTodos few -genosTestPress todo-folds)
 check todo-folds-light light todo-folds "${folds[@]}"
 check todo-folds-dark dark todo-folds "${folds[@]}"
 # What a swipe shows, one to-do with its parts and one with notes, and its reminder.
