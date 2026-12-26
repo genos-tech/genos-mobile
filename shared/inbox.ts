@@ -453,7 +453,9 @@ export function createInbox(options: InboxOptions) {
     async function sendMark(from: InboxServer, one: Waiting, read: boolean) {
         const { entry } = one;
         if (entry.kind === "item") await from.markItem(entry, read);
-        else if (entry.kind === "feed" && read) await from.markFeed([entry.id]);
+        else if (entry.kind === "feed") {
+            await (read ? from.markFeed([entry.id]) : from.unmarkFeed(entry.id));
+        }
         await marked(one, read);
     }
 
@@ -651,6 +653,17 @@ export function createInbox(options: InboxOptions) {
             case "inbox.changed":
                 if (isMine(event)) refreshSoon();
                 return;
+            case "activity.read_changed": {
+                // Done, or not done, on another device. Also the echo of what was done here, which
+                // is why the list is asked only when a row says otherwise.
+                if (!Array.isArray(event.activityIds)) return;
+                const news = event.activityIds.some((id) => {
+                    const here = state.activities.find((one) => one.entry.key === `feed:${id}`);
+                    return here?.read !== event.isRead;
+                });
+                if (news) refreshSoon();
+                return;
+            }
             case "message.deleted":
                 return void blank([event.id]).catch(onError);
             case "messages.deleted":
@@ -710,12 +723,18 @@ export function createInbox(options: InboxOptions) {
             return refresh();
         },
 
-        /** Seen and done with, or not after all. The feed knows no way back. */
+        /** Seen and done with, or not after all. */
         async mark(key: string, read: boolean) {
             const activity = state.activities.find((one) => one.entry.key === key);
             if (!activity || activity.read === read) return;
-            if (activity.entry.kind === "feed" && !read) return;
             await wait(activity.entry, { do: "mark", read });
+        },
+
+        /** Takes a "Done" back. What has not been sent yet is replaced by this. */
+        async takeBack(entry: Item | Feed) {
+            // An old one leaves the device when it is done.
+            if (!rows.has(entry.key)) await keep([{ ...entry, read: false }], []);
+            await wait(entry, { do: "mark", read: false });
         },
 
         async answer(key: string, answer: { choice: string } | { text: string }) {

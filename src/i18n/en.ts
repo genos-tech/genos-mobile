@@ -171,6 +171,8 @@ export const en = {
     inbox: {
         requests: "Requests",
         activities: "Activities",
+        /** Said after "Done", next to "Undo". */
+        marked: "Marked done",
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",

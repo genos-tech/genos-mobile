@@ -9,6 +9,7 @@ import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { MovingList, rowLeaves } from "@/components/moving-list";
+import { offerUndo, UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
@@ -91,11 +92,19 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
     );
     const done = useCallback(
         (key: string) => {
+            if (!inbox) return;
+            const entry = inbox.get().activities.find((one) => one.entry.key === key)?.entry;
             // Out of the list where only what is new is shown.
             rowLeaves();
-            void inbox?.mark(key, true).catch(notKept);
+            void inbox.mark(key, true).then(() => {
+                if (!entry) return;
+                offerUndo(t.inbox.marked, () => {
+                    rowLeaves();
+                    void inbox.takeBack(entry).catch(notKept);
+                });
+            }, notKept);
         },
-        [inbox, notKept]
+        [inbox, notKept, t]
     );
     /** Opening it is seeing it. */
     const open = useCallback(
@@ -167,85 +176,92 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
 
     const offline = state?.offline ?? false;
     return (
-        <MovingList
-            data={rows}
-            keyExtractor={keyOf}
-            renderItem={({ item }) =>
-                "heading" in item ? (
-                    <Heading text={item.heading} count={item.count} />
-                ) : "request" in item ? (
-                    <RequestCard
-                        request={item.request}
-                        userId={userId}
-                        names={names}
-                        times={times}
-                        now={now}
-                        draft={state?.drafts[item.key] ?? ""}
-                        offline={offline}
-                        actions={actions}
-                    />
-                ) : (
-                    <ActivityCard
-                        activity={item.activity}
-                        first={item.first}
-                        last={item.last}
-                        userId={userId}
-                        names={names}
-                        times={times}
-                        now={now}
-                        onOpen={open}
-                        onDone={done}
-                        onPeek={peek}
-                        onRemind={remind}
-                        testPress={item.first ? "inbox-swipe" : undefined}
-                    />
-                )
-            }
-            renderScrollComponent={scrollWithKeyboard}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
-            style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ paddingBottom: spacing.lg }}
-            refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
-            ListHeaderComponent={
-                ready && offline && state.asOf ? (
-                    <View
-                        style={{
-                            flexDirection: "row",
-                            paddingHorizontal: spacing.md,
-                            paddingVertical: spacing.xs,
-                        }}
-                    >
-                        <Pill
-                            grouped
-                            icon="wifi.slash"
-                            text={format(t.inbox.offline, { time: times.moment(state.asOf, now) })}
+        <>
+            <MovingList
+                data={rows}
+                keyExtractor={keyOf}
+                renderItem={({ item }) =>
+                    "heading" in item ? (
+                        <Heading text={item.heading} count={item.count} />
+                    ) : "request" in item ? (
+                        <RequestCard
+                            request={item.request}
+                            userId={userId}
+                            names={names}
+                            times={times}
+                            now={now}
+                            draft={state?.drafts[item.key] ?? ""}
+                            offline={offline}
+                            actions={actions}
                         />
-                    </View>
-                ) : undefined
-            }
-            ListEmptyComponent={
-                <EmptyPlace>
-                    {ready ? (
-                        <Message
-                            icon="tray"
-                            title={t.inbox.empty.title}
-                            body={t.inbox.empty.body}
-                        />
-                    ) : failed ? (
-                        <Message
-                            icon="exclamationmark.circle"
-                            title={t.inbox.failed.title}
-                            body={t.inbox.failed.body}
-                        >
-                            <Button title={t.error.retry} onPress={retry} />
-                        </Message>
                     ) : (
-                        <InboxSkeleton />
-                    )}
-                </EmptyPlace>
-            }
-        />
+                        <ActivityCard
+                            activity={item.activity}
+                            first={item.first}
+                            last={item.last}
+                            userId={userId}
+                            names={names}
+                            times={times}
+                            now={now}
+                            onOpen={open}
+                            onDone={done}
+                            onPeek={peek}
+                            onRemind={remind}
+                            testPress={item.first ? "inbox-swipe" : undefined}
+                        />
+                    )
+                }
+                renderScrollComponent={scrollWithKeyboard}
+                contentInsetAdjustmentBehavior="automatic"
+                keyboardDismissMode="interactive"
+                keyboardShouldPersistTaps="handled"
+                style={{ backgroundColor: colors.grouped }}
+                contentContainerStyle={{ paddingBottom: spacing.lg }}
+                refreshControl={
+                    <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
+                }
+                ListHeaderComponent={
+                    ready && offline && state.asOf ? (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                paddingHorizontal: spacing.md,
+                                paddingVertical: spacing.xs,
+                            }}
+                        >
+                            <Pill
+                                grouped
+                                icon="wifi.slash"
+                                text={format(t.inbox.offline, {
+                                    time: times.moment(state.asOf, now),
+                                })}
+                            />
+                        </View>
+                    ) : undefined
+                }
+                ListEmptyComponent={
+                    <EmptyPlace>
+                        {ready ? (
+                            <Message
+                                icon="tray"
+                                title={t.inbox.empty.title}
+                                body={t.inbox.empty.body}
+                            />
+                        ) : failed ? (
+                            <Message
+                                icon="exclamationmark.circle"
+                                title={t.inbox.failed.title}
+                                body={t.inbox.failed.body}
+                            >
+                                <Button title={t.error.retry} onPress={retry} />
+                            </Message>
+                        ) : (
+                            <InboxSkeleton />
+                        )}
+                    </EmptyPlace>
+                }
+            />
+            <UndoBar />
+        </>
     );
 }
