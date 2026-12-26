@@ -78,6 +78,7 @@ import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
 import { findLinked, type Linked } from "@shared/linked";
+import { createGroupFinder, type GroupFinder } from "@shared/find-groups";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
@@ -125,6 +126,8 @@ export interface Data {
     chatAdmin: ChatAdmin;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
+    /** The groups of the team one is not in. Absent in a build with no servers. */
+    groupFinder: GroupFinder | null;
     /** The team's emoji, the quick reactions and those used of late. */
     emoji: Emoji;
     /** Who else is in the team, for naming. Asked once. */
@@ -599,16 +602,24 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         });
         await flags.open();
         let starter: Starter | null = null;
+        let groupFinder: GroupFinder | null = null;
         let groups: Group[] = [];
         let ask: Ask | null = null;
         if (process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1") {
-            const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
-                await import("./test-chats");
+            const {
+                changeTestChat,
+                goTestOffline,
+                hearTestPeople,
+                TEST_GROUPS,
+                testStarter,
+                testGroupFinder,
+            } = await import("./test-chats");
             groups = TEST_GROUPS;
             goTestOffline(chats, inbox, tasks, todos, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
+            groupFinder = testGroupFinder();
             const { startTestAsk } = await import("./test-ask");
             ask = startTestAsk((server) => createAskWith(chats, server));
         }
@@ -673,6 +684,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             chatMembers,
             chatAdmin,
             starter,
+            groupFinder,
             team: teamOf(starter),
             groups: async () => groups,
             addMembers: async ({ users }) => users.map((user) => user.userId),
@@ -1104,6 +1116,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         chatMembers,
         chatAdmin,
         starter,
+        groupFinder: createGroupFinder({
+            api: from,
+            teamId,
+            me: { userId, name: me.userName },
+        }),
         team: teamOf(starter),
         groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),
         addMembers,

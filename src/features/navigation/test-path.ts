@@ -40,6 +40,7 @@ const SCREENS = [
     "/genos-report/test-inbox-6",
     "/join-team",
     "/new-chat",
+    "/find-groups",
     // As the device has them: a note and a page note.
     "/note/test-note-1?kind=personal",
     "/note/test-note-2?kind=personal",

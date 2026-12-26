@@ -213,6 +213,35 @@ export const en = {
             elsewhere: "Your chat with this person is in another of your teams. Open it there.",
         },
     },
+    /** The groups of the team one is not in: joined at once, or asked for. */
+    findGroups: {
+        open: "Browse group chats",
+        title: "Group chats",
+        search: "Search group chats",
+        members: "Members: {count}",
+        private: "Private",
+        join: "Join",
+        ask: "Ask to join",
+        asked: "Asked",
+        /** The owner of a private group is asked only after a yes. */
+        confirm: {
+            title: "Ask to join {name}?",
+            body: "Its owner gets your request.",
+            cancel: "Cancel",
+        },
+        /** Said once the request is with the owner. */
+        sent: "Request sent",
+        none: "No other group chats in your team",
+        noMatch: "No group chats match",
+        loadFailed: "Couldn’t load the group chats",
+        failed: {
+            title: "Couldn’t join this group chat",
+            askTitle: "Couldn’t send your request",
+        },
+        /** Where a link leads to a group one is not in. */
+        notIn: "You’re not in this group chat.",
+        notInPrivate: "This group chat is private. Its owner can let you in.",
+    },
     inbox: {
         requests: "Requests",
         activities: "Activities",
