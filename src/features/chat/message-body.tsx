@@ -102,6 +102,8 @@ function Runs({
                     <ThemedText
                         key={index}
                         variant={variant}
+                        // Where the text is no part of a row, VoiceOver stops at each of them.
+                        accessibilityRole={open ? "link" : undefined}
                         onPress={open ?? undefined}
                         onLongPress={open ? onLongPress : undefined}
                         style={[style, styleOf(run, !!open, onFill)]}
