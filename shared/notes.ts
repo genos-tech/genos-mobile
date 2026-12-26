@@ -300,7 +300,8 @@ export function createNotes({
             })
             .catch(onError));
 
-    async function ask(atOnce?: number) {
+    /** `quiet`: nobody waits for it, so a failure is left for the screen's own request. */
+    async function ask(atOnce?: number, quiet = false) {
         await open();
         if (!load) return fail();
         const at = now();
@@ -314,13 +315,13 @@ export function createNotes({
             await store.setMark(MARK, JSON.stringify({ at, value })).catch(onError);
         } catch (error) {
             onError(error);
-            fail();
+            if (!quiet || watching) fail();
         }
     }
 
-    const refresh = (atOnce?: number): Promise<void> => {
+    const refresh = (atOnce?: number, quiet?: boolean): Promise<void> => {
         if (stopped) return Promise.resolve();
-        return (running ??= ask(atOnce).finally(() => {
+        return (running ??= ask(atOnce, quiet).finally(() => {
             running = null;
         }));
     };
@@ -344,7 +345,7 @@ export function createNotes({
         async fresh(maxAge: number): Promise<NoteLists | null> {
             const recent = () => page.asOf !== null && now() - page.asOf < maxAge;
             await open();
-            if (!recent()) await refresh(2);
+            if (!recent()) await refresh(2, true);
             return recent() ? page.value : null;
         },
 

@@ -276,6 +276,13 @@ describe("before the tab is opened", () => {
         expect(notes.get().value).not.toBeNull();
     });
 
+    test("a failure that nobody waits for leaves no error for the tab to open with", async () => {
+        const { notes, fail } = await setup();
+        fail.on = true;
+        expect(await notes.fresh(TEN_MINUTES)).toBeNull();
+        expect(notes.get().status).toBe("loading");
+    });
+
     test("no more requests are on their way than asked for", async () => {
         const { api } = serve(answers());
         let now = 0;
