@@ -380,6 +380,14 @@ export function createStore(db: Database): {
             tell({ kind: "messages", ids: [message.id] });
         },
 
+        async saveAll(messages) {
+            if (!messages.length) return;
+            await db.transaction(async (tx) => {
+                for (const message of messages) await upsert(tx, message);
+            });
+            tell({ kind: "messages", ids: messages.map((message) => message.id) });
+        },
+
         async page(channelId, before, limit) {
             const rows = await db.all<{ json: string }>(
                 `SELECT message.json FROM message LEFT JOIN floor USING (channel_id)

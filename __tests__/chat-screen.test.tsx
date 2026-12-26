@@ -171,8 +171,19 @@ async function setup(
         lost,
     };
     const api = {
-        get: async (path: string) => {
+        get: async (path: string, query: Record<string, string> = {}) => {
             if (down) throw new Error("down");
+            if (path.endsWith("/around/")) {
+                if (link.lost) throw new Error("down");
+                const main = history.filter((m) => !m.isThreadReply);
+                const at = main.findIndex((m) => m.id === query.message_id);
+                if (at < 0) throw new ApiError("not-found", 404, true);
+                const from = Math.max(0, at - Number(query.before));
+                const to = at + 1 + Number(query.after);
+                const messages = main.slice(from, to);
+                const hasNewer = to < main.length;
+                return { messageId: main[at]!.id, messages, hasOlder: from > 0, hasNewer };
+            }
             if (path.endsWith("/older/")) {
                 if (link.olderDown) throw new Error("down");
                 return { messages: older, hasMore: false };

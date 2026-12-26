@@ -166,6 +166,11 @@ export interface RoomStore {
     /** The ones that come right after a place in that part, newest first. */
     newer(channelId: string, after: Place, limit: number): Promise<Message[]>;
     byIds(ids: string[]): Promise<Message[]>;
+    /**
+     * Messages as the server gave them, all or nothing. An older copy never replaces a newer one.
+     * They are not part of the timeline without a gap by this.
+     */
+    saveAll(messages: Message[]): Promise<void>;
     /** The message before which the server has to be asked. `end`: there is nothing older. */
     oldest(channelId: string): Promise<{ id: string | null; end: boolean }>;
     /** An answer about what comes before that message. False when it no longer fits the copy. */

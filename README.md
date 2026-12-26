@@ -129,8 +129,10 @@ screen has no Update button.
   link only if the server found that source ([`shared/ask-sources.ts`](shared/ask-sources.ts)). The
   server's own words about limits are never shown, because they speak of buying.
 - `/chat/<id>?messageId=<message>` opens a chat at a message, and a thread's address takes the same.
-  The server gives no messages around another one: [`shared/room.ts`](shared/room.ts) fetches older
-  pages until it is there, at most ten before it asks the person.
+  A message the device has is there at once. For any other, [`shared/room.ts`](shared/room.ts) asks
+  once for the messages around it and holds them apart from the chat's copy, which has no gap, until
+  the two meet. A server that cannot give them is asked for older pages until the message is there,
+  at most ten before the person is asked.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.
