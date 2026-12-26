@@ -1007,6 +1007,7 @@ export const ja: Messages = {
                 "中のものも削除されます（ノート{notes}件、フォルダ{folders}件）。元に戻せません。",
             deleteEmpty: "中は空です。元に戻せません。",
             making: "ノートを作成中",
+            reading: "フォルダを確認しています…",
             star: "お気に入りに追加",
             unstar: "お気に入りから削除",
             problem: {

@@ -513,6 +513,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         userId,
         changed: () => notes.changed(),
+        shown: () => notes.get().value,
+        anew: () => notes.anew(),
     });
     // Kept out of a release: `app.config.ts` refuses the switch there.
     const testCalendar =
@@ -664,6 +666,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             changed: async () => {},
             renamed: () => {},
             read: async () => [],
+            days: async () => null,
             tell: () => {},
         });
         return {
@@ -1046,6 +1049,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         read: async (projectId) => {
             const answer = await projectProfiles.load(projectId);
             return answer && answer !== "gone" ? answer.members.map((one) => one.userId) : [];
+        },
+        days: async (projectId) => {
+            const answer = await projectProfiles.load(projectId);
+            return answer && answer !== "gone" ? answer.workingDays : null;
         },
         tell: ({ id, name }, users) =>
             tell(

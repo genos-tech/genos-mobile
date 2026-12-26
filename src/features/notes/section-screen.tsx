@@ -59,7 +59,7 @@ function Shelf({
     const adds = can && ours && !gone && (folder === null || (here && rightsOf(here).add));
     // A team's notes stand in folders: at its top there is only a new folder.
     const takesNote = folder !== null || ours === "mine";
-    const menu = here && value ? actionsFor(here, value, () => router.back()) : [];
+    const menu = here ? actionsFor(here, () => router.back()) : [];
     // For the pictures: what deleting a folder asks.
     useTestPress("folder-delete", menu.find(({ key }) => key === "delete")?.run ?? null);
 
@@ -92,7 +92,7 @@ function Shelf({
     const rows = listed.map((row): ListRow => {
         if (!("folder" in row) || !value) return row;
         const one = value.folders.find((known) => known.id === row.folder);
-        return one ? { ...row, actions: actionsFor(one, value) } : row;
+        return one ? { ...row, actions: actionsFor(one) } : row;
     });
 
     return (

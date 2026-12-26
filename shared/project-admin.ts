@@ -97,25 +97,42 @@ export function createProjectAdmin(options: {
     renamed: (projectId: number, name: string) => void;
     /** The ids of those who are in it now, as the server says. */
     read: (projectId: number) => Promise<string[]>;
+    /** Its working days, as the server says. Null: it could not be asked. */
+    days: (projectId: number) => Promise<number[] | null>;
     /** Tells people in their inbox that they were added. */
     tell: (project: { id: number; name: string }, people: Person[]) => void;
 }) {
-    const { api, userId, changed, renamed, read, tell } = options;
+    const { api, userId, changed, renamed, read, days, tell } = options;
+
+    /** Only what the person ticked and unticked, on the days the server has now. */
+    async function daysNow(projectId: number, was: number[], want: number[]): Promise<number[]> {
+        const theirs = await days(projectId);
+        if (!theirs) throw new ApiError("offline");
+        const next = new Set(theirs);
+        was.filter((day) => !want.includes(day)).forEach((day) => next.delete(day));
+        want.filter((day) => !was.includes(day)).forEach((day) => next.add(day));
+        // One always stays: what the person saw, if nothing else is left.
+        return next.size ? [...next].sort((a, b) => a - b) : want;
+    }
 
     const after = (projectId: number, change: () => Promise<unknown>, inLists?: boolean) =>
         andReread(change, () => changed(projectId, inLists));
 
     return {
         /** All of them or none. Only what is different is sent. */
-        edit: (projectId: number, changes: ProjectChanges) =>
+        edit: (projectId: number, changes: ProjectChanges, daysWas?: number[]) =>
             after(
                 projectId,
                 async () => {
+                    const workingDays =
+                        changes.workingDays && daysWas
+                            ? await daysNow(projectId, daysWas, changes.workingDays)
+                            : changes.workingDays;
                     await api?.put("/api/v2/project/", {
                         project_id: projectId,
                         project_name: changes.name,
                         code: changes.code,
-                        working_days: changes.workingDays,
+                        working_days: workingDays,
                         is_private: changes.isPrivate,
                         is_hidden: changes.isHidden,
                     });

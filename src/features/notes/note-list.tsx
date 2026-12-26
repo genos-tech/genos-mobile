@@ -71,8 +71,8 @@ export function NoteList({
 }: {
     rows: ListRow[];
     shown: ShownNotes;
-    /** A new note is on its way from the server. */
-    making?: boolean;
+    /** A new note is on its way from the server, or a folder is being read anew. */
+    making?: "note" | "folder" | null;
     /** What stands there when the lists came and have nothing for this screen. */
     empty: ReactElement;
 }) {
@@ -167,7 +167,11 @@ export function NoteList({
                                 paddingVertical: spacing.xs,
                             }}
                         >
-                            <Pill grouped icon="doc.badge.plus" text={t.notes.folder.making} />
+                            <Pill
+                                grouped
+                                icon={making === "note" ? "doc.badge.plus" : "folder"}
+                                text={t.notes.folder[making === "note" ? "making" : "reading"]}
+                            />
                         </View>
                     ) : null}
                     {offline && page.asOf !== null ? (

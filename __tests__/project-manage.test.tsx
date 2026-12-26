@@ -198,6 +198,10 @@ function serve(ownerUserId = "me", mine = "viewer", more: Record<string, unknown
                 const answer = await projectProfiles.load(id);
                 return answer && answer !== "gone" ? answer.members.map((one) => one.userId) : [];
             },
+            days: async (id) => {
+                const answer = await projectProfiles.load(id);
+                return answer && answer !== "gone" ? answer.workingDays : null;
+            },
             tell: (_, users) => server.told.push(...users.map((one) => one.userId)),
         }),
         starter: {
@@ -386,6 +390,17 @@ describe("the form", () => {
         ]);
         expect(server.renamed).toEqual(["Kiosk rollout"]);
         expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    });
+
+    test("working days a colleague changed meanwhile stay; only one's own are applied", async () => {
+        const server = serve();
+        await form();
+        server.project.workingDays = [1, 2, 3, 4, 5, 6];
+        await fireEvent.press(screen.getByRole("checkbox", { name: "Friday" }));
+        await save();
+        expect(server.asked).toEqual([
+            'put /api/v2/project/ {"project_id":7,"working_days":[1,2,3,4,6]}',
+        ]);
     });
 
     test("what was changed back is no change", async () => {
