@@ -67,7 +67,7 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(message.exists, "a project")
         back()
         line(.note).tap()
-        XCTAssertTrue(message.waitForNonExistence(withTimeout: 15), "a note")
+        XCTAssertTrue(message.waitForNonExistence(timeout: 15), "a note")
         XCTAssertFalse(app.navigationBars["Thread"].exists, "a note")
     }
 
