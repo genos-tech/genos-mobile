@@ -1,8 +1,10 @@
 import { safetyJa } from "./safety-ja";
+import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
     safety: safetyJa,
+    todoSetup: todoSetupJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",
@@ -1014,6 +1016,8 @@ export const ja: Messages = {
             reading: "フォルダを確認しています…",
             star: "お気に入りに追加",
             unstar: "お気に入りから削除",
+            starred: "お気に入りに追加しました",
+            unstarred: "お気に入りから削除しました",
             problem: {
                 offline: "オフラインです。接続してからもう一度お試しください。",
                 held: "ほかの人のノートやフォルダがあるため、削除できません。",

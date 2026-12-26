@@ -564,7 +564,8 @@ describe("one that comes again", () => {
         const { todos } = await testTodos(server);
         await todos.onConnected();
         expect(server.writes()).toEqual([]);
-        expect(todos.get().repeats).toMatchObject([{ id: 8 }]);
+        // The paused one is listed, to be resumed.
+        expect(todos.get().repeats).toMatchObject([{ id: 7, paused: true }, { id: 8 }]);
         server.schedules = [schedule()];
         server.trouble = () => {
             throw new ApiError("server", 502);
@@ -574,6 +575,83 @@ describe("one that comes again", () => {
         server.trouble = null;
         await todos.refresh();
         expect(seen(todos)).toEqual(["o Check the till"]);
+    });
+});
+
+describe("tags and repeating ones", () => {
+    test("a tag is made, renamed and given another color, with the text color that reads", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const tag = await todos.saveTag(null, { name: "Sales", color: "#ffd93b" });
+        expect(server.calls.at(-1)!.body).toEqual({
+            team_id: "t",
+            name: "Sales",
+            color: "#ffd93b",
+            text_color: "black",
+        });
+        await todos.saveTag(tag.id, { name: "Shop", color: "#0044c2" });
+        expect(server.calls.at(-1)!.body).toEqual({
+            name: "Shop",
+            color: "#0044c2",
+            text_color: "white",
+        });
+        expect(todos.get().tags).toEqual([{ id: tag.id, name: "Shop", color: "#0044c2" }]);
+    });
+
+    test("a deleted tag leaves its to-dos, also one that is still to be sent", async () => {
+        const server = new FakeTodoServer();
+        server.tags = [{ categoryId: 3, name: "Sales", color: "#ff2323" }];
+        server.add("Print tickets", { categoryId: 3 });
+        const { todos, db } = await testTodos(server);
+        await todos.onConnected();
+        server.schedules = [];
+        server.up = false;
+        await todos.add({ title: "Call", day: TODAY, tagId: 3 });
+        await expect(todos.removeTag(3)).rejects.toMatchObject({ kind: "offline" });
+        expect(todos.get().tags).toHaveLength(1);
+        server.up = true;
+        server.trouble = (work, { method }) => {
+            if (method !== "DELETE") throw new ApiError("offline");
+            return work();
+        };
+        await todos.removeTag(3);
+        expect(todos.get().tags).toEqual([]);
+        expect(todos.get().todos.map(({ tagId }) => tagId)).toEqual([null, null]);
+        // Also after the app is opened again.
+        const again = await testTodos(null, { on: db });
+        expect(again.todos.get().todos.map(({ tagId }) => tagId)).toEqual([null, null]);
+    });
+
+    test("a repeating one that is due today is made at once, and stopped ones stay away", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        await todos.saveRepeat(null, {
+            title: "Count the cash",
+            tagId: null,
+            rule: "RRULE:FREQ=DAILY",
+            start: TODAY,
+            paused: false,
+        });
+        await todos.refresh();
+        expect(server.titles()).toEqual(["Count the cash"]);
+        const id = todos.get().repeats[0]!.id;
+        await todos.saveRepeat(id, { paused: true });
+        expect(server.schedules[0]).toMatchObject({ isActive: false, rrule: "RRULE:FREQ=DAILY" });
+        await todos.removeRepeat(id);
+        expect(todos.get().repeats).toEqual([]);
+        expect(server.titles()).toEqual(["Count the cash"]);
+    });
+
+    test("without a connection nothing of them is kept as if it were saved", async () => {
+        const server = new FakeTodoServer();
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        server.up = false;
+        await expect(todos.saveTag(null, { name: "A", color: "#000080" })).rejects.toThrow();
+        await expect(todos.saveRepeat(null, { title: "B" })).rejects.toThrow();
+        expect(todos.get()).toMatchObject({ tags: [], repeats: [] });
     });
 });
 

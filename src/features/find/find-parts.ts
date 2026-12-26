@@ -1,6 +1,6 @@
 /** What the search keeps for as long as the person is signed in to a team. */
-import type { Api } from "@shared/api";
-import { createFavorites, loadFavorites } from "@shared/favorites";
+import type { PatchApi } from "@shared/api";
+import { createFavorites, createStars, loadFavorites } from "@shared/favorites";
 import { createFinder, type Scope } from "@shared/find";
 import { createRecent, type RecentStore } from "@shared/recent";
 
@@ -13,7 +13,7 @@ export function findParts({
 }: {
     store: RecentStore;
     /** Null in a build with no servers. */
-    api: Api | null;
+    api: PatchApi | null;
     teamId: string;
     userId: string;
     onError: (error: unknown) => void;
@@ -25,6 +25,7 @@ export function findParts({
             load: api ? () => loadFavorites(api, teamId, userId) : null,
             onError,
         }),
+        stars: createStars({ api, teamId }),
         finder: (scope: Scope) => createFinder({ api, teamId, scope, onError }),
     };
 }

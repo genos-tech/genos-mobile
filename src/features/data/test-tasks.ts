@@ -252,4 +252,16 @@ export async function fillWithTestTasks(
         statuses: [],
     };
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);
+    // The milestone's own page, for the picture of its star.
+    if (Settings.get("genosTestStar") === "milestone") {
+        const task = {
+            ...page.task,
+            ...milestone,
+            milestone: null,
+            tags: [],
+            links: [],
+            files: [],
+        };
+        await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task, comments: [] });
+    }
 }

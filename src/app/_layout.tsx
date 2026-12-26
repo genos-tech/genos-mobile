@@ -214,6 +214,30 @@ function Root() {
                             }}
                         />
                         <Stack.Screen
+                            name="todo-tags"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todoSetup.tags.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="todo-repeats"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todoSetup.repeats.title,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="todo-tag"
+                            options={{ presentation: "modal", title: t.todoSetup.tags.new }}
+                        />
+                        <Stack.Screen
+                            name="todo-repeat"
+                            options={{ presentation: "modal", title: t.todoSetup.repeats.new }}
+                        />
+                        <Stack.Screen
                             name="new-todo"
                             options={{
                                 ...sheet,

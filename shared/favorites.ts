@@ -2,8 +2,9 @@
  * What the person starred on the web: notes and note folders, milestones and projects. Kept on the
  * device, so they are listed without a connection too.
  */
-import type { Api } from "./api";
+import { type Api, ApiError, type PatchApi } from "./api";
 import type { Found } from "./find";
+import { createTurns } from "./in-turn";
 import type { NoteKind } from "./links";
 import { STATUSES, type Status } from "./task-server";
 
@@ -76,6 +77,58 @@ export async function loadFavorites(api: Api, teamId: string, userId: string): P
     ]);
     return readFavorites(notes, milestones, settings);
 }
+
+const SETTINGS = "/api/v2/user/preferences/ui-settings/";
+const MILESTONE = "/api/v2/milestone/favorite/";
+
+/** Starring a milestone or a project, as the web app does it. Asking again is safe. */
+export function createStars({ api, teamId }: { api: PatchApi | null; teamId: string }) {
+    const turns = createTurns();
+    const server = () => {
+        if (!api) throw new ApiError("offline");
+        return api;
+    };
+    return {
+        milestone(milestoneId: number, on: boolean): Promise<void> {
+            return turns(`milestone:${milestoneId}`, async () => {
+                if (on) {
+                    const body = { team_id: teamId, milestone_id: milestoneId };
+                    return void (await server().post(MILESTONE, body));
+                }
+                await server()
+                    .delete(MILESTONE, { milestone_id: String(milestoneId) })
+                    .catch((error: unknown) => {
+                        // There is no star to take away: that is what was asked for.
+                        const { kind, fromApi } = error as Partial<ApiError>;
+                        if (!(fromApi && kind === "not-found")) throw error;
+                    });
+            });
+        },
+
+        /**
+         * The starred projects are one list among the person's settings. It is read just before
+         * it is written, so that a star set on the web stays. One change at a time.
+         */
+        project(id: number, on: boolean): Promise<void> {
+            return turns("projects", async () => {
+                const answer = await server().get<unknown>(SETTINGS);
+                // A list that could not be read must not be written over.
+                const settings = isRow(answer) ? answer.ui_settings : null;
+                if (!isRow(settings)) throw new ApiError("server");
+                const kept = settings.favoriteProjectIds;
+                const ids = Array.isArray(kept) ? kept.filter((one) => Number.isInteger(one)) : [];
+                if (ids.includes(id) === on) return;
+                const next = on ? [...ids, id] : ids.filter((one) => one !== id);
+                // Null takes the setting away: nothing starred.
+                await server().patch(SETTINGS, {
+                    favoriteProjectIds: next.length ? next : null,
+                });
+            });
+        },
+    };
+}
+
+export type Stars = ReturnType<typeof createStars>;
 
 export interface FavoriteStore {
     mark(key: string): Promise<string | null>;

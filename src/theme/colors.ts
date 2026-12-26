@@ -277,5 +277,8 @@ export const EFFORT_DOTS = {
 /** Some of the colors that people give their tags, for the invented ones in the pictures. */
 export const TEST_TAGS = ["#3b82f6", "#f59e0b", "#22c55e"] as const;
 
+/** A tick on a tag color, by the text color the tag is kept with. */
+export const TICK = { black: "#000000", white: "#ffffff" } as const;
+
 /** The web app's "Ready" status, which a project gets without a color of its own. */
 export const READY_STATUS = "#8b5cf6";

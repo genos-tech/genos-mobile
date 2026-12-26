@@ -8,6 +8,7 @@
  * apart from the device's copy (it has no gap) until the two meet.
  */
 import { type Api, ApiError } from "./api";
+import { chatMarks } from "./chat-profile";
 import {
     inMainTimeline,
     isMessage,
@@ -34,6 +35,8 @@ const MOST_PAGES = 10;
 const TOO_MANY_UNREAD = 100;
 /** A chat read anew during a look is looked through again, at most this often. */
 const MOST_LOOKS = 3;
+/** After every time there is: nothing is held back. */
+const NO_END = "\uffff";
 
 export interface RoomState {
     /** Newest first, without a gap. */
@@ -110,6 +113,8 @@ export function createRoom(options: RoomOptions) {
     let settled = false;
     /** Up to when the copy took in what was apart. */
     let joinedTo = "";
+    /** The chat as usually opened ends before the newest that the device has. */
+    let cut = false;
     /** How often the chat's copy was read anew. */
     let reloads = 0;
     let closed = false;
@@ -204,8 +209,14 @@ export function createRoom(options: RoomOptions) {
             }
             return;
         }
+        const end = await plainEnd();
+        cut = end !== NO_END;
         const [messages, known] = await Promise.all([
-            store.page(channelId, null, Math.max(PAGE, state.messages.length)),
+            store.page(
+                channelId,
+                cut ? { tsSent: end, id: NO_END } : null,
+                Math.max(PAGE, state.messages.length)
+            ),
             store.cursor(channelId, "main"),
         ]);
         publish({
@@ -229,9 +240,20 @@ export function createRoom(options: RoomOptions) {
      * the device can have a gap before it, until what is new is fetched.
      */
     async function knownTo(): Promise<string> {
-        if (settled || !api) return "\uffff";
+        if (settled || !api) return NO_END;
         const cursor = (await store.cursor(channelId, "main")) ?? "";
         return cursor > joinedTo ? cursor : joinedTo;
+    }
+
+    /**
+     * Where the chat as usually opened ends. A look-up can have saved messages from after a gap:
+     * until what is new is fetched, they must not stand right after the older ones.
+     */
+    async function plainEnd(): Promise<string> {
+        const since = api ? await store.mark(chatMarks.gap(channelId)) : null;
+        if (since === null) return NO_END;
+        const cursor = (await store.cursor(channelId, "main")) ?? "";
+        return cursor > since || joinedTo > since ? NO_END : since;
     }
 
     /** Once they reach the chat's copy, they are part of it: what is before them is added to it. */
@@ -312,7 +334,15 @@ export function createRoom(options: RoomOptions) {
         const messages = answer.messages
             .filter(isMessage)
             .filter((message) => message.channelId === channelId && inMainTimeline(message));
-        await next(() => store.saveAll(messages));
+        await next(async () => {
+            // Said before they are saved, so that no open view takes them in first.
+            const known = await knownTo();
+            const past = messages.length > 0 && messages.every((one) => one.tsSent > known);
+            if (past && answer.hasOlder === true) {
+                await store.setMark(chatMarks.gap(channelId), known);
+            }
+            await store.saveAll(messages);
+        });
         return {
             ids: messages.map((message) => message.id),
             older: answer.hasOlder === true,
@@ -431,11 +461,14 @@ export function createRoom(options: RoomOptions) {
         );
         const oldest = state.messages.at(-1);
         const newest = state.messages[0];
+        const end = apart ? NO_END : await plainEnd();
         const shown = [...rows.values()].filter(
             (row) =>
                 row.channelId === channelId &&
                 inMainTimeline(row) &&
                 !row.deletedAt &&
+                // Not right after a gap. What was sent from here is shown where it was typed.
+                (row.tsSent <= end || known.has(row.id) || keys.has(row.id)) &&
                 // What is older or newer than the loaded part comes with its page.
                 (known.has(row.id) || !oldest || state.older === "end" || isOlder(oldest, row)) &&
                 (state.newer === "end" || (!!newest && !isOlder(newest, row)))
@@ -499,7 +532,8 @@ export function createRoom(options: RoomOptions) {
             }
             // What was apart for want of the news can be part of the copy now.
             // One shown alone waits for a connection, as said under it.
-            if (done && apart && !apart.alone) await readAll();
+            // And so can what was held back after a gap.
+            if (done && (apart ? !apart.alone : cut)) await readAll();
         });
     }
 

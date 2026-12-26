@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Segments } from "@/components/segments";
 import { choices, useProjectFilter, useProjectView } from "@/features/choices/choices";
+import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { ProjectTitle } from "@/features/projects/project-title";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
@@ -90,6 +91,9 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         assigneeId: filter === "mine" ? userId : undefined,
     });
     const ready = page.status === "ready";
+    useFreshFavorites();
+    const star = useStar(page.status === "gone" ? null : { kind: "project", id });
+    useTestPress("project-star", ready && star && !star.on ? star.toggle : null);
     // The next new task is most likely for the project that was looked at.
     useFocusEffect(
         useCallback(() => {
@@ -256,7 +260,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     title: page.value?.name || t.tasks.project,
                     // Always named: options are laid over the earlier ones.
                     headerTitle: page.value?.name
-                        ? () => <ProjectTitle id={id} name={page.value!.name} />
+                        ? () => <ProjectTitle id={id} name={page.value!.name} starred={star?.on} />
                         : undefined,
                 }}
             />
@@ -272,6 +276,14 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     />
                 )}
                 <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                    {star ? (
+                        <Stack.Toolbar.MenuAction
+                            icon={star.on ? "star.slash" : "star"}
+                            onPress={star.toggle}
+                        >
+                            {star.on ? t.notes.folder.unstar : t.notes.folder.star}
+                        </Stack.Toolbar.MenuAction>
+                    ) : null}
                     <Stack.Toolbar.MenuAction
                         icon="info.circle"
                         onPress={() => router.push(`/project/${id}/profile`)}

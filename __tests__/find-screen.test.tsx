@@ -5,7 +5,7 @@ import { type IKeyboardState, useKeyboardState } from "react-native-keyboard-con
 import { type DataState, useDataState } from "@/features/data/data";
 import { findParts } from "@/features/find/find-parts";
 import { FindScreen } from "@/features/find/find-screen";
-import { type Api, ApiError } from "@shared/api";
+import { type Api, ApiError, type PatchApi } from "@shared/api";
 import type { RefWords } from "@shared/body";
 import { type Chat, createChats } from "@shared/chats";
 import type { Scope } from "@shared/find";
@@ -214,7 +214,13 @@ async function open(scope: Scope, chats: Chat[] = [chat("a", 5), chat("b", 6)]) 
             store,
             todos: { get: () => todos, subscribe: nothing, watch: nothing },
             notes: { get: () => notes, subscribe: nothing, fresh: async () => null },
-            find: findParts({ store, api, teamId: "t", userId: "me", onError: () => {} }),
+            find: findParts({
+                store,
+                api: api as PatchApi | null,
+                teamId: "t",
+                userId: "me",
+                onError: () => {},
+            }),
         },
     } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);

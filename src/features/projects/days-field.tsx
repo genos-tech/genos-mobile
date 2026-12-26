@@ -1,4 +1,4 @@
-/** The days a project's members work: each day is on or off, and one always stays. */
+/** Days of the week: each is on or off, and one always stays. */
 import { Pressable, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -14,16 +14,25 @@ export function DaysField({
     days,
     disabled,
     onChange,
+    label,
+    hint,
+    oneDay,
 }: {
     days: number[];
     disabled: boolean;
     onChange: (days: number[]) => void;
+    /** Where the days are not a project's working days. */
+    label?: string;
+    hint?: string | null;
+    oneDay?: string;
 }) {
     const t = useMessages();
     const words = t.project.manage;
     const language = useLanguage();
     const large = useLargeText();
     const last = days.length === 1;
+    const onlyOne = oneDay ?? words.oneDay;
+    const under = last ? onlyOne : hint === undefined ? words.daysHint : hint;
     const press = (day: number) => {
         const on = days.includes(day);
         // What stands below says why.
@@ -33,7 +42,7 @@ export function DaysField({
     };
     return (
         <View style={{ gap: spacing.xs }}>
-            <ThemedText variant="secondary">{t.project.workingDays}</ThemedText>
+            <ThemedText variant="secondary">{label ?? t.project.workingDays}</ThemedText>
             <View
                 style={{
                     flexDirection: "row",
@@ -48,7 +57,7 @@ export function DaysField({
                             key={day}
                             accessibilityRole="checkbox"
                             accessibilityLabel={weekday(day, language, "long")}
-                            accessibilityHint={on && last ? words.oneDay : undefined}
+                            accessibilityHint={on && last ? onlyOne : undefined}
                             accessibilityState={{ checked: on, disabled }}
                             disabled={disabled}
                             onPress={() => press(day)}
@@ -75,7 +84,7 @@ export function DaysField({
                     );
                 })}
             </View>
-            <ThemedText variant="footnote">{last ? words.oneDay : words.daysHint}</ThemedText>
+            {under ? <ThemedText variant="footnote">{under}</ThemedText> : null}
         </View>
     );
 }

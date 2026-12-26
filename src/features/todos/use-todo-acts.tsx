@@ -1,6 +1,7 @@
 /** What can be done with a to-do besides ticking it: from a swipe, a held row or its sheet. */
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useMemo } from "react";
 import { Alert, View } from "react-native";
 
@@ -26,6 +27,7 @@ import type { ShownTodo } from "@shared/todos";
 import { type Tick, useTodoActions } from "./use-todos";
 
 const NO_TAG = "none";
+const NEW_TAG = "new";
 
 /** On the server. Before that there is nothing that a link could lead to. */
 const hasAddress = ({ id }: ShownTodo) => /^\d+$/.test(id);
@@ -105,11 +107,33 @@ export function useTodoActs() {
                             selected: todo.tagId === null,
                             shown: <Named mark={null} name={t.todos.noTag} />,
                         },
+                        {
+                            key: NEW_TAG,
+                            name: t.todoSetup.tags.new,
+                            selected: false,
+                            shown: (
+                                <Named
+                                    mark={
+                                        <SymbolView
+                                            name="plus"
+                                            size={14}
+                                            tintColor={colors.accentText}
+                                        />
+                                    }
+                                    name={t.todoSetup.tags.new}
+                                />
+                            ),
+                        },
                     ],
-                    onPick: (key) =>
+                    onPick: (key) => {
+                        if (key === NEW_TAG) {
+                            router.push(`/todo-tag?forTodo=${encodeURIComponent(todo.id)}`);
+                            return;
+                        }
                         void todos
                             ?.edit(todo.id, { tagId: key === NO_TAG ? null : Number(key) })
-                            .catch(notKept),
+                            .catch(notKept);
+                    },
                 });
             },
 

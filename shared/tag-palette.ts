@@ -1,0 +1,47 @@
+/** The colors the web app offers for a tag, in its order. */
+export const TAG_PALETTE = [
+    ["red", "#ff2323"],
+    ["green", "#1dc200"],
+    ["blue", "#0044c2"],
+    ["yellow", "#ffd93b"],
+    ["orange", "#ffa823"],
+    ["purple", "#8e23ff"],
+    ["pink", "#ff238a"],
+    ["gray", "#808080"],
+    ["lightGray", "#d3d3d3"],
+    ["teal", "#008080"],
+    ["cyan", "#00ffff"],
+    ["indigo", "#4b0082"],
+    ["lime", "#bfff00"],
+    ["magenta", "#ff00ff"],
+    ["brown", "#8b4513"],
+    ["olive", "#808000"],
+    ["navy", "#000080"],
+    ["turquoise", "#40e0d0"],
+    ["gold", "#ffd700"],
+    ["crimson", "#dc143c"],
+    ["salmon", "#fa8072"],
+    ["tomato", "#ff6347"],
+    ["coral", "#ff7f50"],
+    ["darkOrange", "#ff8c00"],
+    ["khaki", "#f0e68c"],
+    ["beige", "#f5f5dc"],
+    ["mint", "#98ff98"],
+    ["seaGreen", "#2e8b57"],
+    ["forestGreen", "#228b22"],
+    ["lightSkyBlue", "#87cefa"],
+    ["steelBlue", "#4682b4"],
+    ["royalBlue", "#4169e1"],
+    ["slateBlue", "#6a5acd"],
+    ["lavender", "#e6e6fa"],
+    ["plum", "#dda0dd"],
+    ["orchid", "#da70d6"],
+    ["hotPink", "#ff69b4"],
+    ["deepPink", "#ff1493"],
+    ["chocolate", "#d2691e"],
+] as const;
+
+export type TagColorName = (typeof TAG_PALETTE)[number][0];
+
+/** What a new tag starts with, as on the web. */
+export const NEW_TAG_COLOR = "#8e23ff";

@@ -990,3 +990,71 @@ describe("opened at a message the device does not have", () => {
         expect(room.get().older).toBe("end");
     });
 });
+
+describe("a look-up that left a gap, then the chat opened as usual", () => {
+    /** The copy has everything up to 300. 600 more came, and one of them was opened from a search. */
+    async function lookedUp() {
+        const chat = await setup(range(1, 300));
+        chat.server.time = message(300).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 900);
+        chat.server.time = message(900).tsSent;
+        chat.server.newDown = true;
+        const found = chat.make({ at: message(800).id });
+        await found.open();
+        found.close();
+        chat.server.down = true;
+        return chat;
+    }
+
+    test("offline it ends where the copy is complete", async () => {
+        const { make, numbers } = await lookedUp();
+        const room = make();
+        await room.open();
+        expect(room.get().status).toBe("ready");
+        expect(numbers(room)).toEqual(down(300, 261));
+    });
+
+    test("one that arrives meanwhile is not put right after the old ones", async () => {
+        const { make, numbers, store } = await lookedUp();
+        const room = make();
+        await room.open();
+        await store.save(message(901));
+        await settle();
+        expect(numbers(room)).toEqual(down(300, 261));
+    });
+
+    test("what was looked up is there again once the chat caught up", async () => {
+        const { make, server, numbers } = await lookedUp();
+        const room = make();
+        await room.open();
+        server.down = false;
+        server.newDown = false;
+        await room.onConnected();
+        await settle();
+        expect(numbers(room)[0]).toBe(900);
+        expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
+        server.down = true;
+        const again = make();
+        await again.open();
+        expect(numbers(again)[0]).toBe(900);
+    });
+
+    test("a look-up that reaches the copy hides nothing", async () => {
+        const chat = await setup(range(1, 300));
+        chat.server.time = message(300).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 320);
+        chat.server.time = message(320).tsSent;
+        chat.server.newDown = true;
+        const found = chat.make({ at: message(310).id });
+        await found.open();
+        found.close();
+        chat.server.down = true;
+        const room = chat.make();
+        await room.open();
+        expect(chat.numbers(room)).toEqual(down(320, 281));
+    });
+});

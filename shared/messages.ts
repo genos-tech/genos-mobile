@@ -155,6 +155,8 @@ export interface ThreadSummary {
 /** What an open chat reads. */
 export interface RoomStore {
     cursor(channelId: string, timeline: Timeline): Promise<string | null>;
+    mark(key: string): Promise<string | null>;
+    setMark(key: string, value: string): Promise<void>;
     /**
      * The main timeline without deleted messages, newest first, before a message or from the end.
      * Only the part that is known to have no gap: a reply also sent to the chat can be on the
