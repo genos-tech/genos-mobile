@@ -60,6 +60,7 @@ import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
+import { createPagePictures, type PagePictures } from "@shared/page-pictures";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
@@ -164,6 +165,8 @@ export interface Data {
     threadLinks: ThreadLinks;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
+    /** How the web app's pages looked as they opened, to show while they load. */
+    pagePictures: PagePictures;
     /** New folders and notes, and what is done with a folder. */
     noteFolders: NoteFolders;
     /** Absent in a build with no servers. */
@@ -534,6 +537,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
         onError,
     });
+    const pagePictures = createPagePictures({ store, onError });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
     if (!api || !liveBase) {
@@ -707,6 +711,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             appDrafts,
             threadLinks,
             noteCopies,
+            pagePictures,
             noteFolders,
             find,
             sync: null,
@@ -741,6 +746,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => safety.stop(),
                     () => appDrafts.stop(),
                     () => noteCopies.stop(),
+                    () => pagePictures.stop(),
                     ...forgetChoices,
                     ...stopFiles,
                 ]),
@@ -980,6 +986,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => appDrafts.stop(),
             stopWatchingBlocks,
             () => noteCopies.stop(),
+            () => pagePictures.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...forgetChoices,
@@ -1159,6 +1166,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         appDrafts,
         threadLinks,
         noteCopies,
+        pagePictures,
         noteFolders,
         find,
         sync,

@@ -13,6 +13,7 @@ export function markCheck(
         | "genosOpenedScreen"
         | "genosStore"
         | "genosWebPart"
+        | "genosPicture"
         | "genosLine"
         | "genosHumanCheckResult"
         | "genosRoundTrip",

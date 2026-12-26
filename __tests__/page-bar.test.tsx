@@ -26,8 +26,14 @@ jest.mock("react-native-webview", () => {
 });
 jest.mock("expo-router", () => {
     const { bars: make } = jest.requireActual("./helpers/task-bars");
-    return { Stack: make(), useRouter: () => ({}), useFocusEffect: () => {} };
+    return {
+        Stack: make(),
+        useRouter: () => ({}),
+        useNavigation: () => ({ addListener: () => () => {} }),
+        useFocusEffect: () => {},
+    };
 });
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "failed" }) }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("@/features/files/use-files", () => ({ useOpenFile: () => jest.fn() }));
 jest.mock("@/features/session/session", () => ({
