@@ -38,9 +38,14 @@ const subscribe = (listener: () => void) => {
     return () => void listeners.delete(listener);
 };
 
-export function offerUndo(text: string, undo: () => void): void {
-    set({ text, undo });
+/** What it returns takes the offer back, for something that then did not happen. */
+export function offerUndo(text: string, undo: () => void): () => void {
+    const done = { text, undo };
+    set(done);
     announce(text);
+    return () => {
+        if (now === done) set(null);
+    };
 }
 
 /** Says what happened, in the same place, where the row itself does not show it. */

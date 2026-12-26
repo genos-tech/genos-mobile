@@ -648,6 +648,22 @@ check chat-profile-project-light light chat-profile -genosTestSession 1 \
 check chat-profile-archived-light light chat-profile -genosTestSession 1 \
     -genosTestPath /chat/test-chat-old/profile
 check chat-archived-light light chat -genosTestSession 1 -genosTestPath /chat/test-chat-old
+pins=(-genosTestSession 1 -genosTestPath /chat/test-chat-2/pinned)
+check chat-pinned-light light chat-pinned "${pins[@]}"
+check chat-pinned-swipe-dark dark pinned-swipe "${pins[@]}" -genosTestPress pinned-swipe
+check chat-pinned-japanese light chat-pinned "${pins[@]}" "${japanese[@]}"
+largest chat-pinned-large-text light chat-pinned "${pins[@]}"
+check chat-pinned-empty-light light chat-pinned -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-4/pinned
+check chat-profile-people-light light chat-profile -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-people/profile
+check chat-profile-leave-dark dark chat-profile-leave -genosTestSession 1 \
+    -genosTestPath /chat/test-chat-people/profile -genosTestPress chat-profile-leave
+adds=(-genosTestSession 1 -genosTestPath "/add-people?chat=test-chat-people")
+check add-people-light light add-people-pick "${adds[@]}" -genosTestPress add-people-pick
+check add-people-dark dark add-people-pick "${adds[@]}" -genosTestPress add-people-pick
+check add-people-japanese light add-people "${adds[@]}" "${japanese[@]}"
+largest add-people-large-text light add-people "${adds[@]}"
 task=(-genosTestSession 1 -genosTestPath /task/test-task-214)
 check task-light light task "${task[@]}"
 check task-dark dark task "${task[@]}"

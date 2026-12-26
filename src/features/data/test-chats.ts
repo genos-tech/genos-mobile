@@ -110,7 +110,7 @@ export async function fillWithTestChatPages(
                 partner: null,
                 members: (members as { name: string }[]).map((one) => ({
                     picture: testPicture(one.name) ?? "",
-                    readOnly: false,
+                    role: one.name === "Ben Okafor" ? "editor" : "viewer",
                     ...one,
                 })),
                 ...more,
@@ -150,6 +150,15 @@ export async function fillWithTestChatPages(
         [people[0]!, me, people[2]!],
         { archived: true }
     );
+    // Of the chat that the pictures show from the inside.
+    const pins = TALK[testLanguage()].map(toMessage("test-chat-2", now, userId));
+    const pinned = [pins[4], pins[2], pins[0]].flatMap((message, index) =>
+        message ? [{ message, by: ["Clara Lind", "Mika Lund", ""][index] }] : []
+    );
+    for (const id of ["test-chat-2", "test-chat-4"]) {
+        const list = id === "test-chat-2" ? pinned : [];
+        await store.setMark(`chat-pins:${id}`, JSON.stringify({ list, hidden: 0, limit: 50 }));
+    }
     const sent = new Date(now - 80 * DAY).toISOString();
     await store.applyDelta("test-chat-old", "main", {
         server_time: new Date(now).toISOString(),

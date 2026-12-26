@@ -1,4 +1,5 @@
 /** The tab: where the notes are, the ones opened last, and a search in all of them. */
+import { UndoBar } from "@/components/undo";
 import { Stack } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
@@ -75,6 +76,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 shown={shown}
                 empty={<Message icon="magnifyingglass" title={t.notes.noneFound} />}
             />
+            <UndoBar />
         </>
     );
 }

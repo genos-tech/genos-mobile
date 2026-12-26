@@ -6,6 +6,7 @@ import { Alert } from "react-native";
 import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
+import { useIsPinned, usePin, usePins } from "@/features/chat-page/use-pins";
 import { useFlags, useTell } from "@/features/flags/use-flags";
 import { openReport, writerOf } from "@/features/safety/actions";
 import { useSafetyOn } from "@/features/safety/use-safety";
@@ -17,6 +18,7 @@ import { useToday } from "@/platform/use-today";
 import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { canPin } from "@shared/chat-pins";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose, editable, type NamedPicture } from "@shared/compose";
@@ -56,12 +58,14 @@ function placeOf({ taskId, isThreadReply, channelKind }: Message, kind: number |
 
 /**
  * What a person can do with the messages of a screen: the menu to draw, what the rows call, and
- * the message that is being edited. `onReply` is left out where there is no thread to open.
+ * the message that is being edited. `onReply` is left out where there is no thread to open. In an
+ * archived chat a thread is still opened to read it, but nothing in it is changed.
  */
 export function useMessageActions(
     me: Me,
     times: Times,
-    onReply?: (message: Message) => void
+    onReply?: (message: Message) => void,
+    archived = false
 ): {
     menu: ReactNode;
     rows: RowActions;
@@ -79,6 +83,9 @@ export function useMessageActions(
     const [editing, setEditing] = useState<Editing | null>(null);
 
     const tell = useTell();
+    const pins = usePins(open?.channelId ?? "", false);
+    const pinned = useIsPinned(open);
+    const pin = usePin();
     const flags = useFlags();
     // Without `onReply` this is a thread's screen, and a link leads into the thread.
     const { copied, copyLink } = useCopyLink(!onReply);
@@ -144,12 +151,13 @@ export function useMessageActions(
         () => ({
             menu: setOpen,
             reply: onReply,
-            react,
-            reactMore: (message) => void reactMore(message),
+            // A tap on a reaction still says something: who gave it.
+            react: archived ? who : react,
+            reactMore: archived ? undefined : (message) => void reactMore(message),
             who,
             notSent,
         }),
-        [onReply, react, reactMore, who, notSent]
+        [onReply, react, reactMore, who, notSent, archived]
     );
 
     const edit = (message: Message) => {
@@ -289,7 +297,7 @@ export function useMessageActions(
     const itemsOf = (message: Message): MenuItem[] => {
         const task = message.taskId != null;
         return [
-            ...(onReply && !task
+            ...(onReply && !task && !archived
                 ? [
                       {
                           title: t.chat.thread.reply,
@@ -310,11 +318,22 @@ export function useMessageActions(
                 stays: true,
                 run: () => void copyLink(message),
             },
-            ...(isMine(message, me.userId) && !task
+            ...(isMine(message, me.userId) && !task && !archived
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
             ...later(message),
-            ...(canDelete(message, me.userId) && !task
+            ...(pins && canPin(message) && !archived
+                ? [
+                      {
+                          title: pinned ? t.pinned.unpin : t.pinned.pin,
+                          icon: pinned ? ("pin.slash" as const) : ("pin" as const),
+                          apart: true,
+                          stays: true,
+                          run: () => pin(message, !pinned),
+                      },
+                  ]
+                : []),
+            ...(canDelete(message, me.userId) && !task && !archived
                 ? [
                       {
                           title: t.chat.delete,
@@ -336,7 +355,7 @@ export function useMessageActions(
                 me={me}
                 times={times}
                 items={open ? itemsOf(open) : []}
-                onReact={react}
+                onReact={archived ? undefined : react}
                 onMore={(message) => void reactMore(message)}
                 onClose={() => setOpen(null)}
             />

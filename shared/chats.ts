@@ -187,6 +187,10 @@ export function createChats(options: ChatsOptions) {
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
 
+    /** On their way out of the list: an answer from before the server knew has them still. */
+    const going = new Set<string>();
+    /** The chats taken out of the list here, and whether each was pinned. */
+    const hidden = new Map<string, boolean>();
     /** Pinned or unpinned while the list of pins was on its way: it may be from before. */
     let pinnedMeanwhile: Map<string, boolean> | null = null;
     let marksRead = 0;
@@ -276,6 +280,25 @@ export function createChats(options: ChatsOptions) {
         rows.set(chat.id, chat);
         keep([chat]);
         publish();
+    }
+
+    const hiding = (channelId: string) =>
+        `/api/v3/channels/${encodeURIComponent(channelId)}/hide/`;
+
+    function failed(error: unknown): Outcome {
+        onError(error);
+        return error instanceof ApiError && error.kind === "offline" ? "offline" : "refused";
+    }
+
+    /** How a request went that changes one thing. */
+    async function asked(request: () => Promise<unknown>): Promise<Outcome> {
+        try {
+            if (!api) throw new ApiError("offline");
+            await request();
+            return "done";
+        } catch (error) {
+            return failed(error);
+        }
     }
 
     function drop(ids: string[]) {
@@ -417,7 +440,7 @@ export function createChats(options: ChatsOptions) {
         const changed: Chat[] = [];
         const missing = new Set(rows.keys());
         for (const chat of answer) {
-            if (left.has(chat.id)) continue;
+            if (left.has(chat.id) || going.has(chat.id)) continue;
             const next = fromServer(chat);
             const last = next.latestMessage;
             if (last && deleted.has(last.id)) next.latestMessage = blank(last);
@@ -692,6 +715,39 @@ export function createChats(options: ChatsOptions) {
         },
 
         /**
+         * Takes a direct chat, or one of several people, out of this person's list until someone
+         * writes in it. Shown at once, and taken back when the server did not do it. The server
+         * unpins it, so the way back pins it again.
+         */
+        async hide(channelId: string): Promise<Outcome> {
+            const row = rows.get(channelId);
+            const wasPinned = state.pinned.has(channelId);
+            going.add(channelId);
+            drop([channelId]);
+            const outcome = await asked(() => api!.post(hiding(channelId), {}));
+            going.delete(channelId);
+            if (outcome === "done") {
+                // Also out of an answer that is still on its way.
+                drop([channelId]);
+                hidden.set(channelId, wasPinned);
+                if (wasPinned) pinned(channelId, false);
+            } else {
+                left.delete(channelId);
+                if (row && !rows.has(channelId)) put(row);
+            }
+            return outcome;
+        },
+
+        async unhide(channelId: string): Promise<Outcome> {
+            const outcome = await asked(() => api!.delete(hiding(channelId)));
+            if (outcome !== "done") return outcome;
+            await this.started(channelId);
+            if (hidden.get(channelId)) void this.pin(channelId, true);
+            hidden.delete(channelId);
+            return outcome;
+        },
+
+        /**
          * The server keeps the muted chats as one list, so it is read right before it is changed:
          * the web may have added one. What it says of the others goes back as it came.
          */
@@ -720,10 +776,7 @@ export function createChats(options: ChatsOptions) {
                     return "done";
                 } catch (error) {
                     show(before);
-                    onError(error);
-                    return error instanceof ApiError && error.kind === "offline"
-                        ? "offline"
-                        : "refused";
+                    return failed(error);
                 }
             });
         },
