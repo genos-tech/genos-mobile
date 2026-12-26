@@ -92,7 +92,7 @@ test("without a connection the team is left out", async () => {
 
 test("support is reached by mail, and without a mail app the address is shown to copy", async () => {
     mockGet.mockResolvedValue([]);
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValueOnce(true);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValueOnce(undefined);
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     await render(<AccountScreen />);
     const row = screen.getByRole("button", { name: "Contact support" });
