@@ -19,6 +19,7 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { download } from "@/platform/transfer";
+import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
@@ -271,11 +272,8 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         onError,
     });
-    const tasks = createTasks({
-        store,
-        server: api && liveBase ? createTaskServer(api, teamId, userId) : null,
-        onError,
-    });
+    const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
+    const tasks = createTasks({ store, server: taskServer, onError });
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -431,13 +429,30 @@ async function start(account: OpenAccount): Promise<Running> {
         };
     }
 
+    /** Once a run, after the first round: the database is brought back under its limit. */
+    let trimmed = false;
+    const tidy = async () => {
+        if (trimmed || ended) return;
+        trimmed = true;
+        await store.trim(
+            undefined,
+            [...rooms].map((room) => room.channelId)
+        );
+    };
+    /** When the list and what the device had are up to date: what it does not have yet. */
+    const catchUpAndOn = async (listed: Promise<void>) => {
+        await Promise.all([listed, sync.onConnected()]);
+        await ahead.run();
+        await tidy();
+    };
+
     const live: LiveConnection = new LiveConnection({
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
         onConnected: () => {
-            void chats.onConnected();
+            const listed = chats.onConnected();
             files.onConnected();
-            void sync.onConnected().catch(onError);
+            void catchUpAndOn(listed).catch(onError);
             void capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
             void inbox
@@ -511,6 +526,15 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
 
+    const ahead = createAhead({
+        chats: () => chats.get().chats,
+        store,
+        catchUp: sync.catchUp,
+        tasks: taskServer ?? undefined,
+        pictures: files.ahead,
+        onError,
+    });
+
     const flags = createFlags({
         store,
         api,
@@ -550,6 +574,7 @@ async function start(account: OpenAccount): Promise<Running> {
         stopAll([
             () => ask.end(),
             end,
+            () => ahead.stop(),
             () => sync.stop(),
             () => chats.stop(),
             () => presence.stop(),

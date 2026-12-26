@@ -34,8 +34,9 @@ jest.mock("@/platform/servers", () => ({
 }));
 let mockAnswer: { status: number; problem: string } | null;
 const mockEnds: ((answer: { status: number; problem: string }) => void)[] = [];
+const mockLeftOut: string[] = [];
 jest.mock("@/platform/transfer", () => ({
-    keepOutOfBackup: () => {},
+    keepOutOfBackup: (folder: string) => mockLeftOut.push(folder),
     download: ({ to }: { to: string }) => {
         jest.requireActual("node:fs").writeFileSync(new URL(to), "%PDF-1.7");
         return {
@@ -151,6 +152,47 @@ test("a chat that is taken away takes the files with it", async () => {
     await data!.store.forget("c1");
     expect(kept()).toBe(0);
     await session.signOut();
+});
+
+test("the database is left out of backups", async () => {
+    await session.start(testGrant());
+    await startData(account);
+    expect(mockLeftOut).toContain("file:///var/mobile/My%20App/Documents/SQLite");
+    await session.signOut();
+});
+
+test("another team starts with nothing of the one before", async () => {
+    jest.spyOn(session, "accessToken").mockResolvedValue("token");
+    const { keyStore } = jest.requireMock("@/platform/key-store");
+    await session.start(testGrant());
+    const data = await startData(account);
+    const at = "2026-12-01T00:00:00Z";
+    await data!.store.save({
+        id: "m1",
+        channelId: "c1",
+        bodyText: "written for one team",
+        body: [],
+        tsSent: at,
+        tsUpdated: at,
+    } as never);
+    await data!.store.addUnsent(unsent("u1", "c1"));
+    await data!.store.setDraft("c1", "half typed");
+    await data!.store.putTaskPage("task:7", 1, { task: { projectId: 1 } });
+    await data!.files.load("/media/a.pdf", "a.pdf");
+    expect(kept()).toBe(1);
+
+    const grant = testGrant();
+    await session.start({ ...grant, account: { ...grant.account, teamId: "other-team" } });
+
+    expect(kept()).toBe(0);
+    const next = await startData({ ...account, teamId: "other-team" });
+    expect(await next!.store.byIds(["m1"])).toEqual([]);
+    expect(await next!.store.unsent()).toEqual([]);
+    expect(await next!.store.drafts()).toEqual({});
+    expect(await next!.store.taskPage("task:7")).toBeNull();
+    await session.signOut();
+    expect(files.size).toBe(0);
+    expect([...keyStore.values.keys()]).toEqual([]);
 });
 
 /** What the pickers leave when the app is closed before their files are in a message. */
