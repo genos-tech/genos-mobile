@@ -13,6 +13,7 @@ const SCREENS = [
     "/account",
     "/ask",
     "/capture",
+    "/earlier-questions",
     "/chat/test-chat-2",
     "/flagged",
     "/inbox",

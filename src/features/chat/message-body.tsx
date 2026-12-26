@@ -6,6 +6,7 @@ import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
+import { openTarget } from "@/features/links/open-target";
 import {
     colors,
     editorColor,
@@ -35,7 +36,8 @@ const TONES: Record<string, { icon: SymbolViewProps["name"]; color: keyof typeof
 
 /** What a run of text opens, if it opens anything. */
 export function targetOf(run: Inline): (() => void) | null {
-    const { link, href } = run;
+    const { link, href, target } = run;
+    if (target) return () => openTarget(target);
     if (link) return () => openScreen(link);
     if (href && openable(href)) return () => openAddress(href);
     return null;
@@ -297,23 +299,35 @@ function Content({ block }: { block: Block }) {
     }
 }
 
+const isListed = (block: Block) =>
+    block.kind === "text" && ["bullet", "number", "check"].includes(block.role);
+
 /** Everything a message can hold, from top to bottom. */
 export function MessageBody({
     blocks,
+    gap = 0,
     onLongPress,
 }: {
     blocks: Block[];
+    /** Between paragraphs. A person puts empty lines there; Markdown does not. */
+    gap?: number;
     onLongPress?: () => void;
 }) {
     return (
         <LongPress value={onLongPress}>
-            {blocks.map((block) => (
+            {blocks.map((block, index) => (
                 <View
                     key={block.key}
                     style={{
                         paddingStart: Math.min(block.depth, MOST_INDENT) * 20,
                         marginTop:
-                            block.kind === "text" && block.role !== "alert" ? 0 : spacing.xs,
+                            index && gap
+                                ? isListed(block) && isListed(blocks[index - 1]!)
+                                    ? gap / 2
+                                    : gap
+                                : block.kind === "text" && block.role !== "alert"
+                                  ? 0
+                                  : spacing.xs,
                     }}
                 >
                     <Content block={block} />

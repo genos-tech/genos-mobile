@@ -20,7 +20,7 @@ import { ChosenTray } from "@/features/files/chosen-files";
 import { type ChosenFiles, useChosenFiles } from "@/features/files/use-chosen";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
-import { markCheck } from "@/platform/simulator-check";
+import { markCheck, testQuery } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing, type, useLargeText } from "@/theme";
 import { compose, joinDrafts, type NamedPicture } from "@shared/compose";
@@ -31,7 +31,7 @@ import type { Outgoing } from "@shared/outgoing";
 import { draftPlain, sameBody } from "@shared/rich";
 
 import { Choices, useChoices } from "./choices";
-import { EVERY_KIND, SAMPLE } from "./field-samples";
+import { COMPARED, EVERY_KIND, SAMPLE } from "./field-samples";
 import { FormatBar } from "./format-bar";
 import { type Formats, type Naming, NO_FORMATS, RichField, type RichHandle } from "./rich-field";
 import type { Editing } from "./use-message-actions";
@@ -44,7 +44,7 @@ const SEND = 34;
 const shape = { borderRadius: MIN_TOUCH / 2, borderCurve: "continuous" } as const;
 
 /** The system's glass where it exists, otherwise a raised surface. */
-function Surface({ children }: { children: ReactNode }) {
+export function Surface({ children }: { children: ReactNode }) {
     return isLiquidGlassAvailable() ? (
         <GlassView isInteractive style={shape}>
             {children}
@@ -400,6 +400,23 @@ export function Composer({
             ? () => {
                   focus();
                   put(SAMPLE);
+              }
+            : null
+    );
+    // For the pictures that put the field next to the sent message: the text is sent as the field
+    // gives it, and written into the field again. No keyboard, so that both have room.
+    useTestPress(
+        "formats",
+        rich
+            ? async () => {
+                  const sample = COMPARED[testQuery()] ?? COMPARED.mix!;
+                  const pause = () => new Promise((done) => setTimeout(done, 1000));
+                  put(sample);
+                  await pause();
+                  const value = await formatted.current?.read();
+                  if (value) deliver(value);
+                  await pause();
+                  put(sample);
               }
             : null
     );

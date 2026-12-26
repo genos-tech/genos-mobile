@@ -12,6 +12,11 @@ const light = {
     raised: "#ffffff",
     fill: "#f0eef4",
     fill2: "#e6e3ec",
+    /**
+     * `fill` as a tint, for code in the message field: its library draws an opaque ground at 40%,
+     * which all but hides it.
+     */
+    fieldFill: "rgba(105,85,145,0.1)",
     /** On a raised sheet, where `fill` could not be seen in the dark. */
     sheetFill: "#f0eef4",
     /** The chosen part of a control on `sheetFill`. */
@@ -60,6 +65,7 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         raised: "#25222a",
         fill: "#25222a",
         fill2: "#332f39",
+        fieldFill: "rgba(213,203,225,0.12)",
         sheetFill: "#332f39",
         segment: "#5a5563",
         text: "#f6f4f9",
@@ -178,6 +184,7 @@ const android = (): Record<ColorName, ColorValue> => {
         raised: c.surfaceContainerHigh,
         fill: c.surfaceContainerHigh,
         fill2: c.surfaceContainerHighest,
+        fieldFill: c.surfaceContainerHigh,
         sheetFill: c.surfaceContainerHighest,
         segment: c.surface,
         text: c.onSurface,

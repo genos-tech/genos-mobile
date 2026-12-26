@@ -40,3 +40,62 @@ export const EVERY_KIND = `${RICH}<html>
 </codeblock>
 <p><mention text="@Ben Okafor" indicator="@" kind="mention" userId="1" userName="Ben Okafor">@Ben Okafor</mention> <mention text="#PRJ-5 · The &quot;big&quot; one" indicator="#" kind="hashTask" projectId="1" taskId="5" displayId="PRJ-5" title="The &quot;big&quot; one">#PRJ-5 · The "big" one</mention> <mention text=":party:" indicator=":" kind="customEmoji" name="party" url="https://example.com/p.png">:party:</mention> 😀 日本語</p>
 </html>`;
+
+const page = (...lines: string[]) => `${RICH}<html>\n${lines.join("\n")}\n</html>`;
+const items = (words: string[]) => words.map((one) => `<li>${one}</li>`).join("\n");
+
+/**
+ * For the pictures that show the field next to the sent message: every format, a few at a time so
+ * that the field shows all of it. `mix` is the one the simulator job always takes.
+ */
+export const COMPARED: Record<string, string> = {
+    marks: page(
+        "<p><b>Bold 太字</b>, <i>italic</i>, <u>underline</u>, <s>struck</s></p>",
+        '<p>Code <code>v2.3</code> and <a href="https://example.com">a link</a></p>',
+        '<p><span style="background-color: yellow;">yellow</span> <span style="background-color: blue;">blue</span> <span style="color: red;">red</span> <span style="color: green;">green</span></p>',
+        '<p><mention text="@Ben Okafor" indicator="@" kind="mention" userId="Ben Okafor" userName="Ben Okafor">@Ben Okafor</mention> <mention text="#KSK-214" indicator="#" kind="hashTask" projectId="1" taskId="1" displayId="KSK-214" title="Opening hours">#KSK-214</mention></p>'
+    ),
+    lists: page(
+        "<ul>",
+        items(["Faster search", "オフライン対応"]),
+        "</ul>",
+        "<ol>",
+        items(["Print the signs", "カードを試す"]),
+        "</ol>",
+        '<ul data-type="checkbox">',
+        "<li checked>Signs</li>",
+        "<li>Card reader</li>",
+        "</ul>"
+    ),
+    numbers: page(
+        "<ol>",
+        items(["one", "two", "three", "four", "five", "six", "seven", "八", "九", "十"]),
+        "</ol>"
+    ),
+    blocks: page(
+        "<h2>Plan 予定</h2>",
+        "<blockquote>",
+        "<p>Ship it after lunch</p>",
+        "<p>昼食後に出します</p>",
+        "</blockquote>",
+        "<codeblock>",
+        "<p>const n = items.length;</p>",
+        "<p>return n; // 件数</p>",
+        "</codeblock>"
+    ),
+    mix: page(
+        "<p><b>Release</b> notes, <code>v2.3</code></p>",
+        "<ul>",
+        items(["Faster search"]),
+        "</ul>",
+        "<ol>",
+        items(["Print the signs", "Test"]),
+        "</ol>",
+        "<blockquote>",
+        "<p>Ship it after lunch</p>",
+        "</blockquote>",
+        "<codeblock>",
+        "<p>return total;</p>",
+        "</codeblock>"
+    ),
+};
