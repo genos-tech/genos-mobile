@@ -31,12 +31,15 @@ export function EventRow({
     onOpen,
     first,
     last,
+    compact,
 }: Place & {
     event: CalendarEvent;
     /** The day this row stands under: an event of several days stands under each. */
     day: string;
     now: number;
     onOpen: (key: string) => void;
+    /** Among other things on a screen: less of it, at a large text size above all. */
+    compact?: boolean;
 }) {
     const t = useMessages();
     const words = useCalendarWords();
@@ -49,9 +52,8 @@ export function EventRow({
     const soon = words.soon(event, now);
     // An address of a call is no name of a place.
     const where = /^https?:/i.test(event.place) ? "" : event.place;
-    const detail = [soon, declined ? t.calendar.declined : "", where || withWhom(event)]
-        .filter(Boolean)
-        .join(" · ");
+    const rest = compact && large ? "" : where || withWhom(event);
+    const detail = [soon, declined ? t.calendar.declined : "", rest].filter(Boolean).join(" · ");
     const join = event.join;
     const offer = join && !declined && (at === "now" || at === "soon");
     const quiet = past || declined;
@@ -123,7 +125,7 @@ export function EventRow({
                     <View style={{ flex: 1, gap: 2 }}>
                         <ThemedText
                             variant="callout"
-                            numberOfLines={large ? 4 : 2}
+                            numberOfLines={large ? (compact ? 2 : 4) : 2}
                             style={{
                                 color: quiet ? colors.textTertiary : colors.text,
                                 textDecorationLine: declined ? "line-through" : "none",
@@ -153,7 +155,7 @@ export function EventRow({
                         onPress={() => openAddress(join)}
                         style={large ? { alignSelf: "flex-start" } : undefined}
                     />
-                ) : join && !large ? (
+                ) : join && !large && !compact ? (
                     <SymbolView name="video" tintColor={colors.textTertiary} size={18} />
                 ) : null}
             </View>

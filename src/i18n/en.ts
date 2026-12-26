@@ -1835,6 +1835,12 @@ export const en = {
     },
     calendar: {
         title: "Calendar",
+        allDays: "All days",
+        noMoreToday: "No more events today",
+        moreToday: "{count, plural, one {# more today} other {# more today}}",
+        asOf: "as of {time}",
+        connectRow: "Connect Google Calendar on the web",
+        hideRow: "Don’t show this again",
         allDay: "All day",
         now: "Now",
         inMinutes: "In {count} min",

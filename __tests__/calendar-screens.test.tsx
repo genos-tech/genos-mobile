@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Linking } from "react-native";
 
@@ -61,7 +61,13 @@ afterEach(() => jest.useRealTimers());
 
 async function show(what: ReactNode, state: Partial<CalendarState>, offline = false) {
     const all: CalendarState = { copy: null, problem: null, loading: false, ...state };
+    let isOffline = offline;
+    const watching = new Set<() => void>();
     const calendar = {
+        online() {
+            isOffline = false;
+            watching.forEach((tell) => tell());
+        },
         get: () => all,
         subscribe: () => () => {},
         refresh: jest.fn(async () => {}),
@@ -69,7 +75,16 @@ async function show(what: ReactNode, state: Partial<CalendarState>, offline = fa
     };
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { calendar, tasks: { subscribe: () => () => {}, isOffline: () => offline } },
+        data: {
+            calendar,
+            tasks: {
+                subscribe: (tell: () => void) => {
+                    watching.add(tell);
+                    return () => void watching.delete(tell);
+                },
+                isOffline: () => isOffline,
+            },
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return calendar;
@@ -128,8 +143,9 @@ describe("the days", () => {
     });
 
     test("the connection comes back while it is in front: it is read again", async () => {
-        const calendar = await show(<CalendarScreen />, { problem: "offline" });
-        // Once for the screen coming to the front, once for being connected.
+        const calendar = await show(<CalendarScreen />, { problem: "offline" }, true);
+        expect(calendar.refreshIfOld).toHaveBeenCalledTimes(1);
+        await act(async () => calendar.online());
         expect(calendar.refreshIfOld).toHaveBeenCalledTimes(2);
     });
 

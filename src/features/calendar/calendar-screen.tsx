@@ -27,7 +27,8 @@ import { useCalendarWords } from "./words";
 /** The web app's page where Google is connected. */
 const CONNECT = "/workspace/integrations";
 
-const connect = () =>
+/** Connecting Google is done on the web. */
+export const connect = () =>
     void openWebsite(CONNECT).catch((error: unknown) =>
         log.warn("link.open_failed", { name: (error as Error).name })
     );
