@@ -115,7 +115,9 @@ function setup(answer: () => Chat[]) {
             post: async () => {
                 if (marked.offline) throw new ApiError("offline");
             },
-            delete: async () => {},
+            delete: async () => {
+                if (marked.offline) throw new ApiError("offline");
+            },
             get: async (path: string) => {
                 if (path === "/api/v3/pins/") {
                     return { pins: marked.pins.map((channelId) => ({ channelId })) };
@@ -291,6 +293,21 @@ test("a read chat is marked unread from its row, and the mark is taken off again
     await say("unread");
     expect(dots()).toHaveLength(0);
     expect(alert).toHaveBeenCalledTimes(1);
+});
+
+test("read without a connection, a marked chat loses its count and keeps its mark, quietly", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const chats = setup(() => [chat("a", 5, { markedUnread: true, unreadCount: 2 })]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    marked.offline = true;
+    await fireEvent(screen.getByRole("button", { name: /^Chat a\./ }), "accessibilityAction", {
+        nativeEvent: { actionName: "read" },
+    });
+    await act(async () => {});
+    expect(screen.getAllByTestId("mark-unread", { includeHiddenElements: true })).toHaveLength(1);
+    expect(chats.get().chats[0]!.unreadCount).toBe(0);
+    expect(alert).not.toHaveBeenCalled();
 });
 
 test("a pinned chat comes first with a pin, a muted one has its mark, and both are said", async () => {

@@ -25,8 +25,13 @@ export function useChatAct(): (chat: Chat, act: ChatAct, name: string) => void {
                 rowLeaves();
                 reads?.seen(newest);
                 void chats.read(chat.id, newest.id);
-                // The mark is only the server's to take off.
-                if (chat.markedUnread) void chats.unread(chat.id, false).then(tell);
+                // The mark is only the server's to take off. Without a connection what was read is
+                // still read, so only a chat with nothing else says that nothing changed.
+                if (chat.markedUnread) {
+                    void chats.unread(chat.id, false).then((outcome) => {
+                        if (outcome !== "offline" || !chat.unreadCount) tell(outcome);
+                    });
+                }
                 return;
             }
             if (act === "unread") {
