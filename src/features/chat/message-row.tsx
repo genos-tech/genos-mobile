@@ -17,6 +17,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { EmojiText } from "@/features/emoji/emoji-text";
 import {
     canOpen,
@@ -39,6 +40,7 @@ import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/message
 import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
 import { groupReactions } from "@shared/reactions";
+import { VIA_APP_NAMES, writtenBy } from "@shared/via-app";
 
 import { useIsHeld, useRow } from "./held";
 import { isUnsent, type Item, sentAt } from "./item";
@@ -274,13 +276,21 @@ function Content(props: RowProps) {
 
     const time = times.clock(sentAt(item));
     const edited = !unsent && !!(item as Message).editedAt;
+    const app = writtenBy(message?.metadata);
     /** Files that are not on the server yet: until then it can be taken back. */
     const sending = !!unsent && !failed && !!unsent.attachments?.some((file) => !file.url);
     const waiting = unsent && !failed && offline ? t.chat.waiting : null;
     const notSent = unsent && failed ? problemOf(unsent, t) : null;
     const spoken = [
         found ? t.chat.target.found : null,
-        [sender, time, edited && t.chat.edited].filter(Boolean).join(", "),
+        [
+            sender,
+            time,
+            edited && t.chat.edited,
+            app && format(t.inbox.words.said.via, { app: VIA_APP_NAMES[app] }),
+        ]
+            .filter(Boolean)
+            .join(", "),
         task ? [task.title, task.detail].join(", ") : text,
         notSent ?? waiting ?? (sending ? t.file.waiting : null),
         groups
@@ -334,6 +344,11 @@ function Content(props: RowProps) {
             >
                 {edited ? `${time}, ${t.chat.edited}` : time}
             </ThemedText>
+            {app ? (
+                <View style={{ alignSelf: "center" }}>
+                    <ViaAppMark app={app} spoken />
+                </View>
+            ) : null}
             {flag ? <FlagMark remind={flag.remind} large={large} /> : null}
         </>
     );

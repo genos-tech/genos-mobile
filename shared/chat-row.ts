@@ -5,6 +5,7 @@ import { format } from "./format";
 import type { Message } from "./messages";
 import { noticeOf, type NoticeWords } from "./notice";
 import { draftPlain } from "./rich";
+import { type ViaApp, writtenBy } from "./via-app";
 
 export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
 
@@ -46,6 +47,8 @@ export interface ChatRow {
     mentioned: boolean;
     /** The line is what the person typed and has not sent. */
     draft: boolean;
+    /** The AI app the message was written through. */
+    viaApp?: ViaApp;
 }
 
 /** The server counts to 100 and no further. */
@@ -83,11 +86,14 @@ export function chatName(
 
 export function chatRow(chat: Chat, userId: string, words: RowWords, draft = ""): ChatRow {
     const last = chat.latestMessage;
+    // Of the message the line shows: not of a draft, and nothing is kept of a deleted one.
+    const app = draft || last?.deletedAt ? undefined : writtenBy(last?.metadata);
     const sender = last?.sender as (Person & { isSystemUser?: boolean }) | undefined;
     const direct = chat.kind === ChatKind.direct;
     const fromMe = sender?.userId === userId;
     const known = sender?.userName && !sender.isSystemUser;
     return {
+        ...(app && { viaApp: app }),
         name: chatName(chat, userId, words),
         kind: direct ? "person" : chat.kind === ChatKind.project ? "project" : "group",
         // The first word is enough here, in either order of names.

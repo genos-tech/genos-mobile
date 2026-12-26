@@ -145,6 +145,24 @@ export async function fillWithTestInbox(
                 via: { kind: "oauth", app: "claude" },
             },
         }),
+        // What the person's own AI app did.
+        feed(9, "", "", {
+            at: now - 75 * MINUTE,
+            type: FeedType.app,
+            surface: Surface.app,
+            chatId: null,
+            actor: null,
+            message: null,
+            meta: {
+                app: "ChatGPT",
+                appFamily: "chatgpt",
+                verb: "created",
+                kind: "task",
+                count: 1,
+                url: "/workspace/tasks/project/1/task/207",
+                items: [{ kind: "task", id: 207, displayId: "KSK-207", title: t.task }],
+            },
+        }),
         item(5, {
             at: now - 100 * MINUTE,
             type: ItemType.reminder,

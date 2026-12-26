@@ -3,6 +3,7 @@ import { type Api, ApiError } from "./api";
 import type { MediaKind } from "./body";
 import type { Person } from "./mentions";
 import { type Project, myProjects, projectPeople } from "./projects";
+import { type ViaApp, viaApp } from "./via-app";
 
 /** In the order of the web app. */
 export const STATUSES = [
@@ -83,6 +84,8 @@ export interface TaskComment {
     by: { userId: string; name: string };
     body: unknown[];
     at: number;
+    /** The AI app it was written through. Missing in a page kept by an older version of the app. */
+    app?: ViaApp;
 }
 
 export interface TaskPage {
@@ -382,16 +385,18 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
 
     async function comments(id: string): Promise<TaskComment[]> {
         const answer = await api.get<unknown>("/api/v2/task/comment/", { task_id: id });
-        return listOf(answer, "comments").flatMap((row) =>
-            typeof row.commentId === "number"
+        return listOf(answer, "comments").flatMap((row) => {
+            const app = viaApp(row.via);
+            return typeof row.commentId === "number"
                 ? {
                       id: row.commentId,
                       by: { userId: text(row.senderId), name: text(row.senderName) },
                       body: Array.isArray(row.commentBody) ? row.commentBody : [],
                       at: timeOf(row.tsSent),
+                      ...(app && { app }),
                   }
-                : []
-        );
+                : [];
+        });
     }
 
     return {
