@@ -57,7 +57,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="group/[id]" />
             <Stack.Screen name="genos-report/[id]" />
             <Stack.Screen name="team" />
-            <Stack.Screen name="calendar" options={{ headerLargeTitleEnabled: true }} />
+            <Stack.Screen name="calendar" />
             <Stack.Screen name="event" />
             <Stack.Screen name="search" options={solidBar} />
         </Stack>
