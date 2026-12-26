@@ -156,10 +156,7 @@ export function useFolderActions() {
         if (!does) return [];
         const rights = rightsOf(folder);
         return [
-            // One that another team shared is not in the list of favorites on the phone.
-            ...(folder.external
-                ? []
-                : [favorites.action({ kind: "folder", id: String(folder.id) })]),
+            favorites.action({ kind: "folder", id: String(folder.id) }),
             ...(rights.rename
                 ? [
                       {

@@ -40,7 +40,7 @@ function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const on = favorites.has(one);
     return (
         <>
-            {favorites.offers(one) && !gone ? (
+            {favorites.offers && !gone ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         icon={on ? "star.fill" : "star"}
