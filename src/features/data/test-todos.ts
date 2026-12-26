@@ -82,7 +82,7 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
         todo(t.today[1]!, 0, { notes: source }),
         todo(t.today[2]!, 0, { parentId: "2" }),
         todo(t.today[3]!, 0, { parentId: "2", done: true, doneAt: now - HOUR }),
-        todo(t.today[4]!, 0, { app: "Claude" }),
+        todo(t.today[4]!, 0, { app: "claude" }),
         todo(t.earlier[0]!, -1, { tagId: 2, notes }),
         todo(t.earlier[1]!, -4),
         todo(t.coming[0]!, 1),
