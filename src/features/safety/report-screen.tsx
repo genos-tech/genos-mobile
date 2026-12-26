@@ -25,7 +25,12 @@ export function ReportScreen() {
     const [subject] = useState(toReport);
     useEffect(() => doneWithReport, []);
     if (safety && subject) return <ReportForm safety={safety} subject={subject} />;
-    return <Message icon="exclamationmark.bubble" title={t.nothing} />;
+    return (
+        <>
+            <SheetClose />
+            <Message icon="exclamationmark.bubble" title={t.nothing} />
+        </>
+    );
 }
 
 function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubject }) {
