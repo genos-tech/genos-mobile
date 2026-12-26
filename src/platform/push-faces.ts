@@ -16,7 +16,7 @@ const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("Geno
 const kept = new Map<string, string>();
 
 export function keepFace(userId: string, file: string): void {
-    if (!native?.isBuilt() || kept.get(userId) === file) return;
+    if (typeof native?.keepFace !== "function" || !native.isBuilt() || kept.get(userId) === file) return;
     kept.set(userId, file);
     native.keepFace(userId, file).catch(() => kept.delete(userId));
 }

@@ -1,0 +1,67 @@
+name: probe
+# A throwaway branch that looks into one question. Never merged.
+on:
+    push:
+        branches: [a-design1-probe]
+permissions:
+    contents: read
+    actions: read
+env:
+    EXPO_NO_TELEMETRY: "1"
+jobs:
+    javascript:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        env:
+            EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+            EXPO_PUBLIC_TEST_SESSION: "1"
+            APP_PUSH: "1"
+            EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: scripts/simulator-bundle.sh "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/place"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: bundle
+                  path: ${{ runner.temp }}/bundle
+                  retention-days: 3
+    probe:
+        needs: javascript
+        runs-on: macos-26
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: bundle
+                  path: ${{ runner.temp }}/bundle
+            # The app of an earlier build, with the JavaScript of this commit.
+            - run: |
+                  gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n simulator-app -D "$RUNNER_TEMP/app"
+                  cd "$RUNNER_TEMP/app"
+                  tar -xzf app.tgz
+                  rm -r GenosDev.app/main.jsbundle GenosDev.app/assets
+                  cp -R "$RUNNER_TEMP/bundle/." GenosDev.app/
+                  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags GenosDev.app
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RUN: "51927183629"
+            - env:
+                  ALL: "1"
+              run: scripts/simulator-check.sh "$RUNNER_TEMP/app/GenosDev.app" "$RUNNER_TEMP/out"
+            - if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: out
+                  path: ${{ runner.temp }}/out
+                  retention-days: 3
