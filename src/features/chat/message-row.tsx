@@ -15,6 +15,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import {
     canOpen,
     useFiles,
@@ -587,9 +588,11 @@ function TaskCard({
         >
             <LineSymbol name={icon} tintColor={colors[color]} size={22} />
             <View style={{ flex: 1 }}>
-                <ThemedText variant="secondary" style={{ color: colors.text, fontWeight: "500" }}>
-                    {title}
-                </ThemedText>
+                <EmojiText
+                    variant="secondary"
+                    style={{ color: colors.text, fontWeight: "500" }}
+                    text={title}
+                />
                 <ThemedText variant="footnote">{detail}</ThemedText>
             </View>
             <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={16} />

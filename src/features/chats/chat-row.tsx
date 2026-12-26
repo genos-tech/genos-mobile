@@ -7,6 +7,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
@@ -56,6 +57,7 @@ export const ChatListRow = memo(function ChatListRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     // The marks grow with the words beside them.
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     const row = chatRow(chat, userId, t.chats.row, draft);
@@ -76,7 +78,7 @@ export const ChatListRow = memo(function ChatListRow({
         online && t.chats.row.online,
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.mentioned && t.chats.row.mentioned,
-        row.text && line,
+        row.text && said(line),
         time,
     ];
     return (
@@ -198,16 +200,15 @@ export const ChatListRow = memo(function ChatListRow({
                                     }}
                                 />
                             ) : null}
-                            <ThemedText
+                            <EmojiText
                                 variant="secondary"
                                 numberOfLines={2}
                                 style={{
                                     flex: large ? undefined : 1,
                                     color: unread ? colors.text : colors.textSecondary,
                                 }}
-                            >
-                                {line}
-                            </ThemedText>
+                                text={line}
+                            />
                             {unread ? (
                                 <Badge label={row.unread ?? ""} mentioned={row.mentioned} />
                             ) : null}

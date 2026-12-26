@@ -12,6 +12,7 @@ import { ChatSkeleton } from "@/features/chat/chat-skeleton";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
 import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useNotes } from "@/features/notes/use-notes";
 import { useSessionState } from "@/features/session/session";
 import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
@@ -74,9 +75,12 @@ function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?
         <>
             {mark}
             <View style={{ flex: 1 }}>
-                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
-                    {title}
-                </ThemedText>
+                <EmojiText
+                    variant="headline"
+                    numberOfLines={2}
+                    accessibilityRole="header"
+                    text={title}
+                />
                 {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
             </View>
         </>
@@ -304,7 +308,7 @@ function TaskPeek({ id }: { id: string }) {
                             </View>
                         ) : null}
                     </View>
-                    {body ? <ThemedText numberOfLines={8}>{body}</ThemedText> : null}
+                    {body ? <EmojiText numberOfLines={8} text={body} /> : null}
                     {talk.map((comment) => (
                         <View
                             key={comment.id}
@@ -318,12 +322,14 @@ function TaskPeek({ id }: { id: string }) {
                             <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
                                 {[comment.by.name, times.short(comment.at, now)].join(" · ")}
                             </ThemedText>
-                            <ThemedText variant="secondary" numberOfLines={3}>
-                                {plainText(
+                            <EmojiText
+                                variant="secondary"
+                                numberOfLines={3}
+                                text={plainText(
                                     readBody(comment.body, t.chats.row.refs),
                                     t.chats.row.media
                                 )}
-                            </ThemedText>
+                            />
                         </View>
                     ))}
                 </View>
@@ -358,9 +364,7 @@ function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
         >
             <View style={{ padding: spacing.md, gap: spacing.sm }}>
                 {peek.words.filter(Boolean).map((words, index) => (
-                    <ThemedText key={index} variant={index ? "body" : "secondary"}>
-                        {words}
-                    </ThemedText>
+                    <EmojiText key={index} variant={index ? "body" : "secondary"} text={words} />
                 ))}
             </View>
         </Frame>

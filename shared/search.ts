@@ -67,11 +67,24 @@ function placesOf(text: string, words: string[]): [number, number][] | null {
 /** Whether every word is in the text. */
 export const fits = (text: string, words: string[]): boolean => placesOf(text, words) !== null;
 
+/** A picture emoji's code. It has a letter, so a time of day is none. */
+const CODE = /:(?=[0-9_+-]*[a-z])[a-z0-9_+-]{1,50}:/g;
+
 /** One line of the text around the first word, in parts, or null when a word is not in it. */
 export function excerpt(source: string, words: string[]): Part[] | null {
     const text = source.replace(/\s+/g, " ").trim();
-    const places = placesOf(text, words);
-    if (!places) return null;
+    const found = placesOf(text, words);
+    if (!found) return null;
+    // A code is drawn as one picture, so it is found, shown or left out as a whole.
+    const codes = [...text.matchAll(CODE)].map((code): [number, number] => [
+        code.index,
+        code.index + code[0].length,
+    ]);
+    const around = (at: number) => codes.find(([from, to]) => from < at && at < to);
+    const places = found.map(([from, to]): [number, number] => [
+        around(from)?.[0] ?? from,
+        around(to)?.[1] ?? to,
+    ]);
     const first = places[0]?.[0] ?? 0;
     let start = 0;
     if (first > LEAD * 1.5) {
@@ -81,9 +94,11 @@ export function excerpt(source: string, words: string[]): Part[] | null {
         if (space >= 0 && space < first) start = space + 1;
         // Never between the two halves of one character.
         else if (/[\udc00-\udfff]/.test(text[start]!)) start += 1;
+        start = around(start)?.[0] ?? start;
     }
     let end = Math.min(text.length, start + LINE);
     if (/[\udc00-\udfff]/.test(text[end] ?? "")) end -= 1;
+    end = around(end)?.[1] ?? end;
     const parts: Part[] = [];
     let done = start;
     const add = (to: number, found: boolean) => {
