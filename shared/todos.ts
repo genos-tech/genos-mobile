@@ -158,6 +158,10 @@ export function createTodos(options: TodosOptions) {
     };
     /** Counts what the server took: a list that was asked for before that can be older. */
     let taken = 0;
+    /** How often the list came from the server. */
+    let loads = 0;
+    /** Repeating ones and days for which the server made none. They are not asked for again. */
+    const refusedRepeats = new Set<string>();
     let watched = 0;
     let stopped = false;
     let loading: Promise<void> | null = null;
@@ -367,8 +371,13 @@ export function createTodos(options: TodosOptions) {
                 kind: "make",
                 async send() {
                     const parent = make.parentId === null ? null : idOf(make.parentId);
-                    const whole = parent !== null && itemOf(parent) ? parent : null;
-                    const made = await from.create(id, { ...make, parentId: whole });
+                    const whole = parent === null ? undefined : itemOf(parent);
+                    const made = await from.create(id, {
+                        ...make,
+                        parentId: whole?.id ?? null,
+                        // The whole can have gone to another day since.
+                        day: whole?.day ?? make.day,
+                    });
                     await isMade(id, made);
                     if (captured().some((one) => one.id === id)) onMade(id, made.id);
                 },
@@ -379,6 +388,11 @@ export function createTodos(options: TodosOptions) {
                 kind: "remove",
                 async send() {
                     if (!make) await from.remove(id);
+                    // Its parts went with it, and so does what was still to be sent of them.
+                    for (const [part, { make: made, was }] of changes) {
+                        const parent = (made ?? itemOf(part) ?? was)?.parentId;
+                        if (parent && idOf(parent) === id) drop(part);
+                    }
                     await took({ items: without(id), reminders: remindersWith(id, null) });
                     drop(id);
                 },
@@ -492,7 +506,9 @@ export function createTodos(options: TodosOptions) {
             if (!change || change.stopped || stopped || isHeld(change)) return "done";
             // The whole goes first.
             const parent = change.make?.parentId;
-            if (parent && changes.get(idOf(parent))?.make) return "later";
+            const whole = parent ? changes.get(idOf(parent)) : undefined;
+            // Were the whole refused, only another try of the person sends it.
+            if (whole?.make) return whole.stopped ? "done" : "later";
             const step = stepOf(from, change);
             if (!step) {
                 drop(id);
@@ -610,6 +626,7 @@ export function createTodos(options: TodosOptions) {
                 }
                 truth = { ...list, repeats: truth.repeats };
                 asOf = at;
+                loads += 1;
                 pause = FIRST_PAUSE_MS;
                 for (const id of [...changes.keys()]) tidy(id);
                 publish({ status: "ready" });
@@ -639,12 +656,17 @@ export function createTodos(options: TodosOptions) {
             return onError(error);
         }
         for (const { id, rule, start, made } of truth.repeats) {
-            if (made === day || !isDueOn(rule, start, day)) continue;
+            // Another device can be in tomorrow already.
+            if ((made !== null && made >= day) || !isDueOn(rule, start, day)) continue;
+            if (refusedRepeats.has(`${id} ${day}`)) continue;
             try {
                 const item = await from.makeRepeat(id, day);
                 if (stopped) return;
                 // Another device made it after the list was asked for.
-                if (!item) loadAgain = true;
+                if (!item) {
+                    refusedRepeats.add(`${id} ${day}`);
+                    loadAgain = true;
+                }
                 await took({
                     items: item ? withItem(item) : truth.items,
                     repeats: truth.repeats.map((one) =>
@@ -673,7 +695,7 @@ export function createTodos(options: TodosOptions) {
 
     /**
      * Finds one that a link leads to and the list does not have: it is new, or was done long ago.
-     * False: it is gone. Fails when that cannot be known now.
+     * False: it is gone, or not in this list. Fails when that cannot be known now.
      */
     async function look(id: string): Promise<boolean> {
         if (find(id)) return true;
@@ -683,8 +705,12 @@ export function createTodos(options: TodosOptions) {
         const day = await server.dayOf(id);
         if (!day) return false;
         whole = day;
+        const before = loads;
         await refresh();
-        return !!find(id);
+        if (find(id)) return true;
+        // `refresh` does not say when it failed.
+        if (loads === before) throw new Error("the list was not loaded");
+        return false;
     }
 
     function soon() {
@@ -786,7 +812,14 @@ export function createTodos(options: TodosOptions) {
                 done: false,
                 doneAt: null,
             };
-            await act(() => put({ id, make, set: {}, tried: false }));
+            await act(() => {
+                // One that waits in quick capture is sent from here now, before its part.
+                if (parentId !== null && !changes.has(parentId) && !itemOf(parentId)) {
+                    const whole = changeOf(parentId);
+                    if (whole.make) put(whole);
+                }
+                put({ id, make, set: {}, tried: false });
+            });
             return id;
         },
 

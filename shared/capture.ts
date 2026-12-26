@@ -40,6 +40,8 @@ export interface CaptureDraft {
     person: Person | null;
     due: string | null;
     source?: CaptureSource | null;
+    /** Its words came from somewhere else: they are never joined with what someone typed. */
+    apart?: boolean;
     /** What was half written before a message was taken. It comes back after that. */
     aside?: CaptureDraft | null;
     /** A message was taken, and the person did nothing with it yet. */
@@ -412,12 +414,12 @@ export function createCapture(options: CaptureOptions) {
 
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
-        const { kind, day, remindAt, project, person, due, source } = item;
+        const { kind, day, remindAt, project, person, due, source, apart } = item;
         const own = { kind, day, remindAt, project, person, due };
         const { draft } = state;
         // A link belongs to one text only, so these do not become one.
-        if (source || draft.source) {
-            return { ...own, text: item.text, source, aside: worthKeeping(draft) };
+        if (source || draft.source || apart || draft.apart) {
+            return { ...own, text: item.text, source, apart, aside: worthKeeping(draft) };
         }
         const text = [item.text, draft.text].filter((part) => part.trim()).join("\n");
         return { ...own, text, aside: draft.aside };
@@ -460,7 +462,9 @@ export function createCapture(options: CaptureOptions) {
 
     /** Without a message that the person did nothing with: that is still in its chat. */
     function left(draft: CaptureDraft): CaptureDraft {
-        const over = draft.untouched || (!draft.text.trim() && (draft.source || draft.aside));
+        const over =
+            draft.untouched ||
+            (!draft.text.trim() && (draft.source || draft.apart || draft.aside));
         return over ? upToDate(draft.aside ?? empty()) : draft;
     }
 
@@ -517,7 +521,7 @@ export function createCapture(options: CaptureOptions) {
             }
         ): Promise<void> {
             const aside = worthKeeping(left(state.draft));
-            publish({ draft: { ...empty(), ...fields, aside, untouched: true } });
+            publish({ draft: { ...empty(), ...fields, apart: true, aside, untouched: true } });
             return writeDraft();
         },
 

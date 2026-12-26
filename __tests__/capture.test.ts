@@ -868,3 +868,17 @@ test("one that the list of to-dos has sent is not sent again, and Undo still wor
     expect(await capture.undo()).toBe(true);
     expect(capture.get().draft.text).toBe("Buy milk");
 });
+
+test("the words of a to-do are not mixed with a half-written draft, also when refused", async () => {
+    const { server } = await setup();
+    await capture.refreshProjects();
+    await capture.change({ kind: "note", text: "Private" });
+    await capture.take({ kind: "task", text: "Order paper", project: null, source: null });
+    server.next(answersWith(new ApiError("not-found", 404, true)));
+    expect(await capture.save(open)).toBe("refused");
+    expect(capture.get().draft).toMatchObject({
+        kind: "task",
+        text: "Order paper",
+        aside: { kind: "note", text: "Private" },
+    });
+});

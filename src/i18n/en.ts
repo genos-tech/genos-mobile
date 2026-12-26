@@ -703,6 +703,10 @@ export const en = {
         deleted: "To-do deleted",
         repeats: "Repeats. Next: {day}",
         gone: { title: "This to-do is gone", body: "It was deleted somewhere else." },
+        notHere: {
+            title: "This to-do isn’t available",
+            body: "It was deleted, or it isn’t in your list for this team.",
+        },
         notChanged: {
             title: "Not changed",
             body: "Genos didn’t accept a change of “{title}”. It is as it was.",
