@@ -25,6 +25,36 @@ test("addresses are read as people type and paste them", () => {
     ]);
 });
 
+test("an address before a name in brackets is not lost", () => {
+    expect(readEmails("ben@example.com Tom <tom@example.com>").emails).toEqual([
+        "ben@example.com",
+        "tom@example.com",
+    ]);
+    expect(readEmails('"ben@example.com" <ben@example.com>, "O’Hara" <o@x.com>')).toEqual({
+        emails: ["ben@example.com", "o@x.com"],
+        wrong: [],
+    });
+    expect(readEmails("Ben <>")).toEqual({ emails: [], wrong: [] });
+});
+
+test("many are invited a few at a time, and what went out before a failure is said", async () => {
+    const emails = Array.from({ length: 7 }, (_, at) => `p${at}@x.com`);
+    const sentTo = (some: string[]) => ({
+        status: 200,
+        body: { results: some.map((email) => ({ email, status: "sent" })) },
+    });
+    const { it, sent } = await admin(sentTo(emails.slice(0, 5)), { status: 503 }, { status: 503 });
+    const answer = await it.invite(emails);
+    expect(sent.map(({ body }) => (body as { emails: string[] }).emails.length)).toEqual([5, 2]);
+    expect(answer.map(({ status }) => status)).toEqual([
+        ...Array(5).fill("sent"),
+        "failed",
+        "failed",
+    ]);
+    // When none went out, the addresses stay in the field.
+    await expect(it.invite(emails)).rejects.toMatchObject({ kind: "server" });
+});
+
 test("who may do what is as in the web app", () => {
     const team = { ownerId: "o" };
     // The owner stands in the list as a viewer.

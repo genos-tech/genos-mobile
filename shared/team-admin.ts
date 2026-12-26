@@ -5,8 +5,9 @@ import type { ProfilePictures } from "./profile-pictures";
 import type { TeamProfiles } from "./team-profile";
 import type { MemberRole } from "./team-roles";
 
-/** As many as the server takes at once. */
 export const MOST_INVITES = 50;
+/** The server sends the mails one after the other, and the app waits only so long for an answer. */
+const AT_ONCE = 5;
 
 const INVITED = [
     "sent",
@@ -31,13 +32,25 @@ export interface OpenWork {
  */
 export function readEmails(text: string): { emails: string[]; wrong: string[] } {
     const words = text
-        .replace(/[^,;\n<>]*<([^<>\n]*)>/g, " $1 ")
+        // The words before the brackets are a name, but not one that is an address itself.
+        .replace(/([^,;\n<>]*)<([^<>\n]*)>/g, (_, name: string, address: string) =>
+            ["", ...name.split(/\s+/).filter((word) => word.includes("@")), address, ""].join(" ")
+        )
         .split(/[\s,;、，；]+/)
-        .filter(Boolean)
-        .map((word) => word.toLowerCase());
+        .map((word) => word.replace(/^["'“”]+|["'“”]+$/g, "").toLowerCase())
+        .filter(Boolean);
     const all = [...new Set(words)];
     const looksRight = (word: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>.]+$/.test(word);
     return { emails: all.filter(looksRight), wrong: all.filter((word) => !looksRight(word)) };
+}
+
+function readInvited(results: unknown): Invited[] {
+    if (!Array.isArray(results)) throw new ApiError("server");
+    return results.flatMap((row: { email?: unknown; status?: unknown } | null) =>
+        typeof row?.email === "string"
+            ? [{ email: row.email, status: INVITED.find((one) => one === row.status) ?? "failed" }]
+            : []
+    );
 }
 
 export type TeamAdmin = ReturnType<typeof createTeamAdmin>;
@@ -71,21 +84,26 @@ export function createTeamAdmin(options: {
         /** What became of each. Each gets a mail with a link that is for them alone. */
         async invite(emails: string[]): Promise<Invited[]> {
             if (!api) return emails.map((email, at) => ({ email, status: INVITED[at % 3]! }));
-            const answer = await api.post<{ results?: unknown }>("/api/v2/team/invite/", {
-                team_id: teamId,
-                emails,
-            });
-            if (!Array.isArray(answer?.results)) throw new ApiError("server");
-            return answer.results.flatMap((row: { email?: unknown; status?: unknown } | null) =>
-                typeof row?.email === "string"
-                    ? [
-                          {
-                              email: row.email,
-                              status: INVITED.find((one) => one === row.status) ?? "failed",
-                          },
-                      ]
-                    : []
-            );
+            const found: Invited[] = [];
+            for (let at = 0; at < emails.length; at += AT_ONCE) {
+                const some = emails.slice(at, at + AT_ONCE);
+                try {
+                    const answer = await api.post<{ results?: unknown }>("/api/v2/team/invite/", {
+                        team_id: teamId,
+                        emails: some,
+                    });
+                    found.push(...readInvited(answer?.results));
+                } catch (error) {
+                    if (!found.length) throw error;
+                    // The others have theirs, which is what is to be said.
+                    const rest = emails.slice(at);
+                    return [
+                        ...found,
+                        ...rest.map((email) => ({ email, status: "failed" as const })),
+                    ];
+                }
+            }
+            return found;
         },
 
         async setRole(userId: string, role: MemberRole): Promise<void> {

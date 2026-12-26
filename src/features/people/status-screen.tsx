@@ -19,6 +19,7 @@ import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, MIN_TOUCH, spacing, type, useIconScale } from "@/theme";
+import { format } from "@shared/format";
 import {
     joinStatus,
     lengthOf,
@@ -87,6 +88,9 @@ export function StatusScreen() {
         setChosen(next);
     };
     const save = (next: string, at: End) => {
+        // An emoji chosen after the words can make them too many.
+        if (lengthOf(next) > MOST.status)
+            return say(format(words.tooLong, { count: MOST.status }));
         if (typeof at === "number" && at <= Date.now()) return say(words.past);
         const statusUntil = typeof at === "number" ? at : statusEnd(at, Date.now());
         void run(

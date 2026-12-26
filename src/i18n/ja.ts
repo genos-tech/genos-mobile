@@ -104,6 +104,7 @@ export const ja: Messages = {
             unnamed: "チャット",
             said: "{name}: {text}",
             unread: "未読{count}件",
+            marked: "未読",
             pinned: "ピン留め",
             muted: "ミュート中",
             online: "オンライン",
@@ -175,6 +176,7 @@ export const ja: Messages = {
     inbox: {
         requests: "リクエスト",
         activities: "アクティビティ",
+        marked: "完了にしました",
         offline: "オフラインです。受信箱は {time} 時点の内容です",
         empty: {
             title: "すべて確認済みです",
@@ -498,6 +500,7 @@ export const ja: Messages = {
     },
     swipe: {
         read: "既読",
+        unread: "未読",
         mute: "ミュート",
         unmute: "ミュート解除",
         pin: "ピン留め",
@@ -657,6 +660,13 @@ export const ja: Messages = {
             refused: "ここでは変更できません。タスクは元のままです。",
             failed: "Genosから応答がありません。タスクは元のままです。",
         },
+        fold: {
+            closed: "完了したタスク {count}件",
+            earlier: "以前のコメント {count}件",
+            noneOpen: "未完了のタスクはありません",
+            show: "表示",
+            hide: "非表示",
+        },
         comment: "コメントを追加…",
         commentShort: "コメント",
         notSent: {
@@ -706,6 +716,12 @@ export const ja: Messages = {
         failed: {
             title: "ノートを読み込めませんでした",
             body: "Genosから応答がありません。",
+        },
+        copy: {
+            opening: "エディタを開いています",
+            offline: "オフラインです。編集には接続が必要です",
+            failed: "エディタを開けませんでした",
+            edit: "編集する",
         },
     },
     ask: {
@@ -1115,6 +1131,7 @@ export const ja: Messages = {
         save: "保存",
         saving: "保存中…",
         past: "これからの日時を選んでください",
+        tooLong: "絵文字を含めて{count}文字までです",
         offline: "接続がありません。オンラインになってからもう一度お試しください。",
         failed: "保存できませんでした。もう一度お試しください。",
         saved: "ステータスを設定しました",
@@ -1181,6 +1198,7 @@ export const ja: Messages = {
         send: "招待を送信",
         sending: "送信中…",
         invalid: "メールアドレスではありません：{emails}",
+        empty: "メールアドレスを1件以上入力してください。",
         tooMany: "一度に{count}件までです。",
         offline: "接続がありません。入力したアドレスは残っています。",
         failed: "招待を送信できませんでした。もう一度お試しください。",

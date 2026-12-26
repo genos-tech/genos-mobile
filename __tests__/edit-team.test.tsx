@@ -160,6 +160,9 @@ describe("invitations", () => {
         );
         await fireEvent.press(button("Send invites"));
         expect(screen.getByText("Not an email address: clara@example")).toBeOnTheScreen();
+        await fireEvent.changeText(screen.getByLabelText("Email addresses"), " , ");
+        await fireEvent.press(button("Send invites"));
+        expect(screen.getByText("Enter at least one email address.")).toBeOnTheScreen();
         expect(admin.invite).not.toHaveBeenCalled();
     });
 

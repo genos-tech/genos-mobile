@@ -258,6 +258,8 @@ interface TestChat {
     photos?: number;
     unread?: number;
     mention?: boolean;
+    /** Marked unread by hand. */
+    marked?: boolean;
 }
 
 const { direct, group, project } = ChatKind;
@@ -296,6 +298,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day,
             by: "佐藤 美咲",
             text: "印刷テスト、終わりました。紙の幅は80mmで大丈夫です。",
+            marked: true,
         },
         {
             name: "Museum visits 2027: partners and volunteers",
@@ -358,6 +361,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day,
             by: "高橋 健一",
             text: "印刷テストが終わりました。用紙の幅は80mmで問題ありません。",
+            marked: true,
         },
         {
             name: "2027年 美術館訪問の計画（協力館とボランティア）",
@@ -846,6 +850,7 @@ export async function fillWithTestChats(
                 profileImageUrl: "project_profiles/test-project.png",
             }),
             unreadCount: chat.unread ?? 0,
+            markedUnread: !!chat.marked,
             mentionedAt: chat.mention ? 1 : null,
             memberCount: chat.kind === direct ? null : 8,
             latestMessage: last,

@@ -103,6 +103,7 @@ export const en = {
             unnamed: "Chat",
             said: "{name}: {text}",
             unread: "{count} unread",
+            marked: "Unread",
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
@@ -170,6 +171,8 @@ export const en = {
     inbox: {
         requests: "Requests",
         activities: "Activities",
+        /** Said after "Done", next to "Undo". */
+        marked: "Marked done",
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",
@@ -488,6 +491,7 @@ export const en = {
     /** Actions of a row that is swiped aside or held. */
     swipe: {
         read: "Read",
+        unread: "Unread",
         mute: "Mute",
         unmute: "Unmute",
         pin: "Pin",
@@ -632,6 +636,13 @@ export const en = {
             refused: "You can’t change this here. The task is as it was.",
             failed: "Genos didn’t answer. The task is as it was.",
         },
+        fold: {
+            closed: "{count, plural, one {# closed task} other {# closed tasks}}",
+            earlier: "{count, plural, one {# earlier comment} other {# earlier comments}}",
+            noneOpen: "No open tasks",
+            show: "Show",
+            hide: "Hide",
+        },
         comment: "Add a comment…",
         commentShort: "Comment",
         notSent: {
@@ -680,6 +691,13 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
         failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
+        /** Over the device's copy of a note, while the editor is not there. */
+        copy: {
+            opening: "Opening the editor",
+            offline: "Offline. Editing needs a connection",
+            failed: "Couldn’t open the editor",
+            edit: "Edit",
+        },
     },
     ask: {
         open: "Ask Genos",
@@ -1094,6 +1112,7 @@ export const en = {
         save: "Save",
         saving: "Saving…",
         past: "Choose a time in the future",
+        tooLong: "At most {count} characters, with the emoji",
         offline: "No connection. Try again when you’re online.",
         failed: "Couldn’t save. Please try again.",
         saved: "Status set",
@@ -1158,6 +1177,7 @@ export const en = {
         send: "Send invites",
         sending: "Sending…",
         invalid: "Not an email address: {emails}",
+        empty: "Enter at least one email address.",
         tooMany: "At most {count} at once.",
         offline: "No connection. The addresses are still here.",
         failed: "Couldn’t send the invites. Please try again.",

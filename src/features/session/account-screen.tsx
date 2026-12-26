@@ -34,6 +34,7 @@ export function AccountScreen() {
     const large = useLargeText();
     const [leaving, setLeaving] = useState(false);
     const account = state.status === "signed-in" ? state.account : null;
+    // A guest is not in the list, so what they have now could not be shown nor cleared.
     const { person } = usePerson(account?.userId ?? "");
     const [now] = useState(Date.now);
     const status = statusNow(person, now);
@@ -60,7 +61,7 @@ export function AccountScreen() {
             <View>
                 <CardRow
                     first
-                    last={false}
+                    last={!person && team === null}
                     onSheet
                     label={[
                         format(t.account.signedInAs, { name: account?.name ?? "" }),
@@ -88,13 +89,15 @@ export function AccountScreen() {
                     </View>
                     {large ? null : <Chevron />}
                 </CardRow>
-                <Row
-                    place={{ first: false, last: team === null }}
-                    icon="face.smiling"
-                    text={t.status.title}
-                    value={status || t.status.empty}
-                    onPress={() => router.push("/status")}
-                />
+                {person ? (
+                    <Row
+                        place={{ first: false, last: team === null }}
+                        icon="face.smiling"
+                        text={t.status.title}
+                        value={status || t.status.empty}
+                        onPress={() => router.push("/status")}
+                    />
+                ) : null}
                 {team === null ? null : (
                     <Row
                         place={{ first: false, last: true }}

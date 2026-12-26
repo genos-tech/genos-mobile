@@ -162,6 +162,74 @@ final class TouchTests: XCTestCase {
         picture("group-held")
     }
 
+    func button(_ part: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    func press(_ part: String) {
+        let one = button(part)
+        XCTAssertTrue(one.waitForExistence(timeout: 90), part)
+        for _ in 0..<4 where !one.isHittable { app.swipeUp() }
+        sleep(1)
+        one.tap()
+    }
+
+    func testAPersonSetsTheirStatusAndProfile() {
+        open("/person/test-user")
+        press("WFH")
+        expect("Status", "the status")
+        press("Coffee Break")
+        picture("status-chosen")
+        app.navigationBars["Status"].buttons["Save"].tap()
+        expect("Profile", "back on the page")
+        XCTAssertTrue(button("Coffee Break").waitForExistence(timeout: 10), "the new status")
+        app.navigationBars["Profile"].buttons["Edit"].tap()
+        expect("Edit profile", "the form")
+        let title = app.textFields["Job title"]
+        title.tap()
+        title.typeText(" of signs")
+        picture("edit-profile-keyboard")
+        app.navigationBars["Edit profile"].buttons["Save"].tap()
+        expect("Profile", "back on the page")
+        let line = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'of signs'")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "the new job title")
+        picture("own-page-changed")
+    }
+
+    func testAnEditorChangesTheTeam() {
+        open("/invite")
+        let field = app.textViews["Email addresses"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 90), "the field")
+        sleep(1)
+        field.tap()
+        field.typeText("ines@example.com tom@example.com")
+        picture("invite-keyboard")
+        button("Send invites").tap()
+        let sent = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Invite sent'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "what became of them")
+
+        open("/person/Ben%20Okafor")
+        press("Remove from the team")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 10), "the question")
+        sleep(1)
+        picture("remove-question")
+        app.alerts.buttons["Cancel"].tap()
+        press("Role")
+        press("Editor")
+        let role = app.buttons.matching(
+            NSPredicate(format: "label == 'Role' AND value == 'Editor'")
+        ).firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 10), "the new role")
+        picture("role-changed")
+
+        open("/person/Ben%20Okafor")
+        press("Remove from the team")
+        press("Remove, keep")
+        XCTAssertTrue(
+            app.navigationBars["Profile"].waitForNonExistence(timeout: 10), "the page closes")
+    }
+
     func testInATask() {
         open("/task/test-task-214")
         let inText = app.links["@Daniel Reyes"].firstMatch

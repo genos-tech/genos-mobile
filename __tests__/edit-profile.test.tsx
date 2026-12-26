@@ -169,6 +169,18 @@ describe("the status", () => {
         expect(save).toHaveBeenCalledTimes(1);
     });
 
+    test("an emoji that makes it too long is said before it is sent", async () => {
+        await me();
+        await render(<StatusScreen />);
+        await fireEvent.changeText(screen.getByLabelText("Status"), "a".repeat(50));
+        mockPick.mockResolvedValue("🌴");
+        await fireEvent.press(screen.getByLabelText("Choose an emoji"));
+        await settle();
+        await fireEvent.press(button("Save"));
+        expect(screen.getByText("At most 50 characters, with the emoji")).toBeOnTheScreen();
+        expect(save).not.toHaveBeenCalled();
+    });
+
     test("one that is over is not offered again", async () => {
         await me({ customStatus: "🏡 WFH", customStatusExpiry: "2020-01-01T00:00:00Z" });
         await render(<StatusScreen />);

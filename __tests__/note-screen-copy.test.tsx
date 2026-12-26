@@ -1,0 +1,56 @@
+/** Which copy the note screen holds up, as the server's answers come in. */
+import { act, renderHook } from "@testing-library/react-native";
+
+import { useNoteCopy } from "@/features/notes/use-note-copy";
+import type { NoteCopy } from "@shared/kept-notes";
+
+jest.mock("expo-router", () => {
+    const { useEffect } = jest.requireActual("react");
+    return { useFocusEffect: (run: () => void) => useEffect(run, [run]) };
+});
+const mockCopies = { read: jest.fn(), refresh: jest.fn() };
+const mockData = {
+    noteCopies: mockCopies,
+    notes: { subscribe: () => () => {}, isOffline: () => false },
+};
+jest.mock("@/features/data/data", () => ({
+    useDataState: () => ({ status: "ready", data: mockData }),
+}));
+
+const copy = (title: string): NoteCopy => ({ title, body: [], html: false, at: 1 });
+const settle = () => act(async () => {});
+
+beforeEach(() => jest.resetAllMocks());
+
+test("the device's copy first, then the newer one of the server", async () => {
+    mockCopies.read.mockResolvedValueOnce(copy("Old")).mockResolvedValue(copy("New"));
+    mockCopies.refresh.mockResolvedValue("kept");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.copy).toEqual(copy("New"));
+});
+
+test("a copy of a note that the server takes away leaves the screen", async () => {
+    mockCopies.read.mockResolvedValueOnce(copy("Old")).mockResolvedValue(null);
+    mockCopies.refresh.mockResolvedValue("gone");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.copy).toBeNull();
+});
+
+test("without an answer the copy stays", async () => {
+    mockCopies.read.mockResolvedValue(copy("Old"));
+    mockCopies.refresh.mockResolvedValue("failed");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.copy).toEqual(copy("Old"));
+});
+
+test("a screen that opened without one does not get one over its editor", async () => {
+    mockCopies.read.mockResolvedValueOnce(null).mockResolvedValue(copy("Fetched"));
+    mockCopies.refresh.mockResolvedValue("kept");
+    const { result } = await renderHook(() => useNoteCopy("personal", "1"));
+    await settle();
+    expect(result.current.copy).toBeNull();
+    expect(mockCopies.refresh).toHaveBeenCalledWith("personal", "1");
+});

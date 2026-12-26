@@ -40,6 +40,7 @@ export function InviteScreen() {
     const send = (typed: string) => {
         const { emails, wrong } = readEmails(typed);
         if (wrong.length) return say(format(words.invalid, { emails: wrong.join(", ") }));
+        if (!emails.length) return say(words.empty);
         if (emails.length > MOST_INVITES) {
             return say(format(words.tooMany, { count: MOST_INVITES }));
         }
