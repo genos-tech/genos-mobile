@@ -57,6 +57,8 @@ export const chatMarks = {
     history: (channelId: string) => `chat-history:${channelId}`,
     /** The messages pinned in it for everyone. */
     pins: (channelId: string) => `chat-pins:${channelId}`,
+    /** Up to when the copy was complete when a look-up saved messages from after a gap. */
+    gap: (channelId: string) => `chat-gap:${channelId}`,
 };
 export const marksOf = (channelId: string) =>
     Object.values(chatMarks).map((keyOf) => keyOf(channelId));
