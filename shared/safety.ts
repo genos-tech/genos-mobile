@@ -57,6 +57,8 @@ export interface Blocked extends Person {
 export interface SafetyState {
     /** The server offers report and block. */
     on: boolean;
+    /** The server has said whether it does, now or before: `on` false means it does not. */
+    heard: boolean;
     /** The newest first. Empty while off. */
     blocked: Blocked[];
     /** The same people, by id. */
@@ -123,7 +125,7 @@ export function createSafety(options: {
     onError?: (error: unknown) => void;
 }) {
     const { store, api, userId: me, teamId, known, now = Date.now, onError = () => {} } = options;
-    let state: SafetyState = { ...OFF, round: 0 };
+    let state: SafetyState = { ...OFF, heard: false, round: 0 };
     const listeners = new Set<() => void>();
     /** Counts the blocks and unblocks made here: a list asked for before one is from before it. */
     let changes = 0;
@@ -180,7 +182,7 @@ export function createSafety(options: {
             const config = await from.get<Row | null>("/api/v2/runtime-config/");
             if (stopped) return;
             if (config?.report_and_block !== true) {
-                publish(OFF);
+                publish({ ...OFF, heard: true });
                 keep();
                 // Asked again meanwhile: it may be on by now.
                 continue;
@@ -188,6 +190,7 @@ export function createSafety(options: {
             const reasons = config.report_reasons_to_support;
             publish({
                 on: true,
+                heard: true,
                 supportReasons: new Set(Array.isArray(reasons) ? reasons.map(text) : []),
             });
             keep();
@@ -247,7 +250,14 @@ export function createSafety(options: {
         /** What is on the device. */
         async open() {
             try {
-                let kept = JSON.parse((await store.mark(KEY)) ?? "null") as {
+                const mark = await store.mark(KEY);
+                // Whether it is offered is the server's word for every team, so a newer one from
+                // the team before wins over this team's copy.
+                if (known?.heard && !known.on) {
+                    publish({ heard: true });
+                    return keep();
+                }
+                let kept = JSON.parse(mark ?? "null") as {
                     supportReasons?: string[];
                     blocked?: Blocked[];
                     complete?: boolean;
@@ -265,10 +275,12 @@ export function createSafety(options: {
                         complete: all || kept?.complete,
                     };
                 }
-                if (!kept) return;
+                // A copy of "nothing" is written only when the server said it is not offered.
+                if (!kept) return publish({ heard: mark !== null });
                 const blocked = Array.isArray(kept.blocked) ? kept.blocked : [];
                 publish({
                     on: true,
+                    heard: true,
                     supportReasons: new Set(kept.supportReasons),
                     blocked,
                     ids: new Set(blocked.map(({ id }) => id)),
