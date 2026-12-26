@@ -33,6 +33,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
+import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
@@ -242,6 +243,12 @@ export function TaskScreen({
     };
 
     const actions = useTaskActions(task);
+    const milestone = task?.isMilestone && task.milestoneId !== null ? task : null;
+    useFreshFavorites(!!milestone);
+    const star = useStar(
+        milestone ? { kind: "milestone", id: milestone.milestoneId!, taskId: milestone.id } : null
+    );
+    useTestPress("milestone-star", star && !star.on ? star.toggle : null);
     const { ask } = useAsk();
     const askGenos =
         ask && task
@@ -262,6 +269,15 @@ export function TaskScreen({
             />
             {address ? (
                 <Stack.Toolbar placement="right">
+                    {star ? (
+                        <Stack.Toolbar.Button
+                            icon={star.on ? "star.fill" : "star"}
+                            accessibilityLabel={
+                                star.on ? t.notes.folder.unstar : t.notes.folder.star
+                            }
+                            onPress={star.toggle}
+                        />
+                    ) : null}
                     <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
                         {askGenos ? (
                             <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>

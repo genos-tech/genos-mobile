@@ -1013,6 +1013,8 @@ export const ja: Messages = {
             reading: "フォルダを確認しています…",
             star: "お気に入りに追加",
             unstar: "お気に入りから削除",
+            starred: "お気に入りに追加しました",
+            unstarred: "お気に入りから削除しました",
             problem: {
                 offline: "オフラインです。接続してからもう一度お試しください。",
                 held: "ほかの人のノートやフォルダがあるため、削除できません。",

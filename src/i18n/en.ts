@@ -1008,6 +1008,8 @@ export const en = {
             reading: "Checking the folder…",
             star: "Add to Favorites",
             unstar: "Remove from Favorites",
+            starred: "Added to Favorites",
+            unstarred: "Removed from Favorites",
             problem: {
                 offline: "You’re offline. Try again when you’re connected.",
                 held: "It holds other people’s notes or folders, so it can’t be deleted.",

@@ -14,6 +14,7 @@ export function BarLink({
     name,
     hint,
     buttons,
+    after,
     children,
 }: {
     to: Href;
@@ -22,6 +23,8 @@ export function BarLink({
     hint: string;
     /** The room of the bar's buttons, where there are more than one on each side. */
     buttons?: number;
+    /** A mark right after the name, which the name makes room for. */
+    after?: ReactNode;
     children: ReactNode;
 }) {
     const maxWidth = useBarRoom(buttons);
@@ -40,6 +43,7 @@ export function BarLink({
             }}
         >
             <View style={{ flexShrink: 1 }}>{children}</View>
+            {after}
             {/* Says that the name opens something. */}
             <SymbolView name="chevron.forward" size={11} tintColor={colors.textTertiary} />
         </Press>
