@@ -12,6 +12,7 @@ import {
     type Question,
     Surface,
 } from "./inbox-server";
+import { GENOS } from "./genos-author";
 import { isNumber } from "./linked";
 import { type AppLink, type NoteKind, parseLink } from "./links";
 import { appFamily, type ViaApp, VIA_APP_NAMES, writtenBy } from "./via-app";
@@ -93,7 +94,6 @@ export interface ActivityRow {
 export const INBOX_PATH = "/workspace/inbox";
 
 /** The app's own name, the same in every language. */
-const GENOS = "Genos";
 
 /** A close that no person made: a merged pull request, or another automation. */
 const closedByGenos = ({ actor, meta }: Feed): boolean => !actor && meta.taskClosed === true;

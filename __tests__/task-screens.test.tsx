@@ -393,6 +393,16 @@ describe("one task", () => {
         }
     );
 
+    test("a comment that Genos wrote has its name and its mark, and is nobody's page", async () => {
+        const server = detailed();
+        server.comments["5"] = [comment(31), comment(32, { senderId: null, senderName: null })];
+        await show(server, <TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        expect(screen.getByText("Genos")).toBeOnTheScreen();
+        expect(screen.getAllByTestId("genos-mark", hidden)).toHaveLength(1);
+        expect(menuChoices("Options for Genos’s comment")).not.toContain("Report comment");
+    });
+
     test("a blocked person's comment that arrives while the task is open is folded", async () => {
         const server = detailed();
         const made = await testTasks(server);
