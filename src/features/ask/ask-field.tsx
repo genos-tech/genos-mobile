@@ -1,14 +1,12 @@
-import { SymbolView } from "expo-symbols";
 import { type ComponentRef, useRef } from "react";
-import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
+import { TextInput, useWindowDimensions, View } from "react-native";
 
+import { SendButton } from "@/components/send-button";
 import { Surface } from "@/features/chat/composer";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, type, useLargeText } from "@/theme";
 import type { Ask } from "@shared/ask";
-
-const ROUND = 34;
 
 /** Where a question is typed. While Genos answers, the button that sends stops the answer. */
 export function AskField({
@@ -63,40 +61,13 @@ export function AskField({
                         },
                     ]}
                 />
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={running ? t.stop : t.send}
-                    accessibilityState={{ disabled: !on }}
-                    disabled={!on}
-                    onPress={running ? ask?.stop : ask?.send}
-                    style={{
-                        width: MIN_TOUCH,
-                        height: MIN_TOUCH,
-                        alignItems: "center",
-                        justifyContent: "center",
-                    }}
-                >
-                    {({ pressed }) => (
-                        <View
-                            style={{
-                                width: ROUND,
-                                height: ROUND,
-                                borderRadius: ROUND / 2,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                backgroundColor: on ? colors.accent : colors.fill2,
-                                opacity: pressed ? 0.7 : 1,
-                            }}
-                        >
-                            <SymbolView
-                                name={running ? "stop.fill" : "arrow.up"}
-                                weight="semibold"
-                                tintColor={on ? colors.onAccent : colors.textTertiary}
-                                size={running ? 14 : 18}
-                            />
-                        </View>
-                    )}
-                </Pressable>
+                <SendButton
+                    label={running ? t.stop : t.send}
+                    icon={running ? "stop.fill" : "arrow.up"}
+                    ready={on}
+                    busy={false}
+                    onPress={() => (running ? ask?.stop() : ask?.send())}
+                />
             </View>
         </Surface>
     );
