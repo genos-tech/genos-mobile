@@ -228,6 +228,15 @@ describe("joining", () => {
         });
     });
 
+    test("whom one can ring, and ringing one of them", async () => {
+        const get = jest.fn(async () => ({ people: ["ben", 7] }));
+        const asked = createHuddleServer({ get, post } as never, async () => "device-1");
+        await expect(asked.ringable("h1")).resolves.toEqual(["ben"]);
+        expect(get).toHaveBeenCalledWith("/api/v3/huddles/h1/ring/");
+        await asked.ring("h1", "ben");
+        expect(post).toHaveBeenCalledWith("/api/v3/huddles/h1/ring/", { userId: "ben" });
+    });
+
     test("an address that is no media server is not used", async () => {
         post.mockResolvedValue({ huddle: direct(), url: "https://x.example", token: "t" });
         await expect(server.join("c1")).rejects.toMatchObject({ code: "failed" });

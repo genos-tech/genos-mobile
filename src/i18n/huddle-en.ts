@@ -35,6 +35,32 @@ export const huddleEn = {
         speaking: "{name} is speaking",
         screenOf: "{name}’s screen",
     },
+    /** Emoji on one's own picture for a moment, and a hand that stays up. */
+    signals: {
+        react: "React",
+        reactWith: "React with {emoji}",
+        raiseHand: "Raise hand",
+        lowerHand: "Lower hand",
+        handUp: "hand raised",
+        raised: "{name} raised a hand",
+    },
+    /** Who is in the call, and who of the chat can be rung into it. */
+    invite: {
+        title: "People",
+        inCall: "In the call",
+        notHere: "Not here yet",
+        search: "Search people",
+        ring: "Ring",
+        ringName: "Ring {name}",
+        ringing: "Ringing…",
+        everyoneHere: "Everyone in this chat is here.",
+        loadFailed: "Couldn’t load who can be rung.",
+        tryAgain: "Try again",
+        ringFailed: "Couldn’t ring {name}. Try again.",
+        tooMany: "Too many rings. Wait a minute.",
+    },
+    openChat: "Open the chat",
+    openChatNew: "Open the chat, new messages",
     ring: {
         isCalling: "is calling you",
         isCallingInto: "is calling you into {chat}",

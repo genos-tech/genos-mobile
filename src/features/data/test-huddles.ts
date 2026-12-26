@@ -54,9 +54,18 @@ export async function testHuddles(userId: string): Promise<Test> {
 
     function createHuddleRoom(events: {
         onPeople: () => void;
+        onMessage: (from: string, text: string) => void;
         onClosed: (reason: CloseReason) => void;
     }): HuddleRoom<never> {
         let micOn = false;
+        /** A hand, and a reaction that is still there when the picture is taken. */
+        function signal() {
+            events.onMessage(joined.participants[1]!.id, '{"t":"hand","up":true}');
+            const react = () =>
+                events.onMessage(joined.participants[2]!.id, '{"t":"react","e":"🎉"}');
+            react();
+            setInterval(react, 3000);
+        }
         const person = (id: string, more: Partial<RoomPerson<never>>): RoomPerson<never> => ({
             id,
             isMe: false,
@@ -69,6 +78,7 @@ export async function testHuddles(userId: string): Promise<Test> {
         return {
             connect: async () => {
                 if (what === "moved") setTimeout(() => events.onClosed("moved"), 100);
+                if (what === "5") setTimeout(signal, 500);
             },
             people: () => [
                 ...joined.participants.map(({ id }, at) =>
@@ -85,6 +95,8 @@ export async function testHuddles(userId: string): Promise<Test> {
                 throw new DeviceFailed("missing");
             },
             turnCamera: async () => {},
+            canSend: () => true,
+            send: async () => {},
             leave: () => {},
         };
     }
@@ -116,6 +128,8 @@ export async function testHuddles(userId: string): Promise<Test> {
             }),
             stay: async () => {},
             dismiss: async () => {},
+            ringable: async () => NAMES.slice(others).map(testId),
+            ring: async () => {},
         },
         media: {
             createHuddleRoom,

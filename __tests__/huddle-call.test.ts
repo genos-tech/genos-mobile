@@ -6,7 +6,15 @@ import {
     type RoomEvents,
     type RoomPerson,
 } from "@shared/huddle-call";
-import { createHuddles, HuddleRefused, type JoinAnswer, type LiveHuddle } from "@shared/huddles";
+import { ApiError } from "@shared/api";
+import { REACTION_MS } from "@shared/huddle-signals";
+import {
+    createHuddles,
+    HuddleRefused,
+    type JoinAnswer,
+    type LiveHuddle,
+    RING_MS,
+} from "@shared/huddles";
 
 const ME = "me";
 const WANTS = { microphone: true, camera: false };
@@ -29,6 +37,10 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
         })
     );
     const stay = jest.fn(async () => {});
+    const ringable = jest.fn(async () => ["clara"]);
+    const ring = jest.fn(async (_huddle: string, _user: string) => {});
+    const onHand = jest.fn();
+    const sent: [string, string?][] = [];
     const huddles = createHuddles({
         server: { live, dismiss: async () => {} },
         userId: ME,
@@ -45,11 +57,12 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
     const onEnd = jest.fn();
     const onStayFailed = jest.fn();
     const call = createHuddleCall<string>({
-        server: { live, join, stay },
+        server: { live, join, stay, ringable, ring },
         huddles,
         userId: ME,
         onEnd,
         onStayFailed,
+        onHand,
         createRoom: async (events) => {
             const room = { events, there: [...others], left: false, mic: false, camera: false };
             rooms.push(room);
@@ -78,6 +91,8 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
                     room.camera = on;
                 },
                 turnCamera: async () => {},
+                canSend: () => true,
+                send: async (text, to) => void sent.push(to ? [text, to] : [text]),
                 leave: () => {
                     room.left = true;
                 },
@@ -91,6 +106,10 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
         live,
         join,
         stay,
+        ringable,
+        ring,
+        onHand,
+        sent,
         rooms,
         failing,
         onEnd,
@@ -317,4 +336,118 @@ test("a call in another chat ends when the new one starts", async () => {
     expect(rooms[0]!.left).toBe(true);
     expect(call.get()).toMatchObject({ chatName: "Again", phase: "connected" });
     expect(onEnd).not.toHaveBeenCalled();
+});
+
+describe("reactions and hands", () => {
+    const HAND = '{"t":"hand","up":true}';
+    const of = (call: ReturnType<typeof setUp>["call"], userId: string) =>
+        call.get()!.people.find((person) => person.userId === userId)!;
+
+    test("a reaction goes to everybody, and stands on one's face for a moment", async () => {
+        const { call, enter, sent, wait } = setUp();
+        await enter();
+        // Who has a hand up is asked on the way in.
+        expect(sent).toEqual([['{"t":"ask"}']]);
+        call.react("🎉");
+        expect(sent.at(-1)).toEqual(['{"t":"react","e":"🎉"}']);
+        expect(of(call, ME).reaction).toBe("🎉");
+        await wait(REACTION_MS - 100);
+        call.react("👍");
+        await wait(200);
+        expect(of(call, ME).reaction).toBe("👍");
+        await wait(REACTION_MS);
+        expect(of(call, ME).reaction).toBeNull();
+    });
+
+    test("those of the others show, and a hand is told once", async () => {
+        const { call, enter, room, onHand, wait } = setUp();
+        await enter();
+        const { events } = room();
+        events.onMessage("place-ben", '{"t":"react","e":"❤️"}');
+        events.onMessage("place-ben", HAND);
+        events.onMessage("place-ben", HAND);
+        expect(of(call, "ben")).toMatchObject({ reaction: "❤️", handUp: true });
+        expect(onHand.mock.calls).toEqual([["ben"]]);
+        await wait(REACTION_MS);
+        expect(of(call, "ben")).toMatchObject({ reaction: null, handUp: true });
+        events.onMessage("place-ben", '{"t":"hand","up":false}');
+        expect(of(call, "ben").handUp).toBe(false);
+    });
+
+    test.each(["", "null", "[]", "7", '{"t":"react","e":"💣"}', '{"t":"hand","up":"yes"}'])(
+        "%p is not one of ours",
+        async (text) => {
+            const { call, enter, room } = setUp();
+            await enter();
+            room().events.onMessage("place-ben", text);
+            expect(of(call, "ben")).toMatchObject({ reaction: null, handUp: false });
+        }
+    );
+
+    test("who comes later hears of a hand that is up, and one who asks too, but not each time", async () => {
+        const { call, enter, room, sent } = setUp();
+        await enter();
+        const { events } = room();
+        events.onArrived("place-clara");
+        events.onMessage("place-ben", '{"t":"ask"}');
+        expect(sent).toHaveLength(1);
+        call.raiseHand(true);
+        expect(sent.at(-1)).toEqual([HAND]);
+        events.onArrived("place-clara");
+        expect(sent.at(-1)).toEqual([HAND, "place-clara"]);
+        events.onMessage("place-ben", '{"t":"ask"}');
+        events.onMessage("place-ben", '{"t":"ask"}');
+        expect(sent.filter(([, to]) => to === "place-ben")).toHaveLength(1);
+    });
+
+    test("one's hand stays up through a lost connection, and goes with the call", async () => {
+        const { call, enter, room, rooms, sent, wait } = setUp();
+        await enter();
+        room().events.onMessage("place-ben", HAND);
+        call.raiseHand(true);
+        room().events.onClosed("lost");
+        expect(of(call, ME).handUp).toBe(true);
+        expect(of(call, "ben").handUp).toBe(false);
+        expect(call.get()!.canReact).toBe(false);
+        sent.length = 0;
+        await wait(100);
+        expect(rooms).toHaveLength(2);
+        expect(sent).toEqual([['{"t":"ask"}'], [HAND]]);
+        expect(call.get()!.canReact).toBe(true);
+        await enter();
+        expect(of(call, ME).handUp).toBe(false);
+    });
+});
+
+describe("ringing somebody into the call", () => {
+    test("asks the server, and says until when it rings", async () => {
+        const { call, enter, ring, wait } = setUp();
+        await enter();
+        await expect(call.ringable()).resolves.toEqual(["clara"]);
+        await expect(call.ring("clara")).resolves.toBeNull();
+        expect(ring).toHaveBeenCalledWith("h1", "clara");
+        expect(call.get()!.rung.get("clara")).toBe(Date.now() + RING_MS);
+        // In a group the line under the name goes on with the time.
+        expect(call.get()!.ringingUntil).toBeNull();
+        await wait();
+    });
+
+    test("a no takes it back", async () => {
+        const { call, enter, ring } = setUp();
+        await enter();
+        ring.mockRejectedValueOnce(new ApiError("server", 429));
+        await expect(call.ring("clara")).resolves.toBe("tooMany");
+        ring.mockRejectedValueOnce(new ApiError("offline"));
+        await expect(call.ring("clara")).resolves.toBe("failed");
+        expect(call.get()!.rung.size).toBe(0);
+    });
+
+    test("the other one of a direct chat is called again", async () => {
+        const { call, enter, wait } = setUp({ kind: 1, others: [] });
+        await enter();
+        await wait(RING_MS + 1000);
+        const late = call.get()!.ringingUntil!;
+        await call.ring("ben");
+        expect(call.get()!.ringingUntil).toBeGreaterThan(late);
+    });
 });

@@ -92,6 +92,10 @@ async function device(change: Promise<unknown>): Promise<void> {
 
 /** A blip that mends itself this fast is not worth a word. */
 const BLIP_MS = 1500;
+/** The messages of this app in a call: the web's own name for them. */
+const TOPIC = "genos";
+/** Ours are far shorter. */
+const MAX_BYTES = 100;
 const CAMERA = { resolution: VideoPresets.h720.resolution };
 
 /** The system's own list of where the sound goes: the phone, its speaker, headphones, a car. */
@@ -164,6 +168,16 @@ export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
     ] as const) {
         room.on(event, changed);
     }
+    room.on(RoomEvent.DataReceived, (data, participant, _kind, topic) => {
+        if (left || !participant || topic !== TOPIC || data.byteLength > MAX_BYTES) return;
+        events.onMessage(participant.identity, new TextDecoder().decode(data));
+    });
+    room.on(RoomEvent.ParticipantConnected, ({ identity }) => {
+        if (!left) events.onArrived(identity);
+    });
+    room.on(RoomEvent.ParticipantDisconnected, ({ identity }) => {
+        if (!left) events.onGone(identity);
+    });
     room.on(RoomEvent.SignalReconnecting, () => {
         clearTimeout(blip);
         blip = setTimeout(events.onReconnecting, BLIP_MS);
@@ -205,6 +219,13 @@ export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
             await device(track.restartTrack({ ...CAMERA, facingMode: other }));
             facing = other;
         },
+        canSend: () => room.localParticipant.permissions?.canPublishData === true,
+        send: (text, to) =>
+            room.localParticipant.publishData(new TextEncoder().encode(text), {
+                reliable: true,
+                topic: TOPIC,
+                ...(to && { destinationIdentities: [to] }),
+            }),
         leave() {
             left = true;
             clearTimeout(blip);

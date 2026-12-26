@@ -6,7 +6,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import { useIsFocused, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { type ComponentProps, useEffect, useState } from "react";
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
@@ -21,7 +21,10 @@ import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
 
 import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
+import { showPeople } from "./open-huddle";
+import { ReactTray } from "./react-tray";
 import { ROUND, RoundButton } from "./round-button";
+import { SignalMarks } from "./signal-marks";
 import { timeOf, useEverySecond } from "./time";
 
 const GAP = spacing.sm;
@@ -33,7 +36,9 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const t = messages.huddle;
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const window = useWindowDimensions();
     const call = useCall();
+    const [reacting, setReacting] = useState(false);
     const focused = useIsFocused();
     const [area, setArea] = useState({ width: 0, height: 0 });
     useKeepAwake("huddle");
@@ -72,6 +77,12 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const fits = (area.height - shared - GAP * (lines - 1)) / Math.max(1, lines);
     const height = Math.max(LEAST_TILE, Math.floor(fits));
     const width = Math.floor((area.width - GAP * (columns - 1)) / columns);
+    const below = Math.max(insets.bottom, spacing.md);
+    // All of them in one line, also on the narrowest phone with the camera on.
+    const buttons = me?.camera ? 6 : 5;
+    const room = window.width - 2 * spacing.sm;
+    const round = Math.min(ROUND, Math.floor((room - GAP * (buttons - 1)) / buttons));
+    const { canReact } = call;
 
     return (
         <View
@@ -79,7 +90,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                 flex: 1,
                 gap: spacing.md,
                 paddingTop: insets.top + spacing.xs,
-                paddingBottom: Math.max(insets.bottom, spacing.md),
+                paddingBottom: below,
                 backgroundColor: colors.background,
             }}
         >
@@ -91,7 +102,11 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     paddingHorizontal: spacing.sm,
                 }}
             >
-                <PutAway label={t.controls.minimize} onPress={() => router.back()} />
+                <BarButton
+                    icon="chevron.down"
+                    label={t.controls.minimize}
+                    onPress={() => router.back()}
+                />
                 <View style={{ flex: 1, alignItems: "center" }}>
                     <ThemedText
                         variant="headline"
@@ -103,8 +118,16 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     </ThemedText>
                     <Standing />
                 </View>
-                {/* As wide as the arrow, so that the name stands in the middle. */}
-                <View style={{ width: MIN_TOUCH }} />
+                {moved ? (
+                    // As wide as the arrow, so that the name stands in the middle.
+                    <View style={{ width: MIN_TOUCH }} />
+                ) : (
+                    <BarButton
+                        icon="person.badge.plus"
+                        label={t.invite.title}
+                        onPress={showPeople}
+                    />
+                )}
             </View>
             <View
                 style={{ flex: 1, marginHorizontal: spacing.md }}
@@ -152,6 +175,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     <>
                         <RoundButton
                             icon={me?.micOn ? "mic.fill" : "mic.slash.fill"}
+                            size={round}
                             on={!!me?.micOn}
                             label={me?.micOn ? t.controls.mute : t.controls.unmute}
                             disabled={!usable}
@@ -159,6 +183,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                         />
                         <RoundButton
                             icon={me?.camera ? "video.fill" : "video.slash.fill"}
+                            size={round}
                             on={!!me?.camera}
                             label={me?.camera ? t.controls.cameraOff : t.controls.cameraOn}
                             disabled={!usable}
@@ -167,6 +192,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                         {me?.camera ? (
                             <RoundButton
                                 icon="arrow.triangle.2.circlepath.camera"
+                                size={round}
                                 label={t.controls.turnCamera}
                                 disabled={!usable}
                                 onPress={() => void openCall()?.turnCamera()}
@@ -174,24 +200,51 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                         ) : null}
                         <RoundButton
                             icon="speaker.wave.2.fill"
+                            size={round}
                             label={t.controls.speaker}
                             disabled={!usable}
                             onPress={() => void loadedMedia()?.chooseSpeaker()}
+                        />
+                        <RoundButton
+                            icon={me?.handUp ? "hand.raised.fill" : "face.smiling"}
+                            emoji={me?.reaction}
+                            size={round}
+                            on={!!me?.handUp}
+                            open={reacting && canReact}
+                            label={t.signals.react}
+                            disabled={!canReact}
+                            onPress={() => setReacting(!reacting)}
                         />
                     </>
                 )}
                 <RoundButton
                     danger
                     icon="phone.down.fill"
+                    size={round}
                     label={t.controls.leave}
                     onPress={() => openCall()?.leave()}
                 />
             </View>
+            {reacting && canReact ? (
+                <ReactTray
+                    bottom={below + ROUND + GAP}
+                    handUp={!!me?.handUp}
+                    onClose={() => setReacting(false)}
+                />
+            ) : null}
         </View>
     );
 }
 
-function PutAway({ label, onPress }: { label: string; onPress: () => void }) {
+function BarButton({
+    icon,
+    label,
+    onPress,
+}: {
+    icon: ComponentProps<typeof SymbolView>["name"];
+    label: string;
+    onPress: () => void;
+}) {
     return (
         <Press
             accessibilityRole="button"
@@ -204,7 +257,7 @@ function PutAway({ label, onPress }: { label: string; onPress: () => void }) {
                 justifyContent: "center",
             }}
         >
-            <SymbolView name="chevron.down" tintColor={colors.text} size={20} weight="semibold" />
+            <SymbolView name={icon} tintColor={colors.text} size={20} weight="semibold" />
         </Press>
     );
 }
@@ -372,14 +425,19 @@ function PersonTile({
     width: number;
     height: number;
 }) {
-    const t = useMessages().huddle.people;
+    const { people: t, signals } = useMessages().huddle;
     const Video = loadedMedia()?.HuddleVideo;
     const name = person.isMe ? t.you : (nameOf(person.userId) ?? t.someone);
-    const label = person.speaking
-        ? format(t.speaking, { name })
-        : person.micOn
-          ? name
-          : format(t.muted, { name });
+    const label = [
+        person.speaking
+            ? format(t.speaking, { name })
+            : person.micOn
+              ? name
+              : format(t.muted, { name }),
+        person.handUp && signals.handUp,
+    ]
+        .filter(Boolean)
+        .join(", ");
     const face = Math.min(112, Math.round(Math.min(width, height) * 0.45));
     return (
         <View
@@ -409,6 +467,7 @@ function PersonTile({
                 />
             )}
             <NameTag name={name} muted={!person.micOn} />
+            <SignalMarks person={person} />
             {/* Over the picture, which would hide a border of the tile. */}
             {person.speaking ? (
                 <View

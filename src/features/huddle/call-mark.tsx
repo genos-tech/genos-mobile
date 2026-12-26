@@ -16,10 +16,13 @@ import { timeOf, useEverySecond } from "./time";
 /** The bar at the top of a screen. The mark stands below it, where a large title leaves room. */
 const BAR = 56;
 
+/** The screens of a huddle itself. */
+const HUDDLE = ["/call", "/call-people", "/huddle"];
+
 export function CallMark() {
     const call = useCall();
     const path = usePathname();
-    return call && path !== "/call" && path !== "/huddle" ? <Mark /> : null;
+    return call && !HUDDLE.includes(path) ? <Mark /> : null;
 }
 
 function Mark() {

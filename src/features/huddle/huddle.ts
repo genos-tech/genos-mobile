@@ -14,7 +14,9 @@ import { deviceId } from "@/platform/device-id";
 import { haptics } from "@/platform/haptics";
 import type { Picture } from "@/platform/huddle-room";
 import { log } from "@/platform/log";
+import { announce } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
+import { format } from "@shared/format";
 import {
     type Call,
     createHuddleCall,
@@ -89,20 +91,31 @@ interface Team {
     name: (userId: string) => string | undefined;
 }
 let team: Team | null = null;
+/** The one that was open when the call began: it knows who else is in the call's chat. */
+let teamOfCall: Team | null = null;
 /** Who was in a call, or rang, may not be in the team that opened meanwhile. */
 const names = new Map<string, string>();
 
 export function nameOf(userId: string | null): string | null {
     if (!userId) return null;
-    const name = team?.name(userId);
+    const name = team?.name(userId) || teamOfCall?.name(userId);
     if (name) names.set(userId, name);
     return name || (names.get(userId) ?? null);
 }
 
+/** Said wherever the person is in the app, for who does not see it. */
+function onHand(userId: string | null) {
+    const t = getMessages().huddle;
+    announce(format(t.signals.raised, { name: nameOf(userId) ?? t.people.someone }));
+}
+
 /** For the person who is signed in, at each team that opens. A call of theirs goes on. */
 export function startHuddles(userId: string, now: Team, test?: Invented): void {
-    team = now;
-    if (parts?.userId === userId) return;
+    if (parts?.userId === userId) {
+        if (parts.call.get()) teamOfCall ??= team;
+        team = now;
+        return;
+    }
     stopHuddles();
     team = now;
     if (test) {
@@ -122,10 +135,14 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
         onEnd,
         onStayFailed: () =>
             showToast({ text: getMessages().huddle.messages.stayFailed, tone: "problem" }),
+        onHand,
         onError,
     });
     huddles.subscribe(tell);
-    call.subscribe(tell);
+    call.subscribe(() => {
+        if (!call.get()) teamOfCall = null;
+        tell();
+    });
     parts = { userId, huddles, call };
     tell();
 }
@@ -135,6 +152,7 @@ export function stopHuddles(): void {
     const was = parts;
     parts = null;
     team = null;
+    teamOfCall = null;
     names.clear();
     was?.call.stop();
     was?.huddles.stop();

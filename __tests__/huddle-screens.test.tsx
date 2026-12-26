@@ -1,12 +1,13 @@
 /** What a huddle shows, and what its buttons do. The media library itself needs an iPhone. */
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Vibration } from "react-native";
+import { AccessibilityInfo, Vibration } from "react-native";
 
 import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
 import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
 import { HuddleButton } from "@/features/huddle/huddle-button";
+import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
 import { RingCard } from "@/features/huddle/ring-card";
 import { StartScreen } from "@/features/huddle/start-screen";
@@ -19,7 +20,8 @@ import { HuddleRefused } from "@shared/huddles";
 const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
 let mockPath = "/";
 jest.mock("expo-router", () => ({
-    router: { navigate: jest.fn() },
+    router: { navigate: jest.fn(), push: jest.fn() },
+    Stack: { SearchBar: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
     useRouter: () => mockRouter,
     useIsFocused: () => true,
     usePathname: () => mockPath,
@@ -59,6 +61,9 @@ let device: Error | null;
 const join = jest.fn();
 const dismiss = jest.fn(async () => {});
 const stay = jest.fn(async () => {});
+const ringable = jest.fn(async () => ["clara", "ben"]);
+const ring = jest.fn(async (_huddle: string, _user: string) => {});
+let sent: string[];
 const chooseSpeaker = jest.fn(async () => {});
 
 /** Huddles as the server's list has them, with `others` in the group's one. */
@@ -98,6 +103,8 @@ async function setUp({
                 join,
                 stay,
                 dismiss,
+                ringable,
+                ring,
             },
             media: {
                 createHuddleRoom: (given) => {
@@ -114,6 +121,8 @@ async function setUp({
                         },
                         setCamera: async () => {},
                         turnCamera: async () => {},
+                        canSend: () => true,
+                        send: async (text) => void sent.push(text),
                         leave: () => {},
                     };
                 },
@@ -143,6 +152,7 @@ async function drawCall() {
 beforeEach(() => {
     jest.clearAllMocks();
     speaking = null;
+    sent = [];
     device = null;
     mockPath = "/";
 });
@@ -289,6 +299,87 @@ describe("the call", () => {
         await fireEvent.press(screen.getByLabelText("Move it here"));
         await act(async () => {});
         expect(screen.getByLabelText("Mute")).toBeOnTheScreen();
+    });
+
+    test("a reaction shows on the button and on one's picture, and the tray goes", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+        await press("React");
+        await press("React with 🎉");
+        expect(sent.at(-1)).toBe('{"t":"react","e":"🎉"}');
+        expect(screen.queryByLabelText("Raise hand")).toBeNull();
+        expect(screen.getAllByText("🎉")).toHaveLength(2);
+        await press("React");
+        await press("Raise hand");
+        expect(screen.getByLabelText("You, hand raised")).toBeOnTheScreen();
+        await press("React");
+        await press("Lower hand");
+        expect(screen.getByLabelText("You")).toBeOnTheScreen();
+        await press("React");
+        const outside = screen.getByTestId("tray-outside", { includeHiddenElements: true });
+        await fireEvent.press(outside);
+        expect(screen.queryByLabelText("Raise hand")).toBeNull();
+    });
+
+    test("a hand of somebody else is on their picture, and read aloud", async () => {
+        const said = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await act(async () => events.onMessage("place-ben", '{"t":"hand","up":true}'));
+        expect(screen.getByLabelText("Ben Okafor, hand raised")).toBeOnTheScreen();
+        expect(said).toHaveBeenCalledWith("Ben Okafor raised a hand", { queue: true });
+    });
+
+    test("who is not here can be rung, one by one", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("People"));
+        expect(router.push).toHaveBeenCalledWith("/call-people");
+        await screen.unmount();
+        await render(<PeopleSheet />);
+        expect(await screen.findByLabelText("Not here yet, 1")).toBeOnTheScreen();
+        // In the call already, whatever the server's list says.
+        expect(screen.queryByLabelText("Ring Ben Okafor")).toBeNull();
+        await fireEvent.press(screen.getByLabelText("Ring Clara Lind"));
+        expect(ring).toHaveBeenCalledWith("h1", "clara");
+        expect(screen.getByText("Ringing…")).toBeOnTheScreen();
+        // She comes: the list is asked for again.
+        there.push("clara");
+        ringable.mockResolvedValueOnce([]);
+        await act(async () => {
+            openHuddles()!.onEvent("huddle.updated", {
+                huddleId: "h1",
+                channelId: "c1",
+                participants: there.map(place),
+            });
+            events.onPeople();
+        });
+        expect(screen.getByText("Everyone in this chat is here.")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Clara Lind, microphone off")).toBeOnTheScreen();
+    });
+
+    test("nobody was rung: it is said, and can be tried again", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        ringable.mockRejectedValueOnce(new Error("offline"));
+        await render(<PeopleSheet />);
+        await fireEvent.press(await screen.findByLabelText("Try again"));
+        ring.mockRejectedValueOnce(new Error("offline"));
+        await fireEvent.press(await screen.findByLabelText("Ring Clara Lind"));
+        expect(await screen.findByText("Couldn’t ring Clara Lind. Try again.")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Ring Clara Lind")).toBeOnTheScreen();
+    });
+
+    test("the list of people goes with the call", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await render(<PeopleSheet />);
+        await act(async () => openCall()!.leave());
+        expect(mockRouter.back).toHaveBeenCalled();
     });
 
     test("an end that the person did not choose is said", async () => {
