@@ -40,6 +40,7 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
@@ -99,6 +100,8 @@ export interface Data {
     tasks: Tasks;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** What is read of a note while that editor loads. */
+    noteCopies: NoteCopies;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -293,6 +296,12 @@ async function start(account: OpenAccount): Promise<Running> {
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
+    const noteCopies = createNoteCopies({
+        store,
+        load:
+            asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
+        onError,
+    });
     /** With no server there is nothing to find. */
     let gifs: Data["gifs"] = async () => readGifs(null);
     if (!api || !liveBase) {
@@ -402,6 +411,7 @@ async function start(account: OpenAccount): Promise<Running> {
             flags,
             tasks,
             notes,
+            noteCopies,
             sync: null,
             reads: null,
             room,
@@ -427,6 +437,7 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => notes.stop(),
+                    () => noteCopies.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -534,7 +545,10 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
-        notes: () => notes.fresh(FRESH_NOTES_MS),
+        notes: async () => {
+            const lists = await notes.fresh(FRESH_NOTES_MS);
+            if (lists && !ended) await noteCopies.ahead(lists);
+        },
         pictures: files.ahead,
         onError,
     });
@@ -591,6 +605,7 @@ async function start(account: OpenAccount): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => notes.stop(),
+            () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -679,6 +694,7 @@ async function start(account: OpenAccount): Promise<Running> {
         flags,
         tasks,
         notes,
+        noteCopies,
         sync,
         reads,
         room,

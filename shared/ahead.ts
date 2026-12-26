@@ -39,7 +39,7 @@ export interface AheadOptions {
     catchUp: (channelId: string) => Promise<boolean>;
     /** Left out: no tasks are fetched. */
     tasks?: TaskServer;
-    /** The lists of notes. */
+    /** The lists of notes, and the notes the person is likely to open. */
     notes?: () => Promise<unknown>;
     /** Left out: no pictures are fetched. It saves nothing over mobile data. */
     pictures?: (address: string) => Promise<boolean>;
