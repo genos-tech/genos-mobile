@@ -131,6 +131,7 @@ test("the view keeps nothing and lets the library open nothing by itself", async
         originWhitelist: ["*"],
         incognito: true,
         allowFileAccess: false,
+        limitsNavigationsToAppBoundDomains: true,
         setSupportMultipleWindows: false,
     });
 });

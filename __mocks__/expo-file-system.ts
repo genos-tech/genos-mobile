@@ -42,6 +42,9 @@ export class File extends Entry {
     get size() {
         return fs.statSync(this.path).size;
     }
+    async text() {
+        return fs.readFileSync(this.path, "utf8");
+    }
     writeSync(content: string | Uint8Array, options?: { encoding?: "base64" }) {
         fs.writeFileSync(
             this.path,

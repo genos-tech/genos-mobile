@@ -41,6 +41,13 @@ const visitOf = (view: FakeView | undefined): number | undefined => {
 
 const ON_THE_SITE = "https://genosai.dev/workspace/x";
 
+/** The view starts on the page that takes the stored code and goes straight on: here at once. */
+const goneOn = (uri: string) => {
+    const address = new URL(uri);
+    const next = address.searchParams.get("next");
+    return address.pathname === "/app/code-boot.html" && next ? `${address.origin}${next}` : uri;
+};
+
 const message = (view: FakeView, words: object, url = ON_THE_SITE) =>
     view.props.onMessage({ nativeEvent: { data: JSON.stringify(words), url } });
 
@@ -57,7 +64,7 @@ function WebView({ ref, ...props }: Record<string, any>) {
         () =>
             web.views.push({
                 props,
-                addresses: [props.source.uri ?? "about:blank"],
+                addresses: [props.source.uri ? goneOn(props.source.uri) : "about:blank"],
                 told: [],
                 gone: false,
             }) - 1

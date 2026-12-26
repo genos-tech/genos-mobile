@@ -5,6 +5,7 @@
  * A web part gets the short-lived access token at most. The renewal token never leaves the app.
  */
 import { GENOS_WEB_HOST } from "./links";
+import { CODE_PATH, type ToBootWeb } from "./web-code";
 
 export type WebPartSource =
     /** A page of the Genos web app, by path; see `web-address.ts`. */
@@ -48,7 +49,11 @@ export type FromWeb =
     /** The page has no header of its own: the app's bar shows this (only asked for by `bar=1`). */
     | { type: "bar"; bar: Bar }
     /** A Genos address to copy: a tap in the app's bar gives the page no clipboard. */
-    | { type: "copy-link"; url: string };
+    | { type: "copy-link"; url: string }
+    /** The page before the web app asks for the stored code (`web-code.ts`). */
+    | { type: "code-wanted" }
+    /** The code files the view has, for the app to keep. */
+    | { type: "code-list"; paths: string[] };
 
 /** Everything the app tells a web part. */
 export type ToWeb =
@@ -61,6 +66,8 @@ export type ToWeb =
 const LONGEST_MESSAGE = 4_096;
 /** A bar carries the words of a whole menu. */
 const LONGEST_BAR = 8_192;
+/** A list of a few hundred file names. */
+const LONGEST_LIST = 65_536;
 const LONGEST_LABEL = 200;
 /** More than a phone's bar and menu can sensibly hold. */
 const MOST_BUTTONS = 3;
@@ -122,7 +129,7 @@ export const isNoteFrame = (url: string, api: string | null) =>
     api !== null && url.startsWith(`${api}/h/`);
 
 export function parseFromWeb(data: unknown): FromWeb | null {
-    if (typeof data !== "string" || data.length > LONGEST_BAR) return null;
+    if (typeof data !== "string" || data.length > LONGEST_LIST) return null;
     let value: unknown;
     try {
         value = JSON.parse(data);
@@ -131,15 +138,25 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     }
     if (!value || typeof value !== "object") return null;
     const { type, url } = value as Record<string, unknown>;
-    if (type !== "bar" && data.length > LONGEST_MESSAGE) return null;
+    const longest = type === "code-list" ? LONGEST_LIST : type === "bar" ? LONGEST_BAR : null;
+    if (data.length > (longest ?? LONGEST_MESSAGE)) return null;
     if (
         type === "ready" ||
         type === "drawn" ||
         type === "need-token" ||
         type === "close" ||
-        type === "account-changed"
+        type === "account-changed" ||
+        type === "code-wanted"
     ) {
         return { type };
+    }
+    if (type === "code-list") {
+        const { paths } = value as { paths?: unknown };
+        if (!Array.isArray(paths)) return null;
+        return {
+            type,
+            paths: paths.filter((path) => typeof path === "string" && CODE_PATH.test(path)),
+        };
     }
     if (type === "open-link" && typeof url === "string") return { type, url };
     // Only an address of Genos itself goes to the clipboard.

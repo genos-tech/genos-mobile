@@ -9,6 +9,7 @@ import { testGrant } from "@/features/session/test-session";
 import { keptView } from "@/features/web/kept-view";
 import { KeptViewKeeper, LONGEST_PAGE_MS, WARM_AFTER_MS } from "@/features/web/kept-view-keeper";
 import { KeptWebPart } from "@/features/web/kept-web-part";
+import { keepCode } from "@/platform/web-code";
 
 import type { Bar } from "@shared/web-part";
 
@@ -23,6 +24,10 @@ jest.mock("@/platform/key-store", () => {
     };
 });
 jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn(async () => {}) }));
+jest.mock("@/platform/web-code", () => ({
+    storedCode: jest.fn(async () => [["/assets/a.js", "0".repeat(64), "a();"]]),
+    keepCode: jest.fn(async () => {}),
+}));
 
 const opened = jest.fn();
 const copied = jest.fn();
@@ -150,6 +155,42 @@ describe("the web app starts once", () => {
         await back();
         expect(web.view()!.addresses).toHaveLength(visits);
         expect(covered("1")).toBe(false);
+    });
+});
+
+describe("the code the phone keeps", () => {
+    const BOOT = "https://genosai.dev/app/code-boot.html?next=%2Fapp%2Fidle";
+
+    test("the view starts on the page that takes it, on the way to its own", async () => {
+        await start();
+        await go("/a");
+        const { uri } = web.view()!.props.source;
+        const address = new URL(uri);
+        expect(`${address.origin}${address.pathname}`).toBe(
+            "https://genosai.dev/app/code-boot.html"
+        );
+        expect(address.searchParams.get("next")).toMatch(
+            /^\/app\/workspace\/notes\/my\/1\?.*kept=\d+$/
+        );
+    });
+
+    test("that page is given what the phone has, and then told that this was all", async () => {
+        await start();
+        await act(async () => jest.advanceTimersByTime(WARM_AFTER_MS));
+        await say({ type: "code-wanted" }, BOOT);
+        expect(web.view()!.told).toEqual([
+            { type: "code", files: [["/assets/a.js", "0".repeat(64), "a();"]] },
+            { type: "code-done" },
+        ]);
+    });
+
+    test("the files a view names are kept, and only from a page of Genos", async () => {
+        await start();
+        await act(async () => jest.advanceTimersByTime(WARM_AFTER_MS));
+        await say({ type: "code-list", paths: ["/assets/a.js"] }, "https://example.com/app/x");
+        expect(keepCode).not.toHaveBeenCalled();
+        await say({ type: "code-list", paths: ["/assets/a.js"] });
+        expect(keepCode).toHaveBeenCalledWith(["/assets/a.js"]);
     });
 });
 

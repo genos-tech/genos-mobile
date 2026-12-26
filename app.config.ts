@@ -72,6 +72,9 @@ const config: ExpoConfig = {
         supportsTablet: false,
         // HTTPS only. A test build may also reach a development server on the local network.
         infoPlist: {
+            // The web views may go to genosai.dev and to pages of the app's own, and only there
+            // may the web app's worker run, which serves the kept code (MIP-3847).
+            WKAppBoundDomains: ["genosai.dev"],
             NSAppTransportSecurity: {
                 NSAllowsArbitraryLoads: false,
                 NSAllowsLocalNetworking: !production,
