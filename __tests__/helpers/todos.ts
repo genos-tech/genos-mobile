@@ -164,22 +164,33 @@ let made = 0;
 /** `on`: the database of an app that was closed. */
 export async function testTodos(
     server: FakeTodoServer | null,
-    { on = nodeDatabase(), captured = [] as Captured[] } = {}
+    { on = nodeDatabase(), captured = [] as Captured[], slow = false } = {}
 ) {
     await migrate(on);
     const store = createStore(on);
+    if (slow) {
+        // As on a phone: the answer comes in another turn, not at once as in this process.
+        const { setMark } = store;
+        store.setMark = async (...mark) => {
+            await new Promise((go) => setTimeout(go, 1));
+            return setMark(...mark);
+        };
+    }
     const clock = { now: NOW };
     const errors: unknown[] = [];
+    /** What quick capture is told that it need not send any more. */
+    const told: string[] = [];
     if (server) server.now = () => clock.now;
     const todos = createTodos({
         store,
         server: server && createTodoServer(server.api, "t"),
         captured: () => captured,
+        onMade: (id) => void told.push(id),
         newId: () => `own-${(made += 1)}`,
         now: () => clock.now,
         onError: (error) => void errors.push(error),
     });
     running.add(todos);
     await todos.open();
-    return { todos, store, db: on, clock, errors, captured };
+    return { todos, store, db: on, clock, errors, captured, told };
 }

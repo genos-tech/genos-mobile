@@ -107,6 +107,18 @@ describe("the list", () => {
     });
 });
 
+test("a server that does not answer is asked less and less often", async () => {
+    jest.useFakeTimers({ now: NOW });
+    const server = new FakeTodoServer();
+    const { todos } = await testTodos(server);
+    server.up = false;
+    todos.watch();
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    // After 5, 10, 20, 40, 80, 160 and 300 seconds. Every 5 seconds it would be 120.
+    expect(server.calls.length).toBeLessThanOrEqual(9);
+    expect(server.calls.length).toBeGreaterThan(5);
+});
+
 test("back online, the list is asked for again when it is on a screen, or old", async () => {
     const server = new FakeTodoServer();
     const { todos, clock } = await testTodos(server);
@@ -494,6 +506,43 @@ describe("what waits in quick capture", () => {
         expect(row.isCompleted).toBe(true);
     });
 
+    test("ticked offline and then saved by quick capture first: the tick follows it", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk");
+        const { todos, captured: waiting } = await testTodos(server, {
+            captured: [item],
+            slow: true,
+        });
+        server.up = false;
+        await todos.tick("cap-1", true);
+        await todos.flush();
+        server.up = true;
+        const row = server.add("Buy milk");
+        waiting.length = 0;
+        todos.captureSaved(item, String(row.itemId));
+        await todos.flush();
+        await todos.flush();
+        expect(row.isCompleted).toBe(true);
+        expect(server.titles()).toEqual(["Buy milk"]);
+        expect(seen(todos)).toEqual(["x Buy milk"]);
+    });
+
+    test("sent by the list and then taken back in quick capture, it is gone from the server", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk");
+        const { todos, captured: waiting, told } = await testTodos(server, { captured: [item] });
+        await todos.tick("cap-1", true);
+        await todos.flush();
+        expect(server.titles()).toEqual(["Buy milk"]);
+        // Quick capture need not send it any more.
+        expect(told).toEqual(["cap-1"]);
+        waiting.length = 0;
+        todos.captureTaken(item);
+        await todos.flush();
+        expect(server.rows).toEqual([]);
+        expect(todos.get().todos).toEqual([]);
+    });
+
     test("leaves the list when it is taken back", async () => {
         const server = new FakeTodoServer();
         const item = captured("Buy milk");
@@ -502,10 +551,12 @@ describe("what waits in quick capture", () => {
         waiting.length = 0;
         todos.captureSaved(item, String(row.itemId));
         await todos.flush();
+        // It deletes it itself, and once more does no harm.
+        server.rows = [];
         todos.captureTaken(item);
         expect(todos.get().todos).toEqual([]);
         await todos.flush();
-        expect(server.writes()).toEqual([]);
+        expect(todos.get()).toMatchObject({ todos: [], putBack: null });
     });
 
     test("a task or a note does not belong here", async () => {
