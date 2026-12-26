@@ -42,6 +42,11 @@ enum PushPictures {
                     width: drawn.width, height: drawn.height))
         }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // In no backup: they are copies, of other people.
+        var kept = folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? kept.setResourceValues(values)
         // Readable while the phone is locked, once it was unlocked after a start.
         try? small.write(
             to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
