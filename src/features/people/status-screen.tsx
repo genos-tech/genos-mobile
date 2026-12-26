@@ -165,6 +165,8 @@ export function StatusScreen() {
                             style={{
                                 minWidth: MIN_TOUCH,
                                 minHeight: 52,
+                                // The words begin where those of the rows below do.
+                                marginEnd: Math.min(0, EMOJI * scale - MIN_TOUCH),
                                 // The picture stands at the edge where every row begins.
                                 alignItems: "flex-start",
                                 justifyContent: "center",

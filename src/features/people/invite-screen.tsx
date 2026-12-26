@@ -6,7 +6,7 @@ import { type ColorValue, View } from "react-native";
 
 import { confirmButton } from "@/components/confirm-button";
 import { FormScreen } from "@/components/form-screen";
-import { CardRow, placeOf } from "@/components/rows";
+import { CardRow, placeOf, ROW_START } from "@/components/rows";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
@@ -95,7 +95,7 @@ export function InviteScreen() {
                     }}
                     style={{ minHeight: 72, textAlignVertical: "top" }}
                 />
-                <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+                <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
                     {words.hint}
                 </ThemedText>
             </View>

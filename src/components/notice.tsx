@@ -25,7 +25,7 @@ export function Notice({
             style={{
                 gap: spacing.xs,
                 padding: spacing.md,
-                borderRadius: radius.card,
+                borderRadius: radius.rows,
                 borderCurve: "continuous",
                 backgroundColor: colors.fill,
             }}

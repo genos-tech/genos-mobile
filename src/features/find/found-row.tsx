@@ -136,8 +136,8 @@ export const FoundRow = memo(function FoundRow({
             <View
                 style={{
                     width: large ? undefined : LEADING,
-                    // A title alone is centered in the height of the row, and so is its icon.
-                    height: large || second || line ? undefined : LEADING,
+                    // A title alone is centered over the room below it, and so is its icon.
+                    height: large || second || line ? undefined : LEADING - GAP,
                     justifyContent: "center",
                     alignItems: large ? "flex-start" : "center",
                 }}

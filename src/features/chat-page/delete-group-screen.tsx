@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { ROW_START } from "@/components/rows";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
@@ -111,7 +112,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                     <ThemedText
                         variant="footnote"
                         selectable
-                        style={{ paddingHorizontal: spacing.md }}
+                        style={{ paddingHorizontal: ROW_START }}
                     >
                         {last?.title}
                     </ThemedText>

@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { HEAD_PICTURE } from "@/components/profile";
+import { ROW_START } from "@/components/rows";
 import { FieldCard, TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
@@ -121,7 +122,7 @@ export function EditProfileScreen() {
                         flexWrap: "wrap",
                         justifyContent: "space-between",
                         columnGap: spacing.sm,
-                        paddingHorizontal: spacing.md,
+                        paddingHorizontal: ROW_START,
                     }}
                 >
                     <ThemedText variant="footnote" style={{ flexShrink: 1 }}>

@@ -11,11 +11,15 @@ import {
 } from "react";
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 
-import { colors, radius, spacing, type } from "@/theme";
+import { colors, radius, type } from "@/theme";
 
+import { ROW_START } from "./rows";
 import { ThemedText } from "./themed-text";
 
 export type TextFieldRef = ComponentRef<typeof TextInput>;
+
+/** Of the card, seen with Increase Contrast on. */
+const LINE = 1;
 
 const InFields = createContext(false);
 
@@ -27,7 +31,7 @@ export function FieldCard({ children }: { children: ReactNode }) {
                 style={{
                     borderRadius: radius.rows,
                     borderCurve: "continuous",
-                    borderWidth: 1,
+                    borderWidth: LINE,
                     borderColor: colors.fieldLine,
                     overflow: "hidden",
                     backgroundColor: colors.sheetFill,
@@ -39,7 +43,7 @@ export function FieldCard({ children }: { children: ReactNode }) {
                             <View
                                 style={{
                                     height: StyleSheet.hairlineWidth,
-                                    marginStart: spacing.md,
+                                    marginStart: ROW_START - LINE,
                                     backgroundColor: colors.separator,
                                 }}
                             />
@@ -81,7 +85,7 @@ export function TextField({
                 style={{
                     flex: 1,
                     gap: 2,
-                    paddingHorizontal: spacing.md,
+                    paddingHorizontal: ROW_START - LINE,
                     paddingVertical: 10,
                 }}
             >

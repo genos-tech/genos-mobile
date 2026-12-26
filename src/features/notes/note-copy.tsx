@@ -111,6 +111,9 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                         alignItems: "center",
                         gap: spacing.sm,
                         padding: spacing.md,
+                        // As large as this, the words of the note between them could not be told
+                        // from theirs.
+                        ...(fontScale > 1.3 && { backgroundColor: colors.background }),
                     }}
                 >
                     {editor === "drawn" ? (

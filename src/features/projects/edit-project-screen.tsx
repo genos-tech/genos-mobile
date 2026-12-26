@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { HEAD_PICTURE } from "@/components/profile";
+import { ROW_START } from "@/components/rows";
 import { FieldCard, TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
@@ -156,7 +157,7 @@ export function EditProjectScreen({ id }: { id: number }) {
                         onChangeText={(code) => set({ code })}
                     />
                 </FieldCard>
-                <ThemedText variant="footnote" style={{ paddingHorizontal: spacing.md }}>
+                <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
                     {readCode(wanted.code)
                         ? format(words.codeHint, { code: wanted.code })
                         : words.codeWrong}
