@@ -1,7 +1,8 @@
 import UserNotifications
 
-/// Opens a Genos notification on the phone, before iOS shows it. When it cannot, iOS shows what
-/// arrived: a fixed sentence with nothing of the message in it, never the sealed text.
+/// Opens a Genos notification on the phone, before iOS shows it, and puts the picture of who did it
+/// there. When it cannot open it, iOS shows what arrived: a fixed sentence with nothing of the
+/// message in it, never the sealed text.
 class NotificationService: UNNotificationServiceExtension {
     override func didReceive(
         _ request: UNNotificationRequest,
@@ -18,6 +19,6 @@ class NotificationService: UNNotificationServiceExtension {
         var data = ["url": words.url, "category": words.category]
         data["team"] = words.team
         content.userInfo["body"] = data
-        contentHandler(content)
+        contentHandler(PushLook.applied(to: content, for: words))
     }
 }

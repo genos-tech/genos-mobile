@@ -88,7 +88,8 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 
 - A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
   them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
-  Notifications and App Groups for the app, and App Groups for its extension. Choose the team in
+  Notifications, Communication Notifications and App Groups for the app, and App Groups for its
+  extension. Choose the team in
   Xcode for both targets, `Genos…` and `GenosNotifications`.
 - The permission is asked at the first chat the person opens, and only when the server sends
   notifications at all.
@@ -97,8 +98,13 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   notification service extension opens it on the phone; when it cannot, iOS shows "You have a new
   notification" and nothing of the message. `scripts/test-push-seal.sh` tries it on a sample the
   server sealed.
-- Sign-out removes the key and what is in the notification centre, and the server's registration
-  ends with the session.
+- A notification shows who did it: the person's picture, or the mark of the AI app that did it for
+  them. Which one is sealed with the words. A message, a comment or a mention shows it in place of
+  the app's icon, as a communication notification (Apple allows those for direct communications
+  only); anything else shows it small, on the right. The faces are copies the app made of pictures
+  it has shown, so no notification waits for a server, and without a copy it comes without one.
+- Sign-out removes the key, the copies of faces and what is in the notification centre, and the
+  server's registration ends with the session.
 - A tap opens the chat, thread, task or note. What is on the screen is not shown again.
 
 ## Links that open the app

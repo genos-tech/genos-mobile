@@ -15,6 +15,14 @@ let withoutTeam =
     + "b9AgovCNHX7aMWXp17+qJyeGJY4NuHmnB5fQVBgj9XroctwWz+XE1/ek+zjfmf0dlQHkm+fkt4u/4uhB6t8W2wqt"
     + "ueVL59Sbcjj52HDhxux1geawz5sfu4OEQGEt"
 
+// The same with what the notification's picture is picked by (`PICTURE_SAMPLE` there).
+let pictureSample =
+    "AAECAwQFBgcICQoLPCCicrGJpzm3Y9bk2MkVCO2i7lueHjtcQQiQpzFLc8djZMeIw6QwolaGU8/q6ExBzGNCvG8w" +
+    "OljcFqH6mmoWb1ffR/4wUKKCnfNJ73Zsj2PXNlZAWkEmGpHfpO5Xh9b/oIsph8ck53n2fUqdLxgOT9hSB5qA9kS3" +
+    "f5lnqa/SDzuMfzmih7LmZW7QK5Nf4y36UsXTFxkz8Cv4Oo8YiKvL1LH6+3udlqMQ+AC1m6uiqpnqpqUAsYlE2FS5" +
+    "8KRE95rLcn/o1zm74Kwab7DUi2zq5tQfzxMEZIqXQKW462Mp/4phGfbMikF2QTdllCrReA40y+ebT6xNOahroVBP" +
+    "WZeOMCey6Le7dQ=="
+
 var failed = 0
 func check(_ name: String, _ holds: Bool) {
     print("\(holds ? "ok  " : "FAIL") \(name)")
@@ -35,6 +43,15 @@ check(
     "opens what the server sealed",
     PushSeal.open(part(sample), key: key) == words(team: "5d0c7f1e-8a42-4b7e-9f63-2c1d4e5f6a7b"))
 check("opens one without a team", PushSeal.open(part(withoutTeam), key: key) == words(team: nil))
+let untold = PushSeal.open(part(sample), key: key)
+check("a server from before says nothing of a picture",
+    untold?.who == nil && untold?.app == nil && untold?.direct == nil)
+let pictured = PushSeal.open(part(pictureSample), key: key)
+check(
+    "opens who it is about",
+    pictured?.title == "Aoi mentioned you"
+        && pictured?.who == "7d1f0c52-8a3b-4f6e-9c21-3b5a7e9d0f14" && pictured?.app == "claude"
+        && pictured?.direct == 1)
 check("not with another key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 32)) == nil)
 check("not with a short key", PushSeal.open(part(sample), key: Data(repeating: 7, count: 16)) == nil)
 var changed = Data(base64Encoded: sample)!
