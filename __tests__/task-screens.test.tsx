@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
 import { ActionSheetIOS, Alert, Linking, Text } from "react-native";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentPick } from "@/features/pick/pick";
@@ -18,6 +19,7 @@ import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
 import { attachToTask } from "@/features/tasks/attach";
+import { pickedInUse } from "@/platform/pick";
 import { TaskRemindScreen } from "@/features/tasks/task-remind-screen";
 import { HistoryScreen } from "@/features/tasks/history-screen";
 import { useFolds } from "@/features/tasks/use-folds";
@@ -29,6 +31,7 @@ import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
 import { testCapture as captureOf } from "./helpers/capture";
+import { nodeDatabase } from "./helpers/node-database";
 import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
@@ -89,6 +92,7 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
     mockFront.now = true;
     stopTasks();
+    choices.close();
     jest.useRealTimers();
 });
 
@@ -111,13 +115,14 @@ function typed(drafts: Record<string, string> = {}) {
 
 async function show(server: FakeTaskServer, what: ReactNode, chats = typed(), more: object = {}) {
     const made = await testTasks(server);
+    // The tab opens on the part that was used last.
+    choices.set({ part: "mine" });
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
         data: {
             tasks: made.tasks,
             todos: null,
-            // The tab opens on the part that was used last.
-            store: { mark: async () => "mine", setMark: async () => {} },
+            store: { mark: async () => null, setMark: async () => {} },
             files: null,
             outgoing: null,
             chats,
@@ -287,6 +292,16 @@ describe("a project", () => {
         expect(screen.queryByText("Cut the paper")).toBeNull();
     });
 
+    test("each project keeps its filter, and the one looked at is the next task's", async () => {
+        choices.set({ projectFilters: { p1: "mine", p2: "Closed" } });
+        await show(full(), <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        expect(headers()).toEqual(["Open, 1", "WIP, 1", "Blocked, 1"]);
+        expect(choices.get().project).toBe(1);
+        await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
+        expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
+    });
+
     test("a filter looks at every level", async () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
@@ -392,6 +407,16 @@ describe("one task", () => {
             safety.stop();
         }
     );
+
+    test("a comment that Genos wrote has its name and its mark, and is nobody's page", async () => {
+        const server = detailed();
+        server.comments["5"] = [comment(31), comment(32, { senderId: null, senderName: null })];
+        await show(server, <TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        expect(screen.getByText("Genos")).toBeOnTheScreen();
+        expect(screen.getAllByTestId("genos-mark", hidden)).toHaveLength(1);
+        expect(menuChoices("Options for Genos’s comment")).not.toContain("Report comment");
+    });
 
     test("a blocked person's comment that arrives while the task is open is folded", async () => {
         const server = detailed();
@@ -1391,6 +1416,26 @@ describe("the links and files of a task", () => {
         asked.mockRestore();
     });
 
+    test("a file that did not arrive is said, also after the screen is left", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        let fail = () => {};
+        jest.mocked(attachToTask).mockReturnValueOnce(
+            new Promise((_, no) => (fail = () => no(new ApiError("offline"))))
+        );
+        await open(filled());
+        await chooseFrom("Add a file", "Files");
+        await waitFor(() => expect(attachToTask).toHaveBeenCalled());
+        expect(pickedInUse()).toBe(true);
+        await screen.unmount();
+        await act(async () => fail());
+        expect(pickedInUse()).toBe(false);
+        expect(alert).toHaveBeenCalledWith(
+            "Not changed",
+            expect.stringContaining("1 of 1 files were not added to “Order printer paper”.")
+        );
+        alert.mockRestore();
+    });
+
     test("a chosen file goes up", async () => {
         await open(filled());
         await chooseFrom("Add a file", "Files");
@@ -1514,5 +1559,250 @@ describe("what is done with a task as a whole", () => {
         await show(server, <TaskScreen id="1" />);
         await waitFor(() => expect(item("Copy link")).toBeOnTheScreen());
         expect(item("Delete task")).toBeNull();
+    });
+});
+
+describe("what is asked beside the task", () => {
+    const beside = ["notification-preferences", "reminders", "note/task", "custom-fields"];
+    const asked = (server: FakeTaskServer) =>
+        server.calls
+            .map(({ path }) => path)
+            .filter((path) => beside.some((p) => path.includes(p)));
+
+    test("the stored page shows first, and they follow the task and its comments", async () => {
+        const server = full();
+        const db = nodeDatabase();
+        const earlier = await testTasks(server, db);
+        await earlier.tasks.refresh("task:1");
+        earlier.tasks.stop();
+        server.calls.length = 0;
+        let answer = () => {};
+        server.gate = new Promise((go) => (answer = go));
+        const made = await testTasks(server, db);
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed() },
+        } as unknown as DataState);
+        await render(<TaskScreen id="1" />);
+        // From the device, while the server has not answered.
+        expect(await screen.findByText("Order printer paper", hidden)).toBeOnTheScreen();
+        expect(asked(server)).toEqual([]);
+        server.gate = null;
+        await act(async () => answer());
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        const paths = server.calls.map(({ path }) => path);
+        const first = paths.findIndex((path) => beside.some((p) => path.includes(p)));
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeGreaterThanOrEqual(0);
+        expect(paths.indexOf("/api/v2/task/comment/")).toBeLessThan(first);
+        expect(paths.lastIndexOf("/api/v2/task/getTask/")).toBeLessThan(first);
+    });
+
+    test("not asked again within a short time, and asked after it", async () => {
+        const server = full();
+        const made = await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length));
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await screen.findByText("Order printer paper", hidden);
+        await act(async () => made.tasks.refresh("task:1"));
+        expect(asked(server)).toHaveLength(beside.length);
+        const later = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+        await screen.unmount();
+        await render(<TaskScreen id="1" />);
+        await waitFor(() => expect(asked(server)).toHaveLength(beside.length * 2));
+        later.mockRestore();
+    });
+});
+
+/**
+ * The page on the phone can be older than the task on the server. Only what the person changed
+ * may change there.
+ */
+describe("what others changed meanwhile is not lost", () => {
+    const url = (end: string) => `https://example.com/${end}`;
+    const made = () => {
+        const server = full();
+        server.fields = [
+            {
+                fieldId: 1,
+                fieldName: "Team",
+                fieldType: "tag",
+                options: [
+                    { id: "a", label: "Design", color: "mistyrose" },
+                    { id: "b", label: "Web", color: "lightblue" },
+                    { id: "c", label: "Ops", color: "lightblue" },
+                ],
+            },
+            { fieldId: 2, fieldName: "Vendor", fieldType: "text" },
+            { fieldId: 3, fieldName: "Checked by", fieldType: "member" },
+        ];
+        server.details["1"] = {
+            task: {
+                customFieldValues: { "1": ["a"] },
+                links: [{ url: url("a"), title: "Pictures" }],
+                tags: [{ tagName: "old", tagColor: "#eeeeee", tagTextColor: "#111111" }],
+                collaborators: [{ userId: "ben", userName: "Ben" }],
+            },
+        };
+        return server;
+    };
+    const stored = (server: FakeTaskServer) => server.details["1"]!.task as Record<string, any>;
+    /** A colleague, on the web, after the phone drew its page. */
+    const colleague = (server: FakeTaskServer, over: object) =>
+        Object.assign(stored(server), over);
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Pictures", hidden);
+        await screen.findByRole("button", { name: "Team, Design" });
+    };
+    const hold = (server: FakeTaskServer) => {
+        let release = () => {};
+        server.slow = new Promise<void>((go) => (release = go));
+        return () => act(async () => release());
+    };
+    const sheetOf = async (row: string | RegExp) => {
+        mockPush.mockClear();
+        await fireEvent.press(screen.getByRole("button", { name: row }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        return currentPick()!;
+    };
+    const vendor = () => {
+        const prompt = jest.spyOn(Alert, "prompt").mockImplementation((...asked) => {
+            const buttons = asked[2] as { onPress?: (text: string) => void }[];
+            buttons[1]!.onPress!("Paper Co");
+        });
+        return prompt;
+    };
+
+    test("a field a colleague set stays when another is set", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, { customFieldValues: { "1": ["a"], "2": "Their Co" } });
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Their Co",
+                "3": "ben",
+            })
+        );
+    });
+
+    test("one field and then another at once on a slow network: both stay", async () => {
+        const server = made();
+        const prompt = vendor();
+        await open(server);
+        await fireEvent.press(screen.getByRole("button", { name: "More fields. Show" }));
+        const release = hold(server);
+        await fireEvent.press(screen.getByRole("button", { name: "Vendor, None" }));
+        const sheet = await sheetOf("Checked by, None");
+        await act(async () => sheet.onPick("ben"));
+        await release();
+        await waitFor(() =>
+            expect(stored(server).customFieldValues).toEqual({
+                "1": ["a"],
+                "2": "Paper Co",
+                "3": "ben",
+            })
+        );
+        prompt.mockRestore();
+    });
+
+    test("quick ticks in a tag field go one after the other, and all of them count", async () => {
+        const server = made();
+        await open(server);
+        const release = hold(server);
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await act(async () => sheet.onPick("c"));
+        await act(async () => sheet.onPick("a"));
+        // The next waits until the one before it is saved.
+        expect(server.written).toHaveLength(1);
+        await release();
+        await waitFor(() => expect(stored(server).customFieldValues).toEqual({ "1": ["b", "c"] }));
+    });
+
+    test("a link is added to what the server has, and taken off without the others", async () => {
+        const server = made();
+        await open(server);
+        const theirs = { url: url("theirs"), title: "Theirs" };
+        colleague(server, { links: [...stored(server).links, theirs] });
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "example.com/mine");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("a"),
+                url("theirs"),
+                url("mine"),
+            ])
+        );
+        const later = { url: url("later"), title: "Later" };
+        colleague(server, { links: [...stored(server).links, later] });
+        const asked = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+        await chooseFrom("Options for Pictures", "Remove “Pictures”");
+        await waitFor(() =>
+            expect(stored(server).links.map((one: { url: string }) => one.url)).toEqual([
+                url("theirs"),
+                url("mine"),
+                url("later"),
+            ])
+        );
+        asked.mockRestore();
+    });
+
+    test("a tag a colleague gave stays when another is ticked", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            tags: [
+                ...stored(server).tags,
+                { tagName: "urgent", tagColor: "#ffffff", tagTextColor: "#000000" },
+            ],
+        });
+        const sheet = await sheetOf("Tags, old");
+        await act(async () => sheet.onPick("bug"));
+        await act(async () => sheet.onPick("old"));
+        await waitFor(() =>
+            expect(stored(server).tags.map((one: { tagName: string }) => one.tagName)).toEqual([
+                "urgent",
+                "bug",
+            ])
+        );
+    });
+
+    test("a person a colleague added stays when another is added or taken off", async () => {
+        const server = made();
+        await open(server);
+        colleague(server, {
+            collaborators: [...stored(server).collaborators, { userId: "dee", userName: "Dee" }],
+        });
+        const sheet = await sheetOf("Collaborators, Ben");
+        await act(async () => sheet.onPick("clara"));
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() =>
+            expect(
+                stored(server).collaborators.map((one: { userId: string }) => one.userId)
+            ).toEqual(["dee", "clara"])
+        );
+    });
+
+    test("a change the server refuses is said, and the next one still goes", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = made();
+        await open(server);
+        server.refuse.set("write /api/v2/task/", new ApiError("rejected", 400, true));
+        const sheet = await sheetOf("Team, Design");
+        await act(async () => sheet.onPick("b"));
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        server.refuse.clear();
+        await act(async () => sheet.onPick("c"));
+        await waitFor(() => expect(stored(server).customFieldValues["1"]).toEqual(["a", "c"]));
+        alert.mockRestore();
     });
 });

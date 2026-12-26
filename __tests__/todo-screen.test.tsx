@@ -5,6 +5,7 @@ import { Alert, Linking } from "react-native";
 import * as Clipboard from "expo-clipboard";
 
 import { useUndo } from "@/components/undo";
+import { choices } from "@/features/choices/choices";
 import { type DataState, useDataState } from "@/features/data/data";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { STAYS_MS } from "@/features/todos/use-todos";
@@ -50,6 +51,7 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
     stopTasks();
     stopTodos();
+    choices.close();
     jest.useRealTimers();
 });
 
@@ -229,10 +231,13 @@ test("the tab opens on the part that was used last", async () => {
     tasks.tasks = [task(1, { title: "Label the keys" })];
     const { view, store } = await show(full(), tasks);
     await screen.findByText("Print tickets");
+    await act(() => choices.open(store));
     await fireEvent.press(screen.getByText("My tasks"));
     expect(await screen.findByText("Label the keys")).toBeOnTheScreen();
     await view.unmount();
-    expect(await store.mark("tasks.part")).toBe("mine");
+    // The app is ended and opened again.
+    choices.close();
+    await choices.open(store);
     await render(<TasksScreen />);
     expect(await screen.findByText("Label the keys")).toBeOnTheScreen();
     expect(screen.queryByText("Print tickets")).toBeNull();
@@ -407,10 +412,23 @@ test("one that comes again is under Upcoming with its next day", async () => {
 
 test("a link to the to-dos shows them, also when another part was used last", async () => {
     mockAsked = { part: "todo" };
-    const { store } = await show(full(), undefined);
-    await act(() => store.setMark("tasks.part", "projects"));
+    choices.set({ part: "projects" });
+    await show(full(), undefined);
     expect(await screen.findByText("Print tickets")).toBeOnTheScreen();
     // The next tap on the parts wins over it.
     expect(mockParams).toHaveBeenCalledWith({ part: undefined });
     mockAsked = {};
+});
+
+test("the tag and the open sections that were chosen are there again", async () => {
+    choices.set({ todoTag: 3, todoOpen: { coming: true, done: false, earlier: false } });
+    await show(full());
+    expect(await screen.findByLabelText("Call the museum. Tag Sales")).toBeOnTheScreen();
+    expect(screen.queryByText("Print tickets")).toBeNull();
+});
+
+test("a kept tag that is gone shows everything, without a word", async () => {
+    choices.set({ todoTag: 99 });
+    await show(full());
+    expect(await screen.findByText("Print tickets")).toBeOnTheScreen();
 });

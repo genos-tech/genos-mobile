@@ -849,6 +849,10 @@ test("when the call for all of them fails, an answer still goes, and they wait",
     await inbox.decide("item:6", "approved");
     await settled(() => server.items[3]!.requestStatus === "approved");
     expect(server.items[0]!.isRead).toBe(false);
+    // What did go leaves the list a moment after the answer, on a slow machine too.
+    for (let n = 0; n < 200 && (await store.waiting()).length > 2; n += 1) {
+        await new Promise((done) => setImmediate(done));
+    }
     expect((await store.waiting()).map(({ entry }) => entry.key).sort()).toEqual([
         "item:3",
         "item:5",

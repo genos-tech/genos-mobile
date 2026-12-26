@@ -152,8 +152,9 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 shown: <TagChip tag={tag} />,
             })),
             onPick: (key) => {
+                const tagsWas = all.filter((tag) => on.has(tag.name));
                 if (!on.delete(key)) on.set(key, all.find((tag) => tag.name === key)!);
-                save({ tags: all.filter((tag) => on.has(tag.name)) });
+                save({ tags: all.filter((tag) => on.has(tag.name)), tagsWas });
             },
         });
     };
@@ -194,8 +195,12 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 };
             }),
             onPick: (key) => {
+                const collaboratorsWas = all.filter((one) => on.has(one.userId));
                 if (!on.delete(key)) on.set(key, all.find((one) => one.userId === key)!);
-                save({ collaborators: all.filter((one) => on.has(one.userId)) });
+                save({
+                    collaborators: all.filter((one) => on.has(one.userId)),
+                    collaboratorsWas,
+                });
             },
         });
     };

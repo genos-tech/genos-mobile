@@ -646,6 +646,26 @@ export const en = {
         },
     },
     tasks: {
+        plan: {
+            views: "View",
+            tasks: "Tasks",
+            milestones: "Milestones",
+            sprint: "Sprint",
+            new: "New milestone",
+            name: "Name",
+            due: "Due date",
+            none: "None",
+            create: "Create",
+            done: "{closed} of {total} done",
+            closed: "Closed milestones: {count}",
+            noMilestones: "No milestones yet",
+            noSprint: "No sprint is running",
+            emptySprint: "Nothing in this sprint yet",
+            needsConnection: "A new milestone needs a connection.",
+            notCreated: "Not created",
+            sample: "Spring release",
+        },
+        filesMissed: "{count} of {total} files were not added to “{title}”.",
         mine: "My tasks",
         projects: "Projects",
         groups: {
@@ -905,6 +925,34 @@ export const en = {
         under: "Sub-note",
         offline: "Offline. Notes as of {time}",
         empty: "No notes here",
+        folder: {
+            add: "New note or folder",
+            newNote: "New note",
+            new: "New folder",
+            newTeam: "New team folder",
+            rename: "Rename folder",
+            move: "Move folder",
+            moveTitle: "Move to",
+            delete: "Delete folder",
+            create: "Create",
+            save: "Save",
+            cancel: "Cancel",
+            who: "Who can open “{name}”?",
+            everyone: "Everyone in the team",
+            private: "Only me, for now",
+            deleteTitle: "Delete “{name}”?",
+            deleteWith:
+                "What’s in it is deleted too: {notes, plural, one {# note} other {# notes}}, {folders, plural, one {# folder} other {# folders}}. This can’t be undone.",
+            deleteEmpty: "It’s empty. This can’t be undone.",
+            making: "Making a note",
+            star: "Add to Favorites",
+            unstar: "Remove from Favorites",
+            problem: {
+                offline: "You’re offline. Try again when you’re connected.",
+                held: "It holds other people’s notes or folders, so it can’t be deleted.",
+                failed: "That didn’t work",
+            },
+        },
         folderGone: {
             title: "This folder isn’t available",
             body: "It was deleted, or you can’t open it.",
@@ -1319,7 +1367,7 @@ export const en = {
         old: "Offline. This is what was last read.",
         private: "Private",
         members: "Members",
-        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
+        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer", guest: "Guest" },
         /** For a member of another team that shares the project. */
         from: "From {team}",
         details: "Details",
@@ -1329,6 +1377,40 @@ export const en = {
         tags: "Tags",
         /** Between the days, and between the tags. */
         between: ", ",
+        manage: {
+            title: "Edit project",
+            name: "Project name",
+            /** Under the code, with the code that is written. */
+            codeHint: "Task numbers start with it: {code}-1.",
+            codeWrong: "Use 2–6 letters or digits, starting with a letter.",
+            daysHint: "Schedule views count only these days. A due date can be on any day.",
+            oneDay: "At least one day",
+            taken: "Another project in this team already uses that name or code.",
+            forbidden: "You can’t do this in this project any more.",
+            roles: {
+                editor: "Can edit the project, change roles, and remove viewers",
+                viewer: "Works in the project and can add people",
+            },
+            seen: "People you add can see the project’s tasks, notes and chat.",
+            takeOut:
+                "{name} loses access to {scope} and its chat. They stay in the team and keep their other projects. You can add them back later.",
+            transfer: {
+                hint: "To leave the project, transfer it first.",
+                body: "You’ll become a regular member of this project.",
+            },
+            archive: { open: "Archive project", title: "Archive this project?" },
+            unarchive: { open: "Unarchive project" },
+            archived:
+                "It is read-only: no new tasks, edits or comments until it is unarchived. Nothing has been removed.",
+            leave: {
+                open: "Leave project",
+                title: "Leave project?",
+                private:
+                    "You’ll no longer see this project and its chat. Someone still in it can add you back.",
+                public: "You’ll no longer see this project and its chat. You can join again later.",
+                failed: "Couldn’t leave. Please try again.",
+            },
+        },
     },
     /** The page of one person of the team. */
     person: {
@@ -1564,6 +1646,8 @@ export const en = {
                 title: "Nobody was added",
                 offline: "You’re offline. Try again when you’re connected.",
                 refused: "Genos didn’t accept it.",
+                someTitle: "Not everyone was added",
+                some: "The others are still chosen. Try again for them.",
                 unsureTitle: "Not sure they were added",
                 unsure: "Genos didn’t answer. Look at the members before you try again.",
             },

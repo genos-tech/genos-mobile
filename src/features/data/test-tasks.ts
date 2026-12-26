@@ -28,6 +28,8 @@ const TEXTS = {
             "Label the spare keys",
         ],
         milestone: "Demo at Lindholm",
+        milestones: ["Ticket printing works offline", "First kiosk in the hall"],
+        sprint: "Sprint 26",
         body: "On the small kiosk the last line of the opening hours is hidden under the ticket button. Found by Priya at the front desk.",
         children: [
             "Check it in Danish and Japanese",
@@ -53,6 +55,8 @@ const TEXTS = {
             "予備の鍵にラベルを貼る",
         ],
         milestone: "リンドホルムでのデモ",
+        milestones: ["オフラインでのチケット印刷", "ホールに1台目を設置"],
+        sprint: "スプリント26",
         body: "小型キオスクで、開館時間の最後の行がチケットボタンの下に隠れてしまいます。受付でPriyaが見つけました。",
         children: [
             "デンマーク語と日本語で確認する",
@@ -159,6 +163,52 @@ export async function fillWithTestTasks(
         rows: project,
         statuses: [],
         since: "",
+    });
+    const mark = { customStatus: null, sprintId: 1 };
+    await store.putTaskPage("plan:1", at, {
+        milestones: [
+            {
+                ...mark,
+                id: 1,
+                taskId: milestone.id,
+                title: t.milestone,
+                status: "WIP",
+                due: dateOf(now + 9 * DAY),
+                total: 8,
+                closed: 5,
+            },
+            {
+                ...mark,
+                id: 2,
+                taskId: "test-task-181",
+                title: t.milestones[0],
+                status: "Open",
+                due: dateOf(now - 2 * DAY),
+                sprintId: null,
+                total: 4,
+                closed: 1,
+            },
+            {
+                ...mark,
+                id: 3,
+                taskId: "test-task-150",
+                title: t.milestones[1],
+                status: "Closed",
+                due: dateOf(now - 20 * DAY),
+                sprintId: null,
+                total: 6,
+                closed: 6,
+            },
+        ],
+        sprints: [
+            {
+                id: 1,
+                name: t.sprint,
+                start: dateOf(now - 4 * DAY),
+                end: dateOf(now + 9 * DAY),
+                archived: false,
+            },
+        ],
     });
     const page: TaskPage = {
         task: {

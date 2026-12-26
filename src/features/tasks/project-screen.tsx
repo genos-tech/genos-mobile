@@ -1,27 +1,35 @@
 /** The tasks of one project, with a filter and a search. */
-import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 
+import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
+import { Segments } from "@/components/segments";
+import { choices, useProjectFilter } from "@/features/choices/choices";
 import { ProjectTitle } from "@/features/projects/project-title";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
-import { icons } from "@/theme";
+import { useToday } from "@/platform/use-today";
+import { icons, spacing } from "@/theme";
 import {
     byStatus,
+    currentSprint,
     finds,
     matches,
     statusesOf,
     statusName,
     statusRow,
     stillOpen,
-    type TaskFilter,
     topLevel,
 } from "@shared/task-list";
 import type { TaskRow } from "@shared/task-server";
 
+import { format } from "@shared/format";
+
 import { FilterChip, filterMenu, PROJECT_FILTERS } from "./filter";
+import { milestoneRows, SprintHead } from "./plan-rows";
 import {
     Failed,
     group,
@@ -37,6 +45,7 @@ import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
 const NONE: TaskRow[] = [];
+type Part = "tasks" | "milestones" | "sprint";
 
 export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => void }) {
     const t = useMessages();
@@ -47,22 +56,48 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const key = `project:${id}` as const;
     const page = usePage(key);
     const retry = useRetry(key);
-    const [filter, setFilter] = useState<TaskFilter>("all");
+    const [filter, setFilter] = useProjectFilter(id);
     const [typed, setTyped] = useState("");
     const query = typed.trim();
+    const [chosen, setChosen] = useState<Part>("tasks");
+    // A search is for tasks, wherever it is started.
+    const part = query ? "tasks" : chosen;
+    const planKey = `plan:${id}` as const;
+    const plan = usePage(planKey);
+    const retryPlan = useRetry(planKey);
+    const [unfolded, setUnfolded] = useState(false);
+    const today = useToday();
     // Finished tasks are not on the device: they are found, as in a search.
-    const asking = query !== "" || filter === "Closed";
+    const asking = query !== "" || (part === "tasks" && filter === "Closed");
     const search = useTaskSearch(asking ? query : null, {
         projectId: id,
         statuses: statusesOf(filter),
         assigneeId: filter === "mine" ? userId : undefined,
     });
     const ready = page.status === "ready";
+    // The next new task is most likely for the project that was looked at.
+    useFocusEffect(
+        useCallback(() => {
+            if (ready) choices.set({ project: id });
+        }, [ready, id])
+    );
 
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
     useTestPress("project-filter", ready ? () => setFilter("Blocked") : null);
+    const planned = plan.status === "ready";
+    useTestPress("project-milestones", planned ? () => setChosen("milestones") : null);
+    useTestPress("project-sprint", planned ? () => setChosen("sprint") : null);
+    useTestPress(
+        "milestones-fold",
+        planned
+            ? () => {
+                  setChosen("milestones");
+                  setUnfolded(true);
+              }
+            : null
+    );
 
     const open = useMemo(() => stillOpen(page.value?.rows ?? NONE), [page.value]);
     const found = useMemo(() => {
@@ -92,6 +127,71 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
             group(status, status, some, more)
         );
     }, [asking, found, open, page.value, filter, userId]);
+
+    const sprint = currentSprint(plan.value?.sprints ?? [], today);
+    const newMilestone = () =>
+        router.push(
+            part === "sprint" && sprint
+                ? `/new-milestone?project=${id}&sprint=${sprint.id}`
+                : `/new-milestone?project=${id}`
+        );
+    const inSprint = useMemo(
+        () => plan.value?.milestones.filter((one) => one.sprintId === sprint?.id) ?? [],
+        [plan.value, sprint?.id]
+    );
+    const planRows = useMemo((): ListRow[] => {
+        if (part === "tasks" || !plan.value) return [];
+        const names = page.value?.statuses;
+        const fold = {
+            text: (count: number) => format(t.tasks.plan.closed, { count }),
+            toggle: () => setUnfolded((now) => !now),
+        };
+        if (part === "milestones") {
+            return milestoneRows(plan.value.milestones, names, unfolded, fold);
+        }
+        if (!sprint) return [];
+        const ids = new Set(inSprint.map((one) => one.id));
+        const mine = open.filter(
+            (row) =>
+                !row.isMilestone &&
+                (row.sprintId === sprint.id ||
+                    (row.milestoneId !== null && ids.has(row.milestoneId)))
+        );
+        const marks = milestoneRows(inSprint, names, unfolded, fold);
+        const works = byStatus(mine).flatMap(({ key: status, rows: some }) =>
+            group(status, status, some, (row) => ({
+                status: statusName(row, names),
+                tint: tintOf(statusRow(row, names)),
+                detail: row.assignee?.name,
+                personId: row.assignee?.userId,
+            }))
+        );
+        if (!marks.length && !works.length) return [];
+        return [
+            { key: "sprint", shown: <SprintHead sprint={sprint} milestones={inSprint} /> },
+            ...marks,
+            ...works,
+        ];
+    }, [part, plan.value, page.value, sprint, inSprint, open, unfolded, t]);
+
+    const newButton = <Button title={t.tasks.plan.new} onPress={newMilestone} />;
+    const planEmpty =
+        plan.status === "loading" ? (
+            <TaskSkeleton rows={4} screen />
+        ) : !planned ? (
+            <Failed onRetry={retryPlan} />
+        ) : part === "milestones" ? (
+            <Message icon="flag" title={t.tasks.plan.noMilestones}>
+                {newButton}
+            </Message>
+        ) : (
+            <Message
+                icon="arrow.triangle.2.circlepath"
+                title={sprint ? t.tasks.plan.emptySprint : t.tasks.plan.noSprint}
+            >
+                {sprint ? newButton : null}
+            </Message>
+        );
 
     const empty = asking ? (
         found ? (
@@ -147,7 +247,16 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                 }}
             />
             <Stack.Toolbar placement="right">
-                {filterMenu(PROJECT_FILTERS, filter, setFilter, t)}
+                {part === "tasks" ? (
+                    filterMenu(PROJECT_FILTERS, filter, setFilter, t)
+                ) : (
+                    <Stack.Toolbar.Button
+                        key="new"
+                        icon="plus"
+                        accessibilityLabel={t.tasks.plan.new}
+                        onPress={newMilestone}
+                    />
+                )}
                 <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
                     <Stack.Toolbar.MenuAction
                         icon="info.circle"
@@ -177,20 +286,38 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                 onCancelButtonPress={() => setTyped("")}
             />
             <TaskList
-                rows={rows}
-                onRefresh={asking ? search.again : () => tasks?.refresh(key)}
+                rows={part === "tasks" ? rows : planRows}
+                onRefresh={
+                    asking ? search.again : () => tasks?.refresh(part === "tasks" ? key : planKey)
+                }
                 onEnd={asking ? more : null}
                 header={
                     <>
+                        {query ? null : (
+                            <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
+                                <Segments<Part>
+                                    grouped
+                                    value={chosen}
+                                    onChange={setChosen}
+                                    options={[
+                                        { value: "tasks", label: t.tasks.plan.tasks },
+                                        { value: "milestones", label: t.tasks.plan.milestones },
+                                        { value: "sprint", label: t.tasks.plan.sprint },
+                                    ]}
+                                />
+                            </View>
+                        )}
                         {asking && search.offline ? (
                             <Line text={t.tasks.searchOffline} />
                         ) : (
-                            <OfflineLine page={page} />
+                            <OfflineLine page={part === "tasks" ? page : plan} />
                         )}
-                        <FilterChip value={filter} onClear={() => setFilter("all")} />
+                        {part === "tasks" ? (
+                            <FilterChip value={filter} onClear={() => setFilter("all")} />
+                        ) : null}
                     </>
                 }
-                empty={empty}
+                empty={part === "tasks" ? empty : planEmpty}
             />
         </>
     );

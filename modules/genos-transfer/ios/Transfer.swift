@@ -66,9 +66,12 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         start { $0.dataTask(with: request) }
     }
 
-    /// Sends the file as the field `file` of a form. The form is put together next to the file, in
-    /// `form`, piece by piece.
-    func upload(_ request: URLRequest, from source: URL, name: String, mime: String, form: URL) {
+    /// Sends the file as the field `field` of a form, after `fields`. The form is put together next
+    /// to the file, in `form`, piece by piece.
+    func upload(
+        _ request: URLRequest, from source: URL, name: String, mime: String, form: URL,
+        field: String = "file", fields: [String: String] = [:]
+    ) {
         self.form = form
         let boundary = "genos-\(UUID().uuidString)"
         do {
@@ -76,7 +79,8 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
                 return end(with: .missing)
             }
             try Transfer.write(
-                to: form, source: source, name: name, mime: mime, boundary: boundary)
+                to: form, source: source, name: name, mime: mime, boundary: boundary,
+                field: field, fields: fields)
         } catch {
             return end(with: .disk)
         }
@@ -88,7 +92,8 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     private static func write(
-        to form: URL, source: URL, name: String, mime: String, boundary: String
+        to form: URL, source: URL, name: String, mime: String, boundary: String,
+        field: String, fields: [String: String]
     ) throws {
         // A name or a type cannot end its line or its quotes, and so not add a field of its own.
         let safe = { (text: String) in
@@ -101,9 +106,16 @@ final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         defer { try? output.close() }
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
+        for (key, value) in fields.sorted(by: { $0.key < $1.key }) {
+            let line = value.components(separatedBy: .controlCharacters.union(.newlines)).joined()
+            try output.write(
+                contentsOf: Data(
+                    "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(safe(key))\"\r\n\r\n\(line)\r\n"
+                        .utf8))
+        }
         let head = """
             --\(boundary)\r
-            Content-Disposition: form-data; name="file"; filename="\(safe(name))"\r
+            Content-Disposition: form-data; name="\(safe(field))"; filename="\(safe(name))"\r
             Content-Type: \(safe(mime))\r
             \r
 
