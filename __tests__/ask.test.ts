@@ -274,7 +274,9 @@ describe("a change that waits for a yes", () => {
     test.each([
         [410, "expired", null],
         [409, "settled", null],
-        [503, "waiting", "away"],
+        [429, "waiting", "busy"],
+        // Perhaps it was heard. The conversation has no id here, so nobody can be asked.
+        [503, "lost", null],
     ])("an answer of %s to the yes: %s", async (status, state, problem) => {
         const { ask, server, turn } = await waiting();
         void ask.decide("approve");
@@ -292,6 +294,26 @@ describe("a change that waits for a yes", () => {
         await server.last().drop();
         expect(turn()).toMatchObject({ state: "lost", decision: "approve" });
     });
+
+    test.each([
+        ["awaiting_approval", { pending_approval: CARD }, "waiting", "away"],
+        ["done", { answer: "Made it." }, "done", null],
+    ])(
+        "after a yes without an answer the server is asked: %s",
+        async (status, more, is, problem) => {
+            const row = { run_id: "run-1", query: "Make a task", answer: "", status, ...more };
+            const get = (async () => ({ turns: [row] })) as unknown as Api["get"];
+            const { ask, server, send, turn } = conversation({ get });
+            const asked = await send("Make a task");
+            await asked.take(200, {}, "s1");
+            await asked.say(CARD);
+            void ask.decide("approve");
+            await server.settle();
+            await server.last().take(503);
+            expect(turn().state).toBe(is);
+            expect(ask.get().problem).toBe(problem);
+        }
+    );
 
     test("another question leaves it behind, and comes back when it is refused", async () => {
         const { ask, send } = await waiting();

@@ -132,6 +132,10 @@ function problemOf(error: unknown): AskProblem {
     return error.kind === "server" ? "away" : "failed";
 }
 
+/** The request never left, or was turned away. Anything else leaves open what happened. */
+const wasRefused = (error: unknown) =>
+    error instanceof ApiError && (error.unsent || Math.floor((error.status ?? 0) / 100) === 4);
+
 const isOver = ({ state }: AskTurn) => state !== "running" && state !== "waiting";
 
 function readSkill(value: unknown): AskTurn["skill"] {
@@ -369,6 +373,22 @@ export function createAsk({
         }
     }
 
+    /** A yes without an answer may have been heard. Only the server knows. */
+    async function askWhether(error: unknown) {
+        setLast({ state: "lost" });
+        const turn = last()!;
+        const { sessionId } = state;
+        if (!sessionId) return;
+        try {
+            const now = (await turnsOf(sessionId)).find(({ id }) => id === turn.card?.runId);
+            if (last() !== turn || !now) return;
+            if (now.state !== "waiting") setLast({ ...now, id: turn.id });
+            else setLast({ state: "waiting" }, { problem: problemOf(error) });
+        } catch {
+            // It stays as it is said: the change may have been made.
+        }
+    }
+
     async function turnsOf(id: string): Promise<AskTurn[]> {
         const path = `${RUNS}/sessions/${encodeURIComponent(id)}/`;
         const session = await server!.api.get<unknown>(path, { team_id: teamId });
@@ -431,7 +451,9 @@ export function createAsk({
                 if (status === 410) setLast({ state: "expired" });
                 else if (status === 409) setLast({ state: "settled" });
                 // Safe to say again: the server takes one answer for one card.
-                else setLast({ state: "waiting" }, { problem: problemOf(error) });
+                else if (decision === "reject" || wasRefused(error)) {
+                    setLast({ state: "waiting" }, { problem: problemOf(error) });
+                } else await askWhether(error);
             }
         },
 

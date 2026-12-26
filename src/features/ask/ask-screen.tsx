@@ -22,8 +22,9 @@ import { format } from "@shared/format";
 
 import { AskField } from "./ask-field";
 import { FirstQuestion } from "./first-question";
-import { Card, spokenEnd, Turn } from "./turn";
+import { Card } from "./card";
 import { leave } from "./leave";
+import { spokenEnd, Turn } from "./turn";
 import { useAsk } from "./use-ask";
 import { useFollow } from "./use-follow";
 
