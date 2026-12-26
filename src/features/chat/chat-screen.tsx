@@ -42,6 +42,7 @@ import type { Message } from "@shared/messages";
 import { ChatSkeleton } from "./chat-skeleton";
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
@@ -157,7 +158,11 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times, openThread);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(
+        me,
+        times,
+        openThread
+    );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
@@ -197,13 +202,19 @@ export function ChatScreen({
             ? daysBetween(sentAt(before), at) !== 0
             : older === "end" || isUnsent(item);
         const thread = isUnsent(item) ? undefined : threads[item.id];
+        const isNew = !isUnsent(item) && item.id === newFrom;
         return (
             <MessageRow
                 item={item}
                 me={me}
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
-                isNew={!isUnsent(item) && item.id === newFrom}
+                isNew={isNew}
+                joined={
+                    !startsDay &&
+                    !isNew &&
+                    joins(before, item, { me: userId, kind: (chat ?? unlisted)?.kind })
+                }
                 found={index === found}
                 onFound={place.measured}
                 mark={place.mark}
@@ -313,7 +324,8 @@ export function ChatScreen({
             />
             <Conversation
                 onFieldGrew={onFieldGrew}
-                notice={missing}
+                notice={copied ?? missing}
+                noticeIcon={copied ? "link" : undefined}
                 hidden={search.typed !== ""}
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}

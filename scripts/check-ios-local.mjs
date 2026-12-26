@@ -6,8 +6,9 @@ const app = readdirSync("ios").find((name) => existsSync(`ios/${name}/Info.plist
 if (!app) throw new Error("No ios/<app>/Info.plist. Run `npm run prebuild:ios` first.");
 const entitlements = readFileSync(`ios/${app}/${app}.entitlements`, "utf8");
 const project = readFileSync(`ios/${app}.xcodeproj/project.pbxproj`, "utf8");
-if (/aps-environment|application-groups/.test(entitlements) || /\.notifications/.test(project)) {
-    console.error("A local build without APP_PUSH must not ask for push.");
+const paid = /aps-environment|application-groups|associated-domains/.test(entitlements);
+if (paid || /\.notifications/.test(project)) {
+    console.error("A local build without APP_PUSH must not ask for what needs a paid team.");
     process.exit(1);
 }
 console.log("Local project check passed.");

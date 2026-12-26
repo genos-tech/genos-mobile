@@ -203,8 +203,8 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
     Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
         title: ja ? "デザイナー" : "Designer",
         about: ja
-            ? "受付とキオスクの画面を担当しています。急ぎの相談はチャットでどうぞ。"
-            : "Screens and signs for the front desk. For anything urgent, write in the chat.",
+            ? "**受付とキオスクの画面**を担当しています。急ぎの相談はチャットでどうぞ。\n\n- [デザインの手引き](https://example.com/style)\n- 印刷は火曜日"
+            : "**Screens and signs** for the front desk. For anything *urgent*, write in the chat.\n\n- [Our style guide](https://example.com/style)\n- Prints on Tuesdays",
         status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
         email: "ben@example.com",
         place: "Africa/Nairobi",
@@ -444,6 +444,11 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                     blocks: [line(words("了解です。28文字以内で3案つくります。"))],
                     reactions: { "🙏": ["me", "Clara Lind"] },
                 },
+                {
+                    by: "佐藤 美咲",
+                    ago: 22,
+                    blocks: [line(words("明日の朝に共有します。"))],
+                },
             ],
             blocks: [
                 line(
@@ -460,6 +465,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ],
         },
         { by: "نادية حداد", ago: 28, blocks: [line(words("شكراً، سأراجع النص العربي اليوم."))] },
+        { by: "Ben Okafor", ago: 23, blocks: [line(words("The new signs are here."))] },
+        { by: "Ben Okafor", ago: 22, blocks: [line(words("They fit the frames."))] },
         {
             by: "Ben Okafor",
             ago: 20,
@@ -538,6 +545,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                 }),
             ],
         },
+        { by: "高橋 健一", ago: 23, blocks: [line(words("新しい案内板が届きました。"))] },
+        { by: "高橋 健一", ago: 22, blocks: [line(words("枠にも合います。"))] },
         {
             by: "高橋 健一",
             ago: 20,

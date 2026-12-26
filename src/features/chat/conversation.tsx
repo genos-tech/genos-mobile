@@ -1,5 +1,5 @@
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -108,11 +108,13 @@ function Fade({ ground }: { ground: "background" | "grouped" }) {
 /** The messages of a chat or a thread. */
 export function Conversation({
     notice,
+    noticeIcon = "questionmark.bubble",
     children,
     ...field
 }: Omit<Parameters<typeof ListWithField>[0], "ground" | "top"> & {
     /** One line above the messages. */
     notice?: string | null;
+    noticeIcon?: ComponentProps<typeof Pill>["icon"];
 }) {
     const t = useMessages();
     const times = useTimes();
@@ -152,7 +154,7 @@ export function Conversation({
                                 paddingHorizontal: spacing.md,
                             }}
                         >
-                            <Pill icon="questionmark.bubble" text={notice} />
+                            <Pill icon={noticeIcon} text={notice} />
                         </View>
                     ) : null}
                 </>

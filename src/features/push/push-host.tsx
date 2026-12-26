@@ -8,7 +8,7 @@
  */
 import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
-import { router, usePathname } from "expo-router";
+import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
@@ -97,12 +97,6 @@ function useLatest<T>(value: T) {
     return latest;
 }
 
-function openLink(link: AppLink) {
-    if (link.screen === "chat" && link.threadId) {
-        router.push(`/chat/${link.id}/thread/${link.threadId}`);
-    } else openScreen(link);
-}
-
 export function PushHost({ account }: { account: OpenAccount }) {
     return pushBuilt ? <Push account={account} /> : null;
 }
@@ -166,7 +160,7 @@ function Push({ account }: { account: OpenAccount }) {
                 if (result === "busy") return follow(link, named);
                 if (result !== "changed") return;
             }
-            openLink(link);
+            openScreen(link);
         }
     }, [response, change]);
 

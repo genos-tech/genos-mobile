@@ -33,7 +33,7 @@ import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useReducedMotion } from "@/platform/reduced-motion";
 import { type Size, useSize } from "@/platform/size";
-import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing } from "@/theme";
+import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing, useLargeText } from "@/theme";
 import { nameOf } from "@shared/emoji";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
@@ -41,7 +41,7 @@ import { groupReactions } from "@shared/reactions";
 
 import { setHeld, whereIs } from "./held";
 import { MENU_GAP, placeMenu } from "./menu-place";
-import { type Me, MessageRow } from "./message-row";
+import { ABOVE_NAME, GROUP_GAP, type Me, MessageRow } from "./message-row";
 
 /** Longer than the menu needs to fade away. */
 const GONE_MS = Platform.OS === "ios" ? 700 : 0;
@@ -159,14 +159,26 @@ function Lifted({
     const { height: screen } = useWindowDimensions();
     const still = useReducedMotion();
     const { quick } = useEmoji();
-    const [rowTop, setRowTop] = useState<number | null>(null);
-    const [sizes, setSizes] = useState<{ above?: number; message?: number; below?: number }>({});
+    const large = useLargeText();
+    const [row, setRow] = useState<{ top: number | null; joined: boolean } | null>(null);
+    const [sizes, setSizes] = useState<{
+        above?: number;
+        message?: number;
+        head?: number;
+        below?: number;
+    }>({});
     /** How far it is to the row when it goes back. Null before that. */
     const [leaving, setLeaving] = useState<{ by: number | null } | null>(null);
     const typing = useRef(false);
 
-    const { above, message: tall, below } = sizes;
-    const sized = above !== undefined && tall !== undefined && below !== undefined;
+    const { above, message: tall, head, below } = sizes;
+    const sized =
+        [above, tall, below].every((one) => one !== undefined) &&
+        (!row?.joined || head !== undefined);
+    /** Where the message begins that has its words where the row has them: here it says who. */
+    const topOf = (top: number, joined: boolean) =>
+        top - GROUP_GAP - (joined ? (head ?? 0) + (large ? ABOVE_NAME : 0) : 0);
+    const rowTop = row && row.top !== null ? topOf(row.top, row.joined) : null;
     const ready = sized && shown;
     const place = placeMenu({
         top: insets.top + spacing.sm,
@@ -186,10 +198,11 @@ function Lifted({
     // Without all three it would lie over the chat unseen.
     const aboveSize = useSize(size("above"));
     const messageSize = useSize(size("message"));
+    const headSize = useSize(size("head"));
     const belowSize = useSize(size("below"));
 
     useLayoutEffect(() => {
-        whereIs(message.id, setRowTop);
+        whereIs(message.id, (top, joined) => setRow({ top, joined }));
         // It would cover the menu. What is typed stays, and it comes back afterwards.
         typing.current = Keyboard.isVisible();
         if (typing.current) Keyboard.dismiss();
@@ -208,7 +221,9 @@ function Lifted({
     const close = (then?: () => void, stays = !then) => {
         if (left.current) return;
         left.current = true;
-        whereIs(message.id, (now) => setLeaving({ by: now === null ? null : place.toRow(now) }));
+        whereIs(message.id, (now, joined) =>
+            setLeaving({ by: now === null ? null : place.toRow(topOf(now, joined)) })
+        );
         timer.current = setTimeout(() => {
             setHeld(null);
             onGone(then);
@@ -340,7 +355,11 @@ function Lifted({
                     <View style={{ flexShrink: 1, overflow: "hidden", borderRadius: 20 }}>
                         <View
                             {...messageSize}
-                            style={{ flexShrink: 0, marginHorizontal: -LIFTED_EDGE }}
+                            style={{
+                                flexShrink: 0,
+                                marginHorizontal: -LIFTED_EDGE,
+                                paddingBottom: GROUP_GAP,
+                            }}
                         >
                             <MessageRow
                                 item={message}
@@ -350,6 +369,7 @@ function Lifted({
                                 isNew={false}
                                 offline={false}
                                 bare
+                                headSize={headSize}
                             />
                         </View>
                     </View>
