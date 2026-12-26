@@ -121,6 +121,16 @@ A link typed into Safari's address bar, or followed inside genosai.dev in the br
 browser: that is how iOS works. iOS learns which pages open the app when the app is installed, from
 a copy Apple keeps of the website's file.
 
+## Passkeys and saved passwords
+
+The same file of the website names this app under `webcredentials`, and the app's entitlement is
+`webcredentials:genosai.dev`, in the builds with notifications. With both, iOS offers the passwords
+saved for genosai.dev above the keyboard, and the app may ask for a passkey of genosai.dev, in place
+of the password or of the code. [`modules/genos-passkey`](modules/genos-passkey) opens the sheet of
+iOS; the server makes the challenge and checks the answer. The button is there only when the server
+offers it for this website. A passkey is made and removed on the website, not in the app, and a
+security key works only there.
+
 ## A version that is too old
 
 At every start and return the app asks `GET /api/v2/app/versions/` for the lowest version the server

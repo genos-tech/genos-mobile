@@ -2,6 +2,7 @@
 import { appleSheet, canSignInWithApple } from "@/platform/apple-sign-in";
 import { log } from "@/platform/log";
 import { random, signInWindow } from "@/platform/browser";
+import { passkeySheet, passkeySite } from "@/platform/passkey";
 import { type Provider, type Refused, refused, type SignInAnswer } from "@shared/app-session";
 import { startAttempt } from "@shared/browser-sign-in";
 
@@ -13,7 +14,8 @@ import { testGrant } from "./test-session";
 async function finish(answer: SignInAnswer, toConfirm = false): Promise<Refused | null> {
     if (answer.kind === "refused") return answer;
     if (answer.kind === "code-needed") {
-        flow.set({ pending: answer.pending, refused: null });
+        const passkeyStep = answer.passkey && passkeySite !== null;
+        flow.set({ pending: answer.pending, passkeyStep, refused: null });
         return null;
     }
     const { account, ...tokens } = answer.grant;
@@ -39,15 +41,49 @@ export async function signInWithPassword(
     return finish(await appSession.password(email, password, humanCheck));
 }
 
-export async function signInWithCode(code: string): Promise<Refused | null> {
+type Session = NonNullable<typeof appSession>;
+
+async function secondStep(
+    prove: (server: Session, pending: string) => Promise<SignInAnswer | null>
+): Promise<Refused | null> {
     const { pending } = flow.get();
     if (!appSession || !pending) return refused("expired");
-    const answer = await appSession.secondStep(pending, code);
+    const answer = await prove(appSession, pending);
+    if (!answer) return null;
     if (flow.get().pending === pending) return finish(answer);
     // The person went back meanwhile, so this sign-in is not wanted any more.
     if (answer.kind === "signed-in") await appSession.end(answer.grant.renewalToken);
     return null;
 }
+
+export const signInWithCode = (code: string) =>
+    secondStep((server, pending) => server.secondStep(pending, code));
+
+/** Null when the person closed the sheet of iOS, or went back before it opened. */
+async function provePasskey(server: Session, pending?: string): Promise<SignInAnswer | null> {
+    const request = await server.passkeyRequest(pending);
+    // Switched off since the button was shown: the other ways are still there.
+    if (!("challenge" in request)) {
+        return request.problem === "not-ready" ? refused("passkey-refused") : request;
+    }
+    if (pending && flow.get().pending !== pending) return null;
+    let proof;
+    try {
+        proof = await passkeySheet(request);
+    } catch (error) {
+        log.error("session.passkey_failed", { reason: (error as Error).message });
+        return refused("passkey-refused");
+    }
+    return proof && server.passkey(request.challengeId, proof, pending);
+}
+
+export async function signInWithPasskey(): Promise<Refused | null> {
+    if (!appSession) return refused("not-ready");
+    const answer = await provePasskey(appSession);
+    return answer && finish(answer);
+}
+
+export const confirmWithPasskey = () => secondStep(provePasskey);
 
 export async function signInWithBrowser(provider: Provider): Promise<Refused | null> {
     if (!appSession) return refused("not-ready");
@@ -66,11 +102,26 @@ export async function signInWithBrowser(provider: Provider): Promise<Refused | n
     return finish(await appSession.browserExchange(code), true);
 }
 
-/** Asked when the sign-in screen opens: the button is there only if this phone and server can. */
-export async function findApple(): Promise<void> {
-    if (!appSession || !(await canSignInWithApple())) return;
-    // Only ever turned on: a try that did not get through must not take the button away.
-    if ("nonce" in (await appSession.appleNonce())) flow.set({ apple: true });
+/**
+ * Asked when the sign-in screen opens: a button is there only if this phone and the server can.
+ * Both at once, so that the buttons below them move one time at most.
+ */
+export async function findWays(): Promise<void> {
+    const [apple, passkey] = await Promise.all([offersApple(), offersPasskeys()]);
+    // Only ever turned on: a try that did not get through must not take a button away.
+    if (apple || passkey) flow.set({ ...(apple && { apple }), ...(passkey && { passkey }) });
+}
+
+async function offersApple(): Promise<boolean> {
+    if (!appSession || !(await canSignInWithApple())) return false;
+    return "nonce" in (await appSession.appleNonce());
+}
+
+async function offersPasskeys(): Promise<boolean> {
+    if (!appSession || !passkeySite) return false;
+    const request = await appSession.passkeyRequest();
+    // Passkeys of another website, such as a test server's, iOS would refuse.
+    return "site" in request && request.site === passkeySite;
 }
 
 /** Apple tells a name the first time only, and a person may go back from the terms. */

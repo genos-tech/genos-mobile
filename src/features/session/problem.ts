@@ -18,6 +18,7 @@ const TEXTS: Record<SignInProblem, keyof Messages["signInProblem"]> = {
     "apple-failed": "appleFailed",
     "apple-unavailable": "appleUnavailable",
     "email-in-use": "emailInUse",
+    "passkey-refused": "passkeyRefused",
     device: "device",
 };
 
