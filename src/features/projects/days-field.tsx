@@ -1,7 +1,6 @@
 /** The days a project's members work: each day is on or off, and one always stays. */
 import { Pressable, View } from "react-native";
 
-import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useLanguage, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -34,9 +33,7 @@ export function DaysField({
     };
     return (
         <View style={{ gap: spacing.xs }}>
-            <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
-                {t.project.workingDays}
-            </ThemedText>
+            <ThemedText variant="secondary">{t.project.workingDays}</ThemedText>
             <View
                 style={{
                     flexDirection: "row",
@@ -78,9 +75,7 @@ export function DaysField({
                     );
                 })}
             </View>
-            <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
-                {last ? words.oneDay : words.daysHint}
-            </ThemedText>
+            <ThemedText variant="footnote">{last ? words.oneDay : words.daysHint}</ThemedText>
         </View>
     );
 }
