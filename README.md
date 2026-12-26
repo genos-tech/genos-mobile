@@ -133,6 +133,9 @@ screen has no Update button.
   once for the messages around it and holds them apart from the chat's copy, which has no gap, until
   the two meet. A server that cannot give them is asked for older pages until the message is there,
   at most ten before the person is asked.
+- "Copy link" on a message gives the website's address of it, with ids: a number in a project chat's
+  address is a task's there. A link of the website opens here too. Where it counts in numbers,
+  [`shared/linked.ts`](shared/linked.ts) finds the ids, on the device first.
 - Pictures and files of messages are fetched by a small native part of our own
   ([`modules/genos-transfer`](modules/genos-transfer)): it saves straight to a file, follows no
   redirect, so the session goes to our own server only, and uses no cookies and no web cache.

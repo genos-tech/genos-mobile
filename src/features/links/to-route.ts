@@ -1,3 +1,4 @@
+import { isNumber } from "@shared/linked";
 import type { AppLink } from "@shared/links";
 
 const withQuery = (path: string, values: Record<string, string | undefined>) => {
@@ -20,7 +21,13 @@ export function toRoute(link: AppLink): string {
             return withQuery("/settings", { tab: link.tab });
         case "chat": {
             const { threadId, messageId, commentId } = link;
-            return withQuery(`/chat/${link.id}`, { threadId, messageId, commentId });
+            // A comment in a project chat's thread is the task's, and the thread's number too.
+            if (commentId && isNumber(threadId)) return `/task/${threadId}?commentId=${commentId}`;
+            if (threadId && !isNumber(threadId) && !isNumber(messageId)) {
+                return withQuery(`/chat/${link.id}/thread/${threadId}`, { messageId });
+            }
+            // The website's numbers are looked up by the chat's screen.
+            return withQuery(`/chat/${link.id}`, { threadId, messageId });
         }
         case "task":
             return withQuery(`/task/${link.id}`, { commentId: link.commentId });
