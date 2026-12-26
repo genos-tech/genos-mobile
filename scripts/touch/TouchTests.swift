@@ -132,8 +132,11 @@ final class TouchTests: XCTestCase {
             ("/notes", "Notes", nil), ("/project/1", "Chats", nil),
         ] as [(String, String, String?)] {
             open(path)
-            let line = app.buttons["Write something down…"].firstMatch
-            XCTAssertTrue(line.waitForExistence(timeout: 90), path)
+            let line = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS 'Write something down'")).firstMatch
+            let there = line.waitForExistence(timeout: 90)
+            if !there { print(app.debugDescription) }
+            XCTAssertTrue(there, path)
             sleep(2)
             let bar = app.tabBars.buttons[tab].firstMatch
             let before = (bar.frame, line.frame)
@@ -151,10 +154,11 @@ final class TouchTests: XCTestCase {
 
     /// The second of two messages in a row shows no name. Held, it says who wrote it and when.
     func testHoldingAMessageOfAGroup() {
-        openChat()
+        open("/chat/test-chat-8")
         let second = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'They fit the frames'")).firstMatch
-        for _ in 0..<4 where !second.isHittable { app.swipeDown() }
+            .matching(NSPredicate(format: "label CONTAINS 'top drawer'")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 90), "the message")
+        sleep(2)
         picture("group")
         second.press(forDuration: 1)
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "the menu")

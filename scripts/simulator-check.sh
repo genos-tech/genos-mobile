@@ -377,6 +377,12 @@ check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
+# Messages of one person in a row, in a group.
+group_chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-8)
+check chat-group-light light chat "${group_chat[@]}"
+check chat-group-dark dark chat "${group_chat[@]}"
+check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
+largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
 # Who somebody is, and who a group such as "@design" stands for.
 person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
