@@ -119,6 +119,14 @@ function Root() {
                                 title: t.remind.title,
                             }}
                         />
+                        <Stack.Screen
+                            name="todo"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.6, 1],
+                                title: t.todos.title,
+                            }}
+                        />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen

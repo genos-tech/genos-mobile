@@ -8,7 +8,7 @@ import { myTeams } from "./teams";
 /** The same as in the web and desktop apps: a longer first line is cut, and kept whole below. */
 export const TITLE_LENGTH = 200;
 
-const paragraph = (text: string) => ({
+export const paragraph = (text: string) => ({
     type: "paragraph",
     props: { textColor: "default", textAlignment: "left", backgroundColor: "default" },
     content: text ? [{ type: "text", text, styles: {} }] : [],

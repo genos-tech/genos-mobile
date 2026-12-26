@@ -1,0 +1,354 @@
+import { SymbolView } from "expo-symbols";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
+import { TakingShape } from "@/components/loading/taking-shape";
+import { Message } from "@/components/message-view";
+import { ThemedText } from "@/components/themed-text";
+import { MessageBody } from "@/features/chat/message-body";
+import { retryData } from "@/features/data/data";
+import { useMessages } from "@/i18n";
+import { haptics } from "@/platform/haptics";
+import { markScreenOpened } from "@/platform/simulator-check";
+import { colors, MIN_TOUCH, radius, spacing, type, useIconScale } from "@/theme";
+import { readBody } from "@shared/body";
+import { titleText } from "@shared/todo-list";
+import { notesOf, plainNotes } from "@shared/todo-notes";
+import { TODO_TITLE_LENGTH } from "@shared/todo-server";
+import type { ShownTodo, Todos } from "@shared/todos";
+
+import { Check } from "./check";
+import { useText } from "./use-text";
+import { useTodoActions, useTodos } from "./use-todos";
+
+const ICON = 28;
+const PART_ICON = 22;
+const GAP = 12;
+
+/** One to-do: its words, its notes and its parts. Everything is kept as it is typed. */
+export function TodoScreen({ id }: { id: string }) {
+    const t = useMessages().todos;
+    const error = useMessages().error;
+    const todos = useTodoActions();
+    const { status, todos: all } = useTodos(true);
+    const todo = todos?.find(id);
+    /** What it was, for words that are typed while it is deleted somewhere else. */
+    const [last, setLast] = useState(todo);
+    if (todo && todo !== last) setLast(todo);
+    const ready = Boolean(todo);
+    useEffect(() => {
+        if (ready) markScreenOpened("todo");
+    }, [ready]);
+    if (todos && todo) {
+        const parts = all.filter(({ parentId }) => parentId === todo.id);
+        return <TodoSheet key={todo.key} todos={todos} todo={todo} parts={parts} />;
+    }
+    if (status === "loading") return <TakingShape shape="sheet" />;
+    return todos && status === "ready" ? (
+        <Message icon="checkmark.circle" title={t.gone.title} body={t.gone.body} />
+    ) : (
+        <Message icon="exclamationmark.circle" title={t.failed.title}>
+            <Button
+                title={error.retry}
+                onPress={() => (todos ? void todos.again() : retryData())}
+            />
+        </Message>
+    );
+}
+
+const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
+const byOrder = (a: ShownTodo, b: ShownTodo) =>
+    a.order - b.order || (Number(a.id) || Infinity) - (Number(b.id) || Infinity) || 0;
+
+function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; parts: ShownTodo[] }) {
+    const all = useMessages();
+    const t = all.todos;
+    const insets = useSafeAreaInsets();
+    const scale = useIconScale();
+    const { done, notes } = todo;
+    const notKept = () => Alert.alert(t.notChanged.title, t.notChanged.notKept);
+
+    const title = useText(todo.title, (text) => {
+        const words = oneLine(text);
+        // Without any words it keeps those that it had.
+        if (words) todos.edit(todo.id, { title: words }, todo).catch(notKept);
+    });
+    const plain = useMemo(() => plainNotes(notes), [notes]);
+    const written = useText(plain ?? "", (text) => {
+        todos.edit(todo.id, { notes: notesOf(text) }, todo).catch(notKept);
+    });
+    const blocks = useMemo(
+        () => (plain === null ? readBody(notes, all.chats.row.refs) : []),
+        [plain, notes, all]
+    );
+    const tick = (one: ShownTodo) => {
+        if (one.done) haptics.selection();
+        else haptics.success();
+        todos.tick(one.id, !one.done).catch(notKept);
+    };
+    const sorted = [...parts].sort(byOrder);
+    const canAdd = todo.parentId === null && !done;
+
+    return (
+        <KeyboardAwareScrollView
+            bottomOffset={spacing.lg}
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            contentContainerStyle={{
+                gap: spacing.md,
+                paddingTop: spacing.xs,
+                paddingBottom: insets.bottom + spacing.md,
+            }}
+        >
+            <View style={{ flexDirection: "row" }}>
+                <Check
+                    done={done}
+                    size={ICON * scale}
+                    label={titleText(todo.title) || t.untitled}
+                    onPress={() => tick(todo)}
+                    style={{
+                        minWidth: MIN_TOUCH,
+                        minHeight: MIN_TOUCH,
+                        paddingStart: spacing.md,
+                        paddingEnd: GAP,
+                        paddingTop: spacing.sm,
+                    }}
+                />
+                <TextInput
+                    {...title}
+                    multiline
+                    scrollEnabled={false}
+                    maxLength={TODO_TITLE_LENGTH}
+                    returnKeyType="done"
+                    submitBehavior="blurAndSubmit"
+                    accessibilityLabel={t.words}
+                    placeholder={t.untitled}
+                    placeholderTextColor={colors.textTertiary}
+                    selectionColor={colors.accent}
+                    style={[
+                        type.title3.style,
+                        field,
+                        {
+                            paddingTop: spacing.sm + 1,
+                            paddingEnd: spacing.md,
+                            color: done ? colors.textSecondary : colors.text,
+                            textDecorationLine: done ? "line-through" : "none",
+                        },
+                    ]}
+                />
+            </View>
+            {todo.refused ? (
+                <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                    <Line icon="exclamationmark.circle.fill" text={t.refused} danger />
+                    <Button
+                        title={all.error.retry}
+                        onSheet
+                        onPress={() => void todos.retry(todo.id).catch(notKept)}
+                    />
+                </View>
+            ) : todo.waits ? (
+                <View style={{ paddingHorizontal: spacing.md }}>
+                    <Line icon="clock" text={t.said.waits} />
+                </View>
+            ) : null}
+            <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                {plain === null ? (
+                    <>
+                        <MessageBody blocks={blocks} />
+                        <ThemedText variant="footnote">{t.notesOnWeb}</ThemedText>
+                    </>
+                ) : (
+                    <TextInput
+                        {...written}
+                        multiline
+                        scrollEnabled={false}
+                        accessibilityLabel={t.notes}
+                        placeholder={t.addNotes}
+                        placeholderTextColor={colors.textTertiary}
+                        selectionColor={colors.accent}
+                        style={[type.body.style, field, { minHeight: MIN_TOUCH }]}
+                    />
+                )}
+            </View>
+            {sorted.length || canAdd ? (
+                <View
+                    style={{
+                        marginHorizontal: spacing.md,
+                        borderRadius: radius.group,
+                        borderCurve: "continuous",
+                        overflow: "hidden",
+                        backgroundColor: colors.sheetFill,
+                    }}
+                >
+                    {sorted.map((part, index) => (
+                        <Part
+                            key={part.key}
+                            todos={todos}
+                            part={part}
+                            last={index === sorted.length - 1 && !canAdd}
+                            notKept={notKept}
+                            onTick={() => tick(part)}
+                        />
+                    ))}
+                    {canAdd ? <NewPart todos={todos} todo={todo} notKept={notKept} /> : null}
+                </View>
+            ) : null}
+        </KeyboardAwareScrollView>
+    );
+}
+
+function Part({
+    todos,
+    part,
+    last,
+    notKept,
+    onTick,
+}: {
+    todos: Todos;
+    part: ShownTodo;
+    last: boolean;
+    notKept: () => void;
+    onTick: () => void;
+}) {
+    const t = useMessages().todos;
+    const scale = useIconScale();
+    const title = useText(part.title, (text) => {
+        const words = oneLine(text);
+        if (words) todos.edit(part.id, { title: words }, part).catch(notKept);
+    });
+    return (
+        <View style={{ flexDirection: "row" }}>
+            <Check
+                done={part.done}
+                size={PART_ICON * scale}
+                label={titleText(part.title) || t.untitled}
+                onPress={onTick}
+                style={partIcon}
+            />
+            <TextInput
+                {...title}
+                multiline
+                scrollEnabled={false}
+                maxLength={TODO_TITLE_LENGTH}
+                returnKeyType="done"
+                submitBehavior="blurAndSubmit"
+                accessibilityLabel={t.said.part}
+                selectionColor={colors.accent}
+                style={[
+                    type.body.style,
+                    partField,
+                    {
+                        color: part.done ? colors.textSecondary : colors.text,
+                        textDecorationLine: part.done ? "line-through" : "none",
+                    },
+                ]}
+            />
+            {last ? null : (
+                <View
+                    style={{
+                        position: "absolute",
+                        bottom: 0,
+                        end: 0,
+                        start: spacing.md + PART_ICON * scale + GAP,
+                        height: StyleSheet.hairlineWidth,
+                        backgroundColor: colors.separator,
+                    }}
+                />
+            )}
+        </View>
+    );
+}
+
+/** The return key keeps one and is ready for the next. */
+function NewPart({
+    todos,
+    todo,
+    notKept,
+}: {
+    todos: Todos;
+    todo: ShownTodo;
+    notKept: () => void;
+}) {
+    const t = useMessages().todos;
+    const scale = useIconScale();
+    const [text, setText] = useState("");
+    const latest = useRef({ text, todo });
+    useEffect(() => {
+        latest.current = { text, todo };
+    }, [text, todo]);
+    const [add] = useState(() => () => {
+        const { text: typed, todo: whole } = latest.current;
+        const title = oneLine(typed);
+        latest.current.text = "";
+        if (title) todos.add({ title, day: whole.day, parentId: whole.id }).catch(notKept);
+    });
+    // Also when the sheet is swiped away with words in the field.
+    useEffect(() => add, [add]);
+    const keep = () => {
+        add();
+        setText("");
+    };
+    return (
+        <View style={{ flexDirection: "row" }}>
+            <View style={partIcon}>
+                <SymbolView name="plus" tintColor={colors.accentText} size={PART_ICON * scale} />
+            </View>
+            <TextInput
+                value={text}
+                onChangeText={setText}
+                onSubmitEditing={keep}
+                onBlur={keep}
+                multiline
+                scrollEnabled={false}
+                maxLength={TODO_TITLE_LENGTH}
+                returnKeyType={text.trim() ? "next" : "done"}
+                submitBehavior={text.trim() ? "submit" : "blurAndSubmit"}
+                accessibilityLabel={t.addPart}
+                placeholder={t.addPart}
+                placeholderTextColor={colors.textSecondary}
+                selectionColor={colors.accent}
+                style={[type.body.style, partField]}
+            />
+        </View>
+    );
+}
+
+function Line({
+    icon,
+    text,
+    danger = false,
+}: {
+    icon: "clock" | "exclamationmark.circle.fill";
+    text: string;
+    danger?: boolean;
+}) {
+    const color = danger ? colors.danger : colors.textSecondary;
+    return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <LineSymbol name={icon} tintColor={color} size={16} />
+            <ThemedText variant="footnote" style={{ flexShrink: 1, fontWeight: "500", color }}>
+                {text}
+            </ThemedText>
+        </View>
+    );
+}
+
+const field = {
+    flex: 1,
+    padding: 0,
+    color: colors.text,
+    textAlignVertical: "top",
+    writingDirection: "auto",
+} as const;
+const partIcon = {
+    minHeight: MIN_TOUCH,
+    paddingStart: spacing.md,
+    paddingEnd: GAP,
+    paddingTop: 11,
+} as const;
+const partField = { ...field, paddingTop: 11, paddingBottom: 11, paddingEnd: spacing.md } as const;

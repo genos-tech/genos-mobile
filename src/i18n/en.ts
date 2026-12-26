@@ -682,6 +682,13 @@ export const en = {
         /** Said after it happened, next to "Undo". */
         done: "Done: {title}",
         notSaved: "Not saved",
+        refused: "Genos didn’t accept this text. It is still here: change it, or try again.",
+        words: "To-do",
+        notes: "Notes",
+        addNotes: "Add notes",
+        notesOnWeb: "These notes have formatting. Change them on the web.",
+        addPart: "Add sub-item",
+        gone: { title: "This to-do is gone", body: "It was deleted somewhere else." },
         notChanged: {
             title: "Not changed",
             body: "Genos didn’t accept a change of “{title}”. It is as it was.",

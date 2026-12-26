@@ -374,6 +374,44 @@ describe("a text", () => {
         expect(todos.find(String(row.itemId))?.title).toBe("One and more");
     });
 
+    test("is not lost when the list comes without it before it is sent", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const first = await testTodos(server);
+        await first.todos.onConnected();
+        server.trouble = () => {
+            throw new ApiError("server", 502);
+        };
+        await first.todos.edit(String(row.itemId), { title: "Two" });
+        await first.todos.flush();
+        server.rows = [];
+        await first.todos.refresh();
+        expect(seen(first.todos)).toEqual(["o Two"]);
+        first.todos.stop();
+        server.trouble = null;
+        const { todos } = await testTodos(server, { on: first.db });
+        await todos.onConnected();
+        expect(server.titles()).toEqual(["Two"]);
+        expect(seen(todos)).toEqual(["o Two"]);
+    });
+
+    test("typed while it is deleted elsewhere becomes a new one too", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const [shown] = todos.get().todos;
+        server.rows = [];
+        await todos.refresh();
+        expect(todos.get().todos).toEqual([]);
+        await todos.edit(String(row.itemId), { title: "Two" }, shown);
+        await todos.flush();
+        await todos.edit(String(row.itemId), { notes }, shown);
+        await todos.flush();
+        expect(server.rows).toEqual([expect.objectContaining({ title: "Two", notes })]);
+        expect(todos.get().todos).toHaveLength(1);
+    });
+
     test("that the server refuses stays and says so, and goes when it is tried again", async () => {
         const server = new FakeTodoServer();
         const row = server.add("One");

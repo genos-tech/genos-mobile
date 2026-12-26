@@ -1,8 +1,8 @@
+import { router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { ChangingSymbol } from "@/components/moves";
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
@@ -16,6 +16,7 @@ import type { TodoTag } from "@shared/todo-server";
 import { titleParts, titleText } from "@shared/todo-list";
 import type { ShownTodo } from "@shared/todos";
 
+import { Check } from "./check";
 import type { Tick } from "./use-todos";
 
 const ICON = 24;
@@ -122,29 +123,23 @@ export const TodoLine = memo(function TodoLine({
             label={label.filter(Boolean).join(". ")}
             around={(line) => <Swipe leading={[act]}>{line}</Swipe>}
             spoken={spokenActions(act)}
+            onPress={() => router.push(`/todo?id=${encodeURIComponent(todo.id)}`)}
             style={{ flexDirection: "row", minHeight: MIN_TOUCH }}
         >
             {/* The room beside the circle and above it belongs to it, so that a thumb hits it. */}
-            <Pressable
-                accessibilityRole="checkbox"
-                accessibilityLabel={title}
-                accessibilityState={{ checked: done }}
+            <Check
+                done={done}
+                size={size}
+                label={title}
                 onPress={() => onTick(todo, !done)}
-                style={({ pressed }) => ({
+                style={{
                     marginStart: inset - ROW_START,
                     paddingStart: ROW_START,
                     paddingEnd: GAP,
                     paddingTop: part ? ABOVE + 1 : ABOVE,
                     paddingBottom: ABOVE,
-                    opacity: pressed ? 0.5 : 1,
-                })}
-            >
-                <ChangingSymbol
-                    name={done ? icons.doneFilled : "circle"}
-                    tintColor={done ? colors.ok : colors.textTertiary}
-                    size={size}
-                />
-            </Pressable>
+                }}
+            />
             <View style={{ flex: 1, gap: 4, paddingVertical: ABOVE, justifyContent: "center" }}>
                 <ThemedText
                     variant={part ? "callout" : "body"}

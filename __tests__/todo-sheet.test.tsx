@@ -1,0 +1,160 @@
+/** One to-do, opened over the list, with the real list and a small server. */
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState } from "react-native";
+
+import { type DataState, useDataState } from "@/features/data/data";
+import { TodoScreen } from "@/features/todos/todo-screen";
+import { ApiError } from "@shared/api";
+
+import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
+
+jest.mock("expo-router", () => {
+    const { useEffect } = jest.requireActual("react");
+    return {
+        Stack: jest.requireActual("./helpers/task-bars").bars(),
+        router: { push: jest.fn(), navigate: jest.fn() },
+        useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+        useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+        Color: {},
+    };
+});
+jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock(
+    "react-native-safe-area-context",
+    () => jest.requireActual("react-native-safe-area-context/jest/mock").default
+);
+jest.mock("@/features/session/session", () => ({
+    useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
+}));
+
+afterEach(() => {
+    stopTodos();
+    jest.useRealTimers();
+});
+
+async function show(server: FakeTodoServer, id: unknown) {
+    const made = await testTodos(server);
+    await made.todos.onConnected();
+    const state = { status: "ready", data: { todos: made.todos } } as unknown as DataState;
+    jest.mocked(useDataState).mockReturnValue(state);
+    const view = await render(<TodoScreen id={String(id)} />);
+    return { ...made, view };
+}
+const title = () => screen.getByLabelText("To-do");
+const notes = () => screen.getByLabelText("Notes");
+const adding = () => screen.getByLabelText("Add sub-item");
+const type = (field: ReturnType<typeof title>, text: string) => fireEvent.changeText(field, text);
+
+test("the words and the notes are kept without a button", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Buy paper");
+    await show(server, row.itemId);
+    await type(title(), "Buy thick\npaper");
+    await fireEvent(title(), "blur");
+    await waitFor(() => expect(row.title).toBe("Buy thick paper"));
+    await type(notes(), "A4\n120 g");
+    // No blur: a moment after the last letter is enough.
+    await waitFor(() => expect(row.notes).toHaveLength(2));
+    await type(title(), "  ");
+    await fireEvent(title(), "blur");
+    expect(title().props.value).toBe("Buy thick paper");
+    expect(row.title).toBe("Buy thick paper");
+});
+
+test("what is typed is kept when the sheet closes or the app is left", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    const server = new FakeTodoServer();
+    const row = server.add("Buy paper");
+    const { todos, view } = await show(server, row.itemId);
+    await type(title(), "Buy ink");
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
+    expect(todos.find(String(row.itemId))?.title).toBe("Buy ink");
+    await type(adding(), "Black");
+    await type(title(), "Buy more ink");
+    await view.unmount();
+    expect(todos.find(String(row.itemId))?.title).toBe("Buy more ink");
+    await waitFor(() => expect(server.titles()).toEqual(["Buy more ink", "Black"]));
+});
+
+test("news from elsewhere does not change a field that someone types in", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Buy paper");
+    const { todos } = await show(server, row.itemId);
+    await type(title(), "Buy pap");
+    row.title = "From the web";
+    await act(() => todos.refresh());
+    expect(title().props.value).toBe("Buy pap");
+});
+
+test("parts are added one after the other, ticked and changed in place", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Plan the visit");
+    await show(server, row.itemId);
+    for (const part of ["Book a room", "Ask Priya"]) {
+        await type(adding(), part);
+        await fireEvent(adding(), "submitEditing");
+        expect(adding().props.value).toBe("");
+    }
+    await waitFor(() => expect(server.rows).toHaveLength(3));
+    expect(server.rows.slice(1).map((one) => one.parentItemId)).toEqual([row.itemId, row.itemId]);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Ask Priya" }));
+    await waitFor(() => expect(server.rows[2]!.isCompleted).toBe(true));
+    const [first] = screen.getAllByLabelText("Sub-item");
+    await type(first!, "Book a big room");
+    await fireEvent(first!, "blur");
+    await waitFor(() => expect(server.rows[1]!.title).toBe("Book a big room"));
+});
+
+test("a part has no parts, and nothing is added to what is done", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("Plan the visit");
+    const part = server.add("Book a room", { parentItemId: row.itemId });
+    const { view } = await show(server, part.itemId);
+    expect(screen.queryByLabelText("Add sub-item")).toBeNull();
+    await view.unmount();
+    const done = server.add("Done", { isCompleted: true });
+    await show(server, done.itemId);
+    expect(screen.queryByLabelText("Add sub-item")).toBeNull();
+});
+
+test("notes with a format are shown and not changed here", async () => {
+    const server = new FakeTodoServer();
+    const text = { type: "text", text: "Important", styles: { bold: true } };
+    const row = server.add("One", { notes: [{ type: "paragraph", content: [text] }] });
+    await show(server, row.itemId);
+    expect(screen.getByText("Important")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Notes")).toBeNull();
+    expect(screen.getByText(/Change them on the web/)).toBeOnTheScreen();
+});
+
+test("a text that the server does not take stays, and can be sent again", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    await show(server, row.itemId);
+    server.trouble = () => {
+        throw new ApiError("rejected", 400);
+    };
+    await type(title(), "Two");
+    await fireEvent(title(), "blur");
+    expect(await screen.findByText(/didn’t accept this text/)).toBeOnTheScreen();
+    expect(title().props.value).toBe("Two");
+    server.trouble = null;
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(row.title).toBe("Two"));
+    await waitFor(() => expect(screen.queryByText(/didn’t accept this text/)).toBeNull());
+});
+
+test("one that is deleted elsewhere says so; words typed before that become a new one", async () => {
+    const server = new FakeTodoServer();
+    const row = server.add("One");
+    const { todos } = await show(server, row.itemId);
+    await type(title(), "Two");
+    server.rows = [];
+    await act(() => todos.refresh());
+    await waitFor(() => expect(server.titles()).toEqual(["Two"]));
+    expect(title().props.value).toBe("Two");
+
+    server.rows = [];
+    await act(() => todos.refresh());
+    expect(await screen.findByText("This to-do is gone")).toBeOnTheScreen();
+});

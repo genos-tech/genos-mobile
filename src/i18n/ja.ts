@@ -708,6 +708,14 @@ export const ja: Messages = {
         clearTag: "すべての To-Do を表示",
         done: "完了: {title}",
         notSaved: "保存されていません",
+        refused:
+            "Genosがこの内容を受け付けませんでした。内容は残っています。変更するか、もう一度お試しください。",
+        words: "To-Do",
+        notes: "ノート",
+        addNotes: "ノートを追加",
+        notesOnWeb: "書式付きのノートです。変更はウェブで行えます。",
+        addPart: "サブ項目を追加",
+        gone: { title: "この To-Do はありません", body: "別の場所で削除されました。" },
         notChanged: {
             title: "変更できませんでした",
             body: "「{title}」の変更をGenosが受け付けませんでした。元のままです。",

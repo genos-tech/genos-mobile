@@ -26,6 +26,8 @@ interface Change {
     id: string;
     /** It is not on the server yet, as far as is known: what it is made from. */
     make: Todo | null;
+    /** What it was when it was changed: it can leave the list while the change waits. */
+    was?: Todo;
     /** Quick capture sends it too, with the same id. */
     captured?: boolean;
     set: TodoFields;
@@ -201,9 +203,10 @@ export function createTodos(options: TodosOptions) {
                 removed.add(id);
                 continue;
             }
-            if (make && !all.has(id)) add(make);
+            const from = make ?? change.was;
+            // Not in the list any more: the server says what became of it when this is sent.
+            if (from && !all.has(id)) add(from);
             const before = all.get(id);
-            // Not in the list: the server says what became of it when the change is sent.
             if (!before) continue;
             const next = { ...before, ...set, waits, refused: !!change.stopped };
             if (next.done !== before.done)
@@ -308,12 +311,14 @@ export function createTodos(options: TodosOptions) {
         const item = captured().find((one) => one.id === id);
         const make = item && !later.has(id) ? fromCapture(item) : null;
         const at = item?.remindAt ?? null;
+        const was = itemOf(id);
         return {
             id,
             make,
             set: {},
             tried: false,
             ...(make && { captured: true, ...(at !== null && { remindAt: at }) }),
+            ...(was && { was }),
         };
     }
 
@@ -429,7 +434,7 @@ export function createTodos(options: TodosOptions) {
     /** It was deleted somewhere else. What was typed here since becomes a new one. */
     async function isGone(change: Change) {
         const { id, set } = change;
-        const base = itemOf(id) ?? change.make;
+        const base = itemOf(id) ?? change.make ?? change.was;
         const typed = change.removeAt === undefined && pick(set, isText);
         drop(id);
         if (typed && base) {
@@ -724,9 +729,14 @@ export function createTodos(options: TodosOptions) {
             return id;
         },
 
-        /** Other words, another day or another tag. The parts go with it. */
-        edit(id: string, fields: Omit<TodoFields, "done">): Promise<void> {
-            return act(() => edit(idOf(id), fields));
+        /**
+         * Other words, another day or another tag. The parts go with it. `was`: what it was on the
+         * screen, for one that was deleted somewhere else while someone typed.
+         */
+        edit(id: string, fields: Omit<TodoFields, "done">, was?: ShownTodo): Promise<void> {
+            const own = idOf(id);
+            const gone = was && !find(own);
+            return act(() => edit(own, fields, gone ? { was: { ...was, id: own } } : {}));
         },
 
         /** Null takes the reminder away. */
