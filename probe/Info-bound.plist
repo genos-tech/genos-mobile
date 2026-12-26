@@ -30,6 +30,7 @@
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>localhost</string>
+		<string>genosai.dev</string>
 	</array>
 </dict>
 </plist>

@@ -72,9 +72,43 @@ final class Run: NSObject, WKScriptMessageHandler {
     }
 }
 
+
+// A view like the app's sign-in check: an HTML string under an address, not opted in.
+final class Html: NSObject, WKScriptMessageHandler {
+    let name: String
+    let view: WKWebView
+    init(name: String, base: String, appBound: Bool, window: UIWindow, done: @escaping () -> Void) {
+        self.name = name
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        if appBound { config.limitsNavigationsToAppBoundDomains = true }
+        let controller = config.userContentController
+        view = WKWebView(frame: window.bounds, configuration: config)
+        super.init()
+        controller.add(self, name: "probe")
+        window.rootViewController!.view.addSubview(view)
+        view.loadHTMLString(
+            "<script>window.webkit?.messageHandlers?.probe?.postMessage('page-spoke');window.later=()=>window.webkit.messageHandlers.probe.postMessage('injected-ran');</script>",
+            baseURL: URL(string: base))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            self.view.evaluateJavaScript("window.later();true;") { value, error in
+                report("\(name) evaluate value=\(String(describing: value)) error=\(error.map { $0.localizedDescription } ?? "none")")
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            self.view.removeFromSuperview()
+            done()
+        }
+    }
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        report("\(name) \(message.body)")
+    }
+}
+
 final class Delegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     var run: Run?
+    var html: Html?
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
@@ -86,8 +120,18 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         var plan: [(String, Bool)] = listed
             ? [("first", true), ("second", true), ("unbound", false)]
             : [("today", false)]
+        var pages: [(String, String, Bool)] = [
+            ("html-listed-unbound", "https://genosai.dev/check", false),
+            ("html-listed-bound", "https://genosai.dev/check", true),
+            ("html-unlisted-unbound", "https://example.com/check", false),
+        ]
+        func nextPage() {
+            guard !pages.isEmpty else { exit(0) }
+            let (name, base, bound) = pages.removeFirst()
+            self.html = Html(name: name, base: base, appBound: bound, window: window, done: nextPage)
+        }
         func next() {
-            guard !plan.isEmpty else { exit(0) }
+            guard !plan.isEmpty else { return nextPage() }
             let (name, bound) = plan.removeFirst()
             run = Run(name: name, appBound: bound, window: window, done: next)
         }

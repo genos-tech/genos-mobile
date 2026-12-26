@@ -17,7 +17,7 @@ for v in bound today; do
     xcrun simctl install "$device" "build/$v.app"
 done
 # Twice: the second start shows what the first left on the phone.
-for v in bound bound today; do
+for v in bound today; do
     echo "== start $v"
     perl -e 'alarm 180; exec @ARGV' xcrun simctl launch --console-pty "$device" "dev.genos.probe.$v" | grep PROBE || echo "no output"
 done
