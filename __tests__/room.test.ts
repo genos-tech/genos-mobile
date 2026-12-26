@@ -901,6 +901,52 @@ describe("opened at a message the device does not have", () => {
         expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
     });
 
+    /** The copy has everything up to 100, and one that arrived live after a gap. */
+    async function liveAfterGap() {
+        const chat = await setup(range(1, 100));
+        chat.server.time = message(100).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        await chat.store.save(message(105));
+        chat.server.down = true;
+        return chat;
+    }
+
+    test("offline, what is around it is shown up to where the copy has everything", async () => {
+        const { make, numbers } = await liveAfterGap();
+        const room = make({ at: message(95).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", newer: "more" });
+        expect(numbers(room)).toEqual(down(100, 55));
+    });
+
+    test("scrolling down does not end the chat where newer ones are held back", async () => {
+        const { make, numbers } = await liveAfterGap();
+        const room = make({ at: message(70).id });
+        await room.open();
+        for (let i = 0; i < 5; i += 1) await room.loadNewer();
+        expect(numbers(room)[0]).toBe(100);
+        expect(room.get().newer).toBe("more");
+    });
+
+    test("one that arrives live while looking does not make it missing", async () => {
+        const { make, server, store, numbers } = await setup(range(1, 300));
+        server.time = message(300).tsSent;
+        const first = make();
+        await first.open();
+        first.close();
+        server.history = range(1, 310);
+        server.newDown = true;
+        server.onTheWay = async () => {
+            if (server.around.length) await store.save(message(311));
+        };
+        const room = make({ at: message(305).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", newer: "more" });
+        expect(numbers(room)[0]).toBe(310);
+        expect(numbers(room)).toEqual(down(310, Number(numbers(room).at(-1))));
+    });
+
     test("one kept by an earlier look is not shown beside the old copy", async () => {
         const { make, server, numbers } = await behind();
         server.newDown = true;

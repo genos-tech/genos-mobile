@@ -265,18 +265,18 @@ export function createRoom(options: RoomOptions) {
         const newer = Math.max(AFTER_FOUND, ...sides.map((side) => side[0]!));
         const older = Math.max(PAGE, ...sides.map((side) => side[1]!));
         const messages = await store.around(channelId, at!, newer, older);
-        // Newer than the copy is complete: shown from there, the gap would not be seen.
-        if (!messages || messages[0]!.tsSent > (await knownTo())) {
-            return apart ? readApart() : false;
-        }
+        // What is newer than the copy is complete can have a gap before it: it ends there.
+        const known = await knownTo();
+        const sure = messages?.filter((message) => message.tsSent <= known) ?? [];
+        const after = sure.findIndex((message) => message.id === at);
+        if (after < 0) return apart ? readApart() : false;
         apart = null;
-        const after = messages.findIndex((message) => message.id === at);
         publish({
-            messages: kept(messages),
-            threads: await threadsWith(messages),
+            messages: kept(sure),
+            threads: await threadsWith(sure),
             status: "ready",
             older: "more",
-            newer: after < newer ? "end" : "more",
+            newer: after < newer && sure.length === messages!.length ? "end" : "more",
             target: "here",
         });
         return true;
@@ -607,7 +607,8 @@ export function createRoom(options: RoomOptions) {
                     const threads = await threadsWith(page);
                     publish({
                         messages: [...page, ...state.messages],
-                        newer: page.length < PAGE ? "end" : "more",
+                        // Those held back are still to come.
+                        newer: page.length === more.length && page.length < PAGE ? "end" : "more",
                         threads,
                     });
                 } catch (error) {
