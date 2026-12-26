@@ -26,7 +26,8 @@ const other = createServer((_, answer) => {
                 );
             }
             const { authorization, cookie } = request.headers;
-            seen.own.push({ url: request.url, authorization, cookie });
+            const port = request.socket.remotePort;
+            seen.own.push({ url: request.url, authorization, cookie, port });
             if (request.url === "/file") {
                 answer.setHeader("Set-Cookie", "a=b; Path=/");
                 answer.setHeader("Cache-Control", "max-age=3600");
