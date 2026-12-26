@@ -91,6 +91,10 @@ function Root() {
                             }}
                         />
                         <Stack.Screen
+                            name="earlier-questions"
+                            options={{ presentation: "modal", title: t.ask.earlier.title }}
+                        />
+                        <Stack.Screen
                             name="new-chat"
                             options={{ presentation: "modal", title: t.newChat.title }}
                         />

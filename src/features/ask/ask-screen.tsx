@@ -2,12 +2,13 @@
  * Ask Genos. The conversation goes on while the person is somewhere else in the app. Nothing is
  * asked before they send it.
  */
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ScrollView, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { MessageView } from "@/components/message-view";
+import { BreathingMark } from "@/components/loading/breathing-mark";
+import { EmptyPlace, Message, MessageView } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ListWithField } from "@/features/chat/conversation";
 import { useIsOffline } from "@/features/chats/use-chats";
@@ -16,11 +17,13 @@ import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
 import { colors, spacing } from "@/theme";
+import type { Ask, AskOpening } from "@shared/ask";
 import { format } from "@shared/format";
 
 import { AskField } from "./ask-field";
 import { FirstQuestion } from "./first-question";
 import { Card, spokenEnd, Turn } from "./turn";
+import { leave } from "./leave";
 import { useAsk } from "./use-ask";
 import { useFollow } from "./use-follow";
 
@@ -28,7 +31,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     const messages = useMessages();
     const t = messages.ask;
     const { ask, state, broken } = useAsk();
-    const { turns, draft, problem, sessionId } = state;
+    const { turns, draft, problem, sessionId, opening } = state;
     const offline = useIsOffline();
     const last = turns.at(-1);
     const running = last?.state === "running";
@@ -66,15 +69,20 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     }
     return (
         <>
-            {last ? (
-                <Stack.Toolbar placement="right">
+            <Stack.Toolbar placement="right">
+                <Stack.Toolbar.Button
+                    icon="clock"
+                    accessibilityLabel={t.earlier.open}
+                    onPress={() => router.push("/earlier-questions")}
+                />
+                {last || opening ? (
                     <Stack.Toolbar.Button
                         icon="square.and.pencil"
                         accessibilityLabel={t.startNew}
-                        onPress={() => ask?.startNew()}
+                        onPress={() => leave(state, messages, () => ask?.startNew())}
                     />
-                </Stack.Toolbar>
-            ) : null}
+                ) : null}
+            </Stack.Toolbar>
             <ListWithField
                 ground={colors.background}
                 top={
@@ -97,6 +105,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                         running={running}
                         offline={offline}
                         first={!last}
+                        opening={opening?.status === "loading"}
                     />
                 }
             >
@@ -113,7 +122,9 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                         contentContainerStyle={{ paddingBottom: covered + spacing.sm }}
                         scrollIndicatorInsets={{ bottom: covered }}
                     >
-                        {last ? (
+                        {opening ? (
+                            <Opening opening={opening} ask={ask} />
+                        ) : last ? (
                             <View
                                 style={{
                                     padding: spacing.md,
@@ -160,5 +171,44 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                 )}
             </ListWithField>
         </>
+    );
+}
+
+const ICONS = {
+    failed: "exclamationmark.circle",
+    gone: "questionmark.circle",
+    unanswered: "clock",
+} as const;
+
+/** An earlier conversation that is on its way, or that has nothing to show. */
+function Opening({ opening, ask }: { opening: AskOpening; ask: Ask | null }) {
+    const messages = useMessages();
+    const t = messages.ask.opening;
+    const { id, status } = opening;
+    if (status === "loading") {
+        return (
+            <EmptyPlace>
+                <View
+                    accessible
+                    accessibilityLabel={messages.loading}
+                    accessibilityState={{ busy: true }}
+                    style={{ flex: 1, justifyContent: "center" }}
+                >
+                    <BreathingMark />
+                </View>
+            </EmptyPlace>
+        );
+    }
+    return (
+        <EmptyPlace>
+            <Message icon={ICONS[status]} {...t[status]}>
+                {status === "gone" ? null : (
+                    <Button
+                        title={status === "failed" ? messages.error.retry : t.look}
+                        onPress={() => void ask?.open(id)}
+                    />
+                )}
+            </Message>
+        </EmptyPlace>
     );
 }

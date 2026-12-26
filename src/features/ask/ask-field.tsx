@@ -17,6 +17,7 @@ export function AskField({
     running,
     offline,
     first,
+    opening,
 }: {
     /** Null while what is kept on the device is being opened: nothing typed could be kept. */
     ask: Ask | null;
@@ -25,12 +26,14 @@ export function AskField({
     offline: boolean;
     /** Nothing was asked yet. */
     first: boolean;
+    /** An earlier conversation is on its way: the question would not know where to go. */
+    opening: boolean;
 }) {
     const t = useMessages().ask;
     const large = useLargeText();
     const { height } = useWindowDimensions();
     const field = useRef<ComponentRef<typeof TextInput>>(null);
-    const canSend = !!ask && !offline && text.trim() !== "";
+    const canSend = !!ask && !offline && !opening && text.trim() !== "";
     const on = running || canSend;
 
     useTestPress("ask-write", ask && (() => field.current?.focus()));

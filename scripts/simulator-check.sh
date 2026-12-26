@@ -551,6 +551,12 @@ more check ask-limit-light light ask "${genos[@]}" -genosTestAsk limit
 check ask-limit-japanese dark ask "${genos[@]}" -genosTestAsk limit "${japanese[@]}"
 check ask-change-light light ask "${genos[@]}" -genosTestAsk change
 more check ask-change-japanese dark ask "${genos[@]}" -genosTestAsk change "${japanese[@]}"
+earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
+check ask-earlier-light light ask-earlier "${earlier[@]}"
+more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
+more check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
+more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
+more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"

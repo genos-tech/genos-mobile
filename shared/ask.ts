@@ -44,6 +44,8 @@ export interface AskStep {
 export interface AskTurn {
     id: string;
     question: string;
+    /** The Genos skill that it ran, on the web. Asked again, it runs again. */
+    skill?: { id: string; version_no?: number };
     steps: AskStep[];
     answer: string;
     sources: AskSource[];
@@ -75,7 +77,13 @@ export interface AskState {
     /** Why the last question, or the last yes or no, was not taken. */
     problem: AskProblem | null;
     /** An earlier conversation that is being fetched, or that could not be. */
-    opening: { id: string; status: "loading" | "failed" | "gone" } | null;
+    opening: AskOpening | null;
+}
+
+export interface AskOpening {
+    id: string;
+    /** "unanswered": the server leaves out a question that it still works on. */
+    status: "loading" | "failed" | "gone" | "unanswered";
 }
 
 export interface AskSession {
@@ -83,6 +91,8 @@ export interface AskSession {
     question: string;
     at: number;
     turns: number;
+    /** On the web, where one can be kept at the top. */
+    pinned: boolean;
 }
 
 export interface AskOptions {
@@ -124,12 +134,19 @@ function problemOf(error: unknown): AskProblem {
 
 const isOver = ({ state }: AskTurn) => state !== "running" && state !== "waiting";
 
+function readSkill(value: unknown): AskTurn["skill"] {
+    if (!isValues(value) || typeof value.id !== "string" || !value.id) return undefined;
+    const { id, version_no } = value;
+    return { id, ...(typeof version_no === "number" && { version_no }) };
+}
+
 /** One question of an earlier conversation, as the server tells it. */
 function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | null {
     if (!isValues(value) || typeof value.query !== "string") return null;
     const answer = typeof value.answer === "string" ? value.answer : "";
     const error = typeof value.error === "string" ? value.error : "";
     const card = value.status === "awaiting_approval" ? asCard(value.pending_approval) : null;
+    const skill = readSkill(value.skill);
     let state: AskTurn["state"] = "done";
     if (value.status === "awaiting_approval") {
         // Only the last question can still be decided: the others were left behind.
@@ -141,6 +158,7 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
     return {
         id: typeof value.run_id === "string" ? value.run_id : `earlier-${index}`,
         question: value.query,
+        ...(skill && { skill }),
         steps: [],
         answer,
         sources: asSources(value.sources),
@@ -160,6 +178,7 @@ function readSessions(value: unknown): AskSession[] {
                 question: typeof row.first_query === "string" ? row.first_query : "",
                 at: Date.parse(String(row.last_active_at)) || 0,
                 turns: Number(row.turn_count) || 0,
+                pinned: row.is_pinned === true,
             },
         ];
     });
@@ -309,11 +328,16 @@ export function createAsk({
     }
 
     /** `typed`: from the field, where it goes back to when the server does not take it. */
-    async function ask(question: string, turns: AskTurn[], typed: boolean) {
+    async function ask(
+        { question, skill }: Pick<AskTurn, "question" | "skill">,
+        turns: AskTurn[],
+        typed: boolean
+    ) {
         if (!server || stopped) return;
         const turn: AskTurn = {
             id: `asked-${(count += 1)}`,
             question,
+            ...(skill && { skill }),
             steps: [],
             answer: "",
             sources: [],
@@ -324,6 +348,7 @@ export function createAsk({
         const { sessionId } = state;
         const stream = server.open(`${RUNS}/ask/`, {
             query: question,
+            ...(skill && { skill }),
             team_id: teamId,
             // Its questions are on the screen, so it goes on however long ago it was.
             ...(sessionId ? { session_id: sessionId, resume: true } : { new_conversation: true }),
@@ -373,7 +398,7 @@ export function createAsk({
             const turns = state.turns.map(
                 (one): AskTurn => (one.state === "waiting" ? { ...one, state: "undecided" } : one)
             );
-            void ask(question, turns, true);
+            void ask({ question }, turns, true);
         },
 
         /** Asks the last question again. What was already answered of it stays. */
@@ -382,7 +407,7 @@ export function createAsk({
             if (!turn || !isOver(turn)) return;
             // A yes may have been heard, also when nothing was answered to it.
             const keeps = turn.answer || turn.decision || turn.state === "done";
-            void ask(turn.question, keeps ? state.turns : state.turns.slice(0, -1), false);
+            void ask(turn, keeps ? state.turns : state.turns.slice(0, -1), false);
         },
 
         stop: () => cut({ state: "stopped" }),
@@ -441,9 +466,13 @@ export function createAsk({
             const isWanted = () => state.opening?.id === id;
             try {
                 const turns = await turnsOf(id);
-                if (isWanted()) publish({ turns, sessionId: id, opening: null });
+                if (!isWanted()) return;
+                if (turns.length) publish({ turns, sessionId: id, opening: null });
+                else publish({ opening: { id, status: "unanswered" } });
             } catch (error) {
-                const gone = error instanceof ApiError && error.kind === "not-found";
+                // Something in between can answer "not found" too, and that says nothing.
+                const gone =
+                    error instanceof ApiError && error.kind === "not-found" && error.fromApi;
                 if (!gone) onError(error);
                 if (isWanted()) publish({ opening: { id, status: gone ? "gone" : "failed" } });
             }
