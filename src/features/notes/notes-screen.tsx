@@ -75,9 +75,8 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             ...noteRows(notes, where).map((row) => ({ ...row, key: `favorite:${row.key}` })),
         ].map((row, index, all) => ({ ...row, ...placeOf(index, all.length) }));
         return [
-            ...(favorites.length
-                ? [{ key: "favorites", heading: t.find.headings.favorites }, ...favorites]
-                : []),
+            // Where the notes are: always there, so it says so in the same place every time.
+            { key: "browse", heading: t.notes.browse },
             ...counted.map(({ section, count }, index) => ({
                 key: `section:${section}`,
                 icon: ICONS[section],
@@ -86,6 +85,9 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 section,
                 ...placeOf(index, counted.length),
             })),
+            ...(favorites.length
+                ? [{ key: "favorites", heading: t.find.headings.favorites }, ...favorites]
+                : []),
             ...(recent.length ? [{ key: "recent", heading: t.notes.recent }] : []),
             ...noteRows(recent, where),
         ];

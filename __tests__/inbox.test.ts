@@ -705,6 +705,20 @@ const quiet = async () => {
     for (let i = 0; i < 50; i += 1) await new Promise((done) => setImmediate(done));
 };
 
+/**
+ * "Mark all", and the time to take it back is over. The test's own clock says when: a real timer of
+ * no time at all can still be waiting after every turn a test gives it.
+ */
+async function markAllNow(inbox: Inbox) {
+    jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+    try {
+        await inbox.markAll(1_000);
+        jest.advanceTimersByTime(1_000);
+    } finally {
+        jest.useRealTimers();
+    }
+}
+
 const many = () => {
     const server = new FakeServer();
     server.items = [item(3, 9), item(4, 0, { isRead: true }), item(5, 10), item(6, 4)];
@@ -844,15 +858,12 @@ test("when the call for all of them fails, an answer still goes, and they wait",
     const { inbox, store } = await testInbox(server);
     await inbox.onConnected();
     server.refuse.set("POST /api/v2/inbox/mark-read/", new ApiError("server", 500));
-    await inbox.markAll(0);
+    await markAllNow(inbox);
     await quiet();
     await inbox.decide("item:6", "approved");
     await settled(() => server.items[3]!.requestStatus === "approved");
     expect(server.items[0]!.isRead).toBe(false);
-    // What did go leaves the list a moment after the answer, on a slow machine too.
-    for (let n = 0; n < 200 && (await store.waiting()).length > 2; n += 1) {
-        await new Promise((done) => setImmediate(done));
-    }
+    // What did go left the list. What did not go waits.
     expect((await store.waiting()).map(({ entry }) => entry.key).sort()).toEqual([
         "item:3",
         "item:5",
@@ -875,7 +886,7 @@ test("mark all leaves a notice the app does not show unread on the server", asyn
     inbox.stop();
     const again = await open();
     await again.onConnected();
-    await again.markAll(0);
+    await markAllNow(again);
     await settled(() =>
         server.items.every((row) => row === notice || row.itemType === 4 || row.isRead)
     );

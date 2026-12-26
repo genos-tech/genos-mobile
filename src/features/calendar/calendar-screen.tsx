@@ -90,16 +90,14 @@ export function CalendarScreen({ onReady }: { onReady?: () => void }) {
                             {t.calendar.nothingToday}
                         </ThemedText>
                     ) : (
-                        <View style={{ marginHorizontal: spacing.md }}>
-                            <EventRow
-                                event={item.event}
-                                day={item.day}
-                                now={now}
-                                onOpen={open}
-                                first={item.first}
-                                last={item.last}
-                            />
-                        </View>
+                        <EventRow
+                            event={item.event}
+                            day={item.day}
+                            now={now}
+                            onOpen={open}
+                            first={item.first}
+                            last={item.last}
+                        />
                     )
                 }
                 contentInsetAdjustmentBehavior="automatic"
