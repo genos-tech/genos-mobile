@@ -45,13 +45,15 @@ export function AskField({
     const field = useRef<ComponentRef<typeof TextInput>>(null);
     const canSend = !!ask && !offline && !opening && text.trim() !== "";
     const on = running || canSend;
-    const [cursor, setCursor] = useState(text.length);
+    // Until the field says where its cursor is, it is at the end: text can arrive from elsewhere.
+    const [cursor, setCursor] = useState(Number.MAX_SAFE_INTEGER);
     /** Where the cursor is put after a choice. Given once, then the field has it. */
     const [jump, setJump] = useState<number>();
-    const trigger = askTrigger(text, Math.min(cursor, text.length), ask?.get().picked);
+    const at = Math.min(cursor, text.length);
+    const trigger = askTrigger(text, at, ask?.get().picked);
     const pick = (ref: AskRef) => {
         if (!trigger) return;
-        const next = insertRef(text, cursor, trigger.from, ref);
+        const next = insertRef(text, at, trigger.from, ref);
         ask?.pick(ref);
         ask?.write(next.text);
         setCursor(next.cursor);

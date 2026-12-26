@@ -500,4 +500,14 @@ describe("about a thing, and after the answer", () => {
         const asked = await send("/catch-up this week");
         expect(asked.body).toMatchObject({ skill: { id: "k1" } });
     });
+
+    test("a sign written from elsewhere opens its list too", async () => {
+        const get = jest.fn(async () => ({
+            skills: [{ id: "k1", slug: "catch-up", title: "Catch up" }],
+        }));
+        const { ask, server } = await open({ get });
+        await act(() => ask.write("/"));
+        await act(server.settle);
+        expect(button("Run the skill Catch up")).toBeOnTheScreen();
+    });
 });
