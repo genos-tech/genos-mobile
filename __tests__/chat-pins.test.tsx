@@ -22,6 +22,7 @@ jest.mock("expo-router", () => ({
     Link: jest.requireActual("./helpers/link").Link,
     router: { push: jest.fn() },
     useNavigation: () => ({ isFocused: () => true }),
+    useFocusEffect: () => {},
     Stack: { Screen: () => null },
 }));
 

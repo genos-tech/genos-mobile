@@ -29,12 +29,14 @@ const line = {
 /** One of several: the chosen one has the tick. */
 export function ChoiceRow({
     title,
+    hint,
     chosen,
     disabled,
     first,
     onPress,
 }: {
     title: string;
+    hint?: string;
     chosen: boolean;
     disabled?: boolean;
     first?: boolean;
@@ -44,6 +46,7 @@ export function ChoiceRow({
         <Pressable
             accessibilityRole="radio"
             accessibilityLabel={title}
+            accessibilityHint={hint}
             accessibilityState={{ selected: chosen, checked: chosen, disabled: !!disabled }}
             disabled={disabled}
             onPress={onPress}
@@ -59,7 +62,10 @@ export function ChoiceRow({
                 ...(first ? {} : line),
             })}
         >
-            <ThemedText style={{ flex: 1 }}>{title}</ThemedText>
+            <View style={{ flex: 1 }}>
+                <ThemedText>{title}</ThemedText>
+                {hint ? <ThemedText variant="footnote">{hint}</ThemedText> : null}
+            </View>
             {chosen ? (
                 <SymbolView name="checkmark" tintColor={colors.accentText} size={18} />
             ) : null}
@@ -71,12 +77,14 @@ export function SwitchRow({
     title,
     hint,
     value,
+    disabled,
     first,
     onChange,
 }: {
     title: string;
     hint: string;
     value: boolean;
+    disabled?: boolean;
     first?: boolean;
     onChange: (value: boolean) => void;
 }) {
@@ -103,6 +111,7 @@ export function SwitchRow({
                 accessibilityLabel={title}
                 accessibilityHint={hint}
                 value={value}
+                disabled={disabled}
                 onValueChange={onChange}
                 trackColor={{ true: colors.accent }}
             />

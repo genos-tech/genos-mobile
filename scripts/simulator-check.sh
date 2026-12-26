@@ -719,6 +719,23 @@ check chat-profile-people-light light chat-profile -genosTestSession 1 \
     -genosTestPath /chat/test-chat-people/profile
 check chat-profile-leave-dark dark chat-profile-leave -genosTestSession 1 \
     -genosTestPath /chat/test-chat-people/profile -genosTestPress chat-profile-leave
+own=(-genosTestSession 1 -genosTestPath /chat/test-chat-own/profile)
+check chat-own-light light chat-profile "${own[@]}"
+check chat-own-dark dark chat-profile "${own[@]}"
+check chat-own-japanese light chat-profile "${own[@]}" "${japanese[@]}"
+largest chat-own-large-text light chat-profile "${own[@]}"
+check chat-member-light light chat-member "${own[@]}" -genosTestPress chat-member
+check chat-member-japanese dark chat-member "${own[@]}" -genosTestPress chat-member "${japanese[@]}"
+edits=(-genosTestSession 1 -genosTestPath "/edit-group?chat=test-chat-own")
+check edit-group-light light edit-group "${edits[@]}"
+check edit-group-dark dark edit-group "${edits[@]}"
+check edit-group-japanese light edit-group "${edits[@]}" "${japanese[@]}"
+largest edit-group-large-text light edit-group "${edits[@]}"
+deletes=(-genosTestSession 1 -genosTestPath "/delete-group?chat=test-chat-own")
+check delete-group-light light delete-group "${deletes[@]}"
+check delete-group-hard-dark dark delete-group-hard "${deletes[@]}" -genosTestPress delete-group-hard
+check delete-group-japanese light delete-group "${deletes[@]}" "${japanese[@]}"
+largest delete-group-large-text light delete-group "${deletes[@]}"
 adds=(-genosTestSession 1 -genosTestPath "/add-people?chat=test-chat-people")
 check add-people-light light add-people-pick "${adds[@]}" -genosTestPress add-people-pick
 check add-people-dark dark add-people-pick "${adds[@]}" -genosTestPress add-people-pick

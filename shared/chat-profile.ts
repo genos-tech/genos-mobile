@@ -27,6 +27,8 @@ export interface ChatProfile {
     /** The owner of a group; who started a chat of several people. */
     ownerId: string;
     isPrivate: boolean;
+    /** Only who is in it knows of it. Not in what an older version of the app kept. */
+    isHidden?: boolean;
     description: string;
     /** The team that shares it with this one. */
     hostTeam: string;
@@ -93,6 +95,7 @@ export function readChatProfile(channel: Raw, members?: unknown, teamId?: string
         projectId: typeof channel.projectId === "number" ? channel.projectId : null,
         ownerId,
         isPrivate: channel.isPrivate === true,
+        isHidden: channel.isHidden === true,
         description: text(channel.description).trim(),
         hostTeam: teamId && channel.teamId === teamId ? "" : text(channel.hostTeamName),
         external: channel.isExternal === true,
@@ -139,7 +142,7 @@ export function createChatProfiles(options: {
     listed: (channelId: string) => boolean;
 }) {
     const { store, api, teamId, listed } = options;
-    const listeners = new Set<(channelId: string | null) => void>();
+    const listeners = new Set<(channelId: string | null, answer?: ChatProfileAnswer) => void>();
 
     /** The chat of an archived project says nothing of it: only the project does. */
     async function projectArchived(from: Api, id: number): Promise<boolean> {
@@ -150,9 +153,38 @@ export function createChatProfiles(options: {
         return project?.archived === true;
     }
 
+    /** Null in a build with no servers; fails as any request does. */
+    async function load(channelId: string): Promise<ChatProfileAnswer | null> {
+        if (!api) return null;
+        const key = chatMarks.profile(channelId);
+        let profile: ChatProfile;
+        try {
+            const answer = await api.get<{ channel?: unknown; members?: unknown } | null>(
+                `/api/v3/channels/${encodeURIComponent(channelId)}/`
+            );
+            const channel = rowOf(answer?.channel);
+            if (!channel || !Array.isArray(answer?.members)) throw new ApiError("server");
+            profile = readChatProfile(channel, answer.members, teamId);
+            if (profile.projectId !== null && !profile.archived && !listed(channelId)) {
+                profile.archived = await projectArchived(api, profile.projectId);
+            }
+        } catch (error) {
+            // Only the server's own no, not one from something between the app and it.
+            if (!(error instanceof ApiError && error.fromApi)) throw error;
+            // What this person may no longer see is not kept.
+            await store.setMark(key, "null");
+            return "gone";
+        }
+        await store.setMark(key, JSON.stringify(profile));
+        return profile;
+    }
+
     return {
-        /** Called with the id of a chat that is no longer as it was read; null: it can be any. */
-        onChange(listener: (channelId: string | null) => void) {
+        /**
+         * Called with the id of a chat that is no longer as it was read; null: it can be any. With
+         * the answer when it was read again already.
+         */
+        onChange(listener: (channelId: string | null, answer?: ChatProfileAnswer) => void) {
             listeners.add(listener);
             return () => void listeners.delete(listener);
         },
@@ -173,30 +205,13 @@ export function createChatProfiles(options: {
             return kept ? (JSON.parse(kept) as ChatProfile | null) : null;
         },
 
-        /** Null in a build with no servers; fails as any request does. */
-        async load(channelId: string): Promise<ChatProfileAnswer | null> {
-            if (!api) return null;
-            const key = chatMarks.profile(channelId);
-            let profile: ChatProfile;
-            try {
-                const answer = await api.get<{ channel?: unknown; members?: unknown } | null>(
-                    `/api/v3/channels/${encodeURIComponent(channelId)}/`
-                );
-                const channel = rowOf(answer?.channel);
-                if (!channel || !Array.isArray(answer?.members)) throw new ApiError("server");
-                profile = readChatProfile(channel, answer.members, teamId);
-                if (profile.projectId !== null && !profile.archived && !listed(channelId)) {
-                    profile.archived = await projectArchived(api, profile.projectId);
-                }
-            } catch (error) {
-                // Only the server's own no, not one from something between the app and it.
-                if (!(error instanceof ApiError && error.fromApi)) throw error;
-                // What this person may no longer see is not kept.
-                await store.setMark(key, "null");
-                return "gone";
-            }
-            await store.setMark(key, JSON.stringify(profile));
-            return profile;
+        load,
+
+        /** After a change made here. Every page that shows the chat gets what the server says. */
+        async reread(channelId: string): Promise<void> {
+            const answer = await load(channelId).catch(() => undefined);
+            // Not reached: a page that shows it asks by itself, and says so.
+            if (answer !== null) listeners.forEach((listener) => listener(channelId, answer));
         },
 
         /** After how many days this person's plan hides messages of it, if it hides any. */

@@ -26,6 +26,10 @@ const SCREENS = [
     "/chat/test-chat-old/profile",
     "/chat/test-chat-old",
     "/chat/test-chat-2/pinned",
+    // A group of one's own, and what is changed from its page.
+    "/chat/test-chat-own/profile",
+    "/edit-group?chat=test-chat-own",
+    "/delete-group?chat=test-chat-own",
     "/add-people?chat=test-chat-4",
     "/add-people?chat=test-chat-people",
     "/chat/test-chat-4/pinned",

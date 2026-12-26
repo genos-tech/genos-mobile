@@ -20,8 +20,10 @@ export function useChatProfile(id: string, wanted = true) {
     const [attempt, setAttempt] = useState(0);
     useEffect(
         () =>
-            profiles?.onChange((channelId) => {
-                if (channelId === id || channelId === null) setAttempt((n) => n + 1);
+            profiles?.onChange((channelId, answer) => {
+                if (channelId !== id && channelId !== null) return;
+                if (answer) setRead({ answer, failed: false });
+                else setAttempt((n) => n + 1);
             }),
         [profiles, id]
     );

@@ -160,6 +160,19 @@ function Root() {
                             options={{ presentation: "modal", title: t.team.editTitle }}
                         />
                         <Stack.Screen
+                            name="edit-group"
+                            options={{ presentation: "modal", title: t.chatPage.manage.title }}
+                        />
+                        <Stack.Screen
+                            name="delete-group"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.chatPage.manage.delete.open,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
                             name="invite"
                             options={{ presentation: "modal", title: t.invite.title }}
                         />
