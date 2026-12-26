@@ -49,11 +49,11 @@ const task = (id: number, title: string) => ({
     title,
 });
 
-async function open({ offline = false, get = jest.fn(), put = jest.fn() } = {}) {
+async function open({ offline = false, get = jest.fn(), put = jest.fn(), post = jest.fn() } = {}) {
     const server = askServer();
     const ask = createAsk({
         server: {
-            api: { get, put } as unknown as Api,
+            api: { get, put, post } as unknown as Api,
             open: createStreams({
                 base: "https://api.example.com",
                 open: server.open,
@@ -418,5 +418,86 @@ describe("before the first question goes to an AI", () => {
         expect(screen.getByText(words)).toBeTruthy();
         expect(server.asked).toHaveLength(1);
         spy.mockRestore();
+    });
+});
+
+describe("about a thing, and after the answer", () => {
+    const thread = { kind: "thread", chatType: 2, chatId: "c-1", rootId: "m-1" } as const;
+    const answered = async (more: Parameters<typeof open>[0] = {}) => {
+        const opened = await open(more);
+        await opened.send("What is open?");
+        await opened.say(text("Three things."), {
+            type: "done",
+            session_id: "s1",
+            run_id: "run-1",
+        });
+        await act(async () => opened.server.last().end());
+        return opened;
+    };
+
+    test("a thread stands over the field, with questions about it", async () => {
+        const { ask, server } = await open();
+        await act(() => ask.about(thread));
+        expect(screen.getByText("Ask about this thread")).toBeOnTheScreen();
+        await fireEvent.press(button("Summarize this thread"));
+        expect(field()).toHaveDisplayValue("Summarize this thread");
+        expect(server.asked).toHaveLength(0);
+        await fireEvent.press(button("About this thread. Ask about everything"));
+        expect(ask.get().about).toBeNull();
+    });
+
+    test("an answer is rated, and the thumb says so", async () => {
+        const post = jest.fn(async () => ({}));
+        await answered({ post });
+        await fireEvent.press(button("Good answer"));
+        expect(button("Good answer")).toBeSelected();
+        expect(button("Needs work")).not.toBeSelected();
+        expect(post).toHaveBeenCalledWith("/api/v2/agent/runs/run-1/feedback/", {
+            rating: 1,
+            comment: "",
+        });
+    });
+
+    test("a conversation is pinned from the bar", async () => {
+        const post = jest.fn(async () => ({}));
+        await answered({ post });
+        await fireEvent.press(button("Pin conversation"));
+        expect(button("Unpin conversation")).toBeOnTheScreen();
+        expect(post).toHaveBeenCalledWith("/api/v2/agent/sessions/s1/pin/", {});
+    });
+
+    test("a change that was made can be undone", async () => {
+        const post = jest.fn(async () => ({ action: "deleted" }));
+        const { send, say } = await open({ post });
+        await send("Make the task");
+        await say(
+            start("create_task"),
+            {
+                ...result("create_task"),
+                undo: { step_id: 3, available_until: "2030-01-01T00:00:00Z" },
+            },
+            text("Made."),
+            { type: "done", session_id: "s1", run_id: "run-1" }
+        );
+        expect(screen.getByText("Created a task")).toBeOnTheScreen();
+        await fireEvent.press(button("Undo"));
+        expect(screen.getByText("Undone: it was deleted")).toBeOnTheScreen();
+        expect(post).toHaveBeenCalledWith("/api/v2/agent/runs/run-1/steps/3/undo/", {});
+    });
+
+    test('"#" offers what can be named, and a choice goes with the question', async () => {
+        const get = jest.fn(async () => ({
+            skills: [{ id: "k1", slug: "catch-up", title: "Catch up" }],
+        }));
+        const { server, send } = await open({ get });
+        await fireEvent.changeText(field(), "/");
+        await fireEvent(field(), "selectionChange", {
+            nativeEvent: { selection: { start: 1, end: 1 } },
+        });
+        await act(server.settle);
+        await fireEvent.press(button("Run the skill Catch up"));
+        expect(field()).toHaveDisplayValue("/catch-up ");
+        const asked = await send("/catch-up this week");
+        expect(asked.body).toMatchObject({ skill: { id: "k1" } });
     });
 });
