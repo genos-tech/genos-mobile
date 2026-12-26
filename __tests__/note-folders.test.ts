@@ -180,6 +180,8 @@ describe("an answer that was lost", () => {
             silent: false,
             /** The request does not get there, and nothing is made. */
             cut: false,
+            /** What the server or the phone says instead of doing it. */
+            no: null as ApiError | null,
             made: 0,
             keys: new Map<string, number>(),
         };
@@ -188,6 +190,7 @@ describe("an answer that was lost", () => {
         const does = createNoteFolders({
             api: {
                 post: async (path: string, body: Record<string, unknown>) => {
+                    if (server.no) throw server.no;
                     if (server.cut || !server.up) throw lost();
                     const key = body.correlation_id as string | undefined;
                     let id = key === undefined ? undefined : server.keys.get(key);
@@ -247,6 +250,29 @@ describe("an answer that was lost", () => {
         await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
         server.cut = false;
         expect(await does.newNote("Untitled", 2)).toBe("41");
+    });
+
+    test("a try that never left the phone does not forget the note's id", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.silent = false;
+        server.no = new ApiError("signed-out", undefined, false, true);
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "signed-out" });
+        server.no = null;
+        expect(await does.newNote("Untitled", 2)).toBe("41");
+        expect(server.made).toBe(1);
+    });
+
+    test("once the server says that note is gone, the next one is new", async () => {
+        const { server, does } = serve();
+        server.silent = true;
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ kind: "offline" });
+        server.silent = false;
+        server.no = new ApiError("rejected", 410);
+        await expect(does.newNote("Untitled", 2)).rejects.toMatchObject({ status: 410 });
+        server.no = null;
+        expect(await does.newNote("Untitled", 2)).toBe("42");
     });
 
     test("nor an older folder of the same name", async () => {

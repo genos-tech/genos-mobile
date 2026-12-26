@@ -158,7 +158,7 @@ export function createNoteFolders({
     const stars = createTurns();
     /** The folders that were being made when the answer was lost, with what was there before. */
     const lost = new Map<string, Set<string>>();
-    /** The id each note was sent with, until the server has answered for it. */
+    /** The id each note was sent with, until the server has given the note. */
     const sent = new Map<string, string>();
 
     async function server(): Promise<NoteLists> {
@@ -296,8 +296,11 @@ export function createNoteFolders({
                     sent.delete(about);
                     return String(made.noteId);
                 } catch (error) {
-                    // A clear no: the next one is a new note.
-                    if (!isUnclear(error)) sent.delete(about);
+                    // The note of this id is gone: the next one is a new note. After anything
+                    // else the id stays: an earlier send of it may have made the note.
+                    const gone =
+                        error instanceof ApiError && [409, 410].includes(error.status ?? 0);
+                    if (gone) sent.delete(about);
                     throw error;
                 }
             });
