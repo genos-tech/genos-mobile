@@ -5,7 +5,7 @@ import { api, session } from "@/features/session/session";
 import { messageFiles } from "@/platform/file-folder";
 import { servers } from "@/platform/servers";
 import { deleteOutgoingFiles, outgoingFiles } from "@/platform/outgoing-folder";
-import { discardAll } from "@/platform/pick";
+import { discardAll, pickedInUse } from "@/platform/pick";
 import type { TeamPlace } from "@/platform/team-place";
 import { download, upload } from "@/platform/transfer";
 import { createFiles, type Files } from "@shared/files";
@@ -43,7 +43,7 @@ export function openOutgoing(
 ) {
     // The app was closed while something was being picked: no message has it, and none will.
     try {
-        if (!unseen) discardAll();
+        if (!unseen && !pickedInUse()) discardAll();
     } catch (error) {
         onError(error);
     }

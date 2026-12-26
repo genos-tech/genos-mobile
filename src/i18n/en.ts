@@ -665,6 +665,7 @@ export const en = {
             notCreated: "Not created",
             sample: "Spring release",
         },
+        filesMissed: "{count} of {total} files were not added to “{title}”.",
         mine: "My tasks",
         projects: "Projects",
         groups: {

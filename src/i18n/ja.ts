@@ -667,6 +667,7 @@ export const ja: Messages = {
             notCreated: "作成できませんでした",
             sample: "春のリリース",
         },
+        filesMissed: "「{title}」に{total}件中{count}件のファイルを追加できませんでした。",
         mine: "自分のタスク",
         projects: "プロジェクト",
         groups: {
