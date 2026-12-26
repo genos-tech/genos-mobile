@@ -116,7 +116,8 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
             <Problem text={problem} />
             <Button
                 title={said[mode]}
-                variant="destructive"
+                variant="danger"
+                onSheet
                 busy={busy}
                 disabled={!admin || !last || (mode === "hard" && !named)}
                 onPress={() =>
