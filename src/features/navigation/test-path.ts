@@ -118,8 +118,10 @@ export function useTestPath(signedIn: boolean) {
         // After the tabs are up, as if the person had opened it from there.
         const timers = [setTimeout(go, 1000)];
         function go() {
-            // The call's screen closes when there is none, and a busy simulator joins it late.
-            if (screen === "/call" && !openCall()?.get()) timers.push(setTimeout(go, 250));
+            // The call's screen closes when there is no call yet. It covers everything, and the web
+            // part does not go on loading while it is covered, so the job would wait in vain.
+            const early = !openCall()?.get() || Settings.get("genosWebPart") !== "ready";
+            if (screen === "/call" && early) timers.push(setTimeout(go, 250));
             else router.push(screen!);
         }
         if (file) {

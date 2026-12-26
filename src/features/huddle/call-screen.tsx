@@ -44,10 +44,11 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
         if (over && focused) router.back();
     }, [over, focused, router]);
     const connected = call?.phase === "connected";
-    useEffect(() => {
-        if (connected) onReady?.();
-    }, [connected, onReady]);
     const phase = call?.phase;
+    const settled = !!phase && phase !== "connecting";
+    useEffect(() => {
+        if (settled) onReady?.();
+    }, [settled, onReady]);
     const said =
         phase === "reconnecting" || phase === "lost"
             ? t.messages.lost
