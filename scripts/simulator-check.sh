@@ -626,6 +626,25 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+# What is left out until it is asked for: finished tasks under it, and older comments.
+children=("${task[@]}" -genosTestPress task-children)
+check task-children-light light task-children "${children[@]}"
+check task-children-dark dark task-children "${children[@]}"
+check task-children-japanese light task-children "${children[@]}" "${japanese[@]}"
+largest task-children-large-text light task-children "${children[@]}"
+check task-children-none-closed-light light task-children "${children[@]}" \
+    -genosTestTask none-closed
+check task-children-all-closed-light light task-children "${children[@]}" \
+    -genosTestTask all-closed
+check task-children-shown-light light task-children-shown "${task[@]}" \
+    -genosTestPress task-children-shown
+talk=("${task[@]}" -genosTestTask long -genosTestPress task-comments)
+check task-comments-light light task-comments "${talk[@]}"
+check task-comments-dark dark task-comments "${talk[@]}"
+check task-comments-japanese light task-comments "${talk[@]}" "${japanese[@]}"
+largest task-comments-large-text light task-comments "${talk[@]}"
+check task-comments-shown-light light task-comments-shown "${task[@]}" -genosTestTask long \
+    -genosTestPress task-comments-shown
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
 # The other lists to pick from, and the status one again in the dark, in Japanese and large.
 for one in priority effort assignee; do
