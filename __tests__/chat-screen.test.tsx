@@ -34,6 +34,7 @@ import { type Api, ApiError } from "@shared/api";
 import type { RefWords } from "@shared/body";
 import { createCapture } from "@shared/capture";
 import { createFlags } from "@shared/flags";
+import { createChatProfiles } from "@shared/chat-profile";
 import { type Chat, createChats } from "@shared/chats";
 import type { Message } from "@shared/messages";
 import * as notice from "@shared/notice";
@@ -1454,6 +1455,35 @@ test("the bar follows a chat that drops to one member, and one that grows again"
     await act(() => chats.onEvent("channel.updated", { ...group, memberCount: 2 }));
     const bar = await render(mockHeader.headerTitle!());
     expect(bar.getByText("2 members")).toBeOnTheScreen();
+});
+
+test("an archived chat has its name, says that it is only to be read, and where the plan ends", async () => {
+    const { store, data } = await setup([message(1)]);
+    await store.putChats([], ["c1"]);
+    const chats = createChats({ store, api: null, userId: "me", teamId: "t" });
+    await chats.open();
+    running.push(chats);
+    const members = [{ userId: "b", user: { userName: "Ben" } }];
+    const channel = { id: "c1", kind: 2, title: "Launch 2025", archived: true };
+    const api = { get: async () => ({ channel, members }) } as unknown as Api;
+    const profiles = createChatProfiles({ store, api });
+    Object.assign(data, { chats, chatProfiles: { ...profiles, hiddenAfter: async () => 90 } });
+    await show();
+    await settle();
+
+    expect(mockHeader.title).toBe("Launch 2025");
+    expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    // Up to the first message that can be read.
+    const [open] = [...data.rooms] as { loadOlder(): Promise<void> }[];
+    await act(() => open!.loadOlder());
+    await settle();
+    expect(
+        screen.getByText("Messages older than 90 days are hidden on your plan.")
+    ).toBeOnTheScreen();
+    const bar = await render(mockHeader.headerTitle!());
+    await fireEvent.press(bar.getByRole("button", { name: "Launch 2025" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c1/profile");
 });
 
 const PARTY = { name: "party", url: "https://api.example.test/media/team_emoji/p.png" };

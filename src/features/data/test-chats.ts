@@ -65,6 +65,106 @@ export async function fillWithTestProject(
     );
 }
 
+/** What the pages of chats show: a group, one with 200 people, several people, an archived one. */
+export async function fillWithTestChatPages(
+    store: Pick<ChatStore, "setMark" | "applyDelta">,
+    userId: string
+): Promise<void> {
+    const ja = testLanguage() === "ja";
+    const now = Date.now();
+    const me = { userId, name: "Mika Lund" };
+    const person = (name: string) => ({ userId: name, name });
+    const people = [
+        "Clara Lind",
+        "Ben Okafor",
+        "Daniel Reyes",
+        "佐藤 美咲",
+        "نادية حداد",
+        "Aleksandra Wiśniewska-Kowalczyk",
+        "Aiko Mori",
+    ].map(person);
+    const page = (id: string, kind: number, title: string, members: object[], more = {}) =>
+        store.setMark(
+            `chat-profile:${id}`,
+            JSON.stringify({
+                kind,
+                title,
+                picture: "",
+                projectId: null,
+                ownerId: "Clara Lind",
+                isPrivate: false,
+                description: "",
+                hostTeam: "",
+                external: false,
+                archived: false,
+                created: now - 90 * DAY,
+                partner: null,
+                members: (members as { name: string }[]).map((one) => ({
+                    picture: testPicture(one.name) ?? "",
+                    readOnly: false,
+                    ...one,
+                })),
+                ...more,
+            })
+        );
+    await page(
+        "test-chat-4",
+        ChatKind.group,
+        ja ? "デザインレビュー" : "Design review",
+        [people[0]!, me, ...people.slice(1)],
+        {
+            picture: "channel_profiles/test-group.png",
+            isPrivate: true,
+            description: ja
+                ? "毎週木曜日に、画面と印刷物を一緒に見ます。前日までに貼ってください。"
+                : "Screens and print, looked at together every Thursday. Post yours the day before.",
+        }
+    );
+    const crowd = Array.from({ length: 193 }, (_, index) => ({
+        userId: `guest-${index}`,
+        name: ja ? `ボランティア${index + 1}` : `Volunteer ${index + 1}`,
+    }));
+    await page(
+        "test-chat-6",
+        ChatKind.group,
+        ja
+            ? "2027年 美術館訪問の計画（協力館とボランティア）"
+            : "Museum visits 2027: partners and volunteers",
+        [...people, ...crowd],
+        { hostTeam: "Lindholm" }
+    );
+    await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
+    await page(
+        "test-chat-old",
+        ChatKind.group,
+        ja ? "公開準備 2025" : "Launch 2025",
+        [people[0]!, me, people[2]!],
+        { archived: true }
+    );
+    const sent = new Date(now - 80 * DAY).toISOString();
+    await store.applyDelta("test-chat-old", "main", {
+        server_time: new Date(now).toISOString(),
+        retention: { cutoff: null, days: 90, truncated: true },
+        data: {
+            messages: [
+                {
+                    id: "test-chat-old-0",
+                    channelId: "test-chat-old",
+                    seq: 1,
+                    isThreadReply: false,
+                    sender: { userId: "Clara Lind", userName: "Clara Lind" },
+                    body: [
+                        line(words(ja ? "皆さん、お疲れさまでした。" : "Thank you, everyone.")),
+                    ],
+                    tsSent: sent,
+                    tsUpdated: sent,
+                    deletedAt: null,
+                },
+            ],
+        },
+    });
+}
+
 /** The team's list of pictures, as it is kept on the device. */
 export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
     const language = testLanguage();

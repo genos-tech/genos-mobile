@@ -16,7 +16,8 @@ export interface Message {
 export interface Delta {
     server_time: string;
     force_full_reload?: boolean;
-    retention?: { cutoff?: string | null } | null;
+    /** What this person's plan hides: `truncated` when there is something older than `days`. */
+    retention?: { cutoff?: string | null; days?: number; truncated?: boolean } | null;
     data: {
         messages?: unknown[];
         deletes?: unknown[];

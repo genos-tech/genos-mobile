@@ -10,7 +10,11 @@ import type { Chat } from "@shared/chats";
 
 export type ChatAct = "read" | "mute" | "unmute" | "pin" | "unpin";
 
-export function useChatAct(): (chat: Chat, act: ChatAct, name: string) => void {
+export function useChatAct(): (
+    chat: Pick<Chat, "id" | "kind"> & Partial<Pick<Chat, "latestMessage">>,
+    act: ChatAct,
+    name: string
+) => void {
     const state = useDataState();
     const data = state.status === "ready" ? state.data : null;
     const tell = useTell();
