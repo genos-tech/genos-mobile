@@ -49,6 +49,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="project/[id]/profile" />
             <Stack.Screen name="person/[id]" />
             <Stack.Screen name="group/[id]" />
+            <Stack.Screen name="genos-report/[id]" />
             <Stack.Screen name="team" />
         </Stack>
     );

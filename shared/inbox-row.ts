@@ -19,7 +19,17 @@ import { appFamily, type ViaApp, VIA_APP_NAMES, writtenBy } from "./via-app";
 export interface InboxWords {
     someone: string;
     note: string;
-    ask: { team: string; project: string; group: string; note: string };
+    ask: {
+        team: string;
+        project: string;
+        group: string;
+        note: string;
+        ownership: string;
+        connection: string;
+        shareProject: string;
+        shareChat: string;
+        shareFolder: string;
+    };
     said: {
         mentioned: string;
         mentionedIn: string;
@@ -57,6 +67,8 @@ export interface ChatNames {
 export type Target =
     | { app: AppLink }
     | { thread: { chatId: string; rootId: string } }
+    /** A report or a digest, by the key of its row: its own screen. */
+    | { report: string }
     /** A path of the website, for what the app has no screen for yet. */
     | { web: string };
 
@@ -279,7 +291,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
             picture: "genos",
             sentence: plain(own || fallback),
             text: text.replace(/[*_#`]+/g, ""),
-            target: { web: INBOX_PATH },
+            target: { report: entry.key },
         };
     }
     const { lines } = previewOf(body, rows.refs);
@@ -342,6 +354,8 @@ export interface RequestRow {
     /** What it is about, such as the name of a note. */
     about: string;
     target: Target | null;
+    /** Without an answer by then, something happens anyway. */
+    until?: number;
 }
 
 export function requestRow(
@@ -354,6 +368,17 @@ export function requestRow(
     const person = asker(entry);
     const { title, text } = titled(body);
     const written = title || previewOf(body, rows.refs).lines[0] || text;
+    const other = otherSide(entry, words, person);
+    if (other) {
+        return {
+            sentence: other.name ? named(other.ask, other.name) : plain(written),
+            person: person || words.someone,
+            userId: entry.sender?.userId,
+            about: other.about,
+            target: null,
+            ...(other.until && { until: other.until }),
+        };
+    }
     const known: Record<number, [template: string, about: unknown, target: Target | null]> = {
         [ItemType.team]: [words.ask.team, optionals.team_name, null],
         [ItemType.project]: [
@@ -386,6 +411,44 @@ export function requestRow(
               about: title ? text : "",
               target: null,
           };
+}
+
+/** The requests about the team itself, and about another team. */
+function otherSide(
+    { type, optionals }: Item,
+    words: InboxWords,
+    person: string
+): { ask: string; name: string; about: string; until?: number } | null {
+    // A row without the server's fields is said in its own words, like any other.
+    if (type === ItemType.ownership && string(optionals.team_name)) {
+        const until = Date.parse(string(optionals.deadline)) || undefined;
+        return {
+            ask: words.ask.ownership,
+            name: person,
+            about: string(optionals.team_name),
+            until,
+        };
+    }
+    if (type === ItemType.connection && string(optionals.requesting_team_name)) {
+        return {
+            ask: words.ask.connection,
+            name: string(optionals.requesting_team_name),
+            about: "",
+        };
+    }
+    if (type !== ItemType.share || !string(optionals.owner_team_name)) return null;
+    const ask: Record<string, string> = {
+        project: words.ask.shareProject,
+        channel: words.ask.shareChat,
+        note_folder: words.ask.shareFolder,
+    };
+    const known = ask[string(optionals.object_type)];
+    // Another kind is said in the server's own words.
+    return {
+        ask: known ?? "",
+        name: known ? string(optionals.owner_team_name) : "",
+        about: string(optionals.object_name),
+    };
 }
 
 /** Older requests say what they are about only in their own text, in bold. */
