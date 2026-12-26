@@ -36,6 +36,11 @@ const SCREENS = [
     "/add-people?chat=test-chat-4",
     "/add-people?chat=test-chat-people",
     "/chat/test-chat-4/pinned",
+    // A huddle: the window before it, and the call itself.
+    "/huddle?chat=test-chat-1",
+    "/huddle?chat=test-chat-4&join=1",
+    "/call",
+    "/chat/test-chat-4",
     "/flagged",
     "/inbox",
     "/genos-report/test-inbox-6",

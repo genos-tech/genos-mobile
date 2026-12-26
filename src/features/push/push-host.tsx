@@ -6,19 +6,19 @@
  * what it would be about. Signing out forgets the phone, also with no network: the key is removed,
  * and the server's registration ends with the session.
  */
-import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
 import { usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Settings } from "react-native";
 
 import { useChatsAsOf, useUnreadChats } from "@/features/chats/use-chats";
+import { heardOfCall } from "@/features/huddle/huddle";
 import { useInboxAsOf, useInboxCount } from "@/features/inbox/use-inbox";
 import { arrived } from "@/features/links/arrival";
 import { api, session } from "@/features/session/session";
 import { openInItsTeam } from "@/features/teams/open-in-team";
 import { useLanguage } from "@/i18n";
-import { keyStore } from "@/platform/key-store";
+import { deviceId } from "@/platform/device-id";
 import { log } from "@/platform/log";
 import { phone, pushBuilt } from "@/platform/push";
 import type { OpenAccount } from "@shared/session";
@@ -26,6 +26,7 @@ import type { OpenAccount } from "@shared/session";
 import {
     HEARTBEAT_MS,
     HEARTBEAT_PATH,
+    isCall,
     isOnScreen,
     linkOf,
     register,
@@ -38,28 +39,6 @@ session.addWiper(() => phone.forget());
 
 const failed = (event: string) => (error: unknown) =>
     log.warn(event, { name: (error as Error).name });
-
-const DEVICE_ID = "genosDeviceId";
-
-async function readDeviceId(): Promise<string> {
-    const kept = await keyStore.get(DEVICE_ID);
-    if (kept) return kept;
-    const made = Crypto.randomUUID();
-    await keyStore.set(DEVICE_ID, made);
-    return made;
-}
-
-let readId: Promise<string> | null = null;
-
-/** A number of this installation: the registration and the heartbeats say the same one. */
-function deviceId(): Promise<string> {
-    // Read once: two that ask at the same time must not make two.
-    readId ??= readDeviceId().catch((error: unknown) => {
-        readId = null;
-        throw error;
-    });
-    return readId;
-}
 
 /** When the app was started: nothing was asked of the server before that. */
 const STARTED = Date.now();
@@ -102,11 +81,15 @@ function Push({ account }: { account: OpenAccount }) {
     useEffect(() => {
         Notifications.setNotificationHandler({
             handleNotification: async (notification) => {
-                const show = !isOnScreen(notification.request.content.data, onScreen.current);
+                const { data } = notification.request.content;
+                const call = isCall(data);
+                const show = !call && !isOnScreen(data, onScreen.current);
+                // The app's own card says who calls. The notification still brings the sound.
+                if (call) heardOfCall();
                 return {
                     shouldShowBanner: show,
                     shouldShowList: show,
-                    shouldPlaySound: show,
+                    shouldPlaySound: show || call,
                     // The open app writes its own number. The notification's was counted when
                     // it was sent: it may count what is being read right now.
                     shouldSetBadge: false,

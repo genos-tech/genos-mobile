@@ -9,6 +9,8 @@ import { PortalProvider } from "react-native-teleport";
 import { ErrorScreen } from "@/components/error-screen";
 import { useChoicesReady } from "@/features/choices/choices";
 import { pauseData, startData } from "@/features/data/data";
+import { CallMark } from "@/features/huddle/call-mark";
+import { RingCard } from "@/features/huddle/ring-card";
 import { useWaitingLink } from "@/features/links/waiting-link";
 import { KeptPlace } from "@/features/navigation/kept-place";
 import { useTestPath } from "@/features/navigation/test-path";
@@ -284,6 +286,25 @@ function Root() {
                                 title: t.safety.people.title,
                             }}
                         />
+                        {/* Huddles. Nothing opens them while the server has them off. */}
+                        <Stack.Screen
+                            name="huddle"
+                            options={{
+                                ...sheet,
+                                // As high as the picture and its buttons.
+                                sheetAllowedDetents: "fitToContents",
+                                title: t.huddle.preview.startTitle,
+                                headerShown: false,
+                            }}
+                        />
+                        <Stack.Screen
+                            name="call"
+                            options={{
+                                presentation: "fullScreenModal",
+                                title: t.huddle.openCall,
+                                headerShown: false,
+                            }}
+                        />
                         <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
@@ -321,6 +342,9 @@ function Root() {
                 {open && !outdated ? <PushHost account={open} /> : null}
                 {/* What report and block say afterwards, over whatever screen is up. */}
                 {open && !outdated ? <SafetyToast /> : null}
+                {/* The call that runs, and who calls. */}
+                {inTeam ? <CallMark /> : null}
+                {inTeam ? <RingCard /> : null}
                 {inTeam ? <KeptPlace placedRef={placedRef} /> : null}
             </KeyboardProvider>
         </ThemeProvider>

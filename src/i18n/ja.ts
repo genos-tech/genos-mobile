@@ -1,7 +1,9 @@
+import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    huddle: huddleJa,
     safety: safetyJa,
     tabs: {
         chats: "チャット",

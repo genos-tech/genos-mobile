@@ -249,6 +249,8 @@ async function codeOf(reply: Reply): Promise<string | undefined> {
     const body = (await reply.json().catch(() => null)) as Record<string, unknown> | null;
     // The first workspace says it under the second name.
     const said = body?.code ?? body?.reason;
+    // Used up, or never there: the same name, and the number tells them apart.
+    if (said === "huddle_minutes_used" && body?.monthlyMinutes === 0) return "huddle_not_in_plan";
     return typeof said === "string" ? said : undefined;
 }
 

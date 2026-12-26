@@ -1,7 +1,9 @@
+import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    huddle: huddleEn,
     safety: safetyEn,
     tabs: {
         chats: "Chats",

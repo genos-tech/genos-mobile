@@ -54,6 +54,7 @@ test("a phone that allows it is registered with its own key", async () => {
                 token: "ab".repeat(32),
                 environment: "sandbox",
                 bundle_id: "dev.genosai.app.dev",
+                calls: true,
                 key: "the-key",
                 device_id: "d-1",
                 language: "ja",

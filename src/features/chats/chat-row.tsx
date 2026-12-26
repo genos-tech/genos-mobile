@@ -16,7 +16,7 @@ import { chatPicture } from "@/features/pictures/use-picture";
 import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, radius, spacing, useLargeText } from "@/theme";
+import { colors, icons, radius, spacing, useLargeText } from "@/theme";
 import type { AppDraft } from "@shared/app-drafts";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
@@ -42,6 +42,7 @@ export const ChatListRow = memo(function ChatListRow({
     pinned = false,
     muted = false,
     online = false,
+    huddle = 0,
     onOpen,
     onPeek,
     onAct,
@@ -59,6 +60,8 @@ export const ChatListRow = memo(function ChatListRow({
     muted?: boolean;
     /** The person of a direct chat is online. */
     online?: boolean;
+    /** How many people are in its huddle now. */
+    huddle?: number;
     onOpen: (chatId: string) => void;
     onPeek: (chatId: string) => void;
     /** What the swipe and the menu of the held row do. */
@@ -120,6 +123,7 @@ export const ChatListRow = memo(function ChatListRow({
         pinned && t.chats.row.pinned,
         muted && t.chats.row.muted,
         online && t.chats.row.online,
+        huddle > 0 && format(t.huddle.live, { count: huddle }),
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
@@ -213,6 +217,7 @@ export const ChatListRow = memo(function ChatListRow({
                                     gap: spacing.xs,
                                 }}
                             >
+                                {huddle ? <HuddleMark count={huddle} size={mark} /> : null}
                                 {pinned ? (
                                     <SymbolView
                                         testID="mark-pinned"
@@ -284,6 +289,36 @@ export const ChatListRow = memo(function ChatListRow({
         </Swipe>
     );
 });
+
+/** People talk in it now. */
+function HuddleMark({ count, size }: { count: number; size: number }) {
+    return (
+        <View
+            testID="mark-huddle"
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                paddingVertical: 1,
+                paddingHorizontal: 7,
+                borderRadius: radius.full,
+                backgroundColor: colors.accentSubtle,
+            }}
+        >
+            <SymbolView name={icons.huddle} tintColor={colors.accentText} size={size} />
+            <ThemedText
+                variant="footnote"
+                style={{
+                    color: colors.accentText,
+                    fontWeight: "600",
+                    fontVariant: ["tabular-nums"],
+                }}
+            >
+                {count}
+            </ThemedText>
+        </View>
+    );
+}
 
 /** The badge of a chat marked unread by hand: the same circle, with nothing to count. */
 function Dot() {

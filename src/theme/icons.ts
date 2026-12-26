@@ -10,4 +10,6 @@ export const icons = {
     /** "Mark as done". The empty circle is only the status Open. */
     done: "checkmark.circle",
     doneFilled: "checkmark.circle.fill",
+    /** A huddle: the web's headset. */
+    huddle: "headphones",
 } as const;

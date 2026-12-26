@@ -110,12 +110,15 @@ function Fade({ ground }: { ground: "background" | "grouped" }) {
 export function Conversation({
     notice,
     noticeIcon = "questionmark.bubble",
+    above,
     children,
     ...field
 }: Omit<Parameters<typeof ListWithField>[0], "ground" | "top"> & {
     /** One line above the messages. */
     notice?: string | null;
     noticeIcon?: ComponentProps<typeof Pill>["icon"];
+    /** What stays over the messages. */
+    above?: ReactNode;
 }) {
     const t = useMessages();
     const times = useTimes();
@@ -129,6 +132,7 @@ export function Conversation({
             ground="background"
             top={
                 <>
+                    {above}
                     {offlineSince === null ? null : (
                         // Above the list, not over it: it would hide a name.
                         <View

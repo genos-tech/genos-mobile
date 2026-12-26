@@ -22,6 +22,7 @@ if (
         "test-draft-",
         "test-event-",
         "test-group-",
+        "test-huddle-",
         "test-inbox-",
         "test-note-",
         "test-safety-",
@@ -30,10 +31,10 @@ if (
     ].some(has)
 ) {
     console.error(
-        "Bundle check failed: the invented answers, chats, files, groups, inbox, notes, tasks or teams are in the bundle."
+        "Bundle check failed: the invented answers, chats, files, groups, huddles, inbox, notes, tasks or teams are in the bundle."
     );
     process.exit(1);
 }
 console.log(
-    "Bundle check passed: no invented answers, chats, files, groups, inbox, notes, tasks or teams."
+    "Bundle check passed: no invented answers, chats, files, groups, huddles, inbox, notes, tasks or teams."
 );
