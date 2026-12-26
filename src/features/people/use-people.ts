@@ -73,10 +73,12 @@ export function useGroupPeople(id: string) {
         if (kept) setIds(kept);
         const answer = await groups!.load(id);
         if (answer === "gone") return "gone";
-        // Somebody new is in the group and not in the kept list of the team.
+        if (!answer) return "ready";
+        setIds(answer);
+        // Somebody new is in the group and not in the kept list of the team. The others are shown
+        // all the same, also when that list does not come.
         const all = people!.all();
-        if (answer?.some((one) => !all.has(one))) await people!.load();
-        if (answer) setIds(answer);
+        if (answer.some((one) => !all.has(one))) await people!.load();
         return "ready";
     }, [groups, people, id]);
     const { state, retry } = useAsk(groups && people && ask);

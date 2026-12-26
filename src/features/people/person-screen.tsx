@@ -1,7 +1,7 @@
 /** Who somebody is, and the way to write to them. The same page for everybody, oneself too. */
-import { Stack, useRouter } from "expo-router";
+import { Stack, useIsFocused, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -27,7 +27,22 @@ import { format } from "@shared/format";
 import { usePerson } from "./use-people";
 
 const ONLY = placeOf(0, 1);
+/** Of oneself without a row in the team's list, only the name and the address are known. */
+const NOTHING = {
+    title: "",
+    team: "",
+    about: "",
+    status: "",
+    statusUntil: null,
+    place: "",
+    timeZone: "",
+    joined: null,
+};
 const MINUTE = 60_000;
+
+/** "Asia/Tokyo" is Tokyo. Null when it names no city. */
+const cityOf = (zone: string) =>
+    zone.includes("/") ? zone.split("/").at(-1)!.replaceAll("_", " ") : null;
 
 /** The time now, for a clock without seconds. */
 function useMinute(): number {
@@ -57,14 +72,27 @@ export function PersonScreen({
     const times = useTimes();
     const online = useOnline();
     const session = useSessionState();
-    const me = session.status === "signed-in" ? session.account.userId : "";
+    const account = session.status === "signed-in" ? session.account : null;
+    const me = account?.userId ?? "";
     const data = useDataState();
     const starter = data.status === "ready" ? data.data.starter : null;
-    const { person, state, retry } = usePerson(userId);
+    const { person: listed, state, retry } = usePerson(userId);
+    // A guest is not in the team's list, and is somebody all the same.
+    const own = account?.userId === userId ? { ...NOTHING, ...account } : null;
+    const person = listed ?? own;
+    const focused = useIsFocused();
+    /** The chat may come when they have gone back, or on to something else. */
+    const inFront = useRef(focused);
+    useEffect(() => {
+        inFront.current = focused;
+        return () => {
+            inFront.current = false;
+        };
+    }, [focused]);
     const [writing, setWriting] = useState(false);
     const [problem, setProblem] = useState(false);
 
-    const gone = state === "gone";
+    const gone = state === "gone" && !own;
     const shown = !!person && !gone;
     useEffect(() => {
         if (shown || gone) onReady?.();
@@ -75,14 +103,17 @@ export function PersonScreen({
         setWriting(true);
         setProblem(false);
         try {
-            router.push(`/chat/${await starter.direct(userId)}`);
+            const chat = await starter.direct(userId);
+            if (inFront.current) router.push(`/chat/${chat}`);
         } catch (error) {
             log.warn("person.no_chat", { name: (error as Error).name });
+            if (!inFront.current) return;
             haptics.error();
             announce(words.noChat);
             setProblem(true);
+        } finally {
+            setWriting(false);
         }
-        setWriting(false);
     };
 
     const mine = userId === me;
@@ -90,15 +121,16 @@ export function PersonScreen({
     const there = !mine && online.has(userId);
     const status =
         person && !(person.statusUntil && person.statusUntil <= now) ? person.status : "";
-    const time = person?.timeZone ? times.clockIn(now, person.timeZone) : null;
+    // Both are names of time zones: the one they chose, and the one of their browser.
+    const zone = [person?.place, person?.timeZone].find((one) => one && times.clockIn(now, one));
+    const time = zone && times.clockIn(now, zone);
     const details = person
         ? [
               status && { name: words.status, value: status },
               time && {
                   name: words.time,
-                  value: [time, person.place].filter(Boolean).join(t.project.between),
+                  value: [time, cityOf(zone!)].filter(Boolean).join(t.project.between),
               },
-              !time && person.place && { name: words.place, value: person.place },
               person.joined && {
                   name: words.joined,
                   // It may be years back, so with its year.

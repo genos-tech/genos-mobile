@@ -17,7 +17,8 @@ const note = {
     type: "hashNote",
     props: { noteKind: "my", noteId: "test-note-1", title: "Visitors note" },
 };
-// A real id has no space, so it is the one of the invented people whose id is not their name.
+/** Invented people have their name as their id. A real id has no space, so one has such an id. */
+export const testId = (name: string) => (name === "Daniel Reyes" ? "daniel" : name);
 const daniel = (userName: string) => ({
     type: "mention",
     props: { userId: "daniel", userName },
