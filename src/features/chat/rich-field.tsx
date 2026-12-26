@@ -31,6 +31,7 @@ import { inlineText } from "@shared/body";
 import { nameOf } from "@shared/emoji";
 import {
     draftOf,
+    draftPlain,
     type NodePart,
     withColorNames,
     withColorValues,
@@ -260,6 +261,8 @@ export function RichField({
         );
     // The field takes this once: afterwards it is written to.
     const [first] = useState(() => toField(draft));
+    /** The words as they are now, for VoiceOver. */
+    const [words, setWords] = useState(() => draftPlain(draft));
 
     useImperativeHandle(ref, () => {
         const toggles: Record<Format, (on: EnrichedTextInputInstance) => void> = {
@@ -313,6 +316,10 @@ export function RichField({
             placeholder={placeholder}
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label}
+            // The library's own view takes VoiceOver's focus and has no value, so what is typed
+            // would not be read back (react-native-enriched-html issue 935). Without the marks
+            // it keeps for pictures and empty lines.
+            accessibilityValue={{ text: words.replace(/[\u200B\uFFFC]/g, "") }}
             autoFocus={autoFocus}
             selectionColor={colors.accent}
             cursorColor={colors.accent}
@@ -325,7 +332,10 @@ export function RichField({
                 paddingStart: spacing.md,
                 ...style,
             }}
-            onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
+            onChangeText={({ nativeEvent }) => {
+                setWords(nativeEvent.value);
+                onText(nativeEvent.value);
+            }}
             onChangeHtml={({ nativeEvent }) => onDraft(kept(nativeEvent.value))}
             onChangeState={({ nativeEvent }) => onFormats(formatsOf(nativeEvent))}
             onStartMention={(sign) => {
