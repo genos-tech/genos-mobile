@@ -24,6 +24,7 @@ import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { ViaAppMark } from "@/components/via-app-mark";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
@@ -849,6 +850,11 @@ function Comment({
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
                     </ThemedText>
+                    {comment.app ? (
+                        <View style={{ alignSelf: "center" }}>
+                            <ViaAppMark app={comment.app} />
+                        </View>
+                    ) : null}
                     {flag ? (
                         <View
                             accessible

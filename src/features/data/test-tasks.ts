@@ -186,6 +186,7 @@ export async function fillWithTestTasks(
             return {
                 id: index + 1,
                 by: last ? me : daniel,
+                ...(last === 1 && { app: "claude" as const }),
                 body: namesWanted() && last ? NAMES_IN_COMMENT : text(t.comments[last]!),
                 at: now - (shape === "long" ? (14 - index) * 30 : last ? 40 : 95) * MINUTE,
                 messageId: `test-comment-message-${index + 1}`,
