@@ -9,4 +9,6 @@
 - `simulator-bundle.sh`: makes the simulator app's JavaScript on Linux, as Xcode does.
 - `simulator-check.sh`: macOS only; opens a simulator build and takes screenshots, and
   looks for an answer of a server in the files of the app. CI shares its list between Macs.
+- `store-pictures.sh`: macOS only; takes the pictures of the App Store page from a simulator
+  build of the check, in English and Japanese, at the store's two iPhone sizes.
 - `test-transfer.sh`: tries the Swift code of `modules/genos-transfer` against two small servers.
