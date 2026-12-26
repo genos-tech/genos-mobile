@@ -769,7 +769,9 @@ export async function fillWithTestChats(
     const now = Date.now();
     if (Settings.get("genosTestChats") === "empty") return;
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
-    await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
+    // Probe only: the direct chat of somebody who is online stands first.
+    const first = String(Settings.get("genosTestPress") ?? "").startsWith("probe-dot");
+    await store.setMark("chats.pinned", JSON.stringify([first ? "test-chat-5" : "test-chat-4"]));
     await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
     // With picture emoji in the last messages, for the lines that draw them.
     const coded = Settings.get("genosTestCodes") === "1" ? CODED : {};

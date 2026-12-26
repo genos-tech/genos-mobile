@@ -1,5 +1,5 @@
 import { SymbolView } from "expo-symbols";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Settings, StyleSheet, View } from "react-native";
 
 import { type PictureOf, usePicture } from "@/features/pictures/use-picture";
 import { colors, icons, radius } from "@/theme";
@@ -83,7 +83,15 @@ export function Avatar({
     return (
         // The picture's own size: a row that stacks at large text stretches a view that has none,
         // and the dot, placed from its end, then stands at the far side of the row.
-        <View testID="picture-with-dot" style={{ width: size, height: size }}>
+        <View
+            testID="picture-with-dot"
+            // Probe only: as it was before, for the picture to compare with.
+            style={
+                Settings.get("genosTestPress") === "probe-dot-before"
+                    ? undefined
+                    : { width: size, height: size }
+            }
+        >
             {circle}
             <View
                 testID="online-dot"

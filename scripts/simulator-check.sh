@@ -300,6 +300,10 @@ for one in 1 2 3; do
 done
 largest p-web-large light chats "${web[@]}"
 largest p-web-board-large light chats "${chats[@]}" -genosTestPress probe-web-board
+largest p-dot-before light chats "${chats[@]}" -genosTestPress probe-dot-before
+largest p-dot-after light chats "${chats[@]}" -genosTestPress probe-dot
+largest p-dot-after-dark dark chats "${chats[@]}" -genosTestPress probe-dot
+largest p-dot-after-turned light chats "${chats[@]}" -genosTestPress probe-dot "${turned[@]}"
 
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the checks failed." >&2
