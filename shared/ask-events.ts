@@ -10,6 +10,8 @@ export interface AskCard {
     runId: string;
     /** It has more to show than its arguments, such as who receives a message. */
     more: boolean;
+    /** It cannot be taken back. */
+    final: boolean;
 }
 
 export type AskEvent =
@@ -44,6 +46,7 @@ export function asCard(value: unknown): AskCard | null {
         token,
         runId,
         more: value.chat != null,
+        final: value.undoable === false,
     };
 }
 
