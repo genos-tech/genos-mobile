@@ -793,7 +793,9 @@ switcher_back() {
     sleep 3
     # The system's own picture of the app, kept with the screenshots where it can be read.
     while IFS= read -r file; do
-        sips -s format png "$file" --out "$out/switcher-system-$(basename "$file" .ktx).png" \
+        # Named with their folder, which says whose picture it is: a scene's or the launch screen's.
+        sips -s format png "$file" \
+            --out "$out/switcher-system-$(basename "$(dirname "$file")" | tr -c 'A-Za-z0-9\n' '-')-$(basename "$file" .ktx).png" \
             >/dev/null 2>&1 || true
     done < <(find "$data/Library/SplashBoard/Snapshots" -name '*.ktx' 2>/dev/null)
     xcrun simctl launch "$device" "$bundle" >/dev/null || return 1
@@ -831,7 +833,7 @@ if [ "$share" = 1 ]; then
     tell switcher-back-light switcher_back
     tell switcher-cover-light switcher_held switcher-cover-light light 8
     tell switcher-cover-dark switcher_held switcher-cover-dark dark 8
-    # With the keyboard up: the cover is over it too.
+    # With the keyboard up: the field and the chat are covered, the system's keyboard stays.
     tell switcher-cover-keyboard-light \
         switcher_held switcher-cover-keyboard-light light 25 -genosTestPress write
 fi

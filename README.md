@@ -195,7 +195,8 @@ iOS shows an app's screen in the app switcher and keeps a picture of it on the p
 [`modules/genos-cover`](modules/genos-cover) covers the screen with the Genos mark as soon as the app
 stops being active, so neither shows a chat, note or task, and takes the cover away when the app is
 active again. It is therefore also behind Control Center, the notification list and a permission
-question of the system.
+question of the system. A keyboard that is up stays: it is the system's, above every window of the
+app.
 
 ## Libraries, and why
 
