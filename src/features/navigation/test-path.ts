@@ -56,6 +56,8 @@ const SCREENS = [
     "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
+    // A group, where messages of one person in a row are together.
+    "/chat/test-chat-8",
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */

@@ -581,6 +581,34 @@ const TALK: Record<"en" | "ja", Talk[]> = {
     ],
 };
 
+/** Messages in a row in the last group: a project's chat shows a name on each. */
+const GROUP_TALK: Record<"en" | "ja", [by: string, before: number, text: string][]> = {
+    en: [
+        ["Ben Okafor", 41, "The new badges are here."],
+        [
+            "Ben Okafor",
+            40,
+            "One for each of us, and two spare ones for the volunteers on Saturday.",
+        ],
+        ["Ben Okafor", 38, "They are in the top drawer."],
+        ["Clara Lind", 31, "Thank you! Who opens tomorrow?"],
+        ["me", 22, "I do."],
+        ["me", 21, "I’ll be there at half past nine and switch on the kiosks."],
+        ["Aiko Mori", 3, "Then I bring the tickets."],
+        ["Aiko Mori", 0, "See you all at ten"],
+    ],
+    ja: [
+        ["高橋 健一", 41, "新しい名札が届きました。"],
+        ["高橋 健一", 40, "全員分と、土曜日のボランティアの方のための予備が2枚あります。"],
+        ["高橋 健一", 38, "一番上の引き出しに入れてあります。"],
+        ["Clara Lind", 31, "ありがとうございます。明日は誰が開けますか？"],
+        ["me", 22, "わたしが開けます。"],
+        ["me", 21, "9時半に行って、キオスクの電源を入れておきます。"],
+        ["森 愛子", 3, "では、わたしはチケットを持っていきます。"],
+        ["森 愛子", 0, "では10時に集合しましょう"],
+    ],
+};
+
 /** Written here and not on the server: refused, or while there is no connection. */
 const UNSENT = {
     en: [
@@ -856,10 +884,25 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
-    // For the search. The two chats that the pictures show from the inside have their own.
+    // For the search. The chats that the pictures show from the inside have their own.
+    const own = ["test-chat-2", "test-chat-3", "test-chat-8"];
     for (const { id, latestMessage } of rows) {
-        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+        if (!own.includes(id)) await store.save(latestMessage!);
     }
+    const { ago } = CHATS[language][7]!;
+    await store.applyDelta("test-chat-8", "main", {
+        server_time: new Date(now).toISOString(),
+        data: {
+            messages: GROUP_TALK[language]
+                .map(([by, before, text]) => ({
+                    by,
+                    ago: ago + before,
+                    blocks: [line(words(text))],
+                    ...(before === 40 && { reactions: { "🎉": ["Clara Lind", "me"] } }),
+                }))
+                .map(toMessage("test-chat-8", now, userId)),
+        },
+    });
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
     // For the pictures that put the message field next to a sent message: a test session cannot
