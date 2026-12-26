@@ -377,6 +377,12 @@ check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
+# Messages of one person in a row, in a group.
+group_chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-8)
+check chat-group-light light chat "${group_chat[@]}"
+check chat-group-dark dark chat "${group_chat[@]}"
+check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
+largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
 # Who somebody is, and who a group such as "@design" stands for.
 person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
@@ -385,6 +391,37 @@ check person-dark dark person "${person[@]}"
 check person-japanese light person -genosTestSession 1 \
     -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
 largest person-large-text light person "${person[@]}"
+
+# One's own page, and what is changed from it.
+own=(-genosTestSession 1 -genosTestPath /person/test-user)
+check own-page-light light person "${own[@]}"
+check own-page-dark dark person "${own[@]}"
+check own-page-japanese light person "${own[@]}" "${japanese[@]}"
+largest own-page-large-text light person "${own[@]}"
+status=(-genosTestSession 1 -genosTestPath /status)
+check status-light light status "${status[@]}"
+check status-dark dark status "${status[@]}"
+check status-japanese light status "${status[@]}" "${japanese[@]}"
+largest status-large-text light status "${status[@]}"
+check status-end-menu-light light status-end "${status[@]}" -genosTestPress status-end
+edit=(-genosTestSession 1 -genosTestPath /edit-profile)
+check edit-profile-light light edit-profile "${edit[@]}"
+check edit-profile-dark dark edit-profile "${edit[@]}"
+check edit-profile-japanese light edit-profile "${edit[@]}" "${japanese[@]}"
+largest edit-profile-large-text light edit-profile "${edit[@]}"
+check edit-picture-menu-light light edit-picture "${edit[@]}" -genosTestPress edit-picture
+
+# What an editor changes in the team. The page of the team and of a person in it are above and below.
+check member-role-menu-light light member-role "${person[@]}" -genosTestPress member-role
+team_edit=(-genosTestSession 1 -genosTestPath /edit-team)
+check edit-team-light light edit-team "${team_edit[@]}"
+check edit-team-dark dark edit-team "${team_edit[@]}"
+invite=(-genosTestSession 1 -genosTestPath /invite)
+check invite-light light invite "${invite[@]}"
+check invite-japanese light invite "${invite[@]}" "${japanese[@]}"
+check invite-results-light light invite-results "${invite[@]}" -genosTestPress invite-results
+check invite-results-dark dark invite-results "${invite[@]}" -genosTestPress invite-results
+largest invite-results-large-text light invite-results "${invite[@]}" -genosTestPress invite-results
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
 team_page=(-genosTestSession 1 -genosTestPath /team)

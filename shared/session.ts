@@ -206,6 +206,19 @@ export class Session {
         });
     }
 
+    /** They have another name now. It is on the server already. */
+    async rename(name: string): Promise<void> {
+        const { generation } = this;
+        await this.serial(async () => {
+            const state = this.state_;
+            if (generation !== this.generation || state.status !== "signed-in") return;
+            const account = { ...state.account, name };
+            await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
+            if (generation !== this.generation) return;
+            this.setState({ status: "signed-in", account });
+        });
+    }
+
     /**
      * A token to send now, or null when there is none to be had. After a request was refused,
      * pass the refused token: it is renewed once, however many requests were refused together.

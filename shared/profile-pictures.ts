@@ -34,6 +34,8 @@ export interface TeamPerson {
     place: string;
     timeZone: string;
     joined: number | null;
+    /** What they may do in the team. Not of its owner, nor of somebody of another team. */
+    memberRole?: "editor" | "viewer";
 }
 
 export interface ProfilePicturesStore {
@@ -62,6 +64,7 @@ function personOf(row: Raw): TeamPerson {
         place: text(row.currentLocation),
         timeZone: text(row.timezone),
         joined: Date.parse(text(row.tsJoined)) || null,
+        memberRole: row.memberRole === "editor" ? "editor" : "viewer",
     };
 }
 
@@ -76,6 +79,8 @@ export function createProfilePictures(options: {
     const { store, api, teamId, now = Date.now, onError = () => {} } = options;
     let people: ReadonlyMap<string, TeamPerson> = new Map();
     let asked: number | null = null;
+    /** What was changed here while the list was on its way: it may be of the moment before. */
+    let changed: [string, Partial<TeamPerson> | null][] = [];
     let stopped = false;
     const listeners = new Set<() => void>();
 
@@ -83,6 +88,17 @@ export function createProfilePictures(options: {
         people = new Map([...next].map((person) => [person.userId, person]));
         listeners.forEach((listener) => listener());
     }
+    /** Null: they were taken out of the team. */
+    const withChange = (all: TeamPerson[], [userId, change]: (typeof changed)[number]) =>
+        change
+            ? all.map((one) => (one.userId === userId ? { ...one, ...change } : one))
+            : all.filter((one) => one.userId !== userId);
+    const apply = (userId: string, change: Partial<TeamPerson> | null) => {
+        changed.push([userId, change]);
+        if (!people.has(userId)) return;
+        publish(withChange([...people.values()], [userId, change]));
+        void keep().catch(onError);
+    };
     const keep = () => store.setMark(KEY, JSON.stringify([...people.values()]));
 
     async function fetchAll(from: Api): Promise<TeamPerson[]> {
@@ -107,10 +123,11 @@ export function createProfilePictures(options: {
 
     async function readAll(from: Api) {
         asked = now();
+        changed = [];
         try {
             const found = await fetchAll(from);
             if (stopped) return;
-            publish(found);
+            publish(changed.reduce(withChange, found));
             await keep();
         } catch (error) {
             // What was kept stays, and the next connection asks again.
@@ -165,6 +182,12 @@ export function createProfilePictures(options: {
         },
 
         load,
+
+        /** Something of a person was changed from here. Every screen shows it at once. */
+        change: (userId: string, change: Partial<TeamPerson>) => apply(userId, change),
+
+        /** They are in the team no more. */
+        remove: (userId: string) => apply(userId, null),
 
         /**
          * Whether they are in this team now. The list is asked, not the address for one person:

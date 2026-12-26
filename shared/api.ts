@@ -1,4 +1,5 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
+import { formBody, type FormFile } from "./form-body";
 import { withRefusal } from "./refusal";
 
 export type ApiErrorKind =
@@ -37,7 +38,7 @@ export interface Reply {
 /** The platform's way of sending a request. It rejects when there is no answer. */
 export type Transport = (
     url: string,
-    init: { method: string; headers: Record<string, string>; body?: string }
+    init: { method: string; headers: Record<string, string>; body?: string | Uint8Array }
 ) => Promise<Reply>;
 
 /** An answer that arrives in pieces, from the moment it is asked for. */
@@ -64,19 +65,34 @@ export interface Api {
     delete(path: string, query?: Record<string, string>, body?: unknown): Promise<void>;
 }
 
+export interface FileApi extends Api {
+    /** Sends a small file in a form, with other fields next to it. */
+    putFile<T>(path: string, file: FormFile, fields?: Record<string, string>): Promise<T>;
+}
+
 /** Also the routes that change only the fields they are sent. */
 export interface PatchApi extends Api {
     patch<T>(path: string, body: unknown): Promise<T>;
 }
 
+type FullApi = FileApi & PatchApi;
+
+/** What is sent, and what the server is told that it is. */
+interface Body {
+    type: string;
+    body: string | Uint8Array;
+}
+const json = (value: unknown): Body | undefined =>
+    value === undefined ? undefined : { type: "application/json", body: JSON.stringify(value) };
+
 export function createApi(options: {
     base: string;
     send: Transport;
     token: (options?: { refused?: string }) => Promise<string | null>;
-}): PatchApi {
+}): FullApi {
     const { base, send, token } = options;
 
-    async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    async function request<T>(method: string, path: string, what?: Body): Promise<T> {
         // The token goes to the configured server only.
         if (!path.startsWith("/")) throw new ApiError("rejected");
         let access = await token();
@@ -88,9 +104,9 @@ export function createApi(options: {
                 headers: {
                     Accept: "application/json",
                     Authorization: `Bearer ${access}`,
-                    ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+                    ...(what ? { "Content-Type": what.type } : {}),
                 },
-                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+                ...(what ? { body: what.body } : {}),
             }).catch(() => {
                 throw new ApiError("offline");
             });
@@ -119,10 +135,11 @@ export function createApi(options: {
 
     return {
         get: (path, query = {}) => request("GET", withQuery(path, query)),
-        delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), body),
-        post: (path, body) => request("POST", path, body),
-        put: (path, body) => request("PUT", path, body),
-        patch: (path, body) => request("PATCH", path, body),
+        delete: (path, query = {}, body) => request("DELETE", withQuery(path, query), json(body)),
+        post: (path, body) => request("POST", path, json(body)),
+        put: (path, body) => request("PUT", path, json(body)),
+        putFile: (path, file, fields = {}) => request("PUT", path, formBody(fields, file)),
+        patch: (path, body) => request("PATCH", path, json(body)),
     };
 }
 
@@ -231,7 +248,7 @@ function kindOf(status: number): ApiErrorKind {
  * `api` for one sign-in. Once `ended` says so no request leaves any more, also not the next step of
  * something that began before: its token would be that of whoever signed in since.
  */
-export function apiUntil(api: PatchApi, ended: () => boolean): PatchApi {
+export function apiUntil(api: FullApi, ended: () => boolean): FullApi {
     const go = async <T>(ask: () => Promise<T>): Promise<T> => {
         if (ended()) throw new ApiError("signed-out", undefined, false, true);
         return ask();
@@ -240,6 +257,7 @@ export function apiUntil(api: PatchApi, ended: () => boolean): PatchApi {
         get: (path, query) => go(() => api.get(path, query)),
         post: (path, body) => go(() => api.post(path, body)),
         put: (path, body) => go(() => api.put(path, body)),
+        putFile: (path, file, fields) => go(() => api.putFile(path, file, fields)),
         patch: (path, body) => go(() => api.patch(path, body)),
         delete: (path, query, body) => go(() => api.delete(path, query, body)),
     };
