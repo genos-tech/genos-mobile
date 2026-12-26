@@ -481,3 +481,16 @@ test("offline it says so, and asks again when there is a connection", async () =
     await wait();
     expect(asked).toHaveBeenCalledTimes(2);
 });
+
+test("all the chats of a name, asked for among all kinds, are all there", async () => {
+    await open(
+        "all",
+        Array.from({ length: 9 }, (_, i) => chat(`n${i}`, i))
+    );
+    await type("chat");
+    const chats = () => rows().filter((label) => label.startsWith("Chat n"));
+    expect(chats()).toHaveLength(3);
+    await press("Show all 9");
+    expect(screen.getByRole("button", { name: "Chats" })).toBeSelected();
+    expect(chats()).toHaveLength(9);
+});

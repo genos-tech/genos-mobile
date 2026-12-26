@@ -113,6 +113,8 @@ test("the server's rows become finds; what cannot be opened is left out", () => 
     );
     expect(found.map((one) => one.kind)).toEqual(["task", "note", "folder", "todo"]);
     expect(found[0]).toMatchObject({ id: "9", milestone: true, displayId: "KSK-9" });
+    // The server does not say whether it is done.
+    expect(found[3]).toMatchObject({ day: "2026-01-05", done: null });
     expect(found[1]).toMatchObject({ noteKind: "personal", place: "My notes › Visits" });
     expect((found[1] as { line: unknown }).line).toEqual([
         { text: "the ", found: false },

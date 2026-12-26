@@ -35,6 +35,8 @@ const SCREENS = [
     "/notes/mine?folder=2",
     "/move-folder?id=2",
     "/notes/team",
+    "/search?scope=all",
+    "/search?scope=chats",
     "/project/1",
     "/project/1/profile",
     // Without a reminder, and with one that is set.
