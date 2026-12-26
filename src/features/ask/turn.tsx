@@ -26,6 +26,7 @@ import {
 import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 
+import { Changes, Rate, Save, SavedNote } from "./actions";
 import { changeTitle, Waiting } from "./change";
 import { sourceName, Sources } from "./sources";
 import { Steps } from "./steps";
@@ -83,11 +84,23 @@ export const Turn = memo(function Turn({
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
             {running ? <Working turn={turn} /> : null}
             {!running && answer ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        columnGap: spacing.md,
+                        rowGap: spacing.lg,
+                    }}
+                >
                     <Copy answer={answer} sources={sources} />
+                    <Rate turn={turn} ask={ask} />
+                    <Save turn={turn} ask={ask} offline={offline} />
                     <ReportAnswer runId={turn.runId} answer={answer} />
                 </View>
             ) : null}
+            {turn.noteId ? <SavedNote noteId={turn.noteId} /> : null}
+            {!running ? <Changes turn={turn} ask={ask} offline={offline} /> : null}
             <Sources sources={cited} />
             {state === "waiting" && last ? (
                 <Waiting

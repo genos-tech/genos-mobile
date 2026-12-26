@@ -366,6 +366,7 @@ export function createSync(options: SyncOptions) {
                 body_text: next.bodyText,
                 ...(next.parentId ? { parent_id: next.parentId } : {}),
                 ...(next.parentId && next.alsoInChannel ? { also_in_channel: true } : {}),
+                ...(next.draftId ? { metadata: { draftId: next.draftId } } : {}),
             })) as Ack | null;
             if (ack?.ok && isMessage(ack.data)) {
                 // For the sender alone: it is not part of the message.
@@ -420,7 +421,13 @@ export function createSync(options: SyncOptions) {
         async write(
             message: Pick<
                 Unsent,
-                "channelId" | "body" | "bodyText" | "parentId" | "alsoInChannel" | "attachments"
+                | "channelId"
+                | "body"
+                | "bodyText"
+                | "parentId"
+                | "alsoInChannel"
+                | "attachments"
+                | "draftId"
             >,
             onKept?: () => Promise<void>
         ) {

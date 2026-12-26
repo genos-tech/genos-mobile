@@ -11,6 +11,8 @@ import type { Project } from "./projects";
 import {
     ACTIVE,
     type Found,
+    type NewMilestone,
+    type ProjectPlan,
     type ProjectPage,
     type SearchOptions,
     type Tag,
@@ -25,7 +27,12 @@ import {
 declare const setTimeout: (handler: () => void, ms: number) => number;
 declare const clearTimeout: (id: number | undefined) => void;
 
-export type PageKey = "mine" | "projects" | `project:${number}` | `task:${string}`;
+export type PageKey =
+    | "mine"
+    | "projects"
+    | `project:${number}`
+    | `plan:${number}`
+    | `task:${string}`;
 
 export type PageValue<K extends PageKey> = K extends "mine"
     ? TaskRow[]
@@ -33,7 +40,9 @@ export type PageValue<K extends PageKey> = K extends "mine"
       ? Project[]
       : K extends `project:${number}`
         ? ProjectPage
-        : TaskPage;
+        : K extends `plan:${number}`
+          ? ProjectPlan
+          : TaskPage;
 
 export interface Page<T> {
     /**
@@ -76,12 +85,15 @@ const LONGEST_PAUSE_MS = 5 * 60_000;
 /** Pages of single tasks that stay on the device. */
 export const KEEP_TASKS = 200;
 const PROJECT_CHAT = 3;
+/** How long an answer beside a task page is good for. */
+const BESIDE_MS = 60_000;
 /** Without a connection that tells about comments, an open task asks for them. */
 const TALK_MS = 20_000;
 
 /** The project that a page is from, when it is from one. */
 function projectOf(key: PageKey, value: unknown): number | null {
     if (key.startsWith("project:")) return Number(key.slice("project:".length));
+    if (key.startsWith("plan:")) return Number(key.slice("plan:".length));
     return key.startsWith("task:") ? ((value as TaskPage | null)?.task.projectId ?? null) : null;
 }
 
@@ -119,7 +131,8 @@ function keepSame(before: unknown, after: unknown): unknown {
 function changed(key: PageKey, value: unknown, id: string, change: TaskChange): unknown {
     const row = <T extends TaskRow>(one: T): T => (one.id === id ? changedRow(one, change) : one);
     const rows = (list: TaskRow[]) => changedRows(list, id, change);
-    if (value === null || key === "projects") return value;
+    // A plan shows no task rows of its own.
+    if (value === null || key === "projects" || key.startsWith("plan:")) return value;
     if (key === "mine") {
         const list = value as TaskRow[];
         const next = rows(list);
@@ -176,7 +189,7 @@ export const changedRows = (rows: TaskRow[], id: string, change: TaskChange): Ta
         : rows;
 
 export function createTasks(options: TasksOptions) {
-    const { store, server, now = Date.now, onError = () => {} } = options;
+    const { store, server, now = () => Date.now(), onError = () => {} } = options;
     const pages = new Map<PageKey, Page<unknown>>();
     /** How many screens show it now. */
     const watched = new Map<PageKey, number>();
@@ -195,13 +208,17 @@ export function createTasks(options: TasksOptions) {
     let searching = 0;
     const followers = new Set<Follower>();
     const inTurn = createTurns();
-    /** The last change of each task: the next one waits for it. */
-    const lastOf = new Map<string, Promise<unknown>>();
+    /** What is written to one task goes one after the other. */
+    const writes = createTurns();
     /** Comments nobody knows about whether they arrived, with those that were there before. */
     const unclear = new Map<string, { body: unknown[]; known: Set<number> }>();
     /** Comments on their way, by task. */
     const sending = new Map<string, { body: unknown[]; done: Promise<void> }>();
+    /** New milestones whose answer was lost, with those that were there before. */
+    const lost = new Map<string, Set<number>>();
     let offline = false;
+    /** What is asked beside a page, by name: the answer, and since when. */
+    const beside = new Map<string, { at: number; answer: Promise<unknown> }>();
     let timer: number | undefined;
     let retry: number | undefined;
     let talk: number | undefined;
@@ -252,6 +269,7 @@ export function createTasks(options: TasksOptions) {
         if (key === "projects") return from.projects();
         const [kind, id = ""] = key.split(":");
         if (kind === "task") return from.task(id);
+        if (kind === "plan") return from.plan(Number(id));
         return from.project(Number(id), (truth.get(key) as ProjectPage | undefined) ?? undefined);
     };
 
@@ -526,14 +544,11 @@ export function createTasks(options: TasksOptions) {
             changes.push(mine);
             show();
             followers.forEach((follower) => follower(id, change));
-            // One after the other: the last choice must be the one that stays.
-            const saved = (lastOf.get(id) ?? Promise.resolve()).then(() =>
-                server.change(id, change)
-            );
-            const settled = saved.catch(() => {});
-            lastOf.set(id, settled);
             try {
-                await saved;
+                // One after the other: the last choice must be the one that stays.
+                const made = await writes(id, () => server.change(id, change));
+                // As it was made on what the server had.
+                if (made) mine.change = change = made;
                 mine.saved = ++count;
                 for (const [key, before] of truth) {
                     const value = changed(key, before, id, change);
@@ -551,7 +566,6 @@ export function createTasks(options: TasksOptions) {
                 if (!running.size && !searching)
                     changes = changes.filter((one) => one.saved === null);
                 show();
-                if (lastOf.get(id) === settled) lastOf.delete(id);
                 void refreshShown();
             }
         },
@@ -656,15 +670,43 @@ export function createTasks(options: TasksOptions) {
             return read(online());
         },
 
+        /**
+         * What a task page shows beside the task: asked for only once the page and its comments
+         * have come, and not again within a short time. Rejects without a connection.
+         */
+        async beside<T>(
+            id: string,
+            name: string,
+            read: (server: TaskServer) => Promise<T>
+        ): Promise<T> {
+            await running.get(`task:${id}`);
+            const kept = beside.get(name);
+            if (kept && now() - kept.at < BESIDE_MS) return kept.answer as Promise<T>;
+            const answer = read(online());
+            beside.set(name, { at: now(), answer });
+            // A failure is not kept: the next look asks again.
+            answer.catch(() => beside.delete(name));
+            return answer;
+        },
+
+        /** It was changed: the next look asks again. */
+        forgetBeside(name: string) {
+            beside.delete(name);
+        },
+
         /** Puts a task in the bin, and takes it off the lists. */
         async remove(id: string): Promise<void> {
             await online().remove(id);
             void refreshShown();
         },
 
-        /** Changes something about a task, and reads the page of `id` again. */
+        /**
+         * Changes something about a task, and reads the page of `id` again. In its turn: `work`
+         * may read the task first and write what it made of it.
+         */
         async relate(id: string, work: (server: TaskServer) => Promise<void>): Promise<void> {
-            await work(online());
+            online();
+            await writes(id, () => work(online()));
             await refresh(`task:${id}`);
             void refreshShown();
         },
@@ -679,6 +721,43 @@ export function createTasks(options: TasksOptions) {
             await online().addSubTask(id, projectId, title, correlationId);
             await refresh(`task:${id}`);
             void refreshShown();
+        },
+
+        /**
+         * Returns the id of the milestone's task, once it is on the plan. The server makes one for
+         * every request: where an answer was lost, the plan says whether it was made.
+         */
+        async addMilestone(projectId: number, fields: NewMilestone): Promise<string> {
+            const key = `plan:${projectId}` as const;
+            const about = JSON.stringify([projectId, fields.title]);
+            const made = async (known: Set<number>) => {
+                await refresh(key);
+                return get(key).value?.milestones.find(
+                    (one) => !known.has(one.id) && one.title === fields.title
+                )?.taskId;
+            };
+            const before = lost.get(about);
+            const found = before && (await made(before));
+            if (found) {
+                lost.delete(about);
+                return found;
+            }
+            const list = get(key).value?.milestones;
+            const known = before ?? (list && new Set(list.map((one) => one.id)));
+            let id: string;
+            try {
+                id = await online().createMilestone(projectId, fields);
+            } catch (error) {
+                if (!isUnclear(error) || !known) throw error;
+                lost.set(about, known);
+                const arrived = await made(known);
+                if (!arrived) throw error;
+                id = arrived;
+            }
+            lost.delete(about);
+            await refresh(key);
+            void refreshShown();
+            return id;
         },
 
         /** The project's tags. Null: they could not be asked. */

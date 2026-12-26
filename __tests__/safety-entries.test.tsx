@@ -194,7 +194,9 @@ describe("a message that the content filter did not take", () => {
         const refusals = createRefusals();
         const saveDraft = jest.fn(async () => {});
         const remove = jest.fn(async () => {});
+        const giveBackDraft = jest.fn();
         const onRefused = filtered({
+            giveBackDraft,
             refusals,
             draftOf: () => draft,
             saveDraft,
@@ -203,7 +205,7 @@ describe("a message that the content filter did not take", () => {
                 throw error;
             },
         });
-        return { refusals, saveDraft, remove, onRefused };
+        return { refusals, saveDraft, remove, giveBackDraft, onRefused };
     };
 
     test("goes back into the empty field, with the reason", async () => {
@@ -213,6 +215,15 @@ describe("a message that the content filter did not take", () => {
         expect(refusals.get("c1")).toEqual({ kind: "word", found: "stupid" });
         expect(saveDraft).toHaveBeenCalledWith("c1", "you stupid thing");
         expect(remove).toHaveBeenCalledWith("u1");
+    });
+
+    test("the draft of an AI app it came from goes back with it, before the message goes", async () => {
+        const { remove, giveBackDraft, onRefused } = handle();
+        onRefused(unsent({ draftId: "d1" }), { kind: "link" });
+        await act(async () => {});
+        expect(giveBackDraft).toHaveBeenCalledWith("c1", "d1");
+        const [gave] = giveBackDraft.mock.invocationCallOrder;
+        expect(gave).toBeLessThan(remove.mock.invocationCallOrder[0]!);
     });
 
     test("stays where it failed when something newer is in the field", async () => {

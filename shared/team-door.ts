@@ -4,6 +4,7 @@
  * genos-api's, and the same as on the web.
  */
 import { type Api, ApiError } from "./api";
+import { GENOS_WEB_HOST } from "./links";
 
 /** Why the server makes no workspace by itself: the person has a reason to choose. */
 export type NoWorkspace = "invite" | "join_request" | "had_team" | "guest" | "demo" | "unknown";
@@ -65,6 +66,10 @@ export function namePart(name: string): string {
     const part = [...name.replace(/\s+/g, " ").trim()].slice(0, NAME_PART_MAX).join("").trim();
     return part.includes("@") ? "" : part;
 }
+
+/** The link of an invitation, as genos-api writes it into the email. */
+export const invitationAddress = (token: string): string =>
+    `https://${GENOS_WEB_HOST}/accept-invite?token=${token}`;
 
 /** What a person puts in to join: a team's ID, or the link of an invitation as the email has it. */
 export function readEntry(

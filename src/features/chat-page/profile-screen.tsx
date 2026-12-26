@@ -1,6 +1,6 @@
 /** What a chat is, who is in it, and what this person can set for it. */
 import { router, Stack } from "expo-router";
-import { type ComponentProps, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -9,11 +9,20 @@ import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { MovingList } from "@/components/moving-list";
 import { Pill } from "@/components/pill";
-import { ActionRow, DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
+import {
+    ActionRow,
+    DetailRow,
+    firstOf,
+    HEAD_PICTURE,
+    PersonRow,
+    ProfileHead,
+    ShowAllRow,
+} from "@/components/profile";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useChatAct } from "@/features/chats/use-chat-swipe";
 import { useChat, useChats, useIsOffline, useOnline } from "@/features/chats/use-chats";
+import { memberMenu, ownerRows, type Row } from "@/features/people/managed-rows";
 import { openPerson } from "@/features/people/open-person";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
@@ -25,16 +34,12 @@ import { type ChatMember, profileName, readChatProfile } from "@shared/chat-prof
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
-import { MEMBER_ROLES } from "@shared/team-roles";
 
 import { useLeaving } from "./use-leaving";
-import { useManaging } from "./use-managing";
+import { useManagingChat } from "./use-managing";
 import { usePins } from "./use-pins";
 import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
 
-/** Up to so many are all shown; of more, the first ones and a row that shows the rest. */
-const MANY = 10;
-const FIRST = 8;
 const NOBODY: ChatMember[] = [];
 const keyOf = (member: ChatMember) => member.userId;
 
@@ -74,7 +79,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
         "chat-profile-leave",
         profile && leaves ? () => leave({ id, kind: profile.kind }, leaves) : null
     );
-    const manage = useManaging(id, profile?.title ?? "");
+    const manage = useManagingChat(id, profile?.title ?? "");
     const edits = !!profile && canEditGroup(profile, me);
 
     if (!profile) {
@@ -121,8 +126,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const removable = !!row && (direct || kind === ChatKind.people);
     const adds = canAddPeople(profile, me);
     const full = roomFor(profile) === 0;
-    const cut = !all && members.length > MANY;
-    const shown = cut ? members.slice(0, FIRST) : members;
+    const shown = firstOf(members, all);
+    const cut = shown.length < members.length;
     const line = profile.hostTeam
         ? format(words.shared, { team: profile.hostTeam })
         : profile.external
@@ -142,76 +147,33 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
               ? null
               : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
 
-    /** What its owner alone does with it. */
-    const { transfer, archive, unarchive } = words.manage;
-    const heirs = members
-        .filter((one) => one.userId !== me)
-        .map((one) => ({ ...one, name: one.name || t.chat.someone }));
-    const owned: Omit<ComponentProps<typeof ActionRow>, "place">[] = [
-        ...(canGiveAway(profile, me)
-            ? [
-                  {
-                      icon: "person.badge.key" as const,
-                      text: transfer.open,
-                      detail: heirs.length ? transfer.hint : transfer.nobody,
-                      opens: heirs.length > 0,
-                      busy: manage.busy.has("transfer"),
-                      onPress: heirs.length ? () => manage.giveAway(heirs) : undefined,
-                  },
-              ]
-            : []),
+    const own = words.manage;
+    const named = (member: ChatMember) => ({ ...member, name: member.name || t.chat.someone });
+    const heirs = members.filter((one) => one.userId !== me).map(named);
+    const owned: Row[] = [
+        ...ownerRows({
+            t,
+            own,
+            manage,
+            heirs,
+            gives: canGiveAway(profile, me),
+            archives: canArchive(profile, me),
+            archived,
+        }),
         ...(canArchive(profile, me)
             ? [
                   {
-                      icon: archived ? ("tray.and.arrow.up" as const) : ("archivebox" as const),
-                      text: archived ? unarchive.open : archive.open,
-                      busy: manage.busy.has("archive"),
-                      onPress: () => manage.archive(!archived),
-                  },
-                  {
                       icon: "trash" as const,
-                      text: words.manage.delete.open,
+                      text: own.delete.open,
                       color: "danger" as const,
                       onPress: manage.remove,
                   },
               ]
             : []),
     ];
-    /** What this person can change about somebody in it. */
-    const menuOf = (member: ChatMember): ComponentProps<typeof PersonRow>["menu"] => {
-        const sets = canSetRole(profile, me, member);
-        const takes = canTakeOut(profile, me, member);
-        const named = { ...member, name: member.name || t.chat.someone };
-        if (!sets && !takes) return null;
-        return {
-            label: format(words.manage.person, { name: named.name }),
-            busy: manage.busy.has(member.userId),
-            testPress: member.userId === heirs[0]?.userId ? "chat-member" : undefined,
-            items: [
-                ...(sets
-                    ? MEMBER_ROLES.map((role) => ({
-                          title: t.project.roles[role],
-                          detail: words.manage.roles[role],
-                          chosen: role === member.role,
-                          run: () => manage.setRole(named, role),
-                      }))
-                    : []),
-                ...(takes
-                    ? [
-                          {
-                              title: words.manage.takeOut.open,
-                              icon: "person.badge.minus" as const,
-                              destructive: true,
-                              run: () => manage.takeOut(profile, named),
-                          },
-                      ]
-                    : []),
-            ],
-        };
-    };
 
     /** Where the page leads. */
-    const places: Omit<ComponentProps<typeof ActionRow>, "place">[] = [
+    const places: Row[] = [
         // A server that does not know pins has none to show.
         ...(pins
             ? [
@@ -350,17 +312,10 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
             }}
         >
             {cut ? (
-                <CardRow
-                    first={false}
-                    last
+                <ShowAllRow
+                    text={format(words.showAll, { count: members.length })}
                     onPress={() => setAll(true)}
-                    label={format(words.showAll, { count: members.length })}
-                    style={{ minHeight: 52, justifyContent: "center" }}
-                >
-                    <ThemedText style={{ color: colors.accentText }}>
-                        {format(words.showAll, { count: members.length })}
-                    </ThemedText>
-                </CardRow>
+                />
             ) : listed && !profile.members ? (
                 failed ? (
                     <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}>
@@ -447,7 +402,18 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                         role={roleOf(item)}
                         userId={item.userId}
                         picture={item.picture}
-                        menu={menuOf(item)}
+                        menu={memberMenu({
+                            t,
+                            own,
+                            manage,
+                            member: named(item),
+                            sets: canSetRole(profile, me, item),
+                            onTakeOut: canTakeOut(profile, me, item)
+                                ? () => manage.takeOut(kind, named(item))
+                                : null,
+                            testPress:
+                                item.userId === heirs[0]?.userId ? "chat-member" : undefined,
+                        })}
                         onPress={() => openPerson(item.userId, item.name)}
                     />
                 )}

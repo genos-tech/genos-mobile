@@ -15,6 +15,8 @@ const SCREENS = [
     "/chat/test-chat-1",
     "/ask",
     "/capture",
+    "/calendar",
+    "/event?id=test-event-1",
     "/earlier-questions",
     "/chat/test-chat-2",
     // The pages of a direct chat, a project's, a group, one of 200, several people, an archived one.
@@ -43,11 +45,14 @@ const SCREENS = [
     "/note/test-note-2?kind=personal",
     "/notes",
     "/notes/mine?folder=2",
+    "/move-folder?id=2",
     "/notes/team",
     "/search?scope=all",
     "/search?scope=chats",
     "/project/1",
     "/project/1/profile",
+    "/edit-project?project=1",
+    "/add-people?project=1",
     // Without a reminder, and with one that is set.
     "/remind?messageId=test-chat-2-0",
     "/remind?messageId=test-chat-2-2",

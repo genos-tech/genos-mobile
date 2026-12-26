@@ -247,4 +247,24 @@ final class TouchTests: XCTestCase {
         inComment.tap()
         expect("Profile", "a person in a comment")
     }
+
+    /// What an AI app wrote gets into the field with one tap, and a second tap at the same place
+    /// sends nothing.
+    func testADraftOfAnAppIsNotSentByATapOnTheCard() {
+        app.launchArguments = [
+            "-genosTestSession", "1", "-genosTestDrafts", "claude",
+            "-genosTestPath", "/chat/test-chat-2",
+        ]
+        app.launch()
+        let use = app.buttons["Use"].firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 90), "the draft")
+        sleep(2)
+        use.doubleTap()
+        let source = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Draft from Claude'")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "the words are in the field")
+        sleep(2)
+        XCTAssertTrue(source.exists, "nothing was sent")
+        picture("draft-used")
+    }
 }

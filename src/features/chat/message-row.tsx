@@ -15,6 +15,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
+import { GenosMark } from "@/components/genos-mark";
 import { Comes } from "@/components/moves";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
@@ -40,6 +41,7 @@ import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { shownName } from "@shared/file-kind";
 import { format } from "@shared/format";
+import { GENOS, isGenosAuthor } from "@shared/genos-author";
 import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
@@ -209,8 +211,10 @@ const senderOf = (item: Item, me: Me) => {
               avatarImgPath?: string;
               isSystemUser?: boolean;
           } | null);
+    const genos = !isUnsent(item) && isGenosAuthor(sender?.userId);
     return {
-        name: sender?.userName ?? "",
+        genos,
+        name: genos ? GENOS : (sender?.userName ?? ""),
         mine: sender?.userId === me.userId,
         userId: sender?.userId,
         /** Whose page there is. A project writes some lines itself, and is nobody. */
@@ -228,7 +232,7 @@ function Content(props: RowProps) {
     const large = useLargeText();
     const unsent = isUnsent(item) ? item : null;
     const failed = unsent?.failed === true;
-    const { name, mine, userId, personId, picture } = senderOf(item, me);
+    const { genos, name, mine, userId, personId, picture } = senderOf(item, me);
     const sender = name || t.chat.someone;
     const task = taskOf(item);
 
@@ -416,6 +420,8 @@ function Content(props: RowProps) {
                 large ? null : (
                     <View style={{ width: AVATAR }} />
                 )
+            ) : genos ? (
+                <GenosMark size={AVATAR} />
             ) : bare || !personId ? (
                 <Avatar name={sender} size={AVATAR} userId={userId} path={picture} />
             ) : (

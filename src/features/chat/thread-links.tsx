@@ -1,0 +1,108 @@
+/** The task and the note that belong to a thread, under the message it is about. */
+import { SymbolView } from "expo-symbols";
+import type { ReactNode } from "react";
+import { View } from "react-native";
+
+import { CardRow } from "@/components/rows";
+import { ThemedText } from "@/components/themed-text";
+import { openScreen } from "@/features/links/open-address";
+import { StatusIcon } from "@/features/tasks/status";
+import { useMessages } from "@/i18n";
+import { colors, MIN_TOUCH, spacing, useIconScale } from "@/theme";
+import type { ThreadNote, ThreadTask } from "@shared/thread-links";
+
+const ICON = 18;
+
+export function ThreadLinkRows({
+    task,
+    note,
+}: {
+    task: ThreadTask | null;
+    note: ThreadNote | null;
+}) {
+    const t = useMessages();
+    const scale = useIconScale();
+    if (!task && !note) return null;
+    const untitled = t.chat.thread.untitled;
+    return (
+        <View style={{ paddingVertical: spacing.sm }}>
+            {task ? (
+                <LinkRow
+                    first
+                    last={!note}
+                    icon={<StatusIcon status={task.status} size={ICON * scale} />}
+                    label={`${t.chat.thread.openTask}: ${task.displayId} ${task.title || untitled}, ${task.status}`}
+                    onPress={() => openScreen({ screen: "task", id: task.id })}
+                >
+                    <ThemedText variant="secondary" style={{ fontVariant: ["tabular-nums"] }}>
+                        {task.displayId}
+                    </ThemedText>
+                    {`  ${task.title || untitled}`}
+                </LinkRow>
+            ) : null}
+            {note ? (
+                <LinkRow
+                    first={!task}
+                    last
+                    icon={
+                        <SymbolView
+                            name="doc.text"
+                            tintColor={colors.textSecondary}
+                            size={ICON * scale}
+                        />
+                    }
+                    label={`${t.chat.thread.openNote}: ${note.title || untitled}`}
+                    onPress={() => openScreen({ screen: "note", id: note.id, kind: "chat" })}
+                >
+                    {note.title || untitled}
+                </LinkRow>
+            ) : null}
+        </View>
+    );
+}
+
+function LinkRow({
+    first,
+    last,
+    icon,
+    label,
+    onPress,
+    children,
+}: {
+    first: boolean;
+    last: boolean;
+    icon: ReactNode;
+    label: string;
+    onPress: () => void;
+    children: ReactNode;
+}) {
+    const scale = useIconScale();
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            // On the plain ground of a chat a card needs the darker one.
+            onSheet
+            indent={ICON * scale + spacing.sm}
+            label={label}
+            onPress={onPress}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
+                minHeight: MIN_TOUCH,
+                paddingVertical: spacing.sm,
+            }}
+        >
+            <View style={{ width: ICON * scale, alignItems: "center" }}>{icon}</View>
+            <ThemedText
+                variant="secondary"
+                numberOfLines={2}
+                style={{ flex: 1, color: colors.text }}
+            >
+                {children}
+            </ThemedText>
+            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={12 * scale} />
+        </CardRow>
+    );
+}

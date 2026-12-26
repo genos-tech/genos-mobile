@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Settings } from "react-native";
 
 import { findParts, type FindParts } from "@/features/find/find-parts";
+import { choices } from "@/features/choices/choices";
 import { api as anyones, session } from "@/features/session/session";
 import { testTeams } from "@/features/session/test-session";
 import {
@@ -32,6 +33,9 @@ import { download } from "@/platform/transfer";
 import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
+import { type AppDrafts, createAppDrafts } from "@shared/app-drafts";
+import { askOnce } from "@shared/ask-once";
+import { type Calendar, createCalendar, loadCalendar } from "@shared/calendar";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
@@ -57,6 +61,7 @@ import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
+import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
@@ -65,6 +70,7 @@ import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
+import { createProjectAdmin, type ProjectAdmin } from "@shared/project-admin";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
 import type { RefWords } from "@shared/body";
 import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures";
@@ -80,6 +86,7 @@ import { createTodoServer } from "@shared/todo-server";
 import { createTodos, type Todos } from "@shared/todos";
 import { myTeams, type Team } from "@shared/teams";
 import { createThread, type Thread } from "@shared/thread";
+import { createThreadLinks, type ThreadLinks } from "@shared/thread-links";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
 import { createRefusals, type Refusals } from "@shared/refusal";
@@ -109,6 +116,7 @@ export interface Data {
     myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
+    projectAdmin: ProjectAdmin;
     /** What a chat is and who is in it, as it was last read. */
     chatProfiles: ChatProfiles;
     /** The messages pinned in a chat for everyone. */
@@ -139,14 +147,22 @@ export interface Data {
     flags: Flags;
     tasks: Tasks;
     todos: Todos;
+    /** The events of the person's Google calendars, today and the days after. */
+    calendar: Calendar;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
     /** Report and block: whether the server offers it, and whom this person blocked. */
     safety: Safety;
     /** What the content filter did not take, by field. */
     refusals: Refusals;
+    /** What connected AI apps wrote for this person to send. */
+    appDrafts: AppDrafts;
+    /** The task, the note and the mute of one thread. */
+    threadLinks: ThreadLinks;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
+    /** New folders and notes, and what is done with a folder. */
+    noteFolders: NoteFolders;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -243,6 +259,9 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await migrate(database);
     markCheck("genosStore", "encrypted");
     const stored = createStore(database);
+    // First: the screens wait for these, so that they are drawn as they were left.
+    if (!unseen) await choices.open(stored);
+    const forgetChoices = unseen ? [] : [() => choices.close()];
     const liveBase = servers.live;
     const onError = (error: unknown) => log.warn("sync.failed", { name: (error as Error).name });
     const files = await openMessageFiles(onError);
@@ -313,6 +332,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        lastProject: unseen
+            ? undefined
+            : {
+                  get: () => choices.get().project,
+                  set: (project) => choices.set({ project }),
+              },
         onSaved: (item, id) => todos.captureSaved(item, id),
         onTaken: (item) => todos.captureTaken(item),
         onError,
@@ -427,9 +452,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-safety")
             : null;
+    // Its switches are for more than one part.
+    const switched = api && liveBase ? askOnce(api, "/api/v2/runtime-config/") : null;
     const safety = createSafety({
         store,
-        api: testSafety?.testSafetyApi() ?? (api && liveBase ? api : null),
+        api: testSafety?.testSafetyApi() ?? switched,
         userId,
         teamId,
         known: unseen ? null : knownSafety,
@@ -438,6 +465,23 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await safety.open();
     const blocked = () => safety.get().ids;
     const refusals = createRefusals();
+    // Drafts of AI apps for the pictures, when the check asks for them.
+    const testDrafts =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-app-drafts")
+            : null;
+    const appDrafts = createAppDrafts({
+        store,
+        api: testDrafts?.testDraftsApi() ?? switched,
+        undoMs: noticeMs,
+        onError,
+    });
+    await appDrafts.open();
+    const threadLinks = createThreadLinks({
+        api: testDrafts?.testThreadApi() ?? (api && liveBase ? api : null),
+        teamId,
+        userId,
+    });
     const find = findParts({
         store,
         api: api && liveBase ? api : null,
@@ -459,6 +503,24 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     const notes = createNotes({
         store,
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
+        onError,
+    });
+    const noteFolders = createNoteFolders({
+        api: liveBase ? (asked ?? null) : null,
+        teamId,
+        userId,
+        changed: () => notes.changed(),
+    });
+    // Kept out of a release: `app.config.ts` refuses the switch there.
+    const testCalendar =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-calendar")
+            : null;
+    const calendar = createCalendar({
+        store,
+        load:
+            testCalendar?.testCalendarLoad() ??
+            (asked && liveBase ? (now) => loadCalendar(asked, now) : null),
         onError,
     });
     const noteCopies = createNoteCopies({
@@ -501,6 +563,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestTodos(store);
+            await testCalendar?.fillWithTestCalendar(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
@@ -523,6 +586,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await safety.refresh();
             testSafety.fillWithTestRefusal(refusals);
         }
+        if (testDrafts) await appDrafts.onConnected();
         const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({
@@ -583,6 +647,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
         const chatAdmin = createChatAdmin({ api: null, send: nothing, changed: async () => {} });
+        const projectAdmin = createProjectAdmin({
+            api: null,
+            userId,
+            changed: async () => {},
+            renamed: () => {},
+            read: async () => [],
+            tell: () => {},
+        });
         return {
             store,
             teams,
@@ -595,6 +667,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             teamAdmin,
             myProfile,
             projectProfiles,
+            projectAdmin,
             chatProfiles,
             chatPins,
             chatMembers,
@@ -612,10 +685,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             flags,
             tasks,
             todos,
+            calendar,
             notes,
             safety,
             refusals,
+            appDrafts,
+            threadLinks,
             noteCopies,
+            noteFolders,
             find,
             sync: null,
             reads: null,
@@ -644,9 +721,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => todos.stop(),
+                    () => calendar.stop(),
                     () => notes.stop(),
                     () => safety.stop(),
+                    () => appDrafts.stop(),
                     () => noteCopies.stop(),
+                    ...forgetChoices,
                     ...stopFiles,
                 ]),
         };
@@ -705,6 +785,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             void inboxed
                 // The device keeps whom the person blocked, so this can wait its turn.
                 .finally(() => safety.refresh())
+                .finally(() => appDrafts.onConnected())
                 // Everything works without them.
                 .finally(() => profilePictures.refresh())
                 .finally(() => askTeams())
@@ -787,6 +868,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                   draftOf: (field) => chats.get().drafts[field] ?? "",
                   saveDraft: (field, text) => chats.saveDraft(field, text),
                   remove: (correlationId) => store.removeUnsent(correlationId),
+                  giveBackDraft: (field, draftId) => appDrafts.giveBack(field, draftId),
                   onError,
               }),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
@@ -872,12 +954,15 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => todos.stop(),
+            () => calendar.stop(),
             () => notes.stop(),
             () => safety.stop(),
+            () => appDrafts.stop(),
             stopWatchingBlocks,
             () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
+            ...forgetChoices,
             ...stopFiles,
         ]);
     const room = (channelId: string, at?: string) =>
@@ -919,6 +1004,37 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             if (inList) void chats.refresh().catch(onError);
             await chatProfiles.reread(channelId).catch(onError);
         },
+    });
+    const projectAdmin = createProjectAdmin({
+        api,
+        userId,
+        changed: async (projectId, inLists) => {
+            if (inLists) {
+                void tasks.refresh("projects");
+                void tasks.refresh(`project:${projectId}`);
+                // Its chat has its name and its picture, and goes from the list with it.
+                void chats.refresh().catch(onError);
+            }
+            // The page of its chat has the same people.
+            chatProfiles.onConnected();
+            await projectProfiles.reread(projectId).catch(onError);
+        },
+        renamed: (projectId, title) => {
+            const chat = chats.get().chats.find((one) => one.projectId === projectId);
+            if (!chat) return;
+            // As the web app renames one. It has the name already: this tells who is there now.
+            const payload = { channel_id: chat.id, channel_kind: chat.kind, title };
+            void live.request("channel.update", payload).catch(() => null);
+        },
+        read: async (projectId) => {
+            const answer = await projectProfiles.load(projectId);
+            return answer && answer !== "gone" ? answer.members.map((one) => one.userId) : [];
+        },
+        tell: ({ id, name }, users) =>
+            tell(
+                { scope: "project", scopeId: String(id), scopeName: name, users, canAdd: true },
+                users.map((user) => user.userId)
+            ),
     });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
@@ -982,6 +1098,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamAdmin,
         myProfile,
         projectProfiles,
+        projectAdmin,
         chatProfiles,
         chatPins,
         chatMembers,
@@ -1006,10 +1123,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         flags,
         tasks,
         todos,
+        calendar,
         notes,
         safety,
         refusals,
+        appDrafts,
+        threadLinks,
         noteCopies,
+        noteFolders,
         find,
         sync,
         reads,
@@ -1034,7 +1155,11 @@ export function startData(account: OpenAccount): Promise<Data | null> {
     show({ status: "starting" });
     const mine = start(account).catch((error: unknown) => {
         log.error("data.start_failed", { name: (error as Error).name });
-        if (running === mine) running = null;
+        if (running === mine) {
+            running = null;
+            // The app still opens, and says that the data could not be read.
+            choices.skip();
+        }
         return null;
     });
     running = mine;
@@ -1129,6 +1254,8 @@ async function removeData(): Promise<void> {
         await stopAll([async () => (await current)?.stop(), () => others.stop()]);
     } finally {
         others.forget();
+        // Last, so that a start that was still under way has not opened them again.
+        choices.close();
         try {
             deleteMessageFiles();
         } finally {

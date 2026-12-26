@@ -51,9 +51,11 @@ export function taskStore(db: Database): TaskStore &
                 `DELETE FROM task_page WHERE
                     (key LIKE 'project:%' AND CAST(substr(key, 9) AS INTEGER)
                         NOT IN (SELECT value FROM json_each(?)))
+                    OR (key LIKE 'plan:%' AND CAST(substr(key, 6) AS INTEGER)
+                        NOT IN (SELECT value FROM json_each(?)))
                     OR (key LIKE 'task:%' AND json_extract(json, '$.task.projectId')
                         NOT IN (SELECT value FROM json_each(?)))`,
-                [ids, ids]
+                [ids, ids, ids]
             );
         },
 

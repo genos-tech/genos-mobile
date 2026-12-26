@@ -8,6 +8,7 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import {
     discard,
+    keepPicked,
     type Original,
     pickFiles,
     pickPhotos,
@@ -28,7 +29,7 @@ export function useAttach(task: TaskPage["task"]) {
     const t = useMessages();
     const tasks = useTasks();
     const [busy, setBusy] = useState(false);
-    const { id, links } = task;
+    const { id, title } = task;
 
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
@@ -40,30 +41,42 @@ export function useAttach(task: TaskPage["task"]) {
         return online;
     };
 
+    /**
+     * Not in the store of this team: it goes on when the screen or the team is left, and says what
+     * did not arrive.
+     */
     const addFiles = async (originals: Original[]) => {
         if (!originals.length) return;
         setBusy(true);
-        try {
-            await tasks?.relate(id, async () => {
-                // One after the other: a photo needs much memory while it is written anew.
-                for (const original of originals) {
-                    const picked = await prepare(original);
-                    try {
-                        await attachToTask(id, picked);
-                    } finally {
-                        discard(original.uri);
-                        discard(picked.uri);
-                    }
+        const done = keepPicked();
+        let missed = 0;
+        let why: "offline" | "refused" | "failed" = "failed";
+        // One after the other: a photo needs much memory while it is written anew.
+        for (const original of originals) {
+            try {
+                const picked = await prepare(original);
+                try {
+                    await attachToTask(id, picked);
+                } finally {
+                    discard(picked.uri);
                 }
-            });
-            haptics.success();
-        } catch (error) {
-            say(whyNot(error));
-            // What did arrive is on the page all the same.
-            void tasks?.refresh(`task:${id}`);
-        } finally {
-            setBusy(false);
+            } catch (error) {
+                missed += 1;
+                why = whyNot(error);
+            } finally {
+                discard(original.uri);
+            }
         }
+        done();
+        setBusy(false);
+        void tasks?.refresh(`task:${id}`).catch(() => {});
+        if (!missed) return haptics.success();
+        const count = format(t.tasks.filesMissed, {
+            count: missed,
+            total: originals.length,
+            title,
+        });
+        Alert.alert(t.tasks.notChanged.title, `${count} ${t.tasks.notChanged[why]}`);
     };
     const from = (pick: () => Promise<Original[] | null>) => () => {
         if (busy || !canAdd()) return;
@@ -111,9 +124,7 @@ export function useAttach(task: TaskPage["task"]) {
                 throw new Error("not a link");
             }
             try {
-                await tasks?.relate(id, (server) =>
-                    server.setLinks(id, [...links, { url, title: "" }])
-                );
+                await tasks?.relate(id, (server) => server.addLink(id, url));
                 haptics.success();
             } catch (error) {
                 say(whyNot(error));
@@ -123,10 +134,7 @@ export function useAttach(task: TaskPage["task"]) {
         linkItems: (url: string, name: string): MenuItem[] => [
             removeItem(name, () =>
                 remove(format(t.tasks.removeNamed, { title: name }), (server) =>
-                    server.setLinks(
-                        id,
-                        links.filter((link) => link.url !== url)
-                    )
+                    server.removeLink(id, url)
                 )
             ),
         ],

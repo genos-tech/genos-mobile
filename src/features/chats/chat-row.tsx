@@ -17,6 +17,7 @@ import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, radius, spacing, useLargeText } from "@/theme";
+import type { AppDraft } from "@shared/app-drafts";
 import { chatRow } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { blockedPreview } from "@shared/folding";
@@ -34,6 +35,7 @@ const MARK = 14;
 export const ChatListRow = memo(function ChatListRow({
     chat,
     draft,
+    appDraft,
     userId,
     times,
     now,
@@ -47,6 +49,8 @@ export const ChatListRow = memo(function ChatListRow({
 }: {
     chat: Chat;
     draft: string | undefined;
+    /** What an AI app wrote for the person to send in it. */
+    appDraft?: AppDraft;
     userId: string;
     times: Times;
     /** Any moment of the current day. */
@@ -69,8 +73,10 @@ export const ChatListRow = memo(function ChatListRow({
     // The last words of a person who was blocked are not shown: only that they wrote.
     const safety = useSafetyState();
     const blocked =
-        !draft && safety ? blockedPreview(chat.latestMessage, safety, chat.kind) : null;
-    const plain = chatRow(chat, userId, t.chats.row, draft);
+        !draft && !appDraft && safety
+            ? blockedPreview(chat.latestMessage, safety, chat.kind)
+            : null;
+    const plain = chatRow(chat, userId, t.chats.row, draft, appDraft);
     const row = blocked
         ? {
               ...plain,
@@ -117,7 +123,10 @@ export const ChatListRow = memo(function ChatListRow({
         row.unread && format(t.chats.row.unread, { count: row.unread }),
         row.marked && t.chats.row.marked,
         row.mentioned && t.chats.row.mentioned,
-        row.viaApp && format(t.inbox.words.said.via, { app: VIA_APP_NAMES[row.viaApp] }),
+        row.viaApp &&
+            format(row.draft ? t.chat.appDraft.from : t.inbox.words.said.via, {
+                app: VIA_APP_NAMES[row.viaApp],
+            }),
         row.text && said(line),
         time,
     ];
@@ -245,7 +254,7 @@ export const ChatListRow = memo(function ChatListRow({
                                         <ViaAppMark app={row.viaApp} spoken />
                                     </View>
                                 ) : null}
-                                {row.media || row.draft ? (
+                                {row.media || (row.draft && !row.viaApp) ? (
                                     <LineSymbol
                                         name={row.media ? MEDIA_ICON[row.media] : "pencil"}
                                         tintColor={colors.textSecondary}

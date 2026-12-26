@@ -2,6 +2,7 @@
 import { migrate, createStore } from "@/features/offline/store";
 import { type Api, ApiError, createApi } from "@shared/api";
 import { type Capture, createCapture } from "@shared/capture";
+import { createChoices } from "@shared/choices";
 import { createCaptureServer, titleOf } from "@shared/capture-server";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -147,13 +148,20 @@ async function setup(server: Server | null = fakeServer()) {
     await migrate(database);
     const store = createStore(database);
     let ids = 0;
+    /** The last project is kept on the device, as in the app. */
+    const choices = createChoices();
     const start = async () => {
+        await choices.open(store);
         const made = createCapture({
             store,
             server: server ? createCaptureServer(server.api, "me", "t1") : null,
             me,
             newId: () => `c${(ids += 1)}`,
             today: () => new Date(Date.now()).toISOString().slice(0, 10),
+            lastProject: {
+                get: () => choices.get().project,
+                set: (project) => choices.set({ project }),
+            },
         });
         openCaptures.push(made);
         await made.open();
@@ -166,6 +174,7 @@ async function setup(server: Server | null = fakeServer()) {
         /** The app is ended at any moment, and opened again. */
         async restart() {
             capture.stop();
+            choices.close();
             capture = await start();
         },
     };
@@ -244,6 +253,27 @@ test("a long first line is cut for the title and kept whole below it", async () 
     await capture.change({ text });
     await capture.save(open);
     expect(server.rows.todo![0]!.body.notes).toMatchObject([{ content: [{ text }] }]);
+});
+
+test("a last project that is gone falls back to the first one", async () => {
+    const { store, restart } = await setup();
+    await store.setMark("choices", JSON.stringify({ project: 99 }));
+    await restart();
+    await capture.refreshProjects();
+    expect(capture.get().project).toMatchObject({ name: "Kiosk launch" });
+});
+
+test("a written task stays with its project when another is looked at meanwhile", async () => {
+    const { store, restart } = await setup();
+    await capture.refreshProjects();
+    await capture.change({ kind: "task", text: "Danish version" });
+    expect(capture.get().project).toMatchObject({ name: "Kiosk launch" });
+    // Another project was opened, and the app ended.
+    await store.setMark("choices", JSON.stringify({ project: 4 }));
+    await restart();
+    await capture.refreshProjects();
+    capture.begin();
+    expect(capture.get().project).toMatchObject({ name: "Kiosk launch" });
 });
 
 test("the text is there again after the app was ended while it was typed", async () => {
@@ -758,6 +788,27 @@ test("a message becomes a task of its project, and the link lasts with no networ
     expect(server.rows.task).toMatchObject([
         { title: "One line", body: { project: 4, content: [link] } },
     ]);
+});
+
+test("a task made from a thread is tied to it, also after a wait with no network", async () => {
+    const { server, restart } = await setup();
+    await capture.refreshProjects();
+    const project = capture.get().projects[1]!;
+    const thread = { kind: 2, chatId: "c1", rootId: "m1" };
+    await capture.take({ kind: "task", text: "One line", project, source, thread });
+    server.offline(true);
+    expect(await capture.save(open)).toBe("kept");
+    await restart();
+    server.offline(false);
+    await capture.onConnected();
+    expect(server.rows.task).toMatchObject([
+        { body: { chat_type: 2, chat_id: "c1", thread_id: "m1" } },
+    ]);
+    // The next one is about nothing.
+    await capture.refreshProjects();
+    await capture.change({ kind: "task", text: "Another", project });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.task![1]!.body).not.toHaveProperty("thread_id");
 });
 
 test("what was half written waits behind a message, and comes back after it", async () => {

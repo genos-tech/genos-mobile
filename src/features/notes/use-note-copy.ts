@@ -70,6 +70,18 @@ export function useNoteCopy(kind: NoteKind, id: string) {
             };
         }, [copies, data, kind, id, openedAt])
     );
+    // For the page to draw while it loads. A page (HTML) note's copy holds its words alone.
+    const stored = useCallback(async () => {
+        const kept = await copies?.read(kind, id);
+        return kept && !kept.html && kept.body.length > 0
+            ? { title: kept.title, body: kept.body }
+            : null;
+    }, [copies, kind, id]);
     // A device whose database did not open has no copy.
-    return { copy: state.status === "failed" ? null : copy, offline: cut || unreached, gone };
+    return {
+        copy: state.status === "failed" ? null : copy,
+        offline: cut || unreached,
+        gone,
+        stored,
+    };
 }

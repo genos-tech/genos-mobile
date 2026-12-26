@@ -86,12 +86,12 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
         closing.current = true;
         router.back();
     };
-    const open = (id: string) => {
+    const open = (id: string, pinned: boolean) => {
         if (closing.current) return;
         // The one on the screen is only shown again: loading it would stop its answer.
         if (id === state.sessionId) return close();
         leave(state, messages, () => {
-            void ask?.open(id);
+            void ask?.open(id, pinned);
             close();
         });
     };
@@ -135,7 +135,7 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
                             question={item.question || messages.ask.source.untitled}
                             detail={format(t.detail, { at, count: item.turns })}
                             current={item.id === state.sessionId}
-                            onPress={() => open(item.id)}
+                            onPress={() => open(item.id, item.pinned)}
                         />
                     );
                 }}

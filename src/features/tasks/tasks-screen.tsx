@@ -1,11 +1,12 @@
 /** The tab: the to-dos, the person's own tasks and the projects. */
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { View } from "react-native";
 
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { Segments } from "@/components/segments";
+import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useTodoPart } from "@/features/todos/use-todo-part";
 import { useMessages } from "@/i18n";
@@ -14,7 +15,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { icons, spacing } from "@/theme";
 import type { Project } from "@shared/projects";
-import { byDay, matches, type TaskFilter } from "@shared/task-list";
+import { byDay, matches } from "@shared/task-list";
 
 import { FilterChip, filterMenu, MY_FILTERS } from "./filter";
 import { Failed, group, type ListRow, OfflineLine, TaskList, useRetry } from "./task-list";
@@ -35,7 +36,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const today = useToday();
     const tasks = useTasks();
     const [part, setPart] = usePart();
-    const [filter, setFilter] = useState<TaskFilter>("all");
+    const [filter, setFilter] = useChoice("myTasks");
     const isTodo = part === "todo";
     const todo = useTodoPart(isTodo);
     const mine = usePage(isTodo ? null : "mine");

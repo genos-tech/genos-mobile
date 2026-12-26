@@ -19,12 +19,15 @@ import {
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { FoldRow } from "@/components/fold-row";
+import { GenosMark } from "@/components/genos-mark";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
+import { askAbout } from "@/features/ask/open-ask";
+import { useAsk } from "@/features/ask/use-ask";
 import { ListWithField } from "@/features/chat/conversation";
 import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
@@ -46,6 +49,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { format } from "@shared/format";
+import { GENOS, isGenosAuthor } from "@shared/genos-author";
 import { taskAddress } from "@shared/links";
 import type { Message as ChatMessage } from "@shared/messages";
 import { groupReactions } from "@shared/reactions";
@@ -238,6 +242,17 @@ export function TaskScreen({
     };
 
     const actions = useTaskActions(task);
+    const { ask } = useAsk();
+    const askGenos =
+        ask && task
+            ? () =>
+                  askAbout(ask, t, {
+                      kind: "task",
+                      taskId: Number(task.id),
+                      label: task.displayId || task.title,
+                  })
+            : null;
+    useTestPress("task-ask", askGenos);
     const comments = useCommentActions(task, address, (link) => void copy(link));
 
     return (
@@ -248,6 +263,11 @@ export function TaskScreen({
             {address ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                        {askGenos ? (
+                            <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>
+                                {t.ask.open}
+                            </Stack.Toolbar.MenuAction>
+                        ) : null}
                         <Stack.Toolbar.MenuAction icon="link" onPress={() => void copy(address)}>
                             {t.tasks.copyLink}
                         </Stack.Toolbar.MenuAction>
@@ -937,6 +957,8 @@ function Comment({
         blocked
     );
     const report = useReportItems(taskId);
+    const byGenos = isGenosAuthor(comment.by.userId);
+    const name = byGenos ? GENOS : comment.by.name;
     const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
     const { line, hidden } = useCommentFold(comment, marked);
     if (line && hidden) {
@@ -958,7 +980,11 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
+            {byGenos ? (
+                <GenosMark size={PICTURE} />
+            ) : (
+                <Face alone name={name} size={PICTURE} userId={comment.by.userId} />
+            )}
             <View style={{ flex: 1, gap: 2 }}>
                 {line ? (
                     <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />
@@ -975,7 +1001,7 @@ function Comment({
                         variant="secondary"
                         style={{ fontWeight: "600", color: colors.text }}
                     >
-                        {comment.by.name}
+                        {name}
                     </ThemedText>
                     <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {time}
@@ -1000,7 +1026,7 @@ function Comment({
                     ) : null}
                     <Menu
                         ref={menu}
-                        label={format(t.tasks.commentMenu.open, { name: comment.by.name })}
+                        label={format(t.tasks.commentMenu.open, { name })}
                         items={[...actions.itemsOf(comment), ...report(comment, time)]}
                         testPress={marked ? "task-comment-menu" : undefined}
                         style={{
