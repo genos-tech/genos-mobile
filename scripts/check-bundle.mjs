@@ -19,6 +19,8 @@ if (
     [
         "test-ask-",
         "test-chat-",
+        "test-draft-",
+        "test-event-",
         "test-inbox-",
         "test-note-",
         "test-safety-",

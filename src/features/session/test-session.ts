@@ -1,5 +1,6 @@
 import { Settings } from "react-native";
 
+import { holdInvitation } from "@/features/teams/invitation";
 import { refused } from "@shared/app-session";
 import type { Grant, RenewAnswer, SessionServer, Tokens } from "@shared/session";
 import type { JoinRequest, NoWorkspace, TeamDoor } from "@shared/team-door";
@@ -88,10 +89,13 @@ export const testTeams = (): Promise<Team[]> | null =>
 
 /** The step of signing in that the simulator job wants a picture of. */
 export function testFlow(path: unknown): Partial<SignInFlow> {
-    if (path === "/two-step") return { pending: "test" };
+    if (path === "/two-step") return { pending: "test", passkeyStep: true };
     if (path === "/sign-in-error") return { refused: refused("credentials") };
-    // Apple's button, and the step before a new account: a test session has no server to ask.
-    if (path === "/sign-in-apple") return { apple: true };
+    // The link of an invitation was tapped.
+    if (path === "/sign-in-invited") holdInvitation("test");
+    // The passkey's and Apple's button, and the step before a new account: a test session has no
+    // server to ask.
+    if (path === "/sign-in-apple") return { apple: true, passkey: true };
     if (path === "/apple-account") {
         const email = "k3x9q@privaterelay.appleid.com";
         return { apple: true, signup: { token: "test", email, name: "Mika Lund" } };

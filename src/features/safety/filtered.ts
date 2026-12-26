@@ -12,11 +12,13 @@ export interface FilteredOptions {
     draftOf: (field: string) => string;
     saveDraft: (field: string, text: string) => Promise<unknown>;
     remove: (correlationId: string) => Promise<unknown>;
+    /** The text came from an AI app's draft, which goes back into the field with it. */
+    giveBackDraft: (field: string, draftId: string) => void;
     onError: (error: unknown) => void;
 }
 
 export function filtered(options: FilteredOptions) {
-    const { refusals, draftOf, saveDraft, remove, onError } = options;
+    const { refusals, draftOf, saveDraft, remove, giveBackDraft, onError } = options;
     return (message: Unsent, refusal: Refusal) => {
         const field = message.parentId ?? message.channelId;
         refusals.set(field, refusal);
@@ -26,7 +28,11 @@ export function filtered(options: FilteredOptions) {
         const content = editable(message.body as Message["body"], getMessages().chats.row.refs);
         if (!content) return;
         void saveDraft(field, content.text)
-            .then(() => remove(message.correlationId))
+            .then(() => {
+                // Before the message goes: a draft that is in none is taken for sent.
+                if (message.draftId) giveBackDraft(field, message.draftId);
+                return remove(message.correlationId);
+            })
             .catch(onError);
     };
 }

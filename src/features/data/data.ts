@@ -33,6 +33,9 @@ import { download } from "@/platform/transfer";
 import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
+import { type AppDrafts, createAppDrafts } from "@shared/app-drafts";
+import { askOnce } from "@shared/ask-once";
+import { type Calendar, createCalendar, loadCalendar } from "@shared/calendar";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
@@ -83,6 +86,7 @@ import { createTodoServer } from "@shared/todo-server";
 import { createTodos, type Todos } from "@shared/todos";
 import { myTeams, type Team } from "@shared/teams";
 import { createThread, type Thread } from "@shared/thread";
+import { createThreadLinks, type ThreadLinks } from "@shared/thread-links";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
 import { createRefusals, type Refusals } from "@shared/refusal";
@@ -143,12 +147,18 @@ export interface Data {
     flags: Flags;
     tasks: Tasks;
     todos: Todos;
+    /** The events of the person's Google calendars, today and the days after. */
+    calendar: Calendar;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
     /** Report and block: whether the server offers it, and whom this person blocked. */
     safety: Safety;
     /** What the content filter did not take, by field. */
     refusals: Refusals;
+    /** What connected AI apps wrote for this person to send. */
+    appDrafts: AppDrafts;
+    /** The task, the note and the mute of one thread. */
+    threadLinks: ThreadLinks;
     /** What is read of a note while that editor loads. */
     noteCopies: NoteCopies;
     /** New folders and notes, and what is done with a folder. */
@@ -450,9 +460,11 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-safety")
             : null;
+    // Its switches are for more than one part.
+    const switched = api && liveBase ? askOnce(api, "/api/v2/runtime-config/") : null;
     const safety = createSafety({
         store,
-        api: testSafety?.testSafetyApi() ?? (api && liveBase ? api : null),
+        api: testSafety?.testSafetyApi() ?? switched,
         userId,
         teamId,
         known: unseen ? null : knownSafety,
@@ -461,6 +473,23 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await safety.open();
     const blocked = () => safety.get().ids;
     const refusals = createRefusals();
+    // Drafts of AI apps for the pictures, when the check asks for them.
+    const testDrafts =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-app-drafts")
+            : null;
+    const appDrafts = createAppDrafts({
+        store,
+        api: testDrafts?.testDraftsApi() ?? switched,
+        undoMs: noticeMs,
+        onError,
+    });
+    await appDrafts.open();
+    const threadLinks = createThreadLinks({
+        api: testDrafts?.testThreadApi() ?? (api && liveBase ? api : null),
+        teamId,
+        userId,
+    });
     const find = findParts({
         store,
         api: api && liveBase ? api : null,
@@ -489,6 +518,18 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         userId,
         changed: () => notes.changed(),
+    });
+    // Kept out of a release: `app.config.ts` refuses the switch there.
+    const testCalendar =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-calendar")
+            : null;
+    const calendar = createCalendar({
+        store,
+        load:
+            testCalendar?.testCalendarLoad() ??
+            (asked && liveBase ? (now) => loadCalendar(asked, now) : null),
+        onError,
     });
     const noteCopies = createNoteCopies({
         store,
@@ -532,6 +573,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
             await fillWithTestTodos(store);
+            await testCalendar?.fillWithTestCalendar(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
@@ -554,6 +596,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await safety.refresh();
             testSafety.fillWithTestRefusal(refusals);
         }
+        if (testDrafts) await appDrafts.onConnected();
         const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({
@@ -652,9 +695,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             flags,
             tasks,
             todos,
+            calendar,
             notes,
             safety,
             refusals,
+            appDrafts,
+            threadLinks,
             noteCopies,
             noteFolders,
             find,
@@ -685,8 +731,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                     () => flags.stop(),
                     () => tasks.stop(),
                     () => todos.stop(),
+                    () => calendar.stop(),
                     () => notes.stop(),
                     () => safety.stop(),
+                    () => appDrafts.stop(),
                     () => noteCopies.stop(),
                     ...forgetChoices,
                     ...stopFiles,
@@ -747,6 +795,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             void inboxed
                 // The device keeps whom the person blocked, so this can wait its turn.
                 .finally(() => safety.refresh())
+                .finally(() => appDrafts.onConnected())
                 // Everything works without them.
                 .finally(() => profilePictures.refresh())
                 .finally(() => askTeams())
@@ -829,6 +878,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                   draftOf: (field) => chats.get().drafts[field] ?? "",
                   saveDraft: (field, text) => chats.saveDraft(field, text),
                   remove: (correlationId) => store.removeUnsent(correlationId),
+                  giveBackDraft: (field, draftId) => appDrafts.giveBack(field, draftId),
                   onError,
               }),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
@@ -914,8 +964,10 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             () => flags.stop(),
             () => tasks.stop(),
             () => todos.stop(),
+            () => calendar.stop(),
             () => notes.stop(),
             () => safety.stop(),
+            () => appDrafts.stop(),
             stopWatchingBlocks,
             () => noteCopies.stop(),
             () => subscription.remove(),
@@ -1081,9 +1133,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         flags,
         tasks,
         todos,
+        calendar,
         notes,
         safety,
         refusals,
+        appDrafts,
+        threadLinks,
         noteCopies,
         noteFolders,
         find,

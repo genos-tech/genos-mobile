@@ -302,7 +302,12 @@ check sign-in-keyboard-light light sign-in-email "${email[@]}"
 largest sign-in-keyboard-large-text light sign-in-email "${email[@]}"
 check sign-in-error light sign-in -genosTestPath /sign-in-error
 check sign-in-error-dark dark sign-in -genosTestPath /sign-in-error
-# Apple's button, which is there only where the server has it on, and the step before a new account.
+# The link of an invitation was tapped by a person who is signed out.
+check sign-in-invited-light light sign-in -genosTestPath /sign-in-invited
+more check sign-in-invited-japanese dark sign-in -genosTestPath /sign-in-invited "${japanese[@]}"
+more largest sign-in-invited-large-text light sign-in -genosTestPath /sign-in-invited
+# The passkey's and Apple's button, which are there only where the server has them on, and the step
+# before a new account.
 check sign-in-apple-light light sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-dark dark sign-in -genosTestPath /sign-in-apple
 more check sign-in-apple-japanese light sign-in -genosTestPath /sign-in-apple "${japanese[@]}"
@@ -314,6 +319,7 @@ more check apple-account-japanese light apple-account "${new_account[@]}" "${jap
 more largest apple-account-large-text light apple-account "${new_account[@]}"
 check two-step-light light two-step -genosTestPath /two-step
 check two-step-japanese dark two-step -genosTestPath /two-step "${japanese[@]}"
+more largest two-step-large-text light two-step -genosTestPath /two-step
 # Which account it is, after a sign-in in the browser, and which team, for a person in several.
 check welcome-light light welcome -genosTestSession 1 -genosTestPath /welcome
 team=(-genosTestSession 1 -genosTestPath /choose-team)
@@ -603,6 +609,34 @@ check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTes
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
+# A muted thread with a task and a note, and what its "…" offers.
+about=("${reply[@]}" -genosTestThread 1)
+check thread-about-light light thread "${about[@]}"
+more check thread-about-dark dark thread "${about[@]}"
+check thread-about-japanese light thread "${about[@]}" "${japanese[@]}"
+largest thread-about-large-text light thread "${about[@]}"
+check thread-menu-light light thread-menu "${about[@]}" -genosTestPress thread-menu
+more check thread-menu-dark dark thread-menu "${about[@]}" -genosTestPress thread-menu
+# What a connected AI app wrote for the person to send: over the field, in it, and discarded.
+draft=("${chat[@]}" -genosTestDrafts claude)
+check chat-draft-light light chat "${draft[@]}"
+check chat-draft-dark dark chat "${draft[@]}"
+check chat-draft-japanese light chat "${draft[@]}" "${japanese[@]}"
+largest chat-draft-large-text light chat "${draft[@]}"
+check chat-draft-long-light light chat "${chat[@]}" -genosTestDrafts long
+more largest chat-draft-long-large-text light chat "${chat[@]}" -genosTestDrafts long
+more check chat-draft-table-dark dark chat "${chat[@]}" -genosTestDrafts table
+more check chat-draft-table-japanese light chat "${chat[@]}" -genosTestDrafts table "${japanese[@]}"
+check chat-draft-used-light light app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+more check chat-draft-used-dark dark app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+largest chat-draft-used-large-text light app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+check chat-draft-discarded-light light app-draft-discard "${draft[@]}" \
+    -genosTestPress app-draft-discard
+check chat-draft-typing-light light write "${draft[@]}" -genosTestPress write
+check thread-draft-light light thread "${thread[@]}" -genosTestDrafts other
+check chats-drafts-light light chats -genosTestSession 1 -genosTestDrafts claude
+more check chats-drafts-japanese dark chats -genosTestSession 1 -genosTestDrafts chatgpt \
+    "${japanese[@]}"
 # Screens behind a button: the test build opens them itself.
 capture=(-genosTestSession 1 -genosTestPath /capture)
 check capture-light light capture "${capture[@]}"
@@ -834,6 +868,19 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
     -genosTestPress task-description
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
+# The calendar and one of its events. Nothing opens them yet: where the way in goes is not chosen.
+calendar=(-genosTestSession 1 -genosTestPath /calendar)
+check calendar-light light calendar "${calendar[@]}"
+check calendar-dark dark calendar "${calendar[@]}"
+check calendar-japanese light calendar "${calendar[@]}" "${japanese[@]}"
+largest calendar-large-text light calendar "${calendar[@]}"
+check calendar-offline-light light calendar "${calendar[@]}" -genosTestOffline 1
+check calendar-not-connected-light light calendar "${calendar[@]}" -genosTestCalendar none
+event=(-genosTestSession 1 -genosTestPath "/event?id=test-event-1")
+check event-light light event "${event[@]}"
+check event-dark dark event "${event[@]}"
+check event-japanese light event "${event[@]}" "${japanese[@]}"
+largest event-large-text light event "${event[@]}"
 notes=(-genosTestSession 1 -genosTestPath /notes)
 # A note on its way (the editor itself does not load in the simulator), and the device's copy of
 # it, which is what is read without a connection.
@@ -892,6 +939,17 @@ largest ask-change-large-text light ask "${genos[@]}" -genosTestAsk change
 more check ask-change-comment-light light ask "${genos[@]}" -genosTestAsk change-comment
 more check ask-change-update-dark dark ask "${genos[@]}" -genosTestAsk change-update
 more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
+# Asked from a task, a thread or a message; what "#" and "/" offer; and what an answer allows.
+check ask-about-task-light light ask "${genos[@]}" -genosTestAsk about-task
+check ask-about-thread-japanese dark ask "${genos[@]}" -genosTestAsk about-thread "${japanese[@]}"
+largest ask-about-task-large-text light ask "${genos[@]}" -genosTestAsk about-task
+more check ask-about-message-light light ask "${genos[@]}" -genosTestAsk about-message
+check ask-name-light light ask "${genos[@]}" -genosTestAsk name
+more check ask-skill-dark dark ask "${genos[@]}" -genosTestAsk skill
+check ask-undo-light light ask "${genos[@]}" -genosTestAsk undo
+check ask-save-light light ask-save "${genos[@]}" -genosTestAsk done -genosTestPress ask-save
+check task-ask-light light task-ask -genosTestSession 1 -genosTestPath /task/test-task-214 \
+    -genosTestPress task-ask
 earlier=(-genosTestSession 1 -genosTestPath /earlier-questions)
 check ask-earlier-light light ask-earlier "${earlier[@]}"
 more check ask-earlier-dark dark ask-earlier "${earlier[@]}"

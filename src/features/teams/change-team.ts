@@ -65,6 +65,8 @@ async function reach(teams: MyTeams, teamId: string, here: boolean): Promise<Tea
 
 let current: Promise<Changed> | null = null;
 
+export const isChanging = (): boolean => current !== null;
+
 /** Once no change is on its way. */
 export async function whenSettled(): Promise<void> {
     while (current) await current.catch(() => {});

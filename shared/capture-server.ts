@@ -74,6 +74,11 @@ export function createCaptureServer(api: Api, userId: string, teamId: string) {
                 tags: [],
                 parent_task_id: null,
                 is_init_task: false,
+                ...(item.thread && {
+                    chat_type: item.thread.kind,
+                    chat_id: item.thread.chatId,
+                    thread_id: item.thread.rootId,
+                }),
             });
             return made?.task?.task_id;
         },

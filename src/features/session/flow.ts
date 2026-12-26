@@ -11,14 +11,25 @@ export interface Signup extends AppleSignup {
 export interface SignInFlow {
     /** The password was right: the server's token for the second step. */
     pending: string | null;
+    /** The second step can also be done with a passkey. */
+    passkeyStep: boolean;
     /** What the sign-in form has to say. */
     refused: Refused | null;
     /** The server offers Sign in with Apple. */
     apple: boolean;
+    /** The server offers signing in with a passkey, and this build may. */
+    passkey: boolean;
     signup: Signup | null;
 }
 
-const START: SignInFlow = { pending: null, refused: null, apple: false, signup: null };
+const START: SignInFlow = {
+    pending: null,
+    passkeyStep: false,
+    refused: null,
+    apple: false,
+    passkey: false,
+    signup: null,
+};
 
 let current = START;
 const listeners = new Set<() => void>();

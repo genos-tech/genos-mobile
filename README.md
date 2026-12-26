@@ -109,7 +109,7 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 
 ## Links that open the app
 
-A link of genosai.dev to a chat, a task or a note opens the installed app; without the app it
+A link of genosai.dev to a chat, a task, a note or an invitation opens the installed app; without the app it
 opens in the browser. Which pages do is said by the website, in
 `/.well-known/apple-app-site-association` (genos-frontend), and by the app's entitlement
 `applinks:genosai.dev`, which needs a paid Apple developer team and so is in the builds with
@@ -117,9 +117,29 @@ notifications. [`shared/links.ts`](shared/links.ts) reads the address;
 [`to-route.ts`](src/features/links/to-route.ts) says which screen it is. Signed out, the link waits
 for the sign-in ([`waiting-link.ts`](src/features/links/waiting-link.ts)).
 
+A link to another team of the person changes to that team first, as a tapped notification does
+([`open-in-team.ts`](src/features/teams/open-in-team.ts)). The server is asked for the team only
+when the person has several and the phone does not have the thing in the open one. No answer after
+three seconds: it opens where the person is.
+
+The link of an invitation (`/accept-invite`) opens "Join a team" with that team on it; a person who
+is signed out sees it after signing in. Its token is kept in memory only
+([`invitation.ts`](src/features/teams/invitation.ts)), and is in no route and no log. The website
+names this page for iOS only once people have a version of the app that knows it.
+
 A link typed into Safari's address bar, or followed inside genosai.dev in the browser, stays in the
 browser: that is how iOS works. iOS learns which pages open the app when the app is installed, from
 a copy Apple keeps of the website's file.
+
+## Passkeys and saved passwords
+
+The same file of the website names this app under `webcredentials`, and the app's entitlement is
+`webcredentials:genosai.dev`, in the builds with notifications. With both, iOS offers the passwords
+saved for genosai.dev above the keyboard, and the app may ask for a passkey of genosai.dev, in place
+of the password or of the code. [`modules/genos-passkey`](modules/genos-passkey) opens the sheet of
+iOS; the server makes the challenge and checks the answer. The button is there only when the server
+offers it for this website. A passkey is made and removed on the website, not in the app, and a
+security key works only there.
 
 ## A version that is too old
 

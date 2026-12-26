@@ -463,6 +463,19 @@ export const en = {
             body: "It was deleted, or you are no longer in it.",
         },
         olderFailed: "Couldn’t load older messages",
+        /** What a connected AI app wrote for the person to send. */
+        appDraft: {
+            from: "Draft from {app}",
+            otherApp: "AI",
+            use: "Use",
+            addBelow: "Add below",
+            /** For a text with a part that the field cannot show, such as a table. */
+            useText: "Use as plain text",
+            addText: "Add as plain text",
+            inField: "In the message field. Not sent yet.",
+            discard: "Discard",
+            discarded: "Draft discarded",
+        },
         /** The chat was opened at one of its messages. */
         target: {
             found: "Found message",
@@ -483,6 +496,22 @@ export const en = {
             none: "No replies yet",
             notSent: "A reply was not sent",
             olderFailed: "Couldn’t load older replies",
+            menu: "Thread options",
+            openTask: "Open task",
+            createTask: "Create task",
+            openNote: "Open note",
+            createNote: "Create note",
+            /** Under "Create note". */
+            noteFor: "Everyone in this chat can open it",
+            /** A new note's title when the message has no words. */
+            noteTitle: "Note on a thread",
+            untitled: "Untitled",
+            noteFailed: {
+                title: "The note was not made",
+                limit: "Your plan has no room for more notes this month.",
+                offline: "You’re offline. Try again when you’re connected.",
+                failed: "Genos didn’t answer. Try again.",
+            },
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
             gone: {
                 title: "This thread isn’t available",
@@ -1136,6 +1165,10 @@ export const en = {
             away: { title: "Genos didn’t answer", body: "Try again in a moment." },
             offline: { title: "No connection", body: "Try again when you are back online." },
             failed: { title: "That didn’t work", body: "Genos didn’t take it. Try again." },
+            skill: {
+                title: "Look at this skill on the web first",
+                body: "It asks for your OK before it runs.",
+            },
         },
         earlier: {
             open: "Earlier questions",
@@ -1178,6 +1211,79 @@ export const en = {
             title: "Couldn’t open Ask Genos",
             body: "What is kept on this iPhone could not be read.",
         },
+        /** A conversation about one task or thread. */
+        about: {
+            leave: "Ask about everything",
+            task: {
+                chip: "About {name}",
+                title: "Ask about {name}",
+                ideas: {
+                    where: "Where does this stand?",
+                    blocking: "What is blocking it?",
+                    next: "What should happen next?",
+                },
+            },
+            thread: {
+                chip: "About this thread",
+                title: "Ask about this thread",
+                ideas: {
+                    summary: "Summarize this thread",
+                    decided: "What was decided?",
+                    open: "What is still open?",
+                },
+            },
+        },
+        skill: "Run the skill {name}",
+        pin: {
+            pin: "Pin conversation",
+            unpin: "Unpin conversation",
+            failed: "The pin wasn’t saved. Try again.",
+        },
+        rate: {
+            good: "Good answer",
+            bad: "Needs work",
+            failed: "Your rating wasn’t saved. Try again.",
+        },
+        /** An answer as a note or a task. */
+        save: {
+            open: "Save answer",
+            note: "Save as note",
+            task: "Make a task",
+            saving: "Saving to My Notes",
+            saved: "Saved to My Notes",
+            see: "Open",
+            failed: "Couldn’t save the note. Try again.",
+            limit: "Your plan has no room for another note.",
+            intro: "Genos answer to: {question}",
+            title: "Genos answer",
+        },
+        /** Taking back a change that Genos made. */
+        undo: {
+            button: "Undo",
+            of: "Undo: {change}",
+            undoing: "Undoing…",
+            made: {
+                create_task: "Created a task",
+                update_task: "Changed a task",
+                add_comment: "Posted a comment",
+                create_note: "Created a note",
+                update_note: "Changed a note",
+                other: "Made a change",
+            },
+            done: {
+                deleted: "Undone: it was deleted",
+                restored: "Undone: it is as before",
+                partly: "Undone in part. What was changed since stays.",
+                plain: "Undone",
+            },
+            why: {
+                changed: "It was changed since, so nothing was undone.",
+                expired: "The time to undo this has passed.",
+                denied: "You can no longer change this.",
+                done: "Undone",
+                failed: "Couldn’t undo.",
+            },
+        },
     },
     signIn: {
         title: "Sign in to Genos",
@@ -1191,10 +1297,14 @@ export const en = {
         google: "Continue with Google",
         github: "Continue with GitHub",
         apple: "Sign in with Apple",
+        passkey: "Sign in with a passkey",
         newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
         ended: "Your session has ended. Sign in again.",
+        /** The link of an invitation was tapped. */
+        invited:
+            "To join the team, sign in with the address the invitation was sent to, or create an account with it.",
         unconfirmed:
             "You are signed out, and your data is gone from this phone. The session on our server is still open, because Genos could not be reached. The app keeps trying to close it.",
         tryNow: "Try now",
@@ -1241,6 +1351,7 @@ export const en = {
         device: "This phone could not save the sign-in. Restart it and try again.",
         appleFailed: "Sign in with Apple did not finish. Try again.",
         appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        passkeyRefused: "That passkey didn’t work. Try again, or sign in another way.",
         emailInUse:
             "There is already a Genos account with this email. Sign in the way you did before.",
         emailInUsePassword:
@@ -1259,6 +1370,8 @@ export const en = {
         submit: "Verify",
         useRecovery: "Use a recovery code",
         useApp: "Use the authenticator app",
+        usePasskey: "Use a passkey instead",
+        passkeyRefused: "That passkey didn’t work. Try again, or enter your code.",
         noCode: "Enter the 6-digit code.",
         noRecoveryCode: "Enter the whole recovery code, 12 characters.",
     },
@@ -1273,7 +1386,7 @@ export const en = {
         settingUp: "Setting up your workspace",
         notSetUp: "Your workspace could not be set up. Create a team here instead.",
         invited:
-            "You were invited to a team. Copy the link from the invitation email and put it in here.",
+            "You were invited to a team. Tap the link in the invitation email, or put it in here.",
         /** For a server that cannot say which team it was. */
         asked: "You asked to join a team. It opens here once its owner agrees.",
         checkAgain: "Check again",
@@ -1689,6 +1802,52 @@ export const en = {
         full: {
             title: "No room for another pin",
             body: "This chat already has {count} pinned messages. Unpin one first.",
+        },
+    },
+    calendar: {
+        title: "Calendar",
+        allDay: "All day",
+        now: "Now",
+        inMinutes: "In {count} min",
+        noTitle: "(no title)",
+        busy: "Busy",
+        nothingToday: "Nothing today",
+        empty: "Nothing in the next 14 days",
+        range: "The next {count} days",
+        join: "Join",
+        joinHint: "Opens the video call of {title}",
+        video: "Video call",
+        declined: "You declined",
+        place: "Where",
+        people: "People",
+        you: "You",
+        answers: { yes: "Going", no: "Not going", maybe: "Maybe", waiting: "No answer" },
+        openGoogle: "Open in Google Calendar",
+        openWeb: "Open Genos on the web",
+        notConnected: {
+            title: "Google Calendar isn’t connected",
+            body: "Connect it in Genos on the web. Your events then show up here.",
+        },
+        reconnect: {
+            title: "Connect Google Calendar again",
+            body: "Google ended the connection. Connect again in Genos on the web.",
+            line: "Connect Google again · as of {time}",
+            one: "Connect one Google account again",
+        },
+        offline: "Offline · as of {time}",
+        stale: "Couldn’t update · as of {time}",
+        partial: "Some events are missing",
+        offlineEmpty: {
+            title: "You’re offline",
+            body: "Your calendar shows once you’re back online.",
+        },
+        failed: {
+            title: "Couldn’t load your calendar",
+            body: "Try again in a moment.",
+        },
+        gone: {
+            title: "Event not found",
+            body: "It may have moved or been deleted.",
         },
     },
     error: {
