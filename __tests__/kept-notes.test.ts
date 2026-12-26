@@ -356,3 +356,11 @@ test("the pictures of a note that was written in still go when the note goes", a
     await copies.refresh("personal", "1");
     expect(dropped).toEqual(["/media/note_attachments/personal-1.png"]);
 });
+
+test("fetching ahead says which pictures the notes that are kept have", async () => {
+    const { copies, write } = await guarded();
+    write("Words");
+    expect(
+        await copies.ahead(lists([row(1), row(2, 0, { kind: "task" })], [row(1)]), 1000)
+    ).toEqual(["/media/note_attachments/personal-1.png", "/media/note_attachments/task-2.png"]);
+});

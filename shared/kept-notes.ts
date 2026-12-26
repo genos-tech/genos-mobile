@@ -242,9 +242,10 @@ export function createNoteCopies({
         /**
          * The notes the person opened last, then those changed last, so that they are here before
          * they are opened. What the lists no longer have leaves the device; a copy made after
-         * the lists were asked for (`asOf`) stays, as they cannot know it.
+         * the lists were asked for (`asOf`) stays, as they cannot know it. Says which pictures
+         * the notes have that are wanted here.
          */
-        async ahead({ notes, recent }: NoteLists, asOf: number) {
+        async ahead({ notes, recent }: NoteLists, asOf: number): Promise<string[]> {
             const listed = new Map(notes.map((note) => [keyOf(note), note]));
             const wanted = new Map<string, NoteRow>();
             const latest = [...notes].sort((a, b) => b.at - a.at);
@@ -261,13 +262,24 @@ export function createNoteCopies({
             );
             let misses = 0;
             for (const [key, { kind, id }] of wanted) {
-                if (stopped || misses >= MOST_MISSES) return;
+                if (stopped || misses >= MOST_MISSES) break;
                 const kept = await entry(kind, id);
                 // The list says when it was changed; a copy that is not older is left.
                 if (kept && (kept.at ?? 0) >= (listed.get(key)?.at ?? 0)) continue;
                 const answer = await refresh(kind, id);
                 misses = answer === "failed" || answer === "offline" ? misses + 1 : 0;
             }
+            const images: string[] = [];
+            for (const { kind, id } of wanted.values()) {
+                if (stopped) return [];
+                const { body } = (await entry(kind, id)) ?? {};
+                images.push(
+                    ...readBody(body, NO_REFS).flatMap((block) =>
+                        block.kind === "media" && block.media === "image" ? [block.url] : []
+                    )
+                );
+            }
+            return images;
         },
 
         stop() {

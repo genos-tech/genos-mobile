@@ -24,6 +24,8 @@ const FRESH_MS = 10 * 60_000;
 export const PICTURE_CHATS = 15;
 const PICTURE_MESSAGES = 30;
 export const MOST_PICTURES = 60;
+/** And of the stored notes. */
+export const MOST_NOTE_PICTURES = 30;
 /** After this many in a row that did not come, the rest wait for the next connection. */
 const MOST_MISSES = 3;
 
@@ -39,8 +41,11 @@ export interface AheadOptions {
     catchUp: (channelId: string) => Promise<boolean>;
     /** Left out: no tasks are fetched. */
     tasks?: TaskServer;
-    /** The lists of notes, and the notes the person is likely to open. */
-    notes?: () => Promise<unknown>;
+    /**
+     * The lists of notes, and the notes the person is likely to open. Says which pictures those
+     * have.
+     */
+    notes?: () => Promise<string[] | void>;
     /** Left out: no pictures are fetched. It saves nothing over mobile data. */
     pictures?: (address: string) => Promise<boolean>;
     now?: () => number;
@@ -145,7 +150,7 @@ export function createAhead(options: AheadOptions) {
         }
     }
 
-    async function fetchPictures(fetch: (address: string) => Promise<boolean>) {
+    async function fetchPictures(fetch: (address: string) => Promise<boolean>, noted: string[]) {
         let left = MOST_PICTURES;
         let misses = 0;
         for (const { id } of chats().slice(0, PICTURE_CHATS)) {
@@ -157,14 +162,18 @@ export function createAhead(options: AheadOptions) {
                 misses = (await fetch(address)) ? 0 : misses + 1;
             }
         }
+        for (const address of noted.slice(0, MOST_NOTE_PICTURES)) {
+            if (stopped || misses >= MOST_MISSES) return;
+            misses = (await fetch(address)) ? 0 : misses + 1;
+        }
     }
 
     async function fetchAll() {
         await fetchChats();
         // Tasks that do not come are no reason to leave the pictures.
         if (tasks && !stopped) await fetchTasks(tasks).catch(onError);
-        if (notes && !stopped) await notes().catch(onError);
-        if (pictures && !stopped) await fetchPictures(pictures);
+        const noted = notes && !stopped ? await notes().catch(onError) : undefined;
+        if (pictures && !stopped) await fetchPictures(pictures, noted ?? []);
     }
 
     return {
