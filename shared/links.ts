@@ -18,7 +18,10 @@ export type AppLink =
     | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
     | { screen: "task"; id: string; commentId?: string }
-    | { screen: "note"; id: string; kind: NoteKind };
+    | { screen: "note"; id: string; kind: NoteKind }
+    | { screen: "project"; id: string }
+    /** A person, or the people a group such as "@design" stands for. `name` is what is known. */
+    | { screen: "person" | "group"; id: string; name?: string };
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
@@ -140,9 +143,9 @@ function parseWeb(parts: string[], query: string): AppLink | null {
             // A milestone has no screen of its own yet: its link opens the tasks.
             const id = after("task");
             const commentId = after("comment");
-            return id
-                ? { screen: "task", id, ...(commentId && { commentId }) }
-                : { screen: "tasks" };
+            if (id) return { screen: "task", id, ...(commentId && { commentId }) };
+            const project = rest.length === 2 ? after("project") : undefined;
+            return project ? { screen: "project", id: project } : { screen: "tasks" };
         }
         case "notes": {
             const [section, second] = rest;

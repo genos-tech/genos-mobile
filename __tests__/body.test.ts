@@ -102,11 +102,21 @@ test("references lead to their screens, and only with real ids", () => {
     expect(ref("hashChat", { chatId: "../account", chatName: "x" })).toEqual({ text: "#x" });
     expect(ref("hashProject", { projectId: 1, projectName: "Kiosk" })).toEqual({
         text: "#Kiosk",
+        link: { screen: "project", id: "1" },
     });
     expect(ref("mention", { userId: "me", userName: "Mika" })).toEqual({
         text: "@Mika",
         mention: { userId: "me" },
+        link: { screen: "person", id: "me", name: "Mika" },
     });
+    expect(ref("mentionGroup", { groupId: "7", groupName: "design" })?.link).toEqual({
+        screen: "group",
+        id: "7",
+        name: "design",
+    });
+    // What the editor writes when it does not know who it is.
+    expect(ref("mention", { userId: "N/A", userName: "Mika" })?.link).toBeUndefined();
+    expect(ref("mentionGroup", { groupId: "0", groupName: "x" })?.link).toBeUndefined();
 });
 
 test("a link keeps its address on every part, and one without words shows it", () => {

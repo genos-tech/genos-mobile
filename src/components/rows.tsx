@@ -25,6 +25,7 @@ export function CardRow({
     label,
     busy,
     selected,
+    on,
     held,
     onSheet,
     onPress,
@@ -40,6 +41,8 @@ export function CardRow({
     busy?: boolean;
     /** Only for a row that is one of a choice. */
     selected?: boolean;
+    /** Only for a row that is switched on and off: the whole row is the switch. */
+    on?: boolean;
     /** Marked as held down from outside, such as while its menu is open. */
     held?: boolean;
     /** A sheet stands out from the screen under it, so its cards need another ground. */
@@ -67,9 +70,9 @@ export function CardRow({
         <View style={{ backgroundColor: ground }}>
             <Pressable
                 accessible
-                accessibilityRole={onPress ? "button" : undefined}
+                accessibilityRole={on !== undefined ? "switch" : onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                accessibilityState={{ busy, selected }}
+                accessibilityState={{ busy, selected, checked: on }}
                 {...spoken}
                 disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}
