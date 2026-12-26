@@ -1794,6 +1794,9 @@ test("messages of one person in a row show their name and face once", async () =
     await show();
     const shown = named().filter((name) => name === "Clara Lind");
     expect(shown).toHaveLength(5);
+    // The one written through an AI app has its mark, and it is read out.
+    expect(screen.getAllByTestId("via-claude", { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByLabelText(/^Clara Lind, .+, via Claude\. Text 6$/)).toBeOnTheScreen();
     // Each is still read out with its writer and its time.
     expect(screen.getAllByLabelText(/^Ben Okafor, .+\. Text \d$/)).toHaveLength(3);
     // Without a line of its own the time is with "edited".
