@@ -10,6 +10,7 @@ import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
 import { useTestPath } from "@/features/navigation/test-path";
 import { useChangingTeam } from "@/features/teams/change-team";
+import { TeamGone } from "@/features/teams/team-gone";
 import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
@@ -80,6 +81,7 @@ function Root() {
                     and when another team opens. */}
                 {inTeam ? <KeptViewKeeper /> : null}
                 {inTeam ? <NotNotified /> : null}
+                {inTeam ? <TeamGone /> : null}
                 <Stack>
                     <Stack.Protected guard={outdated}>
                         <Stack.Screen name="update" options={{ headerShown: false }} />
