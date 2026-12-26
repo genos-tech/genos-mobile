@@ -154,6 +154,9 @@ export function createReads({ store, userId, send, onError = () => {} }: ReadsOp
 
         flush,
 
+        /** On the device at least, for whoever sends it later. */
+        keep: () => keep().catch(onError),
+
         stop() {
             stopped = true;
             clearTimeout(timer);
