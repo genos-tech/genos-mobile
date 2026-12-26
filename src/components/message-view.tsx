@@ -17,6 +17,8 @@ interface MessageProps {
 /** Of the window's height: what an empty screen gets, and how much of that is above its message. */
 const PLACE = 0.54;
 const ABOVE = 0.1;
+/** A row of filters above it is counted in already. */
+const BAR_ABOVE = 64;
 
 /** The room above a message: only in an `EmptyPlace`, not in a sheet or a chat. */
 const RoomAbove = createContext(0);
@@ -29,12 +31,20 @@ const RoomAbove = createContext(0);
  * the rows behind the bar and nothing below them. So the message gets a place of its own instead:
  * tall enough to stand near the middle, and shorter than what the bars of any iPhone leave.
  */
-export function EmptyPlace({ children }: { children: ReactNode }) {
+export function EmptyPlace({
+    children,
+    taken = 0,
+}: {
+    children: ReactNode;
+    /** The height of what stands above it on the screen, such as today's calendar. */
+    taken?: number;
+}) {
     const { height } = useWindowDimensions();
+    const more = Math.max(0, taken - BAR_ABOVE);
     return (
         // No room above here: rows that stand for a list on its way start where its rows will.
-        <View style={{ minHeight: height * PLACE }}>
-            <RoomAbove value={height * ABOVE}>{children}</RoomAbove>
+        <View style={{ minHeight: Math.max(0, height * PLACE - more) }}>
+            <RoomAbove value={Math.max(0, height * ABOVE - more)}>{children}</RoomAbove>
         </View>
     );
 }

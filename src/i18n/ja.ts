@@ -17,6 +17,7 @@ export const ja: Messages = {
         open: "クイックメモ",
         title: "クイックメモ",
         placeholder: "何を書き留めますか？",
+        placeholderTask: "何をしますか？",
         line: "書き留める…",
         kinds: {
             todo: "To-Do",
@@ -995,6 +996,10 @@ export const ja: Messages = {
         under: "サブノート",
         offline: "オフラインです。ノートは{time}時点のものです",
         empty: "ノートはありません",
+        none: {
+            title: "ノートはまだありません",
+            body: "書いたノートがここに表示されます。",
+        },
         folder: {
             add: "ノートやフォルダを追加",
             newNote: "新規ノート",
@@ -1685,7 +1690,7 @@ export const ja: Messages = {
         title: "メンバーを招待",
         field: "メールアドレス",
         hint: "複数入力できます。リンクはアドレスごとに専用です。",
-        send: "招待を送信",
+        send: "送信",
         sending: "送信中…",
         invalid: "メールアドレスではありません：{emails}",
         empty: "メールアドレスを1件以上入力してください。",
@@ -1885,7 +1890,7 @@ export const ja: Messages = {
             line: "Google を再接続してください・{time}時点",
             one: "Google アカウントの再接続が必要です",
         },
-        offline: "オフライン・{time}時点",
+        offline: "オフライン。{time}時点のカレンダー",
         stale: "更新できませんでした・{time}時点",
         partial: "一部の予定を表示できません",
         offlineEmpty: {

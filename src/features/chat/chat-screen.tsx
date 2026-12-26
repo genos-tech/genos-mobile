@@ -555,11 +555,14 @@ function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) 
                 padding: spacing.lg,
             }}
         >
-            {direct ? (
-                <Face alone name={name} size={84} {...chatPicture(chat)} />
-            ) : (
-                <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
-            )}
+            {/* In a view of its own: a face stands at the start of what it is in. */}
+            <View>
+                {direct ? (
+                    <Face alone name={name} size={84} {...chatPicture(chat)} />
+                ) : (
+                    <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+                )}
+            </View>
             <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                 {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
             </ThemedText>

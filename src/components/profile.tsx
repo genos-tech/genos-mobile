@@ -162,7 +162,8 @@ function RoleMenu({
             {(held) => (
                 <View
                     style={{
-                        flex: 1,
+                        // Its height is its own: with `flex: 1` it was measured without the
+                        // words, and at the largest text size the row cut the name off.
                         minHeight: MIN_TOUCH,
                         flexDirection: "row",
                         alignItems: "center",

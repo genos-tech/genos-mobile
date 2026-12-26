@@ -52,7 +52,8 @@ export function Heading({
             }}
         >
             {heading}
-            {action}
+            {/* Its words end where the cards do; the room to touch goes on into the margin. */}
+            {action ? <View style={{ marginHorizontal: -spacing.sm }}>{action}</View> : null}
         </View>
     );
 }

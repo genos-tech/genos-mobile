@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { SheetClose } from "@/components/sheet-close";
 import { TextField } from "@/components/text-field";
+import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { EditForm } from "@/features/people/edit-form";
 import { useSaving } from "@/features/people/use-my-profile";
@@ -129,7 +130,9 @@ export function TagScreen({ id, forTodo }: { id: number | null; forTodo: string 
                     onChangeText={(next) => set({ name: next })}
                 />
                 <View style={{ gap: spacing.xs }}>
-                    <ThemedText variant="secondary">{words.color}</ThemedText>
+                    <ThemedText variant="secondary" style={{ paddingHorizontal: ROW_START }}>
+                        {words.color}
+                    </ThemedText>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
                         {offered.map(([key, value]) => (
                             <Swatch

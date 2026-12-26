@@ -467,7 +467,9 @@ function Content(props: RowProps) {
                         label={notSent ?? waiting ?? t.file.waiting}
                         items={on.notSent(unsent, text)}
                         testPress={notSent ? "unsent-menu" : undefined}
-                        style={{ alignSelf: "flex-start" }}
+                        // At a large text size as wide as the message: with a width of its own
+                        // it was measured as one line, and the end of its words was cut off.
+                        style={{ alignSelf: large ? "stretch" : "flex-start", maxWidth: "100%" }}
                     >
                         {(pressed) => (
                             <View style={{ opacity: pressed ? 0.6 : 1 }}>

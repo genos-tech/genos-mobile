@@ -161,6 +161,10 @@ function Answer({
     );
 }
 
+const COPY = 19;
+/** Of the room to touch around the symbol, what is on one side of it. */
+const BEFORE = Math.floor((MIN_TOUCH - COPY) / 2);
+
 function Copy({ answer, sources }: { answer: string; sources: AskSource[] }) {
     const t = useMessages().ask;
     const [copied, setCopied] = useState(false);
@@ -181,13 +185,15 @@ function Copy({ answer, sources }: { answer: string; sources: AskSource[] }) {
             accessibilityRole="button"
             accessibilityLabel={copied ? t.copied : t.copy}
             onPress={() => void copy()}
+            hitSlop={{ left: BEFORE, right: BEFORE }}
             style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
                 minHeight: MIN_TOUCH,
-                minWidth: MIN_TOUCH,
-                // The symbol is in line with the text, and the room to touch goes around it.
+                // The symbol is in line with the text, so half of the room to touch is before it.
+                // It is as far from the next one as they are from each other.
+                minWidth: MIN_TOUCH - BEFORE,
                 marginVertical: -spacing.sm,
                 opacity: pressed ? 0.5 : 1,
             })}
@@ -195,7 +201,7 @@ function Copy({ answer, sources }: { answer: string; sources: AskSource[] }) {
             <SymbolView
                 name={copied ? "checkmark" : "doc.on.doc"}
                 tintColor={copied ? colors.ok : colors.textSecondary}
-                size={19}
+                size={COPY}
             />
             {copied ? <ThemedText variant="footnote">{t.copied}</ThemedText> : null}
         </Pressable>

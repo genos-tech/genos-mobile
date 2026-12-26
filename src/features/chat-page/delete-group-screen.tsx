@@ -72,7 +72,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                 paddingBottom: insets.bottom + spacing.md,
             }}
         >
-            <View style={{ gap: spacing.sm, paddingHorizontal: spacing.sm }}>
+            <View style={{ gap: spacing.sm, paddingHorizontal: ROW_START }}>
                 <ThemedText variant="title" accessibilityRole="header">
                     {said.title}
                 </ThemedText>
