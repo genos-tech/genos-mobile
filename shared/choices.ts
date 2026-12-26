@@ -18,6 +18,11 @@ export type TabName = (typeof TAB_NAMES)[number];
 export const PARTS = ["todo", "mine", "projects"] as const;
 export type Part = (typeof PARTS)[number];
 export type InboxFilter = "all" | "unread";
+/** The parts of a project's page. */
+export const PROJECT_PARTS = ["tasks", "milestones", "sprint"] as const;
+export type ProjectPart = (typeof PROJECT_PARTS)[number];
+/** Which part a project's page shows, and whether its closed milestones are open. */
+export type ProjectView = { part: ProjectPart; closed: boolean };
 /** A section of the notes, or a folder in it. */
 export type NotesPlace = { section: Section; folder: number | null };
 export type TodoOpen = { coming: boolean; done: boolean; earlier: boolean };
@@ -32,6 +37,8 @@ export interface Choices {
     myTasks: TaskFilter;
     /** By `projectKey`, the one set last at the end; only those that are narrowed. */
     projectFilters: Readonly<Record<string, TaskFilter>>;
+    /** As the filters; only those that are not as a project's page first is. */
+    projectViews: Readonly<Record<string, ProjectView>>;
     todoTag: TagFilter;
     todoOpen: TodoOpen;
     /** The last project chosen or opened. */
@@ -48,6 +55,7 @@ export const NEW_CHOICES: Choices = {
     inboxFilter: "all",
     myTasks: "all",
     projectFilters: {},
+    projectViews: {},
     todoTag: "all",
     todoOpen: { coming: false, done: false, earlier: false },
     project: null,
@@ -62,21 +70,39 @@ export const wasLongAway = (seenAt: number | null, now: number): boolean =>
 export const openingTab = ({ tab, seenAt }: Choices, now: number): TabName =>
     wasLongAway(seenAt, now) ? "inbox" : tab;
 
-/** The filters of this many projects are kept, the ones set last. */
+/** The filters and views of this many projects are kept, the ones set last. */
 export const MOST_PROJECTS = 100;
 
 /** Not the bare id: an object lists number keys by size, and the order here is that of setting. */
 export const projectKey = (project: number): string => `p${project}`;
 
-export function withProjectFilter(
+/** `value` null: the project is as a new one, so there is nothing to keep. */
+function withProject<T>(
+    all: Readonly<Record<string, T>>,
+    project: number,
+    value: T | null
+): Readonly<Record<string, T>> {
+    const id = projectKey(project);
+    const others = Object.entries(all).filter(([other]) => other !== id);
+    const next: [string, T][] = value === null ? others : [...others, [id, value]];
+    return Object.fromEntries(next.slice(-MOST_PROJECTS));
+}
+
+export const withProjectFilter = (
     filters: Choices["projectFilters"],
     project: number,
     filter: TaskFilter
-): Choices["projectFilters"] {
-    const id = projectKey(project);
-    const others = Object.entries(filters).filter(([other]) => other !== id);
-    const all: [string, TaskFilter][] = filter === "all" ? others : [...others, [id, filter]];
-    return Object.fromEntries(all.slice(-MOST_PROJECTS));
+): Choices["projectFilters"] => withProject(filters, project, filter === "all" ? null : filter);
+
+export const FIRST_VIEW: ProjectView = { part: "tasks", closed: false };
+
+export function withProjectView(
+    views: Choices["projectViews"],
+    project: number,
+    change: Partial<ProjectView>
+): Choices["projectViews"] {
+    const view = { ...(views[projectKey(project)] ?? FIRST_VIEW), ...change };
+    return withProject(views, project, view.part === "tasks" && !view.closed ? null : view);
 }
 
 type Read<T> = (value: unknown) => T | undefined;
@@ -92,6 +118,18 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const CHAT_FILTERS = ["all", "unread", "direct", "groups", "projects"] as const;
 const TASK_FILTERS = ["all", "mine", "Open", "WIP", "Blocked", "Pending", "Closed"] as const;
 const taskFilter = oneOf<TaskFilter>(TASK_FILTERS);
+const projectPart = oneOf(PROJECT_PARTS);
+
+/** The entries of a kept object that `read` makes something of. */
+const eachOf = <T>(value: unknown, read: Read<T>): Record<string, T> | undefined =>
+    isObject(value)
+        ? Object.fromEntries(
+              Object.entries(value).flatMap(([id, one]) => {
+                  const known = read(one);
+                  return known === undefined ? [] : [[id, known]];
+              })
+          )
+        : undefined;
 
 /** How each choice is read from what was kept. Undefined: it means nothing. */
 const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
@@ -101,15 +139,13 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     chatFilter: oneOf<ChatFilter>(CHAT_FILTERS),
     inboxFilter: oneOf<InboxFilter>(["all", "unread"]),
     myTasks: taskFilter,
-    projectFilters: (value) =>
-        isObject(value)
-            ? Object.fromEntries(
-                  Object.entries(value).flatMap(([id, one]) => {
-                      const filter = taskFilter(one);
-                      return filter ? [[id, filter]] : [];
-                  })
-              )
-            : undefined,
+    projectFilters: (value) => eachOf(value, taskFilter),
+    projectViews: (value) =>
+        eachOf(value, (one) =>
+            isObject(one)
+                ? { part: projectPart(one.part) ?? "tasks", closed: one.closed === true }
+                : undefined
+        ),
     todoTag: (value) => (value === "all" || value === "none" || isId(value) ? value : undefined),
     todoOpen: (value) =>
         isObject(value)

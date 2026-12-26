@@ -43,6 +43,10 @@ function fakeServer(history: Message[], cap = 500) {
         /** Runs after the answer was made and before it arrives. */
         onTheWay: async () => {},
         reload: false,
+        /** When the server says an answer is from: up to here the copy has everything. */
+        time: message(9e4).tsSent,
+        /** What is new cannot be fetched. */
+        newDown: false,
     };
     const api = {
         get: async (path: string, query: Record<string, string | undefined> = {}) => {
@@ -79,14 +83,15 @@ function fakeServer(history: Message[], cap = 500) {
                     if (!one) throw new ApiError("not-found", 404, true);
                     return one;
                 }
+                if (server.newDown) throw new ApiError("server", 500);
                 if (path.endsWith("/threads/")) {
                     const replies = server.history.filter((m) => m.isThreadReply);
-                    return { server_time: message(9e4).tsSent, data: { messages: replies } };
+                    return { server_time: server.time, data: { messages: replies } };
                 }
                 const full = !query.since || server.reload;
                 const rows = full ? main : main.filter((m) => m.tsUpdated > query.since!);
                 return {
-                    server_time: message(9e4).tsSent,
+                    server_time: server.time,
                     ...((rows.length > cap || server.reload) && { force_full_reload: true }),
                     data: { messages: rows.slice(-cap) },
                 };
@@ -845,6 +850,129 @@ describe("opened at a message the device does not have", () => {
         expect(room.get().target).toBe("here");
         expect(numbers(room)).toEqual(down(140, 60));
         expect(server.around).toHaveLength(2);
+    });
+
+    test("the copy is replaced during the look: it is looked at again, not reported missing", async () => {
+        const { store, make, server, sync, numbers } = await far(100);
+        await make({ at: undefined }).open();
+        const save = store.saveAll.bind(store);
+        // Between what was brought being kept and being read.
+        jest.spyOn(store, "saveAll").mockImplementationOnce(async (messages) => {
+            await save(messages);
+            server.reload = true;
+            await sync.catchUp("c1");
+            server.reload = false;
+        });
+        const old = make();
+        const targets: unknown[] = [];
+        old.subscribe(() => targets.push(old.get().target));
+        await old.open();
+        await settle();
+        expect(targets).not.toContain("missing");
+        expect(old.get().target).toBe("here");
+        expect(numbers(old)).toEqual(down(140, 60));
+        expect(server.around).toHaveLength(2);
+    });
+
+    /** The copy is from when the chat had 300 messages; it has 900 now. */
+    async function behind() {
+        const chat = await setup(range(1, 300));
+        chat.server.time = message(300).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        chat.server.history = range(1, 900);
+        chat.server.time = message(900).tsSent;
+        return chat;
+    }
+
+    test("newer than the copy and not reaching it, with no news: the gap is not passed over", async () => {
+        const { make, server, numbers } = await behind();
+        server.newDown = true;
+        const room = make({ at: message(800).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", older: "more", newer: "more" });
+        expect(numbers(room)).toEqual(down(840, 760));
+        // Scrolling up fetches what is between, and what is shown never skips any.
+        for (let i = 0; i < 9 && Number(numbers(room).at(-1)) > 200; i += 1) {
+            await room.loadOlder();
+            expect(numbers(room)).toEqual(down(840, Number(numbers(room).at(-1))));
+        }
+        while (room.get().newer !== "end") await room.loadNewer();
+        expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
+    });
+
+    /** The copy has everything up to 100, and one that arrived live after a gap. */
+    async function liveAfterGap() {
+        const chat = await setup(range(1, 100));
+        chat.server.time = message(100).tsSent;
+        await chat.room.open();
+        chat.room.close();
+        await chat.store.save(message(105));
+        chat.server.down = true;
+        return chat;
+    }
+
+    test("offline, what is around it is shown up to where the copy has everything", async () => {
+        const { make, numbers } = await liveAfterGap();
+        const room = make({ at: message(95).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", newer: "more" });
+        expect(numbers(room)).toEqual(down(100, 55));
+    });
+
+    test("scrolling down does not end the chat where newer ones are held back", async () => {
+        const { make, numbers } = await liveAfterGap();
+        const room = make({ at: message(70).id });
+        await room.open();
+        for (let i = 0; i < 5; i += 1) await room.loadNewer();
+        expect(numbers(room)[0]).toBe(100);
+        expect(room.get().newer).toBe("more");
+    });
+
+    test("one that arrives live while looking does not make it missing", async () => {
+        const { make, server, store, numbers } = await setup(range(1, 300));
+        server.time = message(300).tsSent;
+        const first = make();
+        await first.open();
+        first.close();
+        server.history = range(1, 310);
+        server.newDown = true;
+        server.onTheWay = async () => {
+            if (server.around.length) await store.save(message(311));
+        };
+        const room = make({ at: message(305).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", newer: "more" });
+        expect(numbers(room)[0]).toBe(310);
+        expect(numbers(room)).toEqual(down(310, Number(numbers(room).at(-1))));
+    });
+
+    test("one kept by an earlier look is not shown beside the old copy", async () => {
+        const { make, server, numbers } = await behind();
+        server.newDown = true;
+        const first = make({ at: message(800).id });
+        await first.open();
+        first.close();
+        server.down = true;
+        const room = make({ at: message(800).id });
+        await room.open();
+        expect(room.get()).toMatchObject({ target: "here", older: "failed", newer: "more" });
+        expect(numbers(room)).toEqual([800]);
+    });
+
+    test("when the news arrive after all, what was apart is part of the chat", async () => {
+        const { make, server, numbers } = await behind();
+        server.newDown = true;
+        const room = make({ at: message(800).id });
+        await room.open();
+        server.newDown = false;
+        await room.onConnected();
+        await settle();
+        while (room.get().newer !== "end") await room.loadNewer();
+        await room.loadOlder();
+        expect(room.get().target).toBe("here");
+        expect(numbers(room)).toEqual(down(900, Number(numbers(room).at(-1))));
+        expect(Number(numbers(room).at(-1))).toBeLessThanOrEqual(760);
     });
 
     test("the next page fails: what is there stays, and can be asked for again", async () => {

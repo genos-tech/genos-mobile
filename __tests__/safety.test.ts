@@ -36,6 +36,8 @@ async function setup() {
         refuses: null as ApiError | null,
         answer: { report: { goesTo: "team" } } as unknown,
         beforeList: async () => {},
+        /** The phone's clock. */
+        clock: 5_000,
     };
     const api = {
         async get(path: string) {
@@ -63,13 +65,14 @@ async function setup() {
             server.sent.push({ path });
         },
     } as unknown as Api;
-    const start = async () => {
+    const start = async (over: Partial<Parameters<typeof createSafety>[0]> = {}) => {
         const safety = createSafety({
             store,
             api,
             userId: "me",
             teamId: "t",
-            now: () => 5_000,
+            now: () => server.clock,
+            ...over,
         });
         made.push(safety);
         await safety.open();
@@ -257,4 +260,75 @@ it.each([
     expect(await safety.report(item, { reason: "other", note: "", toSupport: true })).toEqual({
         failed,
     });
+});
+
+it("off stays off in another team, whose copy is from when it was on", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    const startTwo = (known?: ReturnType<Safety["get"]>) =>
+        other.start({ teamId: "t2", known: known ?? null });
+    // Both teams have their copy from while the server offered it.
+    await (await startTwo()).refresh();
+    const one = await startOne();
+    await one.refresh();
+    server.on = false;
+    await one.refresh();
+    other.server.down = true;
+    expect((await startTwo(one.get())).get()).toMatchObject({ on: false, blocked: [] });
+    // It stays with that team, also after the app was ended.
+    expect((await startTwo()).get().on).toBe(false);
+});
+
+it("also when the app was ended between the news and the change of team", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    await (await other.start({ teamId: "t2" })).refresh();
+    server.on = false;
+    await (await startOne()).refresh();
+    server.down = true;
+    other.server.down = true;
+    const one = await startOne();
+    expect((await other.start({ teamId: "t2", known: one.get() })).get().on).toBe(false);
+});
+
+it("a team whose copy says off takes the newer word that it is on", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    other.server.on = false;
+    await (await other.start({ teamId: "t2" })).refresh();
+    const one = await startOne();
+    await one.refresh();
+    server.down = true;
+    other.server.down = true;
+    expect((await other.start({ teamId: "t2", known: one.get() })).get().on).toBe(true);
+});
+
+it("an older off does not erase what a team learned later", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    server.on = false;
+    await (await startOne()).refresh();
+    // Later it is offered, and the other team reads whom the person blocked.
+    other.server.clock = 9_000;
+    await (await other.start({ teamId: "t2" })).refresh();
+    // The app starts in the first team without a network, then changes.
+    server.down = true;
+    other.server.down = true;
+    const one = await startOne();
+    const two = await other.start({ teamId: "t2", known: one.get() });
+    expect(two.get()).toMatchObject({ on: true, list: "ready" });
+    expect(ids(two)).toEqual(["vik"]);
+});
+
+it("an older on does not bring back what a team learned later to be off", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    await (await startOne()).refresh();
+    other.server.clock = 9_000;
+    other.server.on = false;
+    await (await other.start({ teamId: "t2" })).refresh();
+    server.down = true;
+    other.server.down = true;
+    const one = await startOne();
+    expect((await other.start({ teamId: "t2", known: one.get() })).get().on).toBe(false);
 });

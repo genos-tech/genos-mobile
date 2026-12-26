@@ -6,13 +6,14 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Segments } from "@/components/segments";
-import { choices, useProjectFilter } from "@/features/choices/choices";
+import { choices, useProjectFilter, useProjectView } from "@/features/choices/choices";
 import { ProjectTitle } from "@/features/projects/project-title";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { icons, spacing } from "@/theme";
+import type { ProjectPart } from "@shared/choices";
 import {
     byStatus,
     currentSprint,
@@ -45,7 +46,6 @@ import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
 const NONE: TaskRow[] = [];
-type Part = "tasks" | "milestones" | "sprint";
 
 export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => void }) {
     const t = useMessages();
@@ -59,14 +59,29 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const [filter, setFilter] = useProjectFilter(id);
     const [typed, setTyped] = useState("");
     const query = typed.trim();
-    const [chosen, setChosen] = useState<Part>("tasks");
-    // A search is for tasks, wherever it is started.
-    const part = query ? "tasks" : chosen;
+    const [view, setView] = useProjectView(id);
     const planKey = `plan:${id}` as const;
     const plan = usePage(planKey);
     const retryPlan = useRetry(planKey);
-    const [unfolded, setUnfolded] = useState(false);
     const today = useToday();
+    const sprint = currentSprint(plan.value?.sprints ?? [], today);
+    /**
+     * Whether a kept sprint was over when the plan was first there: then the tasks are shown.
+     * Decided once a visit, so that a newer plan does not move the page under a finger.
+     */
+    const [over, setOver] = useState<boolean>();
+    if (over === undefined && plan.status === "ready") {
+        setOver(view.part === "sprint" && !sprint);
+    }
+    const chosen = over && view.part === "sprint" ? "tasks" : view.part;
+    const setChosen = (next: ProjectPart) => {
+        // A part asked for is shown, whatever it holds.
+        setOver(false);
+        setView({ part: next });
+    };
+    // A search is for tasks, wherever it is started.
+    const part = query ? "tasks" : chosen;
+    const unfolded = view.closed;
     // Finished tasks are not on the device: they are found, as in a search.
     const asking = query !== "" || (part === "tasks" && filter === "Closed");
     const search = useTaskSearch(asking ? query : null, {
@@ -94,7 +109,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         planned
             ? () => {
                   setChosen("milestones");
-                  setUnfolded(true);
+                  setView({ closed: true });
               }
             : null
     );
@@ -128,7 +143,6 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         );
     }, [asking, found, open, page.value, filter, userId]);
 
-    const sprint = currentSprint(plan.value?.sprints ?? [], today);
     const newMilestone = () =>
         router.push(
             part === "sprint" && sprint
@@ -144,7 +158,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const names = page.value?.statuses;
         const fold = {
             text: (count: number) => format(t.tasks.plan.closed, { count }),
-            toggle: () => setUnfolded((now) => !now),
+            toggle: () => setView({ closed: !unfolded }),
         };
         if (part === "milestones") {
             return milestoneRows(plan.value.milestones, names, unfolded, fold);
@@ -172,7 +186,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
             ...marks,
             ...works,
         ];
-    }, [part, plan.value, page.value, sprint, inSprint, open, unfolded, t]);
+    }, [part, plan.value, page.value, sprint, inSprint, open, unfolded, setView, t]);
 
     const newButton = <Button title={t.tasks.plan.new} onPress={newMilestone} />;
     const planEmpty =
@@ -295,7 +309,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     <>
                         {query ? null : (
                             <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
-                                <Segments<Part>
+                                <Segments<ProjectPart>
                                     grouped
                                     value={chosen}
                                     onChange={setChosen}

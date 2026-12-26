@@ -2,7 +2,15 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 import { log } from "@/platform/log";
-import { type Choices, createChoices, projectKey, withProjectFilter } from "@shared/choices";
+import {
+    type Choices,
+    createChoices,
+    FIRST_VIEW,
+    projectKey,
+    type ProjectView,
+    withProjectFilter,
+    withProjectView,
+} from "@shared/choices";
 import type { TaskFilter } from "@shared/task-list";
 
 export const choices = createChoices((error) =>
@@ -35,4 +43,14 @@ export function useProjectFilter(project: number): [TaskFilter, (next: TaskFilte
         [project, setFilters]
     );
     return [filters[projectKey(project)] ?? "all", set];
+}
+
+/** How one project's page is shown. */
+export function useProjectView(project: number): [ProjectView, (c: Partial<ProjectView>) => void] {
+    const [views, setViews] = useChoice("projectViews");
+    const set = useCallback(
+        (change: Partial<ProjectView>) => setViews((now) => withProjectView(now, project, change)),
+        [project, setViews]
+    );
+    return [views[projectKey(project)] ?? FIRST_VIEW, set];
 }
