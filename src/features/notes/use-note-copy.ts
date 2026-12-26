@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { useDataState } from "@/features/data/data";
+import { log } from "@/platform/log";
 import type { NoteKind } from "@shared/links";
 import type { NoteCopy } from "@shared/kept-notes";
 
@@ -22,6 +23,7 @@ export function useNoteCopy(kind: NoteKind, id: string) {
     );
     const [copy, setCopy] = useState<NoteCopy | null | undefined>(undefined);
     const copies = data?.noteCopies;
+    const [openedAt] = useState(() => Date.now());
 
     useFocusEffect(
         useCallback(() => {
@@ -42,11 +44,13 @@ export function useNoteCopy(kind: NoteKind, id: string) {
                 .read(kind, id)
                 .catch(() => null)
                 .then((kept) => {
+                    // Read off a real phone, next to when the editor shows its own text.
+                    if (kept) log.timing("note_copy.shown", { ms: Date.now() - openedAt });
                     setCopy((shown) => (shown === undefined ? kept : shown));
                     return quietly();
                 });
             return () => void setTimeout(() => void quietly(), SAVED_AFTER_MS);
-        }, [copies, kind, id])
+        }, [copies, kind, id, openedAt])
     );
     // A device whose database did not open has no copy.
     return { copy: state.status === "failed" ? null : copy, offline };
