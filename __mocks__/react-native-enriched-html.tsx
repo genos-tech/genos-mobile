@@ -94,6 +94,13 @@ export function EnrichedTextInput(props: Props) {
                               .replace(/(<\/(p|li)>)(?![\s\S]*<\/(p|li)>)/, `${mention} $1`)
                 );
             },
+            setImage: (src: string, width: number, height: number) => {
+                const image = `<img src="${escape(src)}" width="${width}" height="${height}" />`;
+                const inside = (html.current || fromText(""))
+                    .replace(/<br>\n<\/html>$/, "<p></p>\n</html>")
+                    .replace(/(<\/(p|li)>)(?![\s\S]*<\/(p|li)>)/, `${image}$1`);
+                set(inside);
+            },
             toggleBold: note("bold"),
             toggleItalic: note("italic"),
             toggleUnderline: note("underline"),
