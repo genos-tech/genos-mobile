@@ -1,4 +1,4 @@
-import { ApiError, apiUntil, createApi, type Transport } from "@shared/api";
+import { ApiError, apiUntil, createApi, createStreams, type Transport } from "@shared/api";
 import { LiveConnection, type LiveSocket } from "@shared/live";
 import { serverBase } from "@shared/url";
 
@@ -73,6 +73,21 @@ test("no token or no network is offline, and nothing is sent without a token", a
         token: async () => "a",
     });
     await expect(down.get("/x/")).rejects.toBeInstanceOf(ApiError);
+});
+
+test("a streamed answer is asked for without naming a type that the server does not list", async () => {
+    const open = jest.fn(() => ({
+        reply: Promise.resolve(reply(200)),
+        read: async () => {},
+        close: () => {},
+    }));
+    const token = async () => "a";
+    await createStreams({ base: "https://api.example.com", open, token })("/ask/", {}).reply;
+    expect(open).toHaveBeenCalledWith("https://api.example.com/ask/", {
+        method: "POST",
+        headers: { Accept: "*/*", Authorization: "Bearer a", "Content-Type": "application/json" },
+        body: "{}",
+    });
 });
 
 test("a full address is refused, so the token cannot go to another server", async () => {
