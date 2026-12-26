@@ -61,6 +61,7 @@ import {
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { AddSubTask } from "./add-sub-task";
 import { TagChips } from "./tag-chip";
 import { TitleRow } from "./title-row";
 import { useCommentActions } from "./use-comment-actions";
@@ -72,7 +73,7 @@ import { usePage, useTasks } from "./use-tasks";
 type Row =
     | { key: string; heading: string; count: number | string }
     | ({ key: string; child: TaskRow } & Place)
-    | { key: string; attached: TaskPage["task"] }
+    | { key: string; attached: TaskPage }
     | { key: string; note: string }
     | { key: string; fold: "closed" | "earlier"; count: number; open: boolean }
     | { key: string; comment: TaskComment };
@@ -145,7 +146,8 @@ export function TaskScreen({
             ...(finished
                 ? [{ key: "fold:closed", fold: "closed" as const, count: finished, open: closed }]
                 : []),
-            { key: "attached", attached: task },
+            // The line that adds a sub-task stands over the links, in the same row of the list.
+            { key: "attached", attached: value },
             { key: "comments", heading: t.tasks.comments, count: comments.length },
             ...(older
                 ? [{ key: "fold:earlier", fold: "earlier" as const, count: older, open: earlier }]
@@ -298,7 +300,12 @@ export function TaskScreen({
                                         }
                                     />
                                 ) : "attached" in item ? (
-                                    <Attached task={item.attached} />
+                                    <>
+                                        {item.attached.task.projectId === null ? null : (
+                                            <AddLine page={item.attached} />
+                                        )}
+                                        <Attached task={item.attached.task} />
+                                    </>
                                 ) : (
                                     <Comment
                                         comment={item.comment}
@@ -565,6 +572,18 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                 )}
             </View>
         </View>
+    );
+}
+
+function AddLine({ page: { task, statuses } }: { page: TaskPage }) {
+    const t = useMessages();
+    const edit = useEdits({ task, statuses });
+    return (
+        <AddSubTask
+            label={task.isMilestone ? t.tasks.addTask : t.tasks.addSubTask}
+            canAdd={edit.canEdit}
+            onAdd={edit.addSubTask}
+        />
     );
 }
 

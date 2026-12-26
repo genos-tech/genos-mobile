@@ -29,6 +29,10 @@ import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/t
 const mockPush = jest.fn();
 /** Whether the screen is the one that people see. */
 const mockFront = { now: true };
+jest.mock("expo-crypto", () => {
+    let made = 0;
+    return { randomUUID: () => `id-${(made += 1)}` };
+});
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars: make } = jest.requireActual("./helpers/task-bars");
@@ -1006,5 +1010,45 @@ describe("the tags of a task", () => {
                 tags: [{ tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" }],
             },
         });
+    });
+});
+
+describe("adding a sub-task", () => {
+    const setup = async (server = full()) => {
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Add sub-task" }));
+        return { server, field: screen.getByLabelText("Add sub-task") };
+    };
+
+    test("return adds it under this task, and the field is ready for the next", async () => {
+        const { server, field } = await setup();
+        await fireEvent.changeText(field, "Order the paper");
+        await fireEvent(field, "submitEditing");
+        expect(await screen.findByText("Order the paper")).toBeOnTheScreen();
+        expect(field.props.value).toBe("");
+        expect(server.written).toHaveLength(1);
+        expect(server.written[0]).toMatchObject({
+            body: { parent_task_id: 1, title: "Order the paper", is_init_task: false },
+        });
+    });
+
+    test("words that could not be added stay, and go again under the same id", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        server.lose = true;
+        const { field } = await setup(server);
+        await fireEvent.changeText(field, "Order the paper");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(alert).toHaveBeenCalled());
+        expect(field.props.value).toBe("Order the paper");
+        server.lose = false;
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(field.props.value).toBe(""));
+        const ids = server.written.map(
+            (one) => (one.body as { correlation_id: string }).correlation_id
+        );
+        expect(ids).toHaveLength(2);
+        expect(ids[0]).toBe(ids[1]);
+        expect(screen.getAllByText("Order the paper")).toHaveLength(1);
     });
 });

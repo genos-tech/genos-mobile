@@ -663,6 +663,9 @@ export const ja: Messages = {
         tags: "タグ",
         searchTags: "タグを検索",
         noTags: "このプロジェクトにはタグがありません",
+        addSubTask: "サブタスクを追加",
+        addTask: "タスクを追加",
+        newTitle: "タイトル",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

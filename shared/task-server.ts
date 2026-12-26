@@ -477,6 +477,27 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             });
         },
 
+        /** A new task under this one. The server makes one task for one `correlationId`. */
+        async addSubTask(parent: string, projectId: number, title: string, correlationId: string) {
+            await api.post("/api/v2/task/", {
+                correlation_id: correlationId,
+                team: await teamOf(projectId),
+                project: projectId,
+                assignee: null,
+                reporter: userId,
+                title,
+                priority: null,
+                effort_level: null,
+                status: "Open",
+                content: [{ type: "paragraph", content: [] }],
+                due_date: null,
+                links: null,
+                tags: [],
+                parent_task_id: Number(parent),
+                is_init_task: false,
+            });
+        },
+
         /** Not safe to repeat: every call is one more comment. */
         async comment(id: string, body: unknown[]) {
             await api.post("/api/v2/task/comment/", { task_id: Number(id), comment_body: body });

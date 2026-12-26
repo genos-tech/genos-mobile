@@ -81,7 +81,22 @@ export class FakeTaskServer {
         const { task_id: id, ...fields } = body;
         if (this.off !== null && fields.custom_status === this.off)
             throw new ApiError("rejected", 400, true);
-        if (path === "/api/v2/task/") {
+        if (path === "/api/v2/task/" && id === undefined) {
+            if (!this.tasks.some((row) => row.correlationId === fields.correlation_id)) {
+                const parent = this.find(String(fields.parent_task_id))!;
+                this.tasks.push({
+                    ...parent,
+                    id: 500 + this.tasks.length,
+                    title: fields.title,
+                    status: "Open",
+                    assigneeId: null,
+                    assigneeName: null,
+                    parentTaskId: fields.parent_task_id,
+                    isMilestone: false,
+                    correlationId: fields.correlation_id,
+                });
+            }
+        } else if (path === "/api/v2/task/") {
             const own: Record<string, string> = {
                 custom_status: "customStatusId",
                 assignee: "assigneeId",

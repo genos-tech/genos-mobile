@@ -651,6 +651,18 @@ export function createTasks(options: TasksOptions) {
             void commented(`task:${id}`);
         },
 
+        /** Returns when the new task is on the page. Rejects when it was not added. */
+        async addSubTask(
+            id: string,
+            projectId: number,
+            title: string,
+            correlationId: string
+        ): Promise<void> {
+            await online().addSubTask(id, projectId, title, correlationId);
+            await refresh(`task:${id}`);
+            void refreshShown();
+        },
+
         /** The project's tags. Null: they could not be asked. */
         tags: (projectId: number): Promise<Tag[] | null> =>
             server && !offline

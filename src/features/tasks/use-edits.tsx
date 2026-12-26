@@ -181,6 +181,16 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         asking,
         tags: task.tags && task.projectId !== null ? () => void (isOnline() && tags()) : undefined,
         canEdit: isOnline,
+        addSubTask: async (title: string, correlationId: string) => {
+            try {
+                if (!tasks || task.projectId === null) throw new Error("no project");
+                await tasks.addSubTask(task.id, task.projectId, title, correlationId);
+                haptics.success();
+            } catch (error) {
+                say(whyNot(error));
+                throw error;
+            }
+        },
         title: async (title: string) => {
             haptics.selection();
             try {

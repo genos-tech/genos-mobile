@@ -639,6 +639,9 @@ export const en = {
         tags: "Tags",
         searchTags: "Search tags",
         noTags: "This project has no tags",
+        addSubTask: "Add sub-task",
+        addTask: "Add task",
+        newTitle: "Title",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",
