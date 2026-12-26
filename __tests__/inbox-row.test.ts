@@ -165,7 +165,9 @@ test("reminders say what they are about, and open it", () => {
         app: { screen: "task", id: "207", commentId: "31" },
     });
     const task = { kind: "task_reminder", href: "/workspace/tasks/project/4/task/207" };
-    expect(row(reminder(task)).target).toEqual({ app: { screen: "task", id: "207" } });
+    expect(row(reminder(task)).target).toEqual({
+        app: { screen: "task", id: "207", projectId: "4" },
+    });
     expect(says(reminder({ ...task, is_milestone: true }))).toBe("Reminder for this milestone");
 });
 
@@ -261,7 +263,9 @@ test("what an AI app did is said as on the web, and opened", () => {
         items: [{ ...task, id: 31 }],
     });
     expect(says(comment)).toBe("Claude commented on KSK-1");
-    expect(row(comment).target).toEqual({ app: { screen: "task", id: "1", commentId: "31" } });
+    expect(row(comment).target).toEqual({
+        app: { screen: "task", id: "1", commentId: "31", projectId: "4" },
+    });
     const gone = did({
         app: "Claude",
         verb: "deleted",

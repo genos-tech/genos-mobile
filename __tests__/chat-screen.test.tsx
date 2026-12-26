@@ -81,8 +81,14 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
-jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("@/features/data/data", () => ({
+    useDataState: jest.fn(),
+    retryData: jest.fn(),
+    openData: () => null,
+    whenStarted: async () => {},
+}));
 jest.mock("@/features/session/session", () => ({
+    session: { state: { status: "signed-out" } },
     useSessionState: () => ({
         status: "signed-in",
         account: { userId: "me", teamId: "t", name: "Mika Lund" },

@@ -1,7 +1,8 @@
 /** Join a team or create one: what the person sees for each answer. */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { TeamEntry } from "@/features/teams/team-entry";
+import { holdInvitation, waitingInvitation } from "@/features/teams/invitation";
 import { ApiError } from "@shared/api";
 import type { TeamDoor } from "@shared/team-door";
 
@@ -73,6 +74,27 @@ test("an invitation is taken at once, whatever the case of its address", async (
     await press("Join team");
     await waitFor(() => expect(onTeam).toHaveBeenCalledWith("t7"));
     expect(door.ask).not.toHaveBeenCalled();
+});
+
+test("a tapped invitation is shown at once, and taken only when the person says so", async () => {
+    holdInvitation("abc");
+    const { door, onTeam } = await setup();
+    expect(await screen.findByLabelText("Kiosk Works, You are invited")).toBeOnTheScreen();
+    expect(door.invitation).toHaveBeenCalledTimes(1);
+    expect(door.invitation).toHaveBeenCalledWith("abc");
+    expect(door.accept).not.toHaveBeenCalled();
+    expect(waitingInvitation()).toBeNull();
+    await press("Join team");
+    await waitFor(() => expect(onTeam).toHaveBeenCalledWith("t7"));
+});
+
+test("one that is tapped while the screen is up takes the place of what was there", async () => {
+    const { door } = await setup({ invitation: jest.fn(async () => null) });
+    await press("Create");
+    await act(async () => holdInvitation("old"));
+    expect(await screen.findByText(/not valid any more/)).toBeOnTheScreen();
+    expect(door.invitation).toHaveBeenCalledWith("old");
+    expect(field().props.value).toBe("https://genosai.dev/accept-invite?token=old");
 });
 
 test.each<[string, string, Partial<TeamDoor>, RegExp]>([
