@@ -11,8 +11,8 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/button";
+import { Menu } from "@/components/menu";
 import { MessageView } from "@/components/message-view";
-import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useUnlisted } from "@/features/chat-page/use-chat-profile";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
@@ -37,9 +37,11 @@ import { BarTitle, Conversation } from "./conversation";
 import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { ReadOnly } from "./read-only";
+import { ThreadLinkRows } from "./thread-links";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
 import { useRead, useThread } from "./use-room";
+import { useThreadLinks } from "./use-thread-links";
 import { writeMessage } from "./write-message";
 
 const VIEWABILITY = { viewAreaCoveragePercentThreshold: 10, minimumViewTime: 250 };
@@ -72,7 +74,7 @@ export function ThreadScreen({
     const archived = !!unlisted?.archived;
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(
+    const { menu, rows, editing, stopEditing, save, copied, ...acts } = useMessageActions(
         me,
         times,
         undefined,
@@ -207,27 +209,59 @@ export function ThreadScreen({
     };
 
     const name = chat ? chatName(chat, userId, t.chats.row) : t.detail.chat;
+    const links = useThreadLinks({
+        data,
+        root,
+        kind: (chat ?? unlisted)?.kind,
+        chatName: name,
+        archived,
+        offline,
+        onCopyLink: (message) => void acts.copyLink(message),
+        onMakeTask: acts.makeTask,
+        onMessage: rows.menu,
+    });
     const title = (
         <Stack.Screen
             options={{
                 title: t.chat.thread.title,
-                headerTitle: () => <BarTitle name={t.chat.thread.title} detail={name} />,
+                headerTitle: () => (
+                    <BarTitle
+                        name={t.chat.thread.title}
+                        detail={name}
+                        muted={links.muted ? t.chats.row.muted : null}
+                    />
+                ),
                 headerRight:
                     root && status !== "gone"
                         ? () => (
-                              <Press
-                                  accessibilityRole="button"
-                                  accessibilityLabel={t.chat.menu}
-                                  onPress={() => rows.menu(root)}
-                                  style={{
-                                      width: MIN_TOUCH,
-                                      height: MIN_TOUCH,
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                  }}
+                              <Menu
+                                  label={t.chat.thread.menu}
+                                  items={links.items}
+                                  disabled={links.making}
+                                  testPress="thread-menu"
+                                  style={{ width: MIN_TOUCH, height: MIN_TOUCH }}
                               >
-                                  <SymbolView name="ellipsis" tintColor={colors.text} size={22} />
-                              </Press>
+                                  {(pressed) => (
+                                      <View
+                                          style={{
+                                              flex: 1,
+                                              alignItems: "center",
+                                              justifyContent: "center",
+                                              opacity: pressed ? 0.5 : 1,
+                                          }}
+                                      >
+                                          {links.making ? (
+                                              <ActivityIndicator color={colors.textSecondary} />
+                                          ) : (
+                                              <SymbolView
+                                                  name="ellipsis"
+                                                  tintColor={colors.text}
+                                                  size={22}
+                                              />
+                                          )}
+                                      </View>
+                                  )}
+                              </Menu>
                           )
                         : undefined,
             }}
@@ -342,6 +376,7 @@ export function ThreadScreen({
                                         on={rows}
                                         fold={foldOf(root.id)}
                                     />
+                                    <ThreadLinkRows task={links.task} note={links.note} />
                                     {count ? (
                                         <Divider
                                             label={format(t.chat.thread.replies, { count })}

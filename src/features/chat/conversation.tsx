@@ -1,4 +1,5 @@
 import { useIsFocused } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -170,9 +171,12 @@ export function BarTitle({
     name,
     detail,
     picture,
+    muted,
 }: {
     name: string;
     detail?: string;
+    /** It sends no notifications. */
+    muted?: string | null;
     /** Before the words: whose chat it is. */
     picture?: ReactNode;
 }) {
@@ -181,15 +185,30 @@ export function BarTitle({
         <View
             accessible
             accessibilityRole="header"
-            accessibilityLabel={detail ? `${name}, ${detail}` : name}
+            accessibilityLabel={[name, detail, muted].filter(Boolean).join(", ")}
             style={{ maxWidth, flexDirection: "row", alignItems: "center", gap: spacing.sm }}
         >
             {picture}
             <View style={{ flexShrink: 1, alignItems: picture ? "flex-start" : "center" }}>
                 {/* The bar has a fixed height, as the system's own title has. */}
-                <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                    {name}
-                </ThemedText>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                    <ThemedText
+                        variant="headline"
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.2}
+                        style={{ flexShrink: 1 }}
+                    >
+                        {name}
+                    </ThemedText>
+                    {muted ? (
+                        <SymbolView
+                            testID="mark-muted"
+                            name="bell.slash.fill"
+                            tintColor={colors.textTertiary}
+                            size={14}
+                        />
+                    ) : null}
+                </View>
                 {detail ? (
                     <ThemedText variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.2}>
                         {detail}

@@ -603,6 +603,34 @@ check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTes
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
+# A muted thread with a task and a note, and what its "…" offers.
+about=("${reply[@]}" -genosTestThread 1)
+check thread-about-light light thread "${about[@]}"
+more check thread-about-dark dark thread "${about[@]}"
+check thread-about-japanese light thread "${about[@]}" "${japanese[@]}"
+largest thread-about-large-text light thread "${about[@]}"
+check thread-menu-light light thread-menu "${about[@]}" -genosTestPress thread-menu
+more check thread-menu-dark dark thread-menu "${about[@]}" -genosTestPress thread-menu
+# What a connected AI app wrote for the person to send: over the field, in it, and discarded.
+draft=("${chat[@]}" -genosTestDrafts claude)
+check chat-draft-light light chat "${draft[@]}"
+check chat-draft-dark dark chat "${draft[@]}"
+check chat-draft-japanese light chat "${draft[@]}" "${japanese[@]}"
+largest chat-draft-large-text light chat "${draft[@]}"
+check chat-draft-long-light light chat "${chat[@]}" -genosTestDrafts long
+more largest chat-draft-long-large-text light chat "${chat[@]}" -genosTestDrafts long
+more check chat-draft-table-dark dark chat "${chat[@]}" -genosTestDrafts table
+more check chat-draft-table-japanese light chat "${chat[@]}" -genosTestDrafts table "${japanese[@]}"
+check chat-draft-used-light light app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+more check chat-draft-used-dark dark app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+largest chat-draft-used-large-text light app-draft-use "${draft[@]}" -genosTestPress app-draft-use
+check chat-draft-discarded-light light app-draft-discard "${draft[@]}" \
+    -genosTestPress app-draft-discard
+check chat-draft-typing-light light write "${draft[@]}" -genosTestPress write
+check thread-draft-light light thread "${thread[@]}" -genosTestDrafts other
+check chats-drafts-light light chats -genosTestSession 1 -genosTestDrafts claude
+more check chats-drafts-japanese dark chats -genosTestSession 1 -genosTestDrafts chatgpt \
+    "${japanese[@]}"
 # Screens behind a button: the test build opens them itself.
 capture=(-genosTestSession 1 -genosTestPath /capture)
 check capture-light light capture "${capture[@]}"

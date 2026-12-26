@@ -88,6 +88,8 @@ export interface Unsent {
     attachments?: Attachment[];
     /** Why it failed, if that was a file. */
     problem?: SendProblem;
+    /** The AI app's draft its text came from. */
+    draftId?: string;
 }
 
 /** What just changed on the device, so an open screen reads only that again. */

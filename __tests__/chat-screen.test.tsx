@@ -31,6 +31,7 @@ import * as picker from "@/platform/pick";
 import { createActions } from "@shared/actions";
 import { createEmoji } from "@shared/emoji-store";
 import { type Api, ApiError } from "@shared/api";
+import { createAppDrafts } from "@shared/app-drafts";
 import type { RefWords } from "@shared/body";
 import { createCapture } from "@shared/capture";
 import { createFlags } from "@shared/flags";
@@ -43,6 +44,7 @@ import { createRoom } from "@shared/room";
 import { createSafety } from "@shared/safety";
 import { createSearch } from "@shared/search";
 import { createThread } from "@shared/thread";
+import { createThreadLinks } from "@shared/thread-links";
 import { createSync } from "@shared/sync";
 
 import { chooseFrom, menuChoices } from "./helpers/menu";
@@ -164,11 +166,18 @@ async function setup(
         older = [] as Message[],
         lost = false,
         kind = chat.kind,
+        /** What the server says for a path: drafts of AI apps, and what belongs to a thread. */
+        answers = {} as Record<string, unknown>,
     } = {}
 ) {
     const db = nodeDatabase();
     await migrate(db);
     const store = createStore(db);
+    const writes = {
+        put: jest.fn(async (_path: string, _body: unknown): Promise<unknown> => ({})),
+        post: jest.fn(async (_path: string, _body: unknown): Promise<unknown> => ({})),
+        delete: jest.fn(async (_path: string): Promise<unknown> => ({})),
+    };
     const link: { up: boolean; answer: unknown; olderDown?: boolean; lost?: boolean } = {
         up: true,
         answer: null,
@@ -177,6 +186,8 @@ async function setup(
     const api = {
         get: async (path: string, query: Record<string, string> = {}) => {
             if (down) throw new Error("down");
+            if (path in answers) return answers[path];
+            if (path.startsWith("/api/v2/")) throw new ApiError("offline");
             if (path.endsWith("/around/")) {
                 if (link.lost) throw new Error("down");
                 const main = history.filter((m) => !m.isThreadReply);
@@ -201,6 +212,7 @@ async function setup(
             const messages = path.endsWith("/messages/") ? history : replies;
             return { server_time: new Date(START).toISOString(), data: { messages } };
         },
+        ...writes,
     } as unknown as Api;
     await store.putChats([{ ...chat, kind, unreadCount: unread }], []);
     let ids = 0;
@@ -280,6 +292,10 @@ async function setup(
         today: () => "2026-12-24",
     });
     running.push(flags, capture);
+    const appDrafts = createAppDrafts({ store, api });
+    if (Object.keys(answers).length) await appDrafts.onConnected();
+    running.push(appDrafts);
+    const threadLinks = createThreadLinks({ api, teamId: "t", userId: "me" });
     const emoji = createEmoji({ store, server: null });
     await emoji.open();
     const people = async () => [
@@ -314,7 +330,7 @@ async function setup(
     };
     const data = {
         ...{ store, sync, chats, room, thread, search, rooms, reads, actions, people, outgoing },
-        ...{ flags, capture, emoji },
+        ...{ flags, capture, emoji, appDrafts, threadLinks },
         ...naming,
         userId: "me",
     };
@@ -322,7 +338,7 @@ async function setup(
     jest.mocked(useDataState).mockReturnValue(state);
     return {
         ...{ store, sync, chats, link, reads, data, did, sent, uploads, outgoing, flags },
-        ...{ capture, emoji },
+        ...{ capture, emoji, appDrafts, writes },
     };
 }
 
@@ -967,6 +983,271 @@ const showThread = async () => {
     await settle();
     return view;
 };
+
+describe("a draft of an AI app", () => {
+    const said = (value: string) => paragraph({ type: "text", text: value, styles: {} });
+    const from = (app: string, over: object = {}) => ({
+        "/api/v2/runtime-config/": { chat_drafts: true },
+        "/api/v3/chat/drafts/": {
+            drafts: [
+                {
+                    id: "d1",
+                    channel_id: "c1",
+                    thread_root_id: null,
+                    body: [said("Thursday works."), said("I bring the prints.")],
+                    app,
+                    updated_at: new Date(START).toISOString(),
+                    expires_at: null,
+                    ...over,
+                },
+            ],
+        },
+    });
+    const press = async (name: string) => {
+        await fireEvent.press(screen.getByRole("button", { name }));
+        await settle();
+    };
+    /** Nobody has read the words in the first moment. */
+    const later = () => act(async () => void (await new Promise((done) => setTimeout(done, 650))));
+
+    test("is read over the field, put in it with a tap, and sent only with Send", async () => {
+        const answers = from("claude");
+        const { sent, did } = await setup([message(1)], { answers });
+        await show();
+        expect(screen.getByLabelText(/^Draft from Claude, /)).toBeOnTheScreen();
+        expect(screen.getByText("Thursday works.\nI bring the prints.")).toBeOnTheScreen();
+        // The card itself has nothing that sends.
+        expect(screen.queryByRole("button", { name: "Send" })).toBeDisabled();
+        await press("Use");
+        expect(field().props.value).toBe("Thursday works.\nI bring the prints.");
+        expect(screen.queryByTestId("app-draft")).toBeNull();
+        expect(screen.getByTestId("app-draft-source")).toBeOnTheScreen();
+        // The second tap of a double one does not send what nobody has read.
+        await press("Send");
+        expect(sent).toEqual([]);
+        expect(did).not.toHaveBeenCalled();
+        await later();
+        // The server erases it with the message.
+        answers["/api/v3/chat/drafts/"].drafts = [];
+        await press("Send");
+        expect(sent).toEqual([
+            expect.objectContaining({
+                body: [said("Thursday works."), said("I bring the prints.")].map((one) =>
+                    expect.objectContaining({ type: one.type })
+                ),
+                metadata: { draftId: "d1" },
+            }),
+        ]);
+        expect(field().props.value).toBe("");
+        expect(screen.queryByTestId("app-draft-source")).toBeNull();
+        expect(screen.queryByTestId("app-draft")).toBeNull();
+    });
+
+    test("goes under what was typed, which is never replaced", async () => {
+        await setup([message(1)], { answers: from("chatgpt") });
+        await show();
+        await fireEvent.changeText(field(), "Hi Ben,");
+        expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
+        await press("Add below");
+        expect(field().props.value).toBe("Hi Ben,\nThursday works.\nI bring the prints.");
+    });
+
+    test("is offered again when the field is emptied", async () => {
+        const { sent } = await setup([message(1)], { answers: from("claude") });
+        await show();
+        await press("Use");
+        await fireEvent.changeText(field(), "");
+        await settle();
+        expect(screen.getByTestId("app-draft")).toBeOnTheScreen();
+        // What is written then is the person's own.
+        await fireEvent.changeText(field(), "My own words");
+        await later();
+        await press("Send");
+        expect(sent).toEqual([expect.not.objectContaining({ metadata: expect.anything() })]);
+        expect(screen.getByTestId("app-draft")).toBeOnTheScreen();
+    });
+
+    test("can be discarded, and that can be taken back", async () => {
+        const { writes } = await setup([message(1)], { answers: from("claude") });
+        await show();
+        await press("Discard");
+        expect(screen.getByText("Draft discarded")).toBeOnTheScreen();
+        expect(screen.queryByText(/Thursday works/)).toBeNull();
+        await press("Undo");
+        expect(screen.getByText(/Thursday works/)).toBeOnTheScreen();
+        expect(writes.delete).not.toHaveBeenCalled();
+    });
+
+    test("with a table says before that only its words come into the field", async () => {
+        const cell = (value: string) => [{ type: "text", text: value, styles: {} }];
+        const table = {
+            type: "table",
+            content: { type: "tableContent", rows: [{ cells: [cell("A2"), cell("48")] }] },
+        };
+        await setup([message(1)], { answers: from("someone", { body: [table] }) });
+        await show();
+        expect(screen.getByLabelText(/^Draft from AI, /)).toBeOnTheScreen();
+        await press("Use as plain text");
+        expect(field().props.value).toBe("A2 | 48");
+    });
+
+    test("for a thread waits there, not in the chat", async () => {
+        const { sent } = await setup([message(1, { replyCount: 1 })], {
+            replies: [reply(2)],
+            answers: from("claude", { thread_root_id: "m00001" }),
+        });
+        const view = await show();
+        expect(screen.queryByTestId("app-draft")).toBeNull();
+        await view.unmount();
+        await showThread();
+        await press("Use");
+        await later();
+        await press("Send");
+        expect(sent).toEqual([
+            expect.objectContaining({ parent_id: "m00001", metadata: { draftId: "d1" } }),
+        ]);
+    });
+
+    test("is not over a message that is being edited", async () => {
+        await setup([message(1, { sender: { userId: "me", userName: "Mika Lund" } })], {
+            answers: from("claude"),
+        });
+        await show();
+        await fireEvent(screen.getByText("Text 1"), "longPress");
+        await settle();
+        await pick("Edit");
+        expect(screen.queryByTestId("app-draft")).toBeNull();
+    });
+});
+
+describe("what belongs to a thread", () => {
+    const TASK = "/api/v2/task/getTaskByThreadId/";
+    const NOTE = "/api/v2/note/chat/";
+    const PREFERENCES = "/api/v2/user/notification-preferences/";
+    const other = { target_type: "thread", target_id: "m9", chat_type: 1, label: "x" };
+    const nothing = { [TASK]: {}, [NOTE]: [], [PREFERENCES]: { muted_targets: [other] } };
+    const offers = () => menuChoices("Thread options");
+    const choose = async (name: string) => {
+        await chooseFrom("Thread options", name);
+        await settle();
+    };
+    const open = async (
+        answers: Record<string, unknown>,
+        over: Partial<Message> = {},
+        kind = 1
+    ) => {
+        const made = await setup([message(1, { replyCount: 1, ...over })], {
+            replies: [reply(2)],
+            answers,
+            kind,
+        });
+        await showThread();
+        // The header is drawn by the navigation.
+        const { headerRight } = mockHeader as { headerRight?: () => React.ReactElement };
+        await screen.rerender(
+            <>
+                <ThreadScreen chatId="c1" rootId="m00001" />
+                {headerRight?.()}
+            </>
+        );
+        await settle();
+        return made;
+    };
+
+    test("its task and its note are shown, and opened", async () => {
+        await open({
+            [TASK]: [{ id: 7, displayId: "KSK-7", title: "Print", status: { status: "WIP" } }],
+            [NOTE]: [
+                { noteId: 9, title: "A page", parentNoteId: 8 },
+                { noteId: 8, title: "Samples", parentNoteId: null },
+            ],
+            [PREFERENCES]: { muted_targets: [] },
+        });
+        await fireEvent.press(screen.getByLabelText("Open task: KSK-7 Print, WIP"));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/task/7");
+        await fireEvent.press(screen.getByLabelText("Open note: Samples"));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/note/8?kind=chat");
+    });
+
+    test("without them they can be made: a task in quick capture, tied to the thread", async () => {
+        const { capture } = await open(nothing);
+        expect(screen.queryByLabelText(/^Open /)).toBeNull();
+        expect(offers()).toEqual([
+            ...["Create task", "Create note", "Copy link", "Mute notifications"],
+            "Message actions",
+        ]);
+        await choose("Create task");
+        expect(capture.get().draft).toMatchObject({
+            kind: "task",
+            text: "Text 1",
+            thread: { kind: 1, chatId: "c1", rootId: "m00001" },
+        });
+    });
+
+    test("a note is made once, and opened", async () => {
+        const { writes } = await open(nothing);
+        let answer = (_: object) => {};
+        writes.post.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        await choose("Create note");
+        await choose("Create note");
+        expect(writes.post).toHaveBeenCalledTimes(1);
+        expect(writes.post).toHaveBeenCalledWith(
+            NOTE,
+            expect.objectContaining({ is_thread: true, thread_id: "m00001", title: "Text 1" })
+        );
+        await act(async () => answer({ noteId: 31, title: "Text 1" }));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/note/31?kind=chat");
+        expect(screen.getByLabelText("Open note: Text 1")).toBeOnTheScreen();
+    });
+
+    test("a note that was not made says why", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { writes } = await open(nothing);
+        writes.post.mockRejectedValue(new ApiError("offline"));
+        await choose("Create note");
+        expect(alert).toHaveBeenCalledWith(
+            "The note was not made",
+            "You’re offline. Try again when you’re connected."
+        );
+        alert.mockRestore();
+    });
+
+    /** The navigation draws the title from what the screen says last. */
+    const mutedMark = () => (mockHeader.headerTitle!().props as { muted: string | null }).muted;
+
+    test("it is muted, and the other muted ones are kept", async () => {
+        const { writes } = await open(nothing);
+        expect(mutedMark()).toBeNull();
+        await choose("Mute notifications");
+        const mine = { target_type: "thread", target_id: "m00001", chat_type: 1 };
+        expect(writes.put).toHaveBeenCalledWith(PREFERENCES, {
+            muted_targets: [other, { ...mine, label: "Ben Okafor: Text 1" }],
+        });
+        expect(mutedMark()).toBe("Muted");
+    });
+
+    test("a mute that fails is taken back, and says so", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const { writes } = await open(nothing);
+        writes.put.mockRejectedValue(new ApiError("server", 500));
+        await choose("Mute notifications");
+        expect(alert).toHaveBeenCalledTimes(1);
+        expect(mutedMark()).toBeNull();
+        alert.mockRestore();
+    });
+
+    test("in a project the thread is about its task: nothing else is made", async () => {
+        await open({ [PREFERENCES]: { muted_targets: [] } }, { taskId: 12 } as never, 3);
+        expect(offers()).toEqual([
+            ...["Open task", "Copy link", "Mute notifications", "Message actions"],
+        ]);
+    });
+
+    test("what the server has not said is not offered", async () => {
+        await open({});
+        expect(offers()).toEqual(["Copy link", "Message actions"]);
+    });
+});
 
 test("the replies under a message open its thread", async () => {
     await setup([message(1, { replyCount: 2 })], { replies: [reply(2), reply(3)] });

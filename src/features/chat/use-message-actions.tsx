@@ -19,6 +19,7 @@ import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { canPin } from "@shared/chat-pins";
+import type { CaptureThread } from "@shared/capture";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose, editable, type NamedPicture } from "@shared/compose";
@@ -75,6 +76,9 @@ export function useMessageActions(
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
     /** Says that a link was copied, for a few seconds. */
     copied: string | null;
+    copyLink: (message: Message) => Promise<void>;
+    /** Quick capture, for the task of a thread. */
+    makeTask: (message: Message, thread: CaptureThread) => void;
 } {
     const t = useMessages();
     const state = useDataState();
@@ -188,7 +192,7 @@ export function useMessageActions(
         void outcome?.then(tell, () => tell("refused"));
     };
     /** Quick capture opens with the words of the message, and a link back to it. */
-    const capture = (kind: "todo" | "task", message: Message) => {
+    const capture = (kind: "todo" | "task", message: Message, thread?: CaptureThread) => {
         if (!data) return;
         const chat = data.chats.get().chats.find(({ id }) => id === message.channelId) ?? null;
         const sender = (message.sender as { userName?: string } | null)?.userName;
@@ -204,7 +208,7 @@ export function useMessageActions(
             href: messageAddress(message, chat),
             from: t.chat.source[placeOf(message, chat?.kind)],
         };
-        const taken = data.capture.take({ kind, text, project, source });
+        const taken = data.capture.take({ kind, text, project, source, thread });
         // The text is in the sheet all the same.
         taken.catch(() => {});
         router.push("/capture");
@@ -364,6 +368,8 @@ export function useMessageActions(
         /** The menu line that reports a message: none where it cannot be. */
         reportItems: report,
         copied,
+        copyLink,
+        makeTask: (message, thread) => capture("task", message, thread),
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people, emoji) {

@@ -28,6 +28,13 @@ export interface CaptureSource {
     from: string;
 }
 
+/** The thread a task is made from. The server keeps one task for one thread. */
+export interface CaptureThread {
+    kind: number;
+    chatId: string;
+    rootId: string;
+}
+
 /** What is in the sheet. Kept on the device while it is written. */
 export interface CaptureDraft {
     kind: CaptureKind;
@@ -40,6 +47,8 @@ export interface CaptureDraft {
     person: Person | null;
     due: string | null;
     source?: CaptureSource | null;
+    /** Only a task is tied to it. */
+    thread?: CaptureThread;
     /** Its words came from somewhere else: they are never joined with what someone typed. */
     apart?: boolean;
     /** What was half written before a message was taken. It comes back after that. */
@@ -414,12 +423,19 @@ export function createCapture(options: CaptureOptions) {
 
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
-        const { kind, day, remindAt, project, person, due, source, apart } = item;
+        const { kind, day, remindAt, project, person, due, source, thread, apart } = item;
         const own = { kind, day, remindAt, project, person, due };
         const { draft } = state;
         // A link belongs to one text only, so these do not become one.
         if (source || draft.source || apart || draft.apart) {
-            return { ...own, text: item.text, source, apart, aside: worthKeeping(draft) };
+            return {
+                ...own,
+                text: item.text,
+                source,
+                ...(thread && { thread }),
+                apart,
+                aside: worthKeeping(draft),
+            };
         }
         const text = [item.text, draft.text].filter((part) => part.trim()).join("\n");
         return { ...own, text, aside: draft.aside };
@@ -516,7 +532,7 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & {
+            fields: Pick<CaptureDraft, "kind" | "text" | "project" | "thread"> & {
                 source: CaptureSource | null;
             }
         ): Promise<void> {
