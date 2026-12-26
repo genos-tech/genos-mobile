@@ -339,6 +339,10 @@ function Root() {
                             options={{ ...sheet, ...sheetBar, title: t.huddle.invite.title }}
                         />
                         <Stack.Screen
+                            name="call-things"
+                            options={{ ...sheet, ...sheetBar, title: t.huddle.things.title }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />

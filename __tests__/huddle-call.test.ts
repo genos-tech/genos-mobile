@@ -8,6 +8,7 @@ import {
 } from "@shared/huddle-call";
 import { ApiError } from "@shared/api";
 import { REACTION_MS } from "@shared/huddle-signals";
+import type { SharedThing } from "@shared/huddle-things";
 import {
     createHuddles,
     HuddleRefused,
@@ -39,6 +40,9 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
     const stay = jest.fn(async () => {});
     const ringable = jest.fn(async () => ["clara"]);
     const ring = jest.fn(async (_huddle: string, _user: string) => {});
+    const things = jest.fn(async (): Promise<SharedThing[]> => []);
+    const putOn = jest.fn(async () => {});
+    const takeOff = jest.fn(async () => {});
     const onHand = jest.fn();
     const sent: [string, string?][] = [];
     const huddles = createHuddles({
@@ -57,7 +61,7 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
     const onEnd = jest.fn();
     const onStayFailed = jest.fn();
     const call = createHuddleCall<string>({
-        server: { live, join, stay, ringable, ring },
+        server: { live, join, stay, ringable, ring, things, putOn, takeOff },
         huddles,
         userId: ME,
         onEnd,
@@ -108,6 +112,9 @@ function setUp({ kind = 2, others = ["ben"] }: { kind?: number; others?: string[
         stay,
         ringable,
         ring,
+        things,
+        putOn,
+        takeOff,
         onHand,
         sent,
         rooms,
@@ -449,5 +456,45 @@ describe("ringing somebody into the call", () => {
         const late = call.get()!.ringingUntil!;
         await call.ring("ben");
         expect(call.get()!.ringingUntil).toBeGreaterThan(late);
+    });
+});
+
+describe("what is on the call", () => {
+    const task: SharedThing = { kind: "task", id: 5, projectId: 1, sharedBy: "ben" };
+    const note: SharedThing = { kind: "note", id: 6, noteType: 1, sharedBy: ME };
+
+    test("is read on the way in, and each time the server says that the call changed", async () => {
+        const { call, enter, things, huddles, wait } = setUp();
+        things.mockResolvedValueOnce([task]);
+        await enter();
+        expect(call.get()!.things).toEqual([task]);
+        const asked = things.mock.calls.length;
+        things.mockResolvedValueOnce([note, task]);
+        huddles.onEvent("huddle.updated", {
+            huddleId: "h1",
+            channelId: "c1",
+            participants: [place("ben"), place(ME)],
+        });
+        await wait();
+        expect(things).toHaveBeenCalledTimes(asked + 1);
+        expect(call.get()!.things).toEqual([note, task]);
+        // A server without the list, or a lost request: what is shown stays.
+        things.mockRejectedValueOnce(new ApiError("offline"));
+        await call.putOn(task);
+        expect(call.get()!.things).toEqual([note, task]);
+    });
+
+    test("taken off it goes at once, and is back after a no", async () => {
+        const { call, enter, things, takeOff } = setUp();
+        things.mockResolvedValue([note, task]);
+        await enter();
+        takeOff.mockRejectedValueOnce(new ApiError("offline"));
+        const done = call.takeOff(note);
+        expect(call.get()!.things).toEqual([task]);
+        await expect(done).resolves.toBe("failed");
+        expect(call.get()!.things).toEqual([note, task]);
+        things.mockResolvedValue([task]);
+        await expect(call.takeOff(note)).resolves.toBeNull();
+        expect(call.get()!.things).toEqual([task]);
     });
 });

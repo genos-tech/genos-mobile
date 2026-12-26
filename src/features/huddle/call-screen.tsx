@@ -14,17 +14,20 @@ import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
+import { useChat } from "@/features/chats/use-chats";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
 
 import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
-import { showPeople } from "./open-huddle";
+import { openChatOfCall, showPeople } from "./open-huddle";
 import { ReactTray } from "./react-tray";
 import { ROUND, RoundButton } from "./round-button";
 import { SignalMarks } from "./signal-marks";
+import { ThingsLine } from "./things";
 import { timeOf, useEverySecond } from "./time";
 
 const GAP = spacing.sm;
@@ -38,6 +41,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const insets = useSafeAreaInsets();
     const window = useWindowDimensions();
     const call = useCall();
+    const chat = useChat(call?.channelId ?? "");
     const [reacting, setReacting] = useState(false);
     const focused = useIsFocused();
     const [area, setArea] = useState({ width: 0, height: 0 });
@@ -102,11 +106,13 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     paddingHorizontal: spacing.sm,
                 }}
             >
-                <BarButton
-                    icon="chevron.down"
-                    label={t.controls.minimize}
-                    onPress={() => router.back()}
-                />
+                <View style={{ width: chat && !moved ? 2 * MIN_TOUCH : undefined }}>
+                    <BarButton
+                        icon="chevron.down"
+                        label={t.controls.minimize}
+                        onPress={() => router.back()}
+                    />
+                </View>
                 <View style={{ flex: 1, alignItems: "center" }}>
                     <ThemedText
                         variant="headline"
@@ -122,13 +128,24 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     // As wide as the arrow, so that the name stands in the middle.
                     <View style={{ width: MIN_TOUCH }} />
                 ) : (
-                    <BarButton
-                        icon="person.badge.plus"
-                        label={t.invite.title}
-                        onPress={showPeople}
-                    />
+                    <>
+                        {chat ? (
+                            <BarButton
+                                icon="bubble.left"
+                                dot={isUnread(chat)}
+                                label={isUnread(chat) ? t.openChatNew : t.openChat}
+                                onPress={() => openChatOfCall(call.channelId)}
+                            />
+                        ) : null}
+                        <BarButton
+                            icon="person.badge.plus"
+                            label={t.invite.title}
+                            onPress={showPeople}
+                        />
+                    </>
                 )}
             </View>
+            {moved ? null : <ThingsLine />}
             <View
                 style={{ flex: 1, marginHorizontal: spacing.md }}
                 onLayout={({ nativeEvent }) => setArea(nativeEvent.layout)}
@@ -238,10 +255,13 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
 
 function BarButton({
     icon,
+    dot,
     label,
     onPress,
 }: {
     icon: ComponentProps<typeof SymbolView>["name"];
+    /** Something new is behind it. */
+    dot?: boolean;
     label: string;
     onPress: () => void;
 }) {
@@ -258,6 +278,22 @@ function BarButton({
             }}
         >
             <SymbolView name={icon} tintColor={colors.text} size={20} weight="semibold" />
+            {dot ? (
+                <View
+                    testID="new-messages"
+                    style={{
+                        position: "absolute",
+                        top: 9,
+                        end: 7,
+                        width: 10,
+                        height: 10,
+                        borderRadius: radius.full,
+                        borderWidth: 2,
+                        borderColor: colors.background,
+                        backgroundColor: colors.accent,
+                    }}
+                />
+            ) : null}
         </Press>
     );
 }

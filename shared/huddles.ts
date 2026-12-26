@@ -8,6 +8,7 @@
  * them off for this person, answers 404: then nothing of this is shown at all.
  */
 import { type Api, ApiError } from "./api";
+import { readThings, type SharedThing, type Thing } from "./huddle-things";
 
 declare const setTimeout: (handler: () => void, ms: number) => number;
 declare const clearTimeout: (id: number | undefined) => void;
@@ -155,10 +156,14 @@ export interface HuddleServer {
     /** The members of the chat who are not in the call and can be rung into it. */
     ringable(huddleId: string): Promise<string[]>;
     ring(huddleId: string, userId: string): Promise<void>;
+    /** The tasks and notes on the call. */
+    things(huddleId: string): Promise<SharedThing[]>;
+    putOn(huddleId: string, thing: Thing): Promise<void>;
+    takeOff(huddleId: string, thing: Thing): Promise<void>;
 }
 
 export function createHuddleServer(
-    api: Pick<Api, "get" | "post">,
+    api: Pick<Api, "get" | "post" | "delete">,
     /** This installation: the server sends it no notification about what was just done on it. */
     deviceId: () => Promise<string>
 ): HuddleServer {
@@ -185,6 +190,11 @@ export function createHuddleServer(
         ringable: async (huddleId) =>
             ids((await api.get<Row>(`/api/v3/huddles/${huddleId}/ring/`))?.people),
         ring: (huddleId, userId) => api.post(`/api/v3/huddles/${huddleId}/ring/`, { userId }),
+        things: async (huddleId) =>
+            readThings(await api.get(`/api/v3/huddles/${huddleId}/together/`)),
+        putOn: (huddleId, thing) => api.post(`/api/v3/huddles/${huddleId}/together/`, thing),
+        takeOff: (huddleId, thing) =>
+            api.delete(`/api/v3/huddles/${huddleId}/together/`, {}, thing),
     };
 }
 

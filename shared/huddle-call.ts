@@ -8,11 +8,13 @@
  */
 import { ApiError } from "./api";
 import { type CallReaction, createSignals, type SignalLine } from "./huddle-signals";
+import { type SharedThing, type Thing, thingKey } from "./huddle-things";
 import {
     type HuddlePerson,
     type Huddles,
     type HuddleServer,
     type JoinAnswer,
+    type LiveHuddle,
     readHuddle,
     refusalOf,
     RING_MS,
@@ -114,6 +116,8 @@ export interface Call<Picture = unknown> {
     rung: ReadonlyMap<string, number>;
     /** Reactions and a raised hand can be sent. */
     canReact: boolean;
+    /** The tasks and notes that people put on the call, newest first. */
+    things: readonly SharedThing[];
 }
 
 /** Why nobody was rung. */
@@ -146,7 +150,7 @@ const MENDS: readonly RefusalCode[] = ["unreachable", "unavailable", "tooManyTri
 export type HuddleCall<Picture = unknown> = ReturnType<typeof createHuddleCall<Picture>>;
 
 export function createHuddleCall<Picture = unknown>(options: {
-    server: Pick<HuddleServer, "live" | "join" | "stay" | "ringable" | "ring">;
+    server: Omit<HuddleServer, "dismiss">;
     huddles: Pick<
         Huddles,
         "get" | "subscribe" | "refresh" | "note" | "left" | "isOver" | "answered"
@@ -419,6 +423,7 @@ export function createHuddleCall<Picture = unknown>(options: {
                     patch({ phase: "connected" });
                     signals.connected(room);
                     showPeople();
+                    void readThings();
                     if (call?.aloneSince) countAlone(call.aloneSince);
                 },
                 onClosed: (reason) => mine === turn && onClosed(reason),
@@ -446,6 +451,7 @@ export function createHuddleCall<Picture = unknown>(options: {
         patch({ phase: "connected", joinedAt: call?.joinedAt ?? now(), retriesStopped: false });
         signals.connected(room);
         showPeople();
+        void readThings();
         if (wanted.microphone) await setDevice("microphone", true);
         // Asked again: it may have been turned off while the microphone started.
         if (wanted.camera && front && mine === turn) await setDevice("camera", true);
@@ -475,8 +481,36 @@ export function createHuddleCall<Picture = unknown>(options: {
         );
     }
 
+    let askedThings = 0;
+    /** The chat's huddle as it was when they were asked for. */
+    let thingsOf: LiveHuddle | undefined;
+    async function readThings() {
+        if (!call || call.phase !== "connected") return;
+        const { huddleId, channelId } = call;
+        thingsOf = huddles.get().byChannel.get(channelId);
+        askedThings += 1;
+        const mine = askedThings;
+        // A server that has no such list says no: then nothing is on the call.
+        const things = await server.things(huddleId).catch(() => null);
+        if (things && mine === askedThings && call?.huddleId === huddleId) patch({ things });
+    }
+    /** Null when it was done. */
+    async function changeThings(change: (huddleId: string) => Promise<void>) {
+        if (!call) return "failed" as const;
+        try {
+            await change(call.huddleId);
+        } catch (error) {
+            onError(error);
+            return "failed" as const;
+        }
+        await readThings();
+        return null;
+    }
+
     // A place whose person was not known is named by the list that was asked for.
     const stopHearing = huddles.subscribe(() => {
+        // The server says that the huddle changed also when something is put on it.
+        if (call && huddles.get().byChannel.get(call.channelId) !== thingsOf) void readThings();
         if (line && call?.people.some((person) => person.userId === null)) showPeople();
     });
 
@@ -534,6 +568,7 @@ export function createHuddleCall<Picture = unknown>(options: {
                 direct,
                 rung: new Map(),
                 canReact: false,
+                things: [],
             });
             void open(answer, wants).catch(onError);
             return true;
@@ -602,6 +637,19 @@ export function createHuddleCall<Picture = unknown>(options: {
                 patch({ ringingUntil: until });
             }
             return null;
+        },
+        putOn: (thing: Thing) => changeThings((id) => server.putOn(id, thing)),
+        async takeOff(thing: Thing) {
+            const key = thingKey(thing);
+            const before = call;
+            // It goes at once, and is back when the server says no.
+            askedThings += 1;
+            patch({ things: before?.things.filter((one) => thingKey(one) !== key) });
+            const problem = await changeThings((id) => server.takeOff(id, thing));
+            if (problem && before && call?.huddleId === before.huddleId) {
+                patch({ things: before.things });
+            }
+            return problem;
         },
         react: signals.react,
         raiseHand: signals.raiseHand,

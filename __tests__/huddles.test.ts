@@ -1,5 +1,6 @@
 /** Which huddles run, and who calls: the rules of the web app's list and its rings. */
 import { ApiError } from "@shared/api";
+import { titleOfThing } from "@shared/huddle-things";
 import {
     createHuddles,
     createHuddleServer,
@@ -212,7 +213,10 @@ test("what the server says in another shape is left out", async () => {
 
 describe("joining", () => {
     const post = jest.fn();
-    const server = createHuddleServer({ get: jest.fn(), post }, async () => "device-1");
+    const server = createHuddleServer(
+        { get: jest.fn(), post, delete: jest.fn() },
+        async () => "device-1"
+    );
     beforeEach(() => post.mockReset());
 
     test("says which device it is, so that it is not told about its own call", async () => {
@@ -235,6 +239,42 @@ describe("joining", () => {
         expect(get).toHaveBeenCalledWith("/api/v3/huddles/h1/ring/");
         await asked.ring("h1", "ben");
         expect(post).toHaveBeenCalledWith("/api/v3/huddles/h1/ring/", { userId: "ben" });
+    });
+
+    test("what is on the call: only what this app knows is shown", async () => {
+        const task = { kind: "task", id: 5, projectId: 1, sharedBy: "ben" } as const;
+        const note = { kind: "note", id: 6, noteType: 3, sharedBy: "ben" } as const;
+        const items = [task, { kind: "file", id: 1, sharedBy: "ben" }, null, { id: 2 }, note];
+        const api = { get: jest.fn(async () => ({ items })), post, delete: jest.fn() };
+        const asked = createHuddleServer(api as never, async () => "device-1");
+        await expect(asked.things("h1")).resolves.toEqual([task, note]);
+        await asked.putOn("h1", task);
+        expect(post).toHaveBeenCalledWith("/api/v3/huddles/h1/together/", task);
+        await asked.takeOff("h1", note);
+        expect(api.delete).toHaveBeenCalledWith("/api/v3/huddles/h1/together/", {}, note);
+    });
+
+    test("its title, with the access of this person", async () => {
+        const get = jest.fn();
+        const who = { teamId: "t1", userId: ME };
+        const task = { kind: "task", id: 5, projectId: 1 } as const;
+        const note = { kind: "note", id: 6, noteType: 2 } as const;
+        get.mockResolvedValueOnce({ cards: [{ title: "Hours" }] });
+        await expect(titleOfThing({ get }, who, task)).resolves.toBe("Hours");
+        // The server leaves out one that this person cannot open.
+        get.mockResolvedValueOnce({ cards: [] });
+        await expect(titleOfThing({ get }, who, task)).resolves.toBeNull();
+        get.mockResolvedValueOnce({ title: "Plan ", body: [] });
+        await expect(titleOfThing({ get }, who, note)).resolves.toBe("Plan");
+        expect(get).toHaveBeenLastCalledWith("/api/v2/note/task/single/", {
+            team_id: "t1",
+            user_id: ME,
+            note_id: "6",
+        });
+        get.mockRejectedValueOnce(new ApiError("forbidden", 403));
+        await expect(titleOfThing({ get }, who, note)).resolves.toBeNull();
+        get.mockRejectedValueOnce(new ApiError("offline"));
+        await expect(titleOfThing({ get }, who, note)).rejects.toMatchObject({ kind: "offline" });
     });
 
     test("an address that is no media server is not used", async () => {

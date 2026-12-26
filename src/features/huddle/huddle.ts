@@ -24,6 +24,7 @@ import {
     type HuddleCall,
     type Wants,
 } from "@shared/huddle-call";
+import { type Thing, titleOfThing } from "@shared/huddle-things";
 import {
     createHuddles,
     createHuddleServer,
@@ -39,14 +40,18 @@ type Media = Pick<
     "createHuddleRoom" | "openCamera" | "chooseSpeaker" | "HuddleVideo"
 >;
 
+type TitleOf = (thing: Thing, teamId: string) => Promise<string | null>;
+
 /** Only in a build with the simulator check, and in tests: invented people, no server. */
 interface Invented {
+    titleOf?: TitleOf;
     server: HuddleServer;
     media: Media;
     names: Map<string, string>;
 }
 
 interface Parts {
+    titleOf: TitleOf;
     userId: string;
     huddles: Huddles;
     call: HuddleCall<Picture>;
@@ -143,7 +148,9 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
         if (!call.get()) teamOfCall = null;
         tell();
     });
-    parts = { userId, huddles, call };
+    const titleOf: TitleOf =
+        test?.titleOf ?? (async (thing, teamId) => titleOfThing(api!, { teamId, userId }, thing));
+    parts = { userId, huddles, call, titleOf };
     tell();
 }
 
@@ -178,6 +185,10 @@ AppState.addEventListener("change", (state) => {
     // "inactive" is the app under a system alert or the control centre: still in front.
     if (state !== "inactive") void parts?.call.setFront(state === "active").catch(onError);
 });
+
+/** Null: this person cannot open it, or it is gone. */
+export const titleOf: TitleOf = async (thing, teamId) =>
+    parts ? parts.titleOf(thing, teamId) : null;
 
 export const openCall = (): HuddleCall<Picture> | null => parts?.call ?? null;
 export const openHuddles = (): Huddles | null => parts?.huddles ?? null;

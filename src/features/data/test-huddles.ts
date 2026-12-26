@@ -19,6 +19,8 @@ import {
     type RoomPerson,
 } from "@shared/huddle-call";
 
+import type { SharedThing } from "@shared/huddle-things";
+
 import { testId } from "./test-names";
 
 type Test = NonNullable<Parameters<typeof startHuddles>[2]>;
@@ -111,7 +113,14 @@ export async function testHuddles(userId: string): Promise<Test> {
             500
         );
     }
+    const things: SharedThing[] = [
+        { kind: "task", id: 214, projectId: 1, sharedBy: testId(NAMES[1]!) },
+        { kind: "note", id: 1, noteType: 1, sharedBy: userId },
+        { kind: "note", id: 2, noteType: 3, sharedBy: testId(NAMES[2]!) },
+    ];
     return {
+        titleOf: async ({ id }) =>
+            id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null,
         server: {
             live: async () => ({
                 huddles: huddle.participants.length ? [huddle] : [],
@@ -130,6 +139,9 @@ export async function testHuddles(userId: string): Promise<Test> {
             dismiss: async () => {},
             ringable: async () => NAMES.slice(others).map(testId),
             ring: async () => {},
+            things: async () => (what === "5" ? things : []),
+            putOn: async () => {},
+            takeOff: async () => {},
         },
         media: {
             createHuddleRoom,
