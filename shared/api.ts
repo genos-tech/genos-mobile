@@ -198,6 +198,12 @@ export function createStreams(options: {
 
 /** The refusals whose code the app acts on: a limit of blocks or reports, a task in the bin, a no. */
 const CODED = new Set([403, 409, 410, 429]);
+/** Refusals of the calendar routes, which name themselves in `detail`. */
+const NAMED = new Set([
+    "google_not_connected",
+    "google_reauth_required",
+    "calendar_scope_missing",
+]);
 
 async function refusal(reply: Reply): Promise<ApiError> {
     const { status } = reply;
@@ -210,7 +216,8 @@ async function refusal(reply: Reply): Promise<ApiError> {
         (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(once)),
-        CODED.has(status) ? await codeOf(once) : undefined
+        (CODED.has(status) ? await codeOf(once) : undefined) ??
+            (status === 400 || status === 403 ? await namedOf(once) : undefined)
     );
     // What the content filter found, for the line under what was written.
     return status === 422 ? withRefusal(error, await once.json().catch(() => null)) : error;
@@ -230,6 +237,12 @@ async function isApiRefusal(reply: Reply): Promise<boolean> {
 async function isPlanLimit(reply: Reply): Promise<boolean> {
     const body = (await reply.json().catch(() => null)) as { limit_reached?: unknown } | null;
     return body?.limit_reached === true;
+}
+
+async function namedOf(reply: Reply): Promise<string | undefined> {
+    const body = (await reply.json().catch(() => null)) as { detail?: unknown } | null;
+    const said = body?.detail;
+    return typeof said === "string" && NAMED.has(said) ? said : undefined;
 }
 
 async function codeOf(reply: Reply): Promise<string | undefined> {
