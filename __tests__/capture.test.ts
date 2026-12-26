@@ -790,6 +790,27 @@ test("a message becomes a task of its project, and the link lasts with no networ
     ]);
 });
 
+test("a task made from a thread is tied to it, also after a wait with no network", async () => {
+    const { server, restart } = await setup();
+    await capture.refreshProjects();
+    const project = capture.get().projects[1]!;
+    const thread = { kind: 2, chatId: "c1", rootId: "m1" };
+    await capture.take({ kind: "task", text: "One line", project, source, thread });
+    server.offline(true);
+    expect(await capture.save(open)).toBe("kept");
+    await restart();
+    server.offline(false);
+    await capture.onConnected();
+    expect(server.rows.task).toMatchObject([
+        { body: { chat_type: 2, chat_id: "c1", thread_id: "m1" } },
+    ]);
+    // The next one is about nothing.
+    await capture.refreshProjects();
+    await capture.change({ kind: "task", text: "Another", project });
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.task![1]!.body).not.toHaveProperty("thread_id");
+});
+
 test("what was half written waits behind a message, and comes back after it", async () => {
     const { server, restart } = await setup();
     await capture.change({ kind: "note", text: "Half a note" });

@@ -463,6 +463,19 @@ export const en = {
             body: "It was deleted, or you are no longer in it.",
         },
         olderFailed: "Couldn’t load older messages",
+        /** What a connected AI app wrote for the person to send. */
+        appDraft: {
+            from: "Draft from {app}",
+            otherApp: "AI",
+            use: "Use",
+            addBelow: "Add below",
+            /** For a text with a part that the field cannot show, such as a table. */
+            useText: "Use as plain text",
+            addText: "Add as plain text",
+            inField: "In the message field. Not sent yet.",
+            discard: "Discard",
+            discarded: "Draft discarded",
+        },
         /** The chat was opened at one of its messages. */
         target: {
             found: "Found message",
@@ -483,6 +496,22 @@ export const en = {
             none: "No replies yet",
             notSent: "A reply was not sent",
             olderFailed: "Couldn’t load older replies",
+            menu: "Thread options",
+            openTask: "Open task",
+            createTask: "Create task",
+            openNote: "Open note",
+            createNote: "Create note",
+            /** Under "Create note". */
+            noteFor: "Everyone in this chat can open it",
+            /** A new note's title when the message has no words. */
+            noteTitle: "Note on a thread",
+            untitled: "Untitled",
+            noteFailed: {
+                title: "The note was not made",
+                limit: "Your plan has no room for more notes this month.",
+                offline: "You’re offline. Try again when you’re connected.",
+                failed: "Genos didn’t answer. Try again.",
+            },
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
             gone: {
                 title: "This thread isn’t available",
