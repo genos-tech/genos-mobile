@@ -33,7 +33,10 @@ const captured = (text: string, over: Partial<Captured> = {}): Captured => ({
 describe("the list", () => {
     test("comes from the device at once, and without a connection says from when it is", async () => {
         const server = new FakeTodoServer();
-        const row = server.add("Send the price list", { categoryId: 3, via: { kind: "oauth", app: "claude" } });
+        const row = server.add("Send the price list", {
+            categoryId: 3,
+            via: { kind: "oauth", app: "claude" },
+        });
         server.tags = [{ categoryId: 3, name: "Sales", color: "#3b82f6" }];
         server.reminders.set(row.itemId, NOW + HOUR);
         const first = await testTodos(server);

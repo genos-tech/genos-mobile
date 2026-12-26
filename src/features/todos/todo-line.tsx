@@ -69,9 +69,7 @@ export const TodoLine = memo(function TodoLine({
         showDay && noonOf(todo.day) > today ? times.coming(noonOf(todo.day), today) : "";
     const reminder = todo.remindAt === null ? "" : times.ahead(todo.remindAt, today);
     const via =
-        todo.app && !done
-            ? format(t.inbox.words.said.via, { app: VIA_APP_NAMES[todo.app] })
-            : "";
+        todo.app && !done ? format(t.inbox.words.said.via, { app: VIA_APP_NAMES[todo.app] }) : "";
     const source = sourceOf(todo.notes);
     const hasNotes = source ? plainNotes(source.rest) !== "" : !!todo.notes;
     const label = [
