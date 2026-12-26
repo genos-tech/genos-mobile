@@ -252,7 +252,7 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
-    case "${SMALL:-}$1" in todos-* | todo-* | tasks-light | tasks-dark | 1todos-light | 1todos-japanese | 1todos-large-text) ;; *) return 0 ;; esac
+    case "${SMALL:-}$1" in todos-* | todo-* | tasks-light | tasks-dark | 1todos-light | 1todo-light | 1todos-japanese | 1todos-large-text) ;; *) return 0 ;; esac
     if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
