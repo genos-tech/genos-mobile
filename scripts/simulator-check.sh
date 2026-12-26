@@ -4,14 +4,21 @@
 # printed, its log and what its threads did are kept with the screenshots, and the check fails at
 # the end.
 # A screen whose picture stays empty fails too.
-# Usage: simulator-check.sh <App.app> <output folder>
+# Usage: simulator-check.sh <App.app> <output folder> [<share> <of how many>]
+# With a share, this machine takes its part of the list below and others take the rest: the first of
+# three takes the checks 1, 4, 7 and so on. `<output folder>.txt` says what became of each check, for
+# `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
+# app after its check go inside `if [ "$taken" ]; then`.
 set -euo pipefail
 
 app="$1"
 out="$2"
+share="${3:-1}"
+shares="${4:-1}"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 program="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 mkdir -p "$out"
+: >"$out.txt"
 touch "$out/.started" # only reports of a crash from after this are this run's
 
 # The newest iOS runtime on the machine, on its current standard iPhone.
@@ -26,9 +33,10 @@ xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true || true
 
 # preference [key]: what the app wrote there, or nothing. With no key: everything it wrote.
+# `data`: the app's folder, if it was asked for already. Asking takes a second.
 preference() {
-    local data
-    data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    local data="${data:-}"
+    [ -n "$data" ] || data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
     /usr/libexec/PlistBuddy -c "Print${1:+ :$1}" \
         "$data/Library/Preferences/$bundle.plist" 2>/dev/null || true
 }
@@ -147,13 +155,14 @@ shoot() {
             ;;
     esac
     # A slow runner can take two minutes to start a process of the web part.
-    local deadline=$((SECONDS + 180))
+    local deadline=$((SECONDS + 180)) data
+    data="$(xcrun simctl get_app_container "$device" "$bundle" data || true)"
     while [ "$SECONDS" -lt "$deadline" ]; do
         seen="$(preference genosOpenedScreen)"
         store="$(preference genosStore)"
         part="$(preference genosWebPart)"
         [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && [ "$part" = "$wanted_part" ] && break
-        sleep 1
+        sleep 0.5
     done
     sleep 3 # let the launch screen fade
     if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
@@ -200,25 +209,41 @@ shoot() {
 }
 
 failed=0
+asked=0
+taken=""
 # check <the arguments of shoot>. Each function handles its own errors: `set -e` is off in here.
+# `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
+    taken=""
+    if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
+    asked=$((asked + 1))
+    # The lines after such a check ask a server on this machine what it heard, so every machine
+    # takes it.
+    case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    if [ -z "$taken" ]; then
+        echo "OTHER $1" >>"$out.txt"
+        return
+    fi
     # More would tell nothing new, and the job must end before its time limit.
     if [ "$failed" -ge 6 ]; then
         echo "SKIP $1: six screens failed already."
+        echo "SKIP $1" >>"$out.txt"
         return
     fi
-    shoot "$@" && return
-    failed=$((failed + 1))
-    explain "$1"
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size "$size" || true
+    if shoot "$@"; then
+        echo "PASS $1" >>"$out.txt"
+    else
+        echo "FAIL $1" >>"$out.txt"
+        failed=$((failed + 1))
+        explain "$1"
+    fi
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
 # largest <check arguments...>: at the largest text size the person can choose.
-largest() {
-    xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large || true
-    check "$@"
-    xcrun simctl ui "$device" content_size large || true
-}
+largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
 # A new install opens on sign-in. The signed-in screens need the test session.
 check sign-in-light light sign-in
@@ -248,14 +273,16 @@ largest update-large-text light update "${old[@]}"
 # The human check, with its provider's public key for tests that always passes. It needs the
 # provider's server, so a check that did not answer is only reported.
 check sign-in-human-check light sign-in -genosHumanCheck 1x00000000000000000000AA
-human=""
-for _ in $(seq 30); do
-    human="$(preference genosHumanCheckResult)"
-    [ "$human" = "passed" ] && break
-    sleep 1
-done
-[ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
-    echo "NOTE sign-in-human-check: the check did not answer." >&2
+if [ "$taken" ]; then
+    human=""
+    for _ in $(seq 30); do
+        human="$(preference genosHumanCheckResult)"
+        [ "$human" = "passed" ] && break
+        sleep 1
+    done
+    [ "$human" = "passed" ] && echo "PASS human-check: it answered." ||
+        echo "NOTE sign-in-human-check: the check did not answer." >&2
+fi
 chats=(-genosTestSession 1)
 check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
@@ -533,7 +560,7 @@ web_cache() {
     fi
     echo "PASS web-cache: no answer of the server is kept."
 }
-if ! web_cache; then
+if [ "$share" = "$shares" ] && ! web_cache; then
     failed=$((failed + 1))
     explain web-cache
 fi
