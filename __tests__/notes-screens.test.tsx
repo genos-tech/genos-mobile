@@ -151,6 +151,27 @@ describe("the tab", () => {
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");
     });
 
+    test("every group has its own heading, with and without favorites", async () => {
+        // Every heading and row, in the order they are drawn.
+        const headings = () =>
+            screen
+                .getAllByRole("header")
+                .map((one) => String(one.props.accessibilityLabel ?? one.props.children));
+        await show(<NotesScreen />, lists);
+        expect(headings()).toEqual([
+            expect.stringMatching(/Browse/),
+            expect.stringMatching(/Recent/),
+        ]);
+        await screen.unmount();
+        starred = [{ kind: "folder", id: "1", section: "mine", title: "Visits" }];
+        await show(<NotesScreen />, lists);
+        expect(headings()).toEqual([
+            expect.stringMatching(/Browse/),
+            expect.stringMatching(/Favorites/),
+            expect.stringMatching(/Recent/),
+        ]);
+    });
+
     test("loading, then failed with another try", async () => {
         await show(<NotesScreen />, null);
         expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
@@ -365,7 +386,7 @@ describe("a folder is read anew before it is deleted", () => {
 });
 
 describe("favorites", () => {
-    test("they stand first, as they are now, and can be taken away", async () => {
+    test("they stand before the recent ones, as they are now, and can be taken away", async () => {
         starred = [
             { kind: "note", id: "1", noteKind: "personal", title: "Old name", place: "" },
             { kind: "folder", id: "1", section: "mine", title: "Visits" },

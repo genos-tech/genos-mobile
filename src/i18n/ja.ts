@@ -987,6 +987,7 @@ export const ja: Messages = {
             chat: "チャットノート",
         },
         count: "{count, plural, other {#件のノート}}",
+        browse: "ブラウズ",
         recent: "最近の項目",
         untitled: "無題",
         under: "サブノート",

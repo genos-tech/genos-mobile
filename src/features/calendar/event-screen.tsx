@@ -110,42 +110,40 @@ function Event({ event, now }: { event: CalendarEvent; now: number }) {
             {event.people.length ? (
                 <>
                     <Heading text={t.calendar.people} count={event.invited} />
-                    <View style={{ marginHorizontal: spacing.md }}>
-                        {event.people.map((person, at) => (
-                            <CardRow
-                                key={person.email}
-                                {...placeOf(at, event.people.length)}
-                                label={`${person.name}, ${t.calendar.answers[person.answer]}`}
+                    {event.people.map((person, at) => (
+                        <CardRow
+                            key={person.email}
+                            {...placeOf(at, event.people.length)}
+                            label={`${person.name}, ${t.calendar.answers[person.answer]}`}
+                        >
+                            <View
+                                style={{
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: spacing.sm,
+                                    paddingVertical: 10,
+                                }}
                             >
-                                <View
-                                    style={{
-                                        flexDirection: "row",
-                                        alignItems: "center",
-                                        gap: spacing.sm,
-                                        paddingVertical: 10,
-                                    }}
-                                >
-                                    <SymbolView
-                                        name={ANSWERS[person.answer].icon}
-                                        tintColor={
-                                            person.answer === "waiting"
-                                                ? colors.textTertiary
-                                                : colors[ANSWERS[person.answer].color]
-                                        }
-                                        size={20}
-                                    />
-                                    <View style={{ flex: 1 }}>
-                                        <ThemedText variant="callout">
-                                            {person.me ? t.calendar.you : person.name}
-                                        </ThemedText>
-                                    </View>
-                                    <ThemedText variant="footnote">
-                                        {t.calendar.answers[person.answer]}
+                                <SymbolView
+                                    name={ANSWERS[person.answer].icon}
+                                    tintColor={
+                                        person.answer === "waiting"
+                                            ? colors.textTertiary
+                                            : colors[ANSWERS[person.answer].color]
+                                    }
+                                    size={20}
+                                />
+                                <View style={{ flex: 1 }}>
+                                    <ThemedText variant="callout">
+                                        {person.me ? t.calendar.you : person.name}
                                     </ThemedText>
                                 </View>
-                            </CardRow>
-                        ))}
-                    </View>
+                                <ThemedText variant="footnote">
+                                    {t.calendar.answers[person.answer]}
+                                </ThemedText>
+                            </View>
+                        </CardRow>
+                    ))}
                 </>
             ) : null}
             {event.notes ? (
