@@ -7,11 +7,20 @@
  * before this code has decided, does not say whether a link was tapped, names a bundled page's
  * origin differently and keeps DOM storage.
  */
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+    type ReactNode,
+    type Ref,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
 import { Linking, StyleSheet, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { ErrorScreen } from "@/components/error-screen";
+import { useDataState } from "@/features/data/data";
 import { checkAccount } from "@/features/session/check-account";
 import { session } from "@/features/session/session";
 import { colors } from "@/theme";
@@ -29,12 +38,16 @@ import {
     WORKSPACE_PATH,
 } from "@shared/web-part";
 import type { ToKeptWeb } from "@shared/kept-web";
+import type { Choices } from "@shared/view-choices";
 import { textSizeFor } from "@shared/web-address";
 import { BOOT_PATH, type ToBootWeb } from "@shared/web-code";
 
 import { log } from "./log";
 import { servers } from "./servers";
 import { useScreenTimes } from "./screen-times";
+
+const never = () => () => {};
+const NOTHING_CHOSEN: Choices = {};
 
 /** The page itself waits 20 seconds for a token before it says that it could not open. */
 const LONGEST_WAIT_MS = 30_000;
@@ -77,6 +90,12 @@ export function WebPart({
 }: Props) {
     const view = useRef<WebView<object>>(null);
     const { fontScale } = useWindowDimensions();
+    const state = useDataState();
+    const choices = state.status === "ready" ? state.data.viewChoices : undefined;
+    const chosen = useSyncExternalStore(
+        choices?.subscribe ?? never,
+        () => choices?.get() ?? NOTHING_CHOSEN
+    );
     const [failed, setFailed] = useState<Error | null>(null);
     /** Goes up to build the view anew after the system ends its web process. */
     const [life, setLife] = useState(0);
@@ -118,20 +137,23 @@ export function WebPart({
 
     useImperativeHandle(ref, () => ({ tell }));
 
-    // The page draws its text as large as the iPhone's text size asks (iOS only: WebKit's own
-    // setting, which grows text and nothing else).
+    // What a page is told before it draws, and again when it changes. It draws its text as large
+    // as the iPhone's text size asks (iOS only: WebKit's own setting, which grows text and nothing
+    // else), and finds what was chosen on it before.
     const textSize = textSizeFor(
         shownPath ?? (source.kind === "page" ? source.path : ""),
         fontScale
     );
-    const sizeText = `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";true;`;
-    // The size changed, or the kept view went on to another kind of page.
-    const sized = useRef(textSize);
+    const setUp =
+        `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";` +
+        `window.genosViewChoices=${JSON.stringify(chosen)};true;`;
+    // The size or a choice changed, or the kept view went on to another kind of page.
+    const told = useRef(setUp);
     useEffect(() => {
-        if (sized.current === textSize) return;
-        sized.current = textSize;
-        view.current?.injectJavaScript(sizeText);
-    }, [textSize, sizeText]);
+        if (told.current === setUp) return;
+        told.current = setUp;
+        view.current?.injectJavaScript(setUp);
+    }, [setUp]);
 
     const receive = async (message: FromWeb) => {
         switch (message.type) {
@@ -153,6 +175,8 @@ export function WebPart({
                 return onBar?.(message.bar, (id) => tell({ type: "bar-action", id }));
             case "copy-link":
                 return onCopyLink?.(message.url);
+            case "view-choice":
+                return choices?.keep(message.key, message.value);
             case "close":
                 return onClose?.();
             case "account-changed":
@@ -173,7 +197,7 @@ export function WebPart({
         <WebView<object>
             ref={view}
             source={source.kind === "page" ? { uri: pageUrl(source.path) } : { html: source.html }}
-            injectedJavaScriptBeforeContentLoaded={sizeText}
+            injectedJavaScriptBeforeContentLoaded={setUp}
             // Every address is decided below. A narrower list would make the library hand the
             // others to the system by itself.
             originWhitelist={["*"]}

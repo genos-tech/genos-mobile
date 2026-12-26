@@ -158,6 +158,8 @@ function Page({
             }
             return false;
         }
+        // A choice is the team's, whichever of its pages made it.
+        if (message.type === "view-choice") return true;
         const { visit, front, shown, ready } = keptView.state();
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;

@@ -33,6 +33,19 @@ jest.mock("@/platform/servers", () => ({
     servers: { api: "https://api.example.com", live: null },
 }));
 jest.mock("@/platform/key-store", () => ({ keyStore: {}, installMark: {} }));
+/** What a page was set to show, as the app keeps it for the team. */
+const mockChoices = { kept: [] as [string, string | null][], now: {} as Record<string, string> };
+const mockState = {
+    status: "ready",
+    data: {
+        viewChoices: {
+            subscribe: () => () => {},
+            get: () => mockChoices.now,
+            keep: (key: string, value: string | null) => void mockChoices.kept.push([key, value]),
+        },
+    },
+};
+jest.mock("@/features/data/data", () => ({ useDataState: () => mockState }));
 
 const page: WebPartSource = { kind: "page", path: "/app/workspace/notes/my/1" };
 const bundled: WebPartSource = { kind: "bundled", html: "<p></p>" };
@@ -272,4 +285,29 @@ test("a page is drawn at the iPhone's text size, and again when the kept view go
     await view.rerender(part(notePage("personal", "1", reader)));
     expect(mockView.injected.at(-1)).toContain(sized(214));
     expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(sized(214));
+});
+
+test("a page gets what was chosen on it before, and each change of a choice is kept", async () => {
+    mockChoices.now = { "taskFilters:board:7": '{"tags":["</script>"]}' };
+    await render(<WebPart source={page} />);
+    expect(mockView.props.injectedJavaScriptBeforeContentLoaded).toContain(
+        `window.genosViewChoices=${JSON.stringify(mockChoices.now)};`
+    );
+    const say = async (message: object) => {
+        await act(async () =>
+            mockView.props.onMessage({
+                nativeEvent: { url: pageUrl(page.path), data: JSON.stringify(message) },
+            })
+        );
+    };
+    await say({ type: "view-choice", key: "genos.taskStats.teamLoad.u1", value: "1" });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: null });
+    // Not a choice: who is signed in, a long text, a number.
+    await say({ type: "view-choice", key: "userId", value: "u2" });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: "x".repeat(4001) });
+    await say({ type: "view-choice", key: "taskFilters:board:7", value: 1 });
+    expect(mockChoices.kept).toEqual([
+        ["genos.taskStats.teamLoad.u1", "1"],
+        ["taskFilters:board:7", null],
+    ]);
 });
