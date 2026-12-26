@@ -3,6 +3,8 @@
 - `audit.mjs`: the dependency audit CI runs; accepted advisories are in `audit-allow.json`.
 - `check-bundle.mjs`: proves that a bundle has none of the invented chats of the simulator check.
 - `check-ios-project.mjs`: checks the Xcode project generated for a release.
+- `emoji-japanese.mjs`: writes the Japanese words of the emoji search
+  (`src/features/emoji/japanese.json`) from Unicode's annotations.
 - `check-picture.mjs`: tells an empty screenshot of the simulator from one that shows a screen.
 - `gather-pictures.mjs`: checks that the Macs that share the simulator check took every picture.
 - `native-key.sh`: a key for what the compiled app depends on, so CI knows when to build it again.

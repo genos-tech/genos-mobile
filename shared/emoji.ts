@@ -45,10 +45,27 @@ export const shortcode = (name: string) => `:${name}:`;
 /** The name in `:name:`, or null for anything else. */
 export const nameOf = (value: string): string | null => NAME.exec(value)?.[1] ?? null;
 
+/**
+ * One way of writing for words and for what is typed: lower case, one width, and katakana as
+ * hiragana (a Japanese keyboard gives hiragana until the word is converted).
+ */
+const folded = (text: string) =>
+    /^[\x00-\x7F]*$/.test(text)
+        ? text.toLowerCase()
+        : text
+              .normalize("NFKC")
+              .toLowerCase()
+              .replace(/[\u30A1-\u30F6]/g, (kana) =>
+                  String.fromCharCode(kana.charCodeAt(0) - 0x60)
+              );
+
+/** Holds kana or a Chinese character. */
+export const isJapanese = (text: string) => /[\u3040-\u30FF\u3400-\u9FFF\uFF66-\uFF9F]/.test(text);
+
 const wordsOf = (...texts: string[]) => [
     ...new Set(
         texts.flatMap((text) => {
-            const lower = text.toLowerCase();
+            const lower = folded(text);
             return [lower, ...lower.split(/[\s_+-]+/)].filter(Boolean);
         })
     ),
@@ -79,9 +96,27 @@ export function teamChoices(team: TeamEmoji[]): Choice[] {
         .map(({ name }) => ({ value: shortcode(name), words: wordsOf(name) }));
 }
 
+/**
+ * The same choices, also found by the words of another language: by emoji (without the mark
+ * that asks for its picture form), separated by `|`.
+ */
+export function withWords(
+    sections: Section[],
+    more: Readonly<Record<string, string | undefined>>
+): Section[] {
+    return sections.map(({ id, choices }) => ({
+        id,
+        choices: choices.map((choice) => {
+            const extra = more[choice.value.replaceAll("\uFE0F", "")];
+            if (!extra) return choice;
+            return { ...choice, words: [...choice.words, ...wordsOf(...extra.split("|"))] };
+        }),
+    }));
+}
+
 /** Those with a word that is the query first, then a word that starts with it, then the rest. */
 export function searchEmoji(sections: Section[], query: string, most = 120): Choice[] {
-    const wanted = query.trim().toLowerCase().replace(/^:|:$/g, "");
+    const wanted = folded(query.trim()).replace(/^:|:$/g, "");
     if (!wanted) return [];
     const found: { choice: Choice; rank: number }[] = [];
     const seen = new Set<string>();
