@@ -28,6 +28,7 @@ jest.mock("expo-router", () => ({
     useRouter: () => mockRouter,
     useIsFocused: () => true,
     usePathname: () => mockPath,
+    useGlobalSearchParams: () => ({}),
 }));
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({

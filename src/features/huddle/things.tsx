@@ -14,6 +14,7 @@ import { showToast } from "@/features/safety/toast";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 import { format } from "@shared/format";
 import { type SharedThing, thingKey } from "@shared/huddle-things";
@@ -36,6 +37,9 @@ export function ThingsLine() {
     ) : null;
 }
 
+/** Said once each, not at every look at the call. */
+let told = "";
+
 function Line({ newest, more }: { newest: SharedThing; more: number }) {
     const t = useMessages().huddle.things;
     const mine = isMine(newest, useMe());
@@ -50,9 +54,12 @@ function Line({ newest, more }: { newest: SharedThing; more: number }) {
               : t.title;
     const said = format(t.shown, { title: words });
     const settled = title.state !== "loading";
+    const key = thingKey(newest);
     useEffect(() => {
-        if (settled && !mine) announce(said);
-    }, [settled, mine, said]);
+        if (!settled || told === key) return;
+        told = key;
+        if (!mine) announce(said);
+    }, [settled, mine, said, key]);
     return (
         <Press
             accessibilityRole="button"
@@ -104,6 +111,8 @@ export function ThingsSheet({ onReady }: { onReady?: () => void }) {
     useEffect(() => {
         if (over && focused) router.back();
     }, [over, focused, router]);
+    const [first] = call?.things ?? [];
+    useTestPress("call-thing", first ? () => openThing(first) : null);
     const there = !!call;
     useEffect(() => {
         if (there) onReady?.();

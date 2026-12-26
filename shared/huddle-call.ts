@@ -648,6 +648,7 @@ export function createHuddleCall<Picture = unknown>(options: {
             const problem = await changeThings((id) => server.takeOff(id, thing));
             if (problem && before && call?.huddleId === before.huddleId) {
                 patch({ things: before.things });
+                void readThings();
             }
             return problem;
         },

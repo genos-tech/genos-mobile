@@ -1,5 +1,5 @@
 /** The call that runs, over every other screen: a tap opens it again. */
-import { usePathname } from "expo-router";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect } from "react";
 import { View } from "react-native";
@@ -20,7 +20,8 @@ const BAR = 56;
 export function CallMark() {
     const call = useCall();
     const path = usePathname();
-    useEffect(() => isUnder(path), [path]);
+    const { kind } = useGlobalSearchParams();
+    useEffect(() => isUnder(path, kind), [path, kind]);
     return call && !HUDDLE_SCREENS.includes(path) ? <Mark /> : null;
 }
 

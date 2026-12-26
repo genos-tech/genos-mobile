@@ -24,15 +24,17 @@ export const showThings = (): void => router.push("/call-things");
 
 /** The screen that is under those of the call. `CallMark` is always there and says it. */
 let under = "/";
-export const isUnder = (path: string): void => {
-    if (!HUDDLE_SCREENS.includes(path)) under = path;
-};
+export function isUnder(path: string, kind: unknown): void {
+    if (HUDDLE_SCREENS.includes(path)) return;
+    // Notes of two kinds can have the same number.
+    under = decodeURIComponent(path) + (path.startsWith("/note/") ? `?kind=${String(kind)}` : "");
+}
 
 /** Another screen of the app: the call is put away and goes on. */
 function openUnder(route: string): void {
     router.dismissTo("/call");
     router.back();
-    if (decodeURIComponent(under) !== route.split("?")[0]) router.push(route as Href);
+    if (under !== route) router.push(route as Href);
 }
 
 export const openChatOfCall = (channelId: string): void => openUnder(`/chat/${channelId}`);

@@ -596,6 +596,9 @@ for sheet in people things; do
     more check "huddle-$sheet-japanese" dark "call-$sheet" "${huddle[@]}" "${over[@]}" "${japanese[@]}"
     more largest "huddle-$sheet-large-text" light "call-$sheet" "${huddle[@]}" "${over[@]}"
 done
+# From the call to its chat, and to a task that is on it: the call is put away and goes on.
+check huddle-to-chat-light light call-chat "${huddle[@]}" -genosTestPath /call -genosTestPress call-chat
+more check huddle-to-task-light light call-thing "${huddle[@]}" "${over[@]}" -genosTestPress call-thing
 # The call goes on behind the other screens.
 huddle_in call-2
 check huddle-mark-light light chat "${huddle[@]}" "${group[@]}"

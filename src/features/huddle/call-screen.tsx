@@ -46,6 +46,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const [reacting, setReacting] = useState(false);
     const focused = useIsFocused();
     useTestPress("call-tray", call?.canReact ? () => setReacting(true) : null);
+    useTestPress("call-chat", chat && call ? () => openChatOfCall(call.channelId) : null);
     const [area, setArea] = useState({ width: 0, height: 0 });
     useKeepAwake("huddle");
 
