@@ -23,7 +23,6 @@ jobs:
                   node-version-file: .nvmrc
                   cache: npm
             - run: sudo xcode-select -s /Applications/Xcode_26.6.app
-            - run: bash probe-timing/run.sh
             - run: npm ci
             - run: npm run prebuild:ios
             - working-directory: ios

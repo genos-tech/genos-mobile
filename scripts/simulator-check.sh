@@ -291,38 +291,14 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
-# Probe only: the screens of these changes.
+# Probe only: a page and the hidden web check side by side, while the page changes a choice.
 chats=(-genosTestSession 1)
-chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-2)
-check p-dot-light light chats "${chats[@]}"
-largest p-dot-large-light light chats "${chats[@]}"
-largest p-dot-large-dark dark chats "${chats[@]}"
-emoji=("${chat[@]}" -genosTestPress emoji)
-check p-emoji-ja-light light emoji "${emoji[@]}" -genosTestQuery ねこ "${japanese[@]}"
-check p-emoji-ja-dark dark emoji "${emoji[@]}" -genosTestQuery 祝 "${japanese[@]}"
-largest p-emoji-ja-large light emoji "${emoji[@]}" -genosTestQuery ネコ "${japanese[@]}"
-check p-emoji-en-kana light emoji "${emoji[@]}" -genosTestQuery いぬ
-box=("${chat[@]}" -genosTestPress probe-emoji)
-# after <name>: the presses take a few seconds; the picture is taken again once they are done.
-after() {
-    [ "$taken" ] || return 0
-    sleep 4
-    xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null
-    echo "--- $1: the draft"
-    preference genosProbeBox
-}
-check p-box-light light chat "${box[@]}"
-after p-box-light
-check p-box-dark dark chat "${box[@]}"
-after p-box-dark
-check p-box-ja light chat "${box[@]}" "${japanese[@]}"
-after p-box-ja
-largest p-box-large light chat "${box[@]}"
-after p-box-large
 web=("${chats[@]}" -genosTestPress probe-web)
-check p-web-light light chats "${web[@]}"
+for one in 1 2 3; do
+    check "p-web-light-$one" light chats "${web[@]}"
+    check "p-web-dark-$one" dark chats "${web[@]}"
+done
 largest p-web-large light chats "${web[@]}"
-check p-web-dark dark chats "${web[@]}"
 largest p-web-board-large light chats "${chats[@]}" -genosTestPress probe-web-board
 
 if [ "$failed" -gt 0 ]; then
