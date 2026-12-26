@@ -11,6 +11,7 @@ import { icons } from "@/theme";
 import { findNotes, type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
+import { useFolderActions } from "./use-folder-actions";
 import { useNotes } from "./use-notes";
 
 const ICONS: Record<Section, SymbolViewProps["name"]> = {
@@ -32,6 +33,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const [typed, setTyped] = useState("");
     const query = typed.trim();
     const ready = status === "ready";
+    const { can, making, newNote, newFolder } = useFolderActions();
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -62,7 +64,32 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
 
     return (
         <>
-            <TabToolbar />
+            <TabToolbar
+                menu={
+                    can ? (
+                        <Stack.Toolbar.Menu icon="plus" accessibilityLabel={t.notes.folder.add}>
+                            <Stack.Toolbar.MenuAction
+                                icon="doc.badge.plus"
+                                onPress={() => newNote(null)}
+                            >
+                                {t.notes.folder.newNote}
+                            </Stack.Toolbar.MenuAction>
+                            <Stack.Toolbar.MenuAction
+                                icon="folder.badge.plus"
+                                onPress={() => newFolder("mine", null)}
+                            >
+                                {t.notes.folder.new}
+                            </Stack.Toolbar.MenuAction>
+                            <Stack.Toolbar.MenuAction
+                                icon="person.2"
+                                onPress={() => newFolder("team", null)}
+                            >
+                                {t.notes.folder.newTeam}
+                            </Stack.Toolbar.MenuAction>
+                        </Stack.Toolbar.Menu>
+                    ) : null
+                }
+            />
             <Stack.SearchBar
                 placeholder={t.notes.search}
                 placement="integratedButton"
@@ -73,6 +100,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             <NoteList
                 rows={rows}
                 shown={shown}
+                making={making}
                 empty={<Message icon="magnifyingglass" title={t.notes.noneFound} />}
             />
         </>

@@ -1,6 +1,6 @@
 /** The rows of the note lists. */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo } from "react";
+import { type ComponentProps, memo } from "react";
 import { I18nManager, View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
@@ -22,11 +22,13 @@ export function PlaceLine({
     count,
     first,
     last,
+    spoken,
     onOpen,
 }: Place & {
     icon: SymbolViewProps["name"];
     name: string;
     count: number;
+    spoken?: ComponentProps<typeof CardRow>["spoken"];
     onOpen: () => void;
 }) {
     const t = useMessages();
@@ -37,6 +39,7 @@ export function PlaceLine({
             last={last}
             indent={ICON * scale + GAP}
             label={`${name}, ${format(t.notes.count, { count })}`}
+            spoken={spoken}
             onPress={onOpen}
             style={{ flexDirection: "row", alignItems: "center", gap: GAP, paddingVertical: 12 }}
         >

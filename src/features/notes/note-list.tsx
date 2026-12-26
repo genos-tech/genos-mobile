@@ -11,8 +11,10 @@ import { BreathingMark } from "@/components/loading/breathing-mark";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
+import { type RowAction, spokenActions } from "@/components/swipe";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { openScreen } from "@/features/links/open-address";
+import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
@@ -32,11 +34,15 @@ export type ListRow =
           count: number;
           section: Section;
           folder?: number;
+          /** What a folder can be done with, held or through a screen reader. */
+          actions?: RowAction[];
       } & Place)
     | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place);
 
+const pathOf = (section: Section, folder?: number) =>
+    `/notes/${section}${folder === undefined ? "" : `?folder=${folder}`}` as const;
 export const openSection = (section: Section, folder?: number) =>
-    router.push(`/notes/${section}${folder === undefined ? "" : `?folder=${folder}`}`);
+    router.push(pathOf(section, folder));
 
 const openNote = ({ id, kind }: NoteRow) => openScreen({ screen: "note", id, kind });
 
@@ -56,9 +62,12 @@ export function NoteList({
     rows,
     shown,
     empty,
+    making,
 }: {
     rows: ListRow[];
     shown: ShownNotes;
+    /** A new note is on its way from the server. */
+    making?: boolean;
     /** What stands there when the lists came and have nothing for this screen. */
     empty: ReactElement;
 }) {
@@ -91,14 +100,21 @@ export function NoteList({
                         onOpen={openNote}
                     />
                 ) : (
-                    <PlaceLine
-                        icon={item.icon}
-                        name={item.name}
-                        count={item.count}
-                        first={item.first}
-                        last={item.last}
-                        onOpen={() => openSection(item.section, item.folder)}
-                    />
+                    <Peekable
+                        peek={null}
+                        path={pathOf(item.section, item.folder)}
+                        actions={item.actions}
+                    >
+                        <PlaceLine
+                            icon={item.icon}
+                            name={item.name}
+                            count={item.count}
+                            first={item.first}
+                            last={item.last}
+                            spoken={item.actions && spokenActions(...item.actions)}
+                            onOpen={() => openSection(item.section, item.folder)}
+                        />
+                    </Peekable>
                 )
             }
             contentInsetAdjustmentBehavior="automatic"
@@ -109,6 +125,17 @@ export function NoteList({
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>
+                    {making ? (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                paddingHorizontal: spacing.md,
+                                paddingVertical: spacing.xs,
+                            }}
+                        >
+                            <Pill grouped icon="doc.badge.plus" text={t.notes.folder.making} />
+                        </View>
+                    ) : null}
                     {offline && page.asOf !== null ? (
                         <View
                             style={{
