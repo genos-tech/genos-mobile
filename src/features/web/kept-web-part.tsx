@@ -10,15 +10,20 @@
  * show:
  * without a connection, when it does not load, or when it is very slow. Once it is on the screen,
  * only the person takes it away.
+ *
+ * A page with `picture` (a board, the dashboard, the settings) shows as it last opened until it is
+ * drawn (`page-picture.tsx`).
  */
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { FadeOut, ReduceMotion } from "react-native-reanimated";
 import { PortalHost } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
+import type { Taken } from "@/platform/page-picture";
 import { WebPart } from "@/platform/web-part";
-import { colors } from "@/theme";
+import { colors, motion } from "@/theme";
 import type { StoredNote } from "@shared/kept-web";
 import type { Bar } from "@shared/web-part";
 
@@ -29,6 +34,19 @@ import { useViewOwner } from "./view-owner";
 export const SLOW_MS = 5_000;
 /** A page that never says its content is there counts as drawn after this. */
 export const LONGEST_DRAW_MS = 10_000;
+/** The same with a picture: nothing in it can be tapped, and the page may have nothing to draw. */
+export const LONGEST_PICTURE_MS = 5_000;
+
+/** What little changed since the picture was taken comes softly. */
+const PICTURE_GOES = FadeOut.duration(motion.press).reduceMotion(ReduceMotion.Never);
+
+/** The part of a native stack's navigation that is used here. */
+interface TellsTransitions {
+    addListener(
+        event: "transitionStart",
+        heard: (event: { data: { closing: boolean } }) => void
+    ): () => void;
+}
 
 /** What a copy on the cover is told, and can ask. */
 export interface CopyCover {
@@ -48,10 +66,22 @@ export interface KeptContent {
     edited?: () => void;
 }
 
+export interface PictureCover {
+    /** `cover` is the picture of this page. */
+    up: boolean;
+    /** A new one, with the title that the bar had. */
+    keep: (taken: Taken, title: string) => void;
+    /** Another one as the person leaves: what they changed is on it. */
+    leaving: boolean;
+    /** The page came without what the picture shows. */
+    gone: () => void;
+}
+
 export function KeptWebPart({
     path,
     cover,
     kept,
+    picture,
     onOpenLink,
     onClose,
     onBar,
@@ -61,6 +91,8 @@ export function KeptWebPart({
     cover: ReactNode;
     /** The page is waited for until its content is drawn (`KeptContent`). */
     kept?: KeptContent;
+    /** Of a page without `kept`: it is pictured, and waited for behind its picture. */
+    picture?: PictureCover;
     onOpenLink: (url: string) => void;
     onClose: () => void;
     /** As on `WebPart`. */
@@ -70,12 +102,15 @@ export function KeptWebPart({
     const key = `web-${useId()}`;
     const owner = useViewOwner();
     const view = useKeptView();
-    const handlers = useRef({ onOpenLink, onClose, onBar, onCopyLink, kept });
+    const navigation = useNavigation<TellsTransitions>();
+    const handlers = useRef({ onOpenLink, onClose, onBar, onCopyLink, kept, picture });
     useEffect(() => {
-        handlers.current = { onOpenLink, onClose, onBar, onCopyLink, kept };
+        handlers.current = { onOpenLink, onClose, onBar, onCopyLink, kept, picture };
     });
     /** The bar this screen holds: its title, and the visit that drew it. */
     const held = useRef<{ title: string; visit: number } | null>(null);
+    const pictured = picture !== undefined;
+    const leaving = picture?.leaving ?? false;
 
     useFocusEffect(
         useCallback(() => {
@@ -92,10 +127,22 @@ export function KeptWebPart({
                     copyLink: (url) => handlers.current.onCopyLink(url),
                     stored: async () => (await handlers.current.kept?.stored?.()) ?? null,
                     edited: () => handlers.current.kept?.edited?.(),
+                    picture: pictured
+                        ? {
+                              title: () => held.current?.title ?? "",
+                              keep: (taken, title) => handlers.current.picture?.keep(taken, title),
+                              leaving: leaving
+                                  ? (heard) =>
+                                        navigation.addListener("transitionStart", ({ data }) =>
+                                            heard(data.closing)
+                                        )
+                                  : null,
+                          }
+                        : undefined,
                 }
             );
             return () => keptView.blur(key);
-        }, [key, owner, path])
+        }, [key, owner, path, pictured, leaving, navigation])
     );
     useEffect(() => () => keptView.leave(key), [key]);
 
@@ -111,7 +158,7 @@ export function KeptWebPart({
     const arrived = mine && view.ready && view.shown?.path === path;
     const copy = kept?.render;
     // Without a connection and without a copy, whatever the page says is all there is.
-    const waits = kept !== undefined && !(kept.offline && !copy);
+    const waits = kept ? !(kept.offline && !copy) : (picture?.up ?? false);
     /** The visit whose page was waited for long enough. */
     const [overdue, setOverdue] = useState(-1);
     // The page could not fetch the note: with a copy, that is the same as not loading.
@@ -133,9 +180,15 @@ export function KeptWebPart({
     const counted = waits && arrived && !view.drawn && !view.stored && !broken && !kept?.offline;
     useEffect(() => {
         if (!counted) return;
-        const timer = setTimeout(() => setOverdue(view.visit), LONGEST_DRAW_MS);
+        const timer = setTimeout(
+            () => {
+                setOverdue(view.visit);
+                handlers.current.picture?.gone();
+            },
+            pictured ? LONGEST_PICTURE_MS : LONGEST_DRAW_MS
+        );
         return () => clearTimeout(timer);
-    }, [counted, view.visit]);
+    }, [counted, view.visit, pictured]);
     /** The visit whose page was put before the person: it is not covered again. */
     const [seen, setSeen] = useState(-1);
     /** The page itself shows what there is of it. */
@@ -202,7 +255,10 @@ export function KeptWebPart({
                 <PortalHost name={key} style={StyleSheet.absoluteFill} />
             </View>
             {lifted ? null : (
-                <View style={styles.cover}>
+                <Animated.View
+                    style={styles.cover}
+                    exiting={picture?.up ? PICTURE_GOES : undefined}
+                >
                     {up && copy
                         ? copy({
                               editor: failed
@@ -219,7 +275,7 @@ export function KeptWebPart({
                               },
                           })
                         : cover}
-                </View>
+                </Animated.View>
             )}
         </View>
     );

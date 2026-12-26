@@ -1,5 +1,6 @@
 /** The task pages on the device. */
 import type { NoteCopyStore } from "@shared/kept-notes";
+import { PROJECT_PICTURE } from "@shared/page-pictures";
 import type { TaskStore } from "@shared/tasks";
 
 import type { Database } from "./database";
@@ -53,9 +54,12 @@ export function taskStore(db: Database): TaskStore &
                         NOT IN (SELECT value FROM json_each(?)))
                     OR (key LIKE 'plan:%' AND CAST(substr(key, 6) AS INTEGER)
                         NOT IN (SELECT value FROM json_each(?)))
+                    OR (key LIKE '${PROJECT_PICTURE}%'
+                        AND CAST(substr(key, ${PROJECT_PICTURE.length + 1}) AS INTEGER)
+                        NOT IN (SELECT value FROM json_each(?)))
                     OR (key LIKE 'task:%' AND json_extract(json, '$.task.projectId')
                         NOT IN (SELECT value FROM json_each(?)))`,
-                [ids, ids, ids]
+                [ids, ids, ids, ids]
             );
         },
 
