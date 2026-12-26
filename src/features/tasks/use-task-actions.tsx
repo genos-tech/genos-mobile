@@ -5,8 +5,10 @@ import { Alert } from "react-native";
 
 import type { MenuItem } from "@/components/menu";
 import { useMessages } from "@/i18n";
+import { useTimes } from "@/i18n/time";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
+import { useToday } from "@/platform/use-today";
 import { useTestPress } from "@/platform/test-press";
 import type { TaskPage } from "@shared/task-server";
 
@@ -22,6 +24,9 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const id = task?.id;
     /** Undefined until the server has said. */
     const [muted, setMuted] = useState<boolean>();
+    const [reminder, setReminder] = useState<number | null>();
+    const times = useTimes();
+    const now = useToday();
     // Asked again when the page is back in front.
     useEffect(() => {
         if (!tasks || offline || !focused || !id) return;
@@ -29,6 +34,10 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
         void tasks
             .ask((server) => server.muted(id))
             .then((found) => here && setMuted(found))
+            .catch(() => {});
+        void tasks
+            .ask((server) => server.reminder(id))
+            .then((at) => here && setReminder(at))
             .catch(() => {});
         return () => {
             here = false;
@@ -75,8 +84,22 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     };
 
     if (!task) return { items: [], rows: [] };
+    const remind = () => {
+        if (!tasks || tasks.isOffline()) return say("offline");
+        router.push(`/remind?taskId=${task.id}`);
+    };
+    const reminded = reminder
+        ? [
+              {
+                  name: t.tasks.reminder,
+                  value: times.ahead(reminder, now),
+                  icon: "bell.fill" as const,
+                  choose: remind,
+              },
+          ]
+        : [];
     /** A field of the page, only while there is something to say. */
-    const rows = muted
+    const bell = muted
         ? [
               {
                   name: t.tasks.notifications,
@@ -86,7 +109,9 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
               },
           ]
         : [];
+    const rows = [...reminded, ...bell];
     const items: MenuItem[] = [
+        { title: t.chat.remind, icon: "bell", run: remind },
         ...(muted === undefined
             ? []
             : [

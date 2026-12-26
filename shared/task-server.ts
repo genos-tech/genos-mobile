@@ -593,6 +593,26 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             await api.put(PREFERENCES, { muted_targets: on ? [...others, mine] : others });
         },
 
+        /** When this person asked to be reminded of the task. Theirs only. */
+        async reminder(id: string): Promise<number | null> {
+            const answer = await api.get<{ reminders?: unknown } | null>(
+                "/api/v2/task/reminders/"
+            );
+            const mine = rowsOf(answer?.reminders).find((one) => String(one.taskId) === id);
+            return mine ? timeOf(mine.remindAt) : null;
+        },
+
+        /** One for each task: a new time takes the place of the old. */
+        async remind(id: string, at: number) {
+            await api.post(`/api/v2/task/${id}/reminder/`, {
+                remindAt: new Date(at).toISOString(),
+            });
+        },
+
+        async cancelReminder(id: string) {
+            await api.delete(`/api/v2/task/${id}/reminder/`);
+        },
+
         /** All the links of a task at once. */
         async setLinks(id: string, links: { url: string; title: string }[]) {
             await api.put("/api/v2/task/", { task_id: Number(id), links });

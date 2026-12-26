@@ -690,6 +690,8 @@ export const ja: Messages = {
         unmute: "通知をオン",
         muted: "オフ",
         notifications: "通知",
+        reminder: "リマインダー",
+        reminds: "このタスクについて通知が届きます。",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

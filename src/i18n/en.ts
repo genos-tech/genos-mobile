@@ -667,6 +667,8 @@ export const en = {
         unmute: "Turn notifications on",
         muted: "Muted",
         notifications: "Notifications",
+        reminder: "Reminder",
+        reminds: "Genos sends you a notification about this task.",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

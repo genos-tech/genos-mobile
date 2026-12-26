@@ -18,6 +18,7 @@ import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
 import { attachToTask } from "@/features/tasks/attach";
+import { TaskRemindScreen } from "@/features/tasks/task-remind-screen";
 import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
@@ -1506,6 +1507,22 @@ describe("what is done with a task as a whole", () => {
             expect(server.written.at(-1)!.body).toEqual({ muted_targets: [other] })
         );
         expect(item("Mute notifications")).toBeOnTheScreen();
+    });
+
+    test("a set reminder is a row, and leads to the times", async () => {
+        const server = full();
+        server.reminders = [{ taskId: 1, remindAt: "2030-01-05T09:00:00Z" }];
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: /^Reminder, / }));
+        expect(mockPush).toHaveBeenLastCalledWith("/remind?taskId=1");
+    });
+
+    test("a time is chosen in the sheet", async () => {
+        const server = full();
+        await show(server, <TaskRemindScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: /^In 1 hour/ }));
+        await waitFor(() => expect(server.written.at(-1)!.path).toBe("/api/v2/task/1/reminder/"));
+        expect(server.written.at(-1)!.body.remindAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     });
 
     test("a finished task stays", async () => {

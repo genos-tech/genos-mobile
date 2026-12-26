@@ -63,6 +63,9 @@ export class FakeTaskServer {
         Object.assign(this.find(id)!, over, { changed: this.clock });
     }
 
+    /** What this person asked to be reminded of. */
+    reminders: Row[] = [];
+
     /** What this person muted. */
     mutes: Row[] = [];
 
@@ -85,6 +88,7 @@ export class FakeTaskServer {
         const no = this.refuse.get(`write ${path}`);
         if (no) throw no;
         if (path.endsWith("notification-preferences/")) return;
+        if (path.endsWith("/reminder/")) return;
         const { task_id: id, ...fields } = body;
         if (this.off !== null && fields.custom_status === this.off)
             throw new ApiError("rejected", 400, true);
@@ -257,6 +261,8 @@ export class FakeTaskServer {
                 ];
             case "/api/v2/user/notification-preferences/":
                 return { muted_targets: this.mutes };
+            case "/api/v2/task/reminders/":
+                return { reminders: this.reminders };
             case "/api/v2/project/custom-fields/":
                 return { fields: this.fields };
             case "/api/v2/project/members/":
@@ -319,7 +325,7 @@ export class FakeTaskServer {
         post: (path: string, body: Row) =>
             path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
         delete: (path: string, query: Query) =>
-            path.includes("dependency/") || path.includes("attachment/")
+            /dependency\/|attachment\/|reminder\//.test(path)
                 ? this.write(`delete ${path}`, { task_id: 0 })
                 : this.amend("delete", path, query),
     } as unknown as Api;
