@@ -1,7 +1,9 @@
 /** A project's milestones and running sprint, and a new milestone. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, useDataState } from "@/features/data/data";
+import { createStore, migrate } from "@/features/offline/store";
 import { NewMilestoneScreen } from "@/features/tasks/new-milestone-screen";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentSprint, milestonesOf } from "@shared/task-list";
@@ -39,7 +41,17 @@ jest.mock("@/features/session/session", () => ({
 }));
 
 beforeEach(() => jest.clearAllMocks());
-afterEach(() => stopTasks());
+afterEach(() => {
+    stopTasks();
+    choices.close();
+});
+
+/** The team's kept choices, as at a start of the app. */
+async function start(db: ReturnType<typeof nodeDatabase>) {
+    await migrate(db);
+    choices.close();
+    await choices.open(createStore(db));
+}
 
 const day = (from: number) => {
     const at = new Date(Date.now() + from * 86_400_000);
@@ -142,9 +154,40 @@ test("kept on the phone: there without a connection", async () => {
     first.tasks.stop();
     first.server.up = false;
     await show(<ProjectScreen id={1} />, first.server, first.db);
+    expect(await screen.findByText("Demo day", hidden)).toBeOnTheScreen();
+});
+
+test("a project opens on the part it was left on, the closed milestones as they were", async () => {
+    const db = nodeDatabase();
+    await start(db);
+    const first = await show(<ProjectScreen id={1} />, planned(), db);
     await screen.findByText("Some other time", hidden);
     await part("Milestones");
-    expect(await screen.findByText("Demo day", hidden)).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole("button", { name: /^Closed milestones: 1/ }));
+    await screen.unmount();
+    first.tasks.stop();
+
+    await start(db);
+    await show(<ProjectScreen id={1} />, first.server, db);
+    expect(await screen.findByText("Shipped", hidden)).toBeOnTheScreen();
+    expect(screen.queryByText("Some other time", hidden)).toBeNull();
+});
+
+test("a kept sprint that is over gives the tasks, until the sprint is asked for", async () => {
+    const db = nodeDatabase();
+    await start(db);
+    const first = await show(<ProjectScreen id={1} />, planned(), db);
+    await screen.findByText("Some other time", hidden);
+    await part("Sprint");
+    await screen.unmount();
+    first.tasks.stop();
+
+    await start(db);
+    first.server.sprints = [];
+    await show(<ProjectScreen id={1} />, first.server, nodeDatabase());
+    expect(await screen.findByText("Some other time", hidden)).toBeOnTheScreen();
+    await part("Sprint");
+    expect(await screen.findByText("No sprint is running", hidden)).toBeOnTheScreen();
 });
 
 test("a new milestone is sent, is on the plan, and is opened", async () => {
