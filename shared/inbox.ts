@@ -117,8 +117,10 @@ export interface InboxOptions {
 }
 
 const AS_OF = "inbox.as_of";
-/** A new name asks for every row once more: rows kept before had less of a report. */
-const ITEMS = "inbox.items_since.2";
+/** A new name asks for every row once more: which are hidden was not kept before. */
+const ITEMS = "inbox.items_since.3";
+/** The unread ones the app does not show, so that "Mark all" leaves them as they are. */
+const HIDDEN = "inbox.hidden";
 const FEED = "inbox.feed_since";
 /** Several events often come together; one new list answers them all. */
 const REFRESH_SOON_MS = 1_000;
@@ -169,6 +171,7 @@ export function createInbox(options: InboxOptions) {
         drafts: {},
     };
     let since: { items?: string; feed?: string } = {};
+    let hidden = new Set<number>();
     let running: Promise<void> | null = null;
     let again = false;
     let sending: Promise<void> | null = null;
@@ -329,6 +332,14 @@ export function createInbox(options: InboxOptions) {
         const newer = isNewer(changes);
         const change = await from.items(since.items);
         if (stopped) return;
+        const before = [...hidden].join();
+        if (change.whole) hidden = new Set();
+        change.hidden.unread.forEach((id) => hidden.add(id));
+        change.hidden.seen.forEach((id) => hidden.delete(id));
+        // Before the list counts as taken in: it is not told of them again.
+        if ([...hidden].join() !== before) {
+            await store.putEntries([], [], { [HIDDEN]: JSON.stringify([...hidden]) });
+        }
         const whole = await apply(change, "item", ITEMS, newer);
         if (whole) since = { ...since, items: change.since };
     }
@@ -616,9 +627,14 @@ export function createInbox(options: InboxOptions) {
                     !refused &&
                     !held.has(entry.key)
             );
-            if (own.length > 1) {
-                const newest = Math.max(...own.map(({ entry }) => (entry as Item).id));
-                await together(own, () => from.markItemsRead(newest));
+            // That call takes every row up to an id, so not past one that is hidden here; those
+            // above it go one by one.
+            const idOf = ({ entry }: Waiting) => (entry as Item).id;
+            const first = Math.min(...hidden);
+            const bulk = own.filter((one) => idOf(one) < first);
+            if (bulk.length > 1) {
+                const newest = Math.max(...bulk.map(idOf));
+                await together(bulk, () => from.markItemsRead(newest));
             }
             // A day of mentions, ticked off without a network, is one call.
             const seen = [...waiting.values()].filter(
@@ -758,14 +774,16 @@ export function createInbox(options: InboxOptions) {
 
         /** The device's copy, before anything else happens. */
         async open() {
-            const [entries, kept, asOf, items, feed, drafts] = await Promise.all([
+            const [entries, kept, asOf, items, feed, drafts, unseen] = await Promise.all([
                 store.entries(),
                 store.waiting(),
                 store.mark(AS_OF),
                 store.mark(ITEMS),
                 store.mark(FEED),
                 store.drafts(),
+                store.mark(HIDDEN),
             ]);
+            hidden = new Set(JSON.parse(unseen ?? "[]") as number[]);
             entries.forEach((entry) => rows.set(entry.key, entry));
             kept.forEach((one) => waiting.set(one.entry.key, one));
             since = { items: items ?? undefined, feed: feed ?? undefined };
