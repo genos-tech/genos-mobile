@@ -10,6 +10,7 @@ import { TextField, type TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { openWebsite } from "@/platform/browser";
+import { ProbeBoot } from "@/platform/probe-boot";
 import { HumanCheck, type HumanCheckHandle, humanCheckKey } from "@/platform/human-check";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
@@ -119,6 +120,7 @@ export function SignInScreen() {
                 onChangeText={setPassword}
                 onSubmitEditing={submit}
             />
+            <ProbeBoot />
             {humanCheckKey ? (
                 <HumanCheck ref={check} siteKey={humanCheckKey} language={t.languageCode} />
             ) : null}

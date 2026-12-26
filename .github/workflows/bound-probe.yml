@@ -1,0 +1,55 @@
+# A probe on a branch that is never merged (MIP-3847).
+name: bound-probe
+
+on:
+    push:
+        branches: [a-webkeep-bound-probe]
+
+permissions:
+    contents: read
+
+jobs:
+    frames:
+        runs-on: macos-26
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - run: probe/frames/run.sh
+    app:
+        runs-on: macos-26
+        timeout-minutes: 45
+        env:
+            EXPO_NO_TELEMETRY: "1"
+            EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+            EXPO_PUBLIC_TEST_SESSION: "1"
+            APP_PUSH: "1"
+            EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - run: npm ci
+            - run: npm run prebuild:ios
+            - run: pod install
+              working-directory: ios
+            - run: |
+                  xcodebuild -quiet -workspace ios/GenosDev.xcworkspace -scheme GenosDev \
+                      -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' \
+                      -derivedDataPath "$RUNNER_TEMP/build" \
+                      CODE_SIGN_IDENTITY=- ARCHS=arm64 build
+            - run: probe/app.sh "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app" "$RUNNER_TEMP/probe"
+            - if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: probe-pictures
+                  path: ${{ runner.temp }}/probe/*.png
+                  retention-days: 3

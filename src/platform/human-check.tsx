@@ -47,6 +47,7 @@ export function HumanCheck({
     ref: Ref<HumanCheckHandle>;
 }) {
     const view = useRef<WebView<object>>(null);
+    const probeTokens = useRef(0);
     const token = useRef<string | undefined>(undefined);
     const failed = useRef(false);
     const waiting = useRef<(() => void) | null>(null);
@@ -108,7 +109,16 @@ export function HumanCheck({
                     if (!isHumanCheckAddress(nativeEvent.url, true)) return;
                     const message = parseHumanCheck(nativeEvent.data);
                     if (!message) return;
-                    if (message.type === "token") markCheck("genosHumanCheckResult", "passed");
+                    // Probe only: what was heard, and a second token asked for by injection.
+                    if (message.type === "token") {
+                        probeTokens.current += 1;
+                        const nth = probeTokens.current;
+                        markCheck("genosHumanCheckResult", nth === 1 ? "passed" : "passed-twice");
+                        if (nth === 1)
+                            view.current?.injectJavaScript("window.genosCheckAgain();true;");
+                    } else if (message.type === "failed") {
+                        markCheck("genosHumanCheckResult", "failed");
+                    }
                     settle(
                         message.type === "token" ? message.token : undefined,
                         message.type === "failed"
@@ -118,6 +128,9 @@ export function HumanCheck({
                 onContentProcessDidTerminate={() => setLife((n) => n + 1)}
                 onRenderProcessGone={() => setLife((n) => n + 1)}
                 incognito
+                limitsNavigationsToAppBoundDomains={
+                    String(Settings.get("genosProbeBound")) === "1"
+                }
                 allowFileAccess={false}
                 allowsLinkPreview={false}
                 javaScriptCanOpenWindowsAutomatically={false}
