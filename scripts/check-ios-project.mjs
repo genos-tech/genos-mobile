@@ -36,6 +36,10 @@ const entitlements = readFileSync(`ios/${app}/${app}.entitlements`, "utf8");
 if (!entitlements.includes("<key>aps-environment</key>")) {
     problems.push("a release must be able to get notifications");
 }
+// Without it a link of the website opens in the browser, with the app on the phone.
+if (!entitlements.includes("<string>applinks:genosai.dev</string>")) {
+    problems.push("links of genosai.dev must open the release");
+}
 if (!entitlements.includes("<string>group.dev.genosai.app</string>")) {
     problems.push("the app must share its group with the notification extension");
 }
