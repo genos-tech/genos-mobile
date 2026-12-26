@@ -36,6 +36,8 @@ async function setup() {
         refuses: null as ApiError | null,
         answer: { report: { goesTo: "team" } } as unknown,
         beforeList: async () => {},
+        /** The phone's clock. */
+        clock: 5_000,
     };
     const api = {
         async get(path: string) {
@@ -69,7 +71,7 @@ async function setup() {
             api,
             userId: "me",
             teamId: "t",
-            now: () => 5_000,
+            now: () => server.clock,
             ...over,
         });
         made.push(safety);
@@ -299,4 +301,34 @@ it("a team whose copy says off takes the newer word that it is on", async () => 
     server.down = true;
     other.server.down = true;
     expect((await other.start({ teamId: "t2", known: one.get() })).get().on).toBe(true);
+});
+
+it("an older off does not erase what a team learned later", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    server.on = false;
+    await (await startOne()).refresh();
+    // Later it is offered, and the other team reads whom the person blocked.
+    other.server.clock = 9_000;
+    await (await other.start({ teamId: "t2" })).refresh();
+    // The app starts in the first team without a network, then changes.
+    server.down = true;
+    other.server.down = true;
+    const one = await startOne();
+    const two = await other.start({ teamId: "t2", known: one.get() });
+    expect(two.get()).toMatchObject({ on: true, list: "ready" });
+    expect(ids(two)).toEqual(["vik"]);
+});
+
+it("an older on does not bring back what a team learned later to be off", async () => {
+    const { server, start: startOne } = await setup();
+    const other = await setup();
+    await (await startOne()).refresh();
+    other.server.clock = 9_000;
+    other.server.on = false;
+    await (await other.start({ teamId: "t2" })).refresh();
+    server.down = true;
+    other.server.down = true;
+    const one = await startOne();
+    expect((await other.start({ teamId: "t2", known: one.get() })).get().on).toBe(false);
 });

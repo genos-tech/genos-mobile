@@ -57,8 +57,11 @@ export interface Blocked extends Person {
 export interface SafetyState {
     /** The server offers report and block. */
     on: boolean;
-    /** The server has said whether it does, now or before: `on` false means it does not. */
-    heard: boolean;
+    /**
+     * When the server last said whether it does, or took a block. Null: never. Every team keeps
+     * its own copy of the answer, and the newer word wins.
+     */
+    heardAt: number | null;
     /** The newest first. Empty while off. */
     blocked: Blocked[];
     /** The same people, by id. */
@@ -77,6 +80,14 @@ export interface SafetyStore {
 }
 
 const KEY = "safety";
+/** The mark, as kept. An app from before wrote no time, and "null" for off. */
+interface Kept {
+    at?: number;
+    off?: boolean;
+    supportReasons?: string[];
+    blocked?: Blocked[];
+    complete?: boolean;
+}
 const LONGEST_NOTE = 1_000;
 const FIRST_PAUSE_MS = 30_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
@@ -125,7 +136,7 @@ export function createSafety(options: {
     onError?: (error: unknown) => void;
 }) {
     const { store, api, userId: me, teamId, known, now = Date.now, onError = () => {} } = options;
-    let state: SafetyState = { ...OFF, heard: false, round: 0 };
+    let state: SafetyState = { ...OFF, heardAt: null, round: 0 };
     const listeners = new Set<() => void>();
     /** Counts the blocks and unblocks made here: a list asked for before one is from before it. */
     let changes = 0;
@@ -143,11 +154,11 @@ export function createSafety(options: {
 
     function keep() {
         if (stopped) return;
-        const { on, blocked, supportReasons, list } = state;
+        const { on, blocked, supportReasons, list, heardAt: at } = state;
         // `complete` is false for what was blocked here before the list could be read.
-        const value = on
-            ? { supportReasons: [...supportReasons], blocked, complete: list === "ready" }
-            : null;
+        const value: Kept = on
+            ? { at: at!, supportReasons: [...supportReasons], blocked, complete: list === "ready" }
+            : { at: at!, off: true };
         void store.setMark(KEY, JSON.stringify(value)).catch(onError);
     }
 
@@ -165,6 +176,7 @@ export function createSafety(options: {
     /** After a block or an unblock made here. */
     function change(blocked: Blocked[]) {
         changes += 1;
+        publish({ heardAt: now() });
         if (state.list === "ready") return setList(blocked);
         // The others are not known: the server's marks still count until the list is read.
         publish({
@@ -182,7 +194,7 @@ export function createSafety(options: {
             const config = await from.get<Row | null>("/api/v2/runtime-config/");
             if (stopped) return;
             if (config?.report_and_block !== true) {
-                publish({ ...OFF, heard: true });
+                publish({ ...OFF, heardAt: now() });
                 keep();
                 // Asked again meanwhile: it may be on by now.
                 continue;
@@ -190,7 +202,7 @@ export function createSafety(options: {
             const reasons = config.report_reasons_to_support;
             publish({
                 on: true,
-                heard: true,
+                heardAt: now(),
                 supportReasons: new Set(Array.isArray(reasons) ? reasons.map(text) : []),
             });
             keep();
@@ -251,42 +263,41 @@ export function createSafety(options: {
         async open() {
             try {
                 const mark = await store.mark(KEY);
-                // Whether it is offered is the server's word for every team, so a newer one from
-                // the team before wins over this team's copy.
-                if (known?.heard && !known.on) {
-                    publish({ heard: true });
+                const parsed = JSON.parse(mark ?? "null") as Kept | null;
+                const mine = mark === null ? null : (parsed?.at ?? 0);
+                let kept = parsed?.off ? null : parsed;
+                const theirs = known?.heardAt ?? null;
+                // The team before knows better, unless this team heard from the server since.
+                const newer = theirs !== null && (mine === null || theirs >= mine) ? known : null;
+                if (newer && !newer.on) {
+                    publish({ heardAt: theirs });
                     return keep();
                 }
-                let kept = JSON.parse(mark ?? "null") as {
-                    supportReasons?: string[];
-                    blocked?: Blocked[];
-                    complete?: boolean;
-                } | null;
-                if (known?.on) {
-                    const all = known.list === "ready";
+                if (newer) {
+                    const all = newer.list === "ready";
                     // Without the whole list, those from before still count.
                     const before = (all ? null : kept?.blocked) ?? [];
                     kept = {
-                        supportReasons: [...known.supportReasons],
+                        supportReasons: [...newer.supportReasons],
                         blocked: [
-                            ...known.blocked,
-                            ...before.filter(({ id }) => !known.ids.has(id)),
+                            ...newer.blocked,
+                            ...before.filter(({ id }) => !newer.ids.has(id)),
                         ],
                         complete: all || kept?.complete,
                     };
                 }
-                // A copy of "nothing" is written only when the server said it is not offered.
-                if (!kept) return publish({ heard: mark !== null });
+                const heardAt = newer ? theirs : mine;
+                if (!kept) return publish({ heardAt });
                 const blocked = Array.isArray(kept.blocked) ? kept.blocked : [];
                 publish({
                     on: true,
-                    heard: true,
+                    heardAt,
                     supportReasons: new Set(kept.supportReasons),
                     blocked,
                     ids: new Set(blocked.map(({ id }) => id)),
                     list: kept.complete ? "ready" : "loading",
                 });
-                if (known?.on) keep();
+                if (newer) keep();
             } catch (error) {
                 onError(error);
             }
