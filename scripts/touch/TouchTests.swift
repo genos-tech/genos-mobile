@@ -1,6 +1,6 @@
 import XCTest
 
-/// What a finger does with names such as "@Ben Okafor" and "#KSK-214". The app is opened with
+/// What a finger does with names such as "@Daniel Reyes" and "#KSK-214". The app is opened with
 /// `genosTestNames`: see `src/features/data/test-names.ts`.
 final class TouchTests: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"]!)
@@ -108,13 +108,13 @@ final class TouchTests: XCTestCase {
 
     func testInATask() {
         open("/task/test-task-214")
-        let inText = app.links["@Ben Okafor"].firstMatch
+        let inText = app.links["@Daniel Reyes"].firstMatch
         XCTAssertTrue(inText.waitForExistence(timeout: 90), "the description")
         sleep(2)
         inText.tap()
         expect("Profile", "a person in a description")
         app.navigationBars.buttons.firstMatch.tap()
-        let inComment = app.links["@Clara Lind"].firstMatch
+        let inComment = app.links["@Daniel"].firstMatch
         for _ in 0..<5 where !inComment.isHittable { app.swipeUp() }
         inComment.tap()
         expect("Profile", "a person in a comment")

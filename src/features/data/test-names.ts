@@ -17,13 +17,20 @@ const note = {
     type: "hashNote",
     props: { noteKind: "my", noteId: "test-note-1", title: "Visitors note" },
 };
-const ben = { type: "mention", props: { userId: "Ben Okafor", userName: "Ben Okafor" } };
-const clara = { type: "mention", props: { userId: "Clara Lind", userName: "Clara Lind" } };
+// A real id has no space, so it is the one of the invented people whose id is not their name.
+const daniel = (userName: string) => ({
+    type: "mention",
+    props: { userId: "daniel", userName },
+});
 const design = { type: "mentionGroup", props: { groupId: "7", groupName: "design" } };
 const project = { type: "hashProject", props: { projectId: "1", projectName: "Kiosk launch" } };
 
 /** One on each line, in the order that the check expects. */
-export const NAMES = [task, note, ben, design, project].map((name) => line(name));
+export const NAMES = [task, note, daniel("Daniel Reyes"), design, project].map((name) =>
+    line(name)
+);
 
-export const NAMES_IN_TASK = [line(words("Please ask "), ben, words(" about "), project)];
-export const NAMES_IN_COMMENT = [line(words("I asked "), clara, words(" too."))];
+export const NAMES_IN_TASK = [
+    line(words("Please ask "), daniel("Daniel Reyes"), words(" about "), project),
+];
+export const NAMES_IN_COMMENT = [line(words("I asked "), daniel("Daniel"), words(" too."))];
