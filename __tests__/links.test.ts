@@ -115,18 +115,18 @@ const reply = (over: Partial<Message> = {}) =>
     message({ id: "m2", isThreadReply: true, threadRootId: "m1", ...over });
 
 test.each([
-    ["in the chat", message(), 2, null, "gm/%/message/m1"],
-    ["a reply also sent to the chat, in the chat", reply(), 2, null, "gm/%/message/m2"],
-    ["the thread", message(), 1, {}, "dm/%/thread/m1"],
-    ["a reply in its thread", reply(), 4, {}, "mdm/%/thread/m1/message/m2"],
+    ["in the chat", message(), 2, null, "gm/CHAT/message/m1"],
+    ["a reply also sent to the chat, in the chat", reply(), 2, null, "gm/CHAT/message/m2"],
+    ["the thread", message(), 1, {}, "dm/CHAT/thread/m1"],
+    ["a reply in its thread", reply(), 4, {}, "mdm/CHAT/thread/m1/message/m2"],
     // The website addresses a project chat's threads by the task.
-    ["a task's thread", message({ taskId: 57 }), 3, { taskId: 57 }, "pm/%/thread/57"],
-    ["a reply to a task", reply(), 3, { taskId: 57 }, "pm/%/thread/57/message/m2"],
-    ["a task's card in the chat", message({ taskId: 57 }), 3, null, "pm/%/message/m1"],
-    ["a project chat's other thread", reply(), 3, {}, "pm/%/thread/m1/message/m2"],
+    ["a task's thread", message({ taskId: 57 }), 3, { taskId: 57 }, "pm/CHAT/thread/57"],
+    ["a reply to a task", reply(), 3, { taskId: 57 }, "pm/CHAT/thread/57/message/m2"],
+    ["a task's card in the chat", message({ taskId: 57 }), 3, null, "pm/CHAT/message/m1"],
+    ["a project chat's other thread", reply(), 3, {}, "pm/CHAT/thread/m1/message/m2"],
 ])("the link to copy: %s", (_, of, kind, thread, address) => {
     const link = messageLink(of as Message, { kind }, thread);
-    expect(link).toBe(`https://genosai.dev/workspace/chat/${address.replace("%", uuid)}`);
+    expect(link).toBe(`https://genosai.dev/workspace/chat/${address.replaceAll("CHAT", uuid)}`);
     // The app opens what it copies.
     expect(redirectSystemPath({ path: link, initial: false })).not.toBe("/");
 });
