@@ -19,7 +19,10 @@ import { ThemedText } from "@/components/themed-text";
 import { useHiddenAfter, useUnlisted } from "@/features/chat-page/use-chat-profile";
 import { usePins } from "@/features/chat-page/use-pins";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
+import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
+import { BlockedBar, usePartner } from "@/features/safety/blocked-partner";
+import { useFolds } from "@/features/safety/use-folds";
 import { retryData } from "@/features/data/data";
 import { SearchBar } from "@/features/search/search-bar";
 import { SearchResults } from "@/features/search/search-results";
@@ -42,11 +45,12 @@ import type { Message } from "@shared/messages";
 import { ChatSkeleton } from "./chat-skeleton";
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
-import { useRead, useRoom } from "./use-room";
+import { useOpened, useRead, useRoom } from "./use-room";
 import { writeMessage } from "./write-message";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
@@ -83,6 +87,7 @@ export function ChatScreen({
     usePins(id, chat !== null || (!!unlisted && !archived));
     const offlineSince = useOfflineSince();
     const seen = useRead(id, undefined, at !== undefined);
+    useOpened(id);
     const list = useRef<FlatList<Item>>(null);
     const offset = useRef(0);
     // The list moved by as much to keep its place, which would hide the newest message. Its offset
@@ -134,6 +139,16 @@ export function ChatScreen({
     }, [missing]);
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
+    const partner = usePartner(chat, unlisted);
+    /** Oldest first, with where a new day begins: a run of folded messages ends there. */
+    const dated = useMemo(() => {
+        const oldest = [...messages].reverse();
+        return oldest.map((message, i) => ({
+            message,
+            newDay: i === 0 || daysBetween(sentAt(oldest[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [messages]);
+    const foldOf = useFolds(dated, (chat ?? unlisted)?.kind, at);
     const name = chat
         ? chatName(chat, userId, t.chats.row)
         : unlisted
@@ -157,7 +172,7 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(
+    const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
         me,
         times,
         openThread,
@@ -165,6 +180,10 @@ export function ChatScreen({
     );
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
+    // Report and block, for the pictures: the newest message that can be reported.
+    const theirs = messages.find((message) => reportItems(message).length > 0);
+    useTestPress("safety-menu", theirs ? () => rows.menu(theirs) : null);
+    useTestPress("safety-report", theirs ? () => reportItems(theirs)[0]!.run() : null);
     useTestPress("reactions", newest ? () => rows.who(newest) : null);
     // Everybody else leaves and the chat gets a new name, for the picture of the bar.
     useTestPress(
@@ -202,18 +221,27 @@ export function ChatScreen({
             ? daysBetween(sentAt(before), at) !== 0
             : older === "end" || isUnsent(item);
         const thread = isUnsent(item) ? undefined : threads[item.id];
+        const isNew = !isUnsent(item) && item.id === newFrom;
         return (
             <MessageRow
                 item={item}
                 me={me}
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
-                isNew={!isUnsent(item) && item.id === newFrom}
+                isNew={isNew}
+                joined={
+                    !startsDay &&
+                    !isNew &&
+                    // Who wrote it is said again under a message that is folded away.
+                    !(before && !isUnsent(before) && foldOf(before.id)?.hidden) &&
+                    joins(before, item, { me: userId, kind: (chat ?? unlisted)?.kind })
+                }
                 found={index === found}
                 onFound={place.measured}
                 mark={place.mark}
                 offline={offlineSince !== null}
                 on={rows}
+                fold={isUnsent(item) ? null : foldOf(item.id)}
                 thread={thread}
                 failedReply={!isUnsent(item) && failedIn.includes(item.id)}
                 lastReply={thread ? times.moment(Date.parse(thread.last), now) : null}
@@ -318,13 +346,17 @@ export function ChatScreen({
             />
             <Conversation
                 onFieldGrew={onFieldGrew}
-                notice={missing}
+                notice={copied ?? missing}
+                noticeIcon={copied ? "link" : undefined}
                 hidden={search.typed !== ""}
                 // The keyboard belongs to the search. What is being written or changed stays.
                 fieldHidden={searching || search.typed !== ""}
                 field={
                     unlisted && archived ? (
                         <ReadOnly chat={unlisted} />
+                    ) : // A message that is being changed can still be saved.
+                    data && partner?.blocked && !editing ? (
+                        <BlockedBar person={partner} />
                     ) : data ? (
                         <MessageField
                             data={data}
@@ -505,7 +537,11 @@ function Start({ name, chat }: { name: string; chat: Chat | null | undefined }) 
                 padding: spacing.lg,
             }}
         >
-            <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            {direct ? (
+                <Face alone name={name} size={84} {...chatPicture(chat)} />
+            ) : (
+                <Avatar name={name} kind={kindOf(chat)} size={84} {...chatPicture(chat)} />
+            )}
             <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                 {format(direct ? t.chat.emptyDirect : t.chat.emptyGroup, { name })}
             </ThemedText>

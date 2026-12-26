@@ -8,6 +8,8 @@ import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
 import { useIsPinned, usePin, usePins } from "@/features/chat-page/use-pins";
 import { useFlags, useTell } from "@/features/flags/use-flags";
+import { openReport, writerOf } from "@/features/safety/actions";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
@@ -28,6 +30,7 @@ import { reactionsOf } from "@shared/reactions";
 import { sameBody } from "@shared/rich";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
+import { useCopyLink } from "./use-copy-link";
 import type { Me, RowActions } from "./message-row";
 
 /** A message whose text is in the field to be changed. */
@@ -66,9 +69,12 @@ export function useMessageActions(
 ): {
     menu: ReactNode;
     rows: RowActions;
+    reportItems: (message: Message) => MenuItem[];
     editing: Editing | null;
     stopEditing: () => void;
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
+    /** Says that a link was copied, for a few seconds. */
+    copied: string | null;
 } {
     const t = useMessages();
     const state = useDataState();
@@ -81,7 +87,10 @@ export function useMessageActions(
     const pinned = useIsPinned(open);
     const pin = usePin();
     const flags = useFlags();
+    // Without `onReply` this is a thread's screen, and a link leads into the thread.
+    const { copied, copyLink } = useCopyLink(!onReply);
     const now = useToday();
+    const safetyOn = useSafetyOn();
     const react = useCallback(
         (message: Message, emoji: string) =>
             void data?.actions.react(message, emoji).then(tell, () => tell("refused")),
@@ -114,7 +123,10 @@ export function useMessageActions(
                       {
                           title: t.error.retry,
                           icon: "arrow.clockwise" as const,
-                          run: () => void data?.sync?.retry(item.correlationId),
+                          run: () => {
+                              data?.refusals?.clear(item.parentId ?? item.channelId);
+                              void data?.sync?.retry(item.correlationId);
+                          },
                       },
                   ]
                 : []),
@@ -127,7 +139,10 @@ export function useMessageActions(
                 title: t.chat.delete,
                 icon: "trash",
                 destructive: true,
-                run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
+                run: () => {
+                    data?.refusals?.clear(item.parentId ?? item.channelId);
+                    void data?.store.removeUnsent(item.correlationId, item.failed);
+                },
             },
         ],
         [t, data]
@@ -253,6 +268,32 @@ export function useMessageActions(
         ];
     };
 
+    /** Last in the menu: not for the person's own, nor for what the app wrote. */
+    const report = (message: Message): MenuItem[] => {
+        const writer = safetyOn ? writerOf(message.sender) : null;
+        // A task's card is the app's line about a task.
+        const card = message.taskId != null && !message.isThreadReply;
+        if (!writer || writer.id === me.userId || card) return [];
+        return [
+            {
+                title: t.safety.report.message,
+                icon: "exclamationmark.bubble",
+                apart: true,
+                run: () =>
+                    openReport({
+                        item: { kind: "message", messageId: message.id },
+                        title: "message",
+                        quote: {
+                            name: writer.name,
+                            time: times.moment(Date.parse(message.tsSent), now),
+                            text: textOf(message),
+                        },
+                        person: writer,
+                    }),
+            },
+        ];
+    };
+
     const itemsOf = (message: Message): MenuItem[] => {
         const task = message.taskId != null;
         return [
@@ -270,6 +311,12 @@ export function useMessageActions(
                 icon: "doc.on.doc",
                 stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
+            },
+            {
+                title: t.tasks.copyLink,
+                icon: "link",
+                stays: true,
+                run: () => void copyLink(message),
             },
             ...(isMine(message, me.userId) && !task && !archived
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
@@ -297,6 +344,7 @@ export function useMessageActions(
                       },
                   ]
                 : []),
+            ...report(message),
         ];
     };
 
@@ -313,6 +361,9 @@ export function useMessageActions(
             />
         ),
         rows,
+        /** The menu line that reports a message: none where it cannot be. */
+        reportItems: report,
+        copied,
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people, emoji) {
@@ -325,6 +376,7 @@ export function useMessageActions(
             const was = compose(saved.text, people, emoji);
             if (!was || !sameBody(was.body, changed.body)) {
                 const { body, bodyText } = changed;
+                // Rejects with the content filter's reason, which the field shows.
                 const outcome = await data.actions.edit(saved.message, body, bodyText);
                 if (outcome !== "done") throw new Error(outcome);
             }

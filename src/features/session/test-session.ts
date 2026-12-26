@@ -36,17 +36,25 @@ export const testGrant = (): Grant => ({
 /** What the person can choose from, for the pictures of the simulator check. */
 export const testTeams = (): Promise<Team[]> | null =>
     process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
-        ? Promise.resolve([
-              { id: "test-team-1", name: "Kiosk Works", guest: false },
-              { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
-              { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
-          ])
+        ? Promise.resolve(
+              [
+                  { id: "test-team-1", name: "Kiosk Works", guest: false },
+                  { id: "test-team-2", name: "Lindholm Museum, visitor services", guest: false },
+                  { id: "test-team-3", name: "佐藤デザイン事務所", guest: true },
+              ].map((team) => ({ ...team, picture: "", ownerId: "", created: null }))
+          )
         : null;
 
 /** The step of signing in that the simulator job wants a picture of. */
 export function testFlow(path: unknown): Partial<SignInFlow> {
     if (path === "/two-step") return { pending: "test" };
     if (path === "/sign-in-error") return { refused: refused("credentials") };
+    // Apple's button, and the step before a new account: a test session has no server to ask.
+    if (path === "/sign-in-apple") return { apple: true };
+    if (path === "/apple-account") {
+        const email = "k3x9q@privaterelay.appleid.com";
+        return { apple: true, signup: { token: "test", email, name: "Mika Lund" } };
+    }
     return {};
 }
 

@@ -74,7 +74,9 @@ export function linkOf(data: unknown): AppLink | null {
 
 /** The app's path of what a link shows, as `usePathname` says it. */
 function pathOf(link: AppLink): string {
-    if (link.screen === "chat" && link.threadId) return `/chat/${link.id}/thread/${link.threadId}`;
+    if (link.screen === "chat" && link.threadId && !link.commentId) {
+        return `/chat/${link.id}/thread/${link.threadId}`;
+    }
     return toRoute(link).split("?")[0]!;
 }
 
@@ -86,6 +88,8 @@ export function isOnScreen(data: unknown, path: string): boolean {
     const category = (data as { category?: unknown } | null | undefined)?.category;
     if (typeof category === "string" && category.endsWith("_reminder")) return false;
     const link = linkOf(data);
+    // The path does not say which to-do is open.
+    if (link?.screen === "todo") return false;
     return link !== null && "id" in link && pathOf(link) === path;
 }
 

@@ -19,11 +19,13 @@ import { servers } from "@/platform/servers";
 import { markCheck } from "@/platform/simulator-check";
 import { connectSocket } from "@/platform/socket";
 import { download } from "@/platform/transfer";
+import { filtered } from "@/features/safety/filtered";
 import { createAhead } from "@shared/ahead";
 import { apiUntil, createStreams } from "@shared/api";
 import { type Ask, type AskOptions, createAsk } from "@shared/ask";
 import { type Capture, createCapture } from "@shared/capture";
 import { createCaptureServer } from "@shared/capture-server";
+import { type ChatAdmin, createChatAdmin } from "@shared/chat-admin";
 import { type ChatMembers, createChatMembers } from "@shared/chat-members";
 import { type ChatPins, createChatPins } from "@shared/chat-pins";
 import { type ChatProfiles, createChatProfiles } from "@shared/chat-profile";
@@ -43,8 +45,13 @@ import { LiveConnection } from "@shared/live";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
+import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
+import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamAdmin, type TeamAdmin } from "@shared/team-admin";
+import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
+import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
 import { createPresence, type Presence } from "@shared/presence";
 import { createProjectProfiles, type ProjectProfiles } from "@shared/project-profile";
@@ -53,13 +60,18 @@ import { createEmojiPictures, type EmojiPictures } from "@shared/emoji-pictures"
 import { createEmoji, type Emoji } from "@shared/emoji-store";
 import { GIF_PAGE, GIF_PATH, type GifPage, readGifs } from "@shared/gif";
 import { createSearch, type Search } from "@shared/search";
+import { findLinked, type Linked } from "@shared/linked";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
 import { createTaskServer } from "@shared/task-server";
 import { createTasks, type Tasks } from "@shared/tasks";
+import { createTodoServer } from "@shared/todo-server";
+import { createTodos, type Todos } from "@shared/todos";
 import { createThread, type Thread } from "@shared/thread";
 import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
+import { createRefusals, type Refusals } from "@shared/refusal";
+import { createSafety, type Safety, watchBlocks } from "@shared/safety";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 
@@ -75,6 +87,11 @@ export interface Data {
     presence: Presence;
     /** Whose picture is where. */
     profilePictures: ProfilePictures;
+    /** Who a group such as "@design" stands for. */
+    mentionGroups: MentionGroups;
+    teamProfiles: TeamProfiles;
+    teamAdmin: TeamAdmin;
+    myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
     /** What a chat is and who is in it, as it was last read. */
@@ -82,6 +99,7 @@ export interface Data {
     /** The messages pinned in a chat for everyone. */
     chatPins: ChatPins;
     chatMembers: ChatMembers;
+    chatAdmin: ChatAdmin;
     /** For starting a chat. Absent in a build with no servers. */
     starter: Starter | null;
     /** The team's emoji, the quick reactions and those used of late. */
@@ -105,8 +123,15 @@ export interface Data {
     /** Messages flagged for later, and reminders of them. */
     flags: Flags;
     tasks: Tasks;
+    todos: Todos;
     /** The lists of notes. A note itself opens in the editor of the web app. */
     notes: Notes;
+    /** Report and block: whether the server offers it, and whom this person blocked. */
+    safety: Safety;
+    /** What the content filter did not take, by field. */
+    refusals: Refusals;
+    /** What is read of a note while that editor loads. */
+    noteCopies: NoteCopies;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -116,6 +141,11 @@ export interface Data {
     thread: (channelId: string, rootId: string) => Thread;
     /** Search in every chat, or in one. */
     search: (refs: RefWords, channelId?: string) => Search;
+    /** The ids of what a link of the website counts in its own way. */
+    linked: (
+        channelId: string,
+        link: { threadId?: string; messageId?: string }
+    ) => Promise<Linked | null>;
     /** Open on a screen, so they hear of a new connection. */
     rooms: Set<Room | Thread>;
     actions: Actions;
@@ -145,6 +175,9 @@ async function stopAll(parts: (() => unknown)[]): Promise<void> {
 let running: Promise<Running | null> | null = null;
 /** Resolves when what was paused last has ended. Never rejects. */
 let paused: Promise<void> = Promise.resolve();
+
+/** The lists of notes are not asked for ahead again sooner than this. */
+const FRESH_NOTES_MS = 10 * 60_000;
 
 /** What the screens see of it. */
 export type DataState =
@@ -203,6 +236,8 @@ async function start(account: OpenAccount): Promise<Running> {
         if (!chat) return null;
         return { count: chat.unreadCount, upTo: chat.latestMessage, readSeq: chat.lastReadSeq };
     };
+    const kindIn = (chats: Chats, channelId: string) =>
+        chats.get().chats.find((one) => one.id === channelId)?.kind;
     const me = { userId, userName: account.name };
     const unheard = new Set<(report: NonMembers) => void>();
     const whenNotNotified = (listener: (report: NonMembers) => void) => {
@@ -210,20 +245,16 @@ async function start(account: OpenAccount): Promise<Running> {
         return () => void unheard.delete(listener);
     };
     /** The team is long and changes rarely; one that could not be had is asked for again. */
-    const teamOf = (starter: Starter | null) => {
-        let asked: Promise<Person[]> | null = null;
-        return () =>
-            (asked ??= (starter?.people() ?? Promise.resolve([])).then(
-                (all) =>
-                    all
-                        .filter((one) => !one.external)
-                        .map(({ userId, name }) => ({ userId, name })),
-                (error: unknown) => {
-                    asked = null;
-                    throw error;
-                }
-            ));
-    };
+    let teamAsked: Promise<Person[]> | null = null;
+    const teamOf = (starter: Starter | null) => () =>
+        (teamAsked ??= (starter?.people() ?? Promise.resolve([])).then(
+            (all) =>
+                all.filter((one) => !one.external).map(({ userId, name }) => ({ userId, name })),
+            (error: unknown) => {
+                teamAsked = null;
+                throw error;
+            }
+        ));
     const capture = createCapture({
         store,
         server: api && liveBase ? createCaptureServer(api, userId, teamId) : null,
@@ -231,9 +262,32 @@ async function start(account: OpenAccount): Promise<Running> {
         newId: () => Crypto.randomUUID(),
         today: () => dateOf(Date.now()),
         noticeMs,
+        onSaved: (item, id) => todos.captureSaved(item, id),
+        onTaken: (item) => todos.captureTaken(item),
+        onError,
+    });
+    /** Also what waits in quick capture is one, and it is shown among them. */
+    const todos: Todos = createTodos({
+        store,
+        server: api && liveBase ? createTodoServer(api, teamId) : null,
+        captured: () => capture.get().items,
+        today: () => dateOf(Date.now()),
+        onMade: (id, serverId) => void capture.forget(id, serverId).catch(onError),
+        newId: () => Crypto.randomUUID(),
+        noticeMs,
         onError,
     });
     await capture.open();
+    await todos.open();
+    let waiting = capture.get().items;
+    capture.subscribe(() => {
+        const { items } = capture.get();
+        // Every letter that is typed there is told too.
+        const same =
+            items.length === waiting.length && items.every((one, at) => one === waiting[at]);
+        waiting = items;
+        if (!same) todos.captureChanged();
+    });
     const profilePictures = createProfilePictures({
         store,
         api: liveBase ? api : null,
@@ -241,6 +295,35 @@ async function start(account: OpenAccount): Promise<Running> {
         onError,
     });
     await profilePictures.open();
+    /** Set once there is a connection. */
+    let report = () => {};
+    const myProfile = createMyProfile({
+        api: liveBase ? api : null,
+        userId,
+        people: profilePictures,
+        onName: (name) => void session.rename(name).catch(onError),
+        onChanged: () => report(),
+    });
+    const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
+    const teamProfiles = createTeamProfiles({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        onError,
+    });
+    const teamAdmin = createTeamAdmin({
+        api: liveBase ? api : null,
+        teamId,
+        people: {
+            change: profilePictures.change,
+            remove: (userId) => {
+                profilePictures.remove(userId);
+                // Nor is their name offered after "@".
+                teamAsked = null;
+            },
+        },
+        teams: teamProfiles,
+    });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const chatProfiles = createChatProfiles({
         store,
@@ -288,6 +371,21 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
     const tasks = createTasks({ store, server: taskServer, onError });
+    // Report and block for the pictures, when the check asks for them.
+    const testSafety =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-safety")
+            : null;
+    const safety = createSafety({
+        store,
+        api: testSafety?.testSafetyApi() ?? (api && liveBase ? api : null),
+        userId,
+        teamId,
+        onError,
+    });
+    await safety.open();
+    const blocked = () => safety.get().ids;
+    const refusals = createRefusals();
     /** Not before the chats are open: they hold what was typed. */
     const createAskWith = (chats: Chats, server: AskOptions["server"]) =>
         createAsk({
@@ -301,7 +399,13 @@ async function start(account: OpenAccount): Promise<Running> {
         });
     const notes = createNotes({
         store,
-        load: asked && liveBase ? () => loadNotes(asked, teamId, userId) : null,
+        load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
+        onError,
+    });
+    const noteCopies = createNoteCopies({
+        store,
+        load:
+            asked && liveBase ? (kind, id) => loadNoteCopy(asked, teamId, userId, kind, id) : null,
         onError,
     });
     /** With no server there is nothing to find. */
@@ -320,6 +424,7 @@ async function start(account: OpenAccount): Promise<Running> {
                 fillWithTestPictures,
                 fillWithTestProject,
                 fillWithTestTasks,
+                fillWithTestTodos,
                 testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
@@ -333,11 +438,14 @@ async function start(account: OpenAccount): Promise<Running> {
             }
             await fillWithTestCapture(capture);
             await fillWithTestInbox(store, userId);
+            await testSafety?.fillWithTestReport(store);
             await fillWithTestFlags(store, userId);
             await fillWithTestTasks(store, userId);
+            await fillWithTestTodos(store);
+            await todos.open();
             tasks.people = () => testTaskPeople(userId);
             await fillWithTestNotes(store);
-            await fillWithTestPictures(store);
+            await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
             await profilePictures.open();
@@ -346,7 +454,11 @@ async function start(account: OpenAccount): Promise<Running> {
         }
         await emoji.open();
         await inbox.open();
-        const chats = createChats({ store, api: null, userId, teamId, onError });
+        if (testSafety) {
+            await safety.refresh();
+            testSafety.fillWithTestRefusal(refusals);
+        }
+        const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
         await chats.open();
         const flags = createFlags({
             store,
@@ -364,7 +476,7 @@ async function start(account: OpenAccount): Promise<Running> {
             const { changeTestChat, goTestOffline, hearTestPeople, TEST_GROUPS, testStarter } =
                 await import("./test-chats");
             groups = TEST_GROUPS;
-            goTestOffline(chats, inbox, tasks, notes);
+            goTestOffline(chats, inbox, tasks, todos, notes);
             changeTestChat(chats);
             hearTestPeople(presence);
             starter = testStarter();
@@ -394,7 +506,9 @@ async function start(account: OpenAccount): Promise<Running> {
                 onError,
             });
         const search = (refs: RefWords, channelId?: string) =>
-            createSearch({ store, api: null, teamId, channelId, refs, onError });
+            createSearch({ store, api: null, teamId, channelId, refs, blocked, onError });
+        const linked: Data["linked"] = (channelId, link) =>
+            findLinked({ store, api: null, channelId, kind: kindIn(chats, channelId), ...link });
         const nothing = async () => null;
         const chatMembers = createChatMembers({
             send: nothing,
@@ -403,15 +517,21 @@ async function start(account: OpenAccount): Promise<Running> {
             tell: () => {},
         });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
+        const chatAdmin = createChatAdmin({ api: null, send: nothing, changed: async () => {} });
         return {
             store,
             chats,
             presence,
             profilePictures,
+            mentionGroups,
+            teamProfiles,
+            teamAdmin,
+            myProfile,
             projectProfiles,
             chatProfiles,
             chatPins,
             chatMembers,
+            chatAdmin,
             starter,
             team: teamOf(starter),
             groups: async () => groups,
@@ -424,12 +544,17 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox,
             flags,
             tasks,
+            todos,
             notes,
+            safety,
+            refusals,
+            noteCopies,
             sync: null,
             reads: null,
             room,
             thread,
             search,
+            linked,
             rooms,
             actions: createActions({ store, send: nothing, me, refresh: nothing }),
             ask,
@@ -449,7 +574,10 @@ async function start(account: OpenAccount): Promise<Running> {
                     () => inbox.stop(),
                     () => flags.stop(),
                     () => tasks.stop(),
+                    () => todos.stop(),
                     () => notes.stop(),
+                    () => safety.stop(),
+                    () => noteCopies.stop(),
                     ...stopFiles,
                 ]),
         };
@@ -479,11 +607,14 @@ async function start(account: OpenAccount): Promise<Running> {
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
-            void capture.onConnected();
+            const captured = capture.onConnected();
             // After the inbox: a phone sends only a few requests to one server at once.
-            void inbox
-                .onConnected()
-                .finally(() => flags.onConnected())
+            const inboxed = inbox.onConnected().finally(() => flags.onConnected());
+            // And after what was written in quick capture, so that the list has it once.
+            void todos.onConnected(Promise.allSettled([captured, inboxed]));
+            void inboxed
+                // The device keeps whom the person blocked, so this can wait its turn.
+                .finally(() => safety.refresh())
                 // Everything works without them.
                 .finally(() => profilePictures.refresh())
                 // Last: nothing waits for it, and the catalog is large.
@@ -498,12 +629,14 @@ async function start(account: OpenAccount): Promise<Running> {
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
+            tasks.onDropped();
         },
         onOffline: () => {
             chats.onOffline();
             inbox.onOffline();
             flags.onOffline();
             tasks.onOffline();
+            todos.onOffline();
             notes.onOffline();
         },
         onEvent: (name, payload) => {
@@ -515,7 +648,9 @@ async function start(account: OpenAccount): Promise<Running> {
             inbox.onEvent(name, payload);
             flags.onEvent(name, payload);
             tasks.onEvent(name, payload);
+            todos.onEvent(name, payload);
             presence.onEvent(name, payload);
+            safety.onEvent(name);
         },
     });
     const reads = createReads({
@@ -533,7 +668,12 @@ async function start(account: OpenAccount): Promise<Running> {
         teamId,
         subscribe: (channelId) =>
             void live.request("channel.subscribe", { channel_id: channelId }),
+        blocked,
         onError,
+    });
+    const stopWatchingBlocks = watchBlocks(safety, () => {
+        void chats.refresh();
+        void inbox.refresh();
     });
     const sync = createSync({
         store,
@@ -548,6 +688,13 @@ async function start(account: OpenAccount): Promise<Running> {
             ...chats.get().chats.map((chat) => chat.id),
         ],
         onOwn: (message) => void reads.wrote(message),
+        onRefused: filtered({
+            refusals,
+            draftOf: (field) => chats.get().drafts[field] ?? "",
+            saveDraft: (field, text) => chats.saveDraft(field, text),
+            remove: (correlationId) => store.removeUnsent(correlationId),
+            onError,
+        }),
         onCaughtUp: (channelId) => void reads.caughtUp(channelId),
         onNotNotified: (value) => {
             const report = readNonMembers(value);
@@ -569,6 +716,10 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         catchUp: sync.catchUp,
         tasks: taskServer ?? undefined,
+        notes: async () => {
+            const lists = await notes.fresh(FRESH_NOTES_MS);
+            if (lists && !ended) await noteCopies.ahead(lists, notes.get().asOf ?? 0);
+        },
         pictures: files.ahead,
         onError,
     });
@@ -588,6 +739,7 @@ async function start(account: OpenAccount): Promise<Running> {
     await inbox.open();
     await flags.open();
     live.start();
+    report = () => live.report();
     const ask = createAskWith(chats, {
         api,
         open: createStreams({
@@ -624,7 +776,11 @@ async function start(account: OpenAccount): Promise<Running> {
             () => inbox.stop(),
             () => flags.stop(),
             () => tasks.stop(),
+            () => todos.stop(),
             () => notes.stop(),
+            () => safety.stop(),
+            stopWatchingBlocks,
+            () => noteCopies.stop(),
             () => subscription.remove(),
             () => live.stop(),
             ...stopFiles,
@@ -643,7 +799,9 @@ async function start(account: OpenAccount): Promise<Running> {
     const thread = (channelId: string, rootId: string) =>
         createThread({ channelId, rootId, store, api, catchUp: sync.catchUp, onError });
     const search = (refs: RefWords, channelId?: string) =>
-        createSearch({ store, api, teamId, channelId, refs, onError });
+        createSearch({ store, api, teamId, channelId, refs, blocked, onError });
+    const linked: Data["linked"] = (channelId, link) =>
+        findLinked({ store, api, channelId, kind: kindIn(chats, channelId), ...link });
     const actions = createActions({
         store,
         send: (name, payload) => live.request(name, payload),
@@ -659,6 +817,14 @@ async function start(account: OpenAccount): Promise<Running> {
             const notice = addedNotice(teamId, { userId, name: account.name }, report, receiver);
             void from.post("/api/v2/inbox/", notice).catch(onError);
         });
+    const chatAdmin = createChatAdmin({
+        api,
+        send: (name, payload) => live.request(name, payload).catch(() => null),
+        changed: async (channelId, inList) => {
+            if (inList) void chats.refresh().catch(onError);
+            await chatProfiles.reread(channelId).catch(onError);
+        },
+    });
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
         userId,
@@ -707,10 +873,15 @@ async function start(account: OpenAccount): Promise<Running> {
         chats,
         presence,
         profilePictures,
+        mentionGroups,
+        teamProfiles,
+        teamAdmin,
+        myProfile,
         projectProfiles,
         chatProfiles,
         chatPins,
         chatMembers,
+        chatAdmin,
         starter,
         team: teamOf(starter),
         groups: async () => readGroups(await from.get(GROUPS_PATH, { team_id: teamId })),
@@ -730,12 +901,17 @@ async function start(account: OpenAccount): Promise<Running> {
         inbox,
         flags,
         tasks,
+        todos,
         notes,
+        safety,
+        refusals,
+        noteCopies,
         sync,
         reads,
         room,
         thread,
         search,
+        linked,
         rooms,
         actions,
         ask,

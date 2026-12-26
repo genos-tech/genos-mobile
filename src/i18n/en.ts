@@ -1,5 +1,8 @@
+import { safetyEn } from "./safety-en";
+
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    safety: safetyEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",
@@ -103,6 +106,7 @@ export const en = {
             unnamed: "Chat",
             said: "{name}: {text}",
             unread: "{count} unread",
+            marked: "Unread",
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
@@ -170,6 +174,8 @@ export const en = {
     inbox: {
         requests: "Requests",
         activities: "Activities",
+        /** Said after "Done", next to "Undo". */
+        marked: "Marked done",
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",
@@ -488,6 +494,7 @@ export const en = {
     /** Actions of a row that is swiped aside or held. */
     swipe: {
         read: "Read",
+        unread: "Unread",
         mute: "Mute",
         unmute: "Unmute",
         pin: "Pin",
@@ -632,6 +639,13 @@ export const en = {
             refused: "You can’t change this here. The task is as it was.",
             failed: "Genos didn’t answer. The task is as it was.",
         },
+        fold: {
+            closed: "{count, plural, one {# closed task} other {# closed tasks}}",
+            earlier: "{count, plural, one {# earlier comment} other {# earlier comments}}",
+            noneOpen: "No open tasks",
+            show: "Show",
+            hide: "Hide",
+        },
         comment: "Add a comment…",
         commentShort: "Comment",
         notSent: {
@@ -658,6 +672,72 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
     },
+    /** The person's to-dos. The same words as on the web where it has them. */
+    todos: {
+        title: "To-Do",
+        today: "Today",
+        earlier: "From earlier days",
+        coming: "Upcoming",
+        doneToday: "Completed today",
+        noneToday: "Nothing for today",
+        showAll: "Show all {count}",
+        untitled: "Untitled to-do",
+        empty: {
+            title: "All caught up!",
+            body: "Write something down, and it shows up here.",
+        },
+        failed: { title: "Couldn’t load your to-dos", body: "Genos didn’t answer." },
+        offline: "Offline. To-dos as of {time}",
+        tag: "Tag",
+        noTag: "No tag",
+        allTags: "All tags",
+        noneWithTag: "No to-dos here",
+        clearTag: "Show all to-dos again",
+        /** Said after it happened, next to "Undo". */
+        done: "Done: {title}",
+        notSaved: "Not saved",
+        refused: "Genos didn’t accept this text. It is still here: change it, or try again.",
+        words: "To-do",
+        notes: "Notes",
+        addNotes: "Add notes",
+        notesOnWeb: "These notes have formatting. Change them on the web.",
+        addPart: "Add sub-item",
+        day: "Day",
+        tomorrow: "Tomorrow",
+        openMessage: "Open message",
+        openTask: "Open task",
+        anotherDay: "Another day",
+        toToday: "Move to today",
+        toTomorrow: "Move to tomorrow",
+        toDay: "Move to a day…",
+        moved: "Moved: {day}",
+        remind: "Remind me…",
+        reminder: "Reminder",
+        noReminder: "None",
+        reminds: "It comes to your inbox.",
+        task: "Create task",
+        deleted: "To-do deleted",
+        repeats: "Repeats. Next: {day}",
+        gone: { title: "This to-do is gone", body: "It was deleted somewhere else." },
+        notHere: {
+            title: "This to-do isn’t available",
+            body: "It was deleted, or it isn’t in your list for this team.",
+        },
+        notChanged: {
+            title: "Not changed",
+            body: "Genos didn’t accept a change of “{title}”. It is as it was.",
+            notKept: "This iPhone could not keep it. The to-do is as it was.",
+        },
+        /** What a screen reader says of what is only drawn. */
+        said: {
+            done: "Done",
+            part: "Sub-item",
+            reminder: "Reminder {time}",
+            tag: "Tag {name}",
+            notes: "Has notes",
+            waits: "Not sent yet",
+        },
+    },
     notes: {
         sections: {
             mine: "My Notes",
@@ -680,6 +760,13 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
         failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
+        /** Over the device's copy of a note, while the editor is not there. */
+        copy: {
+            opening: "Opening the editor",
+            offline: "Offline. Editing needs a connection",
+            failed: "Couldn’t open the editor",
+            edit: "Edit",
+        },
     },
     ask: {
         open: "Ask Genos",
@@ -698,6 +785,20 @@ export const en = {
         /** For large text, and what a screen reader calls the field. */
         writeShort: "Question",
         send: "Send question",
+        /**
+         * Before anything is first sent to an AI. DRAFT until the owner and the lawyer approve
+         * it; change it together with `AI_CONSENT_VERSION` in `shared/ask.ts`.
+         */
+        consent: {
+            title: "Allow AI in Genos?",
+            body: "To answer, Genos sends your question and the parts of your workspace it needs (messages, tasks, notes, calendar events) to Google (Gemini). A web search sends the search words to Tavily.",
+            yes: "Allow",
+            no: "Not now",
+            privacy: "Privacy Policy",
+            later: "Change this any time: Account, then Settings.",
+            failed: "Your choice wasn’t saved. Try again.",
+            outdated: "Update Genos to allow AI.",
+        },
         stop: "Stop the answer",
         startNew: "New conversation",
         offline: "Offline. Your question stays here",
@@ -891,6 +992,7 @@ export const en = {
         or: "or",
         google: "Continue with Google",
         github: "Continue with GitHub",
+        apple: "Sign in with Apple",
         newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
@@ -899,6 +1001,21 @@ export const en = {
             "You are signed out, and your data is gone from this phone. The session on our server is still open, because Genos could not be reached. The app keeps trying to close it.",
         tryNow: "Try now",
         test: "Use a test session",
+    },
+    /** After Sign in with Apple, for a person who has no account yet. */
+    appleAccount: {
+        title: "Create your account",
+        email: "Email",
+        hidden: "Apple forwards mail from Genos to you.",
+        terms: "Terms of Service",
+        privacy: "Privacy Policy",
+        agree: "By creating an account you agree to both.",
+        create: "Agree and create account",
+        /** Goes back to the other ways to sign in. */
+        back: "I already have an account",
+        useOther: "Sign in the way you did before.",
+        /** The workspace a new person starts with. */
+        workspace: "{name}’s workspace",
     },
     signInProblem: {
         noEmail: "Enter your email.",
@@ -924,6 +1041,16 @@ export const en = {
             "Signing in from the app is not available yet. Until then, use Genos in the browser.",
         server: "Genos has a problem right now. Try again in a moment.",
         device: "This phone could not save the sign-in. Restart it and try again.",
+        appleFailed: "Sign in with Apple did not finish. Try again.",
+        appleUnavailable: "Apple didn’t answer. Try again in a moment.",
+        emailInUse:
+            "There is already a Genos account with this email. Sign in the way you did before.",
+        emailInUsePassword:
+            "There is already a Genos account with this email. Sign in with your password.",
+        emailInUseGoogle:
+            "There is already a Genos account with this email. Continue with Google below.",
+        emailInUseGitHub:
+            "There is already a Genos account with this email. Continue with GitHub below.",
     },
     twoStep: {
         title: "Two-step verification",
@@ -1004,7 +1131,210 @@ export const en = {
         /** Between the days, and between the tags. */
         between: ", ",
     },
+    /** The page of one person of the team. */
+    person: {
+        title: "Profile",
+        message: "Message",
+        noChat: "The chat could not be opened. Try again.",
+        status: "Status",
+        time: "Local time",
+        joined: "Joined",
+        gone: {
+            title: "Not in your team",
+            body: "They left the team, or you can’t see their profile.",
+        },
+        failed: { title: "Couldn’t load the profile", body: "Genos didn’t answer." },
+        edit: "Edit",
+    },
+    /** What others see next to one's name, and until when. */
+    status: {
+        title: "Status",
+        empty: "Set your status…",
+        emoji: "Choose an emoji",
+        noEmoji: "No emoji",
+        clearAfter: "Clear after",
+        ends: {
+            never: "Don’t clear",
+            minutes: "30 minutes",
+            hour: "1 hour",
+            hours: "4 hours",
+            today: "Today",
+            week: "This week",
+            custom: "Pick a date & time…",
+        },
+        until: "until {time}",
+        presets: {
+            zone: "In the Zone",
+            afk: "AFK",
+            coffee: "Coffee Break",
+            lunch: "Enjoying Lunch",
+            holiday: "On Holiday",
+            commuting: "Commuting",
+            sick: "Off Sick",
+            traveling: "Traveling",
+            office: "WFO",
+            home: "WFH",
+            away: "OOO",
+            quiet: "Do Not Disturb",
+        },
+        clear: "Clear status",
+        save: "Save",
+        saving: "Saving…",
+        past: "Choose a time in the future",
+        tooLong: "At most {count} characters, with the emoji",
+        offline: "No connection. Try again when you’re online.",
+        failed: "Couldn’t save. Please try again.",
+        saved: "Status set",
+        cleared: "Status cleared",
+    },
+    editProfile: {
+        title: "Edit profile",
+        picture: "Change picture",
+        photos: "Choose a photo",
+        camera: "Take a photo",
+        name: "Name",
+        jobTitle: "Job title",
+        about: "About",
+        aboutHint: "**Bold**, _italic_, links and lists work.",
+        save: "Save",
+        saving: "Saving…",
+        nameEmpty: "Name cannot be empty.",
+        offline: "No connection. What you wrote is still here.",
+        failed: "Couldn’t save. Please try again.",
+        discard: {
+            title: "Discard your changes?",
+            discard: "Discard changes",
+            keep: "Keep editing",
+        },
+        noPicture: {
+            title: "Couldn’t use this picture",
+            body: "Try again, or choose another one.",
+        },
+    },
+    /** The page of the team that is open. */
+    team: {
+        title: "Team",
+        guest: "You are a guest in this team",
+        failed: { title: "Couldn’t load the team", body: "Genos didn’t answer." },
+        edit: "Edit",
+        editTitle: "Edit team",
+        name: "Team name",
+        nameTaken: "Another team already uses that name.",
+        role: "Role",
+        roles: {
+            editor: "Can invite people, change roles, and edit the team’s name and picture",
+            viewer: "Works in the team",
+        },
+        offline: "No connection. Try again when you’re online.",
+        forbidden: "You can’t do this in the team any more.",
+        roleFailed: "Couldn’t change that member’s role.",
+        remove: {
+            open: "Remove from the team",
+            title: "Remove {name} from {scope}?",
+            body: "{name} loses access to {scope} and to every project and chat in it. Direct chats with people they still share a team with stay. Their team API keys stop working and their connected AI apps lose this team. Their past messages and work stay. You can invite them again later.",
+            work: "They have {tasks, plural, one {# open task} other {# open tasks}} and {milestones, plural, one {# milestone} other {# milestones}}.",
+            unassign: "Remove and unassign their open work",
+            keepWork: "Remove, keep their work assigned",
+            remove: "Remove",
+            failed: "Couldn’t remove that member. Please try again.",
+        },
+    },
+    invite: {
+        open: "Invite members",
+        title: "Invite members",
+        field: "Email addresses",
+        hint: "One or more. Each person gets a link for their address only.",
+        send: "Send invites",
+        sending: "Sending…",
+        invalid: "Not an email address: {emails}",
+        empty: "Enter at least one email address.",
+        tooMany: "At most {count} at once.",
+        offline: "No connection. The addresses are still here.",
+        failed: "Couldn’t send the invites. Please try again.",
+        forbidden: "You can’t do this in the team any more.",
+        done: "Done",
+        results: {
+            sent: "Invite sent",
+            already_invited_resent: "Invite sent again",
+            already_member: "Already a member",
+            invalid_email: "Not an email address",
+            failed: "Couldn’t send it",
+        },
+    },
+    /** The people that a name such as "@design" stands for. */
+    mentionGroup: {
+        title: "Mention group",
+        gone: {
+            title: "This group isn’t available",
+            body: "It was deleted, or you can’t see it.",
+        },
+        failed: { title: "Couldn’t load the group", body: "Genos didn’t answer." },
+    },
     chatPage: {
+        /** What its owner and its editors change. The same words as on the web. */
+        manage: {
+            edit: "Edit",
+            title: "Edit group",
+            name: "Group name",
+            description: "Description",
+            private: "Private",
+            privateHint: "People join by asking the owner. The name shows with a lock.",
+            hidden: "Hidden",
+            hiddenHint:
+                "Only members can see this exists. It is not listed or searchable, and people join by invitation only.",
+            hiddenNeedsPrivate: "Turn on Private to hide it.",
+            offline: "No connection. Try again when you’re online.",
+            forbidden: "You can’t do this in this chat any more.",
+            /** What a screen reader calls the menu of one person. */
+            person: "Manage {name}",
+            roles: {
+                editor: "Can edit the group, change roles, and remove viewers",
+                viewer: "Can write and add people",
+            },
+            roleFailed: "Couldn’t change that member’s role.",
+            conversation: "this conversation",
+            takeOut: {
+                open: "Remove",
+                title: "Remove {name} from {scope}?",
+                body: "{name} will no longer see or get messages from {scope}. Past messages stay. You can add them back later.",
+                failed: "Couldn’t remove that member. Please try again.",
+            },
+            transfer: {
+                open: "Transfer ownership",
+                hint: "To leave the group, transfer it first.",
+                nobody: "No other members to transfer ownership to.",
+                search: "Search members",
+                title: "Transfer ownership to {name}?",
+                body: "You’ll become a regular member of this group.",
+                transfer: "Transfer",
+                failed: "Couldn’t transfer ownership. Please try again.",
+            },
+            archive: {
+                open: "Archive group",
+                title: "Archive this group?",
+                body: "Keeps everything. It becomes read-only until you unarchive it.",
+                archive: "Archive",
+                failed: "Couldn’t archive it. Please try again.",
+            },
+            unarchive: {
+                open: "Unarchive group",
+                failed: "Couldn’t unarchive it. Please try again.",
+            },
+            delete: {
+                open: "Delete group",
+                title: "Delete this group?",
+                body: "The group disappears for everyone in it. Notes written in this chat are kept, either way.",
+                soft: "Delete",
+                softHint:
+                    "Hides the group from everyone. Nothing is erased, so it can still be recovered.",
+                hard: "Delete permanently",
+                hardHint:
+                    "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
+                confirm: "Type the group’s name to confirm",
+                instead: "Archive instead",
+                failed: "Couldn’t delete the group. Please try again.",
+            },
+        },
         remove: {
             title: "Remove from the list",
             body: "For you only. It comes back when a new message arrives.",
@@ -1013,7 +1343,6 @@ export const en = {
         leave: {
             chat: "Leave conversation",
             group: "Leave group",
-            owner: "You own this group. To leave it, transfer ownership on the web first.",
             confirm: "Leave",
             chatTitle: "Leave this conversation?",
             groupTitle: "Leave group?",
@@ -1052,7 +1381,7 @@ export const en = {
         /** In the place of the message box. */
         readOnly: "This group is archived. You can read it.",
         readOnlyProject: "This project is archived. You can read it.",
-        hidden: "Messages older than {days} days are hidden on your plan.",
+        hidden: "Messages older than {days} days are hidden.",
         shared: "{team} shared this chat with your team",
         external: "People from another team are in this chat",
         mute: "Mute",
@@ -1068,7 +1397,7 @@ export const en = {
         mark: "Pinned",
         by: "Pinned by {name}",
         byDeleted: "Pinned by a deleted account",
-        hidden: "{count, plural, one {# older pinned message is} other {# older pinned messages are}} outside your plan’s history.",
+        hidden: "{count, plural, one {# older pinned message is} other {# older pinned messages are}} hidden.",
         empty: {
             title: "No pinned messages",
             body: "Hold a message and choose “Pin for everyone” to keep it here.",

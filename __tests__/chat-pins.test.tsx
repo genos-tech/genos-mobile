@@ -8,6 +8,8 @@ import { type Api, ApiError } from "@shared/api";
 import { canPin, createChatPins } from "@shared/chat-pins";
 import type { Message } from "@shared/messages";
 
+import { safetyOf } from "./helpers/safety";
+
 const mockData: Record<string, unknown> = {};
 jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
@@ -20,6 +22,7 @@ jest.mock("expo-router", () => ({
     Link: jest.requireActual("./helpers/link").Link,
     router: { push: jest.fn() },
     useNavigation: () => ({ isFocused: () => true }),
+    useFocusEffect: () => {},
     Stack: { Screen: () => null },
 }));
 
@@ -42,6 +45,7 @@ const row = (id: string, by: string | null = "Clara", more = {}) => ({
     pinnedBy: by && { userId: "x", username: by },
     message: message(id, more),
 });
+const mine = { sender: { userId: "me", userName: "Mika" } };
 const answer = (pins: object[], hiddenCount = 0) => ({ pins, hiddenCount, limit: 50 });
 
 function use(...answers: unknown[]) {
@@ -60,6 +64,7 @@ function use(...answers: unknown[]) {
     );
     const pins = createChatPins({ store, api: { get } as unknown as Api, send, myName: "Mika" });
     Object.assign(mockData, { chatPins: pins, chatProfiles: undefined, chats: undefined });
+    delete mockData.safety;
     return { kept, get, send, pins };
 }
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
@@ -166,11 +171,37 @@ test("the screen: who wrote it, who pinned it, what the plan hides; a tap opens 
     expect(screen.getByText("Text m1")).toBeOnTheScreen();
     expect(screen.getByText("Pinned by Clara")).toBeOnTheScreen();
     expect(screen.getByText("Pinned by a deleted account")).toBeOnTheScreen();
-    expect(
-        screen.getByText("3 older pinned messages are outside your plan’s history.")
-    ).toBeOnTheScreen();
+    expect(screen.getByText("3 older pinned messages are hidden.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: /Text m1/ }));
     expect(router.push).toHaveBeenCalledWith("/chat/c1?messageId=m1");
+});
+
+test("what a blocked person wrote is not shown, as in the chat; a tap opens it there", async () => {
+    use(answer([row("m1", "Clara", { channelKind: 2 }), row("m2", "Ben", mine)]));
+    const { safety } = await safetyOf({ blocked: [["ben", "Ben"]] });
+    Object.assign(mockData, { safety });
+    await render(<PinnedScreen id="c1" />);
+    await settle();
+    expect(screen.queryByText("Text m1")).toBeNull();
+    expect(screen.getByText("Message from Ben")).toBeOnTheScreen();
+    // Somebody else's stays, also when the blocked person pinned it.
+    expect(screen.getByText("Text m2")).toBeOnTheScreen();
+    expect(screen.getByText("Pinned by Ben")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: /Message from Ben/ }));
+    expect(router.push).toHaveBeenCalledWith("/chat/c1?messageId=m1");
+    await act(async () => void (await safety.unblock("ben")));
+    expect(screen.getByText("Text m1")).toBeOnTheScreen();
+    safety.stop();
+});
+
+test("in a direct chat the pins from before a block stay as they are", async () => {
+    use(answer([row("m1", "Clara", { channelKind: 1 })]));
+    const { safety } = await safetyOf({ blocked: [["ben", "Ben"]] });
+    Object.assign(mockData, { safety });
+    await render(<PinnedScreen id="c1" />);
+    await settle();
+    expect(screen.getByText("Text m1")).toBeOnTheScreen();
+    safety.stop();
 });
 
 test("unpin from the list; when it does not work the row comes back and it is said why", async () => {

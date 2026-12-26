@@ -3,6 +3,7 @@ import type { CaptureStore } from "@shared/capture";
 import { chatMarks, marksOf } from "@shared/chat-profile";
 import type { Chat, ChatListStore } from "@shared/chats";
 import type { InboxStore } from "@shared/inbox";
+import type { NoteCopyStore } from "@shared/kept-notes";
 import {
     type ChatStore,
     type Delta,
@@ -17,6 +18,7 @@ import {
 } from "@shared/messages";
 
 import { applyReaction, reactionsOf } from "@shared/reactions";
+import type { LinkedStore } from "@shared/linked";
 import { plain, type SearchStore, searchText } from "@shared/search";
 import type { TaskStore } from "@shared/tasks";
 import type { ThreadStore } from "@shared/thread";
@@ -243,11 +245,13 @@ async function trimMessages(db: Database, limit: Limit, open: string[]): Promise
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
-} & ChatStore &
+} & Pick<NoteCopyStore, "keepPagesNamed"> &
+    ChatStore &
     ChatListStore &
     RoomStore &
     ThreadStore &
     SearchStore &
+    LinkedStore &
     CaptureStore &
     InboxStore &
     TaskStore {
@@ -388,6 +392,14 @@ export function createStore(db: Database): {
         async save(message) {
             await db.transaction((tx) => upsert(tx, message));
             tell({ kind: "messages", ids: [message.id] });
+        },
+
+        async saveAll(messages) {
+            if (!messages.length) return;
+            await db.transaction(async (tx) => {
+                for (const message of messages) await upsert(tx, message);
+            });
+            tell({ kind: "messages", ids: messages.map((message) => message.id) });
         },
 
         async page(channelId, before, limit) {
@@ -654,7 +666,21 @@ export function createStore(db: Database): {
             });
         },
 
-        async unreadAfter(channelId, messageId, userId, latest) {
+        async numbered(channelId, key, value, rootId) {
+            const field = key === "seq" ? "$.seq" : "$.taskId";
+            const [row] = await db.all<{ id: string }>(
+                `SELECT id FROM message WHERE channel_id = ?
+                    AND CAST(json_extract(json, '${field}') AS INTEGER) = ?
+                    AND ${rootId ? "thread = 1 AND json_extract(json, '$.threadRootId') = ?" : SHOWN}
+                    ${key === "task_id" ? "AND thread = 0" : ""}
+                    AND json_extract(json, '$.deletedAt') IS NULL
+                 ORDER BY ts_sent LIMIT 1`,
+                [channelId, value, ...(rootId ? [rootId] : [])]
+            );
+            return row?.id ?? null;
+        },
+
+        async unreadAfter(channelId, messageId, userId, latest, blocked = []) {
             // Every message of a chat takes the next number, replies too, so a missing one shows.
             const [row] = await db.all<{ place: number; later: number; unread: number }>(
                 `SELECT json_extract(seen.json, '$.seq') AS place,
@@ -662,14 +688,16 @@ export function createStore(db: Database): {
                     total(later.id IS NOT NULL
                         AND (later.thread = 0 OR json_extract(later.json, '$.alsoInChannel') = 1)
                         AND json_extract(later.json, '$.deletedAt') IS NULL
-                        AND json_extract(later.json, '$.sender.userId') IS NOT ?) AS unread
+                        AND json_extract(later.json, '$.sender.userId') IS NOT ?
+                        AND NOT EXISTS (SELECT 1 FROM json_each(?)
+                            WHERE value = json_extract(later.json, '$.sender.userId'))) AS unread
                  FROM message AS seen
                  LEFT JOIN message AS later ON later.channel_id = seen.channel_id
                     AND json_extract(later.json, '$.seq') > json_extract(seen.json, '$.seq')
                     AND json_extract(later.json, '$.seq') <= ?
                     AND later.ts_sent >= seen.ts_sent
                  WHERE seen.channel_id = ? AND seen.id = ? GROUP BY seen.id`,
-                [userId, latest, channelId, messageId]
+                [userId, JSON.stringify(blocked), latest, channelId, messageId]
             );
             if (!row || row.later < latest - row.place) return null;
             return { place: row.place, unread: row.unread };

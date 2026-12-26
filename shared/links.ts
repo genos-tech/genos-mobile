@@ -13,12 +13,18 @@ export const GENOS_WEB_HOST = "genosai.dev";
 export type NoteKind = "personal" | "task" | "chat";
 
 export type AppLink =
-    | { screen: "chats" | "inbox" | "tasks" | "notes" }
+    | { screen: "chats" | "inbox" | "notes" }
+    /** The tasks, or the person's own to-dos in the same tab. */
+    | { screen: "tasks"; part?: "todo" }
+    | { screen: "todo"; id: string }
     /** The settings, on one of their tabs. */
     | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
     | { screen: "task"; id: string; commentId?: string }
-    | { screen: "note"; id: string; kind: NoteKind };
+    | { screen: "note"; id: string; kind: NoteKind }
+    | { screen: "project"; id: string }
+    /** A person, or the people a group such as "@design" stands for. `name` is what is known. */
+    | { screen: "person" | "group"; id: string; name?: string };
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const APP_SCHEMES = ["genos:", "genos-dev:"];
@@ -28,27 +34,46 @@ export const isNoteKind = (value: unknown): value is NoteKind => NOTE_KINDS.incl
 
 /** The kinds of chat as the web app writes them in an address. */
 const CHAT_PATHS: Record<number, string> = { 1: "dm", 2: "gm", 3: "pm", 4: "mdm" };
+const PROJECT_CHAT = 3;
 
 /**
- * The website's address of a message, the same as its "Copy message link" gives. A task card leads
- * to its task.
+ * The website's address of a message where it is read: in its chat, or with `thread` in its thread,
+ * where the thread's first message leads to the thread itself. `thread.taskId` is that message's
+ * task: a project chat's threads are addressed by it on the website.
  */
+export function messageLink(
+    message: Message,
+    chat: { kind: number } | null,
+    thread: { [field: string]: unknown } | null
+): string {
+    const site = `https://${GENOS_WEB_HOST}/workspace`;
+    const { channelId, isThreadReply, threadRootId, id } = message;
+    const kind = Number(message.channelKind ?? chat?.kind);
+    const path = CHAT_PATHS[kind];
+    if (!path) return `${site}/chat`;
+    const base = `${site}/chat/${path}/${channelId}`;
+    // By its id: a number in a project chat's address is read as a task's.
+    if (!thread) return `${base}/message/${id}`;
+    const root = isThreadReply && threadRootId ? String(threadRootId) : id;
+    const { taskId } = thread;
+    const part = kind === PROJECT_CHAT && taskId != null && taskId !== "" ? String(taskId) : root;
+    return `${base}/thread/${part}${root === id ? "" : `/message/${id}`}`;
+}
+
+/** The address a to-do or a task keeps of the message it came from. A task card leads to its task. */
 export function messageAddress(
     message: Message,
     chat: { kind: number; projectId?: unknown } | null
 ): string {
-    const site = `https://${GENOS_WEB_HOST}/workspace`;
-    const { channelId, isThreadReply, threadRootId, taskId, seq } = message;
+    const { isThreadReply, taskId } = message;
     if (taskId != null && !isThreadReply && typeof chat?.projectId === "number") {
-        return `${site}/tasks/project/${chat.projectId}/task/${String(taskId)}`;
+        return `https://${GENOS_WEB_HOST}/workspace/tasks/project/${chat.projectId}/task/${String(taskId)}`;
     }
-    const kind = CHAT_PATHS[Number(message.channelKind ?? chat?.kind)];
-    if (!kind) return `${site}/chat`;
-    const thread = isThreadReply && threadRootId ? `/thread/${String(threadRootId)}` : "";
-    return `${site}/chat/${kind}/${channelId}${thread}/message/${String(seq ?? message.id)}`;
+    return messageLink(message, chat, isThreadReply ? {} : null);
 }
 
 const isId = (value: string | undefined): value is string => !!value && ID.test(value);
+const isNumber = (value: string | undefined): value is string => /^\d+$/.test(value ?? "");
 const split = (path: string) => path.split("/").filter(Boolean);
 
 type Address = { parts: string[]; query: string; web: boolean };
@@ -106,6 +131,7 @@ export function parseLink(url: string): AppLink | null {
         };
     }
     if (first === "task") return { screen: "task", id, ...(commentId && { commentId }) };
+    if (first === "todo") return isNumber(id) ? { screen: "todo", id } : null;
     if (first === "note") {
         const kind = param(query, "kind");
         return isNoteKind(kind) ? { screen: "note", id, kind } : null;
@@ -140,9 +166,9 @@ function parseWeb(parts: string[], query: string): AppLink | null {
             // A milestone has no screen of its own yet: its link opens the tasks.
             const id = after("task");
             const commentId = after("comment");
-            return id
-                ? { screen: "task", id, ...(commentId && { commentId }) }
-                : { screen: "tasks" };
+            if (id) return { screen: "task", id, ...(commentId && { commentId }) };
+            const project = rest.length === 2 ? after("project") : undefined;
+            return project ? { screen: "project", id: project } : { screen: "tasks" };
         }
         case "notes": {
             const [section, second] = rest;
@@ -155,6 +181,10 @@ function parseWeb(parts: string[], query: string): AppLink | null {
             return id && (section === "task" || section === "chat")
                 ? { screen: "note", id, kind: section }
                 : { screen: "notes" };
+        }
+        case "todo": {
+            const id = after("item");
+            return isNumber(id) ? { screen: "todo", id } : { screen: "tasks", part: "todo" };
         }
         case "inbox":
             return { screen: "inbox" };
@@ -170,3 +200,7 @@ function parseWeb(parts: string[], query: string): AppLink | null {
 /** The address of a task that also works for someone without the app. */
 export const taskAddress = (projectId: number, taskId: string): string =>
     `https://${GENOS_WEB_HOST}/workspace/tasks/project/${projectId}/task/${taskId}`;
+
+/** The address of one of the person's own to-dos, as the web app writes it. */
+export const todoAddress = (day: string, id: string): string =>
+    `https://${GENOS_WEB_HOST}/workspace/todo/${day}/item/${id}`;

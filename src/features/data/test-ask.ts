@@ -155,7 +155,7 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
             ...LOOKED,
             sources(t),
             { type: "answer_delta", text: t.half + t.rest },
-            { type: "done", session_id: "test" },
+            { type: "done", session_id: "test", run_id: "test-ask-run" },
         ],
         then: "ends",
     }),
@@ -224,6 +224,15 @@ function pretend(play: string, t: Texts): OpenStream {
     };
 }
 
+/** A server that turns the question away. */
+const refusing =
+    (error: ApiError): OpenStream =>
+    () => ({
+        reply: Promise.reject(error),
+        read: async () => {},
+        close: () => {},
+    });
+
 /** Tells the job once the answer of its own small server is so far as it asked for. */
 function follow(ask: Ask, wanted: string) {
     ask.subscribe(() => {
@@ -274,12 +283,12 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
                   token: async () => "test",
               })
             : play === "limit"
-              ? () => ({
-                    reply: Promise.reject(new ApiError("rejected", 429, true, false, true)),
-                    read: async () => {},
-                    close: () => {},
-                })
-              : pretend(play || "done", t),
+              ? refusing(new ApiError("rejected", 429, true, false, true))
+              : play === "consent"
+                ? refusing(
+                      new ApiError("rejected", 403, true, false, false, "ai_consent_required")
+                  )
+                : pretend(play || "done", t),
     });
     if (!play || play.startsWith("earlier")) return ask;
     if (live) follow(ask, play);

@@ -11,6 +11,8 @@ import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
     "/account",
+    "/blocked",
+    "/chat/test-chat-1",
     "/ask",
     "/capture",
     "/earlier-questions",
@@ -24,12 +26,19 @@ const SCREENS = [
     "/chat/test-chat-old/profile",
     "/chat/test-chat-old",
     "/chat/test-chat-2/pinned",
+    // A group of one's own, and what is changed from its page.
+    "/chat/test-chat-own/profile",
+    "/edit-group?chat=test-chat-own",
+    "/delete-group?chat=test-chat-own",
     "/add-people?chat=test-chat-4",
     "/add-people?chat=test-chat-people",
     "/chat/test-chat-4/pinned",
     "/flagged",
     "/inbox",
     "/new-chat",
+    // As the device has them: a note and a page note.
+    "/note/test-note-1?kind=personal",
+    "/note/test-note-2?kind=personal",
     "/notes",
     "/notes/mine?folder=2",
     "/notes/team",
@@ -39,6 +48,10 @@ const SCREENS = [
     "/remind?messageId=test-chat-2-0",
     "/remind?messageId=test-chat-2-2",
     "/task/test-task-214",
+    // With parts, and with notes.
+    "/todo?id=2",
+    "/todo?id=6",
+    "/remind?todoId=1",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",
@@ -47,8 +60,20 @@ const SCREENS = [
     "/chat/test-chat-2/thread/test-chat-2-2?messageId=test-chat-2-2-1",
     // A thread outside a project, where a reply can also go to the chat.
     "/chat/test-chat-1/thread/test-chat-1-last",
+    "/person/Ben%20Okafor",
+    "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
+    // One's own page, and what is changed from it.
+    "/person/test-user",
+    "/status",
+    "/edit-profile",
+    "/edit-team",
+    "/invite",
+    "/group/7?name=design",
+    "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
+    // A group, where messages of one person in a row are together.
+    "/chat/test-chat-8",
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */

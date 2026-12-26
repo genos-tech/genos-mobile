@@ -31,10 +31,18 @@ if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosMenu
 if (!linked.some((one) => one.appDelegateSubscribers.includes("WebCacheOff"))) {
     problems.push("the web cache must be turned off at the start");
 }
+// Without it everything works, and the app switcher shows the last chat or note.
+if (!linked.some((one) => one.appDelegateSubscribers.includes("ScreenCover"))) {
+    problems.push("the screen must be covered in the app switcher");
+}
 // Without one of these the app builds and runs, and no notification arrives or can be read.
 const entitlements = readFileSync(`ios/${app}/${app}.entitlements`, "utf8");
 if (!entitlements.includes("<key>aps-environment</key>")) {
     problems.push("a release must be able to get notifications");
+}
+// Without it a link of the website opens in the browser, with the app on the phone.
+if (!entitlements.includes("<string>applinks:genosai.dev</string>")) {
+    problems.push("links of genosai.dev must open the release");
 }
 if (!entitlements.includes("<string>group.dev.genosai.app</string>")) {
     problems.push("the app must share its group with the notification extension");

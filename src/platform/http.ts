@@ -20,6 +20,8 @@ export const send: Transport = async (url, init) => {
     try {
         const reply = await fetch(url, {
             ...init,
+            // The types of React Native do not know that its `fetch` takes bytes as they are.
+            body: init.body as string | undefined,
             ...SAFE,
             signal: giveUp.signal,
         });
@@ -33,6 +35,19 @@ export const send: Transport = async (url, init) => {
         clearTimeout(timer);
     }
 };
+
+/** A public file as text, asked for with nothing of the person. Throws on anything but success. */
+export async function fetchText(url: string): Promise<string> {
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), LONGEST_MS);
+    try {
+        const reply = await fetch(url, { ...SAFE, signal: giveUp.signal });
+        if (!reply.ok) throw new Error(`fetch: ${reply.status}`);
+        return await reply.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 /**
  * An answer that arrives in pieces. It has no time limit here, because a long answer is a good

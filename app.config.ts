@@ -48,7 +48,8 @@ if (
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 // Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
-// build has them only when asked for, and a release always.
+// build has them only when asked for, and a release always. Links of the website that open the app
+// need the paid team too, so they are in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
@@ -66,12 +67,20 @@ const config: ExpoConfig = {
     userInterfaceStyle: "automatic",
     ios: {
         bundleIdentifier: id,
+        usesAppleSignIn: push,
+        // A link of genosai.dev to a chat, task or note opens the app. Which pages do, the website
+        // says, in `/.well-known/apple-app-site-association` (genos-frontend).
+        ...(push ? { associatedDomains: ["applinks:genosai.dev"] } : {}),
         // The Genos mark alone, edge to edge: on white, and on the system's own dark background.
         icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon-dark.png" },
         // iPad can be added later; Apple does not allow taking it away again.
         supportsTablet: false,
         // HTTPS only. A test build may also reach a development server on the local network.
         infoPlist: {
+            // Lets the web app's worker run in a web view, which serves the kept code (MIP-3847).
+            // With it, every web view of the app must set `limitsNavigationsToAppBoundDomains`
+            // (`__tests__/web-views.test.ts`): it stays on genosai.dev or pages of the app's own.
+            WKAppBoundDomains: ["genosai.dev"],
             NSAppTransportSecurity: {
                 NSAllowsArbitraryLoads: false,
                 NSAllowsLocalNetworking: !production,
@@ -115,6 +124,10 @@ const config: ExpoConfig = {
         // entitlement in every build.
         ["expo-notifications", { enableRemoteNotifications: push }],
         ...(push ? ["./plugins/with-push"] : []),
+        // Sign in with Apple needs a paid team too, so it is in the builds that have push. The
+        // package's own plugin would otherwise put its entitlement into every build.
+        ...(push ? [] : ["./plugins/without-apple-sign-in"]),
+        "expo-apple-authentication",
     ],
 };
 

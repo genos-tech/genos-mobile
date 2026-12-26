@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+    act,
+    fireEvent,
+    render,
+    renderHook,
+    screen,
+    waitFor,
+} from "@testing-library/react-native";
 import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
@@ -8,6 +15,7 @@ import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
@@ -15,6 +23,7 @@ import { title } from "./helpers/task-bars";
 import { chooseFrom, menuChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
+import { safetyOf } from "./helpers/safety";
 import { comment, FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 
 const mockPush = jest.fn();
@@ -30,6 +39,7 @@ jest.mock("expo-router", () => {
             navigate: (path: string) => mockPush(path),
         },
         useRouter: () => ({ push: mockPush }),
+        useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
             const front = mockFront.now;
@@ -52,7 +62,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
-jest.mock("@/features/capture/use-capture", () => ({ useCapture: () => null }));
+jest.mock("@/features/capture/use-capture", () => ({
+    useCapture: () => null,
+    useCaptureActions: () => null,
+}));
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
@@ -82,7 +95,15 @@ async function show(server: FakeTaskServer, what: ReactNode, chats = typed()) {
     const made = await testTasks(server);
     jest.mocked(useDataState).mockReturnValue({
         status: "ready",
-        data: { tasks: made.tasks, files: null, outgoing: null, chats },
+        data: {
+            tasks: made.tasks,
+            todos: null,
+            // The tab opens on the part that was used last.
+            store: { mark: async () => "mine", setMark: async () => {} },
+            files: null,
+            outgoing: null,
+            chats,
+        },
     } as unknown as DataState);
     await render(<>{what}</>);
     return { ...made, chats };
@@ -141,7 +162,7 @@ describe("the tab", () => {
         const server = full();
         const Line = () => {
             const done = useUndo();
-            return done && <Text onPress={done.undo}>{`${done.text}. Undo`}</Text>;
+            return done && <Text onPress={done.undo ?? undefined}>{`${done.text}. Undo`}</Text>;
         };
         await show(
             server,
@@ -381,6 +402,87 @@ describe("one task", () => {
         return server;
     };
 
+    test.each([false, true])(
+        "with report and block %s, a comment of a blocked person is folded",
+        async (on) => {
+            const server = detailed();
+            server.comments["5"] = [comment(31), comment(32, { senderId: "ben" })];
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ on, blocked: [["clara", "Clara Jensen"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" />);
+            expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+            expect(screen.queryByText("Comment 31") === null).toBe(on);
+            expect(screen.queryByText("Comment from Clara Jensen", hidden) === null).toBe(!on);
+            // The other comment is by somebody who is not blocked: it can be reported.
+            const report = screen.queryByLabelText(/^Options for the comment by/, hidden);
+            expect(report === null).toBe(!on);
+            if (on) {
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Clara Jensen. Show" })
+                );
+                expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+            }
+            safety.stop();
+        }
+    );
+
+    test("a blocked person's comment that arrives while the task is open is folded", async () => {
+        const server = detailed();
+        const made = await testTasks(server);
+        const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+        } as unknown as DataState);
+        await render(<TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        server.comments["5"]!.push(comment(33, { senderId: "ben", senderName: "Ben Okafor" }));
+        await act(async () => {
+            made.tasks.onEvent("task.comment_changed", { taskId: 5 });
+        });
+        expect(await screen.findByText("Comment from Ben Okafor", hidden)).toBeOnTheScreen();
+        expect(screen.queryByText("Comment 33")).toBeNull();
+        safety.stop();
+    });
+
+    test.each([
+        ["shown by hand", undefined],
+        ["reached by a link", "1"],
+    ])(
+        "an older comment of a blocked person, %s, is folded or opened",
+        async (_how, commentId) => {
+            const server = detailed();
+            server.comments["5"] = Array.from({ length: 8 }, (_, i) =>
+                i ? comment(i + 1) : comment(1, { senderId: "ben", senderName: "Ben Okafor" })
+            );
+            const made = await testTasks(server);
+            const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+            jest.mocked(useDataState).mockReturnValue({
+                status: "ready",
+                data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+            } as unknown as DataState);
+            await render(<TaskScreen id="5" commentId={commentId} />);
+            // The page opens at the newest one, or at the one of the link.
+            const first = commentId ? "Comment 1" : "Comment 8";
+            expect(await screen.findByText(first)).toBeOnTheScreen();
+            if (!commentId) {
+                // Behind the row of the older ones, and nothing of it is drawn.
+                expect(screen.queryByText("Comment from Ben Okafor", hidden)).toBeNull();
+                await fireEvent.press(screen.getByRole("button", { name: /earlier.*Show$/ }));
+                expect(screen.queryByText("Comment 1")).toBeNull();
+                await fireEvent.press(
+                    screen.getByRole("button", { name: "Comment from Ben Okafor. Show" })
+                );
+            }
+            expect(screen.getByText("Comment 1")).toBeOnTheScreen();
+            safety.stop();
+        }
+    );
+
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);
         expect(await screen.findByText("Paper for guests")).toBeOnTheScreen();
@@ -440,6 +542,130 @@ describe("one task", () => {
     test("without comments it says so", async () => {
         await show(full(), <TaskScreen id="1" />);
         expect(await screen.findByText("No comments yet")).toBeOnTheScreen();
+    });
+});
+
+describe("what a task leaves out until it is asked for", () => {
+    const under = (server: FakeTaskServer, ...statuses: string[]) =>
+        server.tasks.push(
+            ...statuses.map((status, index) =>
+                task(20 + index, { title: `${status} part`, parentTaskId: 1, status })
+            )
+        );
+    const talk = (server: FakeTaskServer, count: number) => {
+        server.comments["1"] = Array.from({ length: count }, (_, index) => comment(31 + index));
+    };
+    const shown = () =>
+        screen.queryAllByText(/^Comment \d+$/).map((one) => Number(one.props.children.slice(8)));
+    const from = (first: number, last: number) =>
+        Array.from({ length: last - first + 1 }, (_, index) => first + index);
+
+    test("finished tasks under it are counted, shown with a tap and hidden with another", async () => {
+        const server = full();
+        under(server, "Closed", "Open", "Rejected");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("Open part")).toBeOnTheScreen();
+        expect(screen.queryByText("Closed part")).toBeNull();
+        expect(screen.queryByText("Rejected part")).toBeNull();
+        expect(screen.getByLabelText("Sub-tasks, 1/3", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Rejected part")).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Hide"));
+        expect(screen.queryByText("Closed part")).toBeNull();
+    });
+
+    test("when all are finished it says so, with the same row", async () => {
+        const server = full();
+        under(server, "Closed");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("No open tasks")).toBeOnTheScreen();
+        await fireEvent.press(button("1 closed task. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.queryByText("No open tasks")).toBeNull();
+    });
+
+    test("both open without a connection, from what is on the device", async () => {
+        const server = full();
+        under(server, "Closed");
+        talk(server, 6);
+        const { tasks } = await show(server, <TaskScreen id="1" />);
+        await screen.findByText("1 closed task");
+        server.up = false;
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(button("1 closed task. Show"));
+        await fireEvent.press(button("1 earlier comment. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+    });
+
+    test("with nothing left out there is no row", async () => {
+        const server = full();
+        under(server, "Open");
+        talk(server, 5);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Open part");
+        expect(screen.queryByRole("button", { name: /\. (Show|Hide)$/ })).toBeNull();
+        expect(shown()).toEqual(from(31, 35));
+    });
+
+    // The list draws only its first rows here, so these have few comments. More of them are
+    // counted below, without the list.
+    test("only the newest comments, and the others with a tap", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Comment 33");
+        expect(shown()).toEqual(from(33, 37));
+        expect(screen.getByLabelText("Comments, 7", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 earlier comments. Show"));
+        expect(shown()).toEqual(from(31, 37));
+        await fireEvent.press(button("2 earlier comments. Hide"));
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    test("a link to an older comment shows the earlier ones", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="32" />);
+        await screen.findByText("Comment 32");
+        expect(shown()).toEqual(from(31, 37));
+        expect(button("2 earlier comments. Hide")).toBeOnTheScreen();
+    });
+
+    test("a link to a newer comment leaves the others out", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="36" />);
+        await screen.findByText("Comment 36");
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    const comments = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+            id: 31 + index,
+            by: { userId: "clara", name: "Clara" },
+            body: [],
+            at: 0,
+        }));
+
+    test("new comments are added below the shown ones, which stay, up to ten", async () => {
+        const { result, rerender } = await renderHook(
+            ({ count }: { count: number }) => useFolds([], comments(count), undefined),
+            { initialProps: { count: 7 } }
+        );
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 8 });
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 20 });
+        expect(result.current.older).toBe(10);
+    });
+
+    test("one that was opened by a link can be hidden again", async () => {
+        const { result } = await renderHook(() => useFolds([], comments(12), "32"));
+        expect(result.current).toMatchObject({ older: 7, earlier: true });
+        await act(async () => result.current.toggleEarlier());
+        expect(result.current.earlier).toBe(false);
     });
 });
 

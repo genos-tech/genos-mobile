@@ -1,12 +1,13 @@
 /** The parts of a page that says what something is and who is in it: a project, a chat. */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import { ActivityIndicator, Switch, View } from "react-native";
 
-import { colors, spacing, useIconScale, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 
 import { Avatar } from "./avatar";
 import { LineSymbol } from "./line-symbol";
+import { Menu, type MenuHandle, type MenuItem } from "./menu";
 import { CardRow, type Place } from "./rows";
 import { ThemedText } from "./themed-text";
 
@@ -67,6 +68,8 @@ export function PersonRow({
     detail,
     userId,
     picture,
+    menu,
+    onPress,
 }: {
     place: Place;
     name: string;
@@ -74,13 +77,30 @@ export function PersonRow({
     detail?: string | null;
     userId: string;
     picture: string;
+    /** What can be changed about them, where their role is. */
+    menu?: { label: string; items: MenuItem[]; busy: boolean; testPress?: string } | null;
+    /** Opens their page. */
+    onPress?: () => void;
 }) {
     const large = useLargeText();
+    const opener = useRef<MenuHandle>(null);
     return (
         <CardRow
             {...place}
             indent={FACE + GAP}
             label={[name, role, detail].filter(Boolean).join(", ")}
+            onPress={onPress}
+            // The row is one thing to a screen reader, so the menu in it is an action of the row.
+            spoken={
+                menu && !menu.busy
+                    ? {
+                          accessibilityActions: [{ name: "manage", label: menu.label }],
+                          onAccessibilityAction: ({ nativeEvent }) => {
+                              if (nativeEvent.actionName === "manage") opener.current?.open();
+                          },
+                      }
+                    : undefined
+            }
             style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -101,9 +121,69 @@ export function PersonRow({
                     <ThemedText>{name}</ThemedText>
                     {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
                 </View>
-                {role ? <ThemedText variant="secondary">{role}</ThemedText> : null}
+                {menu ? (
+                    <RoleMenu ref={opener} role={role} {...menu} />
+                ) : role ? (
+                    <ThemedText variant="secondary">{role}</ThemedText>
+                ) : null}
             </View>
         </CardRow>
+    );
+}
+
+/** The role with the mark of a menu, or that mark alone where there are no roles. */
+function RoleMenu({
+    ref,
+    role,
+    label,
+    items,
+    busy,
+    testPress,
+}: {
+    ref: Ref<MenuHandle>;
+    role?: string | null;
+    label: string;
+    items: MenuItem[];
+    busy: boolean;
+    testPress?: string;
+}) {
+    const scale = useIconScale();
+    return (
+        <Menu
+            ref={ref}
+            label={label}
+            value={role ?? undefined}
+            items={items}
+            disabled={busy}
+            testPress={testPress}
+            // As large as a finger, without making the row higher.
+            style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, marginVertical: -spacing.xs }}
+        >
+            {(held) => (
+                <View
+                    style={{
+                        flex: 1,
+                        minHeight: MIN_TOUCH,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        gap: 6,
+                        opacity: held ? 0.5 : 1,
+                    }}
+                >
+                    {role ? <ThemedText variant="secondary">{role}</ThemedText> : null}
+                    {busy ? (
+                        <ActivityIndicator color={colors.textSecondary} />
+                    ) : (
+                        <SymbolView
+                            name={role ? "chevron.up.chevron.down" : "ellipsis"}
+                            tintColor={role ? colors.textTertiary : colors.textSecondary}
+                            size={(role ? 13 : 18) * scale}
+                        />
+                    )}
+                </View>
+            )}
+        </Menu>
     );
 }
 
@@ -147,6 +227,7 @@ export function ActionRow({
     color = "text",
     busy,
     onPress,
+    onSheet,
 }: {
     place: Place;
     icon: SymbolViewProps["name"];
@@ -160,11 +241,13 @@ export function ActionRow({
     busy?: boolean;
     /** Left out for a row that only says something. */
     onPress?: () => void;
+    onSheet?: boolean;
 }) {
     const scale = useIconScale();
     return (
         <CardRow
             {...place}
+            onSheet={onSheet}
             indent={ICON * scale + GAP}
             label={[text, value, detail].filter(Boolean).join(", ")}
             busy={busy}

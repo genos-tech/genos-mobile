@@ -25,12 +25,18 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("expo-router", () => ({
     useNavigation: () => mockPage,
+    useFocusEffect: () => {},
     router: { push: jest.fn(), canDismiss: () => true, dismissAll: jest.fn() },
-    Stack: { Screen: () => null },
+    Stack: {
+        Screen: () => null,
+        Toolbar: Object.assign(() => null, { Button: () => null }),
+    },
 }));
 
+/** As the server sends it: everyone who is no editor is a viewer, the owner too. */
 const member = (id: string, name: string, more = {}) => ({
     id: `row-${id}`,
+    memberRole: "viewer",
     userId: id,
     user: { userId: id, userName: name, userEmail: `${id}@example.test`, avatarImgPath: "" },
     ...more,
@@ -150,7 +156,7 @@ test("a group: what it is, who owns it, who I am", async () => {
     expect(screen.getByText("Every Thursday")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Members, 3" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Clara, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika (you), Viewer")).toBeOnTheScreen();
     expect(screen.getByLabelText("Created, Mar 4, 2026")).toBeOnTheScreen();
 });
 
@@ -211,7 +217,7 @@ test("messages that the plan hides are named, without a price or a link", async 
     const { kept } = await use([answer()]);
     kept.set("chat-history:c1", "90");
     await show();
-    const said = "Messages older than 90 days are hidden on your plan.";
+    const said = "Messages older than 90 days are hidden.";
     expect(screen.getByText(said)).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: said })).toBeNull();
 });
@@ -246,6 +252,38 @@ test("a chat that is gone says so", async () => {
 
 test("a row of the chat list says nothing about who is in it", () => {
     expect(readChatProfile(group).members).toBeNull();
+});
+
+const PINS = { list: [], hidden: 0, limit: 50 };
+test("from a direct chat's page one reaches the person, where they are blocked", async () => {
+    const direct = { id: "c1", kind: 1, dmPartner: { userId: "b", userName: "Ben" } };
+    await use([{ channel: direct, members: [] }], direct as unknown as Chat);
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Profile" }));
+    expect(router.push).toHaveBeenCalledWith("/person/b?name=Ben");
+    // Next to it what was pinned in the chat.
+    await screen.unmount();
+    Object.assign(mockData, {
+        chatPins: {
+            subscribe: () => () => {},
+            get: () => PINS,
+            watch: () => () => {},
+            failed: () => false,
+        },
+    });
+    await show();
+    expect(screen.getByRole("button", { name: /^Pinned messages/ })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Profile" })).toBeOnTheScreen();
+    delete mockData.chatPins;
+});
+
+test("a chat of several people has nobody's role, only who started it", async () => {
+    await use([answer({ kind: 4 })], null);
+    await show();
+    expect(screen.getByLabelText("Clara, Creator")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ben")).toBeOnTheScreen();
+    expect(screen.queryByText("Viewer")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add people" })).toBeOnTheScreen();
 });
 
 test("others are brought in from the page, until the chat has as many as it can", async () => {
@@ -313,12 +351,12 @@ test("leaving asks first, then goes back to the list; when it fails the page sta
     alert.mockRestore();
 });
 
-test("the owner of a group reads why they cannot leave", async () => {
+test("the owner of a group reads how to leave it", async () => {
     await use([answer({ ownerId: "me" })]);
     await render(<ChatProfileScreen id="c1" />);
     await settle();
     expect(screen.queryByRole("button", { name: "Leave group" })).toBeNull();
-    expect(screen.getByLabelText(/^You own this group\./)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/To leave the group, transfer it first\.$/)).toBeOnTheScreen();
 });
 
 test("a direct chat is taken out of the list at once, and comes back", async () => {

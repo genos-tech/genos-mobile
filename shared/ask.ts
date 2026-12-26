@@ -30,7 +30,13 @@ const SILENCE_MS = 300_000;
 const KEEP_MS = 400;
 
 /** Why a question was not taken. The server's own words speak of buying, so they are not kept. */
-export type AskProblem = "limit" | "busy" | "away" | "offline" | "failed";
+export type AskProblem = "consent" | "limit" | "busy" | "away" | "offline" | "failed";
+
+/**
+ * The wording of the question about AI that this app shows (`ask.consent` in its words). The
+ * server counts a yes only to the wording it knows, so the two change together.
+ */
+export const AI_CONSENT_VERSION = "2026-12-draft-1";
 
 /** Why an answer has no end. */
 export type AskFailure = "failed" | "limit" | "tooLong" | "narrower" | "declined";
@@ -68,6 +74,8 @@ export interface AskTurn {
     card?: AskCard;
     /** What the person said to the last card. Kept, because a lost yes may have been heard. */
     decision?: "approve" | "reject";
+    /** The server's name for it, by which it is reported. */
+    runId?: string;
 }
 
 export interface AskState {
@@ -126,6 +134,7 @@ const failureOf = (message: string): AskFailure =>
 
 function problemOf(error: unknown): AskProblem {
     if (!(error instanceof ApiError)) return "failed";
+    if (error.code === "ai_consent_required") return "consent";
     if (error.limitReached) return "limit";
     if (error.status === 429) return "busy";
     if (error.kind === "offline") return "offline";
@@ -161,6 +170,7 @@ function readTurn(value: unknown, index: number, isLast: boolean): AskTurn | nul
     else if (value.status === "error") state = "refused";
     return {
         id: typeof value.run_id === "string" ? value.run_id : `earlier-${index}`,
+        ...(typeof value.run_id === "string" && { runId: value.run_id }),
         question: value.query,
         ...(skill && { skill }),
         steps: [],
@@ -284,7 +294,7 @@ export function createAsk({
                 cut({ state: "waiting", card: event.card, decision: undefined });
                 return;
             case "done":
-                cut({ state: "done" });
+                cut({ state: "done", ...(event.runId && { runId: event.runId }) });
                 if (event.sessionId) publish({ sessionId: event.sessionId });
                 return;
             case "error":
@@ -404,6 +414,21 @@ export function createAsk({
         },
 
         write,
+
+        /** Yes to AI, and then the question that was held back. Rejects when it was not saved. */
+        async allow() {
+            if (!server) return;
+            await server.api.put("/api/v2/ai-consent/", {
+                agreed: true,
+                version: AI_CONSENT_VERSION,
+            });
+            if (state.problem !== "consent") return;
+            publish({ problem: null });
+            this.send();
+        },
+
+        /** Not now. Nothing was sent to an AI, and the question stays in the field. */
+        notNow: () => publish({ problem: null }),
 
         /** Asks what is in the field. */
         send() {

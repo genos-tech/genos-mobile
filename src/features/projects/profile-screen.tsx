@@ -11,6 +11,7 @@ import { Pill } from "@/components/pill";
 import { DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
 import { placeOf } from "@/components/rows";
 import { retryData, useDataState } from "@/features/data/data";
+import { openPerson } from "@/features/people/open-person";
 import { useLanguage, useMessages } from "@/i18n";
 import { log } from "@/platform/log";
 import { colors, icons, spacing } from "@/theme";
@@ -158,6 +159,7 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
                             }
                             userId={member.userId}
                             picture={member.picture}
+                            onPress={() => openPerson(member.userId, member.name)}
                         />
                     ))}
 

@@ -6,14 +6,17 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { messagePeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
+import { useSafetyState } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useLargeText } from "@/theme";
 import type { Pin } from "@shared/chat-pins";
 import { messageLine } from "@shared/chat-row";
 import { messageRoute } from "@shared/flags";
+import { foldedSender } from "@shared/folding";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 
@@ -48,7 +51,13 @@ export const PinnedRow = memo(function PinnedRow({
         | null
         | undefined;
     const name = sender?.userName || t.chat.someone;
-    const { text, media } = messageLine(message, t.chats.row);
+    const said = useSpokenEmoji();
+    const safety = useSafetyState();
+    // As in the chat, which a tap opens at this message.
+    const blocked = safety && foldedSender(message, safety);
+    const { text, media } = blocked
+        ? { text: format(t.safety.fold.preview, { name: blocked.name }), media: null }
+        : messageLine(message, t.chats.row);
     const time = times.short(Date.parse(message.tsSent) || 0, now);
     const pinnedBy = by ? format(t.pinned.by, { name: by }) : t.pinned.byDeleted;
     const actions: RowAction[] = fixed
@@ -67,7 +76,7 @@ export const PinnedRow = memo(function PinnedRow({
             <Peekable peek={messagePeek(message)} path={messageRoute(message)} actions={actions}>
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={[`${name}, ${time}`, text, pinnedBy].join(". ")}
+                    accessibilityLabel={said([`${name}, ${time}`, text, pinnedBy].join(". "))}
                     {...spokenActions(...actions)}
                     onPress={() => onOpen(message)}
                     style={({ pressed }) => ({
@@ -118,13 +127,12 @@ export const PinnedRow = memo(function PinnedRow({
                                     style={{ marginTop: 2 }}
                                 />
                             ) : null}
-                            <ThemedText
+                            <EmojiText
                                 variant="secondary"
                                 numberOfLines={large ? 6 : 3}
                                 style={{ flexShrink: 1, color: colors.text }}
-                            >
-                                {text}
-                            </ThemedText>
+                                text={text}
+                            />
                         </View>
                         <ThemedText variant="footnote" style={{ paddingTop: 2 }}>
                             {pinnedBy}

@@ -41,6 +41,12 @@ jest.mock("expo-router", () => {
     };
 });
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+// The line with "Undo" is its own component, with its own tests.
+const mockOffered = jest.fn();
+jest.mock("@/components/undo", () => ({
+    offerUndo: (text: string, undo: () => void) => mockOffered(text, undo),
+    UndoBar: () => null,
+}));
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
 }));
@@ -168,27 +174,45 @@ test("a tap opens the thing and ticks it off; the check mark only ticks it off",
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /^Mark as done/ })).toBeNull();
     expect(screen.getByLabelText("Activities")).toBeOnTheScreen();
-    // What the app has no screen for yet opens on the website.
     await fireEvent.press(button(/^Reminder for this to-do/));
-    expect(open).toHaveBeenCalledWith("https://genosai.dev/workspace/todo/2026-12-24/item/5");
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/todo?id=5");
+    expect(open).not.toHaveBeenCalled();
 });
 
 test("a swipe ticks a row off, or asks when to be reminded of its message", async () => {
     const { server } = await setup();
     const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
     const names = () => row().props.accessibilityActions.map(({ name }: { name: string }) => name);
-    expect(names()).toEqual(["peek", "done", "remind"]);
+    expect(names()).toEqual(["peek", "done", "remind", "person"]);
     await swipe(0, 20, 700);
     await after(() => server.activities[0]!.isRead === true);
     // It stays in its place, and there is nothing more to tick off.
-    expect(names()).toEqual(["peek", "remind"]);
+    expect(names()).toEqual(["peek", "remind", "person"]);
     await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "remind" } });
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/remind\?messageId=.+/));
     // A to-do has no message.
     expect(button(/^(New\. )?Reminder for this to-do/).props.accessibilityActions).toEqual([
         { name: "done", label: "Done" },
     ]);
+});
+
+test("a Done can be taken back for a moment, and the row is new again", async () => {
+    const { server } = await setup();
+    const row = () => screen.getAllByRole("button", { name: /^(New\. )?Ben Okafor/ })[0]!;
+    await swipe(0, 20, 700);
+    await after(() => server.activities[0]!.isRead === true);
+    expect(mockOffered).toHaveBeenCalledWith("Marked done", expect.any(Function));
+    const [, undo] = mockOffered.mock.calls[0]!;
+    await act(async () => undo());
+    await after(() => server.activities[0]!.isRead === false);
+    expect(row().props.accessibilityLabel).toMatch(/^New\. /);
+});
+
+test("opening a row ticks it off without offering to take it back", async () => {
+    const { server } = await setup();
+    await fireEvent.press(screen.getAllByRole("button", { name: /^New\. Ben Okafor/ })[0]!);
+    await after(() => server.activities[0]!.isRead === true);
+    expect(mockOffered).not.toHaveBeenCalled();
 });
 
 test("a question opens its task, a request its note, a reply its thread", async () => {

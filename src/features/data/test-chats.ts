@@ -6,19 +6,29 @@
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
+import { COMPARED } from "@/features/chat/field-samples";
+import { testQuery } from "@/platform/simulator-check";
 import { afterTestPress } from "@/platform/test-press";
 import type { Capture } from "@shared/capture";
+import { compose } from "@shared/compose";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
 import type { Inbox } from "@shared/inbox";
 import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
+import type { Todos } from "@shared/todos";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
+import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
+import type { Team } from "@shared/teams";
+import type { ViaApp } from "@shared/via-app";
+
+import { NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
 export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;
 
@@ -72,7 +82,7 @@ export async function fillWithTestChatPages(
     const ja = testLanguage() === "ja";
     const now = Date.now();
     const me = { userId, name: "Mika Lund" };
-    const person = (name: string) => ({ userId: name, name });
+    const person = (name: string) => ({ userId: testId(name), name });
     const people = [
         "Clara Lind",
         "Ben Okafor",
@@ -100,7 +110,7 @@ export async function fillWithTestChatPages(
                 partner: null,
                 members: (members as { name: string }[]).map((one) => ({
                     picture: testPicture(one.name) ?? "",
-                    readOnly: false,
+                    role: one.name === "Ben Okafor" ? "editor" : "viewer",
                     ...one,
                 })),
                 ...more,
@@ -131,6 +141,18 @@ export async function fillWithTestChatPages(
             : "Museum visits 2027: partners and volunteers",
         [...people, ...crowd],
         { hostTeam: "Lindholm" }
+    );
+    // The one that this person owns.
+    await page(
+        "test-chat-own",
+        ChatKind.group,
+        ja ? "展示チーム" : "Exhibition team",
+        [me, people[1]!, people[0]!],
+        {
+            ownerId: userId,
+            isPrivate: true,
+            description: ja ? "秋の展示の準備。" : "Getting the autumn show ready.",
+        }
     );
     await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
     await page(
@@ -174,19 +196,78 @@ export async function fillWithTestChatPages(
 }
 
 /** The team's list of pictures, as it is kept on the device. */
-export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): Promise<void> {
+export async function fillWithTestPictures(
+    store: Pick<ChatStore, "setMark">,
+    userId: string
+): Promise<void> {
     const language = testLanguage();
     const names = [
-        ...CHATS[language].flatMap(({ name, by }) => [name, by]),
+        ...CHATS[language].flatMap(({ kind, name, by }) =>
+            kind === ChatKind.direct ? [name, by] : [by]
+        ),
         ...TALK[language].map(({ by }) => by),
-    ];
-    const people = [...new Set(names)].flatMap((name) => {
-        const path = testPicture(name);
-        return path ? [[name, path]] : [];
+        "Clara Lind",
+    ].filter((name) => name !== "me");
+    const ja = language === "ja";
+    const person = (userId: string, name: string, picture: string): TeamPerson => ({
+        userId,
+        name,
+        picture,
+        title: "",
+        team: "",
+        about: "",
+        status: "",
+        statusUntil: null,
+        email: "",
+        place: "",
+        timeZone: "",
+        joined: null,
+        memberRole: "viewer",
     });
-    // Who does the test tasks.
-    people.push(["daniel", "user_profiles/test-person-a.png"]);
-    await store.setMark("pictures:people", JSON.stringify(people));
+    const others = [...new Set(names)]
+        .sort((one, two) => one.localeCompare(two))
+        .map((name) => person(testId(name), name, testPicture(name) ?? ""));
+    const tonight = new Date().setHours(24, 0, 0, 0);
+    const me = {
+        ...person(userId, "Mika Lund", ""),
+        title: ja ? "プロダクトマネージャー" : "Product Manager",
+        about: ja
+            ? "**キオスクの立ち上げ**を担当しています。\n\n- 月曜日から木曜日は在宅"
+            : "I look after the **kiosk launch**.\n\n- At home from Monday to Thursday",
+        status: ja ? "🏡 在宅勤務" : "🏡 WFH",
+        statusUntil: tonight,
+        email: "mika@example.com",
+        joined: Date.UTC(2024, 8, 2),
+        memberRole: "editor" as const,
+    };
+    const people = [...others, me];
+    // The one whose page the pictures show.
+    Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
+        title: ja ? "デザイナー" : "Designer",
+        about: ja
+            ? "**受付とキオスクの画面**を担当しています。急ぎの相談はチャットでどうぞ。\n\n- [デザインの手引き](https://example.com/style)\n- 印刷は火曜日"
+            : "**Screens and signs** for the front desk. For anything *urgent*, write in the chat.\n\n- [Our style guide](https://example.com/style)\n- Prints on Tuesdays",
+        status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
+        email: "ben@example.com",
+        place: "Africa/Nairobi",
+        joined: Date.UTC(2025, 2, 4),
+    } satisfies Partial<TeamPerson>);
+    await store.setMark("team:people", JSON.stringify(people));
+    await store.setMark(
+        "team-profile:test-team-1",
+        JSON.stringify({
+            id: "test-team-1",
+            name: "Kiosk Works",
+            guest: false,
+            picture: "channel_profiles/test-group.png",
+            ownerId: "Clara Lind",
+            created: Date.UTC(2024, 8, 2),
+        } satisfies Team)
+    );
+    await store.setMark(
+        "mention-group:7",
+        JSON.stringify(people.slice(0, 5).map((p) => p.userId))
+    );
 }
 const DAY = 24 * 60 * MINUTE;
 
@@ -201,6 +282,10 @@ interface TestChat {
     photos?: number;
     unread?: number;
     mention?: boolean;
+    /** Marked unread by hand. */
+    marked?: boolean;
+    /** The AI app the last line was written through. */
+    app?: ViaApp;
 }
 
 const { direct, group, project } = ChatKind;
@@ -229,6 +314,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "Thanks, I’ll read it tonight",
         },
@@ -239,6 +325,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day,
             by: "佐藤 美咲",
             text: "印刷テスト、終わりました。紙の幅は80mmで大丈夫です。",
+            marked: true,
         },
         {
             name: "Museum visits 2027: partners and volunteers",
@@ -284,6 +371,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             name: "Aleksandra Wiśniewska-Kowalczyk",
             kind: direct,
             ago: 46,
+            app: "claude",
             by: "me",
             text: "ありがとうございます。今夜読みます",
         },
@@ -301,6 +389,7 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day,
             by: "高橋 健一",
             text: "印刷テストが終わりました。用紙の幅は80mmで問題ありません。",
+            marked: true,
         },
         {
             name: "2027年 美術館訪問の計画（協力館とボランティア）",
@@ -308,6 +397,13 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: day + 90,
             by: "Daniel Reyes",
             text: "リンドホルムの訪問は木曜日になりました",
+        },
+        {
+            name: "نادية حداد",
+            kind: direct,
+            ago: 3 * day - 30,
+            by: "نادية حداد",
+            text: "شكراً، الملف كامل الآن. أراك يوم 14.",
         },
         {
             name: "受付チーム",
@@ -328,6 +424,8 @@ type Talk = {
     /** Each emoji with the people who chose it. */
     reactions?: Record<string, string[]>;
     replies?: Talk[];
+    /** The AI app it was written through. */
+    app?: ViaApp;
 };
 
 const words = (text: string, styles = {}) => ({ type: "text", text, styles });
@@ -378,6 +476,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["Clara Lind", "me"], "🎉": ["Ben Okafor"] },
             replies: [
                 {
@@ -401,6 +500,11 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                     blocks: [line(words("了解です。28文字以内で3案つくります。"))],
                     reactions: { "🙏": ["me", "Clara Lind"] },
                 },
+                {
+                    by: "佐藤 美咲",
+                    ago: 22,
+                    blocks: [line(words("明日の朝に共有します。"))],
+                },
             ],
             blocks: [
                 line(
@@ -417,6 +521,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
             ],
         },
         { by: "نادية حداد", ago: 28, blocks: [line(words("شكراً، سأراجع النص العربي اليوم."))] },
+        { by: "Ben Okafor", ago: 23, blocks: [line(words("The new signs are here."))] },
+        { by: "Ben Okafor", ago: 22, blocks: [line(words("They fit the frames."))] },
         {
             by: "Ben Okafor",
             ago: 20,
@@ -429,6 +535,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("Looking at it now, on the train. "), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["Ben Okafor", "Clara Lind"] },
         },
@@ -455,6 +562,7 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "Daniel Reyes",
             ago: 36,
+            app: "claude",
             reactions: { "👍": ["森 愛子", "me"], "🎉": ["高橋 健一"] },
             replies: [
                 {
@@ -495,6 +603,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
                 }),
             ],
         },
+        { by: "高橋 健一", ago: 23, blocks: [line(words("新しい案内板が届きました。"))] },
+        { by: "高橋 健一", ago: 22, blocks: [line(words("枠にも合います。"))] },
         {
             by: "高橋 健一",
             ago: 20,
@@ -507,9 +617,38 @@ const TALK: Record<"en" | "ja", Talk[]> = {
         {
             by: "me",
             ago: 17,
+            app: "chatgpt",
             blocks: [line(words("いま電車の中で見ています。"), GENOS_EMOJI)],
             reactions: { "👍": ["Clara Lind"], ":party:": ["高橋 健一", "Clara Lind"] },
         },
+    ],
+};
+
+/** Messages in a row in the last group: a project's chat shows a name on each. */
+const GROUP_TALK: Record<"en" | "ja", [by: string, before: number, text: string][]> = {
+    en: [
+        ["Ben Okafor", 41, "The new badges are here."],
+        [
+            "Ben Okafor",
+            40,
+            "One for each of us, and two spare ones for the volunteers on Saturday.",
+        ],
+        ["Ben Okafor", 38, "They are in the top drawer."],
+        ["Clara Lind", 31, "Thank you! Who opens tomorrow?"],
+        ["me", 22, "I do."],
+        ["me", 21, "I’ll be there at half past nine and switch on the kiosks."],
+        ["Aiko Mori", 3, "Then I bring the tickets."],
+        ["Aiko Mori", 0, "See you all at ten"],
+    ],
+    ja: [
+        ["高橋 健一", 41, "新しい名札が届きました。"],
+        ["高橋 健一", 40, "全員分と、土曜日のボランティアの方のための予備が2枚あります。"],
+        ["高橋 健一", 38, "一番上の引き出しに入れてあります。"],
+        ["Clara Lind", 31, "ありがとうございます。明日は誰が開けますか？"],
+        ["me", 22, "わたしが開けます。"],
+        ["me", 21, "9時半に行って、キオスクの電源を入れておきます。"],
+        ["森 愛子", 3, "では、わたしはチケットを持っていきます。"],
+        ["森 愛子", 0, "では10時に集合しましょう"],
     ],
 };
 
@@ -560,7 +699,7 @@ export function testStarter(): Starter {
     return {
         people: async () => [
             ...PEOPLE[language].map(([name, detail]) => ({
-                userId: name,
+                userId: testId(name),
                 name,
                 detail,
                 external: false,
@@ -587,18 +726,23 @@ export function changeTestChat(chats: Pick<Chats, "onEvent">): void {
 const isOffline = () => !!Settings.get("genosTestOffline");
 
 /** The pictures without a connection. */
-export function goTestOffline(...parts: Pick<Chats | Inbox | Notes | Tasks, "onOffline">[]): void {
+export function goTestOffline(
+    ...parts: Pick<Chats | Inbox | Notes | Tasks | Todos, "onOffline">[]
+): void {
     if (isOffline()) parts.forEach((part) => part.onOffline());
 }
 
 const toMessage =
     (channelId: string, now: number, userId: string, root?: string) =>
-    ({ by, ago, blocks, task, reactions = {}, replies = [] }: Talk, index: number): Message => {
+    (
+        { by, ago, blocks, task, reactions = {}, replies = [], app }: Talk,
+        index: number
+    ): Message => {
         const sent = new Date(now - ago * MINUTE).toISOString();
         const person = (name: string) =>
             name === "me"
                 ? { userId, userName: "Mika Lund" }
-                : { userId: name, userName: name, avatarImgPath: testPicture(name) };
+                : { userId: testId(name), userName: name, avatarImgPath: testPicture(name) };
         const id = `${root ?? channelId}-${index}`;
         return {
             id,
@@ -608,6 +752,7 @@ const toMessage =
             threadRootId: root ?? null,
             replyCount: replies.length,
             sender: person(by),
+            ...(app && { metadata: { via: { kind: "oauth", app } } }),
             body: blocks ?? [],
             bodyText: task?.title ?? "",
             ...(task && { taskId: 1, displayId: task.id, taskStatus: task.status }),
@@ -700,6 +845,14 @@ export async function fillWithTestEmoji(
     await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
 
+/** Which chats of the list above end with pictures, or say nothing else. */
+const CODED: Record<number, { names: string[]; alone?: boolean }> = {
+    0: { names: ["party"] },
+    1: { names: ["shape_05", "genos"] },
+    2: { names: ["shape_12", "party", "shape_03"], alone: true },
+    4: { names: ["shape_07"] },
+};
+
 export async function fillWithTestChats(
     store: ChatListStore &
         Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
@@ -711,10 +864,23 @@ export async function fillWithTestChats(
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
     await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
     await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
+    // With picture emoji in the last messages, for the lines that draw them.
+    const coded = Settings.get("genosTestCodes") === "1" ? CODED : {};
     const rows = CHATS[language].map((chat, index): Chat => {
         const id = `test-chat-${index + 1}`;
         const sent = new Date(now - chat.ago * MINUTE).toISOString();
         const mention = { type: "mention", props: { userId, userName: "Mika Lund" } };
+        const { names = [], alone = false } = coded[index] ?? {};
+        const text = alone ? "" : chat.text;
+        const pictures = names.map((name) => ({
+            type: "customEmoji",
+            props: {
+                name,
+                url: name.startsWith("shape_")
+                    ? `/media/team_emoji/global/${name}.png`
+                    : `/media/test-emoji-${name}.png`,
+            },
+        }));
         const last: Message = {
             id: `${id}-last`,
             channelId: id,
@@ -723,18 +889,20 @@ export async function fillWithTestChats(
             sender:
                 chat.by === "me"
                     ? { userId, userName: "Mika Lund" }
-                    : { userId: chat.by, userName: chat.by },
+                    : { userId: testId(chat.by), userName: chat.by },
             body: [
                 ...Array.from({ length: chat.photos ?? 0 }, () => ({ type: "image", props: {} })),
                 {
                     type: "paragraph",
                     content: [
                         ...(chat.mention ? [mention] : []),
-                        { type: "text", text: (chat.mention ? " " : "") + chat.text, styles: {} },
+                        { type: "text", text: (chat.mention ? " " : "") + text, styles: {} },
+                        ...(pictures.length ? [words(" "), ...pictures] : []),
                     ],
                 },
             ],
-            bodyText: chat.text,
+            bodyText: [text, ...names.map((name) => `:${name}:`)].join(" ").trim(),
+            ...(chat.app && { metadata: { via: { kind: "oauth", app: chat.app } } }),
             tsSent: sent,
             tsUpdated: sent,
             deletedAt: null,
@@ -758,6 +926,7 @@ export async function fillWithTestChats(
                 profileImageUrl: "project_profiles/test-project.png",
             }),
             unreadCount: chat.unread ?? 0,
+            markedUnread: !!chat.marked,
             mentionedAt: chat.mention ? 1 : null,
             memberCount: chat.kind === direct ? null : 8,
             latestMessage: last,
@@ -765,15 +934,46 @@ export async function fillWithTestChats(
         };
     });
     await store.putChats(rows, []);
-    // For the search. The two chats that the pictures show from the inside have their own.
+    // For the search. The chats that the pictures show from the inside have their own.
+    const own = ["test-chat-2", "test-chat-3", "test-chat-8"];
     for (const { id, latestMessage } of rows) {
-        if (id !== "test-chat-2" && id !== "test-chat-3") await store.save(latestMessage!);
+        if (!own.includes(id)) await store.save(latestMessage!);
     }
+    const { ago } = CHATS[language][7]!;
+    await store.applyDelta("test-chat-8", "main", {
+        server_time: new Date(now).toISOString(),
+        data: {
+            messages: GROUP_TALK[language]
+                .map(([by, before, text]) => ({
+                    by,
+                    ago: ago + before,
+                    blocks: [line(words(text))],
+                    ...(before === 40 && { reactions: { "🎉": ["Clara Lind", "me"] } }),
+                }))
+                .map(toMessage("test-chat-8", now, userId)),
+        },
+    });
     // The chat that the pictures show from the inside.
     const channelId = "test-chat-2";
+    // For the pictures that put the message field next to a sent message: a test session cannot
+    // send, so the same text is here already, as the newest message.
+    const compared =
+        Settings.get("genosTestPress") === "formats"
+            ? compose(COMPARED[testQuery()] ?? COMPARED.mix!, [], [])
+            : null;
+    const talk = [
+        ...TALK[language],
+        ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
+        ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
+    ];
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
-        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+        data: {
+            messages: [
+                ...talk,
+                ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
+            ].map(toMessage(channelId, now, userId)),
+        },
     });
     await store.applyDelta(channelId, "threads", {
         server_time: new Date(now).toISOString(),
@@ -797,6 +997,9 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
+    // They would stand between that message and the field. A picture for the App Store shows a
+    // chat in which all is well.
+    if (compared || Settings.get("genosTestStore")) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");

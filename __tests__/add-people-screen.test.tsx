@@ -48,7 +48,13 @@ jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me", name: "Mika" } }),
 }));
 
-const member = (userId: string, more = {}) => ({ userId, user: { userName: userId }, ...more });
+/** As the server sends it: everyone who is no editor is a viewer, the owner too. */
+const member = (userId: string, more = {}) => ({
+    userId,
+    memberRole: "viewer",
+    user: { userName: userId },
+    ...more,
+});
 const chat = (kind: number, members: object[], more = {}) =>
     readChatProfile({ kind, title: "Design", ownerId: "me", ...more }, members);
 const GROUP = chat(2, [member("me"), member("ben")]);
@@ -103,7 +109,7 @@ test("who can bring others in", () => {
     expect(canAddPeople(GROUP, "me")).toBe(true);
     expect(canAddPeople(chat(4, two), "ben")).toBe(true);
     expect(canAddPeople(GROUP, "clara")).toBe(false);
-    expect(canAddPeople(chat(2, [member("me", { memberRole: "viewer" })]), "me")).toBe(false);
+    expect(canAddPeople(GROUP, "ben")).toBe(true);
     expect(canAddPeople(chat(1, two), "me")).toBe(false);
     expect(canAddPeople(chat(3, two), "me")).toBe(false);
     expect(canAddPeople(chat(2, two, { archived: true }), "me")).toBe(false);

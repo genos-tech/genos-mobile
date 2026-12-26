@@ -1,9 +1,10 @@
 /** The task pages on the device. */
+import type { NoteCopyStore } from "@shared/kept-notes";
 import type { TaskStore } from "@shared/tasks";
 
 import type { Database } from "./database";
 
-export function taskStore(db: Database): TaskStore {
+export function taskStore(db: Database): TaskStore & Pick<NoteCopyStore, "keepPagesNamed"> {
     return {
         async taskPage(key) {
             const [row] = await db.all<{ at: number; json: string }>(
@@ -42,5 +43,12 @@ export function taskStore(db: Database): TaskStore {
         },
 
         removeTaskPage: (key) => db.run("DELETE FROM task_page WHERE key = ?", [key]),
+
+        keepPagesNamed: (prefix, keys, before) =>
+            db.run(
+                `DELETE FROM task_page WHERE key LIKE ? AND at < ?
+                    AND key NOT IN (SELECT value FROM json_each(?))`,
+                [`${prefix}%`, before, JSON.stringify(keys)]
+            ),
     };
 }

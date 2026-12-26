@@ -1,16 +1,17 @@
 /** What one row of the chat list says. */
 import { bodyOf, type MediaKind, previewOf, type RefWords } from "./body";
-import { type Chat, ChatKind } from "./chats";
+import { type Chat, ChatKind, isUnread } from "./chats";
 import { format } from "./format";
 import type { Message } from "./messages";
 import { noticeOf, type NoticeWords } from "./notice";
 import { draftPlain } from "./rich";
+import { type ViaApp, writtenBy } from "./via-app";
 
 export type ChatFilter = "all" | "unread" | "direct" | "groups" | "projects";
 
 export const FILTERS: Record<ChatFilter, (chat: Chat) => boolean> = {
     all: () => true,
-    unread: (chat) => chat.unreadCount > 0,
+    unread: isUnread,
     direct: (chat) => chat.kind === ChatKind.direct,
     groups: (chat) => chat.kind === ChatKind.group || chat.kind === ChatKind.people,
     projects: (chat) => chat.kind === ChatKind.project,
@@ -41,9 +42,13 @@ export interface ChatRow {
     /** When the last message was sent; null for a chat with none. */
     at: number | null;
     unread: string | null;
+    /** Unread by the person's own mark only: there is no number to show. */
+    marked: boolean;
     mentioned: boolean;
     /** The line is what the person typed and has not sent. */
     draft: boolean;
+    /** The AI app the message was written through. */
+    viaApp?: ViaApp;
 }
 
 /** The server counts to 100 and no further. */
@@ -81,11 +86,14 @@ export function chatName(
 
 export function chatRow(chat: Chat, userId: string, words: RowWords, draft = ""): ChatRow {
     const last = chat.latestMessage;
+    // Of the message the line shows: not of a draft, and nothing is kept of a deleted one.
+    const app = draft || last?.deletedAt ? undefined : writtenBy(last?.metadata);
     const sender = last?.sender as (Person & { isSystemUser?: boolean }) | undefined;
     const direct = chat.kind === ChatKind.direct;
     const fromMe = sender?.userId === userId;
     const known = sender?.userName && !sender.isSystemUser;
     return {
+        ...(app && { viaApp: app }),
         name: chatName(chat, userId, words),
         kind: direct ? "person" : chat.kind === ChatKind.project ? "project" : "group",
         // The first word is enough here, in either order of names.
@@ -106,6 +114,7 @@ export function chatRow(chat: Chat, userId: string, words: RowWords, draft = "")
             : chat.unreadCount > MOST_UNREAD
               ? `${MOST_UNREAD}+`
               : String(chat.unreadCount),
+        marked: !chat.unreadCount && isUnread(chat),
         mentioned: chat.unreadCount > 0 && chat.mentionedAt != null,
     };
 }

@@ -29,9 +29,15 @@ export interface Chat {
     unreadMentionSeq?: number | null;
     /** How many are in the chat; null for a direct message. */
     memberCount?: number | null;
+    /** The person's own "unread" mark; absent from a server that has none. */
+    markedUnread?: boolean;
     /** Everything else is kept as it came, for the screens that show it. */
     [field: string]: unknown;
 }
+
+/** Something new, or the person marked it unread by hand. The server counts its icon number so. */
+export const isUnread = (chat: Chat): boolean =>
+    chat.unreadCount > 0 || (chat.markedUnread === true && chat.latestMessage !== null);
 
 export function isChat(value: unknown): value is Chat {
     const c = value as Partial<Chat> | null;
@@ -61,7 +67,9 @@ export interface ChatListStore {
         channelId: string,
         messageId: string,
         userId: string,
-        latest: number
+        latest: number,
+        /** The people this person blocked: their messages are not unread. */
+        blocked?: string[]
     ): Promise<{ place: number; unread: number } | null>;
 }
 
@@ -92,6 +100,8 @@ export interface ChatsOptions {
     send?: (name: string, payload: unknown) => Promise<unknown>;
     /** What was read here reaches the server before it is asked for its counts. */
     sendReads?: () => Promise<void>;
+    /** The people this person blocked. The server leaves them out of its counts too. */
+    blocked?: () => ReadonlySet<string>;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -142,6 +152,7 @@ function answeredIds(rows: unknown, field: string): Set<string> {
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
     const { sendReads, send = async () => null, now = Date.now, onError = () => {} } = options;
+    const { blocked = () => new Set<string>() } = options;
     const inTurn = createTurns();
     const rows = new Map<string, Chat>();
     /** The messages counted as unread since the row came from the server, so none counts twice. */
@@ -170,6 +181,8 @@ export function createChats(options: ChatsOptions) {
     const elsewhere = new Set<string>();
     /** A list arrived on this connection, so up to now the copy is right. */
     let fresh = false;
+    /** Opened before that list: a mark made elsewhere is taken off when the list brings it. */
+    const openedEarly = new Set<string>();
     let timer: number | undefined;
     let pause = FIRST_PAUSE_MS;
     let stopped = false;
@@ -300,6 +313,7 @@ export function createChats(options: ChatsOptions) {
     }
 
     const mentionsMe = (message: Message | null) =>
+        !blocked().has(sender(message) as string) &&
         Array.isArray(message?.mentions) &&
         message.mentions.some(
             (m: { mentionedUserId?: string } | null) => m?.mentionedUserId === userId
@@ -347,7 +361,12 @@ export function createChats(options: ChatsOptions) {
                 // Who writes has read what is before it.
                 if (lastReadSeq !== undefined) lastReadSeq = place(message);
             }
-        } else if (count && place(message) > count.upTo && !count.ids.has(message.id)) {
+        } else if (
+            count &&
+            place(message) > count.upTo &&
+            !count.ids.has(message.id) &&
+            !blocked().has(sender(message) as string)
+        ) {
             count.ids.add(message.id);
             unreadCount += 1;
             if (mentionsMe(message)) mentionedAt = Math.max(mentionedAt ?? 0, place(message));
@@ -369,7 +388,9 @@ export function createChats(options: ChatsOptions) {
             const read =
                 chat.latestMessage?.id === messageId
                     ? { place: latest, unread: 0 }
-                    : await store.unreadAfter(channelId, messageId, userId, latest);
+                    : await store.unreadAfter(channelId, messageId, userId, latest, [
+                          ...blocked(),
+                      ]);
             // Something else changed the row meanwhile: count again.
             if (rows.get(channelId) !== chat) continue;
             if (!read) return refreshSoon();
@@ -440,6 +461,36 @@ export function createChats(options: ChatsOptions) {
         return asOf;
     }
 
+    function showMarked(channelId: string, markedUnread: boolean) {
+        const chat = rows.get(channelId);
+        if (!chat || !!chat.markedUnread === markedUnread) return;
+        // A list on its way may be from before this.
+        if (running) again = true;
+        put({ ...chat, markedUnread });
+    }
+
+    /** Marks a chat unread or takes the mark off: shown at once, taken back when not done. */
+    function setUnread(channelId: string, on: boolean): Promise<Outcome> {
+        return inTurn(`unread:${channelId}`, async () => {
+            const before = !!rows.get(channelId)?.markedUnread;
+            showMarked(channelId, on);
+            try {
+                if (!api) throw new ApiError("offline");
+                const path = `/api/v3/channels/${channelId}/unread/`;
+                await (on ? api.post(path, undefined) : api.delete(path));
+            } catch (error) {
+                showMarked(channelId, before);
+                onError(error);
+                return error instanceof ApiError && error.kind === "offline"
+                    ? "offline"
+                    : "refused";
+            }
+            // A list that was asked for before the server had it may have come meanwhile.
+            showMarked(channelId, on);
+            return "done";
+        });
+    }
+
     async function fetchList(from: Api) {
         do {
             again = false;
@@ -462,6 +513,9 @@ export function createChats(options: ChatsOptions) {
             arrived = [];
             missed.forEach(created);
             fresh = true;
+            for (const id of openedEarly)
+                if (rows.get(id)?.markedUnread) void setUnread(id, false);
+            openedEarly.clear();
             // The person's own connection says when it is offline again.
             publish({ status: "ready", asOf: markRight() });
         } while (again);
@@ -725,6 +779,18 @@ export function createChats(options: ChatsOptions) {
                     return failed(error);
                 }
             });
+        },
+
+        unread: setUnread,
+
+        /**
+         * The person opened this chat: their mark on it goes. Without a connection it stays, for
+         * the next time. Returns what to call when the chat is left.
+         */
+        opened(channelId: string): () => void {
+            if (rows.get(channelId)?.markedUnread) void setUnread(channelId, false);
+            else if (!fresh) openedEarly.add(channelId);
+            return () => void openedEarly.delete(channelId);
         },
 
         /** The person has seen the chat up to this message, on this device. */

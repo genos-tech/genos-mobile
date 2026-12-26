@@ -1,29 +1,34 @@
 /** What a chat is, who is in it, and what this person can set for it. */
 import { router, Stack } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, View } from "react-native";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
+import { MovingList } from "@/components/moving-list";
 import { Pill } from "@/components/pill";
 import { ActionRow, DetailRow, HEAD_PICTURE, PersonRow, ProfileHead } from "@/components/profile";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useChatAct } from "@/features/chats/use-chat-swipe";
 import { useChat, useChats, useIsOffline, useOnline } from "@/features/chats/use-chats";
+import { openPerson } from "@/features/people/open-person";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing } from "@/theme";
+import { canArchive, canEditGroup, canGiveAway, canSetRole, canTakeOut } from "@shared/chat-admin";
 import { canAddPeople, leaving, MOST_PEOPLE, roomFor } from "@shared/chat-members";
 import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
+import { MEMBER_ROLES } from "@shared/team-roles";
 
 import { useLeaving } from "./use-leaving";
+import { useManaging } from "./use-managing";
 import { usePins } from "./use-pins";
 import { useChatProfile, useHiddenAfter } from "./use-chat-profile";
 
@@ -62,13 +67,15 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     useTestPress("chat-profile-all", settled ? () => setAll(true) : null);
 
     const { busy, leave, remove } = useLeaving();
-    const leaves = profile && leaving(profile, me);
+    // The owner hands the group on first, which is a row of its own.
+    const how = profile && leaving(profile, me);
+    const leaves = how === "owner" ? null : how;
     useTestPress(
         "chat-profile-leave",
-        profile && leaves && leaves !== "owner"
-            ? () => leave({ id, kind: profile.kind }, leaves)
-            : null
+        profile && leaves ? () => leave({ id, kind: profile.kind }, leaves) : null
     );
+    const manage = useManaging(id, profile?.title ?? "");
+    const edits = !!profile && canEditGroup(profile, me);
 
     if (!profile) {
         return (
@@ -125,15 +132,117 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
             : there
               ? t.chats.row.online
               : null;
+    // A chat of several people has no roles, only somebody who started it.
     const roleOf = (member: ChatMember) =>
         member.userId === profile.ownerId
             ? kind === ChatKind.people
                 ? words.creator
                 : t.project.roles.owner
-            : member.readOnly
-              ? t.project.roles.viewer
-              : null;
+            : kind === ChatKind.people
+              ? null
+              : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
 
+    /** What its owner alone does with it. */
+    const { transfer, archive, unarchive } = words.manage;
+    const heirs = members
+        .filter((one) => one.userId !== me)
+        .map((one) => ({ ...one, name: one.name || t.chat.someone }));
+    const owned: Omit<ComponentProps<typeof ActionRow>, "place">[] = [
+        ...(canGiveAway(profile, me)
+            ? [
+                  {
+                      icon: "person.badge.key" as const,
+                      text: transfer.open,
+                      detail: heirs.length ? transfer.hint : transfer.nobody,
+                      opens: heirs.length > 0,
+                      busy: manage.busy.has("transfer"),
+                      onPress: heirs.length ? () => manage.giveAway(heirs) : undefined,
+                  },
+              ]
+            : []),
+        ...(canArchive(profile, me)
+            ? [
+                  {
+                      icon: archived ? ("tray.and.arrow.up" as const) : ("archivebox" as const),
+                      text: archived ? unarchive.open : archive.open,
+                      busy: manage.busy.has("archive"),
+                      onPress: () => manage.archive(!archived),
+                  },
+                  {
+                      icon: "trash" as const,
+                      text: words.manage.delete.open,
+                      color: "danger" as const,
+                      onPress: manage.remove,
+                  },
+              ]
+            : []),
+    ];
+    /** What this person can change about somebody in it. */
+    const menuOf = (member: ChatMember): ComponentProps<typeof PersonRow>["menu"] => {
+        const sets = canSetRole(profile, me, member);
+        const takes = canTakeOut(profile, me, member);
+        const named = { ...member, name: member.name || t.chat.someone };
+        if (!sets && !takes) return null;
+        return {
+            label: format(words.manage.person, { name: named.name }),
+            busy: manage.busy.has(member.userId),
+            testPress: member.userId === heirs[0]?.userId ? "chat-member" : undefined,
+            items: [
+                ...(sets
+                    ? MEMBER_ROLES.map((role) => ({
+                          title: t.project.roles[role],
+                          detail: words.manage.roles[role],
+                          chosen: role === member.role,
+                          run: () => manage.setRole(named, role),
+                      }))
+                    : []),
+                ...(takes
+                    ? [
+                          {
+                              title: words.manage.takeOut.open,
+                              icon: "person.badge.minus" as const,
+                              destructive: true,
+                              run: () => manage.takeOut(profile, named),
+                          },
+                      ]
+                    : []),
+            ],
+        };
+    };
+
+    /** Where the page leads. */
+    const places: Omit<ComponentProps<typeof ActionRow>, "place">[] = [
+        // A server that does not know pins has none to show.
+        ...(pins
+            ? [
+                  {
+                      icon: "pin.square" as const,
+                      text: t.pinned.title,
+                      value: pins.list.length ? String(pins.list.length) : undefined,
+                      onPress: () => router.push(`/chat/${id}/pinned`),
+                  },
+              ]
+            : []),
+        // Where one also blocks or reports them.
+        ...(partner
+            ? [
+                  {
+                      icon: "person.crop.circle" as const,
+                      text: t.person.title,
+                      onPress: () => openPerson(partner.userId, name),
+                  },
+              ]
+            : []),
+        ...(projectId === null
+            ? []
+            : [
+                  {
+                      icon: icons.task,
+                      text: t.project.about,
+                      onPress: () => router.push(`/project/${projectId}/profile`),
+                  },
+              ]),
+    ];
     const head = (
         <View style={{ gap: spacing.md, paddingBottom: listed ? 0 : spacing.md }}>
             {failed || offline ? (
@@ -195,28 +304,16 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 </View>
             )}
-            {/* A server that does not know pins has none to show. */}
-            {pins || projectId !== null ? (
+            {places.length ? (
                 <View>
-                    {pins ? (
+                    {places.map((place, index) => (
                         <ActionRow
-                            place={{ first: true, last: projectId === null }}
-                            icon="pin.square"
-                            text={t.pinned.title}
-                            value={pins.list.length ? String(pins.list.length) : undefined}
+                            key={place.text}
+                            {...place}
+                            place={placeOf(index, places.length)}
                             opens
-                            onPress={() => router.push(`/chat/${id}/pinned`)}
                         />
-                    ) : null}
-                    {projectId === null ? null : (
-                        <ActionRow
-                            place={{ first: !pins, last: true }}
-                            icon={icons.task}
-                            text={t.project.about}
-                            opens
-                            onPress={() => router.push(`/project/${projectId}/profile`)}
-                        />
-                    )}
+                    ))}
                 </View>
             ) : null}
             {listed ? (
@@ -276,7 +373,23 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 )
             ) : null}
-            {removable || leaves ? (
+            {listed && profile.created ? (
+                <DetailRow
+                    place={ONLY}
+                    name={t.project.created}
+                    // It may be years back, so with its year.
+                    value={new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+                        profile.created
+                    )}
+                />
+            ) : null}
+            {owned.length ? (
+                <View>
+                    {owned.map((row, index) => (
+                        <ActionRow key={row.text} {...row} place={placeOf(index, owned.length)} />
+                    ))}
+                </View>
+            ) : removable || leaves ? (
                 <View>
                     {removable ? (
                         <ActionRow
@@ -287,9 +400,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                             onPress={() => remove(id, name)}
                         />
                     ) : null}
-                    {leaves === "owner" ? (
-                        <ActionRow place={ONLY} icon="person.badge.key" text={words.leave.owner} />
-                    ) : leaves ? (
+                    {leaves ? (
                         <ActionRow
                             place={{ first: !removable, last: true }}
                             icon="rectangle.portrait.and.arrow.right"
@@ -301,23 +412,20 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     ) : null}
                 </View>
             ) : null}
-            {listed && profile.created ? (
-                <DetailRow
-                    place={ONLY}
-                    name={t.project.created}
-                    // It may be years back, so with its year.
-                    value={new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
-                        profile.created
-                    )}
-                />
-            ) : null}
         </View>
     );
 
     return (
         <>
             <Stack.Screen options={{ title: words.title }} />
-            <FlatList
+            {edits ? (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button onPress={() => router.push(`/edit-group?chat=${id}`)}>
+                        {words.manage.edit}
+                    </Stack.Toolbar.Button>
+                </Stack.Toolbar>
+            ) : null}
+            <MovingList
                 data={shown}
                 keyExtractor={keyOf}
                 contentInsetAdjustmentBehavior="automatic"
@@ -338,6 +446,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                         role={roleOf(item)}
                         userId={item.userId}
                         picture={item.picture}
+                        menu={menuOf(item)}
+                        onPress={() => openPerson(item.userId, item.name)}
                     />
                 )}
             />
