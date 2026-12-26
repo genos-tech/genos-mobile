@@ -451,6 +451,14 @@ test("a message that was refused can be sent again, copied or deleted", async ()
     expect(screen.queryByText("Never mind")).toBeNull();
 });
 
+test("the field tells VoiceOver what is written in it", async () => {
+    await setup([message(1)]);
+    await show();
+    expect(field().props.accessibilityValue).toEqual({ text: "" });
+    await fireEvent.changeText(field(), "half a\u200B sen\uFFFC");
+    expect(field().props.accessibilityValue).toEqual({ text: "half a sen" });
+});
+
 test("at a large text size the words of the field keep off its edge", async () => {
     await setup([message(1)]);
     const end = () => StyleSheet.flatten(field().props.style).paddingEnd;
