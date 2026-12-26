@@ -171,7 +171,8 @@ export function createInbox(options: InboxOptions) {
         drafts: {},
     };
     let since: { items?: string; feed?: string } = {};
-    let hidden = new Set<number>();
+    /** Unread rows the app does not show, by id. Null: not known yet. */
+    let hidden: Set<number> | null = null;
     let running: Promise<void> | null = null;
     let again = false;
     let sending: Promise<void> | null = null;
@@ -332,13 +333,16 @@ export function createInbox(options: InboxOptions) {
         const newer = isNewer(changes);
         const change = await from.items(since.items);
         if (stopped) return;
-        const before = [...hidden].join();
-        if (change.whole) hidden = new Set();
-        change.hidden.unread.forEach((id) => hidden.add(id));
-        change.hidden.seen.forEach((id) => hidden.delete(id));
-        // Before the list counts as taken in: it is not told of them again.
-        if ([...hidden].join() !== before) {
-            await store.putEntries([], [], { [HIDDEN]: JSON.stringify([...hidden]) });
+        const next = change.whole ? new Set<number>() : hidden && new Set(hidden);
+        if (next) {
+            change.hidden.unread.forEach((id) => next.add(id));
+            change.hidden.seen.forEach((id) => next.delete(id));
+            // Before the list counts as taken in: it is not told of them again.
+            const text = JSON.stringify([...next]);
+            if (!hidden || text !== JSON.stringify([...hidden])) {
+                await store.putEntries([], [], { [HIDDEN]: text });
+            }
+            hidden = next;
         }
         const whole = await apply(change, "item", ITEMS, newer);
         if (whole) since = { ...since, items: change.since };
@@ -628,9 +632,9 @@ export function createInbox(options: InboxOptions) {
                     !held.has(entry.key)
             );
             // That call takes every row up to an id, so not past one that is hidden here; those
-            // above it go one by one.
+            // above it go one by one. All of them do while it is not known which are hidden.
             const idOf = ({ entry }: Waiting) => (entry as Item).id;
-            const first = Math.min(...hidden);
+            const first = hidden ? Math.min(...hidden) : -Infinity;
             const bulk = own.filter((one) => idOf(one) < first);
             if (bulk.length > 1) {
                 const newest = Math.max(...bulk.map(idOf));
@@ -783,7 +787,7 @@ export function createInbox(options: InboxOptions) {
                 store.drafts(),
                 store.mark(HIDDEN),
             ]);
-            hidden = new Set(JSON.parse(unseen ?? "[]") as number[]);
+            hidden = unseen ? new Set(JSON.parse(unseen) as number[]) : null;
             entries.forEach((entry) => rows.set(entry.key, entry));
             kept.forEach((one) => waiting.set(one.entry.key, one));
             since = { items: items ?? undefined, feed: feed ?? undefined };

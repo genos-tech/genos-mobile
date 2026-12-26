@@ -883,3 +883,25 @@ test("mark all leaves a notice the app does not show unread on the server", asyn
     // Those before it still go in one call.
     expect(marking(server).filter((call) => call.includes("mark-read"))).toHaveLength(1);
 });
+
+test("mark all from before the app knew of hidden notices does not sweep them up", async () => {
+    const server = many();
+    server.items.push(item(2, 0, { itemOptionals: { kind: "core_trial_notice" } }));
+    const { inbox, open, store } = await testInbox(server);
+    await inbox.onConnected();
+    // As an app from before left it: nothing is known of hidden rows, and "Mark all" waits.
+    await store.putEntries([], [], { "inbox.hidden": "", "inbox.items_since.3": "" });
+    server.up = false;
+    inbox.onOffline();
+    await inbox.markAll(0);
+    await quiet();
+    inbox.stop();
+    server.up = true;
+    const notice = server.items.find((row) => row.itemId === 2)!;
+    const again = await open();
+    await again.onConnected();
+    await settled(() =>
+        server.items.every((row) => row === notice || row.itemType === 4 || row.isRead)
+    );
+    expect(notice.isRead).not.toBe(true);
+});
