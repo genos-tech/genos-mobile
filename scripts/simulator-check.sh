@@ -650,6 +650,15 @@ check task-description-japanese light task-description "${task[@]}" "${japanese[
 check description-dark dark description -genosTestSession 1 \
     -genosTestPath "/task/test-task-214/description?projectId=1"
 notes=(-genosTestSession 1 -genosTestPath /notes)
+# One note as the device has it: the editor itself does not load in the simulator.
+note=(-genosTestSession 1 -genosTestPath "/note/test-note-1?kind=personal")
+check note-copy-light light note "${note[@]}"
+check note-copy-dark dark note "${note[@]}"
+check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
+largest note-copy-large-text light note "${note[@]}"
+check note-copy-offline-light light note "${note[@]}" -genosTestOffline 1
+more check note-copy-page-light light note -genosTestSession 1 \
+    -genosTestPath "/note/test-note-2?kind=personal"
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"

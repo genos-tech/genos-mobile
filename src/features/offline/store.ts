@@ -3,6 +3,7 @@ import type { CaptureStore } from "@shared/capture";
 import { chatMarks, marksOf } from "@shared/chat-profile";
 import type { Chat, ChatListStore } from "@shared/chats";
 import type { InboxStore } from "@shared/inbox";
+import type { NoteCopyStore } from "@shared/kept-notes";
 import {
     type ChatStore,
     type Delta,
@@ -243,7 +244,8 @@ async function trimMessages(db: Database, limit: Limit, open: string[]): Promise
 export function createStore(db: Database): {
     /** Called once a run: see `trimMessages`. */
     trim(limit?: Limit, open?: string[]): Promise<void>;
-} & ChatStore &
+} & Pick<NoteCopyStore, "keepPagesNamed"> &
+    ChatStore &
     ChatListStore &
     RoomStore &
     ThreadStore &

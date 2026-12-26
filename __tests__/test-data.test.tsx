@@ -154,6 +154,7 @@ test("the notes of every picture are on the device", async () => {
     expect(value!.recent.length).toBeGreaterThan(5);
     expect(shelfOf(value!, "mine", 2).notes.map(({ depth }) => depth)).toEqual([0, 1, 1]);
     expect(shelfOf(value!, "team", null).folders).toHaveLength(1);
+    expect(await store.taskPage("note:personal:test-note-1")).not.toBeNull();
 
     asked("genosTestNotes", "empty");
     await fillWithTestNotes(store);
