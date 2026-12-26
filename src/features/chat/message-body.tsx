@@ -6,7 +6,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
 import { EmojiGlyph } from "@/features/emoji/glyph";
 import { Media } from "@/features/files/media";
-import { openAddress, openScreen } from "@/features/links/open-address";
+import { openAddress, openLink, openScreen } from "@/features/links/open-address";
 import { openTarget } from "@/features/links/open-target";
 import {
     colors,
@@ -50,6 +50,9 @@ const TONES: Record<string, { icon: SymbolViewProps["name"]; color: keyof typeof
 export function targetOf(run: Inline): (() => void) | null {
     const { link, href, target } = run;
     if (target) return () => openTarget(target);
+    // A note opens only in its own team, and a direct chat is in every team of both. A task opens
+    // in any.
+    if (link?.screen === "note") return () => openLink(link);
     if (link) return () => openScreen(link);
     if (href && openable(href)) return () => openAddress(href);
     return null;

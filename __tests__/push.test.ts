@@ -125,6 +125,7 @@ test("a notification's address leads to its chat, thread, task or note", () => {
     expect(linkOf({ url: "/workspace/tasks/project/3/task/57" })).toEqual({
         screen: "task",
         id: "57",
+        projectId: "3",
     });
     expect(linkOf({ url: "/workspace/notes/my/9" })).toEqual({
         screen: "note",

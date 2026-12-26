@@ -1,7 +1,6 @@
 /** The list of the person's teams, from the Account button that is held down or from Account. */
 import { useRouter } from "expo-router";
-import { useCallback } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
@@ -10,28 +9,9 @@ import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { colors } from "@/theme";
 import { format } from "@shared/format";
-import type { MyTeams } from "@shared/my-teams";
 
-import { changeTeam, type Changed } from "./change-team";
+import { changeOrSay } from "./say-change";
 import { markOf, useTeams } from "./use-teams";
-
-/** Changes the team, and says so when it did not work. */
-export function useChangeTeam(): (teams: MyTeams, id: string, name: string) => Promise<Changed> {
-    const t = useMessages();
-    return useCallback(
-        async (teams, id, name) => {
-            const result = await changeTeam(teams, id);
-            if (result === "offline" || result === "gone" || result === "failed") {
-                const title = name
-                    ? format(t.teams.notOpened, { team: name })
-                    : t.teams.otherNotOpened;
-                Alert.alert(title, t.teams.why[result], [{ text: t.chat.close }]);
-            }
-            return result;
-        },
-        [t]
-    );
-}
 
 /** Null for a person with one team: there is nothing to choose. */
 export function useChooseTeam(): (() => void) | null {
@@ -40,7 +20,6 @@ export function useChooseTeam(): (() => void) | null {
     const state = useDataState();
     const { teams, open } = useTeams();
     const notSent = useNotSent();
-    const change = useChangeTeam();
     if (state.status !== "ready" || !teams || !open || teams.length < 2) return null;
     const mine = state.data.teams;
     return () => {
@@ -81,7 +60,7 @@ export function useChooseTeam(): (() => void) | null {
             onPick: (id) => {
                 const name = teams.find((team) => team.id === id)?.name ?? "";
                 // The sheet is told to close first: it is gone with the screens otherwise.
-                setTimeout(() => void change(mine, id, name));
+                setTimeout(() => void changeOrSay(mine, id, name));
             },
         });
     };

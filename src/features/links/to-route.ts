@@ -36,6 +36,9 @@ export function toRoute(link: AppLink): string {
             return withQuery(`/task/${link.id}`, { commentId: link.commentId });
         case "note":
             return withQuery(`/note/${link.id}`, { kind: link.kind });
+        // Its token is not put in the route: `invitation.ts` has it.
+        case "invitation":
+            return "/join-team";
         case "project":
             return `/project/${link.id}`;
         case "person":

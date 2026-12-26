@@ -83,8 +83,14 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
-jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
+jest.mock("@/features/data/data", () => ({
+    useDataState: jest.fn(),
+    retryData: jest.fn(),
+    openData: () => null,
+    whenStarted: async () => {},
+}));
 jest.mock("@/features/session/session", () => ({
+    session: { state: { status: "signed-out" } },
     useSessionState: () => ({
         status: "signed-in",
         account: { userId: "me", teamId: "t", name: "Mika Lund" },
@@ -691,7 +697,7 @@ test("the menu of a message has what this person can do with it", async () => {
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
         return names;
     };
-    const later = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
+    const later = ["Ask Genos", "Flag for later", "Remind me…", "Add to To-Do", "Create task"];
     expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", "Copy link", ...later]);
     expect(await offered("Text 2")).toEqual([
         ...["Reply in thread", "Copy", "Copy link", "Edit"],
@@ -704,7 +710,7 @@ test("the menu of a message has what this person can do with it", async () => {
         ...later,
     ]);
     // It is a task already.
-    expect(await offered("Print signs")).toEqual(["Copy", "Copy link", ...later.slice(0, 3)]);
+    expect(await offered("Print signs")).toEqual(["Copy", "Copy link", ...later.slice(0, 4)]);
 });
 
 const CHAT_LINK = "https://genosai.dev/workspace/chat/dm/c1";
@@ -2387,4 +2393,39 @@ test("an @ name in a message leads to the person's page", async () => {
     await show();
     await fireEvent.press(screen.getByText("@Viktor Hale"));
     expect(mockRouter.push).toHaveBeenCalledWith("/person/vik?name=Viktor%20Hale");
+});
+
+/** The conversation with Genos, as far as a message's menu reaches it. */
+const askStandIn = () => ({ get: () => ({ turns: [] }), about: jest.fn(), askAbout: jest.fn() });
+
+test("Ask Genos from a thread's first message asks about the thread", async () => {
+    const { data } = await setup([message(1, { replyCount: 1 })], { replies: [reply(2)] });
+    const ask = askStandIn();
+    Object.assign(data, { ask });
+    await showThread();
+    await openMenu("Text 1");
+    await pick("Ask Genos");
+    expect(ask.askAbout).not.toHaveBeenCalled();
+    expect(ask.about).toHaveBeenCalledWith({
+        kind: "thread",
+        chatType: 1,
+        chatId: "c1",
+        rootId: "m00001",
+    });
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/ask");
+});
+
+test("Ask Genos from any other message names that message, and sends nothing", async () => {
+    const { data } = await setup([message(1)]);
+    const ask = askStandIn();
+    Object.assign(data, { ask });
+    await show();
+    await openMenu("Text 1");
+    await pick("Ask Genos");
+    expect(ask.about).not.toHaveBeenCalled();
+    expect(ask.askAbout).toHaveBeenCalledWith({
+        kind: "message",
+        messageId: "m00001",
+        label: expect.stringMatching(/^.+ \d/),
+    });
 });
