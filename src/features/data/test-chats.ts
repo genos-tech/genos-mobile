@@ -701,8 +701,9 @@ export async function fillWithTestChats(
             failed: false,
         });
     };
-    // They would stand between that message and the field.
-    if (compared) return;
+    // They would stand between that message and the field. A picture for the App Store shows a
+    // chat in which all is well.
+    if (compared || Settings.get("genosTestStore")) return;
     if (isOffline()) return write("test-chat-waiting", waiting!, 1);
     await write("test-chat-refused", refused!, 15);
     await store.failUnsent("test-chat-refused");
