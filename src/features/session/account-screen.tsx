@@ -138,7 +138,12 @@ function useTeamName(id: string | null): string | null {
         void (found ?? Promise.resolve(null))
             .catch(() => null)
             // As it was the last time: its page opens without a connection too.
-            .then(async (name) => name ?? (await profiles?.kept().catch(() => null))?.name ?? null)
+            .then(async (name) => {
+                const recent = profiles?.recent()?.name;
+                if (recent ?? name) return recent ?? name;
+                await profiles?.open().catch(() => {});
+                return profiles?.team()?.name ?? null;
+            })
             .then((name) => {
                 if (current) setName(name);
             });

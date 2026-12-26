@@ -135,6 +135,14 @@ function Root() {
                             name="edit-profile"
                             options={{ presentation: "modal", title: t.editProfile.title }}
                         />
+                        <Stack.Screen
+                            name="edit-team"
+                            options={{ presentation: "modal", title: t.team.title }}
+                        />
+                        <Stack.Screen
+                            name="invite"
+                            options={{ presentation: "modal", title: t.invite.title }}
+                        />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen

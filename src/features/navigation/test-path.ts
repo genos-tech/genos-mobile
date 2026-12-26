@@ -49,6 +49,8 @@ const SCREENS = [
     "/person/test-user",
     "/status",
     "/edit-profile",
+    "/edit-team",
+    "/invite",
     "/group/7?name=design",
     "/team",
     // With a picture and a file chosen for its next message.

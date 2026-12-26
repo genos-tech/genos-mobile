@@ -24,8 +24,10 @@ import { announce } from "@/platform/screen-reader";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
 import { statusNow } from "@shared/my-profile";
+import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
+import { MemberAdmin } from "./member-admin";
 import { usePerson } from "./use-people";
 
 const ONLY = placeOf(0, 1);
@@ -81,7 +83,10 @@ export function PersonScreen({
     const { person: listed, state, retry } = usePerson(userId);
     // A guest is not in the team's list, and is somebody all the same.
     const own = account?.userId === userId ? { ...NOTHING, ...account } : null;
-    const person = listed ?? own;
+    /** As they were, while the page of somebody just removed from the team closes. */
+    const [removed, setRemoved] = useState<TeamPerson | null>(null);
+    const inTeam = listed ?? removed;
+    const person = inTeam ?? own;
     const focused = useIsFocused();
     /** The chat may come when they have gone back, or on to something else. */
     const inFront = useRef(focused);
@@ -94,7 +99,7 @@ export function PersonScreen({
     const [writing, setWriting] = useState(false);
     const [problem, setProblem] = useState(false);
 
-    const gone = state === "gone" && !own;
+    const gone = state === "gone" && !own && !removed;
     const about = readProfileText(person?.about ?? "");
     const shown = !!person && !gone;
     useEffect(() => {
@@ -273,6 +278,16 @@ export function PersonScreen({
                                 />
                             ))}
                         </View>
+                    ) : null}
+                    {inTeam && !inTeam.team && !mine ? (
+                        <MemberAdmin
+                            person={inTeam}
+                            me={me}
+                            onRemove={() => setRemoved(inTeam)}
+                            onRemoved={() => {
+                                if (inFront.current) router.back();
+                            }}
+                        />
                     ) : null}
                     {/* The place for what can be done about a person, such as Report and Block
                         (MIP-3632): `ActionRow`s in one card, not on one's own page (`mine`). */}

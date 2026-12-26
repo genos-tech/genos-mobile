@@ -290,11 +290,11 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
     expect(screen.getByLabelText("Ben Okafor, Owner, Designer")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
     // She works with the team and is in another one.
     expect(screen.queryByText("Clara")).toBeNull();
     expect(screen.getByLabelText("Created, Sep 2, 2024")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Mika Lund (you)"));
+    await fireEvent.press(screen.getByLabelText("Mika Lund (you), Viewer"));
     expect(router.push).toHaveBeenCalledWith("/person/me?name=Mika%20Lund");
     // The next time without a network it is there from the phone's copy.
     await screen.unmount();
@@ -303,7 +303,7 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await render(<TeamScreen />);
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
 });
 
 test("a face opens its person, and one of nobody known does nothing", async () => {

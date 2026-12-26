@@ -24,7 +24,13 @@ export function useMyProfile() {
 }
 
 /** Saves once at a time. Says what went wrong, also when the screen is gone by then. */
-export function useSaving(words: { title: string; offline: string; failed: string }) {
+export function useSaving(words: {
+    title: string;
+    offline: string;
+    failed: string;
+    /** Where one may lose the right to it. */
+    forbidden?: string;
+}) {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const running = useRef(false);
@@ -41,7 +47,12 @@ export function useSaving(words: { title: string; offline: string; failed: strin
         if (here.current) setProblem(text);
         else Alert.alert(words.title, text);
     };
-    const run = async (work: () => Promise<void>, onDone: () => void) => {
+    const run = async (
+        work: () => Promise<void>,
+        onDone: () => void,
+        /** What else can be wrong with it. */
+        reason: (error: unknown) => string | null = () => null
+    ) => {
         if (running.current) return;
         running.current = true;
         setBusy(true);
@@ -51,10 +62,14 @@ export function useSaving(words: { title: string; offline: string; failed: strin
             if (here.current) onDone();
         } catch (error) {
             log.warn("profile.not_saved", { name: (error as Error).name });
+            const kind = error instanceof ApiError ? error.kind : null;
             say(
-                error instanceof ApiError && error.kind === "offline"
-                    ? words.offline
-                    : words.failed
+                reason(error) ??
+                    (kind === "offline"
+                        ? words.offline
+                        : kind === "forbidden"
+                          ? (words.forbidden ?? words.failed)
+                          : words.failed)
             );
         } finally {
             running.current = false;

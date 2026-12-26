@@ -44,6 +44,7 @@ import type { Person } from "@shared/mentions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
+import { createTeamAdmin, type TeamAdmin } from "@shared/team-admin";
 import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
 import { createMyProfile, type MyProfile } from "@shared/my-profile";
 import { createProfilePictures, type ProfilePictures } from "@shared/profile-pictures";
@@ -79,6 +80,7 @@ export interface Data {
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
     teamProfiles: TeamProfiles;
+    teamAdmin: TeamAdmin;
     myProfile: MyProfile;
     /** What a project is, as it was last read. */
     projectProfiles: ProjectProfiles;
@@ -253,7 +255,18 @@ async function start(account: OpenAccount): Promise<Running> {
         onChanged: () => report(),
     });
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
-    const teamProfiles = createTeamProfiles({ store, api: liveBase ? api : null, teamId });
+    const teamProfiles = createTeamProfiles({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        onError,
+    });
+    const teamAdmin = createTeamAdmin({
+        api: liveBase ? api : null,
+        teamId,
+        people: profilePictures,
+        teams: teamProfiles,
+    });
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
     const chatProfiles = createChatProfiles({ store, api: liveBase ? api : null });
     const presence = createPresence();
@@ -411,6 +424,7 @@ async function start(account: OpenAccount): Promise<Running> {
             profilePictures,
             mentionGroups,
             teamProfiles,
+            teamAdmin,
             myProfile,
             projectProfiles,
             chatProfiles,
@@ -686,6 +700,7 @@ async function start(account: OpenAccount): Promise<Running> {
         profilePictures,
         mentionGroups,
         teamProfiles,
+        teamAdmin,
         myProfile,
         projectProfiles,
         chatProfiles,

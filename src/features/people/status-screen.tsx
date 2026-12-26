@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Menu, type MenuItem } from "@/components/menu";
+import type { MenuItem } from "@/components/menu";
+import { MenuRow } from "@/components/menu-row";
 import { Press } from "@/components/press";
 import { ActionRow } from "@/components/profile";
 import { CardRow, placeOf } from "@/components/rows";
@@ -17,7 +18,7 @@ import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, MIN_TOUCH, spacing, type, useIconScale, useLargeText } from "@/theme";
+import { colors, MIN_TOUCH, spacing, type, useIconScale } from "@/theme";
 import {
     joinStatus,
     lengthOf,
@@ -61,7 +62,6 @@ export function StatusScreen() {
     const insets = useSafeAreaInsets();
     const times = useTimes();
     const scale = useIconScale();
-    const large = useLargeText();
     const { person, profile } = useMyProfile();
     const [now] = useState(Date.now);
     const current = statusNow(person, now);
@@ -192,49 +192,18 @@ export function StatusScreen() {
                             style={[type.body.style, { flex: 1, minHeight: 52 }]}
                         />
                     </CardRow>
-                    <Menu
-                        label={words.clearAfter}
+                    <MenuRow
+                        place={{
+                            first: false,
+                            last: typeof end !== "number" || Platform.OS !== "ios",
+                        }}
+                        name={words.clearAfter}
                         value={endWords}
                         items={ends}
                         disabled={busy}
+                        onSheet
                         testPress="status-end"
-                    >
-                        {(held) => (
-                            <CardRow
-                                first={false}
-                                last={typeof end !== "number" || Platform.OS !== "ios"}
-                                onSheet
-                                held={held}
-                                style={{
-                                    flexDirection: large ? "column" : "row",
-                                    alignItems: large ? "flex-start" : "center",
-                                    justifyContent: "space-between",
-                                    columnGap: spacing.md,
-                                    minHeight: 52,
-                                    paddingVertical: spacing.sm,
-                                }}
-                            >
-                                <ThemedText>{words.clearAfter}</ThemedText>
-                                <View
-                                    style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-                                >
-                                    <ThemedText
-                                        style={{
-                                            color: colors.textSecondary,
-                                            fontVariant: ["tabular-nums"],
-                                        }}
-                                    >
-                                        {endWords}
-                                    </ThemedText>
-                                    <SymbolView
-                                        name="chevron.up.chevron.down"
-                                        size={13 * scale}
-                                        tintColor={colors.textTertiary}
-                                    />
-                                </View>
-                            </CardRow>
-                        )}
-                    </Menu>
+                    />
                     {/* PLACEHOLDER on Android, where the system's picker is a dialog of its own. */}
                     {typeof end === "number" && Platform.OS === "ios" ? (
                         <CardRow

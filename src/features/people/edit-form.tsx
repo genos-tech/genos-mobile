@@ -22,6 +22,8 @@ export function EditForm({
     ready,
     busy,
     problem,
+    save,
+    saving,
     onSave,
     children,
 }: {
@@ -32,6 +34,9 @@ export function EditForm({
     ready: boolean;
     busy: boolean;
     problem: string | null;
+    /** What the button says, when it is not "Save". */
+    save?: string;
+    saving?: string;
     onSave: () => void;
     children: ReactNode;
 }) {
@@ -64,7 +69,7 @@ export function EditForm({
                     disabled={!changed || !ready || busy}
                     onPress={onSave}
                 >
-                    {busy ? words.saving : words.save}
+                    {busy ? (saving ?? words.saving) : (save ?? words.save)}
                 </Stack.Toolbar.Button>
             </Stack.Toolbar>
             <FormScreen onLayout={() => markScreenOpened(screen)}>

@@ -404,6 +404,18 @@ check edit-profile-dark dark edit-profile "${edit[@]}"
 check edit-profile-japanese light edit-profile "${edit[@]}" "${japanese[@]}"
 largest edit-profile-large-text light edit-profile "${edit[@]}"
 check edit-picture-menu-light light edit-picture "${edit[@]}" -genosTestPress edit-picture
+
+# What an editor changes in the team. The page of the team and of a person in it are above and below.
+check member-role-menu-light light member-role "${person[@]}" -genosTestPress member-role
+team_edit=(-genosTestSession 1 -genosTestPath /edit-team)
+check edit-team-light light edit-team "${team_edit[@]}"
+check edit-team-dark dark edit-team "${team_edit[@]}"
+invite=(-genosTestSession 1 -genosTestPath /invite)
+check invite-light light invite "${invite[@]}"
+check invite-japanese light invite "${invite[@]}" "${japanese[@]}"
+check invite-results-light light invite-results "${invite[@]}" -genosTestPress invite-results
+check invite-results-dark dark invite-results "${invite[@]}" -genosTestPress invite-results
+largest invite-results-large-text light invite-results "${invite[@]}" -genosTestPress invite-results
 check mention-group-light light mention-group -genosTestSession 1 \
     -genosTestPath "/group/7?name=design"
 team_page=(-genosTestSession 1 -genosTestPath /team)

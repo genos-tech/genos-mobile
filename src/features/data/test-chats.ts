@@ -198,6 +198,7 @@ export async function fillWithTestPictures(
         place: "",
         timeZone: "",
         joined: null,
+        memberRole: "viewer",
     });
     const others = [...new Set(names)]
         .sort((one, two) => one.localeCompare(two))
@@ -213,6 +214,7 @@ export async function fillWithTestPictures(
         statusUntil: tonight,
         email: "mika@example.com",
         joined: Date.UTC(2024, 8, 2),
+        memberRole: "editor" as const,
     };
     const people = [...others, me];
     // The one whose page the pictures show.
