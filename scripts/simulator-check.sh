@@ -397,6 +397,9 @@ check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-m
 largest message-menu-large-text light message-menu "${chat[@]}" -genosTestPress message-menu
 
 emoji=("${chat[@]}" -genosTestPress emoji)
+# Before the pictures of the built-in emoji are there, and without a connection once they are.
+check emoji-first-light light emoji "${emoji[@]}" -genosTestPictures none
+check emoji-offline-light light emoji "${emoji[@]}" -genosTestOffline 1
 check emoji-light light emoji "${emoji[@]}"
 check emoji-dark dark emoji "${emoji[@]}"
 check emoji-japanese light emoji "${emoji[@]}" "${japanese[@]}"

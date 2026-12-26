@@ -4,15 +4,33 @@ import { useFile } from "@/features/files/use-files";
 import { colors } from "@/theme";
 import { nameOf } from "@shared/emoji";
 
-import { useTeamEmoji } from "./use-emoji";
+import { useKeptPicture, useTeamEmoji } from "./use-emoji";
 
-/** A picture of the team. It is fetched once and then shown also without a connection. */
-function Picture({ url, name, side }: { url: string; name: string; side: number }) {
-    const state = useFile(url, `${name}.png`, true);
-    if (state.status === "ready" && state.file.picture) {
+/**
+ * A picture of the team. It is fetched once and then shown also without a connection. A built-in
+ * one has a small still picture on the device: `still` draws only that, and otherwise it stands
+ * there until the picture itself, which may move, has come.
+ */
+function Picture({
+    url,
+    name,
+    side,
+    still,
+}: {
+    url: string;
+    name: string;
+    side: number;
+    still: boolean;
+}) {
+    const small = useKeptPicture(url);
+    const only = still && small !== null;
+    const state = useFile(url, `${name}.png`, !only);
+    const whole = !only && state.status === "ready" && state.file.picture ? state.file.uri : null;
+    const uri = whole ?? small;
+    if (uri) {
         return (
             <Image
-                source={{ uri: state.file.uri }}
+                source={{ uri }}
                 resizeMode="contain"
                 accessibilityIgnoresInvertColors
                 style={{ width: side, height: side }}
@@ -39,6 +57,7 @@ export function EmojiGlyph({
     url,
     size,
     scaled = true,
+    still = false,
     style,
 }: {
     value: string;
@@ -47,6 +66,8 @@ export function EmojiGlyph({
     size: number;
     /** Whether it grows with the person's text size. */
     scaled?: boolean;
+    /** Among many to choose from: the small still picture is enough. */
+    still?: boolean;
     style?: TextStyle;
 }) {
     const { fontScale } = useWindowDimensions();
@@ -55,7 +76,7 @@ export function EmojiGlyph({
     const source = url ?? found?.url;
     if (name && source) {
         const side = Math.round(size * 1.15 * (scaled ? fontScale : 1));
-        return <Picture url={source} name={name} side={side} />;
+        return <Picture url={source} name={name} side={side} still={still} />;
     }
     return (
         <Text allowFontScaling={scaled} style={[{ fontSize: size, color: colors.text }, style]}>

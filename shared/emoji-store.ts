@@ -31,10 +31,12 @@ export interface EmojiState {
 export function createEmoji(options: {
     store: EmojiStore;
     server: EmojiServer | null;
+    /** The catalog was read from the server. `pictures`: the version of the built-in ones. */
+    onCatalog?: (team: TeamEmoji[], pictures: string | null) => void;
     onError?: (error: unknown) => void;
     now?: () => number;
 }) {
-    const { store, server, onError = () => {}, now = Date.now } = options;
+    const { store, server, onCatalog, onError = () => {}, now = Date.now } = options;
     let state: EmojiState = { team: [], quick: quickReactions(null), recent: [] };
     const listeners = new Set<() => void>();
     let asked: number | null = null;
@@ -91,6 +93,13 @@ export function createEmoji(options: {
                 if (Array.isArray((team.value as { teamEmoji?: unknown } | null)?.teamEmoji)) {
                     set({ team: read });
                     keep(TEAM, read);
+                    const { defaultPictures } = team.value as { defaultPictures?: unknown };
+                    if (!stopped) {
+                        onCatalog?.(
+                            read,
+                            typeof defaultPictures === "string" ? defaultPictures : null
+                        );
+                    }
                 }
             }
             if (settings.status === "fulfilled") {

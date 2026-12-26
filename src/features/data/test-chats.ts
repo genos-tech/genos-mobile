@@ -511,13 +511,20 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
     });
 }
 
-/** Emoji of the invented team, and some used of late. */
-export async function fillWithTestEmoji(store: Pick<ChatStore, "setMark">): Promise<void> {
+/** Emoji of the invented team, built-in ones, and some used of late. */
+export async function fillWithTestEmoji(
+    store: Pick<ChatStore, "setMark">,
+    builtIn: string[]
+): Promise<void> {
     const team = ["party", "genos"].map((name) => ({
         name,
         url: `/media/test-emoji-${name}.png`,
         builtIn: false,
     }));
+    for (const path of builtIn) {
+        const name = path.slice(path.lastIndexOf("/") + 1, -".png".length);
+        team.push({ name, url: `/media/${path}`, builtIn: true });
+    }
     await store.setMark("emoji.team", JSON.stringify(team));
     await store.setMark("emoji.recent", JSON.stringify(["👍", ":party:", "🙏", "✅", "☕"]));
 }
