@@ -27,7 +27,6 @@ import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
 import { servers } from "@/platform/servers";
 import { useTestPress } from "@/platform/test-press";
-import { draftPlain } from "@shared/rich";
 import type { OpenAccount } from "@shared/session";
 
 import {
@@ -40,13 +39,16 @@ import {
     surfaceOf,
     teamOf,
 } from "./push";
-import { takeReplies, tookUnsent } from "./replies";
-import { setWaitingComments } from "./waiting-comments";
+import { forgetReplies, takeReplies, tookUnsent } from "./replies";
+import { setWaitingComments, toCommentField } from "./waiting-comments";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
 // Nothing of one person is shown to the next.
-session.addWiper(async () => setWaitingComments([]));
+session.addWiper(async () => {
+    forgetReplies();
+    setWaitingComments([]);
+});
 
 const failed = (event: string) => (error: unknown) =>
     log.warn(event, { name: (error as Error).name });
@@ -145,20 +147,21 @@ function Push({ account }: { account: OpenAccount }) {
         const comments = {
             post: (id: string, body: unknown[], correlationId: string) =>
                 tasks.commentOnce(id, body, correlationId),
-            refused: async (id: string, text: string) => {
-                const key = `task:${id}`;
-                // After what is half written there, not in its place.
-                const written = draftPlain(chats.get().drafts[key] ?? "");
-                await chats.saveDraft(key, [written, text].filter(Boolean).join("\n"));
-                const { title, refused } = t.tasks.notSent;
-                Alert.alert(title, `${refused}\n\n${text}`, [
-                    { text: t.chat.cancel, style: "cancel" },
-                    {
-                        text: t.chat.thread.openTask,
-                        onPress: () => openScreen({ screen: "task", id }),
-                    },
-                ]);
-            },
+            refused: (id: string, text: string) =>
+                new Promise<void>((done, failed) => {
+                    // Written when the alert is closed: under it nobody types, and a field that
+                    // is being typed into would write over it.
+                    const keep = () => toCommentField(chats, id, text).then(done, failed);
+                    const { title, refused } = t.tasks.notSent;
+                    Alert.alert(title, `${refused}\n\n${text}`, [
+                        { text: t.chat.close, style: "cancel", onPress: () => void keep() },
+                        {
+                            text: t.chat.thread.openTask,
+                            onPress: () =>
+                                void keep().then(() => openScreen({ screen: "task", id })),
+                        },
+                    ]);
+                }),
             waits: setWaitingComments,
         };
         const take = () => takeReplies({ from: pushReplies, sync, comments, teamId });
