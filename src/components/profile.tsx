@@ -203,6 +203,8 @@ export function ActionRow({
                     value={on}
                     onValueChange={onPress}
                     trackColor={{ true: colors.accent }}
+                    // By itself it is at the top of its row.
+                    style={{ alignSelf: "center" }}
                 />
             ) : opens ? (
                 <SymbolView

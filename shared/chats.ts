@@ -272,6 +272,11 @@ export function createChats(options: ChatsOptions) {
     const hiding = (channelId: string) =>
         `/api/v3/channels/${encodeURIComponent(channelId)}/hide/`;
 
+    function failed(error: unknown): Outcome {
+        onError(error);
+        return error instanceof ApiError && error.kind === "offline" ? "offline" : "refused";
+    }
+
     /** How a request went that changes one thing. */
     async function asked(request: () => Promise<unknown>): Promise<Outcome> {
         try {
@@ -279,8 +284,7 @@ export function createChats(options: ChatsOptions) {
             await request();
             return "done";
         } catch (error) {
-            onError(error);
-            return error instanceof ApiError && error.kind === "offline" ? "offline" : "refused";
+            return failed(error);
         }
     }
 
@@ -718,10 +722,7 @@ export function createChats(options: ChatsOptions) {
                     return "done";
                 } catch (error) {
                     show(before);
-                    onError(error);
-                    return error instanceof ApiError && error.kind === "offline"
-                        ? "offline"
-                        : "refused";
+                    return failed(error);
                 }
             });
         },
