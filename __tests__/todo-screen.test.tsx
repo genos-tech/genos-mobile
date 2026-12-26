@@ -2,11 +2,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Alert, Linking } from "react-native";
+import * as Clipboard from "expo-clipboard";
 
 import { useUndo } from "@/components/undo";
 import { type DataState, useDataState } from "@/features/data/data";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { STAYS_MS } from "@/features/todos/use-todos";
+import { currentDay } from "@/features/pick/day";
+import { currentPick } from "@/features/pick/pick";
 import { dateOf } from "@/i18n/time";
 import { ApiError } from "@shared/api";
 
@@ -14,13 +17,19 @@ import { swipe } from "./helpers/swipes";
 import { FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
+const mockPush = jest.fn();
+const mockParams = jest.fn();
+let mockAsked: { part?: string } = {};
+const mockTake = jest.fn(async (_: object) => {});
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     const { bars } = jest.requireActual("./helpers/task-bars");
     return {
         Stack: bars(),
-        router: { push: jest.fn(), navigate: jest.fn() },
-        useRouter: () => ({ push: jest.fn() }),
+        router: { push: (path: string) => mockPush(path), navigate: jest.fn() },
+        useRouter: () => ({ push: mockPush, setParams: mockParams }),
+        useLocalSearchParams: () => mockAsked,
         useIsFocused: () => true,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Link: jest.requireActual("./helpers/link").Link,
@@ -62,7 +71,14 @@ async function show(server: FakeTodoServer, tasks = new FakeTaskServer(), more?:
     const { tasks: list } = await testTasks(tasks);
     const state = {
         status: "ready",
-        data: { tasks: list, todos: made.todos, store: made.store, files: null, outgoing: null },
+        data: {
+            tasks: list,
+            todos: made.todos,
+            store: made.store,
+            capture: { take: mockTake, get: () => null, subscribe: () => () => {} },
+            files: null,
+            outgoing: null,
+        },
     } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
     const view = await render(
@@ -132,7 +148,7 @@ test("Undo brings it back, a swipe does the same as the circle", async () => {
     await swipe(0, 20, 700);
     await waitFor(() => expect(server.rows[0]!.isCompleted).toBe(true));
     await waitFor(() => expect(undo).toMatchObject({ text: "Done: Print tickets" }));
-    await act(async () => undo!.undo());
+    await act(async () => undo!.undo!());
     await waitFor(() => expect(server.rows[0]!.isCompleted).toBe(false));
     expect(server.rows[1]!.isCompleted).toBe(false);
 });
@@ -229,4 +245,159 @@ test("the search of the tab finds to-dos too", async () => {
     await waitFor(() => expect(headers()).toContain("To-Do, 1"));
     expect(box("Buy paper")).toBeOnTheScreen();
     expect(screen.queryByText("Print tickets")).toBeNull();
+});
+
+/** The same as in the menu of a held row, which only the system can open. */
+const choose = (name: string | RegExp, action: string) => {
+    const row = screen.getByRole("button", { name });
+    return fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: action } });
+};
+const offered = (name: string | RegExp) =>
+    screen
+        .getByRole("button", { name })
+        .props.accessibilityActions.map(({ label }: { label: string }) => label);
+
+describe("what a row offers", () => {
+    test("each kind has its own, and only what works", async () => {
+        const server = full();
+        server.add("Water the plants", {
+            isCompleted: true,
+            tsCompletedAt: new Date().toISOString(),
+        });
+        await show(server);
+        await screen.findByText("Print tickets");
+        await fireEvent.press(fold(/^Completed today/));
+        const all = ["Move to a day…", "Remind me…", "Tag", "Create task", "Copy link", "Delete"];
+        expect(offered("Print tickets")).toEqual(["Done", "Move to tomorrow", ...all]);
+        expect(offered(/^Order ink/)).toEqual(["Done", "Move to today", ...all]);
+        expect(offered(/^Buy paper/)).toEqual(["Done", "Copy link", "Delete"]);
+        expect(offered(/^Water the plants/)).toEqual(["Reopen", "Copy link", "Delete"]);
+    });
+
+    test("a long swipe to the left moves it to tomorrow, and Undo brings it back", async () => {
+        let undo: ReturnType<typeof useUndo> = null;
+        const Bar = () => {
+            undo = useUndo();
+            return null;
+        };
+        const server = full();
+        await show(server, undefined, <Bar />);
+        await screen.findByText("Print tickets");
+        await swipe(0, -20, -700);
+        await waitFor(() => expect(server.rows[0]!.localDate).toBe(day(1)));
+        // Its part goes with it.
+        expect(server.rows[1]!.localDate).toBe(day(1));
+        expect(undo).toMatchObject({ text: "Moved: Tomorrow" });
+        await act(async () => undo!.undo!());
+        await waitFor(() => expect(server.rows[0]!.localDate).toBe(day(0)));
+    });
+
+    test("one from an earlier day goes to today, or to a day that is chosen", async () => {
+        const server = full();
+        await show(server);
+        await screen.findByText("Order ink");
+        await choose(/^Order ink/, "today");
+        await waitFor(() => expect(server.rows[3]!.localDate).toBe(day(0)));
+        await choose(/^Order ink/, "another");
+        expect(mockPush).toHaveBeenLastCalledWith("/day");
+        expect(currentDay()).toMatchObject({ day: day(0), ahead: true });
+        await act(async () => currentDay()!.onPick(day(5)));
+        await waitFor(() => expect(server.rows[3]!.localDate).toBe(day(5)));
+    });
+
+    test("the tags show their names, with the one that is set", async () => {
+        const server = full();
+        await show(server);
+        await screen.findByText("Print tickets");
+        await choose("Print tickets", "tag");
+        expect(currentPick()!.options.map(({ name, selected }) => [name, selected])).toEqual([
+            ["Sales", false],
+            ["No tag", true],
+        ]);
+        await act(async () => currentPick()!.onPick("3"));
+        await waitFor(() => expect(server.rows[0]!.categoryId).toBe(3));
+        await choose(/^Print tickets/, "tag");
+        await act(async () => currentPick()!.onPick("none"));
+        await waitFor(() => expect(server.rows[0]!.categoryId).toBeNull());
+    });
+
+    test("a task gets its words, its notes and its links; the to-do stays", async () => {
+        const server = full();
+        server.rows[2]!.notes = [{ type: "paragraph", content: [{ type: "text", text: "At 9" }] }];
+        await show(server);
+        await screen.findByText("the museum");
+        await choose(/^Call the museum/, "task");
+        expect(mockTake).toHaveBeenCalledWith({
+            kind: "task",
+            text: "Call the museum\nAt 9\nhttps://museum.example",
+            project: null,
+            source: null,
+        });
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/capture"));
+        expect(server.writes()).toEqual([]);
+    });
+
+    test("the link is the web app's, and a tap opens the to-do", async () => {
+        const server = full();
+        await show(server);
+        await screen.findByText("Print tickets");
+        await choose("Print tickets", "copy");
+        const id = server.rows[0]!.itemId;
+        expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+            `https://genosai.dev/workspace/todo/${day(0)}/item/${id}`
+        );
+        await choose("Print tickets", "remind");
+        expect(mockPush).toHaveBeenLastCalledWith(`/remind?todoId=${id}`);
+        await fireEvent.press(screen.getByRole("button", { name: "Print tickets" }));
+        expect(mockPush).toHaveBeenLastCalledWith(`/todo?id=${id}`);
+    });
+
+    test("a deleted one leaves at once and comes back with Undo", async () => {
+        let undo: ReturnType<typeof useUndo> = null;
+        const Bar = () => {
+            undo = useUndo();
+            return null;
+        };
+        const server = full();
+        const { todos } = await show(server, undefined, <Bar />);
+        await screen.findByText("Print tickets");
+        await choose("Print tickets", "delete");
+        await waitFor(() => expect(screen.queryByText("Print tickets")).toBeNull());
+        // With its part.
+        expect(screen.queryByText("Buy paper")).toBeNull();
+        await waitFor(() => expect(undo).toMatchObject({ text: "To-do deleted" }));
+        await act(async () => undo!.undo!());
+        expect(await screen.findByText("Buy paper")).toBeOnTheScreen();
+        await act(() => todos.flush());
+        expect(server.rows).toHaveLength(5);
+    });
+});
+
+test("one that comes again is under Upcoming with its next day", async () => {
+    const server = new FakeTodoServer();
+    server.schedules = [
+        {
+            scheduleId: 1,
+            title: "Count the cash box",
+            categoryId: null,
+            rrule: "RRULE:FREQ=DAILY",
+            startDate: day(1),
+            isActive: true,
+            lastMaterializedDate: null,
+        },
+    ];
+    await show(server);
+    await fireEvent.press(await screen.findByRole("button", { name: /^Upcoming, 1/ }));
+    expect(screen.getByLabelText("Count the cash box. Repeats. Next: Tomorrow")).toBeOnTheScreen();
+    expect(screen.getByText("Nothing for today")).toBeOnTheScreen();
+});
+
+test("a link to the to-dos shows them, also when another part was used last", async () => {
+    mockAsked = { part: "todo" };
+    const { store } = await show(full(), undefined);
+    await act(() => store.setMark("tasks.part", "projects"));
+    expect(await screen.findByText("Print tickets")).toBeOnTheScreen();
+    // The next tap on the parts wins over it.
+    expect(mockParams).toHaveBeenCalledWith({ part: undefined });
+    mockAsked = {};
 });

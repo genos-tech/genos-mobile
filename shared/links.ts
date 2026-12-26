@@ -13,7 +13,10 @@ export const GENOS_WEB_HOST = "genosai.dev";
 export type NoteKind = "personal" | "task" | "chat";
 
 export type AppLink =
-    | { screen: "chats" | "inbox" | "tasks" | "notes" }
+    | { screen: "chats" | "inbox" | "notes" }
+    /** The tasks, or the person's own to-dos in the same tab. */
+    | { screen: "tasks"; part?: "todo" }
+    | { screen: "todo"; id: string }
     /** The settings, on one of their tabs. */
     | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
@@ -49,6 +52,7 @@ export function messageAddress(
 }
 
 const isId = (value: string | undefined): value is string => !!value && ID.test(value);
+const isNumber = (value: string | undefined): value is string => /^\d+$/.test(value ?? "");
 const split = (path: string) => path.split("/").filter(Boolean);
 
 type Address = { parts: string[]; query: string; web: boolean };
@@ -106,6 +110,7 @@ export function parseLink(url: string): AppLink | null {
         };
     }
     if (first === "task") return { screen: "task", id, ...(commentId && { commentId }) };
+    if (first === "todo") return isNumber(id) ? { screen: "todo", id } : null;
     if (first === "note") {
         const kind = param(query, "kind");
         return isNoteKind(kind) ? { screen: "note", id, kind } : null;
@@ -156,6 +161,10 @@ function parseWeb(parts: string[], query: string): AppLink | null {
                 ? { screen: "note", id, kind: section }
                 : { screen: "notes" };
         }
+        case "todo": {
+            const id = after("item");
+            return isNumber(id) ? { screen: "todo", id } : { screen: "tasks", part: "todo" };
+        }
         case "inbox":
             return { screen: "inbox" };
         case "settings": {
@@ -170,3 +179,7 @@ function parseWeb(parts: string[], query: string): AppLink | null {
 /** The address of a task that also works for someone without the app. */
 export const taskAddress = (projectId: number, taskId: string): string =>
     `https://${GENOS_WEB_HOST}/workspace/tasks/project/${projectId}/task/${taskId}`;
+
+/** The address of one of the person's own to-dos, as the web app writes it. */
+export const todoAddress = (day: string, id: string): string =>
+    `https://${GENOS_WEB_HOST}/workspace/todo/${day}/item/${id}`;

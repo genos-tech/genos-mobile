@@ -1,5 +1,6 @@
 /** The to-dos with the real store and calls, and a small server that keeps genos-api's rules. */
 import { createStore, migrate } from "@/features/offline/store";
+import { dateOf } from "@/i18n/time";
 import { ApiError, type PatchApi } from "@shared/api";
 import type { Captured } from "@shared/capture";
 import { createTodoServer } from "@shared/todo-server";
@@ -19,6 +20,7 @@ export class FakeTodoServer {
     rows: Row[] = [];
     tags: Record<string, unknown>[] = [];
     reminders = new Map<number, number>();
+    schedules: Record<string, unknown>[] = [];
     calls: { method: string; path: string; body?: unknown }[] = [];
     up = true;
     now = () => NOW;
@@ -56,16 +58,36 @@ export class FakeTodoServer {
 
     private do(method: string, path: string, body: Record<string, unknown>): unknown {
         if (path === "/api/v2/todo/groups/") {
-            const days = [...new Set(this.rows.map((row) => row.localDate))];
+            const from = dateOf(this.now() - 24 * 60 * 60 * 1000);
+            const isOld = (row: Row) =>
+                row.isCompleted === true &&
+                dateOf(Date.parse(String(row.tsCompletedAt))) < from &&
+                row.localDate < from &&
+                row.localDate !== body.whole_days;
+            const rows = this.rows.filter((row) => !isOld(row));
+            const days = [...new Set(rows.map((row) => row.localDate))];
             const copy = (row: Row) => ({ ...row, localDate: undefined });
             return {
                 groups: days.map((localDate) => ({
                     localDate,
-                    items: this.rows.filter((row) => row.localDate === localDate).map(copy),
+                    items: rows.filter((row) => row.localDate === localDate).map(copy),
                 })),
             };
         }
         if (path === "/api/v2/todo/categories/") return this.tags;
+        if (path === "/api/v2/todo/schedules/") return this.schedules;
+        const claimed = /schedules\/(\d+)\/claim\/$/.exec(path);
+        if (claimed) {
+            const one = this.schedules.find(({ scheduleId }) => scheduleId === Number(claimed[1]));
+            if (!one) throw this.no(404);
+            if (one.lastMaterializedDate === body.date) return { claimed: false, item: null };
+            one.lastMaterializedDate = body.date;
+            const { title, categoryId } = one;
+            return {
+                claimed: true,
+                item: { ...this.add(String(title), { localDate: body.date, categoryId }) },
+            };
+        }
         if (path === "/api/v2/todo/reminders/") {
             return {
                 reminders: [...this.reminders].map(([itemId, at]) => ({
@@ -103,6 +125,7 @@ export class FakeTodoServer {
             this.reminders.set(row.itemId, at);
             return {};
         }
+        if (method === "GET") return { ...row };
         if (method === "DELETE") {
             this.rows = this.rows.filter((one) => one !== row && one.parentItemId !== row.itemId);
             this.reminders.delete(row.itemId);
@@ -140,7 +163,7 @@ export class FakeTodoServer {
     }
 
     api: PatchApi = {
-        get: (path) => this.ask("GET", path),
+        get: (path, query) => this.ask("GET", path, query),
         post: (path, body) => this.ask("POST", path, body),
         put: (path, body) => this.ask("PUT", path, body),
         patch: (path, body) => this.ask("PATCH", path, body),
@@ -164,22 +187,34 @@ let made = 0;
 /** `on`: the database of an app that was closed. */
 export async function testTodos(
     server: FakeTodoServer | null,
-    { on = nodeDatabase(), captured = [] as Captured[] } = {}
+    { on = nodeDatabase(), captured = [] as Captured[], slow = false } = {}
 ) {
     await migrate(on);
     const store = createStore(on);
+    if (slow) {
+        // As on a phone: the answer comes in another turn, not at once as in this process.
+        const { setMark } = store;
+        store.setMark = async (...mark) => {
+            await new Promise((go) => setTimeout(go, 1));
+            return setMark(...mark);
+        };
+    }
     const clock = { now: NOW };
     const errors: unknown[] = [];
+    /** What quick capture is told that it need not send any more. */
+    const told: string[] = [];
     if (server) server.now = () => clock.now;
     const todos = createTodos({
         store,
         server: server && createTodoServer(server.api, "t"),
         captured: () => captured,
+        onMade: (id) => void told.push(id),
+        today: () => dateOf(clock.now),
         newId: () => `own-${(made += 1)}`,
         now: () => clock.now,
         onError: (error) => void errors.push(error),
     });
     running.add(todos);
     await todos.open();
-    return { todos, store, db: on, clock, errors, captured };
+    return { todos, store, db: on, clock, errors, captured, told };
 }

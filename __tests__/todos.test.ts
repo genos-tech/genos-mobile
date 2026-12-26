@@ -77,7 +77,7 @@ describe("the list", () => {
         // Nobody looks at it: nothing is asked for.
         todos.onEvent("todo.changed", { teamId: "t" });
         await jest.advanceTimersByTimeAsync(3_000);
-        expect(server.calls).toHaveLength(3);
+        expect(server.calls).toHaveLength(4);
         todos.watch();
         await jest.advanceTimersByTimeAsync(0);
         server.add("From the web");
@@ -90,7 +90,7 @@ describe("the list", () => {
         await jest.advanceTimersByTimeAsync(3_000);
         expect(seen(todos)).toEqual(["o From the web"]);
         // One round for both.
-        expect(server.calls).toHaveLength(before + 3);
+        expect(server.calls).toHaveLength(before + 4);
     });
 
     test("a row that did not change stays the same object", async () => {
@@ -107,15 +107,27 @@ describe("the list", () => {
     });
 });
 
+test("a server that does not answer is asked less and less often", async () => {
+    jest.useFakeTimers({ now: NOW });
+    const server = new FakeTodoServer();
+    const { todos } = await testTodos(server);
+    server.up = false;
+    todos.watch();
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    // After 5, 10, 20, 40, 80, 160 and 300 seconds. Every 5 seconds it would be 120.
+    expect(server.calls.length).toBeLessThanOrEqual(9);
+    expect(server.calls.length).toBeGreaterThan(5);
+});
+
 test("back online, the list is asked for again when it is on a screen, or old", async () => {
     const server = new FakeTodoServer();
     const { todos, clock } = await testTodos(server);
     await todos.onConnected();
     await todos.onConnected();
-    expect(server.calls).toHaveLength(3);
+    expect(server.calls).toHaveLength(4);
     clock.now += HOUR;
     await todos.onConnected();
-    expect(server.calls).toHaveLength(6);
+    expect(server.calls).toHaveLength(8);
     const leave = todos.watch();
     await todos.onConnected();
     leave();
@@ -362,6 +374,44 @@ describe("a text", () => {
         expect(todos.find(String(row.itemId))?.title).toBe("One and more");
     });
 
+    test("is not lost when the list comes without it before it is sent", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const first = await testTodos(server);
+        await first.todos.onConnected();
+        server.trouble = () => {
+            throw new ApiError("server", 502);
+        };
+        await first.todos.edit(String(row.itemId), { title: "Two" });
+        await first.todos.flush();
+        server.rows = [];
+        await first.todos.refresh();
+        expect(seen(first.todos)).toEqual(["o Two"]);
+        first.todos.stop();
+        server.trouble = null;
+        const { todos } = await testTodos(server, { on: first.db });
+        await todos.onConnected();
+        expect(server.titles()).toEqual(["Two"]);
+        expect(seen(todos)).toEqual(["o Two"]);
+    });
+
+    test("typed while it is deleted elsewhere becomes a new one too", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("One");
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        const [shown] = todos.get().todos;
+        server.rows = [];
+        await todos.refresh();
+        expect(todos.get().todos).toEqual([]);
+        await todos.edit(String(row.itemId), { title: "Two" }, shown);
+        await todos.flush();
+        await todos.edit(String(row.itemId), { notes }, shown);
+        await todos.flush();
+        expect(server.rows).toEqual([expect.objectContaining({ title: "Two", notes })]);
+        expect(todos.get().todos).toHaveLength(1);
+    });
+
     test("that the server refuses stays and says so, and goes when it is tried again", async () => {
         const server = new FakeTodoServer();
         const row = server.add("One");
@@ -445,6 +495,71 @@ test("a reminder whose time passed offline comes as soon as possible", async () 
     expect(server.reminders.size).toBe(0);
 });
 
+describe("one that comes again", () => {
+    const schedule = (over = {}) => ({
+        scheduleId: 7,
+        categoryId: 3,
+        title: "Check the till",
+        rrule: "RRULE:FREQ=DAILY",
+        startDate: "2026-12-01",
+        isActive: true,
+        lastMaterializedDate: "2026-12-25",
+        ...over,
+    });
+
+    test("is made for today by the first app that is opened, and once for a day", async () => {
+        const server = new FakeTodoServer();
+        server.schedules = [schedule()];
+        const { todos, clock } = await testTodos(server);
+        await todos.onConnected();
+        expect(todos.get().todos).toMatchObject([{ title: "Check the till", tagId: 3 }]);
+        await todos.refresh();
+        const other = await testTodos(server);
+        await other.todos.onConnected();
+        expect(server.titles()).toEqual(["Check the till"]);
+        clock.now += 24 * HOUR;
+        await todos.refresh();
+        expect(server.rows.map((row) => row.localDate)).toEqual(["2026-12-26", "2026-12-27"]);
+    });
+
+    test("is there also when another device made it a moment before", async () => {
+        const server = new FakeTodoServer();
+        server.schedules = [schedule()];
+        const { todos } = await testTodos(server);
+        // It is made after this list was read, and before this phone asks for it.
+        const real = server.api.post;
+        server.api.post = async (path, body) => {
+            server.api.post = real;
+            await real(path, body);
+            return real(path, body);
+        };
+        await todos.onConnected();
+        expect(seen(todos)).toEqual(["o Check the till"]);
+        expect(server.titles()).toEqual(["Check the till"]);
+    });
+
+    test("is not made when it is paused or not due, and is tried again after a failure", async () => {
+        const server = new FakeTodoServer();
+        server.schedules = [
+            schedule({ isActive: false }),
+            schedule({ scheduleId: 8, rrule: "RRULE:FREQ=WEEKLY;BYDAY=MO" }),
+        ];
+        const { todos } = await testTodos(server);
+        await todos.onConnected();
+        expect(server.writes()).toEqual([]);
+        expect(todos.get().repeats).toMatchObject([{ id: 8 }]);
+        server.schedules = [schedule()];
+        server.trouble = () => {
+            throw new ApiError("server", 502);
+        };
+        await todos.refresh();
+        expect(todos.get()).toMatchObject({ status: "ready", todos: [] });
+        server.trouble = null;
+        await todos.refresh();
+        expect(seen(todos)).toEqual(["o Check the till"]);
+    });
+});
+
 describe("what waits in quick capture", () => {
     test("is in the list, can be ticked there, and is one to-do whoever sends it first", async () => {
         const server = new FakeTodoServer();
@@ -494,6 +609,43 @@ describe("what waits in quick capture", () => {
         expect(row.isCompleted).toBe(true);
     });
 
+    test("ticked offline and then saved by quick capture first: the tick follows it", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk");
+        const { todos, captured: waiting } = await testTodos(server, {
+            captured: [item],
+            slow: true,
+        });
+        server.up = false;
+        await todos.tick("cap-1", true);
+        await todos.flush();
+        server.up = true;
+        const row = server.add("Buy milk");
+        waiting.length = 0;
+        todos.captureSaved(item, String(row.itemId));
+        await todos.flush();
+        await todos.flush();
+        expect(row.isCompleted).toBe(true);
+        expect(server.titles()).toEqual(["Buy milk"]);
+        expect(seen(todos)).toEqual(["x Buy milk"]);
+    });
+
+    test("sent by the list and then taken back in quick capture, it is gone from the server", async () => {
+        const server = new FakeTodoServer();
+        const item = captured("Buy milk");
+        const { todos, captured: waiting, told } = await testTodos(server, { captured: [item] });
+        await todos.tick("cap-1", true);
+        await todos.flush();
+        expect(server.titles()).toEqual(["Buy milk"]);
+        // Quick capture need not send it any more.
+        expect(told).toEqual(["cap-1"]);
+        waiting.length = 0;
+        todos.captureTaken(item);
+        await todos.flush();
+        expect(server.rows).toEqual([]);
+        expect(todos.get().todos).toEqual([]);
+    });
+
     test("leaves the list when it is taken back", async () => {
         const server = new FakeTodoServer();
         const item = captured("Buy milk");
@@ -502,10 +654,12 @@ describe("what waits in quick capture", () => {
         waiting.length = 0;
         todos.captureSaved(item, String(row.itemId));
         await todos.flush();
+        // It deletes it itself, and once more does no harm.
+        server.rows = [];
         todos.captureTaken(item);
         expect(todos.get().todos).toEqual([]);
         await todos.flush();
-        expect(server.writes()).toEqual([]);
+        expect(todos.get()).toMatchObject({ todos: [], putBack: null });
     });
 
     test("a task or a note does not belong here", async () => {

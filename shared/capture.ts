@@ -512,7 +512,9 @@ export function createCapture(options: CaptureOptions) {
 
         /** A message becomes the text of the sheet. What was half written there waits. */
         take(
-            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & { source: CaptureSource }
+            fields: Pick<CaptureDraft, "kind" | "text" | "project"> & {
+                source: CaptureSource | null;
+            }
         ): Promise<void> {
             const aside = worthKeeping(left(state.draft));
             publish({ draft: { ...empty(), ...fields, aside, untouched: true } });
@@ -653,6 +655,16 @@ export function createCapture(options: CaptureOptions) {
         async edit(id: string) {
             const item = itemOf(id);
             if (item?.stopped) await takeBack(item);
+        },
+
+        /** It was sent from the list of to-dos: it need not go from here any more. */
+        async forget(id: string, serverId: string) {
+            const item = itemOf(id);
+            // One that is being sent gets the same answer.
+            if (!item || active.has(id)) return;
+            await remove(id);
+            made.set(id, serverId);
+            if (state.notice?.item.id === id) told(item, "saved");
         },
 
         async discard(id: string) {

@@ -124,7 +124,7 @@ test.each([
     closing.push(() => db.close());
     const store = createStore(db);
     await fillWithTestTodos(store);
-    const todos = createTodos({ store, server: null, newId: () => "id" });
+    const todos = createTodos({ store, server: null, newId: () => "id", today: () => "" });
     closing.push(todos.stop);
     await todos.open();
     expect(todos.get()).toMatchObject({ status: "ready", tags: { length: count && 3 } });

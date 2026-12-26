@@ -110,6 +110,7 @@ export const spoken = ({ before, name, after }: Sentence): string => before + na
 /** Where an address of the web app leads from here. */
 export function targetOf(path: string): Target {
     const link = path.startsWith("/workspace/") ? parseLink(path) : null;
+    if (link?.screen === "tasks" && link.part) return { app: link };
     // A link without an id, such as to a milestone, would only open a list.
     if (!link || !("id" in link)) {
         return { web: path.startsWith("/workspace/") ? path : INBOX_PATH };

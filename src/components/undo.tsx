@@ -17,7 +17,8 @@ import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
 interface Done {
     text: string;
-    undo: () => void;
+    /** Null: there is nothing to take back. */
+    undo: (() => void) | null;
 }
 
 const COMES = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
@@ -42,15 +43,23 @@ export function offerUndo(text: string, undo: () => void): void {
     announce(text);
 }
 
-export function useUndo(): { text: string; undo: () => void } | null {
+/** Says what happened, in the same place, where the row itself does not show it. */
+export function tellDone(text: string): void {
+    set({ text, undo: null });
+    announce(text);
+}
+
+export function useUndo(): Done | null {
     const done = useSyncExternalStore(subscribe, () => now);
     return (
         done && {
             text: done.text,
-            undo: () => {
-                set(null);
-                done.undo();
-            },
+            undo:
+                done.undo &&
+                (() => {
+                    set(null);
+                    done.undo?.();
+                }),
         }
     );
 }
@@ -100,26 +109,30 @@ export function UndoBar({ over }: { over?: number }) {
                 >
                     {done.text}
                 </ThemedText>
-                <Press
-                    accessibilityRole="button"
-                    onPress={() => {
-                        haptics.selection();
-                        done.undo();
-                    }}
-                    style={{
-                        minWidth: MIN_TOUCH,
-                        minHeight: MIN_TOUCH,
-                        justifyContent: "center",
-                        paddingHorizontal: spacing.md,
-                    }}
-                >
-                    <ThemedText
-                        variant="secondary"
-                        style={{ fontWeight: "700", color: colors.background }}
+                {done.undo ? (
+                    <Press
+                        accessibilityRole="button"
+                        onPress={() => {
+                            haptics.selection();
+                            done.undo?.();
+                        }}
+                        style={{
+                            minWidth: MIN_TOUCH,
+                            minHeight: MIN_TOUCH,
+                            justifyContent: "center",
+                            paddingHorizontal: spacing.md,
+                        }}
                     >
-                        {t.capture.undo}
-                    </ThemedText>
-                </Press>
+                        <ThemedText
+                            variant="secondary"
+                            style={{ fontWeight: "700", color: colors.background }}
+                        >
+                            {t.capture.undo}
+                        </ThemedText>
+                    </Press>
+                ) : (
+                    <View style={{ width: spacing.md }} />
+                )}
             </Animated.View>
         </View>
     );

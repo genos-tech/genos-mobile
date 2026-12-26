@@ -1,5 +1,5 @@
 /** What the to-do list asks of the server, and how its answers are read. */
-import type { PatchApi } from "./api";
+import type { ApiError, PatchApi } from "./api";
 import { viaApp } from "./inbox-row";
 
 /** As many letters as the server takes in a title. */
@@ -34,8 +34,21 @@ export interface TodoTag {
 /** What a person changes of a to-do: only the fields that are there. */
 export type TodoFields = Partial<Pick<Todo, "title" | "notes" | "done" | "day" | "tagId">>;
 
+/** A to-do that comes again. It is made and changed on the web. */
+export interface TodoRepeat {
+    id: number;
+    title: string;
+    tagId: number | null;
+    /** As in a calendar, such as "RRULE:FREQ=DAILY". */
+    rule: string;
+    start: string;
+    /** The last day whose to-do was made. */
+    made: string | null;
+}
+
 /** Everything of the list, as the server gave it. */
 export interface TodoList {
+    repeats: TodoRepeat[];
     items: Todo[];
     tags: TodoTag[];
     /** By to-do, in milliseconds. */
@@ -106,18 +119,33 @@ function readReminders(value: unknown): Record<string, number> {
     );
 }
 
+function readRepeat(value: unknown): TodoRepeat | null {
+    const from = record(value);
+    if (typeof from.scheduleId !== "number" || from.isActive !== true) return null;
+    return {
+        id: from.scheduleId,
+        title: text(from.title),
+        tagId: typeof from.categoryId === "number" ? from.categoryId : null,
+        rule: text(from.rrule),
+        start: text(from.startDate),
+        made: text(from.lastMaterializedDate) || null,
+    };
+}
+
 export function createTodoServer(api: PatchApi, teamId: string) {
     const path = (id: string, rest = "") => `/api/v2/todo/items/${encodeURIComponent(id)}/${rest}`;
     return {
         teamId,
 
-        async list(): Promise<TodoList> {
+        /** With `day`, also everything of that day, however long ago it was done. */
+        async list(day: string | null = null): Promise<Omit<TodoList, "repeats">> {
             const team = { team_id: teamId };
             // First by itself: at the start of the app much else is asked for at the same time.
             // And so the tag of a new one is always there too.
             const groups = await api.get("/api/v2/todo/groups/", {
                 ...team,
                 done_days: DONE_DAYS,
+                ...(day && { whole_days: day }),
             });
             const [tags, reminders] = await Promise.all([
                 api.get("/api/v2/todo/categories/", team),
@@ -128,6 +156,36 @@ export function createTodoServer(api: PatchApi, teamId: string) {
                 tags: readTags(tags),
                 reminders: readReminders(reminders),
             };
+        },
+
+        /** The day that it is on now. Null: it is gone, or not this person's. */
+        async dayOf(id: string): Promise<string | null> {
+            try {
+                const day = text(record(await api.get<unknown>(path(id))).localDate);
+                return DAY.test(day) ? day : null;
+            } catch (error) {
+                const { kind, fromApi } = error as Partial<ApiError>;
+                if (fromApi && (kind === "not-found" || kind === "forbidden")) return null;
+                throw error;
+            }
+        },
+
+        /** Those that come again and are not paused. */
+        async repeats(): Promise<TodoRepeat[]> {
+            const answer = await api.get<unknown>("/api/v2/todo/schedules/", { team_id: teamId });
+            return listOf(answer).flatMap((one) => readRepeat(one) ?? []);
+        },
+
+        /**
+         * Makes the to-do of a repeating one for this day. The server does it once for a day,
+         * whoever asks. Null: another device was first, and `list` has it.
+         */
+        async makeRepeat(id: number, day: string): Promise<Todo | null> {
+            const answer = await api.post<unknown>(`/api/v2/todo/schedules/${id}/claim/`, {
+                date: day,
+                create_item: true,
+            });
+            return readTodo(record(answer).item, day);
         },
 
         /** `key` is our own id: the server keeps one to-do for one key, so asking again is safe. */

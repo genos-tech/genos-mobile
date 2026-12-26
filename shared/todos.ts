@@ -9,7 +9,8 @@
 import { ApiError } from "./api";
 import type { Captured } from "./capture";
 import { bodyOf, titleOf } from "./capture-server";
-import type { Todo, TodoFields, TodoList, TodoServer, TodoTag } from "./todo-server";
+import { isDueOn } from "./repeats";
+import type { Todo, TodoFields, TodoList, TodoRepeat, TodoServer, TodoTag } from "./todo-server";
 
 // Every JavaScript runtime has these. Declared here because this folder has no platform types.
 declare const setTimeout: (handler: () => void, ms: number) => number;
@@ -26,6 +27,8 @@ interface Change {
     id: string;
     /** It is not on the server yet, as far as is known: what it is made from. */
     make: Todo | null;
+    /** What it was when it was changed: it can leave the list while the change waits. */
+    was?: Todo;
     /** Quick capture sends it too, with the same id. */
     captured?: boolean;
     set: TodoFields;
@@ -57,6 +60,8 @@ export interface TodosState {
     status: "loading" | "ready" | "failed";
     todos: ShownTodo[];
     tags: TodoTag[];
+    /** Those that come again. */
+    repeats: TodoRepeat[];
     /** When the server last gave the list. */
     asOf: number | null;
     offline: boolean;
@@ -70,7 +75,11 @@ export interface TodosOptions {
     server: TodoServer | null;
     /** What waits in quick capture. */
     captured?: () => Captured[];
+    /** One that waits there is on the server now, by this id: it need not be sent any more. */
+    onMade?: (id: string, serverId: string) => void;
     newId: () => string;
+    /** The person's own day, such as "2026-03-04". */
+    today: () => string;
     /** How long a deleted one can be taken back, in milliseconds. */
     noticeMs?: () => number;
     now?: () => number;
@@ -124,12 +133,14 @@ const fromCapture = (item: Captured, id = item.id): Todo => ({
 });
 
 export function createTodos(options: TodosOptions) {
-    const { store, server, newId, now = Date.now, onError = () => {} } = options;
-    const { captured = () => [], noticeMs = () => 4_000 } = options;
+    const { store, server, newId, today, now = Date.now, onError = () => {} } = options;
+    const { captured = () => [], onMade = () => {}, noticeMs = () => 4_000 } = options;
     const listeners = new Set<() => void>();
     /** As the server gave it, with what it has said yes to since. Only this is kept as the list. */
-    let truth: TodoList = { items: [], tags: [], reminders: {} };
+    let truth: TodoList = { items: [], tags: [], reminders: {}, repeats: [] };
     let asOf: number | null = null;
+    /** A day of which everything is asked for: that of an old one which a link opened. */
+    let whole: string | null = null;
     /** A new map for each change, so that one can be taken back. In the order they are sent. */
     let changes: ReadonlyMap<string, Change> = new Map();
     /** The ids that some had before. */
@@ -140,6 +151,7 @@ export function createTodos(options: TodosOptions) {
         status: "loading",
         todos: [],
         tags: [],
+        repeats: [],
         asOf: null,
         offline: false,
         putBack: null,
@@ -199,9 +211,10 @@ export function createTodos(options: TodosOptions) {
                 removed.add(id);
                 continue;
             }
-            if (make && !all.has(id)) add(make);
+            const from = make ?? change.was;
+            // Not in the list any more: the server says what became of it when this is sent.
+            if (from && !all.has(id)) add(from);
             const before = all.get(id);
-            // Not in the list: the server says what became of it when the change is sent.
             if (!before) continue;
             const next = { ...before, ...set, waits, refused: !!change.stopped };
             if (next.done !== before.done)
@@ -230,7 +243,8 @@ export function createTodos(options: TodosOptions) {
     function publish(change: Partial<TodosState> = {}) {
         state = { ...state, ...change };
         const tags = isSame(state.tags, truth.tags) ? state.tags : truth.tags;
-        state = { ...state, asOf, tags, todos: shown() };
+        const repeats = isSame(state.repeats, truth.repeats) ? state.repeats : truth.repeats;
+        state = { ...state, asOf, tags, repeats, todos: shown() };
         listeners.forEach((listener) => listener());
     }
 
@@ -305,7 +319,16 @@ export function createTodos(options: TodosOptions) {
         if (known) return { ...known, stopped: undefined };
         const item = captured().find((one) => one.id === id);
         const make = item && !later.has(id) ? fromCapture(item) : null;
-        return { id, make, set: {}, tried: false, ...(make && { captured: true }) };
+        const at = item?.remindAt ?? null;
+        const was = itemOf(id);
+        return {
+            id,
+            make,
+            set: {},
+            tried: false,
+            ...(make && { captured: true, ...(at !== null && { remindAt: at }) }),
+            ...(was && { was }),
+        };
     }
 
     function edit(id: string, fields: TodoFields, more: Partial<Change> = {}) {
@@ -347,6 +370,7 @@ export function createTodos(options: TodosOptions) {
                     const whole = parent !== null && itemOf(parent) ? parent : null;
                     const made = await from.create(id, { ...make, parentId: whole });
                     await isMade(id, made);
+                    if (captured().some((one) => one.id === id)) onMade(id, made.id);
                 },
             };
         }
@@ -401,8 +425,8 @@ export function createTodos(options: TodosOptions) {
 
     /** It is on the server, and its changes and its parts belong to that id from now on. */
     async function isMade(id: string, item: Todo) {
+        // All in one step: a change must never be under an id that is not in use any more.
         rename(id, item.id);
-        await took({ items: withItem(item) });
         const next = new Map<string, Change>();
         for (const [key, change] of changes) {
             if (key === id) {
@@ -413,12 +437,13 @@ export function createTodos(options: TodosOptions) {
             } else next.set(key, change);
         }
         changes = next;
+        await took({ items: withItem(item) });
     }
 
     /** It was deleted somewhere else. What was typed here since becomes a new one. */
     async function isGone(change: Change) {
         const { id, set } = change;
-        const base = itemOf(id) ?? change.make;
+        const base = itemOf(id) ?? change.make ?? change.was;
         const typed = change.removeAt === undefined && pick(set, isText);
         drop(id);
         if (typed && base) {
@@ -511,23 +536,27 @@ export function createTodos(options: TodosOptions) {
     async function sendAll(from: TodoServer) {
         const tried = new Set<string>();
         let failed = false;
+        let sent = false;
         for (;;) {
             const next = [...changes.values()].find(
                 (change) => !change.stopped && !isHeld(change) && !tried.has(change.id)
             );
             if (!next || stopped) break;
+            sent = true;
             tried.add(next.id);
             const step = await sendOne(from, next.id).catch((error: unknown) => {
                 // The device could not write.
                 onError(error);
                 return "later" as const;
             });
-            if (step === "done") tried.delete(next.id);
-            else failed = true;
+            if (step !== "done") failed = true;
+            // It can have changed again meanwhile, and is sent again then.
+            else if (changes.get(next.id) !== next) tried.delete(next.id);
             if (step === "offline") break;
         }
         if (failed) tryLater();
-        else pause = FIRST_PAUSE_MS;
+        // Without anything to send this says nothing of the server.
+        else if (sent) pause = FIRST_PAUSE_MS;
         if (loadAgain) void refresh();
     }
 
@@ -572,19 +601,21 @@ export function createTodos(options: TodosOptions) {
             const before = taken;
             const at = now();
             try {
-                const list = await from.list();
+                const list = await from.list(whole);
                 if (stopped) return;
                 if (taken !== before) {
                     // Something was saved after this was asked for: it may not have it.
                     loadAgain = true;
                     continue;
                 }
-                truth = list;
+                truth = { ...list, repeats: truth.repeats };
                 asOf = at;
+                pause = FIRST_PAUSE_MS;
                 for (const id of [...changes.keys()]) tidy(id);
                 publish({ status: "ready" });
                 await keepList();
                 if (written !== changes) await keepChanges();
+                await makeRepeats(from);
             } catch (error) {
                 onError(error);
                 if (stopped) return;
@@ -592,6 +623,40 @@ export function createTodos(options: TodosOptions) {
                 return tryLater();
             }
         } while (loadAgain && !stopped);
+    }
+
+    /** Nobody makes them on the server: the first app that is opened on a day does. */
+    async function makeRepeats(from: TodoServer) {
+        const day = today();
+        try {
+            // After the list is shown: that need not wait for this.
+            const repeats = await from.repeats();
+            if (stopped) return;
+            truth = { ...truth, repeats };
+            publish();
+            await keepList();
+        } catch (error) {
+            return onError(error);
+        }
+        for (const { id, rule, start, made } of truth.repeats) {
+            if (made === day || !isDueOn(rule, start, day)) continue;
+            try {
+                const item = await from.makeRepeat(id, day);
+                if (stopped) return;
+                // Another device made it after the list was asked for.
+                if (!item) loadAgain = true;
+                await took({
+                    items: item ? withItem(item) : truth.items,
+                    repeats: truth.repeats.map((one) =>
+                        one.id === id ? { ...one, made: day } : one
+                    ),
+                });
+                publish();
+            } catch (error) {
+                // The next time the list is asked for it is tried again.
+                onError(error);
+            }
+        }
     }
 
     function refresh(): Promise<void> {
@@ -604,6 +669,22 @@ export function createTodos(options: TodosOptions) {
             loading = null;
         });
         return loading;
+    }
+
+    /**
+     * Finds one that a link leads to and the list does not have: it is new, or was done long ago.
+     * False: it is gone. Fails when that cannot be known now.
+     */
+    async function look(id: string): Promise<boolean> {
+        if (find(id)) return true;
+        if (!server || !/^\d+$/.test(id)) return false;
+        await (loading ?? refresh());
+        if (find(id)) return true;
+        const day = await server.dayOf(id);
+        if (!day) return false;
+        whole = day;
+        await refresh();
+        return !!find(id);
     }
 
     function soon() {
@@ -630,7 +711,7 @@ export function createTodos(options: TodosOptions) {
             const [list, waiting] = await Promise.all([store.mark(LIST), store.mark(CHANGES)]);
             const kept = parse<{ at: number | null; list: TodoList }>(list);
             if (kept) {
-                truth = kept.list;
+                truth = { ...truth, ...kept.list };
                 asOf = kept.at;
             }
             changes = new Map((parse<Change[]>(waiting) ?? []).map((one) => [one.id, one]));
@@ -652,6 +733,7 @@ export function createTodos(options: TodosOptions) {
         },
 
         refresh,
+        look,
 
         /** The person asked for another try: the screen shows that it is under way. */
         again() {
@@ -708,9 +790,14 @@ export function createTodos(options: TodosOptions) {
             return id;
         },
 
-        /** Other words, another day or another tag. The parts go with it. */
-        edit(id: string, fields: Omit<TodoFields, "done">): Promise<void> {
-            return act(() => edit(idOf(id), fields));
+        /**
+         * Other words, another day or another tag. The parts go with it. `was`: what it was on the
+         * screen, for one that was deleted somewhere else while someone typed.
+         */
+        edit(id: string, fields: Omit<TodoFields, "done">, was?: ShownTodo): Promise<void> {
+            const own = idOf(id);
+            const gone = was && !find(own);
+            return act(() => edit(own, fields, gone ? { was: { ...was, id: own } } : {}));
         },
 
         /** Null takes the reminder away. */
@@ -747,18 +834,18 @@ export function createTodos(options: TodosOptions) {
 
         /** What was written in quick capture is on the server now. */
         captureSaved(item: Captured, id: string) {
-            if (item.kind !== "todo") return;
+            // Not when it was sent from here first.
+            if (item.kind !== "todo" || later.has(item.id)) return;
             const todo = itemOf(id) ?? fromCapture(item, id);
-            const reminders = item.remindAt === null ? {} : { [id]: item.remindAt };
+            if (item.remindAt !== null && !(id in truth.reminders)) {
+                // Quick capture sets it right after this.
+                truth = { ...truth, reminders: remindersWith(id, item.remindAt) };
+            }
             void isMade(item.id, todo)
-                .then(() => {
-                    // It is set right after this. A change made here meanwhile wins.
-                    truth = { ...truth, reminders: { ...reminders, ...truth.reminders } };
-                    publish();
-                    return keepChanges();
-                })
-                .catch(onError);
-            void flush();
+                .then(keepChanges)
+                .catch(onError)
+                .finally(() => void flush());
+            publish();
             soon();
         },
 
@@ -766,11 +853,20 @@ export function createTodos(options: TodosOptions) {
         captureTaken(item: Captured) {
             if (item.kind !== "todo") return;
             const id = idOf(item.id);
+            const change = changes.get(id);
             taken += 1;
             drop(id);
+            // Sent from here, it can be on the server without quick capture knowing. Deleting one
+            // that is gone does no harm.
+            if (id !== item.id || change?.tried) {
+                const make = change?.make ?? null;
+                put({ id, make, set: {}, removeAt: now(), tried: true });
+            }
             truth = { ...truth, items: without(id) };
             publish();
-            void Promise.all([keepList(), keepChanges()]).catch(onError);
+            void Promise.all([keepList(), keepChanges()])
+                .catch(onError)
+                .finally(() => void flush());
         },
 
         flush,

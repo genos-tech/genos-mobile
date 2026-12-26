@@ -22,6 +22,7 @@ const TEXTS = {
         earlier: ["Order printer paper", "Write down how refunds work at the front desk"],
         coming: ["Pack the small kiosk", "Book the train to Lindholm", "Renew the parking permit"],
         done: ["Answer Clara about the keys", "Water the plants"],
+        repeat: "Count the cash box",
         tags: ["Sales", "Office", "Home"],
     },
     ja: {
@@ -39,6 +40,7 @@ const TEXTS = {
             "駐車許可証を更新する",
         ],
         done: ["鍵の件でClaraさんに返事をする", "植物に水をやる"],
+        repeat: "金庫の現金を数える",
         tags: ["営業", "オフィス", "家"],
     },
 };
@@ -77,6 +79,18 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
     ];
     const empty = Settings.get("genosTestTodos") === "empty";
     const list: TodoList = {
+        repeats: empty
+            ? []
+            : [
+                  {
+                      id: 1,
+                      title: t.repeat,
+                      tagId: 2,
+                      rule: "RRULE:FREQ=WEEKLY",
+                      start: dateOf(now + 2 * DAY),
+                      made: null,
+                  },
+              ],
         items: empty ? [] : items,
         tags: empty ? [] : t.tags.map((name, at) => ({ id: at + 1, name, color: TEST_TAGS[at]! })),
         reminders: { 1: new Date(now).setHours(23, 0, 0, 0) },

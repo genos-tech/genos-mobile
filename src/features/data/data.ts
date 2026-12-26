@@ -235,6 +235,8 @@ async function start(account: OpenAccount): Promise<Running> {
         store,
         server: api && liveBase ? createTodoServer(api, teamId) : null,
         captured: () => capture.get().items,
+        today: () => dateOf(Date.now()),
+        onMade: (id, serverId) => void capture.forget(id, serverId).catch(onError),
         newId: () => Crypto.randomUUID(),
         noticeMs,
         onError,

@@ -37,6 +37,8 @@ export interface RowAction {
     icon: Extract<SymbolViewProps["name"], string>;
     /** What it means, as everywhere in the app; the words and the symbol say it too. */
     color: "ok" | "warn" | "info" | "accentText" | "textSecondary";
+    /** In a menu it stands apart, in red. Not for a swipe. */
+    destructive?: boolean;
     run: () => void;
 }
 
