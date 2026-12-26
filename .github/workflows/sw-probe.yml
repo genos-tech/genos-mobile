@@ -1,0 +1,20 @@
+# A probe on a branch that is never merged (MIP-3847).
+name: sw-probe
+
+on:
+    push:
+        branches: [a-webkeep-sw-probe]
+
+permissions:
+    contents: read
+
+jobs:
+    probe:
+        runs-on: macos-26
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+            - run: probe/run.sh
