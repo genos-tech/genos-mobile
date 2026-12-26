@@ -362,6 +362,15 @@ check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Who somebody is, and who a group such as "@design" stands for.
+person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
+check person-light light person "${person[@]}"
+check person-dark dark person "${person[@]}"
+check person-japanese light person -genosTestSession 1 \
+    -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
+largest person-large-text light person "${person[@]}"
+check mention-group-light light mention-group -genosTestSession 1 \
+    -genosTestPath "/group/7?name=design"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search=(-genosTestSession 1 -genosTestPress search -genosTestQuery demo)
 check search-light light search "${search[@]}"
@@ -658,7 +667,8 @@ largest account-large-text light account "${account[@]}"
 # Report and block, which the server has switched off: the test build switches it on. The value
 # names who is blocked.
 safety=(-genosTestSession 1 -genosTestSafety on)
-folded=(-genosTestSession 1 -genosTestSafety "Clara Lind,Ben Okafor")
+# The invented people have other names in Japanese.
+folded=(-genosTestSession 1 -genosTestSafety "Clara Lind,Ben Okafor,森 愛子,高橋 健一")
 in_chat=("${safety[@]}" -genosTestPath /chat/test-chat-2)
 # safety_check <name> <screen> [launch arguments...]: light here; the others only when asked for.
 safety_check() {
@@ -673,11 +683,21 @@ safety_check safety-menu safety-menu "${in_chat[@]}" -genosTestPress safety-menu
 safety_check safety-report safety-report "${in_chat[@]}" -genosTestPress safety-report
 safety_check safety-folded chat "${folded[@]}" -genosTestPath /chat/test-chat-2
 safety_check safety-chats chats "${folded[@]}"
-safety_check safety-direct chat "${folded[@]}" -genosTestPath /chat/test-chat-1
+safety_check safety-direct chat -genosTestSession 1 -genosTestSafety "Ben Okafor,佐藤 美咲" \
+    -genosTestPath /chat/test-chat-1
 safety_check safety-filter chat "${in_chat[@]}" -genosTestRefused 1
-person=("${safety[@]}" -genosTestPath "/person/Daniel%20Reyes?name=Daniel%20Reyes")
-safety_check safety-person safety-person "${person[@]}" -genosTestPress safety-person
-safety_check safety-block safety-block "${person[@]}" -genosTestPress safety-block
+ben=(-genosTestPath "/person/Ben%20Okafor")
+kenichi=(-genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}")
+check safety-person-light light safety-person "${safety[@]}" "${ben[@]}" -genosTestPress safety-person
+more check safety-person-dark dark safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+more check safety-person-japanese light safety-person "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress safety-person
+more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
+    -genosTestPress safety-person
+safety_check safety-block safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
 safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
     -genosTestPress safety-blocked
 safety_check safety-account account "${safety[@]}" -genosTestPath /account
@@ -774,6 +794,21 @@ web_cache() {
 if [ "$share" = "$shares" ] && ! web_cache; then
     failed=$((failed + 1))
     explain web-cache
+fi
+
+# With real touches: the presses above call a part of the app and do not go through the screen.
+touches() {
+    remove touch
+    xcrun simctl ui "$device" appearance light || true
+    if ! xcrun simctl install "$device" "$app" ||
+        ! "$(dirname "$0")/test-touch.sh" "$device" "$bundle" "$out"; then
+        echo "FAIL touch: a tap did not do what it should." >&2
+        return 1
+    fi
+    echo "PASS touch: names open under a finger."
+}
+if [ "$share" = 1 ] && ! touches; then
+    failed=$((failed + 1))
 fi
 
 if [ "$failed" -gt 0 ]; then

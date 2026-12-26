@@ -216,6 +216,8 @@ export function Composer({
     const t = useMessages();
     const name = short ?? t.chat.writeShort;
     const large = useLargeText();
+    /** The buttons stand below the field then, so its words would reach the edge. */
+    const paddingEnd = large ? spacing.md : undefined;
     const { height } = useWindowDimensions();
     const { team } = useEmoji();
     /** What the content filter said of the text that is still in the field. */
@@ -569,6 +571,7 @@ export function Composer({
                                         flex: large ? undefined : 1,
                                         minHeight: MIN_TOUCH,
                                         maxHeight: height * 0.3,
+                                        paddingEnd,
                                         ...(onCancel && { paddingTop: 0 }),
                                     }}
                                     onText={(next) => {
@@ -619,6 +622,7 @@ export function Composer({
                                             paddingTop: onCancel ? 0 : 11,
                                             paddingBottom: 11,
                                             paddingStart: 16,
+                                            paddingEnd,
                                             writingDirection: "auto",
                                         },
                                     ]}

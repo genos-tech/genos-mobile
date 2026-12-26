@@ -17,22 +17,16 @@ const TEXTS = {
     en: {
         request: "A report about a message",
         team: "Juniper Kiosks",
-        role: "Technician",
-        status: "Installs the kiosks",
         words: "Stop posting these here. Nobody asked you.",
         note: "It is the third one this week.",
     },
     ja: {
         request: "メッセージの通報",
         team: "ジュニパーキオスク",
-        role: "技術担当",
-        status: "キオスクを設置しています",
         words: "ここにこういうのを投稿するのはやめてください。誰も頼んでいません。",
         note: "今週これで3回目です。",
     },
 };
-
-const PEOPLE = ["Ben Okafor", "Clara Lind", "Daniel Reyes", "佐藤 美咲"];
 
 const words = () => TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
 
@@ -83,18 +77,7 @@ export function testSafetyApi(): Api | null {
             };
         }
         if (path.startsWith("/api/v3/reports/")) return report();
-        return {
-            data: {
-                members: PEOPLE.map((name) => ({
-                    userId: name,
-                    userName: name,
-                    role: t.role,
-                    teamName: t.team,
-                    customStatus: t.status,
-                    tsJoined: "2026-03-02T12:00:00Z",
-                })),
-            },
-        };
+        return {};
     };
     return {
         get,

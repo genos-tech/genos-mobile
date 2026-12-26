@@ -43,10 +43,6 @@ export function doneWithBlock() {
     blocking = null;
 }
 
-export function openPerson(userId: string, name: string) {
-    router.push({ pathname: "/person/[id]", params: { id: userId, name } });
-}
-
 /**
  * The person who wrote something, when they can be reported and looked up: not Genos, whose lines
  * have no sender, and not an account of the system.

@@ -54,15 +54,6 @@ export interface Blocked extends Person {
     since: number;
 }
 
-/** What a person's page shows. */
-export interface Profile extends Person {
-    /** Their job title and their team, as far as each is known. */
-    detail: string;
-    /** Their own line, unless it has run out. */
-    status: string;
-    joined: number | null;
-}
-
 export interface SafetyState {
     /** The server offers report and block. */
     on: boolean;
@@ -85,8 +76,6 @@ export interface SafetyStore {
 
 const KEY = "safety";
 const LONGEST_NOTE = 1_000;
-/** A server that never says "no more" is stopped here. */
-const MOST_PAGES = 100;
 const FIRST_PAUSE_MS = 30_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
@@ -110,21 +99,6 @@ function blockedOf(row: unknown): Blocked[] {
     ];
 }
 
-/** One row of the team's members. Only what the page shows: the answer holds more. */
-function profileOf(row: Row, at: number): Profile {
-    const until = Date.parse(text(row.customStatusExpiry));
-    const team = text(row.isExternal === true ? row.homeTeamName : row.teamName);
-    return {
-        id: text(row.userId),
-        name: text(row.userName),
-        picture: text(row.avatarImgPath) || null,
-        deleted: row.isDeleted === true,
-        detail: [text(row.role), team].filter(Boolean).join(", "),
-        status: until <= at ? "" : text(row.customStatus),
-        joined: Date.parse(text(row.tsJoined)) || null,
-    };
-}
-
 const OFF = {
     on: false,
     blocked: [],
@@ -138,7 +112,7 @@ export function createSafety(options: {
     /** Null in a build with no servers. */
     api: Api | null;
     userId: string;
-    /** The open team: a person is reported and looked up in it. */
+    /** The open team: a person is reported in it. */
     teamId: string;
     now?: () => number;
     onError?: (error: unknown) => void;
@@ -290,26 +264,6 @@ export function createSafety(options: {
         onEvent(name: string) {
             // It names nobody: the list is read again.
             if (name === "blocks.changed") void refresh();
-        },
-
-        /** Null when the person is not in the open team. Rejects when it cannot be asked. */
-        async person(userId: string): Promise<Profile | null> {
-            if (!api || stopped) throw new ApiError("offline");
-            let cursor: string | undefined;
-            for (let page = 0; page < MOST_PAGES; page += 1) {
-                const answer = await api.get<{
-                    data?: { members?: unknown };
-                    has_more?: unknown;
-                    next_cursor?: unknown;
-                }>("/api/v2/team/getTeamMembers/", { team_id: teamId, limit: "200", cursor });
-                const members = answer?.data?.members;
-                if (!Array.isArray(members)) throw new ApiError("server");
-                const row = (members as (Row | null)[]).find((one) => one?.userId === userId);
-                if (row) return profileOf(row, now());
-                if (answer.has_more !== true || typeof answer.next_cursor !== "string") break;
-                cursor = answer.next_cursor;
-            }
-            return null;
         },
 
         async block(person: Person): Promise<BlockOutcome> {

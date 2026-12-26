@@ -14,7 +14,10 @@ import type { Notes } from "@shared/notes";
 import type { Tasks } from "@shared/tasks";
 import type { ChatStore, Message } from "@shared/messages";
 import type { Presence } from "@shared/presence";
+import type { TeamPerson } from "@shared/profile-pictures";
 import type { Starter } from "@shared/start-chat";
+
+import { NAMES, namesWanted } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
@@ -71,13 +74,41 @@ export async function fillWithTestPictures(store: Pick<ChatStore, "setMark">): P
         ...CHATS[language].flatMap(({ name, by }) => [name, by]),
         ...TALK[language].map(({ by }) => by),
     ];
-    const people = [...new Set(names)].flatMap((name) => {
-        const path = testPicture(name);
-        return path ? [[name, path]] : [];
+    const ja = language === "ja";
+    const person = (userId: string, name: string, picture: string): TeamPerson => ({
+        userId,
+        name,
+        picture,
+        title: "",
+        team: "",
+        about: "",
+        status: "",
+        statusUntil: null,
+        email: "",
+        place: "",
+        timeZone: "",
+        joined: null,
     });
+    const people = [...new Set(names)].map((name) => person(name, name, testPicture(name) ?? ""));
     // Who does the test tasks.
-    people.push(["daniel", "user_profiles/test-person-a.png"]);
-    await store.setMark("pictures:people", JSON.stringify(people));
+    people.push(person("daniel", "Daniel Reyes", "user_profiles/test-person-a.png"));
+    // The one whose page the pictures show.
+    Object.assign(people.find(({ name }) => name === (ja ? "高橋 健一" : "Ben Okafor"))!, {
+        title: ja ? "デザイナー" : "Designer",
+        about: ja
+            ? "受付とキオスクの画面を担当しています。急ぎの相談はチャットでどうぞ。"
+            : "Screens and signs for the front desk. For anything urgent, write in the chat.",
+        status: ja ? "🏖️ 金曜日まで休暇" : "🏖️ Away until Friday",
+        email: "ben@example.com",
+        place: ja ? "ナイロビ" : "Nairobi",
+        timeZone: "Africa/Nairobi",
+        joined: Date.UTC(2025, 2, 4),
+    } satisfies Partial<TeamPerson>);
+    await store.setMark("team:people", JSON.stringify(people));
+    await store.setMark(
+        "mention-group:7",
+        JSON.stringify(people.slice(0, 5).map((p) => p.userId))
+    );
 }
 const DAY = 24 * 60 * MINUTE;
 
@@ -664,7 +695,12 @@ export async function fillWithTestChats(
     const channelId = "test-chat-2";
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),
-        data: { messages: TALK[language].map(toMessage(channelId, now, userId)) },
+        data: {
+            messages: [
+                ...TALK[language],
+                ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
+            ].map(toMessage(channelId, now, userId)),
+        },
     });
     await store.applyDelta(channelId, "threads", {
         server_time: new Date(now).toISOString(),

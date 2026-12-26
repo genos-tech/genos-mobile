@@ -77,13 +77,6 @@ export const safetyJa: Strings<typeof safetyEn> = {
     },
     person: {
         open: "{name}さんのプロフィール",
-        message: "メッセージ",
-        status: "ステータス",
-        joined: "参加日",
-        gone: "この人はチームにいません。",
-        failed: "詳細を読み込めませんでした。",
-        retry: "もう一度試す",
-        noChat: "チャットを開けませんでした。もう一度お試しください。",
     },
     fold: {
         one: "{name} さんのメッセージ 1 件",

@@ -77,7 +77,7 @@ export function Swipe({
     /** Behind the start of the row; the first is the one of a long swipe. */
     leading?: RowAction[];
     trailing?: RowAction[];
-    /** For the pictures of the simulator check: it opens the trailing side. */
+    /** For the pictures of the simulator check: it opens the trailing side, or the only one. */
     testPress?: string;
     children: ReactNode;
 }) {
@@ -219,9 +219,9 @@ export function Swipe({
         testPress ?? "",
         testPress
             ? () => {
-                  begin(-1);
+                  begin(trailing.length ? -1 : 1);
                   setOpen(true);
-                  x.set(least);
+                  x.set(trailing.length ? least : most);
               }
             : null
     );

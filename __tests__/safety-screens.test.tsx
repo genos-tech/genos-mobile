@@ -6,7 +6,7 @@ import { openBlock, openReport, type ReportSubject } from "@/features/safety/act
 import { BlockScreen } from "@/features/safety/block-screen";
 import { BlockedScreen } from "@/features/safety/blocked-screen";
 import { FoldLine } from "@/features/safety/fold-line";
-import { PersonScreen } from "@/features/safety/person-screen";
+import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
 import { ReportScreen } from "@/features/safety/report-screen";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { hideToast } from "@/features/safety/toast";
@@ -47,14 +47,6 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
         /** Holds a request back until it is let go. */
         held: Promise.resolve(),
         goesTo: "team",
-        member: {
-            userId: "vik",
-            userName: "Viktor Hale",
-            role: "Technician",
-            teamName: "Juniper Kiosks",
-            customStatus: "Installs the kiosks",
-            tsJoined: "2026-03-02T12:00:00Z",
-        } as object | null,
     };
     const api = {
         async get(path: string) {
@@ -62,9 +54,6 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
                 return on
                     ? { report_and_block: true, report_reasons_to_support: ["hate", "sexual"] }
                     : {};
-            }
-            if (path === "/api/v2/team/getTeamMembers/") {
-                return { data: { members: server.member ? [server.member] : [] } };
             }
             return {
                 blocks: blocked.map((id) => ({
@@ -93,10 +82,9 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
     });
     running.push(safety);
     await safety.refresh();
-    const starter = { direct: jest.fn(async () => "c9") };
-    const state = { status: "ready", data: { safety, starter } };
+    const state = { status: "ready", data: { safety } };
     jest.mocked(useDataState).mockReturnValue(state as unknown as DataState);
-    return { server, safety, starter };
+    return { server, safety };
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -279,16 +267,19 @@ test("blocked people can be unblocked, down to none", async () => {
     expect(screen.getByText("You haven't blocked anyone.")).toBeOnTheScreen();
 });
 
-test("a person's page offers a chat, a report and a block", async () => {
-    const { starter } = await setup();
-    await render(<PersonScreen userId="vik" name="Viktor Hale" />);
-    await settle();
-    expect(screen.getByText("Technician, Juniper Kiosks")).toBeOnTheScreen();
-    expect(screen.getByText("Installs the kiosks")).toBeOnTheScreen();
-    await fireEvent.press(button("Message"));
-    await settle();
-    expect(starter.direct).toHaveBeenCalledWith("vik");
-    expect(mockRouter.push).toHaveBeenCalledWith("/chat/c9");
+/** What report and block add to a person's page. */
+function About() {
+    return (
+        <>
+            <YouBlocked userId="vik" name="Viktor Hale" />
+            <PersonSafety userId="vik" name="Viktor Hale" detail="Technician" picture="" />
+        </>
+    );
+}
+
+test("a person's page offers a report and a block", async () => {
+    await setup();
+    await render(<About />);
     await fireEvent.press(button("Report person"));
     expect(mockRouter.push).toHaveBeenCalledWith("/report");
     await fireEvent.press(button("Block"));
@@ -296,36 +287,24 @@ test("a person's page offers a chat, a report and a block", async () => {
 });
 
 test("the page of a blocked person says so and unblocks in place", async () => {
-    await setup({ blocked: ["vik"] });
-    await render(<PersonScreen userId="vik" name="Viktor Hale" />);
-    await settle();
+    const { server } = await setup({ blocked: ["vik"] });
+    await render(<About />);
     expect(screen.getByText("You blocked Viktor Hale.")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Message" })).toBeNull();
+    server.refuses = new ApiError("server", 500);
     await fireEvent.press(button("Unblock"));
     await settle();
+    expect(screen.getByText(/Viktor Hale is still blocked|Couldn't unblock/)).toBeOnTheScreen();
+    server.refuses = null;
+    await fireEvent.press(button("Unblock"));
+    await settle();
+    expect(screen.queryByText("You blocked Viktor Hale.")).toBeNull();
     expect(button("Block")).toBeOnTheScreen();
-    expect(button("Message")).toBeOnTheScreen();
 });
 
-test.each([
-    ["while the server does not offer it", false, "vik"],
-    ["about oneself", true, "me"],
-])("a person's page has no report or block %s", async (_, on, id) => {
-    const { server } = await setup({ on });
-    server.member = { userId: id, userName: "Sam" };
-    await render(<PersonScreen userId={id} name="Sam" />);
-    await settle();
-    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Report person" })).toBeNull();
-});
-
-test("someone who is not in the team any more is said to be gone", async () => {
-    const { server } = await setup();
-    server.member = null;
-    await render(<PersonScreen userId="vik" name="Viktor Hale" />);
-    await settle();
-    expect(screen.getByText("This person is not in your team.")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+test("a person's page has no report or block while the server does not offer it", async () => {
+    await setup({ on: false });
+    const page = await render(<About />);
+    expect(page.toJSON()).toBeNull();
 });
 
 const said = (id: string, userId: string): Message => ({

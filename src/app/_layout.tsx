@@ -106,6 +106,10 @@ function Root() {
                             name="capture"
                             options={{
                                 ...sheet,
+                                // The keyboard comes up with it.
+                                ...solidBar,
+                                headerStyle: { backgroundColor: colors.raised },
+                                headerShadowVisible: false,
                                 // Where the keyboard takes it anyway. From the half, a chip tapped
                                 // before the keyboard is up leaves the text under the keyboard.
                                 sheetInitialDetentIndex: "last",

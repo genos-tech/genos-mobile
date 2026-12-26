@@ -28,7 +28,7 @@ import { MessageBody } from "@/features/chat/message-body";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
-import { openPerson } from "@/features/safety/actions";
+import { openPerson } from "@/features/people/open-person";
 import { CommentMenu, useCommentFold } from "@/features/safety/comment-safety";
 import { FoldLine } from "@/features/safety/fold-line";
 import { useSafetyOn } from "@/features/safety/use-safety";

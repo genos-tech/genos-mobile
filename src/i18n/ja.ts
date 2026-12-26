@@ -1033,6 +1033,34 @@ export const ja: Messages = {
         tags: "タグ",
         between: "、",
     },
+    person: {
+        title: "プロフィール",
+        message: "メッセージ",
+        noChat: "チャットを開けませんでした。もう一度お試しください。",
+        status: "ステータス",
+        time: "現地時刻",
+        place: "場所",
+        joined: "参加日",
+        gone: {
+            title: "チームのメンバーではありません",
+            body: "チームを離れたか、プロフィールを表示する権限がありません。",
+        },
+        failed: {
+            title: "プロフィールを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
+    mentionGroup: {
+        title: "メンショングループ",
+        gone: {
+            title: "このグループは表示できません",
+            body: "削除されたか、表示する権限がありません。",
+        },
+        failed: {
+            title: "グループを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
     error: {
         title: "問題が発生しました",
         body: "この画面を表示できませんでした。",

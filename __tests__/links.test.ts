@@ -7,7 +7,7 @@ const uuid = "0f8b7c52-1a44-4f0e-9c5a-3f2d1b6e7a10";
 
 test.each([
     ["https://genosai.dev/workspace/tasks/project/1/task/57", "/task/57"],
-    ["https://genosai.dev/workspace/tasks/project/1", "/tasks"],
+    ["https://genosai.dev/workspace/tasks/project/1", "/project/1"],
     [`https://genosai.dev/workspace/chat/gm/${uuid}`, `/chat/${uuid}`],
     [`https://genosai.dev/workspace/chat/dm/${uuid}/message/42`, `/chat/${uuid}?messageId=42`],
     [

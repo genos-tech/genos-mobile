@@ -12,7 +12,7 @@ import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
-import { openPerson } from "./actions";
+import { openPerson } from "@/features/people/open-person";
 import { showToast } from "./toast";
 import { useSafety, useSafetyState } from "./use-safety";
 

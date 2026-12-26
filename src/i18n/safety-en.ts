@@ -74,13 +74,6 @@ export const safetyEn = {
     },
     person: {
         open: "{name}'s profile",
-        message: "Message",
-        status: "Status",
-        joined: "Joined",
-        gone: "This person is not in your team.",
-        failed: "The details didn't load.",
-        retry: "Try again",
-        noChat: "The chat could not be opened. Try again.",
     },
     fold: {
         one: "1 message from {name}",

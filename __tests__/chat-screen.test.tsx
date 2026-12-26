@@ -7,15 +7,15 @@ import { join } from "node:path";
 import {
     ActionSheetIOS,
     Alert,
-    FlatList,
     AppState,
+    Dimensions,
+    FlatList,
     Keyboard,
     Linking,
     ScrollView,
     StyleSheet,
     View,
 } from "react-native";
-
 import { KeyboardController } from "react-native-keyboard-controller";
 
 import { ChatScreen } from "@/features/chat/chat-screen";
@@ -437,6 +437,25 @@ test("a message that was refused can be sent again, copied or deleted", async ()
     await type("Never mind");
     await pick("Delete");
     expect(screen.queryByText("Never mind")).toBeNull();
+});
+
+test("at a large text size the words of the field keep off its edge", async () => {
+    await setup([message(1)]);
+    const end = () => StyleSheet.flatten(field().props.style).paddingEnd;
+    const screens = { window: Dimensions.get("window"), screen: Dimensions.get("screen") };
+    const sized = (fontScale: number) =>
+        Dimensions.set({ ...screens, window: { ...screens.window, fontScale } });
+    try {
+        sized(3);
+        const view = await show();
+        expect(end()).toBe(16);
+        await view.unmount();
+        sized(1);
+        await show();
+        expect(end()).toBeUndefined();
+    } finally {
+        await act(() => Dimensions.set(screens));
+    }
 });
 
 test("typed text is there again when the chat is opened again, and gone once sent", async () => {
@@ -1269,6 +1288,9 @@ test.each([
     chats.onEvent("channel.updated", { id: "c1", ...row });
     await show();
     const bar = await render(mockHeader.headerTitle!());
+    // A long name ends before the bar's buttons.
+    const room = Dimensions.get("window").width - 152;
+    expect(bar.getByRole("header")).toHaveStyle({ maxWidth: room });
     // A chat of two has its name and picture only.
     if (!words) return expect(bar.queryByText(/member/)).toBeNull();
     expect(bar.getByText(words)).toBeOnTheScreen();
