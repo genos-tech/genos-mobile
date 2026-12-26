@@ -657,6 +657,10 @@ export const en = {
         noneToChoose: "Nothing to choose from",
         save: "Save",
         someone: "A member",
+        addLink: "Add link",
+        addFile: "Add a file",
+        notALink: "That is not a web address",
+        optionsFor: "Options for {name}",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

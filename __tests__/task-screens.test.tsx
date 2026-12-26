@@ -17,6 +17,7 @@ import { currentPick } from "@/features/pick/pick";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
+import { attachToTask } from "@/features/tasks/attach";
 import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
@@ -72,6 +73,13 @@ jest.mock("@/features/session/session", () => ({
 jest.mock("@/features/capture/use-capture", () => ({
     useCapture: () => null,
     useCaptureActions: () => null,
+}));
+
+jest.mock("@/features/tasks/attach", () => ({ attachToTask: jest.fn(async () => {}) }));
+jest.mock("@/platform/pick", () => ({
+    ...jest.requireActual("@/platform/pick"),
+    pickFiles: async () => [{ uri: "file:///a.pdf", name: "a.pdf", mime: "application/pdf" }],
+    discard: () => {},
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -1379,5 +1387,79 @@ describe("the fields a project added", () => {
         await act(async () => currentPick()!.onPick("ben"));
         await waitFor(() => expect(values(server)).toMatchObject({ "3": "ben" }));
         prompt.mockRestore();
+    });
+});
+
+describe("the links and files of a task", () => {
+    const filled = () => {
+        const server = full();
+        server.details["1"] = {
+            task: {
+                links: [{ url: "https://example.com/a", title: "Pictures" }],
+                attachments: [{ attachment_id: 4, file_url: "/media/plan.pdf", name: "plan.pdf" }],
+            },
+        };
+        return server;
+    };
+    const sure = () =>
+        jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation((_, chosen) => chosen(0));
+    const open = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Pictures", hidden);
+    };
+
+    test("a link is added to those that are there", async () => {
+        const server = filled();
+        await open(server);
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "example.org/b");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.body.links).toEqual([
+                { url: "https://example.com/a", title: "Pictures" },
+                { url: "https://example.org/b", title: "" },
+            ])
+        );
+    });
+
+    test("words that are no address stay in the field", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = filled();
+        await open(server);
+        await fireEvent.press(button("Add link"));
+        const field = screen.getByLabelText("Add link");
+        await fireEvent.changeText(field, "not a link");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() => expect(alert).toHaveBeenCalledWith("That is not a web address"));
+        expect(server.written).toEqual([]);
+        expect(screen.getByLabelText("Add link").props.value).toBe("not a link");
+        alert.mockRestore();
+    });
+
+    test("a link and a file are taken off after asking", async () => {
+        const server = filled();
+        const asked = sure();
+        await open(server);
+        await chooseFrom("Options for Pictures", "Remove “Pictures”");
+        await waitFor(() => expect(server.written.at(-1)!.body.links).toEqual([]));
+        await chooseFrom("Options for plan.pdf", "Remove “plan.pdf”");
+        await waitFor(() =>
+            expect(server.written.at(-1)!.path).toBe("delete /api/v2/task/attachment/")
+        );
+        asked.mockRestore();
+    });
+
+    test("a chosen file goes up", async () => {
+        await open(filled());
+        await chooseFrom("Add a file", "Files");
+        await waitFor(() =>
+            expect(attachToTask).toHaveBeenCalledWith(
+                "1",
+                expect.objectContaining({ name: "a.pdf" })
+            )
+        );
     });
 });

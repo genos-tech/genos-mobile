@@ -147,7 +147,8 @@ export interface TaskPage {
         /** By the other task's id: what takes that "blocks" away. */
         edges?: Record<string, number>;
         links: { title: string; url: string }[];
-        files: { name: string; url: string; kind: MediaKind }[];
+        /** `id` is missing in a page kept by an older version of the app. */
+        files: { id?: number; name: string; url: string; kind: MediaKind }[];
     };
     children: TaskRow[];
     /** How many of the tasks under it are finished, of how many. */
@@ -566,6 +567,18 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             await api.put("/api/v2/task/", { task_id: Number(id), custom_field_values: values });
         },
 
+        /** All the links of a task at once. */
+        async setLinks(id: string, links: { url: string; title: string }[]) {
+            await api.put("/api/v2/task/", { task_id: Number(id), links });
+        },
+
+        async removeFile(id: string, fileId: number) {
+            await api.delete("/api/v2/task/attachment/", {
+                task: id,
+                attachment_id: String(fileId),
+            });
+        },
+
         /** Where a task hangs. Null takes it out. */
         async move(id: string, to: { parent: string | null } | { milestone: number | null }) {
             await api.put("/api/v2/task/", {
@@ -742,6 +755,7 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     files: rowsOf(whole?.attachments).flatMap((file) =>
                         text(file.file_url)
                             ? {
+                                  id: numberOf(file.attachment_id) ?? undefined,
                                   url: text(file.file_url),
                                   name: text(file.name),
                                   kind: kindOf(file),

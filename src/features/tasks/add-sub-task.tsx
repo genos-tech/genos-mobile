@@ -14,6 +14,7 @@ export function AddSubTask({
     label,
     canAdd,
     onAdd,
+    link = false,
 }: {
     /** A milestone has tasks, a task has sub-tasks. */
     label: string;
@@ -21,6 +22,8 @@ export function AddSubTask({
     canAdd: () => boolean;
     /** Rejects when it was not added. `id` stays the same for the same words. */
     onAdd: (title: string, id: string) => Promise<void>;
+    /** The line is for the address of a web page. */
+    link?: boolean;
 }) {
     const t = useMessages();
     const scale = useIconScale();
@@ -32,7 +35,7 @@ export function AddSubTask({
     const open = () => {
         if (canAdd()) setText("");
     };
-    useTestPress("task-add", open);
+    useTestPress(link ? "task-add-link" : "task-add", open);
 
     const add = async () => {
         const title = (text ?? "").replace(/\s+/g, " ").trim();
@@ -78,13 +81,18 @@ export function AddSubTask({
             <LineSymbol name="plus" tintColor={colors.textTertiary} size={15 * scale} />
             <TextInput
                 accessibilityLabel={label}
-                placeholder={t.tasks.newTitle}
+                placeholder={link ? "https://" : t.tasks.newTitle}
+                {...(link && {
+                    keyboardType: "url" as const,
+                    autoCapitalize: "none" as const,
+                    autoCorrect: false,
+                })}
                 placeholderTextColor={colors.textTertiary}
                 autoFocus
                 returnKeyType="done"
                 // The keyboard stays for the next one.
                 submitBehavior="submit"
-                maxLength={255}
+                maxLength={link ? 2000 : 255}
                 editable={!busy}
                 value={text}
                 onChangeText={setText}

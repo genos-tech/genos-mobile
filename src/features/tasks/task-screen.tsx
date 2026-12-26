@@ -26,6 +26,7 @@ import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
 import { ListWithField } from "@/features/chat/conversation";
+import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
@@ -66,6 +67,7 @@ import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { AddSubTask } from "./add-sub-task";
+import { useAttach } from "./use-attach";
 import { useCustomFields } from "./use-custom-fields";
 import { type Relation, useRelations } from "./use-relations";
 import { TagChips } from "./tag-chip";
@@ -655,50 +657,119 @@ function AddLine({ page: { task, statuses } }: { page: TaskPage }) {
 function Attached({ task }: { task: TaskPage["task"] }) {
     const t = useMessages();
     const scale = useIconScale();
+    const attach = useAttach(task);
+    const editable = task.projectId !== null;
+    const more = (name: string, items: MenuItem[]) => (
+        <Menu
+            label={format(t.tasks.optionsFor, { name })}
+            items={items}
+            style={{
+                width: MIN_TOUCH,
+                height: MIN_TOUCH,
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            <SymbolView name="ellipsis" tintColor={colors.textSecondary} size={17 * scale} />
+        </Menu>
+    );
     return (
         <View>
-            {task.links.length ? <Heading text={t.tasks.links} count={0} /> : null}
+            {task.links.length || editable ? <Heading text={t.tasks.links} count={0} /> : null}
             {task.links.map((link, index) => (
-                <CardRow
-                    key={link.url}
-                    {...placeOf(index, task.links.length)}
-                    indent={22 * scale + 12}
-                    label={link.title || link.url}
-                    onPress={() => openAddress(link.url)}
+                <View key={link.url} style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                        <CardRow
+                            {...placeOf(index, task.links.length)}
+                            indent={22 * scale + 12}
+                            label={link.title || link.url}
+                            onPress={() => openAddress(link.url)}
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 12,
+                                minHeight: 48,
+                                paddingVertical: 10,
+                            }}
+                        >
+                            <SymbolView
+                                name="link"
+                                tintColor={colors.textSecondary}
+                                size={22 * scale}
+                            />
+                            <ThemedText
+                                numberOfLines={2}
+                                style={{ flex: 1, color: colors.accentText }}
+                            >
+                                {link.title || link.url}
+                            </ThemedText>
+                        </CardRow>
+                    </View>
+                    {editable
+                        ? more(
+                              link.title || link.url,
+                              attach.linkItems(link.url, link.title || link.url)
+                          )
+                        : null}
+                </View>
+            ))}
+            {editable ? (
+                <AddSubTask
+                    link
+                    label={t.tasks.addLink}
+                    canAdd={attach.canAdd}
+                    onAdd={attach.addLink}
+                />
+            ) : null}
+            {task.files.length || editable ? <Heading text={t.tasks.files} count={0} /> : null}
+            {task.files.length ? (
+                <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
+                    {task.files.map(({ id, url, name, kind }) => (
+                        <View
+                            key={url}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+                        >
+                            <View style={{ flex: 1 }}>
+                                <Media
+                                    block={{
+                                        key: url,
+                                        depth: 0,
+                                        kind: "media",
+                                        media: kind,
+                                        url,
+                                        name,
+                                        caption: "",
+                                    }}
+                                />
+                            </View>
+                            {editable && id !== undefined
+                                ? more(name, attach.fileItems(id, name))
+                                : null}
+                        </View>
+                    ))}
+                </View>
+            ) : null}
+            {editable ? (
+                <Menu
+                    label={t.tasks.addFile}
+                    items={attach.sources}
                     style={{
                         flexDirection: "row",
                         alignItems: "center",
-                        gap: 12,
-                        minHeight: 48,
-                        paddingVertical: 10,
+                        gap: spacing.sm,
+                        minHeight: MIN_TOUCH,
+                        paddingHorizontal: spacing.md,
                     }}
                 >
-                    <SymbolView name="link" tintColor={colors.textSecondary} size={22 * scale} />
-                    <ThemedText numberOfLines={2} style={{ flex: 1, color: colors.accentText }}>
-                        {link.title || link.url}
+                    {attach.busy ? (
+                        <ActivityIndicator size="small" color={colors.textSecondary} />
+                    ) : (
+                        <LineSymbol name="plus" tintColor={colors.accentText} size={15 * scale} />
+                    )}
+                    <ThemedText style={{ flexShrink: 1, color: colors.accentText }}>
+                        {t.tasks.addFile}
                     </ThemedText>
-                </CardRow>
-            ))}
-            {task.files.length ? (
-                <>
-                    <Heading text={t.tasks.files} count={0} />
-                    <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
-                        {task.files.map(({ url, name, kind }) => (
-                            <Media
-                                key={url}
-                                block={{
-                                    key: url,
-                                    depth: 0,
-                                    kind: "media",
-                                    media: kind,
-                                    url,
-                                    name,
-                                    caption: "",
-                                }}
-                            />
-                        ))}
-                    </View>
-                </>
+                </Menu>
             ) : null}
         </View>
     );

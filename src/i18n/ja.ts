@@ -680,6 +680,10 @@ export const ja: Messages = {
         noneToChoose: "選べるものがありません",
         save: "保存",
         someone: "メンバー",
+        addLink: "リンクを追加",
+        addFile: "ファイルを追加",
+        notALink: "ウェブアドレスではありません",
+        optionsFor: "{name}のメニュー",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",
