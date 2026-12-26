@@ -340,6 +340,9 @@ test("the dot is on a direct chat with somebody online, and gone without a conne
     expect(dots()).toHaveLength(1);
     expect(spoken("Chat a")).toContain("Online");
     expect(spoken("Chat b")).not.toContain("Online");
+    // The dot is placed on the picture: the view that holds both is no wider than the picture.
+    const holder = screen.getByTestId("picture-with-dot", { includeHiddenElements: true });
+    expect(holder).toHaveStyle({ width: 64, height: 64 });
     // Only the row it is about is drawn again.
     expect(jest.mocked(chatRow).mock.calls.map(([row]) => row.id)).toEqual(["a"]);
     await act(() => chats.onOffline());

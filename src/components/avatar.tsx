@@ -81,7 +81,9 @@ export function Avatar({
     );
     if (!online) return circle;
     return (
-        <View>
+        // The picture's own size: a row that stacks at large text stretches a view that has none,
+        // and the dot, placed from its end, then stands at the far side of the row.
+        <View testID="picture-with-dot" style={{ width: size, height: size }}>
             {circle}
             <View
                 testID="online-dot"
