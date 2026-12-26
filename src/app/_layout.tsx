@@ -213,6 +213,16 @@ function Root() {
                                 title: t.todos.title,
                             }}
                         />
+                        <Stack.Screen
+                            name="new-todo"
+                            options={{
+                                ...sheet,
+                                // As high as the field and its choices, above the keyboard.
+                                sheetAllowedDetents: "fitToContents",
+                                headerShown: false,
+                                title: t.todos.add,
+                            }}
+                        />
                         {/* One of a list: a status, a priority, a person. */}
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
