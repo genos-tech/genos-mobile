@@ -873,7 +873,7 @@ export const ja: Messages = {
         hidden: "Genosからのメールは、Appleがあなたに転送します。",
         terms: "利用規約",
         privacy: "プライバシーポリシー",
-        agree: "アカウントを作成すると、両方に同意したことになります。",
+        agree: "作成すると、両方に同意したことになります。",
         create: "同意してアカウントを作成",
         back: "アカウントを持っています",
         useOther: "以前と同じ方法でサインインしてください。",

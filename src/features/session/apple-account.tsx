@@ -39,7 +39,11 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
 
     return (
         <FormScreen onLayout={() => markScreenOpened("apple-account")}>
-            <ThemedText variant="largeTitle" accessibilityRole="header">
+            <ThemedText
+                variant="largeTitle"
+                accessibilityRole="header"
+                style={{ fontWeight: "700" }}
+            >
                 {t.title}
             </ThemedText>
             {signup.email ? (
@@ -53,7 +57,15 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
             ) : null}
             <View>
                 <ThemedText variant="secondary">{t.agree}</ThemedText>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md }}>
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        columnGap: spacing.md,
+                        // A link's own space, taken back: its words start under the sentence.
+                        marginHorizontal: -spacing.sm,
+                    }}
+                >
                     {(["terms", "privacy"] as const).map((page) => (
                         <Button
                             key={page}
