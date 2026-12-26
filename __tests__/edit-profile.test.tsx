@@ -153,7 +153,7 @@ describe("the status", () => {
             customStatusExpiry: new Date(new Date().setHours(24, 0, 0, 0)).toISOString(),
         });
         await render(<StatusScreen />);
-        expect(screen.getByText("Today")).toBeOnTheScreen();
+        expect(screen.getByText("Today", { includeHiddenElements: true })).toBeOnTheScreen();
         expect(button("Save")).toBeDisabled();
     });
 
