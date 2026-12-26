@@ -156,6 +156,33 @@ do {
     check("cancelled", answer.problem == .cancelled && size(file) == nil, answer)
 }
 
+// Several at once, and one of them given up: each ends for itself.
+do {
+    let done = DispatchGroup()
+    let lock = NSLock()
+    var answers: [Int: Transfer.Answer] = [:]
+    let files = (0..<6).map { _ in folder.appendingPathComponent(UUID().uuidString) }
+    let transfers = files.indices.map { n in
+        done.enter()
+        return Transfer(
+            onProgress: { _ in },
+            onEnd: { answer in
+                lock.lock()
+                answers[n] = answer
+                lock.unlock()
+                done.leave()
+            })
+    }
+    for (n, transfer) in transfers.enumerated() {
+        transfer.download(request(n == 0 ? "/slow" : "/file?w=800"), to: files[n], most: 1_000_000)
+    }
+    Thread.sleep(forTimeInterval: 0.3)
+    transfers[0].cancel()
+    check("several at once end", done.wait(timeout: .now() + 15) == .success)
+    check("the one given up is cancelled", answers[0]?.problem == .cancelled, answers)
+    check("and the others are saved", (1..<6).allSatisfy { size(files[$0]) == 13 }, answers)
+}
+
 // The system's web cache, with sessions made as any library makes them.
 do {
     let caches = folder.appendingPathComponent("caches")
@@ -250,6 +277,7 @@ struct Report: Decodable {
         let url: String
         let authorization: String?
         let cookie: String?
+        let port: Int
     }
     struct Upload: Decodable {
         let type: String
@@ -279,6 +307,8 @@ check("the other server heard nothing", report.other == 0, report.other)
 check("nothing was asked after a cancel", !report.own.contains { $0.url == "/never" }, report)
 check("the session went along", report.own.allSatisfy { $0.authorization == "Bearer secret" }, report)
 check("no cookie was sent", report.own.allSatisfy { $0.cookie == nil }, report)
+let ports = report.own.filter { $0.url == "/file" }.map { $0.port }
+check("downloads share a connection", Set(ports).count < ports.count, ports)
 check("nothing came from a cache", report.own.filter { $0.url == "/file" }.count == 3, report)
 check(
     "nor when a session of the system asked",
