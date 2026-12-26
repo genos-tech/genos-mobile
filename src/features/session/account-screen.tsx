@@ -6,6 +6,8 @@ import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { useDataState } from "@/features/data/data";
+import { openPersonUnder } from "@/features/people/open-person";
 import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
@@ -61,6 +63,9 @@ export function AccountScreen() {
                         format(t.account.signedInAs, { name: account?.name ?? "" }),
                         account?.email,
                     ].join(", ")}
+                    onPress={
+                        account ? () => openPersonUnder(account.userId, account.name) : undefined
+                    }
                     style={{
                         flexDirection: large ? "column" : "row",
                         alignItems: large ? "flex-start" : "center",
@@ -74,10 +79,11 @@ export function AccountScreen() {
                         userId={account?.userId}
                         onSheet
                     />
-                    <View style={{ flexShrink: 1, gap: 2 }}>
+                    <View style={{ flex: large ? undefined : 1, gap: 2 }}>
                         <ThemedText variant="title3">{account?.name}</ThemedText>
                         <ThemedText variant="secondary">{account?.email}</ThemedText>
                     </View>
+                    {large ? null : <Chevron />}
                 </CardRow>
                 {team === null ? null : (
                     <Row
@@ -85,6 +91,10 @@ export function AccountScreen() {
                         icon="person.2"
                         text={t.account.team}
                         value={team}
+                        onPress={() => {
+                            router.back();
+                            router.push("/team");
+                        }}
                     />
                 )}
             </View>
@@ -117,20 +127,34 @@ export function AccountScreen() {
 /** Its name, empty until it is known, and null when it cannot be known now. */
 function useTeamName(id: string | null): string | null {
     const [name, setName] = useState<string | null>("");
+    const data = useDataState();
+    const profiles = data.status === "ready" ? data.data.teamProfiles : null;
     useEffect(() => {
         let current = true;
         const asked = api ? myTeams(api) : testTeams();
         const found = asked?.then((teams) => teams.find((team) => team.id === id)?.name || null);
         void (found ?? Promise.resolve(null))
             .catch(() => null)
+            // As it was the last time: its page opens without a connection too.
+            .then(async (name) => name ?? (await profiles?.kept().catch(() => null))?.name ?? null)
             .then((name) => {
                 if (current) setName(name);
             });
         return () => {
             current = false;
         };
-    }, [id]);
+    }, [id, profiles]);
     return name;
+}
+
+function Chevron() {
+    return (
+        <SymbolView
+            name="chevron.forward"
+            tintColor={colors.textTertiary}
+            size={14 * useIconScale()}
+        />
+    );
 }
 
 function Row({
@@ -158,12 +182,15 @@ function Row({
     if (busy) end = <ActivityIndicator color={colors.textSecondary} />;
     else if (value !== undefined) {
         end = (
-            <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>{value}</ThemedText>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 }}>
+                <ThemedText style={{ flexShrink: 1, color: colors.textSecondary }}>
+                    {value}
+                </ThemedText>
+                {onPress ? <Chevron /> : null}
+            </View>
         );
     } else if (!danger) {
-        end = (
-            <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={14 * scale} />
-        );
+        end = <Chevron />;
     }
     return (
         <CardRow

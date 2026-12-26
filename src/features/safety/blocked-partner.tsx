@@ -8,6 +8,7 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import type { ChatProfile } from "@shared/chat-profile";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
@@ -21,12 +22,18 @@ export interface Partner {
 
 /** The other person of a direct chat, while report and block is on; null for every other chat. */
 export function usePartner(
-    chat: Chat | null | undefined
+    chat: Chat | null | undefined,
+    /** Of a chat that is not in the list: a new one, or one that was archived. */
+    unlisted?: ChatProfile | null
 ): (Partner & { blocked: boolean }) | null {
     const safety = useSafety();
     const state = useSafetyState();
-    if (!state?.on || chat?.kind !== ChatKind.direct) return null;
-    const { userId, userName } = (chat.dmPartner ?? {}) as { userId?: string; userName?: string };
+    if (!state?.on || (chat ?? unlisted)?.kind !== ChatKind.direct) return null;
+    const { userId, userName } = (
+        chat
+            ? (chat.dmPartner ?? {})
+            : { userId: unlisted?.partner?.userId, userName: unlisted?.partner?.name }
+    ) as { userId?: string; userName?: string };
     if (!userId || userId === safety?.userId) return null;
     return { id: userId, name: userName ?? "", blocked: state.ids.has(userId) };
 }

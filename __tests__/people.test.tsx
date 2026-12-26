@@ -1,11 +1,16 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 
+import { Face } from "@/features/people/face";
 import { GroupScreen } from "@/features/people/group-screen";
 import { PersonScreen } from "@/features/people/person-screen";
+import { TeamScreen } from "@/features/people/team-screen";
 import { type Api, ApiError } from "@shared/api";
 import { createMentionGroups } from "@shared/mention-group";
 import { createProfilePictures } from "@shared/profile-pictures";
+import { createTeamProfiles } from "@shared/team-profile";
+
+import { safetyOf } from "./helpers/safety";
 
 const mockData: Record<string, unknown> = {};
 const mockPush = jest.fn();
@@ -74,6 +79,7 @@ function serve(answers: Record<string, unknown>) {
     const groups = createMentionGroups({ store, api });
     mockData.profilePictures = people;
     mockData.mentionGroups = groups;
+    mockData.teamProfiles = createTeamProfiles({ store, api, teamId: "t1" });
     mockData.starter = { direct: jest.fn(async () => "c9") };
     return { get, people, groups, kept, answers };
 }
@@ -101,6 +107,22 @@ test("a person's page is there from the phone's copy, and then as they are now",
     expect(screen.getByLabelText(/^Local time, .*Nairobi$/)).toBeOnTheScreen();
     expect(screen.getByLabelText("Status, Away")).toBeOnTheScreen();
     expect(screen.getByLabelText("Joined, Mar 4, 2025")).toBeOnTheScreen();
+});
+
+test("what they wrote about themselves is formatted, and a screen reader gets to its links", async () => {
+    const about = "I draw **signs**. [Style guide](https://example.com/style)";
+    const { people } = serve({ getTeamMembers: list({ ...ben, aboutMe: about }) });
+    await people.refresh();
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.queryByText(/\*\*|\]\(/)).toBeNull();
+    const link = screen.getByText("Style guide");
+    // Inside one accessible row the link would have no stop of its own.
+    let around = link.parent;
+    while (around) {
+        if (around.type === "View") expect(around.props.accessible).not.toBe(true);
+        around = around.parent;
+    }
 });
 
 test("writing to them opens the chat with them, and says when it cannot", async () => {
@@ -229,4 +251,68 @@ test("a mention group that is gone says so, and nothing of it is kept", async ()
     await settle();
     expect(screen.getByText("This group isn’t available")).toBeOnTheScreen();
     expect(kept.get("mention-group:7")).toBe("null");
+});
+
+test("the team's page shows its own people, who owns it, and leads to each", async () => {
+    const team = {
+        teamId: "t1",
+        teamName: "Kiosk Works",
+        teamImgPath: "",
+        teamOwnerId: "ben",
+        tsCreatedAt: "2024-09-02T10:00:00Z",
+    };
+    const { answers, get } = serve({
+        getMyTeams: [team, { ...team, teamId: "t2", teamName: "Other" }],
+        getTeamMembers: list(ben, mika, clara),
+    });
+    await render(<TeamScreen />);
+    await settle();
+    expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ben Okafor, Owner, Designer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+    // She works with the team and is in another one.
+    expect(screen.queryByText("Clara")).toBeNull();
+    expect(screen.getByLabelText("Created, Sep 2, 2024")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText("Mika Lund (you)"));
+    expect(router.push).toHaveBeenCalledWith("/person/me?name=Mika%20Lund");
+    // The next time without a network it is there from the phone's copy.
+    await screen.unmount();
+    answers.getMyTeams = answers.getTeamMembers = new ApiError("offline");
+    get.mockClear();
+    await render(<TeamScreen />);
+    await settle();
+    expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you)")).toBeOnTheScreen();
+});
+
+test("a face opens its person, and one of nobody known does nothing", async () => {
+    await render(
+        <>
+            <Face alone name="Ben" size={32} userId="ben" />
+            <Face alone name="Someone" size={32} />
+        </>
+    );
+    const [face, ...more] = screen.getAllByRole("button");
+    expect(more).toEqual([]);
+    expect(face).toHaveProp("hitSlop", 6);
+    await fireEvent.press(face!);
+    expect(router.push).toHaveBeenCalledWith("/person/ben?name=Ben");
+});
+
+test("the one page of a person also reports and blocks them", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const { safety } = await safetyOf();
+    mockData.safety = safety;
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByRole("button", { name: "Report person" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Block" })).toBeOnTheScreen();
+    // Not one's own.
+    await screen.unmount();
+    await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    safety.stop();
+    delete mockData.safety;
 });

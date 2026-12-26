@@ -289,6 +289,18 @@ test("someone blocked on this device is not found, also without the server's mar
     expect((await ask("printer")).hits).toEqual([]);
 });
 
+test("the search inside one chat leaves a blocked person out, also later", async () => {
+    const blocked = new Set<string>();
+    const { ask } = await setup([message(1, "printer")], {
+        api: null,
+        channelId: "c1",
+        blocked: () => blocked,
+    });
+    expect((await ask("printer")).hits).toHaveLength(1);
+    blocked.add((message(1, "").sender as { userId: string }).userId);
+    expect((await ask("print")).hits).toEqual([]);
+});
+
 test("a server that could not look everywhere says so", async () => {
     const { ask, server } = await setup([]);
     server.answer = () => ({ results: [], degraded: true });
@@ -443,4 +455,77 @@ test("a word in very many messages: the newest ones, and quickly", async () => {
     await store.find(["19 of"], { before: null, limit: 200 });
     // Every message is looked at: about 0.05 seconds here, with room for a busy machine.
     expect(performance.now() - began).toBeLessThan(2_000);
+});
+
+/** A row as genos-api gives it with one result for each message. */
+const found = (n: number, over: Record<string, unknown> = {}) => ({
+    ...result({ message_id: message(n, "").id, snippet: `printer ${n}` }),
+    is_thread_reply: false,
+    sender_id: "kim",
+    sender_name: "Kim Sato",
+    sent_at: message(n, "").tsSent,
+    ...over,
+});
+const perMessage = (rows: unknown[], hasMore = false) => ({
+    results: rows,
+    per_message: true,
+    has_more: hasMore,
+});
+
+test("in one chat the server searches all of it, one result for each message", async () => {
+    const { ask, search, server, store } = await setup(
+        [message(50, "printer now")],
+        { channelId: "c1" },
+        true
+    );
+    server.answer = () => perMessage([found(50), found(7), found(3, { sender_id: null })]);
+    const state = await ask("printer");
+    expect(server.asked).toEqual([
+        expect.objectContaining({ chat_id: "c1", per_message: true, limit: MOST_HITS }),
+    ]);
+    expect(state.hits.map((hit) => hit.messageId)).toEqual(["m00050", "m00007", "m00003"]);
+    // Who wrote it and when, for a message this phone does not have.
+    expect(state.hits[1]).toMatchObject({
+        sender: { userId: "kim", name: "Kim Sato" },
+        at: Date.parse(message(7, "").tsSent),
+        rootId: null,
+    });
+    expect(state.hits[2]).toMatchObject({ sender: null });
+    expect(marked(state.hits[1]!)).toEqual(["printer"]);
+    // Nothing left to fetch and search on the phone.
+    expect(state).toMatchObject({ older: "end", back: null, more: false });
+    const oldest = jest.spyOn(store, "oldest");
+    await search.searchOlder();
+    expect(oldest).not.toHaveBeenCalled();
+});
+
+test("all chats: a reply opens its thread, and a task's comment its task", async () => {
+    const { ask, server } = await setup([
+        message(1, "", { body: [], bodyText: "Order paper", taskId: 57 }),
+    ]);
+    server.answer = () =>
+        perMessage([found(9, { is_thread_reply: true, thread_id: "m00001" })], true);
+    const state = await ask("printer");
+    expect(server.asked[0]).toMatchObject({ per_message: true });
+    expect(server.asked[0]).not.toHaveProperty("chat_id");
+    expect(state.hits).toMatchObject([{ rootId: "m00001", taskId: "57", messageId: "m00009" }]);
+    expect(state.more).toBe(true);
+});
+
+test("the first message of a thread is not a reply of it", async () => {
+    const { ask, server } = await setup([]);
+    server.answer = () => perMessage([found(9, { thread_id: message(9, "").id })]);
+    expect((await ask("printer")).hits[0]).toMatchObject({ rootId: null });
+});
+
+test("in one chat, without the server, older messages can still be searched", async () => {
+    const { ask, search, server } = await setup([message(50, "x")], { channelId: "c1" }, true);
+    server.answer = () => {
+        throw new ApiError("server", 503);
+    };
+    expect(await ask("printer")).toMatchObject({ server: "failed", older: "more" });
+    server.answer = () => perMessage([found(7)]);
+    search.again();
+    await until(() => search.get().server === "done");
+    expect(search.get()).toMatchObject({ older: "end", hits: [{ messageId: "m00007" }] });
 });

@@ -38,6 +38,7 @@ export default function TabStack({ segment }: { segment: string }) {
             />
             <Stack.Screen name="chat/[id]" options={solidBar} />
             <Stack.Screen name="chat/[id]/thread/[root]" options={solidBar} />
+            <Stack.Screen name="chat/[id]/profile" />
             <Stack.Screen name="note/[id]" options={solidBar} />
             <Stack.Screen name="task/[id]" options={edgeBack} />
             <Stack.Screen name="task/[id]/description" options={solidBar} />
@@ -48,6 +49,7 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="project/[id]/profile" />
             <Stack.Screen name="person/[id]" />
             <Stack.Screen name="group/[id]" />
+            <Stack.Screen name="team" />
         </Stack>
     );
 }

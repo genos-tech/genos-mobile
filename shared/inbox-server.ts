@@ -425,6 +425,9 @@ export function createInboxServer(api: Api, teamId: string) {
         markFeed: (ids: string[]) =>
             api.put<unknown>("/api/v3/activities/read-batch/", { activity_ids: ids }),
 
+        unmarkFeed: (id: string) =>
+            api.put<unknown>(`/api/v3/activities/${id}/read/`, { is_read: false }),
+
         /** The server takes one answer to a question, so a repeat changes nothing. */
         answer: (question: Question, answer: { choice?: string; text?: string }) =>
             api.post<unknown>("/api/v2/task/questions/answer/", {

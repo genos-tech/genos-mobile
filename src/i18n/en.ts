@@ -106,6 +106,7 @@ export const en = {
             unnamed: "Chat",
             said: "{name}: {text}",
             unread: "{count} unread",
+            marked: "Unread",
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
@@ -173,6 +174,8 @@ export const en = {
     inbox: {
         requests: "Requests",
         activities: "Activities",
+        /** Said after "Done", next to "Undo". */
+        marked: "Marked done",
         offline: "Offline. Inbox as of {time}",
         empty: {
             title: "All caught up",
@@ -491,6 +494,7 @@ export const en = {
     /** Actions of a row that is swiped aside or held. */
     swipe: {
         read: "Read",
+        unread: "Unread",
         mute: "Mute",
         unmute: "Unmute",
         pin: "Pin",
@@ -683,6 +687,13 @@ export const en = {
             body: "It was deleted, or you can’t open it.",
         },
         failed: { title: "Couldn’t load the notes", body: "Genos didn’t answer." },
+        /** Over the device's copy of a note, while the editor is not there. */
+        copy: {
+            opening: "Opening the editor",
+            offline: "Offline. Editing needs a connection",
+            failed: "Couldn’t open the editor",
+            edit: "Edit",
+        },
     },
     ask: {
         open: "Ask Genos",
@@ -1061,6 +1072,12 @@ export const en = {
         },
         failed: { title: "Couldn’t load the profile", body: "Genos didn’t answer." },
     },
+    /** The page of the team that is open. */
+    team: {
+        title: "Team",
+        guest: "You are a guest in this team",
+        failed: { title: "Couldn’t load the team", body: "Genos didn’t answer." },
+    },
     /** The people that a name such as "@design" stands for. */
     mentionGroup: {
         title: "Mention group",
@@ -1069,6 +1086,25 @@ export const en = {
             body: "It was deleted, or you can’t see it.",
         },
         failed: { title: "Couldn’t load the group", body: "Genos didn’t answer." },
+    },
+    chatPage: {
+        title: "Chat",
+        about: "About this chat",
+        loadingMembers: "Loading the members",
+        membersFailed: "Couldn’t load the members",
+        archived: {
+            title: "This group is archived",
+            body: "It is read-only: no new messages until it is unarchived. Nothing has been removed.",
+        },
+        /** In the place of the message box. */
+        readOnly: "This group is archived. You can read it.",
+        hidden: "Messages older than {days} days are hidden on your plan.",
+        shared: "{team} shared this chat with your team",
+        external: "People from another team are in this chat",
+        mute: "Mute",
+        pin: "Pin in the chat list",
+        creator: "Creator",
+        showAll: "Show all {count}",
     },
     error: {
         title: "Something went wrong",

@@ -15,18 +15,21 @@ import {
     View,
 } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
+import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ListWithField } from "@/features/chat/conversation";
 import { MessageBody } from "@/features/chat/message-body";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { Media } from "@/features/files/media";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { CommentMenu, useCommentFold } from "@/features/safety/comment-safety";
 import { FoldLine } from "@/features/safety/fold-line";
 import { useMessages } from "@/i18n";
@@ -345,7 +348,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             quiet: !people.length,
             mark:
                 people.length === 1 ? (
-                    <Avatar
+                    <Face
                         name={people[0]!}
                         size={26 * scale}
                         userId={
@@ -354,6 +357,8 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
                     />
                 ) : null,
             choose: edit.assignee,
+            person:
+                people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
             busy: edit.asking,
         },
         {
@@ -410,9 +415,12 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     return (
         <View>
             <View style={{ paddingHorizontal: spacing.md, paddingTop: 6, gap: 12 }}>
-                <ThemedText variant="title" accessibilityRole="header" selectable>
-                    {task.title}
-                </ThemedText>
+                <EmojiText
+                    variant="title"
+                    accessibilityRole="header"
+                    selectable
+                    text={task.title}
+                />
                 <View style={{ flexDirection: "row", paddingBottom: 12 }}>
                     {edit.offline ? (
                         <StatusPill {...pill} onPress={edit.sayOffline} />
@@ -550,13 +558,16 @@ interface Field {
     menu?: { items: MenuItem[]; testPress: string };
     /** What is asked for before that is on its way. */
     busy?: boolean;
+    /** Whose picture is the mark. */
+    person?: { userId: string; name: string } | null;
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, menu, busy } = field;
+    const { name, value, quiet, color, mark, open, choose, menu, busy, person } = field;
+    const t = useMessages();
     const row = (held?: boolean) => (
         <CardRow
             first={first}
@@ -565,6 +576,15 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
             label={`${name}, ${value}`}
             onPress={open ?? choose}
             busy={busy}
+            spoken={
+                person
+                    ? spokenActions({
+                          key: "person",
+                          title: t.person.title,
+                          run: () => openPerson(person.userId, person.name),
+                      })
+                    : undefined
+            }
             style={{
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",
@@ -647,7 +667,7 @@ function Comment({
                 ...(marked && { backgroundColor: colors.accentSubtle }),
             }}
         >
-            <Avatar name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
+            <Face alone name={comment.by.name} size={PICTURE} userId={comment.by.userId} />
             <View style={{ flex: 1, gap: 2 }}>
                 {line ? (
                     <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />

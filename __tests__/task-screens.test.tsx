@@ -410,6 +410,25 @@ describe("one task", () => {
         }
     );
 
+    test("a blocked person's comment that arrives while the task is open is folded", async () => {
+        const server = detailed();
+        const made = await testTasks(server);
+        const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+        jest.mocked(useDataState).mockReturnValue({
+            status: "ready",
+            data: { tasks: made.tasks, files: null, outgoing: null, chats: typed(), safety },
+        } as unknown as DataState);
+        await render(<TaskScreen id="5" />);
+        expect(await screen.findByText("Comment 32")).toBeOnTheScreen();
+        server.comments["5"]!.push(comment(33, { senderId: "ben", senderName: "Ben Okafor" }));
+        await act(async () => {
+            made.tasks.onEvent("task.comment_changed", { taskId: 5 });
+        });
+        expect(await screen.findByText("Comment from Ben Okafor", hidden)).toBeOnTheScreen();
+        expect(screen.queryByText("Comment 33")).toBeNull();
+        safety.stop();
+    });
+
     test("everything about it", async () => {
         await show(detailed(), <TaskScreen id="5" />);
         expect(await screen.findByText("Paper for guests")).toBeOnTheScreen();

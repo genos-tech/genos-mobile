@@ -33,6 +33,7 @@ import type { Person } from "@shared/mentions";
 
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
@@ -67,7 +68,7 @@ export function ThreadScreen({
     const chat = useChat(chatId);
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(me, times);
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;
 
@@ -77,15 +78,15 @@ export function ThreadScreen({
     );
     const written = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
     const partner = usePartner(chat);
-    const dated = useMemo(
-        () =>
-            written.map((message, i) => ({
-                message,
-                // A run ends at the line under the first message, and where a new day begins.
-                newDay: i < 2 || daysBetween(sentAt(written[i - 1]!), sentAt(message)) !== 0,
-            })),
-        [written]
-    );
+    /** Oldest first, as folding reads them; the replies come newest first. */
+    const dated = useMemo(() => {
+        const oldest = [...replies].reverse();
+        return (root ? [root, ...oldest] : oldest).map((message, i, all) => ({
+            message,
+            // A run ends at the line under the first message, and where a new day begins.
+            newDay: i < 2 || daysBetween(sentAt(all[i - 1]!), sentAt(message)) !== 0,
+        }));
+    }, [root, replies]);
     const foldOf = useFolds(dated, chat?.kind, messageId);
     const ready = status === "ready";
     const list = useRef<FlatList<Item>>(null);
@@ -171,6 +172,13 @@ export function ThreadScreen({
         const before = items[index - 1] ?? root;
         const at = sentAt(item);
         const startsDay = before && daysBetween(sentAt(before), at) !== 0;
+        // A line stands between the message and its first reply.
+        const above = items[index - 1];
+        const joined =
+            !startsDay &&
+            // Who wrote it is said again under a message that is folded away.
+            !(above && !isUnsent(above) && foldOf(above.id)?.hidden) &&
+            joins(above, item, { me: userId, thread: true });
         return (
             <MessageRow
                 item={item}
@@ -178,6 +186,7 @@ export function ThreadScreen({
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
                 isNew={false}
+                joined={joined}
                 found={index === found}
                 onFound={placing.measured}
                 mark={placing.mark}
@@ -254,7 +263,8 @@ export function ThreadScreen({
         <>
             {title}
             <Conversation
-                notice={lost}
+                notice={copied ?? lost}
+                noticeIcon={copied ? "link" : undefined}
                 field={
                     data && partner?.blocked && !editing ? (
                         <BlockedBar person={partner} />

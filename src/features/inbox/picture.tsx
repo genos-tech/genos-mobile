@@ -1,7 +1,7 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Image, View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
+import { Face } from "@/features/people/face";
 import { colors, radius } from "@/theme";
 import type { ActivityRow } from "@shared/inbox-row";
 
@@ -37,5 +37,5 @@ export function Picture({ of }: { of: ActivityRow["picture"] }) {
         // The mark has its own colors and is never tinted.
         return <Image source={genosMark} accessible={false} style={{ width: SIZE, height: 38 }} />;
     }
-    return <Avatar name={of.person} size={SIZE} userId={of.userId} />;
+    return <Face name={of.person} size={SIZE} userId={of.userId} />;
 }

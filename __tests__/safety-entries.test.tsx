@@ -9,11 +9,13 @@ import { filtered } from "@/features/safety/filtered";
 import { ReportAnswer } from "@/features/safety/report-answer";
 import { openReport } from "@/features/safety/actions";
 import { useTimes } from "@/i18n/time";
+import { FlaggedRow } from "@/features/flags/flagged-row";
 import { type Chat, ChatKind, createChats } from "@shared/chats";
 import type { Request } from "@shared/inbox";
 import { type Item, ItemType } from "@shared/inbox-server";
 import type { Message, Unsent } from "@shared/messages";
 import { createRefusals } from "@shared/refusal";
+import { watchBlocks } from "@shared/safety";
 
 import { nodeDatabase } from "./helpers/node-database";
 import { safetyOf } from "./helpers/safety";
@@ -229,4 +231,43 @@ describe("a message that the content filter did not take", () => {
         expect(saveDraft).not.toHaveBeenCalled();
         expect(remove).not.toHaveBeenCalled();
     });
+});
+
+function Flagged() {
+    const times = useTimes();
+    const nothing = () => {};
+    return (
+        <FlaggedRow
+            id="m1"
+            message={message(1, "vik")}
+            chat="Design review"
+            done={false}
+            remindAt={null}
+            times={times}
+            now={Date.parse(sent)}
+            onOpen={nothing}
+            onMark={nothing}
+            onRemind={nothing}
+        />
+    );
+}
+
+test.each([
+    [false, /Stop posting here\./],
+    [true, /Message from Viktor Hale/],
+])("a to-do made of a message, with report and block %s, shows %s", async (on, words) => {
+    await open({ on, blocked: [["vik", "Viktor Hale"]] });
+    await render(<Flagged />);
+    expect(screen.getByLabelText(words)).toBeOnTheScreen();
+});
+
+test("a block and an unblock ask for the lists again, the Inbox among them", async () => {
+    const { safety } = await open({ blocked: [["vik", "Viktor Hale"]] });
+    const changed = jest.fn();
+    const stop = watchBlocks(safety, changed);
+    await safety.unblock("vik");
+    expect(changed).toHaveBeenCalledTimes(1);
+    await safety.block({ id: "vik", name: "Viktor Hale", picture: null, deleted: false });
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
 });

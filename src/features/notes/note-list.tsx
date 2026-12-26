@@ -11,6 +11,7 @@ import { BreathingMark } from "@/components/loading/breathing-mark";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
+import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -103,8 +104,8 @@ export function NoteList({
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            style={{ backgroundColor: colors.grouped }}
-            contentContainerStyle={{ paddingBottom: spacing.lg }}
+            style={[{ backgroundColor: colors.grouped }, unmirrored]}
+            contentContainerStyle={[{ paddingBottom: spacing.lg }, rightToLeftContent]}
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>

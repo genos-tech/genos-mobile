@@ -5,6 +5,7 @@ import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "re
 
 import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { MessageBody } from "@/features/chat/message-body";
 import { ReportAnswer } from "@/features/safety/report-answer";
 import { type Messages, useMessages } from "@/i18n";
@@ -53,6 +54,7 @@ export const Turn = memo(function Turn({
     const t = useMessages().ask;
     const { width } = useWindowDimensions();
     const { question, answer, sources, state } = turn;
+    const said = useSpokenEmoji();
     const running = state === "running";
     const cited = useMemo(
         () => (running ? [] : citedSources(answer, sources)),
@@ -63,7 +65,7 @@ export const Turn = memo(function Turn({
             <View
                 accessible
                 accessibilityRole="text"
-                accessibilityLabel={format(t.question, { text: question })}
+                accessibilityLabel={said(format(t.question, { text: question }))}
                 style={{
                     alignSelf: "flex-end",
                     // Whole points: with a part of one, a line that just fits is measured as two.
@@ -75,7 +77,7 @@ export const Turn = memo(function Turn({
                     backgroundColor: colors.fill,
                 }}
             >
-                <ThemedText style={{ writingDirection: "auto" }}>{question}</ThemedText>
+                <EmojiText style={{ writingDirection: "auto" }} text={question} />
             </View>
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
             {running ? <Working turn={turn} /> : null}

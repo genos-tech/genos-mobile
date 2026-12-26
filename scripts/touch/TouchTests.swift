@@ -10,10 +10,15 @@ final class TouchTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    override func record(_ issue: XCTIssue) {
+    func picture(_ name: String) {
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
+    }
+
+    override func record(_ issue: XCTIssue) {
+        picture("failed")
         super.record(issue)
     }
 
@@ -33,7 +38,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(message.waitForExistence(timeout: 90), "the message is not there")
         sleep(1)
         return message.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: 102, dy: 38 + 22 * line.rawValue))
+            .withOffset(CGVector(dx: 102, dy: 35 + 22 * line.rawValue))
     }
 
     func openChat() {
@@ -71,6 +76,20 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Thread"].exists, "a note")
     }
 
+    func testAPictureOpensThePerson() {
+        openChat()
+        let face = message.coordinate(withNormalizedOffset: .zero)
+        face.withOffset(CGVector(dx: 34, dy: 25)).tap()
+        expect("Profile", "the picture beside a message")
+        back()
+        // Beside the picture, where a finger still means it.
+        face.withOffset(CGVector(dx: 13, dy: 25)).tap()
+        expect("Profile", "the edge of a picture")
+        back()
+        face.withOffset(CGVector(dx: 34, dy: 25)).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "the menu")
+    }
+
     func testFingerThatStaysOrMoves() {
         openChat()
         line(.person).press(forDuration: 0.3)
@@ -104,6 +123,43 @@ final class TouchTests: XCTestCase {
         expect("Thread", "the thread")
         line(.person).tap()
         expect("Profile", "a person in a thread")
+    }
+
+    /// The bars at the bottom keep their place, and the end of a list can be read above them.
+    func testTheBarsStayAtTheEndOfAList() {
+        for (path, tab, last) in [
+            ("/", "Chats", "Front desk"), ("/tasks", "Tasks", nil), ("/inbox", "Inbox", nil),
+            ("/notes", "Notes", nil), ("/project/1", "Chats", nil),
+        ] as [(String, String, String?)] {
+            open(path)
+            let line = app.buttons["Write something down…"].firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 90), path)
+            sleep(2)
+            let bar = app.tabBars.buttons[tab].firstMatch
+            let before = (bar.frame, line.frame)
+            for _ in 0..<4 { app.swipeUp() }
+            sleep(1)
+            picture("end-of-\(path == "/" ? "chats" : String(path.split(separator: "/")[0]))")
+            XCTAssertTrue(bar.isHittable, "the tab bar on \(path)")
+            XCTAssertEqual(bar.frame, before.0, "the tab bar on \(path)")
+            XCTAssertEqual(line.frame, before.1, "the line of Genos on \(path)")
+            guard let last else { continue }
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", last)).firstMatch
+            XCTAssertLessThanOrEqual(row.frame.maxY, line.frame.minY, "the last row on \(path)")
+        }
+    }
+
+    /// The second of two messages in a row shows no name. Held, it says who wrote it and when.
+    func testHoldingAMessageOfAGroup() {
+        openChat()
+        let second = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'They fit the frames'")).firstMatch
+        for _ in 0..<4 where !second.isHittable { app.swipeDown() }
+        picture("group")
+        second.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "the menu")
+        sleep(1)
+        picture("group-held")
     }
 
     func testInATask() {

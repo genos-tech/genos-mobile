@@ -6,7 +6,13 @@ import { safetyOf } from "./helpers/safety";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const mockGet = jest.fn();
-jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+    Color: {},
+    useRouter: () => mockRouter,
+    get router() {
+        return mockRouter;
+    },
+}));
 let mockData: object = { status: "loading" };
 jest.mock("@/features/data/data", () => ({ useDataState: () => mockData }));
 jest.mock("@/features/session/session", () => ({
@@ -26,8 +32,13 @@ test("who it is, the team of this phone, and the settings", async () => {
     await render(<AccountScreen />);
     expect(screen.getByLabelText("Signed in as Mika Lund, mika@example.com")).toBeOnTheScreen();
     expect(screen.getByLabelText("Team, 佐藤デザイン事務所")).toBeOnTheScreen();
-    // It says something and leads nowhere.
-    expect(screen.queryByRole("button", { name: /^Team/ })).toBeNull();
+    // Both lead to a page under the sheet, which closes.
+    await fireEvent.press(screen.getByRole("button", { name: /^Team/ }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/team");
+    await fireEvent.press(screen.getByRole("button", { name: /^Signed in as/ }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/person/u1?name=Mika%20Lund");
     await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
 });

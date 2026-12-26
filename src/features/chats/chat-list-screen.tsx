@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { MovingList } from "@/components/moving-list";
+import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { FlaggedLink } from "@/features/flags/flagged-link";
 import { openPeek } from "@/features/peek/peek";
 import { SearchBar } from "@/features/search/search-bar";
@@ -107,7 +108,8 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                 keyExtractor={keyOf}
                 renderItem={renderItem}
                 contentInsetAdjustmentBehavior="automatic"
-                style={{ backgroundColor: colors.background }}
+                style={[{ backgroundColor: colors.background }, unmirrored]}
+                contentContainerStyle={rightToLeftContent}
                 refreshControl={
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                 }

@@ -17,9 +17,20 @@ const SCREENS = [
     "/capture",
     "/earlier-questions",
     "/chat/test-chat-2",
+    // The pages of a direct chat, a project's, a group, one of 200, several people, an archived one.
+    "/chat/test-chat-1/profile",
+    "/chat/test-chat-2/profile",
+    "/chat/test-chat-4/profile",
+    "/chat/test-chat-6/profile",
+    "/chat/test-chat-people/profile",
+    "/chat/test-chat-old/profile",
+    "/chat/test-chat-old",
     "/flagged",
     "/inbox",
     "/new-chat",
+    // As the device has them: a note and a page note.
+    "/note/test-note-1?kind=personal",
+    "/note/test-note-2?kind=personal",
     "/notes",
     "/notes/mine?folder=2",
     "/notes/team",
@@ -40,6 +51,7 @@ const SCREENS = [
     "/person/Ben%20Okafor",
     "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80",
     "/group/7?name=design",
+    "/team",
     // With a picture and a file chosen for its next message.
     "/chat/test-chat-3",
 ] as const;

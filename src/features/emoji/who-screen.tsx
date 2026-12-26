@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { openPersonUnder } from "@/features/people/open-person";
 import { useBlockedIds } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { markScreenOpened } from "@/platform/simulator-check";
@@ -214,21 +215,24 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
                 )}
                 <View>
                     {[...people].map(([key, person]) => (
-                        <View
+                        <Pressable
                             key={key}
-                            accessible
+                            accessibilityRole="button"
+                            disabled={!person.userId}
+                            onPress={() => openPersonUnder(person.userId!, person.name)}
                             accessibilityLabel={[
                                 person.mine ? `${person.name} (${t.reactions.you})` : person.name,
                                 ...person.emoji,
                             ].join(", ")}
-                            style={{
+                            style={({ pressed }) => ({
                                 flexDirection: "row",
                                 alignItems: "center",
                                 gap: 12,
                                 minHeight: 52,
                                 paddingHorizontal: spacing.md,
                                 paddingVertical: spacing.sm,
-                            }}
+                                backgroundColor: pressed ? colors.fill2 : undefined,
+                            })}
                         >
                             <Avatar name={person.name} size={32} userId={person.userId} />
                             <View style={{ flex: 1 }}>
@@ -242,7 +246,7 @@ export function WhoScreen({ messageId, emoji }: { messageId: string; emoji?: str
                                     <EmojiGlyph key={kind} value={kind} size={20} />
                                 ))}
                             </View>
-                        </View>
+                        </Pressable>
                     ))}
                 </View>
             </ScrollView>

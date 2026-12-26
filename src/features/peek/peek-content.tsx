@@ -9,9 +9,11 @@ import { View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { ChatSkeleton } from "@/features/chat/chat-skeleton";
+import { joins } from "@/features/chat/message-groups";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
 import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useNotes } from "@/features/notes/use-notes";
 import { useFolds } from "@/features/safety/use-folds";
 import { useBlockedIds } from "@/features/safety/use-safety";
@@ -26,7 +28,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { chatName } from "@shared/chat-row";
-import { ChatKind } from "@shared/chats";
+import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Message } from "@shared/messages";
 import { statusName } from "@shared/task-list";
@@ -134,9 +136,12 @@ function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?
         <>
             {mark}
             <View style={{ flex: 1 }}>
-                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
-                    {title}
-                </ThemedText>
+                <EmojiText
+                    variant="headline"
+                    numberOfLines={2}
+                    accessibilityRole="header"
+                    text={title}
+                />
                 {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
             </View>
         </>
@@ -163,11 +168,13 @@ function useMe(): Me {
 function Messages({
     messages,
     newFrom,
-    chatKind,
+    thread,
+    kind,
 }: {
     messages: Message[];
     newFrom: string | null;
-    chatKind: number | undefined;
+    thread?: boolean;
+    kind?: number;
 }) {
     const times = useTimes();
     const now = useToday();
@@ -180,11 +187,13 @@ function Messages({
             })),
         [messages]
     );
-    const foldOf = useFolds(dated, chatKind);
+    const foldOf = useFolds(dated, kind);
     return (
         <View>
-            {dated.map(({ message, newDay }) => {
+            {dated.map(({ message, newDay: startsDay }, index) => {
+                const before = dated[index - 1]?.message;
                 const at = sentAt(message);
+                const isNew = message.id === newFrom;
                 return (
                     <View key={message.id}>
                         <MessageRow
@@ -193,8 +202,17 @@ function Messages({
                             me={me}
                             times={times}
                             offline={false}
-                            isNew={message.id === newFrom}
-                            day={newDay ? times.day(at, now) : null}
+                            isNew={isNew}
+                            joined={
+                                !startsDay &&
+                                !isNew &&
+                                // Replies may be left out between the first message and these.
+                                !(thread && index === 1) &&
+                                // Who wrote it is said again under a message that is folded away.
+                                !foldOf(before!.id)?.hidden &&
+                                joins(before, message, { me: me.userId, thread, kind })
+                            }
+                            day={startsDay ? times.day(at, now) : null}
                             fold={foldOf(message.id)}
                         />
                     </View>
@@ -261,13 +279,15 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
                     detail={
                         chat?.unreadCount
                             ? format(t.chats.row.unread, { count: chat.unreadCount })
-                            : undefined
+                            : chat && isUnread(chat)
+                              ? t.chats.row.marked
+                              : undefined
                     }
                 />
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={unread} chatKind={chat?.kind} />
+                <Messages messages={shown} newFrom={unread} kind={chat?.kind} />
             ) : said ? (
                 <Said text={said} />
             ) : (
@@ -308,7 +328,7 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={null} chatKind={chat?.kind} />
+                <Messages messages={shown} newFrom={null} thread kind={chat?.kind} />
             ) : failed ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (
@@ -381,7 +401,7 @@ function TaskPeek({ id }: { id: string }) {
                         </View>
                     ) : null}
                 </View>
-                {body ? <ThemedText numberOfLines={8}>{body}</ThemedText> : null}
+                {body ? <EmojiText numberOfLines={8} text={body} /> : null}
                 {talk.map((comment) => (
                     <View
                         key={comment.id}
@@ -395,14 +415,18 @@ function TaskPeek({ id }: { id: string }) {
                         <ThemedText variant="footnote" style={{ fontWeight: "600" }}>
                             {[comment.by.name, times.short(comment.at, now)].join(" · ")}
                         </ThemedText>
-                        <ThemedText variant="secondary" numberOfLines={3}>
-                            {blocked.has(comment.by.userId ?? "")
-                                ? format(t.safety.fold.comment, { name: comment.by.name })
-                                : plainText(
-                                      readBody(comment.body, t.chats.row.refs),
-                                      t.chats.row.media
-                                  )}
-                        </ThemedText>
+                        <EmojiText
+                            variant="secondary"
+                            numberOfLines={3}
+                            text={
+                                blocked.has(comment.by.userId ?? "")
+                                    ? format(t.safety.fold.comment, { name: comment.by.name })
+                                    : plainText(
+                                          readBody(comment.body, t.chats.row.refs),
+                                          t.chats.row.media
+                                      )
+                            }
+                        />
                     </View>
                 ))}
             </View>
@@ -436,9 +460,7 @@ function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
         >
             <View style={{ padding: spacing.md, gap: spacing.sm }}>
                 {peek.words.filter(Boolean).map((words, index) => (
-                    <ThemedText key={index} variant={index ? "body" : "secondary"}>
-                        {words}
-                    </ThemedText>
+                    <EmojiText key={index} variant={index ? "body" : "secondary"} text={words} />
                 ))}
             </View>
         </Frame>

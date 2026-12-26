@@ -106,6 +106,7 @@ export const ja: Messages = {
             unnamed: "チャット",
             said: "{name}: {text}",
             unread: "未読{count}件",
+            marked: "未読",
             pinned: "ピン留め",
             muted: "ミュート中",
             online: "オンライン",
@@ -177,6 +178,7 @@ export const ja: Messages = {
     inbox: {
         requests: "リクエスト",
         activities: "アクティビティ",
+        marked: "完了にしました",
         offline: "オフラインです。受信箱は {time} 時点の内容です",
         empty: {
             title: "すべて確認済みです",
@@ -500,6 +502,7 @@ export const ja: Messages = {
     },
     swipe: {
         read: "既読",
+        unread: "未読",
         mute: "ミュート",
         unmute: "ミュート解除",
         pin: "ピン留め",
@@ -708,6 +711,12 @@ export const ja: Messages = {
         failed: {
             title: "ノートを読み込めませんでした",
             body: "Genosから応答がありません。",
+        },
+        copy: {
+            opening: "エディタを開いています",
+            offline: "オフラインです。編集には接続が必要です",
+            failed: "エディタを開けませんでした",
+            edit: "編集する",
         },
     },
     ask: {
@@ -1082,6 +1091,14 @@ export const ja: Messages = {
             body: "Genosから応答がありません。",
         },
     },
+    team: {
+        title: "チーム",
+        guest: "このチームにはゲストとして参加しています",
+        failed: {
+            title: "チームを読み込めませんでした",
+            body: "Genosから応答がありません。",
+        },
+    },
     mentionGroup: {
         title: "メンショングループ",
         gone: {
@@ -1092,6 +1109,24 @@ export const ja: Messages = {
             title: "グループを読み込めませんでした",
             body: "Genosから応答がありません。",
         },
+    },
+    chatPage: {
+        title: "チャット",
+        about: "このチャットについて",
+        loadingMembers: "メンバーを読み込んでいます",
+        membersFailed: "メンバーを読み込めませんでした",
+        archived: {
+            title: "このグループはアーカイブされています",
+            body: "読み取り専用です。アーカイブを解除するまで、新しいメッセージは送れません。何も削除されていません。",
+        },
+        readOnly: "このグループはアーカイブされています。閲覧のみできます。",
+        hidden: "プランの制限により、{days}日より前のメッセージは非表示になっています。",
+        shared: "{team}がこのチャットをチームと共有しました",
+        external: "別のチームのメンバーがこのチャットに参加しています",
+        mute: "ミュート",
+        pin: "チャット一覧にピン留め",
+        creator: "作成者",
+        showAll: "{count}人をすべて表示",
     },
     error: {
         title: "問題が発生しました",
