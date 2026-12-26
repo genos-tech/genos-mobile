@@ -5,7 +5,7 @@ on:
 permissions:
     contents: read
 concurrency:
-    group: probe
+    group: probe-emoji-lines
     cancel-in-progress: true
 jobs:
     pictures:
