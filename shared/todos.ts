@@ -139,6 +139,8 @@ export function createTodos(options: TodosOptions) {
     /** As the server gave it, with what it has said yes to since. Only this is kept as the list. */
     let truth: TodoList = { items: [], tags: [], reminders: {}, repeats: [] };
     let asOf: number | null = null;
+    /** A day of which everything is asked for: that of an old one which a link opened. */
+    let whole: string | null = null;
     /** A new map for each change, so that one can be taken back. In the order they are sent. */
     let changes: ReadonlyMap<string, Change> = new Map();
     /** The ids that some had before. */
@@ -599,7 +601,7 @@ export function createTodos(options: TodosOptions) {
             const before = taken;
             const at = now();
             try {
-                const list = await from.list();
+                const list = await from.list(whole);
                 if (stopped) return;
                 if (taken !== before) {
                     // Something was saved after this was asked for: it may not have it.
@@ -669,6 +671,22 @@ export function createTodos(options: TodosOptions) {
         return loading;
     }
 
+    /**
+     * Finds one that a link leads to and the list does not have: it is new, or was done long ago.
+     * False: it is gone. Fails when that cannot be known now.
+     */
+    async function look(id: string): Promise<boolean> {
+        if (find(id)) return true;
+        if (!server || !/^\d+$/.test(id)) return false;
+        await (loading ?? refresh());
+        if (find(id)) return true;
+        const day = await server.dayOf(id);
+        if (!day) return false;
+        whole = day;
+        await refresh();
+        return !!find(id);
+    }
+
     function soon() {
         timer ??= setTimeout(() => {
             timer = undefined;
@@ -715,6 +733,7 @@ export function createTodos(options: TodosOptions) {
         },
 
         refresh,
+        look,
 
         /** The person asked for another try: the screen shows that it is under way. */
         again() {

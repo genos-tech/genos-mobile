@@ -44,22 +44,48 @@ export function TodoScreen({ id }: { id: string }) {
     /** What it was, for words that are typed while it is deleted somewhere else. */
     const [last, setLast] = useState(todo);
     if (todo && todo !== last) setLast(todo);
+    /** Deleted here: the sheet keeps its words while it goes away. */
+    const [closing, setClosing] = useState(false);
+    /** Whether one that is not in the list is asked for, and what came of it. */
+    const [search, setSearch] = useState<"under-way" | "gone" | "failed">("under-way");
+    const missing = !todo && !last;
+    useEffect(() => {
+        if (!todos || !missing || search !== "under-way") return;
+        let still = true;
+        todos.look(id).then(
+            (here) => still && !here && setSearch("gone"),
+            () => still && setSearch("failed")
+        );
+        return () => {
+            still = false;
+        };
+    }, [todos, missing, search, id]);
     const ready = Boolean(todo);
     useEffect(() => {
         if (ready) markScreenOpened("todo");
     }, [ready]);
-    if (todos && todo) {
-        const parts = all.filter(({ parentId }) => parentId === todo.id);
-        return <TodoSheet key={todo.key} todos={todos} todo={todo} parts={parts} />;
+    const shown = todo ?? (closing ? last : undefined);
+    if (todos && shown) {
+        const parts = all.filter(({ parentId }) => parentId === shown.id);
+        return (
+            <TodoSheet
+                key={shown.key}
+                todos={todos}
+                todo={shown}
+                parts={parts}
+                onClosing={() => setClosing(true)}
+            />
+        );
     }
-    if (status === "loading") return <TakingShape shape="sheet" />;
-    return todos && status === "ready" ? (
+    const isOpening = todos ? missing && search === "under-way" : status === "loading";
+    if (isOpening) return <TakingShape shape="sheet" />;
+    return todos && search !== "failed" ? (
         <Message icon="checkmark.circle" title={t.gone.title} body={t.gone.body} />
     ) : (
         <Message icon="exclamationmark.circle" title={t.failed.title}>
             <Button
                 title={error.retry}
-                onPress={() => (todos ? void todos.again() : retryData())}
+                onPress={() => (todos ? setSearch("under-way") : retryData())}
             />
         </Message>
     );
@@ -69,7 +95,17 @@ const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
 const byOrder = (a: ShownTodo, b: ShownTodo) =>
     a.order - b.order || (Number(a.id) || Infinity) - (Number(b.id) || Infinity) || 0;
 
-function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; parts: ShownTodo[] }) {
+function TodoSheet({
+    todos,
+    todo,
+    parts,
+    onClosing,
+}: {
+    todos: Todos;
+    todo: ShownTodo;
+    parts: ShownTodo[];
+    onClosing: () => void;
+}) {
     const all = useMessages();
     const t = all.todos;
     const insets = useSafeAreaInsets();
@@ -117,7 +153,10 @@ function TodoSheet({ todos, todo, parts }: { todos: Todos; todo: ShownTodo; part
                             icon={icon}
                             destructive={destructive}
                             onPress={() => {
-                                if (destructive) router.back();
+                                if (destructive) {
+                                    onClosing();
+                                    router.back();
+                                }
                                 run();
                             }}
                         >

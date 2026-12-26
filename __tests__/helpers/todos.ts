@@ -58,12 +58,19 @@ export class FakeTodoServer {
 
     private do(method: string, path: string, body: Record<string, unknown>): unknown {
         if (path === "/api/v2/todo/groups/") {
-            const days = [...new Set(this.rows.map((row) => row.localDate))];
+            const from = dateOf(this.now() - 24 * 60 * 60 * 1000);
+            const isOld = (row: Row) =>
+                row.isCompleted === true &&
+                dateOf(Date.parse(String(row.tsCompletedAt))) < from &&
+                row.localDate < from &&
+                row.localDate !== body.whole_days;
+            const rows = this.rows.filter((row) => !isOld(row));
+            const days = [...new Set(rows.map((row) => row.localDate))];
             const copy = (row: Row) => ({ ...row, localDate: undefined });
             return {
                 groups: days.map((localDate) => ({
                     localDate,
-                    items: this.rows.filter((row) => row.localDate === localDate).map(copy),
+                    items: rows.filter((row) => row.localDate === localDate).map(copy),
                 })),
             };
         }
@@ -118,6 +125,7 @@ export class FakeTodoServer {
             this.reminders.set(row.itemId, at);
             return {};
         }
+        if (method === "GET") return { ...row };
         if (method === "DELETE") {
             this.rows = this.rows.filter((one) => one !== row && one.parentItemId !== row.itemId);
             this.reminders.delete(row.itemId);
@@ -155,7 +163,7 @@ export class FakeTodoServer {
     }
 
     api: PatchApi = {
-        get: (path) => this.ask("GET", path),
+        get: (path, query) => this.ask("GET", path, query),
         post: (path, body) => this.ask("POST", path, body),
         put: (path, body) => this.ask("PUT", path, body),
         patch: (path, body) => this.ask("PATCH", path, body),

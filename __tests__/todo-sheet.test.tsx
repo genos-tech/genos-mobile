@@ -205,3 +205,37 @@ test("a reminder is set and taken away, also without a connection", async () => 
     await fireEvent.press(screen.getByRole("button", { name: "Remove reminder" }));
     await waitFor(() => expect(server.reminders.size).toBe(0));
 });
+
+describe("opened by a link", () => {
+    const old = { localDate: "2026-03-04", isCompleted: true, tsCompletedAt: "2026-03-04T09:00Z" };
+
+    test("one that was done long ago is found, with its parts", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Book the hall", old);
+        server.add("Ask for the price", { ...old, parentItemId: row.itemId });
+        await show(server, row.itemId);
+        expect(await screen.findByDisplayValue("Book the hall")).toBeOnTheScreen();
+        expect(screen.getByDisplayValue("Ask for the price")).toBeOnTheScreen();
+    });
+
+    test("one that is gone says so, and not before that was asked", async () => {
+        const server = new FakeTodoServer();
+        await show(server, 999);
+        expect(await screen.findByText("This to-do is gone")).toBeOnTheScreen();
+        expect(server.calls).toContainEqual(
+            expect.objectContaining({ method: "GET", path: "/api/v2/todo/items/999/" })
+        );
+    });
+
+    test("without a connection it cannot be known, and another try finds it", async () => {
+        const server = new FakeTodoServer();
+        const row = server.add("Book the hall", old);
+        server.up = false;
+        await show(server, row.itemId);
+        const again = await screen.findByRole("button", { name: "Try again" });
+        expect(screen.queryByText("This to-do is gone")).toBeNull();
+        server.up = true;
+        await fireEvent.press(again);
+        expect(await screen.findByDisplayValue("Book the hall")).toBeOnTheScreen();
+    });
+});

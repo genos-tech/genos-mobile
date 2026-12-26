@@ -30,6 +30,7 @@ jest.mock("expo-router", () => {
             navigate: (path: string) => mockPush(path),
         },
         useRouter: () => ({ push: mockPush }),
+        useLocalSearchParams: () => ({}),
         useIsFocused: () => mockFront.now,
         useFocusEffect: (effect: () => void) => {
             const front = mockFront.now;

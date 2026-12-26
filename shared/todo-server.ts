@@ -1,5 +1,5 @@
 /** What the to-do list asks of the server, and how its answers are read. */
-import type { PatchApi } from "./api";
+import type { ApiError, PatchApi } from "./api";
 import { viaApp } from "./inbox-row";
 
 /** As many letters as the server takes in a title. */
@@ -34,7 +34,6 @@ export interface TodoTag {
 /** What a person changes of a to-do: only the fields that are there. */
 export type TodoFields = Partial<Pick<Todo, "title" | "notes" | "done" | "day" | "tagId">>;
 
-/** Everything of the list, as the server gave it. */
 /** A to-do that comes again. It is made and changed on the web. */
 export interface TodoRepeat {
     id: number;
@@ -47,6 +46,7 @@ export interface TodoRepeat {
     made: string | null;
 }
 
+/** Everything of the list, as the server gave it. */
 export interface TodoList {
     repeats: TodoRepeat[];
     items: Todo[];
@@ -137,13 +137,15 @@ export function createTodoServer(api: PatchApi, teamId: string) {
     return {
         teamId,
 
-        async list(): Promise<Omit<TodoList, "repeats">> {
+        /** With `day`, also everything of that day, however long ago it was done. */
+        async list(day: string | null = null): Promise<Omit<TodoList, "repeats">> {
             const team = { team_id: teamId };
             // First by itself: at the start of the app much else is asked for at the same time.
             // And so the tag of a new one is always there too.
             const groups = await api.get("/api/v2/todo/groups/", {
                 ...team,
                 done_days: DONE_DAYS,
+                ...(day && { whole_days: day }),
             });
             const [tags, reminders] = await Promise.all([
                 api.get("/api/v2/todo/categories/", team),
@@ -154,6 +156,18 @@ export function createTodoServer(api: PatchApi, teamId: string) {
                 tags: readTags(tags),
                 reminders: readReminders(reminders),
             };
+        },
+
+        /** The day that it is on now. Null: it is gone, or not this person's. */
+        async dayOf(id: string): Promise<string | null> {
+            try {
+                const day = text(record(await api.get<unknown>(path(id))).localDate);
+                return DAY.test(day) ? day : null;
+            } catch (error) {
+                const { kind, fromApi } = error as Partial<ApiError>;
+                if (fromApi && (kind === "not-found" || kind === "forbidden")) return null;
+                throw error;
+            }
         },
 
         /** Those that come again and are not paused. */

@@ -157,6 +157,13 @@ test("a tap opens a task, and nobody is asked for anything outside a chat", asyn
     expect(posted(PUSH_PATH)).toEqual([]);
 });
 
+test("a tap on the reminder of a to-do opens the to-do", async () => {
+    mockTapped = tap("/workspace/todo/2026-12-24/item/5");
+    await start("/inbox");
+    expect(screen).toHavePathname("/todo");
+    expect(screen).toHaveSearchParams({ id: "5" });
+});
+
 test("the icon keeps the notification's number until the server has answered", async () => {
     // What the device kept from the last run: older than any notification since.
     answered({ chats: 1, inbox: 2, chatsAsOf: 1000, inboxAsOf: 1000 });

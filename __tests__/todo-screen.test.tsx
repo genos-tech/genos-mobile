@@ -18,6 +18,8 @@ import { FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
 const mockPush = jest.fn();
+const mockParams = jest.fn();
+let mockAsked: { part?: string } = {};
 const mockTake = jest.fn(async (_: object) => {});
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("expo-router", () => {
@@ -26,7 +28,8 @@ jest.mock("expo-router", () => {
     return {
         Stack: bars(),
         router: { push: (path: string) => mockPush(path), navigate: jest.fn() },
-        useRouter: () => ({ push: mockPush }),
+        useRouter: () => ({ push: mockPush, setParams: mockParams }),
+        useLocalSearchParams: () => mockAsked,
         useIsFocused: () => true,
         useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
         Link: jest.requireActual("./helpers/link").Link,
@@ -387,4 +390,14 @@ test("one that comes again is under Upcoming with its next day", async () => {
     await fireEvent.press(await screen.findByRole("button", { name: /^Upcoming, 1/ }));
     expect(screen.getByLabelText("Count the cash box. Repeats. Next: Tomorrow")).toBeOnTheScreen();
     expect(screen.getByText("Nothing for today")).toBeOnTheScreen();
+});
+
+test("a link to the to-dos shows them, also when another part was used last", async () => {
+    mockAsked = { part: "todo" };
+    const { store } = await show(full(), undefined);
+    await act(() => store.setMark("tasks.part", "projects"));
+    expect(await screen.findByText("Print tickets")).toBeOnTheScreen();
+    // The next tap on the parts wins over it.
+    expect(mockParams).toHaveBeenCalledWith({ part: undefined });
+    mockAsked = {};
 });
