@@ -1,5 +1,6 @@
 /** What the server sends while Genos answers: one JSON object in each line. */
 import { type AskSource, asSources } from "./ask-sources";
+import { readUndo, type UndoStep } from "./ask-undo";
 
 /** A change that Genos wants to make, and that waits for the person's yes. */
 export interface AskCard {
@@ -15,7 +16,14 @@ export interface AskCard {
 }
 
 export type AskEvent =
-    | { type: "step"; step: number; tool: string; state: "running" | "done" | "failed" }
+    | {
+          type: "step";
+          step: number;
+          tool: string;
+          state: "running" | "done" | "failed";
+          /** It changed something, and that can be taken back. */
+          undo?: UndoStep;
+      }
     | { type: "sources"; sources: AskSource[] }
     | { type: "text"; text: string }
     | { type: "card"; card: AskCard }
@@ -62,7 +70,10 @@ export function readEvent(line: string): AskEvent | null {
     const type = text(event.type);
     const state = Object.hasOwn(STEPS, type) ? STEPS[type] : undefined;
     if (state) {
-        return { type: "step", step: Number(event.step) || 0, tool: text(event.tool_name), state };
+        const step = Number(event.step) || 0;
+        const tool = text(event.tool_name);
+        const undo = state === "done" ? readUndo(event.undo, step, tool) : null;
+        return { type: "step", step, tool, state, ...(undo && { undo }) };
     }
     switch (type) {
         case "sources":

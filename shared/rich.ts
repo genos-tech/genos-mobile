@@ -454,6 +454,36 @@ export function draftOf(html: string): string {
         .join("\n");
 }
 
+const MENTION = /<mention\b([^>]*)>[^<]*<\/mention>/g;
+const IMAGE = /<img\b([^>]*?)\s*\/?>/g;
+
+/**
+ * The field draws a team's emoji as a picture, where the phone holds one (`pictureOf`). `stands`
+ * remembers what each picture is, so that the same words come back out (`withEmojiNames`).
+ */
+export function withEmojiPictures(
+    html: string,
+    pictureOf: (url: string) => string | null,
+    side: number,
+    stands: Map<string, string>
+): string {
+    return html.replace(MENTION, (whole, source: string) => {
+        const { kind, url } = attributesOf(source);
+        const picture = kind === "customEmoji" && url ? pictureOf(url) : null;
+        if (!picture) return whole;
+        stands.set(picture, whole);
+        return `<img src="${attribute(picture)}" width="${side}" height="${side}" />`;
+    });
+}
+
+/** And back: what the field holds, with each picture as what it stands for. */
+export function withEmojiNames(html: string, stands: ReadonlyMap<string, string>): string {
+    return html.replace(
+        IMAGE,
+        (whole, source: string) => stands.get(attributesOf(source).src ?? "") ?? whole
+    );
+}
+
 /** The field knows colors by their values, a body by their names. */
 export type Named = Record<string, string>;
 

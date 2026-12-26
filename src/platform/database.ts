@@ -1,27 +1,53 @@
 /**
- * The app's database file, encrypted with SQLCipher. Its key is random, made on this device and
- * kept in the key store, so the file is unreadable on another device. Its folder is left out of
- * backups. Sign-out deletes file and key.
+ * The app's database files, one for each team, encrypted with SQLCipher. Their key is random, made
+ * on this device and kept in the key store, so no file is readable on another device. Their folder
+ * is left out of backups. Sign-out deletes the files and the key.
  */
 import * as Crypto from "expo-crypto";
+import { Directory, File } from "expo-file-system";
 import * as SQLite from "expo-sqlite";
 
 import type { Database, Tx, Value } from "@/features/offline/database";
 
 import { keyStore } from "./key-store";
 import { log } from "./log";
+import type { TeamPlace } from "./team-place";
 import { keepOutOfBackup } from "./transfer";
 
-const FILE = "genos.db";
+const HOME = "genos.db";
 const KEY = "genos.database.key";
+const OTHER = /^genos-team-([A-Za-z0-9-]{1,64})\.db$/;
 
-let open: SQLite.SQLiteDatabase | null = null;
+const nameOf = (place: TeamPlace) => (place === null ? HOME : `genos-team-${place}.db`);
+
+/** By the name of the file. */
+const open = new Map<string, SQLite.SQLiteDatabase>();
+
+const folder = () => new Directory(`file://${encodeURI(SQLite.defaultDatabaseDirectory)}`);
+
+export interface TeamFile {
+    place: TeamPlace;
+    /** What it takes on the device. */
+    bytes: number;
+}
+
+/** The teams that have a database here. */
+export function databases(): TeamFile[] {
+    if (!folder().exists) return [];
+    return folder()
+        .list()
+        .flatMap((file): TeamFile[] => {
+            const place = file.name === HOME ? null : OTHER.exec(file.name)?.[1];
+            if (place === undefined || !(file instanceof File)) return [];
+            return [{ place, bytes: file.size ?? 0 }];
+        });
+}
 
 async function databaseKey(): Promise<string> {
     const stored = await keyStore.get(KEY);
     if (stored && /^[0-9a-f]{64}$/.test(stored)) return stored;
-    // Without its key an old file cannot be read: start again.
-    await deleteFile();
+    // Without their key old files cannot be read: start again.
+    await deleteFiles();
     const key = Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, "0")).join(
         ""
     );
@@ -29,46 +55,64 @@ async function databaseKey(): Promise<string> {
     return key;
 }
 
-async function deleteFile() {
+async function deleteFile(name: string) {
     try {
-        await SQLite.deleteDatabaseAsync(FILE);
+        await SQLite.deleteDatabaseAsync(name);
     } catch (error) {
         // There may be none. Anything else means that the file is still there.
         if (!/not found/i.test(String(error))) throw error;
     }
 }
 
+/** All of them, also when one cannot be deleted. Rejects then. */
+async function deleteFiles() {
+    const names = new Set([
+        HOME,
+        ...open.keys(),
+        ...databases().map(({ place }) => nameOf(place)),
+    ]);
+    const ends = await Promise.allSettled(
+        [...names].map(async (name) => {
+            await closeOpen(name);
+            await deleteFile(name);
+        })
+    );
+    const failed = ends.find((end) => end.status === "rejected");
+    if (failed) throw failed.reason;
+}
+
 /** Expo hands out an open connection again and deletes no open file, so none may be left behind. */
-async function closeOpen() {
-    const db = open;
-    open = null;
+async function closeOpen(name: string) {
+    const db = open.get(name);
+    open.delete(name);
     await db?.closeAsync().catch(() => {});
 }
 
-export async function openDatabase(): Promise<Database> {
-    // Left by a start that failed.
-    await closeOpen();
+export async function openDatabase(place: TeamPlace): Promise<Database> {
+    const name = nameOf(place);
+    // Left by a start that failed, or by the team that was open before.
+    await closeOpen(name);
     try {
-        return await openWithKey();
+        return await openWithKey(name);
     } catch (error) {
         // Only for a damaged file, or one written with another key: start again, once. Any
         // other failure (locked device, full disk) keeps the file, with its unsent messages.
         if (!/not a database|malformed/i.test(String(error))) throw error;
-        await removeDatabase();
-        return openWithKey();
+        await removeDatabase(place);
+        return openWithKey(name);
     }
 }
 
-async function openWithKey(): Promise<Database> {
+async function openWithKey(name: string): Promise<Database> {
     const key = await databaseKey();
-    const db = await SQLite.openDatabaseAsync(FILE);
-    open = db;
+    const db = await SQLite.openDatabaseAsync(name);
+    open.set(name, db);
     await db.execAsync(`PRAGMA key = "x'${key}'"`);
     // A build without SQLCipher ignores the key and would write plain text. Never go on then.
     const cipher = await db.getFirstAsync("PRAGMA cipher_version");
     if (!cipher) {
-        await closeOpen();
-        await deleteFile();
+        await closeOpen(name);
+        await deleteFile(name);
         throw new Error("the database cannot be encrypted");
     }
     // Fails when the key does not fit the file.
@@ -89,10 +133,15 @@ function leaveOutOfBackup() {
     }
 }
 
-export async function removeDatabase(): Promise<void> {
-    await closeOpen();
+/** The database of one team. The key stays: the others need it. */
+export async function removeDatabase(place: TeamPlace): Promise<void> {
+    await closeOpen(nameOf(place));
+    await deleteFile(nameOf(place));
+}
+
+export async function removeDatabases(): Promise<void> {
     try {
-        await deleteFile();
+        await deleteFiles();
     } finally {
         // Without its key a file that stayed cannot be read.
         await keyStore.delete(KEY);

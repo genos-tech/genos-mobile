@@ -8,8 +8,11 @@ void AccessibilityInfo.isScreenReaderEnabled().then(
 );
 AccessibilityInfo.addEventListener("screenReaderChanged", (on) => (reading = on));
 
+/** The simulator job takes its picture later than that. */
+const NOTICE_MS = process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" ? 300_000 : 4_000;
+
 /** How long something stays that goes away by itself: longer when it is listened to. */
-export const noticeMs = (): number => (reading ? 15_000 : 4_000);
+export const noticeMs = (): number => Math.max(NOTICE_MS, reading ? 15_000 : 0);
 
 /** A new screen takes the reader to its first part a moment after it came in. */
 const AFTER_SCREEN_MS = 900;

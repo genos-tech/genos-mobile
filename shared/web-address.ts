@@ -50,3 +50,16 @@ export const boardPage = (projectId: number, reader: Reader): string =>
 /** A project with its menu: statuses, tags, fields, import and archive. */
 export const projectPage = (projectId: number, reader: Reader): string =>
     withReader(`tasks/project/${projectId}`, reader);
+
+/** The largest of the iPhone's ordinary text sizes; the ones past it are for accessibility. */
+const LARGEST_ORDINARY = 1.353;
+
+/**
+ * How large a page of the web app draws its text, in percent of its own size, for the text size
+ * set on the iPhone (`fontScale`). A note and a description are read and written in, so they
+ * follow it all the way. The other pages are rows of controls, which only hold the ordinary sizes.
+ */
+export function textSizeFor(path: string, fontScale: number): number {
+    const reading = path.startsWith("/app/workspace/notes/") || path.includes("view=description");
+    return Math.round(100 * (reading ? fontScale : Math.min(fontScale, LARGEST_ORDINARY)));
+}

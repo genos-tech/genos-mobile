@@ -9,6 +9,7 @@ import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
 import { MovingList } from "@/components/moving-list";
+import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
 import { openScreen } from "@/features/links/open-address";
@@ -29,7 +30,9 @@ import { type Search, useOffline, useTasks } from "./use-tasks";
 export type ListRow =
     | { key: string; heading: string; count: number }
     | ({ key: string; project: Project } & Place)
-    | ({ key: string; row: TaskRow } & RowSays & Place);
+    | ({ key: string; row: TaskRow } & RowSays & Place)
+    /** Something that is no task and draws itself, such as a to-do. */
+    | { key: string; shown: ReactElement };
 
 /** What a list says of a task, besides the task itself. */
 export interface RowSays {
@@ -97,10 +100,14 @@ export function TaskList({
     return (
         <>
             <MovingList
+                // A to-do is one line high: with the default the lower half came a moment later.
+                initialNumToRender={16}
                 data={rows}
                 keyExtractor={keyOf}
                 renderItem={({ item }) =>
-                    "heading" in item ? (
+                    "shown" in item ? (
+                        item.shown
+                    ) : "heading" in item ? (
                         <Heading text={item.heading} count={item.count} />
                     ) : "project" in item ? (
                         <ProjectLine project={item.project} first={item.first} last={item.last} />
@@ -126,8 +133,8 @@ export function TaskList({
                 // setting adds leaves the list scrolled to where its end is behind the top bar.
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
-                style={{ backgroundColor: colors.grouped }}
-                contentContainerStyle={{ paddingBottom: spacing.lg }}
+                style={[{ backgroundColor: colors.grouped }, unmirrored]}
+                contentContainerStyle={[{ paddingBottom: spacing.lg }, rightToLeftContent]}
                 refreshControl={
                     onRefresh ? (
                         <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />

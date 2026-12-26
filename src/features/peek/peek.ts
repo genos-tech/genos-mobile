@@ -6,6 +6,7 @@ import type { useRouter } from "expo-router";
 
 import { toRoute } from "@/features/links/to-route";
 import type { Target } from "@shared/inbox-row";
+import { isNumber } from "@shared/linked";
 import type { NoteKind } from "@shared/links";
 import type { Message } from "@shared/messages";
 
@@ -21,7 +22,7 @@ export function peekOf(
     target: Target | null,
     words: string[]
 ): { peek: Peek; path: string } | null {
-    if (!target || "web" in target) return null;
+    if (!target || "web" in target || "report" in target) return null;
     if ("thread" in target) {
         const { chatId, rootId } = target.thread;
         return {
@@ -33,10 +34,15 @@ export function peekOf(
     const path = toRoute(link);
     switch (link.screen) {
         case "chat": {
-            const { id, threadId, messageId } = link;
-            if (threadId) return { peek: { kind: "thread", chatId: id, rootId: threadId }, path };
+            const { id, threadId, messageId, commentId } = link;
+            if (commentId && isNumber(threadId)) {
+                return { peek: { kind: "task", id: threadId }, path };
+            }
             // A link of the website counts its messages in another way.
-            const at = messageId && !/^\d+$/.test(messageId) ? messageId : undefined;
+            if (threadId && !isNumber(threadId)) {
+                return { peek: { kind: "thread", chatId: id, rootId: threadId }, path };
+            }
+            const at = messageId && !threadId && !isNumber(messageId) ? messageId : undefined;
             return { peek: { kind: "chat", id, messageId: at }, path };
         }
         case "task":

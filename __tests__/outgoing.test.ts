@@ -92,7 +92,7 @@ async function setup(db = nodeDatabase()) {
         base: BASE,
         token,
         upload,
-        folder: outgoingFiles,
+        folder: outgoingFiles(null),
         store,
         newId,
         limitMb: async () => net.limit,
@@ -192,7 +192,7 @@ test("the files go first, one by one, then the message with the blocks of the we
     expect(outgoing.chosen("c1")).toEqual([]);
     expect(await store.unsent()).toEqual([]);
     // Nothing stays behind.
-    expect(outgoingFiles.ids()).toEqual([]);
+    expect(outgoingFiles(null).ids()).toEqual([]);
 });
 
 test("a break: what is on the server is not sent again, and the message goes once", async () => {
@@ -260,7 +260,7 @@ test("a file that is too large is told before anything is sent", async () => {
     const result = await outgoing.add("c1", [large, picked("small.png")]);
     expect(result).toEqual({ tooLarge: ["large.bin"], tooMany: false, limit: 1 });
     expect(outgoing.chosen("c1").map(({ name }) => name)).toEqual(["small.png"]);
-    expect(outgoingFiles.ids()).toHaveLength(1);
+    expect(outgoingFiles(null).ids()).toHaveLength(1);
     expect(log).toEqual([]);
 });
 
@@ -350,7 +350,7 @@ test("a large file does not hold back another chat, and can be taken back", asyn
     await store.removeUnsent(message!.correlationId, false);
     await next(0);
     expect(held).toHaveLength(1);
-    expect(outgoingFiles.ids()).toEqual([]);
+    expect(outgoingFiles(null).ids()).toEqual([]);
     expect(sent.map(({ body_text: text }) => text)).toEqual(["Other chat", "Same chat"]);
 });
 
@@ -405,7 +405,7 @@ test("at sign-out nothing goes on, and nothing stays", async () => {
     deleteOutgoingFiles();
     await settle();
     expect(log).toEqual(["upload one.png"]);
-    expect(outgoingFiles.ids()).toEqual([]);
+    expect(outgoingFiles(null).ids()).toEqual([]);
 });
 
 test("one that never gets through does not stop the files of other chats", async () => {

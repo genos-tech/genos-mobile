@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /** What is fetched before it is first opened: with the app's own sync and database code. */
 import { createStore, migrate } from "@/features/offline/store";
-import { createAhead, MOST_CHATS, MOST_PICTURES } from "@shared/ahead";
+import { createAhead, MOST_CHATS, MOST_NOTE_PICTURES, MOST_PICTURES } from "@shared/ahead";
 import { type Api, ApiError } from "@shared/api";
 import { createRoom } from "@shared/room";
 import { createSync } from "@shared/sync";
@@ -282,4 +282,24 @@ test("tasks that the server no longer gives do not stop the others", async () =>
     await ahead.run();
     expect(server.asked("/api/v3/tasks/cards/")).toHaveLength(5);
     expect(await store.taskPage("task:1")).toBeNull();
+});
+
+test("the pictures of stored notes follow those of the chats", async () => {
+    const db = nodeDatabase();
+    await migrate(db);
+    const fetched: string[] = [];
+    const noted = Array.from({ length: 40 }, (_, n) => `/media/n${n}.png`);
+    const ahead = createAhead({
+        chats: () => [],
+        store: createStore(db),
+        catchUp: async () => true,
+        notes: async () => noted,
+        pictures: async (address) => {
+            fetched.push(address);
+            return true;
+        },
+    });
+    await ahead.run();
+    expect(fetched).toEqual(noted.slice(0, MOST_NOTE_PICTURES));
+    expect(fetched).toHaveLength(30);
 });

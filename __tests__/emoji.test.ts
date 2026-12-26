@@ -7,6 +7,7 @@ import {
     searchEmoji,
     teamChoices,
     usedEmoji,
+    withWords,
 } from "@shared/emoji";
 import { createEmoji } from "@shared/emoji-store";
 import { compose, editable } from "@shared/compose";
@@ -176,4 +177,29 @@ test("an answer that is not the catalog takes nothing away", async () => {
     server.team.mockResolvedValueOnce({ detail: "?" });
     await emoji.refresh();
     expect(emoji.get().team).toHaveLength(1);
+});
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const emojiMart = () => listed(require("@emoji-mart/data"));
+
+test("Japanese words find the emoji, typed in either kana, and English still does", () => {
+    const sections = withWords(emojiMart(), require("@/features/emoji/japanese.json"));
+    const found = (query: string) => searchEmoji(sections, query).map((choice) => choice.value);
+    expect(found("笑顔")).toContain("😄");
+    // As the keyboard gives it before it is converted, and after.
+    expect(found("すまいる")).toContain("😄");
+    expect(found("スマイル")).toContain("😄");
+    // Half width, as some keyboards write it.
+    expect(found("ｽﾏｲﾙ")).toContain("😄");
+    // An emoji that is written with the mark for its picture form.
+    expect(found("はーと")).toContain("❤️");
+    expect(found("smile")).toContain("😄");
+});
+
+test("every emoji of the list has Japanese words: run scripts/emoji-japanese.mjs after a new list", () => {
+    const words = require("@/features/emoji/japanese.json") as Record<string, string>;
+    const without = emojiMart()
+        .flatMap((section) => section.choices)
+        .filter((choice) => !words[choice.value.replaceAll("\uFE0F", "")]);
+    expect(without).toEqual([]);
 });

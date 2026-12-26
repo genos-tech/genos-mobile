@@ -1,16 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo } from "react-native";
-import { type IKeyboardState, useKeyboardState } from "react-native-keyboard-controller";
+import { Alert } from "react-native";
 
 import { ChatListScreen } from "@/features/chats/chat-list-screen";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { type Api, ApiError } from "@shared/api";
-import type { RefWords } from "@shared/body";
 import { chatRow } from "@shared/chat-row";
 import { type Chat, createChats } from "@shared/chats";
 import { createPresence, type Presence } from "@shared/presence";
 import type { Message } from "@shared/messages";
-import { createSearch } from "@shared/search";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -20,14 +17,12 @@ jest.mock("expo-router", () => ({
     },
     Link: jest.requireActual("./helpers/link").Link,
     Color: {},
-    Stack: {
-        SearchBar: jest.requireActual("./helpers/search-bar").MockSearchBar,
-    },
-}));
-jest.mock("react-native-safe-area-context", () => ({
-    useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
 }));
 const mockRouter = { push: mockPush };
+jest.mock(
+    "react-native-safe-area-context",
+    () => jest.requireActual("react-native-safe-area-context/jest/mock").default
+);
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({ status: "signed-in", account: { userId: "me" } }),
@@ -37,30 +32,6 @@ jest.mock("@shared/chat-row", () => {
     const actual = jest.requireActual("@shared/chat-row");
     return { ...actual, chatRow: jest.fn(actual.chatRow) };
 });
-
-/** What search asks the device and the server for. Nothing there, unless a test says so. */
-const kept = {
-    messages: [] as Message[],
-    broken: false,
-    answer: null as null | (() => Promise<unknown>),
-};
-beforeEach(() => Object.assign(kept, { messages: [], broken: false, answer: null }));
-const search = (refs: RefWords, channelId?: string) =>
-    createSearch({
-        store: {
-            byIds: async (ids) => kept.messages.filter((m) => ids.includes(m.id)),
-            find: async () => {
-                if (kept.broken) throw new Error("busy");
-                return kept.messages;
-            },
-            oldest: async () => ({ id: null, end: true }),
-            addOlder: async () => true,
-        },
-        api: kept.answer && ({ post: kept.answer } as unknown as Api),
-        teamId: "t",
-        channelId,
-        refs,
-    });
 
 const START = Date.now();
 const message = (id: string, minutesAgo: number, over: Partial<Message> = {}): Message => {
@@ -95,8 +66,8 @@ afterEach(() => {
     seen.splice(0).forEach((presence) => presence.stop());
 });
 /** The ids of the pinned and the muted chats on the server. */
-const marked = { pins: [] as string[], muted: [] as string[] };
-beforeEach(() => Object.assign(marked, { pins: [], muted: [] }));
+const marked = { pins: [] as string[], muted: [] as string[], offline: false };
+beforeEach(() => Object.assign(marked, { pins: [], muted: [], offline: false }));
 beforeEach(() => jest.clearAllMocks());
 
 function setup(answer: () => Chat[]) {
@@ -112,6 +83,12 @@ function setup(answer: () => Chat[]) {
             unreadAfter: async () => null,
         },
         api: {
+            post: async () => {
+                if (marked.offline) throw new ApiError("offline");
+            },
+            delete: async () => {
+                if (marked.offline) throw new ApiError("offline");
+            },
             get: async (path: string) => {
                 if (path === "/api/v3/pins/") {
                     return { pins: marked.pins.map((channelId) => ({ channelId })) };
@@ -128,7 +105,7 @@ function setup(answer: () => Chat[]) {
     lists.push(chats);
     const presence = createPresence();
     seen.push(presence);
-    const state = { status: "ready", data: { chats, presence, search } } as unknown as DataState;
+    const state = { status: "ready", data: { chats, presence } } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
     return Object.assign(chats, { presence });
 }
@@ -238,16 +215,70 @@ test("a chat is read, muted or pinned from its row, which offers the way back", 
     const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}\\.`) });
     const labels = (name: string) =>
         row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
-    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin"]);
-    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin"]);
+    expect(labels("Chat b")).toEqual(["Preview", "Mute", "Unpin", "About this chat"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin", "About this chat"]);
     const say = (name: string, actionName: string) =>
         fireEvent(row(name), "accessibilityAction", { nativeEvent: { actionName } });
     await say("Chat a", "read");
-    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Mute", "Pin", "About this chat"]);
     await say("Chat a", "pin");
     expect(pin).toHaveBeenCalledWith("a", true);
     await say("Chat b", "mute");
     expect(mute).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }), "Chat b", true);
+});
+
+test("a read chat is marked unread from its row, and the mark is taken off again", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const chats = setup(() => [
+        chat("a", 5, { markedUnread: false }),
+        chat("none", 6, { markedUnread: false, latestMessage: null }),
+    ]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    // A chat with no message is called by its name alone.
+    const row = (name: string) =>
+        screen.getByRole("button", { name: new RegExp(`^${name}(\\.|$)`) });
+    const labels = (name: string) =>
+        row(name).props.accessibilityActions.map(({ label }: { label: string }) => label);
+    const say = (actionName: string) =>
+        fireEvent(row("Chat a"), "accessibilityAction", { nativeEvent: { actionName } });
+    const dots = () => screen.queryAllByTestId("mark-unread", { includeHiddenElements: true });
+    // A chat with nothing in it has nothing to come back for.
+    expect(labels("Chat none")).toEqual(["Preview", "Mute", "Pin", "About this chat"]);
+    expect(labels("Chat a")).toEqual(["Preview", "Unread", "Mute", "Pin", "About this chat"]);
+
+    await say("unread");
+    expect(spoken("Chat a")).toMatch(/^Chat a\. Unread\. /);
+    expect(dots()).toHaveLength(1);
+    expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin", "About this chat"]);
+    await fireEvent.press(screen.getByRole("button", { name: "Unread" }));
+    expect(names()).toEqual(["Chat a"]);
+
+    await say("read");
+    expect(screen.getByText("No chats here")).toBeOnTheScreen();
+    expect(alert).not.toHaveBeenCalled();
+
+    // Without a connection it says so and nothing changes.
+    await fireEvent.press(screen.getByRole("button", { name: "All" }));
+    marked.offline = true;
+    await say("unread");
+    expect(dots()).toHaveLength(0);
+    expect(alert).toHaveBeenCalledTimes(1);
+});
+
+test("read without a connection, a marked chat loses its count and keeps its mark, quietly", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const chats = setup(() => [chat("a", 5, { markedUnread: true, unreadCount: 2 })]);
+    await render(<ChatListScreen />);
+    await act(() => chats.refresh());
+    marked.offline = true;
+    await fireEvent(screen.getByRole("button", { name: /^Chat a\./ }), "accessibilityAction", {
+        nativeEvent: { actionName: "read" },
+    });
+    await act(async () => {});
+    expect(screen.getAllByTestId("mark-unread", { includeHiddenElements: true })).toHaveLength(1);
+    expect(chats.get().chats[0]!.unreadCount).toBe(0);
+    expect(alert).not.toHaveBeenCalled();
 });
 
 test("a pinned chat comes first with a pin, a muted one has its mark, and both are said", async () => {
@@ -280,6 +311,9 @@ test("the dot is on a direct chat with somebody online, and gone without a conne
     expect(dots()).toHaveLength(1);
     expect(spoken("Chat a")).toContain("Online");
     expect(spoken("Chat b")).not.toContain("Online");
+    // The dot is placed on the picture: the view that holds both is no wider than the picture.
+    const holder = screen.getByTestId("picture-with-dot", { includeHiddenElements: true });
+    expect(holder).toHaveStyle({ width: 64, height: 64 });
     // Only the row it is about is drawn again.
     expect(jest.mocked(chatRow).mock.calls.map(([row]) => row.id)).toEqual(["a"]);
     await act(() => chats.onOffline());
@@ -293,150 +327,4 @@ test("with no chats at all, one button starts one", async () => {
     expect(screen.getByText("Write to one person, or start a group.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Start a chat" }));
     expect(mockPush).toHaveBeenCalledWith("/new-chat");
-});
-
-describe("search", () => {
-    const field = () => screen.getByLabelText("Search chats");
-    const type = async (text: string) => {
-        await fireEvent.changeText(field(), text);
-        await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
-    };
-    const open = async () => {
-        const chats = setup(() => [chat("a", 5), chat("b", 6), direct("c", "ben")]);
-        await render(<ChatListScreen />);
-        await act(() => chats.refresh());
-        return chats;
-    };
-    const results = () =>
-        screen.getAllByRole("button").map((row) => String(row.props.accessibilityLabel ?? ""));
-
-    test("chats by their name and messages by their words; a result opens at the message", async () => {
-        kept.messages = [
-            message("a", 30, { bodyText: "Text of a" }),
-            message("b", 40, { isThreadReply: true, threadRootId: "root" }),
-        ];
-        await open();
-        await type("text");
-        expect(screen.getByRole("header", { name: "Messages" })).toBeOnTheScreen();
-        expect(screen.queryByRole("header", { name: "Chats" })).toBeNull();
-        // The list below is covered, so only the results are read.
-        // With the time, which just after midnight is the day before.
-        expect(results()).toEqual([
-            expect.stringMatching(/^Chat a\. Ben: Text of a\. (\d|Yesterday)/),
-            expect.stringMatching(/^Chat b\. Ben: Text of b\. In a thread\. (\d|Yesterday)/),
-        ]);
-        await fireEvent.press(screen.getByRole("button", { name: /^Chat a/ }));
-        expect(mockPush).toHaveBeenLastCalledWith("/chat/a?messageId=a-30");
-        await fireEvent.press(screen.getByRole("button", { name: /^Chat b/ }));
-        expect(mockPush).toHaveBeenLastCalledWith("/chat/b/thread/root?messageId=b-40");
-
-        kept.messages = [];
-        await type("chat A");
-        expect(screen.getByRole("header", { name: "Chats" })).toBeOnTheScreen();
-        await fireEvent.press(screen.getByRole("button", { name: /^Chat a/ }));
-        expect(mockPush).toHaveBeenLastCalledWith("/chat/a");
-        await type("");
-        expect(names()).toEqual(["Chat a", "Chat c", "Chat b"]);
-    });
-
-    test("many chats fit: a few first, and all of them on request", async () => {
-        const chats = setup(() => Array.from({ length: 9 }, (_, i) => chat(`n${i}`, i)));
-        await render(<ChatListScreen />);
-        await act(() => chats.refresh());
-        await type("chat");
-        expect(names()).toHaveLength(4);
-        await fireEvent.press(screen.getByRole("button", { name: "Show all 9 chats" }));
-        expect(names()).toHaveLength(9);
-    });
-
-    test("nothing found says what was looked for, also in Japanese letters", async () => {
-        await open();
-        await fireEvent.changeText(field(), "印刷会社");
-        expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
-        await type("印刷会社");
-        expect(screen.getByText("Nothing found for “印刷会社”")).toBeOnTheScreen();
-    });
-
-    test("no answer from the server: it says where it looked, and can try again", async () => {
-        let up = false;
-        kept.messages = [message("a", 30)];
-        kept.answer = async () => {
-            if (!up) throw new ApiError("server", 503);
-            return { results: [{ chat_id: "x", message_id: "m", title: "Old", snippet: "text" }] };
-        };
-        await open();
-        await type("text");
-        expect(
-            screen.getByText("Genos didn’t answer. Only this iPhone was searched.")
-        ).toBeOnTheScreen();
-        expect(results().some((label) => label.startsWith("Chat a"))).toBe(true);
-        up = true;
-        await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-        await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
-        expect(screen.queryByText(/Only this iPhone/)).toBeNull();
-        expect(results().at(-1)).toMatch(/^Old\. text/);
-    });
-
-    test("what is found begins right below the field and ends above the keyboard", async () => {
-        const state = { height: 336, isVisible: true } as IKeyboardState;
-        const keyboard = jest.mocked(useKeyboardState);
-        const closed = keyboard.getMockImplementation();
-        await open();
-        await type("chat");
-        const list = () => screen.getByTestId("search-results").props;
-        // The bar at the top and its field, with no room for the large title.
-        expect(list().contentContainerStyle).toEqual({ paddingTop: 62 + 54 });
-        expect(list().contentInset).toEqual({ bottom: 34 });
-        keyboard.mockImplementation((select) => select!(state));
-        await type("chats");
-        keyboard.mockImplementation(closed);
-        expect(list().contentInset).toEqual({ bottom: 336 });
-        expect(list().scrollIndicatorInsets).toEqual({ top: 62 + 54, bottom: 336 });
-        // Two that move the list would not agree about the first results.
-        expect(list().contentInsetAdjustmentBehavior).toBe("never");
-        expect(list().automaticallyAdjustKeyboardInsets).toBeFalsy();
-    });
-
-    test("a search that is not complete says so, and can be tried again", async () => {
-        const speak = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
-        kept.answer = async () => ({ results: [], degraded: true });
-        await open();
-        await type("text");
-        expect(
-            screen.getByText("Genos couldn’t search everything. Some messages may be missing.")
-        ).toBeOnTheScreen();
-        expect(speak).toHaveBeenLastCalledWith("Nothing found for “text”", { queue: true });
-
-        kept.broken = true;
-        await type("words");
-        expect(screen.getByText("This iPhone couldn’t be searched.")).toBeOnTheScreen();
-        expect(screen.queryByText(/Nothing found/)).toBeNull();
-        expect(speak).toHaveBeenLastCalledWith("This iPhone couldn’t be searched.", {
-            queue: true,
-        });
-        Object.assign(kept, { broken: false, messages: [message("a", 30)] });
-        await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-        await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
-        expect(screen.queryByText("This iPhone couldn’t be searched.")).toBeNull();
-        speak.mockRestore();
-    });
-
-    test("offline it says so, and asks again when there is a connection", async () => {
-        const asked = jest.fn(async () => {
-            throw new ApiError("offline");
-        });
-        kept.answer = asked;
-        const chats = await open();
-        await act(async () => {
-            chats.onDropped();
-            chats.onOffline();
-        });
-        await type("text");
-        expect(screen.getByText("Offline. Only this iPhone was searched.")).toBeOnTheScreen();
-        expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-        expect(asked).toHaveBeenCalledTimes(1);
-        await act(async () => void (await chats.onConnected()));
-        await act(async () => void (await new Promise((done) => setTimeout(done, 550))));
-        expect(asked).toHaveBeenCalledTimes(2);
-    });
 });

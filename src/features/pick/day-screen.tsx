@@ -1,16 +1,14 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Press } from "@/components/press";
-import { ThemedText } from "@/components/themed-text";
+import { ChoiceChip } from "@/components/choice-chip";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
-import { colors, MIN_TOUCH, radius, spacing, useIconScale } from "@/theme";
+import { colors, spacing } from "@/theme";
 import { dayOf } from "@shared/task-list";
 
 import { currentDay, onlyTurned, quickDays } from "./day";
@@ -69,7 +67,7 @@ export function DayScreen() {
             >
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                     {choices.map(({ day, name }) => (
-                        <Quick
+                        <ChoiceChip
                             key={day ?? "none"}
                             name={name}
                             selected={day === request.day}
@@ -107,47 +105,5 @@ export function DayScreen() {
                 ) : null}
             </ScrollView>
         </>
-    );
-}
-
-function Quick({
-    name,
-    selected,
-    onPress,
-}: {
-    name: string;
-    selected: boolean;
-    onPress: () => void;
-}) {
-    const scale = useIconScale();
-    const color = selected ? colors.accentText : colors.text;
-    return (
-        <Press
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={onPress}
-            style={{
-                minHeight: MIN_TOUCH,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                paddingVertical: spacing.sm,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.full,
-                backgroundColor: selected ? colors.accentSubtle : colors.sheetFill,
-            }}
-        >
-            {selected ? (
-                <SymbolView
-                    name="checkmark"
-                    weight="semibold"
-                    tintColor={color}
-                    size={14 * scale}
-                />
-            ) : null}
-            <ThemedText variant="secondary" style={{ fontWeight: "500", color, flexShrink: 1 }}>
-                {name}
-            </ThemedText>
-        </Press>
     );
 }

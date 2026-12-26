@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { createStore, migrate } from "@/features/offline/store";
 import { type Api, ApiError } from "@shared/api";
-import { type Chat, createChats } from "@shared/chats";
+import { type Chat, createChats, isUnread } from "@shared/chats";
 import type { Message } from "@shared/messages";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -55,6 +55,14 @@ async function setup(answer: Chat[] = [chat("c1")]) {
         muted: [] as string[],
         marksDown: false,
         beforePins: async () => {},
+        /** What was sent to the unread mark's address, in order. */
+        sent: [] as string[],
+        refuses: false,
+    };
+    const send = async (method: string, path: string) => {
+        if (server.down) throw new ApiError("offline");
+        if (server.refuses) throw new ApiError("rejected", 404);
+        server.sent.push(`${method} ${path}`);
     };
     const subscribed: string[] = [];
     let clock = 1_000;
@@ -84,6 +92,8 @@ async function setup(answer: Chat[] = [chat("c1")]) {
                     if (server.down) throw new ApiError("offline");
                     return { channels };
                 },
+                post: (path: string) => send("POST", path),
+                delete: (path: string) => send("DELETE", path),
             } as unknown as Api,
             userId: "me",
             teamId: "t",
@@ -760,4 +770,81 @@ describe("what the person does with a chat", () => {
             expect(chats.get().muted.size).toBe(0);
         }
     });
+});
+
+const UNREAD = "/api/v3/channels/c1/unread/";
+
+test("a chat marked unread by hand reads as unread, also after one's own message", async () => {
+    const mine = { sender: { userId: "me", userName: "Me" } };
+    const { chats, row } = await setup([
+        chat("c1", { markedUnread: true, unreadCount: 2, latestMessage: message(1, mine) }),
+        chat("empty", { markedUnread: true, latestMessage: null }),
+        chat("read", { markedUnread: false }),
+    ]);
+    await chats.onConnected();
+    expect(row()?.unreadCount).toBe(0);
+    expect(
+        chats
+            .get()
+            .chats.filter(isUnread)
+            .map((c) => c.id)
+    ).toEqual(["c1"]);
+});
+
+test("marked and unmarked: shown at once, sent in order, kept on the device", async () => {
+    const { chats, row, server, make } = await setup([chat("c1", { markedUnread: false })]);
+    await chats.onConnected();
+    const marked = chats.unread("c1", true);
+    await Promise.resolve();
+    expect(row()?.markedUnread).toBe(true);
+    const unmarked = chats.unread("c1", false);
+    await expect(marked).resolves.toBe("done");
+    await expect(unmarked).resolves.toBe("done");
+    expect(row()?.markedUnread).toBe(false);
+    expect(server.sent).toEqual([`POST ${UNREAD}`, `DELETE ${UNREAD}`]);
+    await chats.unread("c1", true);
+    const next = make();
+    await next.open();
+    expect(next.get().chats[0]?.markedUnread).toBe(true);
+});
+
+test("a mark the server did not take is taken back, with the reason", async () => {
+    const { chats, row, server } = await setup([chat("c1", { markedUnread: false })]);
+    await chats.onConnected();
+    server.down = true;
+    await expect(chats.unread("c1", true)).resolves.toBe("offline");
+    expect(row()?.markedUnread).toBe(false);
+    server.down = false;
+    server.refuses = true;
+    await expect(chats.unread("c1", true)).resolves.toBe("refused");
+    expect(row()?.markedUnread).toBe(false);
+});
+
+test("opening a chat takes its mark off; a mark made while it is open stays", async () => {
+    const { chats, row, server, wait } = await setup([chat("c1", { markedUnread: true })]);
+    await chats.onConnected();
+    const leave = chats.opened("c1");
+    await settle();
+    expect(row()?.markedUnread).toBe(false);
+    expect(server.sent).toEqual([`DELETE ${UNREAD}`]);
+    // Marked on another device while it is open here.
+    server.answer = [chat("c1", { markedUnread: true })];
+    chats.onEvent("channel.appeared", { teamId: "t", channelId: "c1", kind: 2 });
+    await wait();
+    expect(row()?.markedUnread).toBe(true);
+    expect(server.sent).toHaveLength(1);
+    leave();
+});
+
+test("opened before the list is in: the mark it brings goes, unless the chat was left", async () => {
+    const answer = [chat("c1", { markedUnread: true }), chat("c2", { markedUnread: true })];
+    const { chats, row, server } = await setup(answer);
+    chats.opened("c1");
+    chats.opened("c2")();
+    expect(server.sent).toEqual([]);
+    await chats.onConnected();
+    await settle();
+    expect(server.sent).toEqual([`DELETE ${UNREAD}`]);
+    expect(row()?.markedUnread).toBe(false);
+    expect(row("c2")?.markedUnread).toBe(true);
 });

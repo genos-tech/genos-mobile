@@ -110,6 +110,7 @@ test("a row written through an AI app says which, and no other row changes", () 
     const through = (via: unknown) => activity("a", { meta: { via } });
     expect(row(through({ kind: "oauth", app: "claude" })).via).toBe("via Claude");
     expect(row(through({ kind: "api_key", app: "chatgpt" }), ja).via).toBe("ChatGPT 経由");
+    expect(row(through({ kind: "oauth", app: "claude" })).viaApp).toBe("claude");
     for (const via of [undefined, null, {}, { kind: "oauth" }, { app: "toString" }, { app: 7 }]) {
         expect(row(through(via))).not.toHaveProperty("via");
     }
@@ -146,8 +147,7 @@ test("reminders say what they are about, and open it", () => {
     expect(row(todo)).toMatchObject({
         picture: "bell",
         text: "Call",
-        // There is no screen for it yet.
-        target: { web: "/workspace/todo/2026-12-24/item/5" },
+        target: { app: { screen: "todo", id: "5" } },
     });
     expect(says(todo)).toBe("Reminder for this to-do");
     const from = { kind: "message_reminder", sender_name: "Ben" };
@@ -165,7 +165,9 @@ test("reminders say what they are about, and open it", () => {
         app: { screen: "task", id: "207", commentId: "31" },
     });
     const task = { kind: "task_reminder", href: "/workspace/tasks/project/4/task/207" };
-    expect(row(reminder(task)).target).toEqual({ app: { screen: "task", id: "207" } });
+    expect(row(reminder(task)).target).toEqual({
+        app: { screen: "task", id: "207", projectId: "4" },
+    });
     expect(says(reminder({ ...task, is_milestone: true }))).toBe("Reminder for this milestone");
 });
 
@@ -261,7 +263,9 @@ test("what an AI app did is said as on the web, and opened", () => {
         items: [{ ...task, id: 31 }],
     });
     expect(says(comment)).toBe("Claude commented on KSK-1");
-    expect(row(comment).target).toEqual({ app: { screen: "task", id: "1", commentId: "31" } });
+    expect(row(comment).target).toEqual({
+        app: { screen: "task", id: "1", commentId: "31", projectId: "4" },
+    });
     const gone = did({
         app: "Claude",
         verb: "deleted",

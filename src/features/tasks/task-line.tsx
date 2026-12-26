@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openPeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
@@ -54,6 +55,7 @@ export const TaskLine = memo(function TaskLine({
 }) {
     const t = useMessages();
     const scale = useIconScale();
+    const spokenOf = useSpokenEmoji();
     const router = useRouter();
     const act = useTaskAct();
     const peek = () =>
@@ -78,7 +80,7 @@ export const TaskLine = memo(function TaskLine({
             first={first}
             last={last}
             indent={ICON * scale + GAP}
-            label={label.filter(Boolean).join(". ")}
+            label={spokenOf(label.filter(Boolean).join(". "))}
             onPress={() => onOpen(row.id)}
             around={(line) => (
                 <Swipe leading={leading} trailing={trailing} testPress={testPress}>
@@ -102,14 +104,13 @@ export const TaskLine = memo(function TaskLine({
                 <StatusIcon status={row.status} size={ICON * scale} tint={tint} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
-                <ThemedText
+                <EmojiText
                     style={{
                         fontWeight: "500",
                         color: finished ? colors.textSecondary : colors.text,
                     }}
-                >
-                    {row.title}
-                </ThemedText>
+                    text={row.title}
+                />
                 <View
                     style={{
                         flexDirection: "row",

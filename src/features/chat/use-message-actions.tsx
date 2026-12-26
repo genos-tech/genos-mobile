@@ -6,7 +6,11 @@ import { Alert } from "react-native";
 import type { MenuItem as Choice } from "@/components/menu";
 import { type Data, useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
+import { useIsPinned, usePin, usePins } from "@/features/chat-page/use-pins";
 import { useFlags, useTell } from "@/features/flags/use-flags";
+import { askAbout, askNaming } from "@/features/ask/open-ask";
+import { openReport, writerOf } from "@/features/safety/actions";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { choose } from "@/platform/choose";
@@ -15,17 +19,21 @@ import { useToday } from "@/platform/use-today";
 import { icons } from "@/theme";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
+import { canPin } from "@shared/chat-pins";
+import type { CaptureThread } from "@shared/capture";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { compose, editable, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import { format } from "@shared/format";
+import { messageRef } from "@shared/ask-refs";
 import { messageAddress } from "@shared/links";
 import type { Message, Unsent } from "@shared/messages";
 import { reactionsOf } from "@shared/reactions";
 import { sameBody } from "@shared/rich";
 
 import { type MenuItem, MessageMenu } from "./message-menu";
+import { useCopyLink } from "./use-copy-link";
 import type { Me, RowActions } from "./message-row";
 
 /** A message whose text is in the field to be changed. */
@@ -53,18 +61,28 @@ function placeOf({ taskId, isThreadReply, channelKind }: Message, kind: number |
 
 /**
  * What a person can do with the messages of a screen: the menu to draw, what the rows call, and
- * the message that is being edited. `onReply` is left out where there is no thread to open.
+ * the message that is being edited. `onReply` is left out where there is no thread to open. In an
+ * archived chat a thread is still opened to read it, but nothing in it is changed.
+ * `answered`: the first message of the thread on screen, once it has replies.
  */
 export function useMessageActions(
     me: Me,
     times: Times,
-    onReply?: (message: Message) => void
+    onReply?: (message: Message) => void,
+    archived = false,
+    answered?: string
 ): {
     menu: ReactNode;
     rows: RowActions;
+    reportItems: (message: Message) => MenuItem[];
     editing: Editing | null;
     stopEditing: () => void;
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
+    /** Says that a link was copied, for a few seconds. */
+    copied: string | null;
+    copyLink: (message: Message) => Promise<void>;
+    /** Quick capture, for the task of a thread. */
+    makeTask: (message: Message, thread: CaptureThread) => void;
 } {
     const t = useMessages();
     const state = useDataState();
@@ -73,8 +91,14 @@ export function useMessageActions(
     const [editing, setEditing] = useState<Editing | null>(null);
 
     const tell = useTell();
+    const pins = usePins(open?.channelId ?? "", false);
+    const pinned = useIsPinned(open);
+    const pin = usePin();
     const flags = useFlags();
+    // Without `onReply` this is a thread's screen, and a link leads into the thread.
+    const { copied, copyLink } = useCopyLink(!onReply);
     const now = useToday();
+    const safetyOn = useSafetyOn();
     const react = useCallback(
         (message: Message, emoji: string) =>
             void data?.actions.react(message, emoji).then(tell, () => tell("refused")),
@@ -107,7 +131,10 @@ export function useMessageActions(
                       {
                           title: t.error.retry,
                           icon: "arrow.clockwise" as const,
-                          run: () => void data?.sync?.retry(item.correlationId),
+                          run: () => {
+                              data?.refusals?.clear(item.parentId ?? item.channelId);
+                              void data?.sync?.retry(item.correlationId);
+                          },
                       },
                   ]
                 : []),
@@ -120,7 +147,10 @@ export function useMessageActions(
                 title: t.chat.delete,
                 icon: "trash",
                 destructive: true,
-                run: () => void data?.store.removeUnsent(item.correlationId, item.failed),
+                run: () => {
+                    data?.refusals?.clear(item.parentId ?? item.channelId);
+                    void data?.store.removeUnsent(item.correlationId, item.failed);
+                },
             },
         ],
         [t, data]
@@ -129,12 +159,13 @@ export function useMessageActions(
         () => ({
             menu: setOpen,
             reply: onReply,
-            react,
-            reactMore: (message) => void reactMore(message),
+            // A tap on a reaction still says something: who gave it.
+            react: archived ? who : react,
+            reactMore: archived ? undefined : (message) => void reactMore(message),
             who,
             notSent,
         }),
-        [onReply, react, reactMore, who, notSent]
+        [onReply, react, reactMore, who, notSent, archived]
     );
 
     const edit = (message: Message) => {
@@ -165,7 +196,7 @@ export function useMessageActions(
         void outcome?.then(tell, () => tell("refused"));
     };
     /** Quick capture opens with the words of the message, and a link back to it. */
-    const capture = (kind: "todo" | "task", message: Message) => {
+    const capture = (kind: "todo" | "task", message: Message, thread?: CaptureThread) => {
         if (!data) return;
         const chat = data.chats.get().chats.find(({ id }) => id === message.channelId) ?? null;
         const sender = (message.sender as { userName?: string } | null)?.userName;
@@ -181,7 +212,7 @@ export function useMessageActions(
             href: messageAddress(message, chat),
             from: t.chat.source[placeOf(message, chat?.kind)],
         };
-        const taken = data.capture.take({ kind, text, project, source });
+        const taken = data.capture.take({ kind, text, project, source, thread });
         // The text is in the sheet all the same.
         taken.catch(() => {});
         router.push("/capture");
@@ -245,10 +276,54 @@ export function useMessageActions(
         ];
     };
 
+    /** Last in the menu: not for the person's own, nor for what the app wrote. */
+    const report = (message: Message): MenuItem[] => {
+        const writer = safetyOn ? writerOf(message.sender) : null;
+        // A task's card is the app's line about a task.
+        const card = message.taskId != null && !message.isThreadReply;
+        if (!writer || writer.id === me.userId || card) return [];
+        return [
+            {
+                title: t.safety.report.message,
+                icon: "exclamationmark.bubble",
+                apart: true,
+                run: () =>
+                    openReport({
+                        item: { kind: "message", messageId: message.id },
+                        title: "message",
+                        quote: {
+                            name: writer.name,
+                            time: times.moment(Date.parse(message.tsSent), now),
+                            text: textOf(message),
+                        },
+                        person: writer,
+                    }),
+            },
+        ];
+    };
+
+    /** About the thread from its first message, and about the one message from any other. */
+    const askGenos = (message: Message): MenuItem[] => {
+        if (!data) return [];
+        const chat = data.chats.get().chats.find(({ id }) => id === message.channelId);
+        const chatType = Number(message.channelKind ?? chat?.kind);
+        const sender = (message.sender as { userName?: string } | null)?.userName;
+        const run = () => {
+            const { id, channelId: chatId } = message;
+            if (id === answered && chatType) {
+                return askAbout(data.ask, t, { kind: "thread", chatType, chatId, rootId: id });
+            }
+            const writer = sender || t.chat.someone;
+            const time = times.clock(Date.parse(message.tsSent));
+            askNaming(data.ask, t, messageRef(id, writer, time, data.ask.get().picked ?? []));
+        };
+        return [{ title: t.ask.open, icon: "sparkles", apart: true, run }];
+    };
+
     const itemsOf = (message: Message): MenuItem[] => {
         const task = message.taskId != null;
         return [
-            ...(onReply && !task
+            ...(onReply && !task && !archived
                 ? [
                       {
                           title: t.chat.thread.reply,
@@ -263,11 +338,29 @@ export function useMessageActions(
                 stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
             },
-            ...(isMine(message, me.userId) && !task
+            {
+                title: t.tasks.copyLink,
+                icon: "link",
+                stays: true,
+                run: () => void copyLink(message),
+            },
+            ...(isMine(message, me.userId) && !task && !archived
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
+            ...askGenos(message),
             ...later(message),
-            ...(canDelete(message, me.userId) && !task
+            ...(pins && canPin(message) && !archived
+                ? [
+                      {
+                          title: pinned ? t.pinned.unpin : t.pinned.pin,
+                          icon: pinned ? ("pin.slash" as const) : ("pin" as const),
+                          apart: true,
+                          stays: true,
+                          run: () => pin(message, !pinned),
+                      },
+                  ]
+                : []),
+            ...(canDelete(message, me.userId) && !task && !archived
                 ? [
                       {
                           title: t.chat.delete,
@@ -278,6 +371,7 @@ export function useMessageActions(
                       },
                   ]
                 : []),
+            ...report(message),
         ];
     };
 
@@ -288,12 +382,17 @@ export function useMessageActions(
                 me={me}
                 times={times}
                 items={open ? itemsOf(open) : []}
-                onReact={react}
+                onReact={archived ? undefined : react}
                 onMore={(message) => void reactMore(message)}
                 onClose={() => setOpen(null)}
             />
         ),
         rows,
+        /** The menu line that reports a message: none where it cannot be. */
+        reportItems: report,
+        copied,
+        copyLink,
+        makeTask: (message, thread) => capture("task", message, thread),
         editing,
         stopEditing: () => setEditing(null),
         async save(text, people, emoji) {
@@ -306,6 +405,7 @@ export function useMessageActions(
             const was = compose(saved.text, people, emoji);
             if (!was || !sameBody(was.body, changed.body)) {
                 const { body, bodyText } = changed;
+                // Rejects with the content filter's reason, which the field shows.
                 const outcome = await data.actions.edit(saved.message, body, bodyText);
                 if (outcome !== "done") throw new Error(outcome);
             }

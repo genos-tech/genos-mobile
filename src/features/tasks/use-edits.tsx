@@ -15,6 +15,7 @@ import { ApiError } from "@shared/api";
 import { statusChoices, urgency } from "@shared/task-list";
 import { EFFORTS, PRIORITIES, type TaskChange, type TaskPage } from "@shared/task-server";
 
+import { TagChip } from "./tag-chip";
 import { effortColor, effortName, priorityName, prioritySymbol, STATUS, tintOf } from "./status";
 import { useOffline, useTasks } from "./use-tasks";
 
@@ -32,8 +33,8 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const router = useRouter();
     const scale = useIconScale();
     const { task, statuses } = page;
-    /** The people of the project are asked for. */
-    const [asking, setAsking] = useState(false);
+    /** What of the project is asked for. */
+    const [asking, setAsking] = useState<"assignee" | "tags" | "collaborators" | null>(null);
     const focused = useIsFocused();
     /** A screen that another one came over is still there, but nobody sees whose choice it is. */
     const inFront = useRef(focused);
@@ -95,9 +96,9 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     });
     const assignee = async () => {
         if (!tasks || task.projectId === null) return;
-        setAsking(true);
+        setAsking("assignee");
         const people = await tasks.people(task.projectId);
-        setAsking(false);
+        setAsking(null);
         if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
         const options: PickOption[] = people.map((person) => {
@@ -127,6 +128,91 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         });
     };
 
+    const tags = async () => {
+        if (!tasks || task.projectId === null) return;
+        setAsking("tags");
+        const known = await tasks.tags(task.projectId);
+        setAsking(null);
+        if (!inFront.current) return;
+        if (!known) return say(tasks.isOffline() ? "offline" : "failed");
+        const on = new Map((task.tags ?? []).map((tag) => [tag.name, tag]));
+        // Also one the project no longer has: it can still be taken off.
+        const all = [
+            ...new Map([...known.map((tag) => [tag.name, tag] as const), ...on]).values(),
+        ];
+        openPick(router, {
+            title: t.tasks.tags,
+            search: t.tasks.searchTags,
+            none: t.tasks.noTags,
+            multiple: true,
+            options: all.map((tag) => ({
+                key: tag.name,
+                name: tag.name,
+                selected: on.has(tag.name),
+                shown: <TagChip tag={tag} />,
+            })),
+            onPick: (key) => {
+                const tagsWas = all.filter((tag) => on.has(tag.name));
+                if (!on.delete(key)) on.set(key, all.find((tag) => tag.name === key)!);
+                save({ tags: all.filter((tag) => on.has(tag.name)), tagsWas });
+            },
+        });
+    };
+
+    const collaborators = async () => {
+        if (!tasks || task.projectId === null) return;
+        setAsking("collaborators");
+        const people = await tasks.people(task.projectId);
+        setAsking(null);
+        if (!inFront.current) return;
+        if (!people) return say(tasks.isOffline() ? "offline" : "failed");
+        const on = new Map((task.collaborators ?? []).map((one) => [one.userId, one]));
+        const all = [
+            ...new Map([...people, ...on.values()].map((one) => [one.userId, one])).values(),
+        ];
+        openPick(router, {
+            title: t.tasks.collaborators,
+            search: t.newChat.search,
+            multiple: true,
+            options: all.map((person) => {
+                const name = person.userId === tasks.me ? t.capture.person.me : person.name;
+                return {
+                    key: person.userId,
+                    name,
+                    selected: on.has(person.userId),
+                    shown: (
+                        <Named
+                            mark={
+                                <Avatar
+                                    name={person.name}
+                                    size={28 * scale}
+                                    userId={person.userId}
+                                />
+                            }
+                            name={name}
+                        />
+                    ),
+                };
+            }),
+            onPick: (key) => {
+                const collaboratorsWas = all.filter((one) => on.has(one.userId));
+                if (!on.delete(key)) on.set(key, all.find((one) => one.userId === key)!);
+                save({
+                    collaborators: all.filter((one) => on.has(one.userId)),
+                    collaboratorsWas,
+                });
+            },
+        });
+    };
+
+    const start = () =>
+        openDay(router, {
+            title: t.tasks.start,
+            day: task.start ?? null,
+            none: t.tasks.nothing,
+            onPick: (start) => save({ start }),
+        });
+
     const due = () =>
         openDay(router, {
             title: t.tasks.due,
@@ -148,6 +234,32 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 ? undefined
                 : () => void (isOnline() && assignee()),
         asking,
+        tags: task.tags && task.projectId !== null ? () => void (isOnline() && tags()) : undefined,
+        canEdit: isOnline,
+        addSubTask: async (title: string, correlationId: string) => {
+            try {
+                if (!tasks || task.projectId === null) throw new Error("no project");
+                await tasks.addSubTask(task.id, task.projectId, title, correlationId);
+                haptics.success();
+            } catch (error) {
+                say(whyNot(error));
+                throw error;
+            }
+        },
+        title: async (title: string) => {
+            haptics.selection();
+            try {
+                await tasks?.change(task.id, { title });
+            } catch (error) {
+                say(whyNot(error));
+                throw error;
+            }
+        },
         due: () => isOnline() && due(),
+        start: () => isOnline() && start(),
+        collaborators:
+            task.collaborators && task.projectId !== null
+                ? () => void (isOnline() && collaborators())
+                : undefined,
     };
 }

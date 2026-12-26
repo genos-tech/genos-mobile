@@ -73,6 +73,14 @@ export function useThread(channelId: string, rootId: string) {
     return { thread, state, data: ready, broken: data.status === "failed" };
 }
 
+/** Opening a chat, or coming back to its screen, takes the person's "unread" mark off it. */
+export function useOpened(channelId: string): void {
+    const state = useDataState();
+    const chats = state.status === "ready" ? state.data.chats : null;
+    const focused = useIsFocused();
+    useEffect(() => (focused ? chats?.opened(channelId) : undefined), [chats, channelId, focused]);
+}
+
 /**
  * The people who can be named in a chat, asked for when the first "@" is typed. Without an answer
  * they are those who wrote what is on the screen, and the next "@" or connection asks again.

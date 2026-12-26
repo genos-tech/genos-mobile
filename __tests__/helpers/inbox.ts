@@ -70,6 +70,8 @@ export class FakeServer {
     activities: Row[] = [];
     tombstones: string[] = [];
     notices: Row[] = [];
+    /** What the routes of their own were told. */
+    decided: Row[] = [];
     calls: string[] = [];
     asked: Record<string, (string | undefined)[]> = {};
     clock = 0;
@@ -92,7 +94,8 @@ export class FakeServer {
         const row = this.items.find((one) => one.itemId === id);
         if (!row) throw new ApiError("not-found", 404, true);
         const repeated = repeatable && row.requestStatus === status;
-        if (!repeated && row.requestStatus) throw new ApiError("rejected", 409);
+        const answered = row.requestStatus && row.requestStatus !== "pending";
+        if (!repeated && answered) throw new ApiError("rejected", 409);
         Object.assign(row, { requestStatus: status, isRead: true, changed: this.clock });
         return {
             ...(repeated && { answeredNow: false }),
@@ -149,6 +152,12 @@ export class FakeServer {
                     }
                     return {};
                 }
+                const single = /^\/api\/v3\/activities\/(.+)\/read\/$/.exec(path);
+                if (single) {
+                    const row = this.activities.find((one) => one.id === single[1]);
+                    if (row) Object.assign(row, { isRead: sent.is_read, changed: this.clock });
+                    return { updated: row ? 1 : 0 };
+                }
                 if (sent.request_status) {
                     return { senderId: "clara", ...this.settle(sent.item_id, "rejected") };
                 }
@@ -174,6 +183,30 @@ export class FakeServer {
                     const row = this.questions.find((one) => one.comment_id === sent.comment_id);
                     if (!row) throw new ApiError("not-found", 404, true);
                     this.answerElsewhere(row, String(sent.choice ?? sent.answer_text), "Mika");
+                    return {};
+                }
+                if (path === "/api/v2/inbox/mark-read/") {
+                    for (const row of this.items) {
+                        const activity = [0, 6, 9, 10].includes(Number(row.itemType));
+                        if (activity && Number(row.itemId) <= Number(sent.up_to_item_id)) {
+                            Object.assign(row, { isRead: true, changed: this.clock });
+                        }
+                    }
+                    return {};
+                }
+                if (path.endsWith("/respond/")) {
+                    // Each names its request in its own way, and refuses a repeat.
+                    const row = this.items.find((one) => {
+                        const of = (one.itemOptionals ?? {}) as Row;
+                        return sent.item_id !== undefined
+                            ? one.itemId === sent.item_id
+                            : sent.connection_id !== undefined
+                              ? of.connection_id === sent.connection_id
+                              : of.grant_id === sent.grant_id;
+                    });
+                    const yes = sent.decision === "approve" || sent.accept === true;
+                    this.decided.push(sent);
+                    this.settle(row?.itemId, yes ? "approved" : "rejected", false);
                     return {};
                 }
                 return {

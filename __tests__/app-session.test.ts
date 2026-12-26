@@ -7,7 +7,11 @@ type Answer = { status: number; body?: unknown; headers?: Record<string, string>
 function server(answer: Answer) {
     const sent: { url: string; body: unknown; headers: Record<string, string> }[] = [];
     const send: Transport = async (url, init) => {
-        sent.push({ url, body: JSON.parse(init.body ?? "null"), headers: init.headers });
+        sent.push({
+            url,
+            body: JSON.parse((init.body as string) ?? "null"),
+            headers: init.headers,
+        });
         if (answer === "none") throw new Error("offline");
         return {
             status: answer.status,
@@ -52,7 +56,11 @@ test("a password sign-in of an account with two-step verification asks for the c
         status: 200,
         body: { mfa_required: true, mfa_token: "m", methods: ["totp", "passkey"] },
     });
-    expect(await app.password("e", "p")).toEqual({ kind: "code-needed", pending: "m" });
+    expect(await app.password("e", "p")).toEqual({
+        kind: "code-needed",
+        pending: "m",
+        passkey: true,
+    });
 });
 
 test.each<[string, Answer, object]>([

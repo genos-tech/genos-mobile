@@ -4,10 +4,11 @@ import { Composer, countSigns } from "@/features/chat/composer";
 import { useDraft } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
-import { compose } from "@shared/compose";
+import { compose, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
 import type { TaskPage } from "@shared/task-server";
 
+import type { EditingComment } from "./use-comment-actions";
 import { whyNot } from "./use-edits";
 import { useOffline, useTasks } from "./use-tasks";
 
@@ -36,8 +37,22 @@ function useNameable({ task, comments }: TaskPage, wanted: number): Person[] {
 }
 
 /** Where a comment is written. The text stays, also on the device, until Genos has it. */
-export function CommentField({ page, onSent }: { page: TaskPage; onSent: () => void }) {
-    const t = useMessages().tasks;
+export function CommentField({
+    page,
+    onSent,
+    editing,
+    onSave,
+    onStopEditing,
+}: {
+    page: TaskPage;
+    onSent: () => void;
+    /** While a comment is changed its words stand here, and the new one comes back after. */
+    editing: EditingComment | null;
+    onSave: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
+    onStopEditing: () => void;
+}) {
+    const words = useMessages();
+    const t = words.tasks;
     const tasks = useTasks();
     const state = useDataState();
     const { id } = page.task;
@@ -47,8 +62,26 @@ export function CommentField({ page, onSent }: { page: TaskPage; onSent: () => v
     const people = useNameable(page, signs);
     if (state.status !== "ready" || !tasks) return null;
     const { chats } = state.data;
+    if (editing) {
+        return (
+            <Composer
+                key={editing.comment.id}
+                rich
+                draft={editing.text}
+                named={editing.people}
+                pictures={editing.emoji}
+                people={people}
+                onSigns={setSigns}
+                placeholder={t.commentMenu.editing}
+                onSend={onSave}
+                refused={() => words.chat.notSaved}
+                onCancel={onStopEditing}
+            />
+        );
+    }
     return (
         <Composer
+            key="new"
             draft={draft}
             people={people}
             onSigns={setSigns}

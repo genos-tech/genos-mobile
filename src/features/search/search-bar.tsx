@@ -1,17 +1,21 @@
 import { Stack } from "expo-router";
-import { type ComponentProps, useRef } from "react";
+import { type ComponentProps, useEffect, useRef } from "react";
 
 import { useTestSearch } from "./test-search";
 
 type Bar = ComponentProps<typeof Stack.SearchBar>;
 type Commands = NonNullable<NonNullable<Bar["ref"]>["current"]>;
 
-/** A magnifier in the bar at the top, which opens the system's own search field. */
+/**
+ * The system's own search field: behind a magnifier in the bar at the top, or, with `whenShown`,
+ * there below the bar with the keyboard, on a screen that is for searching.
+ */
 export function SearchBar({
     placeholder,
     test,
     onType,
     onOpen,
+    whenShown,
 }: {
     placeholder: string;
     /** What the simulator job calls it. */
@@ -19,8 +23,22 @@ export function SearchBar({
     onType: (text: string) => void;
     /** The field has the keyboard, or lost it. */
     onOpen?: (open: boolean) => void;
+    /** Calls `shown` when the screen has slid in, and returns how to stop. */
+    whenShown?: (shown: () => void) => () => void;
 }) {
     const field = useRef<Commands>(null);
+    // Only the first time: on the way back from a result the person looks at what was found. The
+    // system ignores a focus while the screen still slides in.
+    const focused = useRef(false);
+    useEffect(
+        () =>
+            whenShown?.(() => {
+                if (focused.current) return;
+                focused.current = true;
+                field.current?.focus();
+            }),
+        [whenShown]
+    );
     const tellTest = useTestSearch(test, field, onType);
     const tell = (open: boolean) => {
         tellTest(open);
@@ -30,7 +48,10 @@ export function SearchBar({
         <Stack.SearchBar
             ref={field}
             placeholder={placeholder}
-            placement="integratedButton"
+            placement={whenShown ? "stacked" : "integratedButton"}
+            // The way back stays where it is.
+            hideNavigationBar={whenShown ? false : undefined}
+            obscureBackground={whenShown ? false : undefined}
             // At the top, where the bar is, and not in a bar at the bottom.
             allowToolbarIntegration={false}
             // Before iOS 26 it is a field below the bar. Messages are upside down, so it would

@@ -35,7 +35,16 @@ export function frameOf(size: { width: number; height: number }) {
 }
 
 /** A picture, or a card with the name for any other file. */
-export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?: () => void }) {
+export function Media({
+    block,
+    onLongPress,
+    onGrouped,
+}: {
+    block: MediaBlock;
+    onLongPress?: () => void;
+    /** On the darker ground of a screen with cards, where a file is a card like the others. */
+    onGrouped?: boolean;
+}) {
     const { url, name, media } = block;
     const still = useReducedMotion();
     const files = useFiles();
@@ -101,7 +110,7 @@ export function Media({ block, onLongPress }: { block: MediaBlock; onLongPress?:
             </Press>
         );
     }
-    return <FileCard {...{ block, state, onPress, onLongPress }} />;
+    return <FileCard {...{ block, state, onPress, onLongPress, onGrouped }} />;
 }
 
 /**
@@ -156,11 +165,13 @@ function FileCard({
     state,
     onPress,
     onLongPress,
+    onGrouped,
 }: {
     block: MediaBlock;
     state: FileState;
     onPress?: () => void;
     onLongPress?: () => void;
+    onGrouped?: boolean;
 }) {
     const t = useMessages();
     const kind = t.chats.row.media[block.media];
@@ -195,7 +206,13 @@ function FileCard({
                 paddingHorizontal: 12,
                 borderRadius: radius.card,
                 borderCurve: "continuous",
-                backgroundColor: pressed ? colors.fill2 : colors.fill,
+                backgroundColor: onGrouped
+                    ? pressed
+                        ? colors.fill
+                        : colors.surface
+                    : pressed
+                      ? colors.fill2
+                      : colors.fill,
             })}
         >
             <View style={{ width: 22, alignItems: "center" }}>

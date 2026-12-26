@@ -224,7 +224,7 @@ const NOTE_KINDS: Record<string, NoteKind> = {
     chat: "chat",
 };
 
-/** What a reference in a message opens. A project has no screen of its own. */
+/** What a reference in a message opens. */
 function reference(type: unknown, props: Record<string, unknown>): AppLink | undefined {
     if (type === "hashTask") {
         const id = linkId(props.taskId);
@@ -238,6 +238,19 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
     if (type === "hashChat") {
         const id = linkId(props.chatId);
         return id ? { screen: "chat", id } : undefined;
+    }
+    if (type === "hashProject") {
+        const id = linkId(props.projectId);
+        return id ? { screen: "project", id } : undefined;
+    }
+    if (type === "mention") {
+        const id = linkId(props.userId);
+        return id ? { screen: "person", id, name: text(props.userName) } : undefined;
+    }
+    if (type === "mentionGroup") {
+        const id = linkId(props.groupId);
+        // "0" is what the editor writes when it does not know the group.
+        return id && id !== "0" ? { screen: "group", id, name: text(props.groupName) } : undefined;
     }
     return undefined;
 }

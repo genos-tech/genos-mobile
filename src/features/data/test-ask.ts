@@ -155,7 +155,7 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
             ...LOOKED,
             sources(t),
             { type: "answer_delta", text: t.half + t.rest },
-            { type: "done", session_id: "test" },
+            { type: "done", session_id: "test", run_id: "test-ask-run" },
         ],
         then: "ends",
     }),
@@ -181,6 +181,15 @@ const PLAYS: Record<string, (t: Texts) => { says: Event[]; then: "waits" | "ends
     }),
 };
 PLAYS.stopped = PLAYS.come!;
+/** An answer that made a task, which can be taken back. */
+PLAYS.undo = (t) => {
+    const { says, then } = PLAYS.done!(t);
+    const made = {
+        ...step("result", 2, "create_task"),
+        undo: { step_id: 1, available_until: "2030-01-01T00:00:00Z" },
+    };
+    return { says: [step("start", 2, "create_task"), made, ...says], then };
+};
 /** Another change. Genos found the tasks before. */
 const instead =
     (tool_name: string, args: (t: Texts) => object, more = {}) =>
@@ -268,6 +277,13 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     const api = {
         async get(path: string) {
             if (play === "earlier-failed") throw new ApiError("server");
+            if (path.endsWith("/skills/")) {
+                const skills = [
+                    { id: "1", slug: "catch-up", title: "Catch up" },
+                    { id: "2", slug: "weekly-review", title: "Weekly review" },
+                ];
+                return { skills };
+            }
             return path.endsWith("/sessions/")
                 ? { sessions: play === "earlier-none" ? [] : sessions }
                 : {};
@@ -291,6 +307,20 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
                 : pretend(play || "done", t),
     });
     if (!play || play.startsWith("earlier")) return ask;
+    // What is asked from a task, a thread or a message, and what "#" and "/" offer.
+    const chatId = "0b0b0b0b-1111-4222-8333-444455556666";
+    const scenes: Record<string, () => unknown> = {
+        "about-task": () => ask.about({ kind: "task", taskId: 214, label: "KSK-214" }),
+        "about-thread": () => ask.about({ kind: "thread", chatType: 2, chatId, rootId: chatId }),
+        "about-message": () =>
+            ask.askAbout({ kind: "message", messageId: chatId, label: "Mika Lund 9:05" }),
+        name: () => ask.write("#"),
+        skill: () => ask.write("/"),
+    };
+    if (scenes[play]) {
+        void scenes[play]();
+        return ask;
+    }
     if (live) follow(ask, play);
     ask.write(
         play === "change" ? t.change : play.startsWith("change") ? t.changeOther : t.question

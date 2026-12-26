@@ -10,6 +10,8 @@ import { openScreen } from "./open-address";
 /** Opens what a row of the inbox is about: here, or on the website while there is no screen. */
 export function openTarget(target: Target): void {
     if ("app" in target) return openScreen(target.app);
+    if ("report" in target)
+        return router.push(`/genos-report/${encodeURIComponent(target.report)}`);
     if ("thread" in target) {
         const { chatId, rootId } = target.thread;
         return router.push(`/chat/${chatId}/thread/${rootId}`);

@@ -20,6 +20,8 @@ export const send: Transport = async (url, init) => {
     try {
         const reply = await fetch(url, {
             ...init,
+            // The types of React Native do not know that its `fetch` takes bytes as they are.
+            body: init.body as string | undefined,
             ...SAFE,
             signal: giveUp.signal,
         });

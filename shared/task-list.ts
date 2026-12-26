@@ -1,5 +1,13 @@
 /** How tasks are put in order, filtered and named on the screens. No words of its own. */
-import { ACTIVE, type CustomStatus, type Status, STATUSES, type TaskRow } from "./task-server";
+import {
+    ACTIVE,
+    type CustomStatus,
+    type Milestone,
+    type Sprint,
+    type Status,
+    STATUSES,
+    type TaskRow,
+} from "./task-server";
 
 const PRIORITIES: Record<string, number> = {
     critical: 5,
@@ -34,13 +42,15 @@ export function dueTone(row: Pick<TaskRow, "due" | "status">, today: number): Du
 }
 
 /** The project's own status that this task reads as, where it has names of its own. */
-export function statusRow(row: TaskRow, names: CustomStatus[] = []): CustomStatus | undefined {
+type Stated = Pick<TaskRow, "status" | "customStatus">;
+
+export function statusRow(row: Stated, names: CustomStatus[] = []): CustomStatus | undefined {
     const own = names.find(({ id, status }) => id === row.customStatus && status === row.status);
     return own ?? names.find(({ status, isDefault }) => isDefault && status === row.status);
 }
 
 /** What the project calls the status of this task. */
-export function statusName(row: TaskRow, names: CustomStatus[] = []): string {
+export function statusName(row: Stated, names: CustomStatus[] = []): string {
     return statusRow(row, names)?.name ?? row.status;
 }
 
@@ -182,3 +192,35 @@ export function finds(row: TaskRow, query: string): boolean {
         .split(/\s+/)
         .every((word) => where.includes(word.replace(/^#/, "")));
 }
+
+/** Finished, or not to be done. */
+const over = (one: Pick<Milestone, "status">) =>
+    one.status === "Closed" || one.status === "Rejected";
+
+/** The open ones by their due day, those without one last; and the finished ones. */
+export function milestonesOf(list: Milestone[]): { open: Milestone[]; closed: Milestone[] } {
+    const kept = list.filter((one) => one.status !== "Deleted");
+    const last = "9999-99-99";
+    return {
+        open: kept
+            .filter((one) => !over(one))
+            .sort((a, b) => (a.due ?? last).localeCompare(b.due ?? last) || a.id - b.id),
+        closed: kept.filter(over),
+    };
+}
+
+/** By the dates, so that it is still right without a connection when one ends. */
+export function currentSprint(sprints: Sprint[], today: number): Sprint | null {
+    return (
+        sprints.find(
+            (one) =>
+                !one.archived && daysUntil(one.start, today) <= 0 && daysUntil(one.end, today) >= 0
+        ) ?? null
+    );
+}
+
+/** The running one and those that come after it: what a new milestone can go into. */
+export const sprintsAhead = (sprints: Sprint[], today: number): Sprint[] =>
+    sprints
+        .filter((one) => !one.archived && daysUntil(one.end, today) >= 0)
+        .sort((a, b) => a.start.localeCompare(b.start));

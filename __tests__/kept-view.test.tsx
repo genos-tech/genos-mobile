@@ -23,6 +23,7 @@ jest.mock("@/platform/key-store", () => {
         installMark: { isFreshInstall: () => false, set: () => {} },
     };
 });
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
 jest.mock("@/features/session/check-account", () => ({ checkAccount: jest.fn(async () => {}) }));
 jest.mock("@/platform/web-code", () => ({
     storedCode: jest.fn(async () => [["/assets/a.js", "0".repeat(64), "a();"]]),

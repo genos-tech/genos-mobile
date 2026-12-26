@@ -4,7 +4,7 @@
  */
 import { router, Stack } from "expo-router";
 import { useEffect, useRef } from "react";
-import { ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { BreathingMark } from "@/components/loading/breathing-mark";
@@ -14,6 +14,7 @@ import { ListWithField } from "@/features/chat/conversation";
 import { useIsOffline } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
 import { useMessages } from "@/i18n";
+import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { useSize } from "@/platform/size";
 import { spacing } from "@/theme";
@@ -33,7 +34,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     const messages = useMessages();
     const t = messages.ask;
     const { ask, state, broken } = useAsk();
-    const { turns, draft, problem, sessionId, opening } = state;
+    const { turns, draft, problem, sessionId, opening, about, pinned } = state;
     const offline = useIsOffline();
     const last = turns.at(-1);
     const running = last?.state === "running";
@@ -62,6 +63,11 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     useEffect(() => {
         if (refused) announce(`${refused.title}. ${refused.body}`);
     }, [refused]);
+    const pin = () => {
+        if (!sessionId) return;
+        haptics.selection();
+        void ask?.pin(sessionId, !pinned).then((saved) => saved || Alert.alert(t.pin.failed));
+    };
 
     if (broken) {
         return (
@@ -78,6 +84,13 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                     accessibilityLabel={t.earlier.open}
                     onPress={() => router.push("/earlier-questions")}
                 />
+                {sessionId && last ? (
+                    <Stack.Toolbar.Button
+                        icon={pinned ? "pin.fill" : "pin"}
+                        accessibilityLabel={pinned ? t.pin.unpin : t.pin.pin}
+                        onPress={pin}
+                    />
+                ) : null}
                 {last || opening ? (
                     <Stack.Toolbar.Button
                         icon="square.and.pencil"
@@ -109,6 +122,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                         offline={offline}
                         first={!last}
                         opening={opening?.status === "loading"}
+                        about={about}
                     />
                 }
             >
@@ -149,6 +163,7 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
                             </View>
                         ) : refused || asking ? null : (
                             <FirstQuestion
+                                about={about}
                                 typed={draft}
                                 onIdea={(question) => ask?.write(question)}
                             />

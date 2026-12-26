@@ -131,11 +131,11 @@ test("a later list adds to what is known and takes nothing away", () => {
 test.each<[AskSource, unknown]>([
     [
         source("task", "task:5", { task_id: "5", project_id: "1" }),
-        { app: { screen: "task", id: "5" } },
+        { app: { screen: "task", id: "5", projectId: "1" } },
     ],
     [
         source("note", "note:task:3", { note_type: "task", note_id: "3", project_id: "1" }),
-        { app: { screen: "note", id: "3", kind: "task" } },
+        { app: { screen: "note", id: "3", kind: "task", projectId: "1" } },
     ],
     [
         source("note", "note:personal:3", { note_type: "personal", note_id: "3" }),
@@ -162,7 +162,7 @@ test.each<[AskSource, unknown]>([
         source("milestone", "milestone:7", { project_id: "1", task_id: "20" }),
         { web: "/workspace/tasks/project/1/milestone/7" },
     ],
-    [source("todo", "todo:2026-12-25:item:4"), { web: "/workspace/todo/2026-12-25/item/4" }],
+    [source("todo", "todo:2026-12-25:item:4"), { app: { screen: "todo", id: "4" } }],
     [source("task", "task:5"), null],
     [source("calendar_event", "calendar_event:x"), null],
 ])("a tap on %j", (one, expected) => expect(sourceTarget(one)).toEqual(expected));

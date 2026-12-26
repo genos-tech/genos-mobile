@@ -1,15 +1,19 @@
 import type { SymbolViewProps } from "expo-symbols";
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { TextInput, View } from "react-native";
+import { Alert, TextInput, View } from "react-native";
 
-import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
+import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { Face } from "@/features/people/face";
+import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
+import { ReportRequest } from "@/features/safety/report-request";
+import { useSafetyOn } from "@/features/safety/use-safety";
 import type { Times } from "@/i18n/time";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
@@ -56,11 +60,13 @@ interface Props {
 
 /** Something that waits for this person's answer. The answer takes the place of the buttons. */
 export const RequestCard = memo(function RequestCard(props: Props) {
-    return props.request.entry.kind === "question" ? (
-        <QuestionCard {...props} question={props.request.entry} />
-    ) : (
-        <ItemCard {...props} item={props.request.entry} />
-    );
+    const safetyOn = useSafetyOn();
+    const { entry } = props.request;
+    if (entry.kind === "question") return <QuestionCard {...props} question={entry} />;
+    if (safetyOn && entry.type === ItemType.contentReport) {
+        return <ReportRequest item={entry} names={props.names} />;
+    }
+    return <ItemCard {...props} item={entry} />;
 });
 
 function QuestionCard({
@@ -74,6 +80,7 @@ function QuestionCard({
     actions,
 }: Props & { question: Question }) {
     const t = useMessages();
+    const said = useSpokenEmoji();
     const { key, askedBy, options } = question;
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
@@ -132,7 +139,7 @@ function QuestionCard({
                                     />
                                 ) : undefined
                             }
-                            title={option}
+                            title={said(option)}
                             accessibilityHint={
                                 option === recommended ? t.inbox.question.recommended : undefined
                             }
@@ -156,28 +163,75 @@ const ABOUT_ICON: Record<number, SymbolViewProps["name"]> = {
     [ItemType.note]: "doc.text",
 };
 
-function ItemCard({ item, request, names, offline, actions }: Props & { item: Item }) {
+/** A share says what kind of thing it is. */
+const SHARED_ICON: Record<string, SymbolViewProps["name"]> = {
+    project: icons.task,
+    channel: "bubble.left.and.bubble.right",
+    note_folder: "folder",
+};
+
+function ItemCard({ item, request, names, times, now, offline, actions }: Props & { item: Item }) {
     const t = useMessages();
     const row = requestRow(item, t.inbox.words, t.chats.row, names);
-    const { target } = row;
+    const { target, until } = row;
+    const shared = item.type === ItemType.share ? String(item.optionals.object_type ?? "") : "";
+    const about = row.about
+        ? [
+              {
+                  icon: SHARED_ICON[shared] ?? ABOUT_ICON[item.type] ?? "person.2",
+                  text: row.about,
+              },
+          ]
+        : [];
+    // What an answer, or none, leads to.
+    const note: Fact | null = until
+        ? {
+              icon: "clock",
+              text: format(t.inbox.until, { day: times.coming(until, now) }),
+          }
+        : item.type === ItemType.connection
+          ? { icon: "info.circle", text: t.inbox.connectionNote }
+          : item.type === ItemType.share
+            ? { icon: "info.circle", text: t.inbox.shareNote }
+            : null;
+
+    const approve = () => {
+        const send = () => actions.decide(item.key, "approved");
+        // The one answer that cannot be taken back from here.
+        if (item.type !== ItemType.ownership) return send();
+        const values = { name: row.person, team: row.about };
+        Alert.alert(
+            format(t.inbox.giveTeam.title, values),
+            format(t.inbox.giveTeam.body, values),
+            [
+                { text: t.inbox.giveTeam.cancel, style: "cancel" },
+                { text: t.inbox.approve, style: "destructive", onPress: send },
+            ]
+        );
+    };
+
     return (
         <Card
-            picture={<Avatar name={row.person} size={AVATAR} userId={row.userId} />}
+            picture={<Face name={row.person} size={AVATAR} userId={row.userId} />}
+            who={row.userId ? { id: row.userId, name: row.person } : null}
             sentence={row.sentence}
-            meta={
-                row.about ? [[{ icon: ABOUT_ICON[item.type] ?? "person.2", text: row.about }]] : []
-            }
+            meta={[about, note && request.result === null ? [note] : []]}
             opens={row.about}
             onOpen={target ? () => actions.open(target) : undefined}
         >
-            <Outcome request={request} person={row.person} offline={offline}>
+            <Outcome
+                request={request}
+                person={row.person}
+                offline={offline}
+                approved={t.inbox.acceptedIn[shared as keyof typeof t.inbox.acceptedIn]}
+            >
                 {canAnswer(item) ? (
                     <>
                         <Button
                             small
                             variant="primary"
                             title={t.inbox.approve}
-                            onPress={() => actions.decide(item.key, "approved")}
+                            onPress={approve}
                         />
                         <Button
                             small
@@ -209,9 +263,12 @@ function Card({
     meta,
     opens,
     onOpen,
+    who,
     children,
 }: {
     picture: ReactNode;
+    /** Whose page the picture opens. */
+    who?: { id: string; name: string } | null;
     sentence: Sentence;
     /** Lines of small facts. */
     meta: Fact[][];
@@ -222,6 +279,7 @@ function Card({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const facts = meta.filter((line) => line.length);
     return (
         <View
@@ -238,13 +296,21 @@ function Card({
             <Press
                 accessible
                 accessibilityRole={onOpen ? "button" : "text"}
-                accessibilityLabel={[
-                    spoken(sentence),
-                    ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
-                ].join(". ")}
+                accessibilityLabel={said(
+                    [
+                        spoken(sentence),
+                        ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
+                    ].join(". ")
+                )}
                 accessibilityHint={
-                    onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
+                    onOpen && opens ? said(format(t.inbox.open, { name: opens })) : undefined
                 }
+                {...(who &&
+                    spokenActions({
+                        key: "person",
+                        title: t.person.title,
+                        run: () => openPerson(who.id, who.name),
+                    }))}
                 disabled={!onOpen}
                 onPress={onOpen}
                 style={{
@@ -288,9 +354,11 @@ function Card({
                                             size={icon === "star.fill" ? 12 : 14}
                                         />
                                     ) : null}
-                                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
-                                        {text}
-                                    </ThemedText>
+                                    <EmojiText
+                                        variant="footnote"
+                                        style={{ flexShrink: 1 }}
+                                        text={text}
+                                    />
                                 </View>
                             ))}
                         </View>
@@ -309,11 +377,14 @@ function Outcome({
     request,
     person,
     offline,
+    approved,
     children,
 }: {
     request: Request;
     person: string;
     offline: boolean;
+    /** Said instead of "Approved", where there is more to say. */
+    approved?: string;
     children: ReactNode;
 }) {
     const t = useMessages();
@@ -346,18 +417,28 @@ function Outcome({
             </>
         );
     }
-    return <Line request={request} person={person} offline={offline} shown={shown} />;
+    return (
+        <Line
+            request={request}
+            person={person}
+            offline={offline}
+            approved={approved}
+            shown={shown}
+        />
+    );
 }
 
 function Line({
     request: { waiting, result },
     person,
     offline,
+    approved,
     shown,
 }: {
     request: Request;
     person: string;
     offline: boolean;
+    approved?: string;
     shown: Shown;
 }) {
     const words = useMessages().inbox;
@@ -391,7 +472,11 @@ function Line({
                     text={`${t[result.is]}. ${format(t.notTold, { name: person })}`}
                 />
             ) : (
-                <Said shown={shown} icon="checkmark.circle.fill" text={t[result.is]} />
+                <Said
+                    shown={shown}
+                    icon="checkmark.circle.fill"
+                    text={result.is === "approved" && approved ? approved : t[result.is]}
+                />
             );
         case "already":
             return (
@@ -437,9 +522,10 @@ function Said({
     /** Whether the card was there before. */
     shown: Shown;
 }) {
+    const said = useSpokenEmoji();
     useEffect(() => {
-        if (shown.current) announce(text);
-    }, [text, shown]);
+        if (shown.current) announce(said(text));
+    }, [text, shown, said]);
     return (
         <View
             accessible
@@ -452,9 +538,7 @@ function Said({
             }}
         >
             <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
-            <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
-                {text}
-            </ThemedText>
+            <EmojiText variant="secondary" style={{ flexShrink: 1 }} text={text} />
         </View>
     );
 }

@@ -30,13 +30,14 @@ export function SettingsScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            <GenosPage page={page} title="" modal />
+            {/* A key that is shown once must not be in a picture. */}
+            <GenosPage page={page} title="" modal picture="opening" />
         </>
     );
 }
 
 export function DashboardScreen() {
-    return <GenosPage page={dashboardPage} title="" />;
+    return <GenosPage page={dashboardPage} title="" picture="leaving" />;
 }
 
 function useProjectPage(page: (projectId: number, reader: Reader) => string) {
@@ -47,10 +48,10 @@ function useProjectPage(page: (projectId: number, reader: Reader) => string) {
 export function BoardScreen() {
     const t = useMessages();
     const page = useProjectPage(boardPage);
-    return <GenosPage page={page} title={t.tasks.board} />;
+    return <GenosPage page={page} title={t.tasks.board} picture="leaving" />;
 }
 
 export function ManageProjectScreen() {
     const page = useProjectPage(projectPage);
-    return <GenosPage page={page} title="" />;
+    return <GenosPage page={page} title="" picture="leaving" />;
 }

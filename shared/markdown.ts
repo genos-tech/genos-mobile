@@ -7,6 +7,8 @@ import type { Block, Inline, TextRole, TextStyle } from "./body";
 export interface MarkdownOptions {
     /** What an address that is not a web address leads to. Without an answer it is only text. */
     link?: (href: string) => Pick<Inline, "link" | "target"> | null;
+    /** Which web and mail addresses are links at all. Left out: every one. */
+    opens?: (href: string) => boolean;
     /** The text is still arriving: what is not finished at its end is not shown yet. */
     growing?: boolean;
 }
@@ -108,7 +110,7 @@ export function readInline(
             if (found) {
                 const [whole, label, href] = found as unknown as [string, string, string];
                 const known = options.link?.(href);
-                const web = /^(https?:|mailto:)/i.test(href);
+                const web = /^(https?:|mailto:)/i.test(href) && (options.opens?.(href) ?? true);
                 inside(label || (web ? href : ""), known ?? (web ? { href } : {}));
                 at += whole.length;
                 continue;
@@ -122,7 +124,11 @@ export function readInline(
                     flush();
                     const name = angle[1]!;
                     const href = name.startsWith("http") ? name : `mailto:${name}`;
-                    runs.push({ ...style, text: name, href });
+                    runs.push({
+                        ...style,
+                        text: name,
+                        ...((options.opens?.(href) ?? true) && { href }),
+                    });
                 } else plain += "\n";
                 at += found[0].length;
                 continue;
@@ -133,7 +139,11 @@ export function readInline(
             if (found) {
                 const href = trimAddress(found[0]);
                 flush();
-                runs.push({ ...style, text: href, href });
+                runs.push({
+                    ...style,
+                    text: href,
+                    ...((options.opens?.(href) ?? true) && { href }),
+                });
                 at += href.length;
                 continue;
             }

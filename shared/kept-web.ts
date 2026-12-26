@@ -11,8 +11,19 @@
  */
 import type { Reader } from "./web-address";
 
-/** Sends the kept view to another page of the web app, by path. */
-export type ToKeptWeb = { type: "open"; path: string };
+/** A note's copy on the phone, as the page draws it while it loads the note itself (MIP-4015). */
+export interface StoredNote {
+    title: string;
+    body: unknown[];
+}
+
+/**
+ * `open` sends the kept view to another page of the web app, by path. `copy` answers the
+ * `copy-wanted` of the page with that visit number.
+ */
+export type ToKeptWeb =
+    | { type: "open"; path: string }
+    | ({ type: "copy"; visit: number } & StoredNote);
 
 /** What a message of a kept view says besides its own words. */
 export interface KeptWords {

@@ -1,15 +1,16 @@
 /** Earlier questions to Genos, also those asked on the web. A tap goes on with that conversation. */
 import { Stack, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, SectionList, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
+import { LineSymbol } from "@/components/line-symbol";
 import { Bone } from "@/components/loading/bone";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ThemedText } from "@/components/themed-text";
 import { retryData } from "@/features/data/data";
+import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { colors, spacing, useLargeText } from "@/theme";
@@ -85,12 +86,12 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
         closing.current = true;
         router.back();
     };
-    const open = (id: string) => {
+    const open = (id: string, pinned: boolean) => {
         if (closing.current) return;
         // The one on the screen is only shown again: loading it would stop its answer.
         if (id === state.sessionId) return close();
         leave(state, messages, () => {
-            void ask?.open(id);
+            void ask?.open(id, pinned);
             close();
         });
     };
@@ -134,7 +135,7 @@ export function EarlierScreen({ onReady }: { onReady?: () => void }) {
                             question={item.question || messages.ask.source.untitled}
                             detail={format(t.detail, { at, count: item.turns })}
                             current={item.id === state.sessionId}
-                            onPress={() => open(item.id)}
+                            onPress={() => open(item.id, item.pinned)}
                         />
                     );
                 }}
@@ -202,11 +203,11 @@ function Row({
                 }}
             >
                 <View style={{ flex: 1, gap: 2 }}>
-                    <ThemedText numberOfLines={large ? 5 : 2}>{question}</ThemedText>
+                    <EmojiText numberOfLines={large ? 5 : 2} text={question} />
                     <ThemedText variant="footnote">{detail}</ThemedText>
                 </View>
                 {current ? (
-                    <SymbolView name="checkmark" tintColor={colors.accentText} size={17} />
+                    <LineSymbol name="checkmark" tintColor={colors.accentText} size={17} />
                 ) : null}
             </View>
         </Pressable>

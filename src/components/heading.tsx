@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { colors, spacing } from "@/theme";
@@ -8,24 +9,20 @@ import { ThemedText } from "./themed-text";
 export function Heading({
     text,
     count,
+    action,
 }: {
     text: string;
     /** 0 is not shown. */
     count: number | string;
+    /** A small button for the whole part, at the end of the line. */
+    action?: ReactNode;
 }) {
-    return (
+    const heading = (
         <View
             accessible
             accessibilityRole="header"
             accessibilityLabel={count ? `${text}, ${count}` : text}
-            style={{
-                flexDirection: "row",
-                alignItems: "baseline",
-                gap: 7,
-                paddingTop: 14,
-                paddingHorizontal: spacing.md,
-                paddingBottom: spacing.sm,
-            }}
+            style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}
         >
             <ThemedText variant="title3">{text}</ThemedText>
             {count ? (
@@ -39,6 +36,23 @@ export function Heading({
                     {count}
                 </ThemedText>
             ) : null}
+        </View>
+    );
+    return (
+        <View
+            style={{
+                flexDirection: "row",
+                // At a large text size the button goes under the name.
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingTop: action ? spacing.xs : 14,
+                paddingHorizontal: spacing.md,
+                paddingBottom: action ? 0 : spacing.sm,
+            }}
+        >
+            {heading}
+            {action}
         </View>
     );
 }

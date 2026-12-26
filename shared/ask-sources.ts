@@ -72,7 +72,8 @@ export function mergeSources(held: AskSource[], incoming: AskSource[]): AskSourc
 
 // ---- where a source leads ----------------------------------------------------------------------
 
-function pathOf(source: AskSource): string | null {
+/** The website's address of a source, after the host. */
+export function pathOf(source: AskSource): string | null {
     const { chat_type, chat_id, thread_id, message_id, task_id, note_id, project_id } = source;
     const tasks = `/workspace/tasks/project/${project_id}`;
     switch (source.entity_type) {

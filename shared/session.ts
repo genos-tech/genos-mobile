@@ -24,6 +24,11 @@ export interface Account {
     userId: string;
     /** Null until it is known which team this device is used for. */
     teamId: string | null;
+    /**
+     * The team that was open first, once another one was opened too: its data is in the places
+     * that every device with one team has.
+     */
+    homeTeamId?: string;
     name: string;
     email: string;
     /** Signed in, but the person has not yet seen and accepted which account it is. */
@@ -203,6 +208,41 @@ export class Session {
             await this.store.set(SESSION_KEYS.account, JSON.stringify(confirmed));
             if (generation !== this.generation) return;
             this.setState({ status: "signed-in", account: confirmed });
+        });
+    }
+
+    /** They have another name now. It is on the server already. */
+    async rename(name: string): Promise<void> {
+        const { generation } = this;
+        await this.serial(async () => {
+            const state = this.state_;
+            if (generation !== this.generation || state.status !== "signed-in") return;
+            const account = { ...state.account, name };
+            await this.store.set(SESSION_KEYS.account, JSON.stringify(account));
+            if (generation !== this.generation) return;
+            this.setState({ status: "signed-in", account });
+        });
+    }
+
+    /**
+     * Another team of the same person. The sign-in is the person's, so nothing is asked of the
+     * server and every token stays. Rejects when the device could not keep it: then nothing changed.
+     */
+    async changeTeam(teamId: string): Promise<void> {
+        const { generation } = this;
+        await this.serial(async () => {
+            const state = this.state_;
+            if (generation !== this.generation || state.status !== "signed-in") return;
+            const { account } = state;
+            if (!isOpen(account) || account.teamId === teamId) return;
+            const changed = {
+                ...account,
+                teamId,
+                homeTeamId: account.homeTeamId ?? account.teamId,
+            };
+            await this.store.set(SESSION_KEYS.account, JSON.stringify(changed));
+            if (generation !== this.generation) return;
+            this.setState({ status: "signed-in", account: changed });
         });
     }
 
@@ -421,6 +461,7 @@ function parseAccount(stored: string | null): Account | null {
               teamId: value.teamId,
               name: value.name,
               email: value.email,
+              ...(typeof value.homeTeamId === "string" ? { homeTeamId: value.homeTeamId } : {}),
               ...(value.toConfirm ? { toConfirm: true } : {}),
           }
         : null;

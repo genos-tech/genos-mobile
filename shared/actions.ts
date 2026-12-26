@@ -5,6 +5,7 @@
  */
 import { createTurns } from "./in-turn";
 import { isMessage, type Message } from "./messages";
+import { refusalFrom, withRefusal } from "./refusal";
 import { type Reaction, type ReactionChange, reactionsOf } from "./reactions";
 
 export interface ActionStore {
@@ -50,7 +51,8 @@ export function createActions({ store, send, me, refresh, now = Date.now }: Acti
         const ack = await send(name, payload);
         const outcome = outcomeOf(ack);
         if (outcome === "offline") void refresh(message.channelId);
-        return { outcome, data: (ack as { data?: unknown } | null)?.data };
+        const { data, refusal } = (ack ?? {}) as { data?: unknown; refusal?: unknown };
+        return { outcome, data, refusal };
     }
 
     return {
@@ -75,14 +77,18 @@ export function createActions({ store, send, me, refresh, now = Date.now }: Acti
             });
         },
 
-        /** The new text shows when the server has it; until then the old one is the true one. */
+        /**
+         * The new text shows when the server has it; until then the old one is the true one.
+         * Rejects when the content filter did not take the text, saying why (`refusalOf`).
+         */
         edit(message: Message, body: unknown[], bodyText: string): Promise<Outcome> {
             return inTurn(message.id, async () => {
-                const { outcome, data } = await ask(message, "message.edit", {
+                const { outcome, data, refusal } = await ask(message, "message.edit", {
                     message_id: message.id,
                     body,
                     body_text: bodyText,
                 });
+                if (refusalFrom(refusal)) throw withRefusal(new Error("refused"), refusal);
                 if (outcome === "done" && isMessage(data)) await store.save(data);
                 return outcome;
             });

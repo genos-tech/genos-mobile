@@ -8,6 +8,8 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { Taken } from "@/platform/page-picture";
+import type { StoredNote } from "@shared/kept-web";
 import type { Bar } from "@shared/web-part";
 
 export interface KeptScreen {
@@ -26,6 +28,20 @@ export interface KeptHandlers {
     /** What the top bar of the screen is to hold, and the way to say which was tapped. */
     bar: (bar: Bar, press: (id: string) => void) => void;
     copyLink: (url: string) => void;
+    /** The phone's copy of what the page is for. Null: there is none to draw. */
+    stored?: () => Promise<StoredNote | null>;
+    edited?: () => void;
+    /** Takes a picture of the page as it opened. */
+    picture?: {
+        /** What the screen's bar says now. */
+        title: () => string;
+        keep: (taken: Taken, title: string) => void;
+        /**
+         * Tells when the screen starts to go, and when it stays after all: the page is then still
+         * in its place. Null: no picture as the person leaves.
+         */
+        leaving: ((heard: (goes: boolean) => void) => () => void) | null;
+    };
 }
 
 export interface KeptState {
@@ -46,6 +62,12 @@ export interface KeptState {
     warm: boolean;
     /** The page of `visit` shows. */
     ready: boolean;
+    /** And what it was opened for is on it: the rows, the text. */
+    drawn: boolean;
+    /** The phone's copy is on it, over the page that loads. */
+    stored: boolean;
+    /** The page said that it could not fetch what it was opened for. */
+    broken: boolean;
     failed: boolean;
     /** The page can be sent on. */
     listening: boolean;
@@ -65,6 +87,9 @@ const nothing = (life: number, visit: number): KeptState => ({
     shown: null,
     warm: false,
     ready: false,
+    drawn: false,
+    stored: false,
+    broken: false,
     failed: false,
     listening: false,
     unsupported: false,
@@ -83,6 +108,9 @@ function settle(state: KeptState): KeptState {
             warm,
             visit: next.visit + 1,
             ready: false,
+            drawn: false,
+            stored: false,
+            broken: false,
             failed: false,
         };
         if (next.stale)
@@ -163,6 +191,15 @@ export function createKeptView() {
             set({ ready: true });
             return true;
         },
+        drawn(visit: number) {
+            if (visit === state.visit && state.shown && !state.drawn) set({ drawn: true });
+        },
+        stored(visit: number) {
+            if (visit === state.visit && state.shown && !state.stored) set({ stored: true });
+        },
+        broken(visit: number) {
+            if (visit === state.visit && state.shown && !state.broken) set({ broken: true });
+        },
         tooOld(life: number) {
             if (life === state.life) set({ unsupported: true, alive: false });
         },
@@ -172,13 +209,21 @@ export function createKeptView() {
         /** The page did not load, or the system ended its process. */
         lost(how: "failed" | "ended", life: number) {
             if (life !== state.life || !state.alive) return;
-            const gone = { alive: false, listening: false, ready: false };
+            const gone = {
+                alive: false,
+                listening: false,
+                ready: false,
+                drawn: false,
+                stored: false,
+                broken: false,
+            };
             if (how === "failed") set({ ...gone, failed: state.shown !== null });
             // Built anew at once when a screen has it, else when one asks.
             else set({ ...gone, visit: state.visit + 1 });
         },
         retry() {
-            set({ failed: false, ready: false, visit: state.visit + 1 });
+            const nothingYet = { ready: false, drawn: false, stored: false, broken: false };
+            set({ ...nothingYet, failed: false, visit: state.visit + 1 });
         },
         /** The page asked to be closed while another screen is in front: ask it again later. */
         closedAway(key: string) {

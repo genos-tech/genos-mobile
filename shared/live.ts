@@ -45,6 +45,8 @@ const OFFLINE_AFTER_MS = 4_000;
 export class LiveConnection {
     private socket: LiveSocket | null = null;
     private online = false;
+    /** Tells the others that this person is here, and what the server has of them now. */
+    report = () => {};
     private running = false;
     private failures = 0;
     private attempt = 0;
@@ -106,6 +108,7 @@ export class LiveConnection {
             this.gap = undefined;
             this.check = setInterval(() => void this.rebind(), TOKEN_CHECK_MS);
             const report = () => socket.send("presence.ping", {});
+            this.report = report;
             report();
             this.ping = setInterval(report, PRESENCE_PING_MS);
             this.options.onConnected();
@@ -137,6 +140,7 @@ export class LiveConnection {
         const { socket, online } = this;
         this.socket = null;
         this.online = false;
+        this.report = () => {};
         socket?.close();
         if (!online) return;
         this.options.onDropped?.();

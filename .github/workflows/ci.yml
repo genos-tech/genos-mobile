@@ -240,7 +240,7 @@ jobs:
             !needs.simulator-javascript.outputs.checked &&
             (needs.simulator-build.result == 'success' || needs.simulator-build.result == 'skipped')
         runs-on: macos-26
-        timeout-minutes: 75
+        timeout-minutes: 120
         strategy:
             # One that fails does not take the pictures of the others away.
             fail-fast: false
@@ -293,8 +293,10 @@ jobs:
     # People, scripts and agents read this job's name and its artifact: keep both.
     simulator:
         name: iPhone simulator build and first screen
-        # Also when a part failed or was stopped: what there is, is kept.
-        if: always() && needs.simulator-javascript.result != 'skipped'
+        # Also when a part failed or was stopped: what there is, is kept. Not when the whole run was
+        # cancelled (a newer push): `always()` would run this then, and leave a red check on a pull
+        # request with nothing wrong. Each part has uploaded its own pictures already.
+        if: "!cancelled() && needs.simulator-javascript.result != 'skipped'"
         needs: [simulator-javascript, simulator-build, simulator-pictures]
         runs-on: ubuntu-24.04
         timeout-minutes: 10

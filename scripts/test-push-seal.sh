@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compiles the code that opens a notification and tries it on a sample the server sealed. With
+# Compiles the code that opens a notification and tries it on a sample the server sealed, and the
+# deleting of the pictures kept for notifications. With
 # Swift and CryptoKit on macOS; elsewhere in Docker, with swift-crypto, which has the same calls.
 set -euo pipefail
 cd "$(dirname "$0")/../modules/genos-push"
@@ -7,13 +8,13 @@ cd "$(dirname "$0")/../modules/genos-push"
 if [ "$(uname)" = Darwin ]; then
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
-    swiftc -swift-version 5 -o "$work/try" ios/PushSeal.swift test/main.swift
+    swiftc -swift-version 5 -o "$work/try" ios/PushSeal.swift ios/PushRemoval.swift test/main.swift
     "$work/try"
 else
     docker run --rm -v "$PWD:/part:ro" swift:6.2-noble bash -c '
         set -e
         mkdir -p /tmp/try/Sources/try && cd /tmp/try
-        cp /part/ios/PushSeal.swift /part/test/main.swift Sources/try/
+        cp /part/ios/PushSeal.swift /part/ios/PushRemoval.swift /part/test/main.swift Sources/try/
         cat > Package.swift <<PACKAGE
 // swift-tools-version:5.9
 import PackageDescription

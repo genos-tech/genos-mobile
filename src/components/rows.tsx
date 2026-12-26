@@ -25,12 +25,14 @@ export function CardRow({
     label,
     busy,
     selected,
+    on,
     held,
     onSheet,
     onPress,
     style,
     around,
     spoken,
+    apart,
     children,
 }: Place & {
     /** The line starts below the text, after a symbol of this width. */
@@ -40,6 +42,8 @@ export function CardRow({
     busy?: boolean;
     /** Only for a row that is one of a choice. */
     selected?: boolean;
+    /** Only for a row that is switched on and off: the whole row is the switch. */
+    on?: boolean;
     /** Marked as held down from outside, such as while its menu is open. */
     held?: boolean;
     /** A sheet stands out from the screen under it, so its cards need another ground. */
@@ -50,6 +54,8 @@ export function CardRow({
     around?: (row: ReactNode) => ReactNode;
     /** What a screen reader can do with it besides opening it. */
     spoken?: Pick<ViewProps, "accessibilityActions" | "onAccessibilityAction">;
+    /** For a text with links: a screen reader stops at each part of it, not at the row. */
+    apart?: boolean;
     children: ReactNode;
 }) {
     const [touched, setPressed] = useState(false);
@@ -66,10 +72,10 @@ export function CardRow({
     const row = (
         <View style={{ backgroundColor: ground }}>
             <Pressable
-                accessible
-                accessibilityRole={onPress ? "button" : undefined}
+                accessible={!apart}
+                accessibilityRole={on !== undefined ? "switch" : onPress ? "button" : undefined}
                 accessibilityLabel={label}
-                accessibilityState={{ busy, selected }}
+                accessibilityState={{ busy, selected, checked: on }}
                 {...spoken}
                 disabled={!onPress || busy}
                 onPressIn={() => setPressed(true)}

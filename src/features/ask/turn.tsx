@@ -4,8 +4,11 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { LineSymbol } from "@/components/line-symbol";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { MessageBody } from "@/features/chat/message-body";
+import { ReportAnswer } from "@/features/safety/report-answer";
 import { type Messages, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
@@ -23,6 +26,7 @@ import {
 import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 
+import { Changes, Rate, Save, SavedNote } from "./actions";
 import { changeTitle, Waiting } from "./change";
 import { sourceName, Sources } from "./sources";
 import { Steps } from "./steps";
@@ -52,6 +56,7 @@ export const Turn = memo(function Turn({
     const t = useMessages().ask;
     const { width } = useWindowDimensions();
     const { question, answer, sources, state } = turn;
+    const said = useSpokenEmoji();
     const running = state === "running";
     const cited = useMemo(
         () => (running ? [] : citedSources(answer, sources)),
@@ -62,7 +67,7 @@ export const Turn = memo(function Turn({
             <View
                 accessible
                 accessibilityRole="text"
-                accessibilityLabel={format(t.question, { text: question })}
+                accessibilityLabel={said(format(t.question, { text: question }))}
                 style={{
                     alignSelf: "flex-end",
                     // Whole points: with a part of one, a line that just fits is measured as two.
@@ -74,11 +79,28 @@ export const Turn = memo(function Turn({
                     backgroundColor: colors.fill,
                 }}
             >
-                <ThemedText style={{ writingDirection: "auto" }}>{question}</ThemedText>
+                <EmojiText style={{ writingDirection: "auto" }} text={question} />
             </View>
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
             {running ? <Working turn={turn} /> : null}
-            {!running && answer ? <Copy answer={answer} sources={sources} /> : null}
+            {!running && answer ? (
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        columnGap: spacing.md,
+                        rowGap: spacing.lg,
+                    }}
+                >
+                    <Copy answer={answer} sources={sources} />
+                    <Rate turn={turn} ask={ask} />
+                    <Save turn={turn} ask={ask} offline={offline} />
+                    <ReportAnswer runId={turn.runId} answer={answer} />
+                </View>
+            ) : null}
+            {turn.noteId ? <SavedNote noteId={turn.noteId} /> : null}
+            {!running ? <Changes turn={turn} ask={ask} offline={offline} /> : null}
             <Sources sources={cited} />
             {state === "waiting" && last ? (
                 <Waiting
@@ -237,7 +259,7 @@ function Ending({ turn, ask, offline }: { turn: AskTurn; ask: Ask | null; offlin
     return (
         <View style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                <SymbolView name={icon} tintColor={colors[color]} size={20} />
+                <LineSymbol name={icon} tintColor={colors[color]} size={20} />
                 <ThemedText variant="secondary" style={{ flex: 1 }}>
                     {text}
                 </ThemedText>

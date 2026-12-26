@@ -2,10 +2,11 @@
  * The picture of a person, a project or a group, once it is on this device. Until then, and where
  * there is none, the letter or the symbol stands there.
  */
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { useDataState } from "@/features/data/data";
 import { useFile, useFiles } from "@/features/files/use-files";
+import { keepFace } from "@/platform/push-faces";
 import { type Chat, ChatKind } from "@shared/chats";
 
 const never = () => () => {};
@@ -38,7 +39,11 @@ export function usePicture({ userId, projectId, path }: PictureOf) {
     const file = useFile(address, "picture", !!address);
     /** The system emptied the cache under it: it is fetched again. */
     const onLost = useCallback(() => void files?.lost(address), [files, address]);
-    return { uri: file.status === "ready" ? file.file.uri : null, onLost };
+    const uri = file.status === "ready" ? file.file.uri : null;
+    useEffect(() => {
+        if (userId && uri) keepFace(userId, uri);
+    }, [userId, uri]);
+    return { uri, onLost };
 }
 
 /** Where the picture of a chat is: the other person's in a direct one, else the chat's own. */

@@ -27,6 +27,7 @@ export function bars() {
         ),
         Toolbar: Object.assign(Toolbar, {
             Badge: () => null,
+            Spacer: () => null,
             Button: ({ accessibilityLabel, onPress }: Item) => (
                 <Pressable
                     accessibilityRole="button"

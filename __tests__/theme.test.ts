@@ -44,6 +44,7 @@ test.each(["light", "dark"] as const)("text is readable in %s", (scheme) => {
         [p.ok, p.surface],
         // The status of a task, on its own color.
         [p.danger, over(p.dangerSubtle, p.grouped)],
+        [p.onAccent, p.dangerFill],
         [p.warn, over(p.warnSubtle, p.grouped)],
         [p.info, over(p.infoSubtle, p.grouped)],
         [p.ok, over(p.okSubtle, p.grouped)],

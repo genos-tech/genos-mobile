@@ -16,7 +16,7 @@ jest.mock("expo-apple-authentication", () => {
             `${givenName ?? ""} ${familyName ?? ""}`,
         AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
         AppleAuthenticationButtonType: { SIGN_IN: 0 },
-        AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+        AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1 },
         AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) => (
             <Pressable accessibilityRole="button" onPress={onPress}>
                 <Text>Sign in with Apple</Text>
@@ -192,6 +192,17 @@ test("a new person agrees to the terms before an account is made", async () => {
             { signup_token: "held", accepted_terms: true, team_name: "Sam Sample’s workspace" },
         ],
     ]);
+});
+
+test.each([
+    ["x1y2@private.icloud.com", true],
+    ["sam@icloud.com", false],
+    ["sam@example.com", false],
+])("the forwarding line for %s is shown: %s", async (email, hidden) => {
+    serves({ "app/session/apple/": { status: 200, body: { ...termsNeeded.body, email } } });
+    await pressApple();
+    expect(await screen.findByText(email)).toBeOnTheScreen();
+    expect(screen.queryByText("Apple forwards mail from Genos to you.") !== null).toBe(hidden);
 });
 
 test("a person who has an account goes back to the other ways", async () => {

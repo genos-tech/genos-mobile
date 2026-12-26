@@ -2,10 +2,24 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { AccountScreen } from "@/features/session/account-screen";
 
+import { safetyOf } from "./helpers/safety";
+
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const mockGet = jest.fn();
-jest.mock("expo-router", () => ({ Color: {}, useRouter: () => mockRouter }));
-jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "loading" }) }));
+jest.mock("expo-router", () => ({
+    Color: {},
+    useRouter: () => mockRouter,
+    get router() {
+        return mockRouter;
+    },
+}));
+let mockPerson: object | null = null;
+jest.mock("@/features/people/use-people", () => ({ usePerson: () => ({ person: mockPerson }) }));
+let mockData: object = { status: "loading" };
+jest.mock("@/features/data/data", () => ({
+    useDataState: () => mockData,
+    useNotSent: () => new Map(),
+}));
 jest.mock("@/features/session/session", () => ({
     api: { get: (path: string) => mockGet(path) },
     session: { signOut: jest.fn() },
@@ -20,14 +34,50 @@ test("who it is, the team of this phone, and the settings", async () => {
         { teamId: "t1", teamName: "Kiosk Works" },
         { teamId: "t2", teamName: "佐藤デザイン事務所" },
     ]);
+    mockPerson = { status: "🏡 WFH", statusUntil: null };
     await render(<AccountScreen />);
     expect(screen.getByLabelText("Signed in as Mika Lund, mika@example.com")).toBeOnTheScreen();
     expect(screen.getByLabelText("Team, 佐藤デザイン事務所")).toBeOnTheScreen();
-    // It says something and leads nowhere.
-    expect(screen.queryByRole("button", { name: /^Team/ })).toBeNull();
+    // Both lead to a page under the sheet, which closes.
+    await fireEvent.press(screen.getByRole("button", { name: /^Team/ }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/team");
+    await fireEvent.press(screen.getByRole("button", { name: /^Signed in as/ }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/person/u1?name=Mika%20Lund");
+    await fireEvent.press(screen.getByRole("button", { name: "Status, 🏡 WFH" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/status");
+    await fireEvent.press(screen.getByRole("button", { name: "Join or create a team" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/join-team");
     await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
 });
+
+test("a guest, who is not in the list, is not offered a status that they could not see", async () => {
+    mockPerson = null;
+    mockGet.mockResolvedValue([]);
+    await render(<AccountScreen />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /^Status/ })).toBeNull();
+});
+
+test.each([false, true])(
+    "with report and block %s, the blocked people are one row",
+    async (on) => {
+        mockGet.mockResolvedValue([]);
+        const { safety } = await safetyOf({ on });
+        mockData = { status: "ready", data: { safety } };
+        await render(<AccountScreen />);
+        const row = screen.queryByRole("button", { name: "Blocked people" });
+        expect(row === null).toBe(!on);
+        if (row) {
+            await fireEvent.press(row);
+            expect(mockRouter.push).toHaveBeenCalledWith("/blocked");
+        }
+        safety.stop();
+        mockData = { status: "loading" };
+    }
+);
 
 test("without a connection the team is left out", async () => {
     let fail = (_: Error) => {};

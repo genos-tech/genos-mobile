@@ -19,7 +19,7 @@ jest.mock("expo-router", () => {
     }
     const Toolbar = Object.assign(
         ({ children }: { children: React.ReactNode }) => <>{children}</>,
-        { Button }
+        { Button, Spacer: () => null }
     );
     return {
         Link: jest.requireActual("./helpers/link").Link,
@@ -33,14 +33,20 @@ test.each([
     ["Quick capture", "/capture"],
     ["Ask Genos", "/ask"],
 ])("without the line, %s is in the navigation bar", async (name, path) => {
-    await render(<TabToolbar />);
+    await render(<TabToolbar search="all" />);
     await fireEvent.press(screen.getByRole("button", { name }));
     expect(mockPush).toHaveBeenLastCalledWith(path);
 });
 
+test("the search begins with the tab's kind", async () => {
+    await render(<TabToolbar search="notes" />);
+    await fireEvent.press(screen.getByRole("button", { name: "Search" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/search?scope=notes");
+});
+
 test("without the line, the button says that a text was not saved", async () => {
     mockState = { items: [{ stopped: "refused" }, { stopped: null }] };
-    await render(<TabToolbar />);
+    await render(<TabToolbar search="all" />);
     expect(
         screen.getByRole("button", { name: "Quick capture, 1 text needs a look" })
     ).toBeVisible();

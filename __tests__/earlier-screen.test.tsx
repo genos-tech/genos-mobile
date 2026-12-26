@@ -85,7 +85,7 @@ test("a tap goes on with that conversation, and the open one is only shown", asy
     // A second tap comes while the sheet goes away.
     await fireEvent.press(screen.getByRole("button", { name: /^Question a/ }));
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-    expect(ask.open.mock.calls).toEqual([["a"]]);
+    expect(ask.open.mock.calls).toEqual([["a", false]]);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 
@@ -108,7 +108,7 @@ test("another one asks before it stops an answer", async () => {
     await act(() => choose(1));
     expect(ask.open).not.toHaveBeenCalled();
     await act(() => choose(0));
-    expect(ask.open).toHaveBeenCalledWith("a");
+    expect(ask.open).toHaveBeenCalledWith("a", false);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 

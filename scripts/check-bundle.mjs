@@ -1,5 +1,5 @@
 // Proves that a bundle built without the simulator check has none of its invented
-// answers, chats, files, inbox, notes, tasks and teams.
+// answers, chats, files, groups, inbox, notes, tasks and teams.
 // Usage: check-bundle.mjs [folder], after `npm run bundle:ios`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,13 +16,24 @@ if (!has("Quick capture")) {
     process.exit(1);
 }
 if (
-    ["test-ask-", "test-chat-", "test-inbox-", "test-note-", "test-task-", "test-team-"].some(has)
+    [
+        "test-ask-",
+        "test-chat-",
+        "test-draft-",
+        "test-event-",
+        "test-group-",
+        "test-inbox-",
+        "test-note-",
+        "test-safety-",
+        "test-task-",
+        "test-team-",
+    ].some(has)
 ) {
     console.error(
-        "Bundle check failed: the invented answers, chats, files, inbox, notes, tasks or teams are in the bundle."
+        "Bundle check failed: the invented answers, chats, files, groups, inbox, notes, tasks or teams are in the bundle."
     );
     process.exit(1);
 }
 console.log(
-    "Bundle check passed: no invented answers, chats, files, inbox, notes, tasks or teams."
+    "Bundle check passed: no invented answers, chats, files, groups, inbox, notes, tasks or teams."
 );

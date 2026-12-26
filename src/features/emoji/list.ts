@@ -9,3 +9,8 @@ export function allEmoji(): Section[] {
     sections ??= listed(require("@emoji-mart/data") as EmojiList);
     return sections;
 }
+
+/** Japanese words for them (`scripts/emoji-japanese.mjs`), read the first time one is typed. */
+export function japaneseWords(): Record<string, string | undefined> {
+    return require("./japanese.json") as Record<string, string>;
+}

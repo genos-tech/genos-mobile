@@ -61,8 +61,8 @@ export function Peekable({
                 </Link.Preview>
             ) : null}
             <Link.Menu>
-                {actions.map(({ key, title, icon, run }) => (
-                    <Link.MenuAction key={key} icon={icon} onPress={run}>
+                {actions.map(({ key, title, icon, destructive, run }) => (
+                    <Link.MenuAction key={key} icon={icon} destructive={destructive} onPress={run}>
                         {title}
                     </Link.MenuAction>
                 ))}

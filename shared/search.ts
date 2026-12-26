@@ -1,6 +1,7 @@
 /**
  * Search in the chats. The device is asked first, which also works without a connection; what only
- * the server knows comes after it. In one chat, older messages can be fetched and searched too.
+ * the server knows comes after it, one result for each message. With a server that cannot search
+ * inside one chat, older messages of it can be fetched and searched here.
  */
 import { type Api, ApiError } from "./api";
 import { type Block, bodyOf, type Inline, readBody, type RefWords } from "./body";
@@ -18,7 +19,11 @@ const DEVICE_MS = 120;
 const SERVER_MS = 400;
 /** The most messages that are shown. Whoever needs more types another word. */
 export const MOST_HITS = 60;
-const FROM_SERVER = 30;
+/**
+ * As many as are shown: the server's newest ones are mostly those the device has, and what is
+ * older only shows when the answer goes back further than that.
+ */
+const FROM_SERVER = MOST_HITS;
 /** Read at once from the device, so a common word does not hold up everything else. */
 const BATCH = 200;
 /** Pages of older messages that one press asks for, when they have nothing that fits. */
@@ -67,11 +72,24 @@ function placesOf(text: string, words: string[]): [number, number][] | null {
 /** Whether every word is in the text. */
 export const fits = (text: string, words: string[]): boolean => placesOf(text, words) !== null;
 
+/** A picture emoji's code. It has a letter, so a time of day is none. */
+const CODE = /:(?=[0-9_+-]*[a-z])[a-z0-9_+-]{1,50}:/g;
+
 /** One line of the text around the first word, in parts, or null when a word is not in it. */
 export function excerpt(source: string, words: string[]): Part[] | null {
     const text = source.replace(/\s+/g, " ").trim();
-    const places = placesOf(text, words);
-    if (!places) return null;
+    const found = placesOf(text, words);
+    if (!found) return null;
+    // A code is drawn as one picture, so it is found, shown or left out as a whole.
+    const codes = [...text.matchAll(CODE)].map((code): [number, number] => [
+        code.index,
+        code.index + code[0].length,
+    ]);
+    const around = (at: number) => codes.find(([from, to]) => from < at && at < to);
+    const places = found.map(([from, to]): [number, number] => [
+        around(from)?.[0] ?? from,
+        around(to)?.[1] ?? to,
+    ]);
     const first = places[0]?.[0] ?? 0;
     let start = 0;
     if (first > LEAD * 1.5) {
@@ -81,9 +99,11 @@ export function excerpt(source: string, words: string[]): Part[] | null {
         if (space >= 0 && space < first) start = space + 1;
         // Never between the two halves of one character.
         else if (/[\udc00-\udfff]/.test(text[start]!)) start += 1;
+        start = around(start)?.[0] ?? start;
     }
     let end = Math.min(text.length, start + LINE);
     if (/[\udc00-\udfff]/.test(text[end] ?? "")) end -= 1;
+    end = around(end)?.[1] ?? end;
     const parts: Part[] = [];
     let done = start;
     const add = (to: number, found: boolean) => {
@@ -167,6 +187,8 @@ export interface SearchState {
      * "short": it could not look everywhere in time.
      */
     server: "asking" | "done" | "partly" | "short" | "offline" | "failed" | "none";
+    /** The server has more messages that fit than it gave. */
+    more: boolean;
     /** In one chat: whether there are messages that are not on the device. */
     older: "more" | "loading" | "failed" | "end";
     /** In one chat: how far back the device has it. */
@@ -181,6 +203,8 @@ export interface SearchOptions {
     /** Only this chat. */
     channelId?: string;
     refs: RefWords;
+    /** The people this person blocked, also without a network. */
+    blocked?: () => ReadonlySet<string>;
     onError?: (error: unknown) => void;
 }
 
@@ -190,6 +214,7 @@ const IDLE: SearchState = {
     read: false,
     broken: false,
     server: "none",
+    more: false,
     older: "end",
     back: null,
 };
@@ -200,6 +225,7 @@ const text = (value: unknown): string | null =>
 
 export function createSearch(options: SearchOptions) {
     const { store, api, teamId, channelId, refs, onError = () => {} } = options;
+    const { blocked = () => new Set<string>() } = options;
     let state = IDLE;
     const listeners = new Set<() => void>();
     /** Changes with every question, so an answer to an older one is left alone. */
@@ -207,6 +233,8 @@ export function createSearch(options: SearchOptions) {
     let timers: number[] = [];
     let here: Hit[] = [];
     let there: Hit[] = [];
+    /** The server searched all of the chat for this question: nothing to fetch and search here. */
+    let searchedAll = false;
 
     function publish(change: Partial<SearchState>) {
         state = { ...state, ...change };
@@ -228,7 +256,8 @@ export function createSearch(options: SearchOptions) {
         // Genos wrote it in English, and each reader sees it in their own language.
         if (systemNotice != null || message.deletedAt) return null;
         // Written by someone this person has blocked.
-        if (message.fromBlocked === true) return null;
+        const writer = (message.sender as Row | null | undefined)?.userId;
+        if (message.fromBlocked === true || blocked().has(writer as string)) return null;
         const all = searchText(message, refs);
         const parts = some ? someOf(all, words) : excerpt(all, words);
         if (!parts) return null;
@@ -271,7 +300,7 @@ export function createSearch(options: SearchOptions) {
     }
 
     async function whatIsOlder(): Promise<Pick<SearchState, "older" | "back">> {
-        if (!channelId) return { older: "end", back: null };
+        if (!channelId || searchedAll) return { older: "end", back: null };
         const { id, end } = await store.oldest(channelId);
         const [oldest] = id ? await store.byIds([id]) : [];
         return {
@@ -287,7 +316,12 @@ export function createSearch(options: SearchOptions) {
             const older = await whatIsOlder();
             if (mine !== turn) return;
             here = found;
-            publish({ hits: together(), read: true, broken: false, ...older });
+            publish({
+                hits: together(),
+                read: true,
+                broken: false,
+                ...(searchedAll ? { older: "end" as const, back: null } : older),
+            });
         } catch (error) {
             onError(error);
             if (mine !== turn) return;
@@ -304,6 +338,10 @@ export function createSearch(options: SearchOptions) {
                 team_id: teamId,
                 entity_types: ["chat"],
                 limit: FROM_SERVER,
+                // One result for each message, and inside one chat only that chat's. A server that
+                // does not know these answers one row per chat and thread, by the fields below.
+                per_message: true,
+                ...(channelId && { chat_id: channelId }),
                 // Words only: it is quick, and no AI is asked for it.
                 use_vector: false,
                 min_score_ratio: 0.5,
@@ -317,20 +355,28 @@ export function createSearch(options: SearchOptions) {
                     // Someone this person has blocked.
                     row.fromBlocked !== true
             );
+            const perMessage = answer.per_message === true;
             const ids = rows.flatMap((row) => text(row.message_id) ?? []);
-            const kept = new Map((await store.byIds(ids)).map((m) => [m.id, m]));
+            // Also the messages that replies belong to: a task's comment leads to the task.
+            const roots = rows.flatMap((row) => (perMessage && replyRoot(row)) || []);
+            const found = await store.byIds([...new Set([...ids, ...roots])]);
+            const kept = new Map(found.map((message) => [message.id, message]));
             const hits: Hit[] = [];
             for (const row of rows) {
                 const terms = Array.isArray(row.matched_terms) ? row.matched_terms : [];
                 const all = [...words, ...terms.flatMap((term) => wordsOf(text(term) ?? ""))];
                 const stored = kept.get(text(row.message_id) ?? "");
-                // The device knows who wrote it, its newest words, and whether it was deleted.
+                // The device knows its newest words, and whether it was deleted.
                 if (stored) hits.push(...(await hitsOf([stored], all, true)));
-                else hits.push(serverHit(row, all));
+                else if (!perMessage) hits.push(serverHit(row, all));
+                else hits.push(messageHit(row, all, kept.get(replyRoot(row) ?? "")));
             }
             if (mine !== turn) return;
             there = hits;
+            searchedAll ||= perMessage;
             publish({
+                more: perMessage && answer.has_more === true,
+                ...(perMessage && { older: "end" as const, back: null }),
                 server:
                     answer.degraded === true
                         ? "short"
@@ -352,8 +398,10 @@ export function createSearch(options: SearchOptions) {
         const mine = (turn += 1);
         const words = wordsOf(query);
         there = [];
+        searchedAll = false;
         // What was found before stays until there is something to put in its place.
-        publish({ query, read: false, broken: false, server: api ? "asking" : "none" });
+        const server = api ? "asking" : "none";
+        publish({ query, read: false, broken: false, more: false, server });
         timers = [setTimeout(() => void askDevice(words, mine), DEVICE_MS)];
         if (api) timers.push(setTimeout(() => void askServer(api, words, mine), SERVER_MS));
     }
@@ -390,7 +438,7 @@ export function createSearch(options: SearchOptions) {
 
         /** Fetches older messages of the chat until some of them fit, and shows those too. */
         async searchOlder() {
-            if (!api || !channelId || !state.read) return;
+            if (!api || !channelId || !state.read || searchedAll) return;
             if (state.older !== "more" && state.older !== "failed") return;
             const mine = turn;
             const words = wordsOf(state.query);
@@ -432,9 +480,33 @@ const someOf = (source: string, words: string[]): Part[] =>
         words.filter((word) => fits(source, [word]))
     ) ?? [];
 
+/** The message a reply belongs to, in a row of one message. */
+const replyRoot = (row: Row): string | null =>
+    row.is_thread_reply === true ? text(row.thread_id) : null;
+
+/** A row for one message: who wrote it and when. `root`: what the device has of its thread. */
+function messageHit(row: Row, words: string[], root: Message | undefined): Hit {
+    const messageId = text(row.message_id);
+    const rootId = replyRoot(row);
+    const userId = text(row.sender_id);
+    const task = root?.taskId;
+    return {
+        key: messageId ?? `${String(row.chat_id)}/${rootId ?? ""}`,
+        channelId: String(row.chat_id),
+        title: text(row.title),
+        messageId,
+        rootId,
+        taskId: task == null || task === "" ? null : String(task),
+        sender: userId ? { userId, name: text(row.sender_name) ?? "" } : null,
+        parts: someOf(text(row.snippet) ?? "", words),
+        at: Date.parse(text(row.sent_at) ?? "") || 0,
+    };
+}
+
 /**
- * A result as genos-api gives it: it has no writer. Its time is that of the last change, such as an
- * edit or a new reply, which would be read as the time it was written.
+ * A result for a chat or a thread, as a server without one row per message gives it: it has no
+ * writer. Its time is that of the last change, such as an edit or a new reply, which would be read
+ * as the time it was written.
  */
 function serverHit(row: Row, words: string[]): Hit {
     const messageId = text(row.message_id);

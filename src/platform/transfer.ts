@@ -29,8 +29,8 @@ declare class TransferModule extends NativeModule<{
         headers: Record<string, string>,
         from: string,
         form: string,
-        name: string,
-        mime: string
+        file: Record<"name" | "mime" | "field", string>,
+        fields: Record<string, string>
     ): Promise<Answer>;
     cancel(id: string): void;
     keepOutOfBackup(folder: string): void;
@@ -65,9 +65,20 @@ function transfer(
 export const download: Downloader = ({ url, headers, to, most, spare = false, onProgress }) =>
     transfer(onProgress, (part, id) => part.download(id, url, headers, to, most, spare));
 
-export const upload: Uploader = ({ url, headers, from, name, mime, onProgress }) =>
-    transfer(onProgress, (part, id) =>
-        part.upload(id, url, headers, from, `${from.replace(/[^/]*$/, "")}form`, name, mime)
-    );
+export const upload: Uploader = ({
+    url,
+    headers,
+    from,
+    name,
+    mime,
+    field = "file",
+    fields,
+    onProgress,
+}) =>
+    transfer(onProgress, (part, id) => {
+        // A file with other fields is not in a folder of its own: its form has its name.
+        const form = fields ? `${from}.form` : `${from.replace(/[^/]*$/, "")}form`;
+        return part.upload(id, url, headers, from, form, { name, mime, field }, fields ?? {});
+    });
 
 export const keepOutOfBackup = (folder: string) => native?.keepOutOfBackup(folder);

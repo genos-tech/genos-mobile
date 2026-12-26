@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import { useDataState } from "@/features/data/data";
 import { quickReactions, type TeamEmoji } from "@shared/emoji";
@@ -27,6 +27,24 @@ export function useTeamEmoji(name: string | null): TeamEmoji | undefined {
 }
 
 const none = () => null;
+
+/**
+ * Asks where the phone holds a team's picture right now: the small still one of a built-in, or
+ * the team's own file. Null when it is not on the phone, so that nothing waits for it.
+ */
+export function usePictureOnDevice(): (url: string) => string | null {
+    const state = useDataState();
+    const data = state.status === "ready" ? state.data : null;
+    return useCallback(
+        (url: string) => {
+            const small = data?.pictures?.find(url);
+            if (small) return small;
+            const file = data?.files?.state(url);
+            return file?.status === "ready" && file.file.picture ? file.file.uri : null;
+        },
+        [data]
+    );
+}
 
 /** The small picture kept for this address, or null. */
 export function useKeptPicture(url: string): string | null {

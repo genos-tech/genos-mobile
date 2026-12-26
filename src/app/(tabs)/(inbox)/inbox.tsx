@@ -7,7 +7,7 @@ const onReady = () => markScreenOpened("inbox");
 export default function Inbox() {
     return (
         <>
-            <TabToolbar />
+            <TabToolbar search="all" />
             <InboxScreen onReady={onReady} />
         </>
     );

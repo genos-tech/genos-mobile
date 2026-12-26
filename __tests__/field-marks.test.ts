@@ -1,6 +1,9 @@
 import { fieldStyles } from "@/features/chat/rich-field";
 import { palette, spacing } from "@/theme";
 
+// The field asks the app's data for emoji pictures; nothing here has any.
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
+
 // The usual text size, and the largest the system offers, as React Native says it.
 const SIZES = [1, 3.571];
 // "10." in the system font at the body size, rounded up.
@@ -15,6 +18,21 @@ test.each(SIZES)("no list mark starts left of the field at text size %s", (scale
         box: ulCheckbox!.marginLeft!,
     };
     for (const start of Object.values(starts)) expect(start).toBeGreaterThanOrEqual(0);
+});
+
+// The sent message draws a box of 20 points, and 1.7 times that at the accessibility sizes.
+test.each([
+    [1, 20],
+    [3.571, 34],
+])("the box of the field is as large as the sent one at text size %s", (scale, size) => {
+    expect(fieldStyles(palette.light, scale).ulCheckbox!.boxSize).toBe(size);
+});
+
+test("a # name has no ground in the field, as in a sent message", () => {
+    const { mention } = fieldStyles(palette.light, 1);
+    const marks = mention as Record<string, { backgroundColor?: unknown }>;
+    expect(marks["#"]!.backgroundColor).toBe("transparent");
+    expect(marks["@"]!.backgroundColor).toBe(palette.light.accentSubtle);
 });
 
 test.each(SIZES)("the words of a list start where they did at text size %s", (scale) => {
