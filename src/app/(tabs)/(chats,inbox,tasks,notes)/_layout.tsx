@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { Settings } from "react-native";
 
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
@@ -57,7 +58,10 @@ export default function TabStack({ segment }: { segment: string }) {
             <Stack.Screen name="group/[id]" />
             <Stack.Screen name="genos-report/[id]" />
             <Stack.Screen name="team" />
-            <Stack.Screen name="calendar" />
+            <Stack.Screen
+                name="calendar"
+                options={{ headerLargeTitleEnabled: !!Settings.get("genosProbeBefore") }}
+            />
             <Stack.Screen name="event" />
             <Stack.Screen name="search" options={solidBar} />
         </Stack>
