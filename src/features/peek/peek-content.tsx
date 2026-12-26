@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { ChatSkeleton } from "@/features/chat/chat-skeleton";
+import { joins } from "@/features/chat/message-groups";
 import { type Me, MessageRow, sentAt } from "@/features/chat/message-row";
 import { useRoom, useThread } from "@/features/chat/use-room";
 import { useChat } from "@/features/chats/use-chats";
@@ -162,7 +163,17 @@ function useMe(): Me {
 }
 
 /** Messages, oldest first. */
-function Messages({ messages, newFrom }: { messages: Message[]; newFrom: string | null }) {
+function Messages({
+    messages,
+    newFrom,
+    thread,
+    kind,
+}: {
+    messages: Message[];
+    newFrom: string | null;
+    thread?: boolean;
+    kind?: number;
+}) {
     const times = useTimes();
     const now = useToday();
     const me = useMe();
@@ -171,6 +182,8 @@ function Messages({ messages, newFrom }: { messages: Message[]; newFrom: string 
             {messages.map((message, index) => {
                 const before = messages[index - 1];
                 const at = sentAt(message);
+                const startsDay = !before || daysBetween(sentAt(before), at) !== 0;
+                const isNew = message.id === newFrom;
                 return (
                     <View key={message.id}>
                         <MessageRow
@@ -179,12 +192,15 @@ function Messages({ messages, newFrom }: { messages: Message[]; newFrom: string 
                             me={me}
                             times={times}
                             offline={false}
-                            isNew={message.id === newFrom}
-                            day={
-                                !before || daysBetween(sentAt(before), at) !== 0
-                                    ? times.day(at, now)
-                                    : null
+                            isNew={isNew}
+                            joined={
+                                !startsDay &&
+                                !isNew &&
+                                // Replies may be left out between the first message and these.
+                                !(thread && index === 1) &&
+                                joins(before, message, { me: me.userId, thread, kind })
                             }
+                            day={startsDay ? times.day(at, now) : null}
                         />
                     </View>
                 );
@@ -258,7 +274,7 @@ function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={unread} />
+                <Messages messages={shown} newFrom={unread} kind={chat?.kind} />
             ) : said ? (
                 <Said text={said} />
             ) : (
@@ -299,7 +315,7 @@ function ThreadPeek({ chatId, rootId }: { chatId: string; rootId: string }) {
             }
         >
             {shown.length ? (
-                <Messages messages={shown} newFrom={null} />
+                <Messages messages={shown} newFrom={null} thread />
             ) : failed ? (
                 <Said text={t.chat.failed.title} />
             ) : status === "ready" ? null : (

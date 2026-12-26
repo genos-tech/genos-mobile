@@ -17,6 +17,7 @@ import {
 
 import { Menu, type MenuItem } from "@/components/menu";
 import { Heading } from "@/components/heading";
+import { FoldRow } from "@/components/fold-row";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { CardRow, placeOf, type Place } from "@/components/rows";
@@ -37,6 +38,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
+import { format } from "@shared/format";
 import { taskAddress } from "@shared/links";
 import { statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRef, TaskRow } from "@shared/task-server";
@@ -57,12 +59,15 @@ import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
+import { useFolds } from "./use-folds";
 import { usePage, useTasks } from "./use-tasks";
 
 type Row =
     | { key: string; heading: string; count: number | string }
     | ({ key: string; child: TaskRow } & Place)
     | { key: string; attached: TaskPage["task"] }
+    | { key: string; note: string }
+    | { key: string; fold: "closed" | "earlier"; count: number; open: boolean }
     | { key: string; comment: TaskComment };
 
 const keyOf = (row: Row) => row.key;
@@ -95,6 +100,8 @@ export function TaskScreen({
     const list = useRef<FlatList<Row>>(null);
     const ready = page.status === "ready";
     const { value } = page;
+    const folds = useFolds(value?.children, value?.comments, commentId);
+    const { children: listed, finished, closed, older, earlier } = folds;
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -120,23 +127,34 @@ export function TaskScreen({
                       },
                   ]
                 : []),
-            ...children.map((child, index) => ({
+            ...(children.length && !listed.length
+                ? [{ key: "none-open", note: t.tasks.fold.noneOpen }]
+                : []),
+            ...listed.map((child, index) => ({
                 key: `task:${child.id}`,
                 child,
-                ...placeOf(index, children.length),
+                ...placeOf(index, listed.length),
             })),
+            ...(finished
+                ? [{ key: "fold:closed", fold: "closed" as const, count: finished, open: closed }]
+                : []),
             { key: "attached", attached: task },
             { key: "comments", heading: t.tasks.comments, count: comments.length },
-            ...comments.map((comment) => ({ key: `comment:${comment.id}`, comment })),
+            ...(older
+                ? [{ key: "fold:earlier", fold: "earlier" as const, count: older, open: earlier }]
+                : []),
+            ...comments
+                .slice(earlier ? 0 : older)
+                .map((comment) => ({ key: `comment:${comment.id}`, comment })),
         ];
-    }, [value, t]);
+    }, [value, t, listed, finished, closed, older, earlier]);
 
     // Only once: the person may have moved on when newer comments come.
     const went = useRef(false);
     const tries = useRef(0);
-    const length = useRef(0);
+    const latest = useRef(rows);
     useEffect(() => {
-        length.current = rows.length;
+        latest.current = rows;
     }, [rows]);
     const target = commentId ? rows.findIndex(({ key }) => key === `comment:${commentId}`) : -1;
     useEffect(() => {
@@ -144,6 +162,31 @@ export function TaskScreen({
         went.current = true;
         list.current?.scrollToIndex({ index: target, viewPosition: 0.3, animated: false });
     }, [target]);
+
+    // For the pictures: the tasks under it and the comments, as they are and with all shown.
+    const goTo = (key: string, viewPosition: number) => {
+        const index = latest.current.findIndex((row) => row.key === key);
+        if (index >= 0) list.current?.scrollToIndex({ index, viewPosition, animated: false });
+    };
+    const showThenGoTo = (show: () => void, key: string, viewPosition: number) => {
+        show();
+        return new Promise<void>((done) =>
+            setTimeout(() => {
+                goTo(key, viewPosition);
+                done();
+            }, TRY_AGAIN_MS)
+        );
+    };
+    useTestPress("task-children", ready ? () => goTo("attached", 0.8) : null);
+    useTestPress(
+        "task-children-shown",
+        ready ? () => showThenGoTo(folds.toggleClosed, "attached", 0.8) : null
+    );
+    useTestPress("task-comments", ready ? () => goTo("comments", 0) : null);
+    useTestPress(
+        "task-comments-shown",
+        ready ? () => showThenGoTo(folds.toggleEarlier, "comments", 0) : null
+    );
 
     const pull = async () => {
         setPulled(true);
@@ -220,6 +263,25 @@ export function TaskScreen({
                                         times={times}
                                         onOpen={openTask}
                                     />
+                                ) : "note" in item ? (
+                                    <ThemedText
+                                        variant="secondary"
+                                        style={{ paddingHorizontal: spacing.md }}
+                                    >
+                                        {item.note}
+                                    </ThemedText>
+                                ) : "fold" in item ? (
+                                    <FoldRow
+                                        text={format(t.tasks.fold[item.fold], {
+                                            count: item.count,
+                                        })}
+                                        open={item.open}
+                                        onToggle={
+                                            item.fold === "closed"
+                                                ? folds.toggleClosed
+                                                : folds.toggleEarlier
+                                        }
+                                    />
                                 ) : "attached" in item ? (
                                     <Attached task={item.attached} />
                                 ) : (
@@ -240,7 +302,10 @@ export function TaskScreen({
                                     list.current?.scrollToIndex({ index: known, animated: false });
                                 setTimeout(() => {
                                     // The rows can be fewer now, and the person may have taken over.
-                                    if (index >= length.current || tries.current > MOST_TRIES)
+                                    if (
+                                        index >= latest.current.length ||
+                                        tries.current > MOST_TRIES
+                                    )
                                         return;
                                     list.current?.scrollToIndex({
                                         index,

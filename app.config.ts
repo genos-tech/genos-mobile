@@ -48,7 +48,8 @@ if (
 const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 // Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
-// build has them only when asked for, and a release always.
+// build has them only when asked for, and a release always. Links of the website that open the app
+// need the paid team too, so they are in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In Japanese under `locales`. */
@@ -67,6 +68,9 @@ const config: ExpoConfig = {
     ios: {
         bundleIdentifier: id,
         usesAppleSignIn: push,
+        // A link of genosai.dev to a chat, task or note opens the app. Which pages do, the website
+        // says, in `/.well-known/apple-app-site-association` (genos-frontend).
+        ...(push ? { associatedDomains: ["applinks:genosai.dev"] } : {}),
         // The Genos mark alone, edge to edge: on white, and on the system's own dark background.
         icon: { light: "./assets/app-icon.png", dark: "./assets/app-icon-dark.png" },
         // iPad can be added later; Apple does not allow taking it away again.
