@@ -14,6 +14,7 @@ import { Button } from "@/components/button";
 import { MessageView } from "@/components/message-view";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
+import { useUnlisted } from "@/features/chat-page/use-chat-profile";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { retryData } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
@@ -32,6 +33,7 @@ import type { Person } from "@shared/mentions";
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
+import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
 import { useRead, useThread } from "./use-room";
@@ -63,9 +65,16 @@ export function ThreadScreen({
     const myName = account?.name ?? "";
     const me = useMemo<Me>(() => ({ userId, name: myName }), [userId, myName]);
     const chat = useChat(chatId);
+    const unlisted = useUnlisted(chatId);
+    const archived = !!unlisted?.archived;
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
+    const { menu, rows, editing, stopEditing, save } = useMessageActions(
+        me,
+        times,
+        undefined,
+        archived
+    );
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;
 
@@ -242,7 +251,9 @@ export function ThreadScreen({
             <Conversation
                 notice={lost}
                 field={
-                    data ? (
+                    unlisted && archived ? (
+                        <ReadOnly chat={unlisted} />
+                    ) : data ? (
                         <MessageField
                             data={data}
                             channelId={chatId}

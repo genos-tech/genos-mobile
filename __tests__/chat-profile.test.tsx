@@ -4,11 +4,14 @@ import { Alert } from "react-native";
 
 import { UndoBar } from "@/components/undo";
 import { ChatProfileScreen } from "@/features/chat-page/profile-screen";
+import { en } from "@/i18n/en";
 import { type Api, ApiError } from "@shared/api";
 import { createChatMembers, leaving } from "@shared/chat-members";
 import { createChatProfiles, readChatProfile } from "@shared/chat-profile";
+import { chatName } from "@shared/chat-row";
 import { type Chat, type ChatList, createChats } from "@shared/chats";
 
+const mockPage = { isFocused: jest.fn(() => true) };
 const mockData: Record<string, unknown> = {};
 jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
@@ -21,6 +24,7 @@ jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("expo-router", () => ({
+    useNavigation: () => mockPage,
     router: { push: jest.fn(), canDismiss: () => true, dismissAll: jest.fn() },
     Stack: { Screen: () => null },
 }));
@@ -49,8 +53,13 @@ const answer = (channel: object = {}, members: object[] = people) => ({
     members,
 });
 
+/** What the server says of the list, the pins and the mutes. */
+const listAnswer = { pins: [], muted_chats: [], channels: [] as object[] };
 let stop = () => {};
-afterEach(() => stop());
+afterEach(() => {
+    stop();
+    listAnswer.channels = [];
+});
 
 /** The page's data over a server that gives these answers, one after the other. */
 async function use(answers: unknown[], row: Chat | null = group as unknown as Chat) {
@@ -64,7 +73,12 @@ async function use(answers: unknown[], row: Chat | null = group as unknown as Ch
         if (next instanceof Error) throw next;
         return next;
     });
-    const profiles = createChatProfiles({ store, api: { get } as unknown as Api });
+    const profiles = createChatProfiles({
+        store,
+        api: { get } as unknown as Api,
+        teamId: "t",
+        listed: () => row !== null,
+    });
     const send = jest.fn(async () => ({ ok: true }) as unknown);
     const post = jest.fn(async () => {});
     const remove = jest.fn(async () => {});
@@ -88,7 +102,12 @@ async function use(answers: unknown[], row: Chat | null = group as unknown as Ch
     });
     await chats.open();
     stop = () => chats.stop();
-    const chatMembers = createChatMembers({ send, userId: "me", tell: () => {} });
+    const chatMembers = createChatMembers({
+        send,
+        userId: "me",
+        read: async () => [],
+        tell: () => {},
+    });
     Object.assign(mockData, { chatProfiles: profiles, chats, chatMembers, userId: "me" });
     return { kept, get, profiles, chats, send, post, remove };
 }
@@ -328,4 +347,98 @@ test("a chat that could not be taken out is back in the list", async () => {
     expect(chats.get().chats).toEqual([]);
     expect(await done).toBe("refused");
     expect(chats.get().chats.map((chat) => chat.id)).toEqual(["c1"]);
+});
+
+const bare = (api: object, listed = false) =>
+    createChatProfiles({
+        store: { mark: async () => null, setMark: async () => {} },
+        api: api as Api,
+        teamId: "t",
+        listed: () => listed,
+    });
+
+test("the chat of an archived project is archived; the project is only asked when it is not listed", async () => {
+    const chat = answer({ kind: 3, projectId: 7 });
+    const get = jest.fn(async (path: string) =>
+        path.startsWith("/api/v2/project/profile/") ? { projectId: 7, archived: true } : chat
+    );
+    expect(await bare({ get }).load("c1")).toMatchObject({ archived: true });
+    get.mockClear();
+    expect(await bare({ get }, true).load("c1")).toMatchObject({ archived: false });
+    expect(get).toHaveBeenCalledTimes(1);
+});
+
+test("a chat this team shares is not one that another team shares with it", async () => {
+    const shared = (teamId: string) =>
+        bare({
+            get: async () => answer({ isExternal: true, teamId, hostTeamName: "Acme" }),
+        }).load("c1");
+    expect(await shared("t")).toMatchObject({ hostTeam: "", external: true });
+    expect(await shared("other")).toMatchObject({ hostTeam: "Acme" });
+});
+
+test("before the server answers, a chat of several people has the name it has in the list", async () => {
+    const row = { ...group, kind: 4, title: "", members: [...people] };
+    await use([new ApiError("offline")], row as unknown as Chat);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    expect(
+        screen.getByText(chatName(row as unknown as Chat, "me", en.chats.row))
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(en.chats.row.unnamed)).toBeNull();
+});
+
+test("a page that was read without a network is read again when it is back", async () => {
+    const { profiles } = await use([new ApiError("offline"), answer()]);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    expect(screen.queryByLabelText("Clara, Owner")).toBeNull();
+    await act(async () => profiles.onConnected());
+    await settle();
+    expect(screen.getByLabelText("Clara, Owner")).toBeOnTheScreen();
+});
+
+test("an answer from before a chat was taken out does not bring it back", async () => {
+    const { chats, post } = await use([answer()]);
+    let hid = () => {};
+    post.mockImplementationOnce(() => new Promise<void>((done) => (hid = done)));
+    listAnswer.channels = [group];
+    const done = chats.hide("c1");
+    await chats.refresh();
+    expect(chats.get().chats).toEqual([]);
+    hid();
+    expect(await done).toBe("done");
+    expect(chats.get().chats).toEqual([]);
+});
+
+test("what could not be taken out offers no way back, and says why", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const row = { ...group, kind: 1, title: "", dmPartner: { userId: "b", userName: "Ben" } };
+    const { post } = await use([answer(row)], row as unknown as Chat);
+    post.mockRejectedValueOnce(new ApiError("offline"));
+    await render(
+        <>
+            <ChatProfileScreen id="c1" />
+            <UndoBar over={0} />
+        </>
+    );
+    await settle();
+    await fireEvent.press(screen.getByRole("button", { name: /^Remove from the list/ }));
+    await settle();
+    expect(alert).toHaveBeenCalledWith("No connection", expect.any(String));
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    alert.mockRestore();
+});
+
+test("someone who went on to another screen is not taken away from it", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.mocked(router.dismissAll).mockClear();
+    await use([answer()]);
+    await render(<ChatProfileScreen id="c1" />);
+    await settle();
+    await fireEvent.press(screen.getByRole("button", { name: "Leave group" }));
+    mockPage.isFocused.mockReturnValueOnce(false);
+    await act(async () => alert.mock.calls.at(-1)![2]![1]!.onPress!());
+    expect(router.dismissAll).not.toHaveBeenCalled();
+    alert.mockRestore();
 });

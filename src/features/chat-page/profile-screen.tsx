@@ -19,6 +19,7 @@ import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing } from "@/theme";
 import { canAddPeople, leaving, MOST_PEOPLE, roomFor } from "@shared/chat-members";
 import { type ChatMember, profileName, readChatProfile } from "@shared/chat-profile";
+import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 
@@ -97,7 +98,11 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
 
     const { kind, partner, projectId, archived } = profile;
     const direct = kind === ChatKind.direct;
-    const name = profileName(profile, me, t.chats.row);
+    // The row knows who is in it by name, which the profile made of it does not say.
+    const name =
+        answer === null && row
+            ? chatName(row, me, t.chats.row)
+            : profileName(profile, me, t.chats.row);
     const there = !!partner && partner.userId !== me && online.has(partner.userId);
     const muted = !!list?.muted.has(id);
     const pinned = !!list?.pinned.has(id);
@@ -154,7 +159,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                 <ActionRow
                     place={ONLY}
                     icon="archivebox"
-                    text={words.archived.title}
+                    text={projectId === null ? words.archived.title : words.archived.project}
                     detail={words.archived.body}
                 />
             ) : null}

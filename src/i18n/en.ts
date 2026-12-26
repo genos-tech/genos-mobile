@@ -1036,6 +1036,8 @@ export const en = {
                 title: "Nobody was added",
                 offline: "You’re offline. Try again when you’re connected.",
                 refused: "Genos didn’t accept it.",
+                unsureTitle: "Not sure they were added",
+                unsure: "Genos didn’t answer. Look at the members before you try again.",
             },
         },
         title: "Chat",
@@ -1044,10 +1046,12 @@ export const en = {
         membersFailed: "Couldn’t load the members",
         archived: {
             title: "This group is archived",
+            project: "This project is archived",
             body: "It is read-only: no new messages until it is unarchived. Nothing has been removed.",
         },
         /** In the place of the message box. */
         readOnly: "This group is archived. You can read it.",
+        readOnlyProject: "This project is archived. You can read it.",
         hidden: "Messages older than {days} days are hidden on your plan.",
         shared: "{team} shared this chat with your team",
         external: "People from another team are in this chat",

@@ -242,7 +242,12 @@ async function start(account: OpenAccount): Promise<Running> {
     });
     await profilePictures.open();
     const projectProfiles = createProjectProfiles({ store, api: liveBase ? api : null, teamId });
-    const chatProfiles = createChatProfiles({ store, api: liveBase ? api : null });
+    const chatProfiles = createChatProfiles({
+        store,
+        api: liveBase ? api : null,
+        teamId,
+        listed: (id) => chats.get().chats.some((chat) => chat.id === id),
+    });
     const presence = createPresence();
     const asked = api;
     // Kept out of a release: `app.config.ts` refuses the switch there.
@@ -391,7 +396,12 @@ async function start(account: OpenAccount): Promise<Running> {
         const search = (refs: RefWords, channelId?: string) =>
             createSearch({ store, api: null, teamId, channelId, refs, onError });
         const nothing = async () => null;
-        const chatMembers = createChatMembers({ send: nothing, userId, tell: () => {} });
+        const chatMembers = createChatMembers({
+            send: nothing,
+            userId,
+            read: async () => [],
+            tell: () => {},
+        });
         const chatPins = createChatPins({ store, api: null, send: nothing, myName: "", onError });
         return {
             store,
@@ -482,6 +492,7 @@ async function start(account: OpenAccount): Promise<Running> {
             void notes.onConnected();
             rooms.forEach((room) => void room.onConnected());
             chatPins.onConnected();
+            chatProfiles.onConnected();
         },
         onDropped: () => {
             chats.onDropped();
@@ -651,6 +662,12 @@ async function start(account: OpenAccount): Promise<Running> {
     const chatMembers = createChatMembers({
         send: (name, payload) => live.request(name, payload).catch(() => null),
         userId,
+        read: async (channelId) => {
+            const answer = await chatProfiles.load(channelId);
+            return answer && answer !== "gone"
+                ? (answer.members ?? []).map((one) => one.userId)
+                : [];
+        },
         tell: ({ id, name }, users) =>
             tell(
                 { scope: "channel", scopeId: id, scopeName: name, users, canAdd: true },

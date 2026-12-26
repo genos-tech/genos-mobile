@@ -44,6 +44,10 @@ const LIMIT = 50;
 /** The server's own word for it, at the start of its answer. */
 const FULL = "PIN_LIMIT_REACHED";
 
+const DELETED = ["message.deleted", "messages.deleted"];
+const idsOf = ({ id, messageIds }: Record<string, unknown>): unknown[] =>
+    Array.isArray(messageIds) ? messageIds : [id];
+
 /** A reply cannot be pinned, also not one that was sent to the chat as well. */
 export const canPin = (message: Message): boolean => !message.isThreadReply && !message.deletedAt;
 
@@ -107,7 +111,7 @@ export function createChatPins(options: ChatPinsOptions) {
                     )
                 );
             } catch (error) {
-                if (error instanceof ApiError && error.kind === "not-found") {
+                if (error instanceof ApiError && error.kind === "not-found" && error.fromApi) {
                     // An older server, or a chat this person is no longer in.
                     put(channelId, undefined);
                     keep(channelId, null);
@@ -136,6 +140,16 @@ export function createChatPins(options: ChatPinsOptions) {
         const changed = { ...pins, list: next(pins.list) };
         put(channelId, changed);
         keep(channelId, changed);
+    }
+
+    async function forgetDeleted(channelId: string, event: Record<string, unknown>) {
+        changes += 1;
+        const kept = await store.mark(chatMarks.pins(channelId));
+        if (!kept) return;
+        const pins = JSON.parse(kept) as Pins;
+        const ids = idsOf(event);
+        const list = pins.list.filter((pin) => !ids.includes(pin.message.id));
+        if (list.length < pins.list.length) keep(channelId, { ...pins, list });
     }
 
     return {
@@ -197,7 +211,7 @@ export function createChatPins(options: ChatPinsOptions) {
                 }
                 const ack = await send(on ? "message_pin.add" : "message_pin.remove", {
                     message_id: id,
-                });
+                }).catch(() => null);
                 const outcome = outcomeOf(ack);
                 if (outcome === "done") return outcome;
                 // Only this one: others may have come and gone meanwhile.
@@ -215,16 +229,19 @@ export function createChatPins(options: ChatPinsOptions) {
         onEvent(name: string, payload: unknown) {
             const event = (payload ?? {}) as Record<string, unknown>;
             const { channelId } = event;
-            if (typeof channelId !== "string" || !watched.has(channelId)) return;
+            if (typeof channelId !== "string") return;
+            if (!watched.has(channelId)) {
+                // What was deleted does not stay on the device in a list nobody looks at.
+                if (DELETED.includes(name)) void forgetDeleted(channelId, event).catch(onError);
+                return;
+            }
             if (name === "message_pin.added" || name === "message_pin.removed") {
                 return reload(channelId);
             }
-            const id = name === "messages.deleted" ? event.messageIds : [event.id];
-            const ids = Array.isArray(id) ? id : [];
+            const ids = idsOf(event);
             const pinned = known.get(channelId)?.list.some((pin) => ids.includes(pin.message.id));
             if (!pinned) return;
-            const gone = name === "message.deleted" || name === "messages.deleted";
-            if (gone || (name === "message.updated" && event.deletedAt)) {
+            if (DELETED.includes(name) || (name === "message.updated" && event.deletedAt)) {
                 change(channelId, (list) => list.filter((pin) => !ids.includes(pin.message.id)));
             } else if (name === "message.updated" && isMessage(event)) {
                 change(channelId, (list) =>
