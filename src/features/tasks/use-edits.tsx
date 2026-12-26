@@ -15,6 +15,7 @@ import { ApiError } from "@shared/api";
 import { statusChoices, urgency } from "@shared/task-list";
 import { EFFORTS, PRIORITIES, type TaskChange, type TaskPage } from "@shared/task-server";
 
+import { TagChip } from "./tag-chip";
 import { effortColor, effortName, priorityName, prioritySymbol, STATUS, tintOf } from "./status";
 import { useOffline, useTasks } from "./use-tasks";
 
@@ -32,8 +33,8 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const router = useRouter();
     const scale = useIconScale();
     const { task, statuses } = page;
-    /** The people of the project are asked for. */
-    const [asking, setAsking] = useState(false);
+    /** What of the project is asked for. */
+    const [asking, setAsking] = useState<"assignee" | "tags" | null>(null);
     const focused = useIsFocused();
     /** A screen that another one came over is still there, but nobody sees whose choice it is. */
     const inFront = useRef(focused);
@@ -95,9 +96,9 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     });
     const assignee = async () => {
         if (!tasks || task.projectId === null) return;
-        setAsking(true);
+        setAsking("assignee");
         const people = await tasks.people(task.projectId);
-        setAsking(false);
+        setAsking(null);
         if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
         const options: PickOption[] = people.map((person) => {
@@ -127,6 +128,36 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         });
     };
 
+    const tags = async () => {
+        if (!tasks || task.projectId === null) return;
+        setAsking("tags");
+        const known = await tasks.tags(task.projectId);
+        setAsking(null);
+        if (!inFront.current) return;
+        if (!known) return say(tasks.isOffline() ? "offline" : "failed");
+        const on = new Map((task.tags ?? []).map((tag) => [tag.name, tag]));
+        // Also one the project no longer has: it can still be taken off.
+        const all = [
+            ...new Map([...known.map((tag) => [tag.name, tag] as const), ...on]).values(),
+        ];
+        openPick(router, {
+            title: t.tasks.tags,
+            search: t.tasks.searchTags,
+            none: t.tasks.noTags,
+            multiple: true,
+            options: all.map((tag) => ({
+                key: tag.name,
+                name: tag.name,
+                selected: on.has(tag.name),
+                shown: <TagChip tag={tag} />,
+            })),
+            onPick: (key) => {
+                if (!on.delete(key)) on.set(key, all.find((tag) => tag.name === key)!);
+                save({ tags: all.filter((tag) => on.has(tag.name)) });
+            },
+        });
+    };
+
     const due = () =>
         openDay(router, {
             title: t.tasks.due,
@@ -148,6 +179,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 ? undefined
                 : () => void (isOnline() && assignee()),
         asking,
+        tags: task.tags && task.projectId !== null ? () => void (isOnline() && tags()) : undefined,
         canEdit: isOnline,
         title: async (title: string) => {
             haptics.selection();

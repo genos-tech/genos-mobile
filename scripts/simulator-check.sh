@@ -657,6 +657,8 @@ done
 check task-title-light light task-title "${task[@]}" -genosTestPress task-title
 check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosTestPress task-title
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title
+check task-tags-light light task-tags "${task[@]}" -genosTestPress task-tags
+check task-tags-dark dark task-tags "${task[@]}" -genosTestPress task-tags
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
 # The other lists to pick from, and the status one again in the dark, in Japanese and large.
 for one in priority effort assignee; do

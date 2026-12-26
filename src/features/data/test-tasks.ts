@@ -164,6 +164,10 @@ export async function fillWithTestTasks(
         task: {
             ...mine[2]!,
             effort: "Moderate",
+            tags: [
+                { name: "bug", color: "mistyrose", textColor: "darkred" },
+                { name: "frontend", color: "lightblue", textColor: "darkblue" },
+            ],
             assignees: [],
             moreAssignees: 0,
             body: namesWanted() ? NAMES_IN_TASK : text(t.body),

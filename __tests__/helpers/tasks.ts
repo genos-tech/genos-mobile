@@ -228,6 +228,11 @@ export class FakeTaskServer {
                     },
                 ];
             }
+            case "/api/v2/project/tag/":
+                return [
+                    { tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" },
+                    { tagName: "frontend", tagColor: "#dbeafe", tagTextColor: "#1e40af" },
+                ];
             case "/api/v2/project/members/":
                 return {
                     project_members: [

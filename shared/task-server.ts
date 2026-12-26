@@ -61,9 +61,25 @@ export const PRIORITIES = ["Critical", "High", "Normal", "Low", "Minimal"] as co
 /** From the smallest, as in the web app. */
 export const EFFORTS = ["Minimal", "Low", "Moderate", "High", "Extensive"] as const;
 
+/** A label of a project, in the colours it has on the website. */
+export interface Tag {
+    name: string;
+    color: string;
+    textColor: string;
+}
+
+const toTags = (value: unknown): Tag[] =>
+    rowsOf(value).flatMap(({ tagName, tagColor, tagTextColor }) =>
+        text(tagName)
+            ? { name: text(tagName), color: text(tagColor), textColor: text(tagTextColor) }
+            : []
+    );
+
 /** What a person changes of a task: only the fields that are there. */
 export interface TaskChange {
     title?: string;
+    /** All of them: what is left out is taken off. */
+    tags?: Tag[];
     /** With the project's own name for it, where it has names. */
     status?: { status: Status; customStatus: number | null };
     priority?: string;
@@ -95,6 +111,8 @@ export interface TaskPage {
     task: TaskRow & {
         /** How much work it is. Missing in a page kept by an older version of the app. */
         effort?: string | null;
+        /** Missing when they are not known, as in a page kept by an older version of the app. */
+        tags?: Tag[];
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
@@ -420,14 +438,34 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
         comments,
         me: userId,
 
+        /** The tags a task of this project can have. */
+        async tags(projectId: number): Promise<Tag[]> {
+            return toTags(
+                await api.get<unknown>("/api/v2/project/tag/", {
+                    team_id: await teamOf(projectId),
+                    project_id: String(projectId),
+                })
+            );
+        },
+
         /** Who a task can be given to, and who can be named on it. */
         people: (projectId: number) => projectPeople(api, projectId),
 
         /** Safe to repeat. A milestone is changed the same way, by its task. */
-        async change(id: string, { title, status, priority, effort, assignee, due }: TaskChange) {
+        async change(
+            id: string,
+            { title, tags, status, priority, effort, assignee, due }: TaskChange
+        ) {
             await api.put("/api/v2/task/", {
                 task_id: Number(id),
                 ...(title !== undefined && { title }),
+                ...(tags && {
+                    tags: tags.map((tag) => ({
+                        tagName: tag.name,
+                        tagColor: tag.color,
+                        tagTextColor: tag.textColor,
+                    })),
+                }),
                 ...(status && {
                     status: status.status,
                     ...(status.customStatus !== null && { custom_status: status.customStatus }),
@@ -561,6 +599,8 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                 task: {
                     ...row,
                     effort: named(card.effortLevel ?? whole?.effortLevel, "level") || null,
+                    // Left out when they are not known: none must not be written over them.
+                    ...(whole && { tags: toTags(whole.tags) }),
                     assignees,
                     moreAssignees: Math.max(
                         0,

@@ -13,6 +13,7 @@ import { ActionSheetIOS, Alert, Linking, Text } from "react-native";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
+import { currentPick } from "@/features/pick/pick";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { useFolds } from "@/features/tasks/use-folds";
@@ -978,5 +979,32 @@ describe("changing the title", () => {
         await fireEvent(field, "blur");
         await waitFor(() => expect(alert).toHaveBeenCalled());
         expect(screen.getByDisplayValue("A shorter title")).toBeOnTheScreen();
+    });
+});
+
+describe("the tags of a task", () => {
+    test("they are shown, and each tick in the sheet is saved", async () => {
+        const server = full();
+        server.change(1, {
+            tags: [{ tagName: "old", tagColor: "#eeeeee", tagTextColor: "#111111" }],
+        });
+        await show(server, <TaskScreen id="1" />);
+        await fireEvent.press(await screen.findByRole("button", { name: "Tags, old" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const sheet = currentPick()!;
+        expect(sheet.options.map((one) => [one.name, !!one.selected])).toEqual([
+            ["bug", false],
+            ["frontend", false],
+            ["old", true],
+        ]);
+        await act(async () => sheet.onPick("bug"));
+        await act(async () => sheet.onPick("old"));
+        expect(await screen.findByRole("button", { name: "Tags, bug" })).toBeOnTheScreen();
+        expect(server.written.at(-1)).toMatchObject({
+            body: {
+                task_id: 1,
+                tags: [{ tagName: "bug", tagColor: "#fee2e2", tagTextColor: "#991b1b" }],
+            },
+        });
     });
 });

@@ -61,6 +61,7 @@ import {
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
+import { TagChips } from "./tag-chip";
 import { TitleRow } from "./title-row";
 import { useCommentActions } from "./use-comment-actions";
 import { useEditDescription } from "./use-description";
@@ -396,6 +397,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
     const edit = useEdits({ task, statuses });
     useTestPress("task-assignee", edit.assignee ?? null);
     useTestPress("task-due", edit.due);
+    useTestPress("task-tags", edit.tags ?? null);
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
     const due = dueText(task, today, times, t);
@@ -437,7 +439,7 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             choose: edit.assignee,
             person:
                 people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
-            busy: edit.asking,
+            busy: edit.asking === "assignee",
         },
         {
             name: t.tasks.due,
@@ -467,6 +469,19 @@ function Top({ page: { task, statuses } }: { page: TaskPage }) {
             choose: edit.offline ? edit.sayOffline : undefined,
             menu: edit.offline ? undefined : { items: edit.effortItems, testPress: "task-effort" },
         },
+        ...(task.tags
+            ? [
+                  {
+                      name: t.tasks.tags,
+                      value: task.tags.map((tag) => tag.name).join(", ") || t.tasks.groups.none,
+                      quiet: !task.tags.length,
+                      mark: null,
+                      shown: task.tags.length ? <TagChips tags={task.tags} /> : undefined,
+                      choose: edit.tags ?? edit.sayOffline,
+                      busy: edit.asking === "tags",
+                  },
+              ]
+            : []),
         ...refs(t.tasks.milestone, "flag", [task.milestone]),
         ...refs(t.tasks.parent, "arrow.turn.left.up", [task.parent]),
         ...refs(t.tasks.blockedBy, "nosign", task.blockedBy),
@@ -621,6 +636,8 @@ interface Field {
     value: string;
     /** Nothing is set. */
     quiet?: boolean;
+    /** Drawn in place of the words of the value, which are still what is read out. */
+    shown?: ReactNode;
     color?: typeof colors.text;
     mark: ReactNode;
     /** Leads to another screen. */
@@ -639,7 +656,7 @@ interface Field {
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, quiet, color, mark, open, choose, menu, busy, person } = field;
+    const { name, value, shown, quiet, color, mark, open, choose, menu, busy, person } = field;
     const t = useMessages();
     const row = (held?: boolean) => (
         <CardRow
@@ -679,14 +696,16 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 }}
             >
                 {mark}
-                <ThemedText
-                    style={{
-                        flexShrink: 1,
-                        color: color ?? (quiet ? colors.textTertiary : colors.textSecondary),
-                    }}
-                >
-                    {value}
-                </ThemedText>
+                {shown ?? (
+                    <ThemedText
+                        style={{
+                            flexShrink: 1,
+                            color: color ?? (quiet ? colors.textTertiary : colors.textSecondary),
+                        }}
+                    >
+                        {value}
+                    </ThemedText>
+                )}
                 {busy ? (
                     <ActivityIndicator size="small" color={colors.textSecondary} />
                 ) : open || choose || menu ? (

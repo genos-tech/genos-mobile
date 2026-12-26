@@ -636,6 +636,9 @@ export const en = {
             refused: "You can’t change this here. The task is as it was.",
             failed: "Genos didn’t answer. The task is as it was.",
         },
+        tags: "Tags",
+        searchTags: "Search tags",
+        noTags: "This project has no tags",
         editTitle: "Edit title",
         commentMenu: {
             editing: "Edit comment",

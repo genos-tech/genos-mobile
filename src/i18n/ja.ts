@@ -660,6 +660,9 @@ export const ja: Messages = {
             refused: "ここでは変更できません。タスクは元のままです。",
             failed: "Genosから応答がありません。タスクは元のままです。",
         },
+        tags: "タグ",
+        searchTags: "タグを検索",
+        noTags: "このプロジェクトにはタグがありません",
         editTitle: "タイトルを編集",
         commentMenu: {
             editing: "コメントを編集",

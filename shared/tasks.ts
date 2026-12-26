@@ -13,6 +13,7 @@ import {
     type Found,
     type ProjectPage,
     type SearchOptions,
+    type Tag,
     type TaskChange,
     type TaskComment,
     type TaskPage,
@@ -649,6 +650,15 @@ export function createTasks(options: TasksOptions) {
             }
             void commented(`task:${id}`);
         },
+
+        /** The project's tags. Null: they could not be asked. */
+        tags: (projectId: number): Promise<Tag[] | null> =>
+            server && !offline
+                ? server.tags(projectId).catch((error: unknown) => {
+                      onError(error);
+                      return null;
+                  })
+                : Promise.resolve(null),
 
         /** Who a task can be given to. Null: it could not be asked. */
         people: (projectId: number): Promise<Person[] | null> =>
