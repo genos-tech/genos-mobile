@@ -160,6 +160,7 @@ export function TeamEntry({
     };
     useTestPress("team-find", () => testEntry("5f0c8a52-93b7-4f0e-9a53-0d6c2b1e7f48"));
     useTestPress("team-invited", () => testEntry("https://genosai.dev/accept-invite?token=test"));
+    useTestPress("team-wrong", () => testEntry("Kiosk Works"));
     useTestPress("team-create", () => setWay("create"));
 
     const notice = problem ? <Notice kind="error" text={problem} /> : null;
