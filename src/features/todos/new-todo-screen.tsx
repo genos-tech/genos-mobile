@@ -4,7 +4,7 @@
  */
 import { useFocusEffect, useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { Alert, AppState, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -35,7 +35,7 @@ export function NewTodoScreen() {
     // The list may show one tag only: what is added here belongs to it, or it would not be seen.
     const [filter] = useChoice("todoTag");
     const [tagged, setTagged] = useState(true);
-    const tag = tagged ? tags.find(({ id }) => id === filter) : undefined;
+    const tag = tags.find(({ id }) => id === filter);
     /** Null is the day it is added on. */
     const [day, setDay] = useState<string | null>(null);
     const [text, setText] = useState("");
@@ -47,6 +47,8 @@ export function NewTodoScreen() {
     const tomorrow = dateOf(next.getTime());
 
     const typed = useRef("");
+    /** False once the sheet is gone: then a failure needs an alert. */
+    const open = useRef(true);
     const write = (value: string) => {
         typed.current = value;
         setText(value);
@@ -61,17 +63,23 @@ export function NewTodoScreen() {
     const add = async () => {
         const words = typed.current;
         const title = words.replace(/\s+/g, " ").trim();
-        if (!title || !todos) return;
+        if (!title) return;
         const on = day ?? dateOf(Date.now());
         // Gone from the field at once, so that the next one can be typed.
         write("");
         try {
-            await todos.add({ title, day: on, tagId: tag?.id ?? null });
+            if (!todos) throw new Error("not open");
+            await todos.add({ title, day: on, tagId: (tagged && tag?.id) || null });
         } catch {
-            if (!typed.current) write(words);
-            setSaid({ text: t.capture.notKept, failed: true });
             haptics.error();
-            announce(t.capture.notKept);
+            // Back into the field, unless the sheet is gone or the next one is being typed.
+            if (open.current && !typed.current) {
+                write(words);
+                setSaid({ text: t.capture.notKept, failed: true });
+                announce(t.capture.notKept);
+            } else {
+                Alert.alert(format(t.capture.refusedItem, { title }));
+            }
             return;
         }
         haptics.success();
@@ -79,12 +87,23 @@ export function NewTodoScreen() {
         announce(savedOn(on));
     };
 
-    // Also when the sheet is closed with words in the field: nothing typed is lost.
+    // Also when the sheet is closed with words in the field, or the app is left: nothing typed is
+    // lost.
     const addTyped = useRef(add);
     useEffect(() => {
         addTyped.current = add;
     });
-    useEffect(() => () => void addTyped.current(), []);
+    useEffect(() => {
+        open.current = true;
+        const listening = AppState.addEventListener("change", (state) => {
+            if (state !== "active") void addTyped.current();
+        });
+        return () => {
+            listening.remove();
+            open.current = false;
+            void addTyped.current();
+        };
+    }, []);
     // Back from the sheet of days: the keyboard comes up again.
     useFocusEffect(useCallback(() => field.current?.focus(), []));
 
@@ -147,12 +166,18 @@ export function NewTodoScreen() {
                             title: t.todos.day,
                             day: day ?? today,
                             ahead: true,
-                            onPick: setDay,
+                            // Today stays "today", also past midnight.
+                            onPick: (picked) =>
+                                setDay(picked === dateOf(Date.now()) ? null : picked),
                         })
                     }
                 />
                 {tag ? (
-                    <ChoiceChip name={tag.name} selected onPress={() => setTagged(false)} />
+                    <ChoiceChip
+                        name={tag.name}
+                        selected={tagged}
+                        onPress={() => setTagged((was) => !was)}
+                    />
                 ) : null}
             </View>
             <View

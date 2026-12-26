@@ -1,5 +1,6 @@
 /** A to-do at once, from the "+" of the Tasks tab (MIP-4031), with the real store. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert, AppState } from "react-native";
 
 import { choices } from "@/features/choices/choices";
 import { type DataState, useDataState } from "@/features/data/data";
@@ -122,6 +123,27 @@ test("with one tag shown on the list it gets that tag, until the tag is taken of
     await type("Untagged");
     await submit();
     await waitFor(() => expect(tags()).toContainEqual(["Untagged", null]));
+    await press(tag.name);
+    await type("Tagged again");
+    await submit();
+    await waitFor(() => expect(tags()).toContainEqual(["Tagged again", tag.id]));
+});
+
+test("what is typed is added when the app is left", async () => {
+    const listen = jest.spyOn(AppState, "addEventListener");
+    const { written } = await show();
+    await type("Before the call");
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener("background")));
+    await waitFor(() => expect(written()).toEqual([["Before the call", day(0)]]));
+});
+
+test("a failure with no field left to hold the words says them", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { todos, view } = await show();
+    jest.spyOn(todos, "add").mockRejectedValue(new Error("full"));
+    await type("On the way out");
+    await view.unmount();
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Not saved: On the way out"));
 });
 
 test("a to-do the device could not keep stays in the field", async () => {
