@@ -162,6 +162,7 @@ function Page({
         // A late word of the page before.
         if (words.visit !== visit || !shown) return false;
         if (message.type === "drawn") {
+            keptView.drawn(visit);
             timed("web_screen.drawn");
             return false;
         }

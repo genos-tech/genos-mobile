@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+    act,
+    fireEvent,
+    render,
+    renderHook,
+    screen,
+    waitFor,
+} from "@testing-library/react-native";
 import { useUndo } from "@/components/undo";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
@@ -8,6 +15,7 @@ import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
+import { useFolds } from "@/features/tasks/use-folds";
 import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
@@ -451,6 +459,130 @@ describe("one task", () => {
     test("without comments it says so", async () => {
         await show(full(), <TaskScreen id="1" />);
         expect(await screen.findByText("No comments yet")).toBeOnTheScreen();
+    });
+});
+
+describe("what a task leaves out until it is asked for", () => {
+    const under = (server: FakeTaskServer, ...statuses: string[]) =>
+        server.tasks.push(
+            ...statuses.map((status, index) =>
+                task(20 + index, { title: `${status} part`, parentTaskId: 1, status })
+            )
+        );
+    const talk = (server: FakeTaskServer, count: number) => {
+        server.comments["1"] = Array.from({ length: count }, (_, index) => comment(31 + index));
+    };
+    const shown = () =>
+        screen.queryAllByText(/^Comment \d+$/).map((one) => Number(one.props.children.slice(8)));
+    const from = (first: number, last: number) =>
+        Array.from({ length: last - first + 1 }, (_, index) => first + index);
+
+    test("finished tasks under it are counted, shown with a tap and hidden with another", async () => {
+        const server = full();
+        under(server, "Closed", "Open", "Rejected");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("Open part")).toBeOnTheScreen();
+        expect(screen.queryByText("Closed part")).toBeNull();
+        expect(screen.queryByText("Rejected part")).toBeNull();
+        expect(screen.getByLabelText("Sub-tasks, 1/3", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Rejected part")).toBeOnTheScreen();
+        await fireEvent.press(button("2 closed tasks. Hide"));
+        expect(screen.queryByText("Closed part")).toBeNull();
+    });
+
+    test("when all are finished it says so, with the same row", async () => {
+        const server = full();
+        under(server, "Closed");
+        await show(server, <TaskScreen id="1" />);
+        expect(await screen.findByText("No open tasks")).toBeOnTheScreen();
+        await fireEvent.press(button("1 closed task. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.queryByText("No open tasks")).toBeNull();
+    });
+
+    test("both open without a connection, from what is on the device", async () => {
+        const server = full();
+        under(server, "Closed");
+        talk(server, 6);
+        const { tasks } = await show(server, <TaskScreen id="1" />);
+        await screen.findByText("1 closed task");
+        server.up = false;
+        await act(async () => tasks.onOffline());
+        await fireEvent.press(button("1 closed task. Show"));
+        await fireEvent.press(button("1 earlier comment. Show"));
+        expect(screen.getByText("Closed part")).toBeOnTheScreen();
+        expect(screen.getByText("Comment 31")).toBeOnTheScreen();
+    });
+
+    test("with nothing left out there is no row", async () => {
+        const server = full();
+        under(server, "Open");
+        talk(server, 5);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Open part");
+        expect(screen.queryByRole("button", { name: /\. (Show|Hide)$/ })).toBeNull();
+        expect(shown()).toEqual(from(31, 35));
+    });
+
+    // The list draws only its first rows here, so these have few comments. More of them are
+    // counted below, without the list.
+    test("only the newest comments, and the others with a tap", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Comment 33");
+        expect(shown()).toEqual(from(33, 37));
+        expect(screen.getByLabelText("Comments, 7", hidden)).toBeOnTheScreen();
+        await fireEvent.press(button("2 earlier comments. Show"));
+        expect(shown()).toEqual(from(31, 37));
+        await fireEvent.press(button("2 earlier comments. Hide"));
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    test("a link to an older comment shows the earlier ones", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="32" />);
+        await screen.findByText("Comment 32");
+        expect(shown()).toEqual(from(31, 37));
+        expect(button("2 earlier comments. Hide")).toBeOnTheScreen();
+    });
+
+    test("a link to a newer comment leaves the others out", async () => {
+        const server = full();
+        talk(server, 7);
+        await show(server, <TaskScreen id="1" commentId="36" />);
+        await screen.findByText("Comment 36");
+        expect(shown()).toEqual(from(33, 37));
+    });
+
+    const comments = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+            id: 31 + index,
+            by: { userId: "clara", name: "Clara" },
+            body: [],
+            at: 0,
+        }));
+
+    test("new comments are added below the shown ones, which stay, up to ten", async () => {
+        const { result, rerender } = await renderHook(
+            ({ count }: { count: number }) => useFolds([], comments(count), undefined),
+            { initialProps: { count: 7 } }
+        );
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 8 });
+        expect(result.current.older).toBe(2);
+        await rerender({ count: 20 });
+        expect(result.current.older).toBe(10);
+    });
+
+    test("one that was opened by a link can be hidden again", async () => {
+        const { result } = await renderHook(() => useFolds([], comments(12), "32"));
+        expect(result.current).toMatchObject({ older: 7, earlier: true });
+        await act(async () => result.current.toggleEarlier());
+        expect(result.current.earlier).toBe(false);
     });
 });
 

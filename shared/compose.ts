@@ -195,7 +195,9 @@ function plainOf(body: unknown[], words: RefWords) {
         if (block.kind !== "text" || block.role !== "paragraph" || block.depth) return null;
         for (const run of block.content) {
             const { text, href, mention, link, picture, ...styles } = run;
-            if (link || Object.keys(styles).length || (href && href !== text)) return null;
+            // A person has a page to open, and is still only a name to write.
+            if ((link && !mention) || Object.keys(styles).length || (href && href !== text))
+                return null;
             if (picture) emoji.push(picture);
             if (!mention) continue;
             if (!mention.userId) return null;

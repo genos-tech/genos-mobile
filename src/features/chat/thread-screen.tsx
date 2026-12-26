@@ -31,6 +31,7 @@ import type { Person } from "@shared/mentions";
 
 import { MessageField } from "./composer";
 import { BarTitle, Conversation } from "./conversation";
+import { joins } from "./message-groups";
 import { type Item, isUnsent, type Me, MessageRow, sentAt } from "./message-row";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
@@ -65,7 +66,7 @@ export function ThreadScreen({
     const chat = useChat(chatId);
     const offline = useOfflineSince() !== null;
     const { thread, state, data, broken } = useThread(chatId, rootId);
-    const { menu, rows, editing, stopEditing, save } = useMessageActions(me, times);
+    const { menu, rows, editing, stopEditing, save, copied } = useMessageActions(me, times);
     const seen = useRead(chatId, rootId);
     const { root, replies, unsent, status, missing, older, complete } = state;
 
@@ -158,6 +159,8 @@ export function ThreadScreen({
         const before = items[index - 1] ?? root;
         const at = sentAt(item);
         const startsDay = before && daysBetween(sentAt(before), at) !== 0;
+        // A line stands between the message and its first reply.
+        const joined = !startsDay && joins(items[index - 1], item, { me: userId, thread: true });
         return (
             <MessageRow
                 item={item}
@@ -165,6 +168,7 @@ export function ThreadScreen({
                 times={times}
                 day={startsDay ? times.day(at, now) : null}
                 isNew={false}
+                joined={joined}
                 found={index === found}
                 onFound={placing.measured}
                 mark={placing.mark}
@@ -240,7 +244,8 @@ export function ThreadScreen({
         <>
             {title}
             <Conversation
-                notice={lost}
+                notice={copied ?? lost}
+                noticeIcon={copied ? "link" : undefined}
                 field={
                     data ? (
                         <MessageField

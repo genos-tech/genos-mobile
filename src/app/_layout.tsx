@@ -8,6 +8,7 @@ import { PortalProvider } from "react-native-teleport";
 
 import { ErrorScreen } from "@/components/error-screen";
 import { pauseData, startData } from "@/features/data/data";
+import { useWaitingLink } from "@/features/links/waiting-link";
 import { useTestPath } from "@/features/navigation/test-path";
 import { PushHost } from "@/features/push/push-host";
 import { startSession, useSessionState } from "@/features/session/session";
@@ -41,6 +42,7 @@ function Root() {
     const open = account && isOpen(account) ? account : null;
 
     useTestPath(open !== null);
+    useWaitingLink(restoring, open !== null);
     useEffect(() => {
         startSession().catch(setFailure);
     }, []);

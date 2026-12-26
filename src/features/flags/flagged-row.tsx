@@ -9,6 +9,7 @@ import { ChangingSymbol } from "@/components/moves";
 import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
+import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { messagePeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
 import { useMessages } from "@/i18n";
@@ -56,6 +57,7 @@ export const FlaggedRow = memo(function FlaggedRow({
 }) {
     const t = useMessages();
     const large = useLargeText();
+    const said = useSpokenEmoji();
     const scale = Math.max(1, useWindowDimensions().fontScale);
     const sender = message?.sender as
         | { userId?: string; userName?: string; avatarImgPath?: string }
@@ -122,7 +124,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                 >
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={spoken.filter(Boolean).join(". ")}
+                        accessibilityLabel={said(spoken.filter(Boolean).join(". "))}
                         {...spokenActions(...leading, ...trailing)}
                         disabled={!message}
                         onPress={() => message && onOpen(message)}
@@ -186,16 +188,15 @@ export const FlaggedRow = memo(function FlaggedRow({
                                         style={{ marginTop: 2 }}
                                     />
                                 ) : null}
-                                <ThemedText
+                                <EmojiText
                                     variant="secondary"
                                     numberOfLines={large ? 6 : 3}
                                     style={{
                                         flexShrink: 1,
                                         color: message ? colors.text : colors.textSecondary,
                                     }}
-                                >
-                                    {text}
-                                </ThemedText>
+                                    text={text}
+                                />
                             </View>
                             {remind ? (
                                 <View
@@ -227,9 +228,11 @@ export const FlaggedRow = memo(function FlaggedRow({
                     </Pressable>
                     <Press
                         accessibilityRole="button"
-                        accessibilityLabel={format(done ? t.flagged.reopen : t.flagged.markDone, {
-                            name: name || text,
-                        })}
+                        accessibilityLabel={said(
+                            format(done ? t.flagged.reopen : t.flagged.markDone, {
+                                name: name || text,
+                            })
+                        )}
                         onPress={() => {
                             haptics.selection();
                             onMark(id, !done);
