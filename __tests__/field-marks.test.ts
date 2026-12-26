@@ -1,6 +1,9 @@
 import { fieldStyles } from "@/features/chat/rich-field";
 import { palette, spacing } from "@/theme";
 
+// The field asks the app's data for emoji pictures; nothing here has any.
+jest.mock("@/features/data/data", () => ({ useDataState: () => ({ status: "starting" }) }));
+
 // The usual text size, and the largest the system offers, as React Native says it.
 const SIZES = [1, 3.571];
 // "10." in the system font at the body size, rounded up.

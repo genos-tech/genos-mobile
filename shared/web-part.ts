@@ -5,6 +5,7 @@
  * A web part gets the short-lived access token at most. The renewal token never leaves the app.
  */
 import { GENOS_WEB_HOST } from "./links";
+import { isViewChoice, LONGEST_CHOICE } from "./view-choices";
 import { BOOT_PATH, CODE_PATH } from "./web-code";
 
 export type WebPartSource =
@@ -58,6 +59,8 @@ export type FromWeb =
     | { type: "bar"; bar: Bar }
     /** A Genos address to copy: a tap in the app's bar gives the page no clipboard. */
     | { type: "copy-link"; url: string }
+    /** A view choice to keep for the next opening; null: it was taken away (`view-choices.ts`). */
+    | { type: "view-choice"; key: string; value: string | null }
     /** The page before the web app asks for the stored code (`web-code.ts`). */
     | { type: "code-wanted" }
     /** The code files the view has, for the app to keep. */
@@ -150,8 +153,21 @@ export function parseFromWeb(data: unknown): FromWeb | null {
     }
     if (!value || typeof value !== "object") return null;
     const { type, url } = value as Record<string, unknown>;
-    const longest = type === "code-list" ? LONGEST_LIST : type === "bar" ? LONGEST_BAR : null;
+    const longest =
+        type === "code-list"
+            ? LONGEST_LIST
+            : type === "bar" || type === "view-choice"
+              ? LONGEST_BAR
+              : null;
     if (data.length > (longest ?? LONGEST_MESSAGE)) return null;
+    if (type === "view-choice") {
+        const { key, value: chosen } = value as Record<string, unknown>;
+        const taken =
+            typeof key === "string" &&
+            isViewChoice(key) &&
+            (chosen === null || (typeof chosen === "string" && chosen.length <= LONGEST_CHOICE));
+        return taken ? { type, key, value: chosen } : null;
+    }
     if (
         type === "ready" ||
         type === "drawn" ||

@@ -27,6 +27,10 @@ if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosTran
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosMenu"))) {
     problems.push("the menu must be linked");
 }
+// Without it the app builds, and a board shows its outline each time it is opened.
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPicture"))) {
+    problems.push("the picture of a page must be linked");
+}
 // Without it everything works, and the system keeps answers of the server in a file of its own.
 if (!linked.some((one) => one.appDelegateSubscribers.includes("WebCacheOff"))) {
     problems.push("the web cache must be turned off at the start");

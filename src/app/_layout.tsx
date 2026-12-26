@@ -18,6 +18,7 @@ import { PushHost } from "@/features/push/push-host";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
 import { useOutdated } from "@/features/update/update";
+import { PictureCheck } from "@/features/web-check/picture-check";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
 import { NotNotified } from "@/features/chat/not-notified";
 import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
@@ -306,6 +307,7 @@ function Root() {
                 </Stack>
                 {/* Here and not in a screen: a covered one leaves the window, and its page stops. */}
                 {open ? <WebPartCheck /> : null}
+                {open ? <PictureCheck /> : null}
                 {open && !outdated ? <PushHost account={open} /> : null}
                 {/* What report and block say afterwards, over whatever screen is up. */}
                 {open && !outdated ? <SafetyToast /> : null}
