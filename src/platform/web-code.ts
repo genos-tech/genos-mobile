@@ -49,10 +49,12 @@ export async function storedCode(): Promise<CodeFile[]> {
 }
 
 async function keep(paths: string[]): Promise<void> {
+    const have = new Map((await storedCode()).map((file) => [file[0], file]));
+    // A file is named by its content: with every named one here, there is nothing to ask for.
+    if (paths.every((path) => have.has(path))) return;
     const hashes = readHashes(JSON.parse(await fetchText("/build-hashes.json")));
     if (!hashes) return;
     const wanted = [...new Set(paths)].filter((path) => hashes.has(path));
-    const have = new Map((await storedCode()).map((file) => [file[0], file]));
     const found = new Map<string, CodeFile>();
     const missing: string[] = [];
     for (const path of wanted) {

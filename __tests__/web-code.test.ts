@@ -106,10 +106,12 @@ test("after a release only new files are fetched, and the old release's are gone
     expect(await names()).toEqual(["/assets/a-2.js", "/assets/b-1.css"]);
 });
 
-test("with nothing new, nothing is written", async () => {
+test("with every named file here, nothing is asked for and nothing is written", async () => {
     await keepCode(["/assets/a-1.js"]);
+    asked.length = 0;
     const write = jest.spyOn(File.prototype, "writeSync");
     await keepCode(["/assets/a-1.js"]);
+    expect(asked).toEqual([]);
     expect(write).not.toHaveBeenCalled();
 });
 
