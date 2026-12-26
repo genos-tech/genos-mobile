@@ -736,6 +736,12 @@ check todo-remind-light light remind -genosTestSession 1 -genosTestPart todo \
 # Ticked just now, with the way back above the tab bar.
 check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
 check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick
+# The "+" of the bar: a to-do at once.
+new_todo=(-genosTestSession 1 -genosTestPath /new-todo)
+check new-todo-light light new-todo "${new_todo[@]}"
+check new-todo-dark dark new-todo "${new_todo[@]}"
+check new-todo-japanese light new-todo "${new_todo[@]}" "${japanese[@]}"
+largest new-todo-large-text light new-todo "${new_todo[@]}"
 project=(-genosTestSession 1 -genosTestPath /project/1)
 check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
