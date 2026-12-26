@@ -99,6 +99,7 @@ export class FakeTodoServer {
             if (!String(body.title).trim()) throw this.no(400);
             const parent = body.parent_item_id === null ? null : this.find(body.parent_item_id);
             if (parent === undefined || parent?.parentItemId) throw this.no(400);
+            if (parent && parent.localDate !== body.local_date) throw this.no(400);
             const row = this.add(String(body.title), {
                 localDate: body.local_date,
                 notes: body.notes,
