@@ -9,7 +9,9 @@ import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/hud
 import { HuddleButton } from "@/features/huddle/huddle-button";
 import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
+import { saveHuddlePrefs } from "@/features/huddle/prefs";
 import { RingCard } from "@/features/huddle/ring-card";
+import { HuddleSettingsScreen } from "@/features/huddle/settings-screen";
 import { StartScreen } from "@/features/huddle/start-screen";
 import { ThingsSheet } from "@/features/huddle/things";
 import { timeOf } from "@/features/huddle/time";
@@ -18,9 +20,12 @@ import { hideToast, useToast } from "@/features/safety/toast";
 import { CATALOGS } from "@/i18n";
 import { DeviceFailed, type RoomEvents, type RoomPerson } from "@shared/huddle-call";
 import type { SharedThing } from "@shared/huddle-things";
+import { type CallPrefs, NEW_PREFS } from "@shared/huddle-prefs";
 import { HuddleRefused } from "@shared/huddles";
 
-const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
+import { chooseFrom } from "./helpers/menu";
+
+const mockRouter = { back: jest.fn(), dismissTo: jest.fn(), push: jest.fn() };
 let mockPath = "/";
 jest.mock("expo-router", () => ({
     router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
@@ -28,7 +33,14 @@ jest.mock("expo-router", () => ({
     useRouter: () => mockRouter,
     useIsFocused: () => true,
     usePathname: () => mockPath,
+    useFocusEffect: (effect: () => void) =>
+        jest.requireActual("react").useEffect(effect, [effect]),
     useGlobalSearchParams: () => ({}),
+}));
+const mockKept = new Map<string, unknown>();
+jest.mock("@/platform/kept-text", () => ({
+    kept: (key: string) => mockKept.get(key),
+    keep: (key: string, text: string) => mockKept.set(key, text),
 }));
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -59,6 +71,15 @@ const NAMES = new Map([
 const place = (userId: string) => ({ id: `place-${userId}`, userId });
 
 let events: RoomEvents;
+/** What the call was opened with. */
+let roomPrefs: CallPrefs;
+let notices: unknown;
+const write = jest.fn(async (settings: Record<string, unknown>) => {
+    notices = { ...(notices as object), category_settings: settings };
+});
+const openCamera = jest.fn(async (_: unknown): Promise<never> => {
+    throw new DeviceFailed("blocked");
+});
 let there: string[];
 let speaking: string | null;
 let device: Error | null;
@@ -106,6 +127,7 @@ async function setUp({
         { blocked: () => new Set(), name: () => undefined },
         {
             names: NAMES,
+            notices: { read: async () => notices, write },
             titleOf: async ({ id }) => {
                 if (id === 7) throw new Error("offline");
                 return id === 5 ? "Opening hours" : null;
@@ -122,8 +144,9 @@ async function setUp({
                 takeOff,
             },
             media: {
-                createHuddleRoom: (given) => {
+                createHuddleRoom: (given, prefs) => {
                     events = given;
+                    roomPrefs = prefs;
                     return {
                         connect: async () => {},
                         people: () => [
@@ -141,9 +164,7 @@ async function setUp({
                         leave: () => {},
                     };
                 },
-                openCamera: async () => {
-                    throw new DeviceFailed("blocked");
-                },
+                openCamera,
                 chooseSpeaker,
                 HuddleVideo: () => <></>,
             },
@@ -166,6 +187,8 @@ async function drawCall() {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    saveHuddlePrefs(NEW_PREFS);
+    notices = { master_enabled: true, enable_chats: true, category_settings: { chats: false } };
     speaking = null;
     sent = [];
     onCall = [];
@@ -542,4 +565,172 @@ test("no word about a plan or a price", () => {
             /upgrade|price|paid|\bplan\b|プラン|料金|有料/i
         );
     }
+});
+
+describe("the settings", () => {
+    const flip = (name: string | RegExp, on: boolean) =>
+        fireEvent(screen.getByRole("switch", { name }), "valueChange", on);
+    const settings = async () => {
+        const drawn = await render(<HuddleSettingsScreen />);
+        await act(async () => {});
+        return drawn;
+    };
+    const me = () =>
+        openCall()!
+            .get()!
+            .people.find((person) => person.isMe)!;
+
+    test("the microphone and the camera start as they say", async () => {
+        await setUp();
+        const page = await settings();
+        await flip("Join with your microphone on", false);
+        await flip("Join with your camera on", true);
+        await chooseFrom("Camera at the start", "Back");
+        await chooseFrom("Video quality", "High (1080p)");
+        await page.unmount();
+        await render(<StartScreen channelId="c1" join={false} />);
+        await act(async () => {});
+        expect(screen.getByText("Your microphone is off")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Turn camera off")).toBeOnTheScreen();
+        expect(openCamera).toHaveBeenCalledWith(
+            expect.objectContaining({ camera: "back", quality: "high" })
+        );
+        await fireEvent.press(screen.getByLabelText("Start"));
+        await act(async () => {});
+        expect(me().micOn).toBe(false);
+        expect(roomPrefs).toMatchObject({ camera: "back", quality: "high", speaker: true });
+    });
+
+    test("the sound starts at the ear when the speaker is off", async () => {
+        await setUp();
+        await settings();
+        await flip("Start on the speaker", false);
+        await enter();
+        expect(roomPrefs.speaker).toBe(false);
+        // A call that runs is not changed by the page, which says so.
+        expect(screen.getByText("A change counts from your next huddle.")).toBeOnTheScreen();
+    });
+
+    test("without the check, joining goes straight in; starting still shows the window", async () => {
+        await setUp({ others: ["ben"] });
+        const page = await settings();
+        await flip("Check before you join", false);
+        await page.unmount();
+        const straight = await render(<StartScreen channelId="c1" join />);
+        await act(async () => {});
+        expect(join).toHaveBeenCalledWith("c1");
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
+        await straight.unmount();
+        await act(async () => openCall()!.leave());
+        join.mockClear();
+        await render(<StartScreen channelId="c1" join={false} />);
+        await act(async () => {});
+        expect(join).not.toHaveBeenCalled();
+        expect(screen.getByLabelText("Mute")).toBeOnTheScreen();
+    });
+
+    test("straight in after a tap on a notification waits for the chats, but not for ever", async () => {
+        saveHuddlePrefs({ checkOnJoin: false });
+        await setUp({ others: ["ben"] });
+        const known = mockChat;
+        mockChat = null;
+        const early = await render(<StartScreen channelId="c1" join />);
+        expect(screen.getByText("Joining…")).toBeOnTheScreen();
+        expect(join).not.toHaveBeenCalled();
+        mockChat = known;
+        await early.rerender(<StartScreen channelId="c1" join />);
+        await act(async () => {});
+        expect(join).toHaveBeenCalledTimes(1);
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
+        await early.unmount();
+        await act(async () => openCall()!.leave());
+
+        jest.useFakeTimers();
+        mockChat = null;
+        await render(<StartScreen channelId="c1" join />);
+        await act(async () => jest.advanceTimersByTime(3000));
+        jest.useRealTimers();
+        mockChat = known;
+        expect(screen.getByLabelText("Join")).toBeOnTheScreen();
+        expect(join).toHaveBeenCalledTimes(1);
+    });
+
+    test("a no on the way straight in brings the window, which says why", async () => {
+        saveHuddlePrefs({ checkOnJoin: false });
+        await setUp({ others: ["ben"] });
+        join.mockRejectedValueOnce(new HuddleRefused("full"));
+        await render(<StartScreen channelId="c1" join />);
+        await act(async () => {});
+        expect(screen.getByText("This huddle is full.")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Join")).toBeOnTheScreen();
+    });
+
+    test("somebody in another call sees first what they leave", async () => {
+        saveHuddlePrefs({ checkOnJoin: false });
+        await setUp({ others: ["ben"] });
+        await enter();
+        join.mockClear();
+        await render(<StartScreen channelId="c2" join />);
+        await act(async () => {});
+        expect(join).not.toHaveBeenCalled();
+        expect(screen.getByText("You leave the huddle in Design.")).toBeOnTheScreen();
+    });
+
+    test("ringing off: the card comes without a buzz, and the other switches stay", async () => {
+        const buzz = jest.spyOn(Vibration, "vibrate").mockImplementation(() => {});
+        await setUp({ others: ["ben"], kind: 1 });
+        await settings();
+        await flip("Ring when someone calls you in a direct message", false);
+        await flip("Tell you when a huddle starts in a group or channel", false);
+        await act(async () => {});
+        expect(write.mock.calls.at(-1)).toEqual([
+            { chats: false, huddle_ring: false, huddle_start: false },
+        ]);
+        await render(<RingCard />);
+        expect(screen.getByText("is calling you")).toBeOnTheScreen();
+        expect(buzz).not.toHaveBeenCalled();
+        buzz.mockRestore();
+    });
+
+    test("a change that was not kept goes back and says so", async () => {
+        await setUp();
+        await settings();
+        write.mockRejectedValueOnce(new Error("offline"));
+        const ring = "Ring when someone calls you in a direct message";
+        await flip(ring, false);
+        await act(async () => {});
+        expect(screen.getByText("Couldn’t change it. Try again.")).toBeOnTheScreen();
+        expect(screen.getByRole("switch", { name: ring }).props.value).toBe(true);
+    });
+
+    test("all notifications off: the two cannot be switched, and lead to where they can", async () => {
+        notices = { master_enabled: false, enable_chats: true, category_settings: {} };
+        await setUp();
+        await settings();
+        const ring = screen.getByRole("switch", { name: /^Ring when/ });
+        expect(ring.props.value).toBe(false);
+        expect(ring.props.disabled).toBe(true);
+        await fireEvent.press(screen.getByLabelText("Notification settings"));
+        expect(mockRouter.push).toHaveBeenCalledWith("/settings?tab=notifications");
+    });
+
+    test("settings that did not come can be asked for again", async () => {
+        const real = notices;
+        notices = null;
+        await setUp();
+        await settings();
+        expect(screen.getByText("Couldn’t load these settings.")).toBeOnTheScreen();
+        notices = real;
+        await fireEvent.press(screen.getByLabelText("Try again"));
+        await act(async () => {});
+        expect(screen.getByRole("switch", { name: /^Ring when/ })).toBeOnTheScreen();
+    });
+
+    test("the call leads to them", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("Huddle settings"));
+        expect(router.push).toHaveBeenCalledWith("/huddle-settings");
+    });
 });

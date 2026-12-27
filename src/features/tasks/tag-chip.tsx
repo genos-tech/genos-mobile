@@ -4,7 +4,8 @@ import { ThemedText } from "@/components/themed-text";
 import { colors, radius } from "@/theme";
 import type { Tag } from "@shared/task-server";
 
-export function TagChip({ tag }: { tag: Tag }) {
+/** `oneLine`: a long name ends in "…", for a row where it stands among other small words. */
+export function TagChip({ tag, oneLine }: { tag: Tag; oneLine?: boolean }) {
     return (
         <View
             style={{
@@ -17,6 +18,7 @@ export function TagChip({ tag }: { tag: Tag }) {
         >
             <ThemedText
                 variant="footnote"
+                numberOfLines={oneLine ? 1 : undefined}
                 style={{ fontWeight: "500", color: tag.textColor || colors.text }}
             >
                 {tag.name}

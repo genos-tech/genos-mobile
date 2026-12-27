@@ -4,7 +4,7 @@
  */
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -23,7 +23,6 @@ import { DeviceFailed, type Trouble } from "@shared/huddle-call";
 import { HuddleRefused } from "@shared/huddles";
 
 import {
-    keepWants,
     loadedMedia,
     loadMedia,
     openCall,
@@ -32,7 +31,11 @@ import {
     useLiveHuddle,
     wantsBefore,
 } from "./huddle";
+import { huddlePrefs } from "./prefs";
 import { RoundButton } from "./round-button";
+
+/** So long a way straight in waits for the chats. Then the window comes. */
+const CHAT_MS = 3000;
 
 export function StartScreen({
     channelId,
@@ -52,9 +55,17 @@ export function StartScreen({
     const live = useLiveHuddle(channelId);
     const call = useCall();
     const [wants, setWants] = useState(wantsBefore);
-    const [starting, setStarting] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const camera = useCamera(wants.camera && !starting);
+    /** Straight in, as the person's settings say. A no brings the window, with what to do. */
+    const [straight, setStraight] = useState(
+        () =>
+            join &&
+            !huddlePrefs().checkOnJoin &&
+            // The window says what one leaves.
+            (!call || call.channelId === channelId || call.phase === "moved")
+    );
+    const [starting, setStarting] = useState(straight);
+    const camera = useCamera(wants.camera && !starting && !straight);
     const title = chat && account ? chatName(chat, account.userId, messages.chats.row) : "";
     const joins = join || !!live;
     const here = useRef(true);
@@ -66,32 +77,67 @@ export function StartScreen({
         };
     }, [onReady]);
 
-    const start = async () => {
-        const huddle = openCall();
-        if (!huddle || starting) return;
+    const start = () => {
+        if (starting) return;
         setStarting(true);
         setProblem(null);
-        keepWants(wants);
+        void enter();
+    };
+    /** In this window, also for who was on the way straight in. */
+    const stay = () => {
+        setStarting(false);
+        setStraight(false);
+    };
+    const enter = async () => {
+        const huddle = openCall();
+        if (!huddle) return stay();
         try {
             const entered = await huddle.enter(channelId, title, wants, { onlyJoin: join });
             // Closed meanwhile: the person changed their mind.
             if (!here.current) return void (entered && huddle.leave());
             // A call screen that is open already (this one came over it) is gone back to.
             if (entered) router.dismissTo("/call");
-            else setStarting(false);
+            else stay();
         } catch (error) {
             if (!here.current) return;
             const code = error instanceof HuddleRefused ? error.code : "failed";
             haptics.error();
-            setStarting(false);
+            stay();
             setProblem(t.refused[code]);
             announce(t.refused[code]);
         }
     };
-    useTestPress("huddle-start", () => start());
+    useTestPress("huddle-start", start);
+    // The call needs the chat's name. After a tap on a notification the chats are still being read.
+    const known = !!chat;
+    const goStraight = useEffectEvent(() => {
+        if (straight) void enter();
+    });
+    const giveUp = useEffectEvent(() => {
+        if (straight) stay();
+    });
+    useEffect(() => {
+        if (known) return goStraight();
+        const late = setTimeout(() => giveUp(), CHAT_MS);
+        return () => clearTimeout(late);
+    }, [known]);
 
     const trouble = camera.trouble && t.problems.camera[camera.trouble];
     const Video = loadedMedia()?.HuddleVideo;
+    if (straight) {
+        return (
+            <View style={{ gap: spacing.md, padding: spacing.lg, alignItems: "center" }}>
+                <ThemedText variant="headline" style={{ textAlign: "center" }}>
+                    {title}
+                </ThemedText>
+                <ActivityIndicator color={colors.textSecondary} />
+                <ThemedText variant="secondary" accessibilityLiveRegion="polite">
+                    {t.preview.joining}
+                </ThemedText>
+                <Button variant="link" title={t.preview.cancel} onPress={() => router.back()} />
+            </View>
+        );
+    }
     return (
         <ScrollView
             contentContainerStyle={{
@@ -200,7 +246,7 @@ export function StartScreen({
                 variant="primary"
                 title={joins ? t.preview.join : t.preview.start}
                 busy={starting}
-                onPress={() => void start()}
+                onPress={start}
             />
             <Button variant="link" title={t.preview.cancel} onPress={() => router.back()} />
         </ScrollView>
@@ -218,7 +264,7 @@ function useCamera(on: boolean) {
         let over = false;
         let stop = () => {};
         loadMedia()
-            .then((media) => media.openCamera())
+            .then((media) => media.openCamera(huddlePrefs()))
             .then(
                 (opened) => {
                     if (over) return opened.stop();

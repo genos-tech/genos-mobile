@@ -4,6 +4,7 @@
  * `scripts/check-bundle.mjs` proves that a bundle without the check does not contain it.
  *
  * - live: a huddle runs in a group, and it can be joined
+ * - full: as live, but it takes nobody more
  * - ring, missed: somebody calls, or did
  * - call-2, call-5: in a call with that many people
  * - call-alone, call-ringing, call-blocked, call-moved: in a call where that happened
@@ -20,6 +21,7 @@ import {
 } from "@shared/huddle-call";
 
 import type { SharedThing } from "@shared/huddle-things";
+import { HuddleRefused } from "@shared/huddles";
 
 import { testId } from "./test-names";
 
@@ -47,10 +49,16 @@ export async function testHuddles(userId: string): Promise<Test> {
         huddleId: "test-huddle-1",
         channelId: calling ? DIRECT : GROUP,
         channelKind: calling ? 1 : 2,
-        participants: scene === "live" ? people(3) : calling && !inCall ? people(2).slice(1) : [],
+        participants:
+            scene === "live" || scene === "full"
+                ? people(3)
+                : calling && !inCall
+                  ? people(2).slice(1)
+                  : [],
         maxParticipants: 25,
         ageSeconds: scene === "missed" ? 40 : 1,
     };
+    let noticeSettings: Record<string, unknown> = { huddle_start: false };
     const joined = { ...huddle, participants: inCall ? people(others) : people(3) };
     const me = { id: "test-huddle-me", userId };
 
@@ -129,12 +137,15 @@ export async function testHuddles(userId: string): Promise<Test> {
                 quiet: [],
                 rings: [],
             }),
-            join: async () => ({
-                huddle: joined,
-                participantId: me.id,
-                url: "wss://test-huddle-server",
-                token: "test-huddle-token",
-            }),
+            join: async () => {
+                if (scene === "full") throw new HuddleRefused("full");
+                return {
+                    huddle: joined,
+                    participantId: me.id,
+                    url: "wss://test-huddle-server",
+                    token: "test-huddle-token",
+                };
+            },
             stay: async () => {},
             dismiss: async () => {},
             ringable: async () => NAMES.slice(others).map(testId),
@@ -142,6 +153,15 @@ export async function testHuddles(userId: string): Promise<Test> {
             things: async () => (what === "5" ? things : []),
             putOn: async () => {},
             takeOff: async () => {},
+        },
+        notices: {
+            read: async () => ({
+                // `genosTestNotices off`: all notifications are turned off.
+                master_enabled: Settings.get("genosTestNotices") !== "off",
+                enable_chats: true,
+                category_settings: noticeSettings,
+            }),
+            write: async (settings) => void (noticeSettings = settings),
         },
         media: {
             createHuddleRoom,

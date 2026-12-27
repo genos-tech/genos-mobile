@@ -21,6 +21,10 @@ const [BLUE, , , TEAL] = CALENDAR_COLORS as [string, string, string, string];
 export async function fillWithTestCalendar(store: Pick<CalendarStore, "setMark">): Promise<void> {
     const now = Date.now();
     const today = dayOf(now);
+    if (Settings.get("genosTestCalendar") === "free") {
+        const copy: CalendarCopy = { at: now, events: [], partial: false, reconnect: false };
+        return store.setMark("calendar", JSON.stringify(copy));
+    }
     const later = (day: number, hour: number) =>
         new Date(`${addDays(today, day)}T${String(hour).padStart(2, "0")}:00:00`).getTime();
     const event = (id: string, more: Partial<CalendarEvent>): CalendarEvent => ({
@@ -103,7 +107,7 @@ export async function fillWithTestCalendar(store: Pick<CalendarStore, "setMark">
     await store.setMark("calendar", JSON.stringify(copy));
 }
 
-/** `-genosTestCalendar none`: as for a person who has not connected Google. */
+/** `-genosTestCalendar free`: connected, with no events. `none`: as for a person who has not connected Google. */
 export const testCalendarLoad = (): (() => Promise<CalendarCopy>) | null =>
     Settings.get("genosTestCalendar") === "none"
         ? () =>

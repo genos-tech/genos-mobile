@@ -16,11 +16,13 @@ export const HUDDLE_SCREENS: readonly string[] = [
     "/call-people",
     "/call-things",
     "/huddle",
+    "/huddle-settings",
 ];
 
 /** Over the call, which goes on under it. */
 export const showPeople = (): void => router.push("/call-people");
 export const showThings = (): void => router.push("/call-things");
+export const showSettings = (): void => router.push("/huddle-settings");
 
 /** The screen that is under those of the call. `CallMark` is always there and says it. */
 let under = "/";

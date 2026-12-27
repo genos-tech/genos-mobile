@@ -1,13 +1,21 @@
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, ScrollView, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    Linking,
+    ScrollView,
+    type ScrollViewInstance,
+    View,
+} from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { useHuddlesOn } from "@/features/huddle/huddle";
 import { openPersonUnder } from "@/features/people/open-person";
 import { usePerson } from "@/features/people/use-people";
 import { useSafetyOn } from "@/features/safety/use-safety";
@@ -16,7 +24,8 @@ import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, spacing, useIconScale, useLargeText } from "@/theme";
+import { useTestPress } from "@/platform/test-press";
+import { colors, icons, spacing, useIconScale, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import { statusNow } from "@shared/my-profile";
 import { myTeams } from "@shared/teams";
@@ -41,6 +50,7 @@ export function AccountScreen() {
     const large = useLargeText();
     const [leaving, setLeaving] = useState(false);
     const safetyOn = useSafetyOn();
+    const huddlesOn = useHuddlesOn();
     const account = state.status === "signed-in" ? state.account : null;
     // A guest is not in the list, so what they have now could not be shown nor cleared.
     const { person } = usePerson(account?.userId ?? "");
@@ -55,6 +65,8 @@ export function AccountScreen() {
         router.back();
         router.push("/team");
     };
+    const page = useRef<ScrollViewInstance>(null);
+    useTestPress("account-end", () => page.current?.scrollToEnd({ animated: false }));
     const words = t.account.leave;
     const leave = () =>
         Alert.alert(words.title, choose ? words.bodyTeams : words.body, [
@@ -71,6 +83,7 @@ export function AccountScreen() {
     return (
         <ScrollView
             {...size}
+            ref={page}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.raised }}
             contentContainerStyle={{ gap: spacing.lg, paddingVertical: spacing.md }}
@@ -141,12 +154,22 @@ export function AccountScreen() {
                     onPress={() => router.push("/join-team")}
                 />
             </View>
-            <Row
-                place={ONLY}
-                icon="gearshape"
-                text={t.account.settings}
-                onPress={() => router.push("/settings")}
-            />
+            <View>
+                <Row
+                    place={{ first: true, last: !huddlesOn }}
+                    icon="gearshape"
+                    text={t.account.settings}
+                    onPress={() => router.push("/settings")}
+                />
+                {huddlesOn ? (
+                    <Row
+                        place={{ first: false, last: true }}
+                        icon={icons.huddle}
+                        text={t.huddle.settings.title}
+                        onPress={() => router.push("/huddle-settings")}
+                    />
+                ) : null}
+            </View>
             {safetyOn ? (
                 <Row
                     place={ONLY}

@@ -44,6 +44,7 @@ const SCREENS = [
     // Over the call: its people, and the tasks and notes on it.
     "/call-people",
     "/call-things",
+    "/huddle-settings",
     "/chat/test-chat-4",
     "/flagged",
     "/inbox",

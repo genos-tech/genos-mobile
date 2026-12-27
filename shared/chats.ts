@@ -102,6 +102,8 @@ export interface ChatsOptions {
     sendReads?: () => Promise<void>;
     /** The people this person blocked. The server leaves them out of its counts too. */
     blocked?: () => ReadonlySet<string>;
+    /** The notification settings came with the muted chats: others need more of them. */
+    onPreferences?: (answer: unknown) => void;
     now?: () => number;
     onError?: (error: unknown) => void;
 }
@@ -152,7 +154,7 @@ function answeredIds(rows: unknown, field: string): Set<string> {
 export function createChats(options: ChatsOptions) {
     const { store, api, userId, teamId, subscribe = () => {} } = options;
     const { sendReads, send = async () => null, now = Date.now, onError = () => {} } = options;
-    const { blocked = () => new Set<string>() } = options;
+    const { blocked = () => new Set<string>(), onPreferences = () => {} } = options;
     const inTurn = createTurns();
     const rows = new Map<string, Chat>();
     /** The messages counted as unread since the row came from the server, so none counts twice. */
@@ -262,6 +264,7 @@ export function createChats(options: ChatsOptions) {
             .then((answer) => {
                 if (current() && made === mutesMade)
                     setMarks("muted", answeredIds(answer?.muted_chats, "chat_id"));
+                if (current()) onPreferences(answer);
             })
             .catch(fail);
         if (!current()) return;

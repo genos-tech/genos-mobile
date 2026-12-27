@@ -20,6 +20,7 @@ import { NEW_TAG_COLOR, TAG_PALETTE } from "@shared/tag-palette";
 import { TAG_NAME_LENGTH, textColorOn } from "@shared/todo-server";
 
 import { NotLoaded } from "./not-loaded";
+import { TodoTagChip } from "./tag-chip";
 import { useTodoActions, useTodos } from "./use-todos";
 
 /** `forTodo`: a new one is put on this to-do. */
@@ -130,9 +131,25 @@ export function TagScreen({ id, forTodo }: { id: number | null; forTodo: string 
                     onChangeText={(next) => set({ name: next })}
                 />
                 <View style={{ gap: spacing.xs }}>
-                    <ThemedText variant="secondary" style={{ paddingHorizontal: ROW_START }}>
-                        {words.color}
-                    </ThemedText>
+                    <View
+                        style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            columnGap: spacing.md,
+                            rowGap: spacing.xs,
+                            paddingHorizontal: ROW_START,
+                        }}
+                    >
+                        <ThemedText variant="secondary">{words.color}</ThemedText>
+                        {/* As it will be seen on the to-dos. The field has said its name. */}
+                        {wanted ? (
+                            <View accessibilityElementsHidden style={{ flexShrink: 1 }}>
+                                <TodoTagChip tag={{ name: wanted, color }} oneLine />
+                            </View>
+                        ) : null}
+                    </View>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
                         {offered.map(([key, value]) => (
                             <Swatch
