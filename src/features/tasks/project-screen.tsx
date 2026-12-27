@@ -30,7 +30,7 @@ import type { TaskRow } from "@shared/task-server";
 
 import { format } from "@shared/format";
 
-import { FilterChip, filterMenu, PROJECT_FILTERS } from "./filter";
+import { FilterChip, filterMenu, filterSubmenu, PROJECT_FILTERS } from "./filter";
 import { milestoneRows, SprintHead } from "./plan-rows";
 import {
     Failed,
@@ -82,6 +82,8 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     };
     // A search is for tasks, wherever it is started.
     const part = query ? "tasks" : chosen;
+    /** A third button after the name: "+", or the filter while it is on. */
+    const third = part !== "tasks" || filter !== "all";
     const unfolded = view.closed;
     // Finished tasks are not on the device: they are found, as in a search.
     const asking = query !== "" || (part === "tasks" && filter === "Closed");
@@ -260,22 +262,33 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     title: page.value?.name || t.tasks.project,
                     // Always named: options are laid over the earlier ones.
                     headerTitle: page.value?.name
-                        ? () => <ProjectTitle id={id} name={page.value!.name} starred={star?.on} />
+                        ? () => (
+                              <ProjectTitle
+                                  id={id}
+                                  name={page.value!.name}
+                                  starred={star?.on}
+                                  third={third}
+                              />
+                          )
                         : undefined,
                 }}
             />
             <Stack.Toolbar placement="right">
-                {part === "tasks" ? (
-                    filterMenu(PROJECT_FILTERS, filter, setFilter, t)
-                ) : (
+                {/* The filter is in "..." while it is off, and here while it is on. */}
+                {part !== "tasks" ? (
                     <Stack.Toolbar.Button
                         key="new"
                         icon="plus"
                         accessibilityLabel={t.tasks.plan.new}
                         onPress={newMilestone}
                     />
-                )}
+                ) : filter !== "all" ? (
+                    filterMenu(PROJECT_FILTERS, filter, setFilter, t)
+                ) : null}
                 <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={t.tasks.more}>
+                    {part === "tasks" && filter === "all"
+                        ? filterSubmenu(PROJECT_FILTERS, filter, setFilter, t)
+                        : null}
                     {star ? (
                         <Stack.Toolbar.MenuAction
                             icon={star.on ? "star.slash" : "star"}

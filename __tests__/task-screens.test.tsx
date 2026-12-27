@@ -302,6 +302,16 @@ describe("a project", () => {
         expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
     });
 
+    test("the filter is in the menu, and in the bar only while it is on", async () => {
+        await show(full(), <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Blocked" }));
+        expect(button("Filter, Blocked")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
+        expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
+    });
+
     test("a filter looks at every level", async () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");

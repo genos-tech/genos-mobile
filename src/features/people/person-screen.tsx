@@ -15,7 +15,12 @@ import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
-import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
+import {
+    PersonSafety,
+    UnblockButton,
+    useIsBlocked,
+    YouBlocked,
+} from "@/features/safety/person-safety";
 import { useSessionState } from "@/features/session/session";
 import { useLanguage, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -126,6 +131,7 @@ export function PersonScreen({
     };
 
     const mine = userId === me;
+    const blocked = useIsBlocked(userId) && !mine;
     const name = person?.name || known || t.chat.someone;
     const there = !mine && online.has(userId);
     const status = statusNow(person, now);
@@ -155,6 +161,15 @@ export function PersonScreen({
               },
           ].filter((one) => !!one)
         : [];
+
+    const noChat = problem ? (
+        <ThemedText
+            variant="secondary"
+            style={{ color: colors.danger, textAlign: "center", marginHorizontal: spacing.lg }}
+        >
+            {words.noChat}
+        </ThemedText>
+    ) : null;
 
     return (
         <ScrollView
@@ -189,7 +204,9 @@ export function PersonScreen({
 
             {shown && !mine ? <YouBlocked userId={userId} name={name} /> : null}
 
-            {shown && !mine && starter ? (
+            {shown && blocked ? <UnblockButton userId={userId} name={name} /> : null}
+
+            {shown && !mine && !blocked && starter ? (
                 <View style={{ alignItems: "center", gap: spacing.sm }}>
                     <Button
                         title={words.message}
@@ -204,18 +221,7 @@ export function PersonScreen({
                         }
                         onPress={() => void write()}
                     />
-                    {problem ? (
-                        <ThemedText
-                            variant="secondary"
-                            style={{
-                                color: colors.danger,
-                                textAlign: "center",
-                                marginHorizontal: spacing.lg,
-                            }}
-                        >
-                            {words.noChat}
-                        </ThemedText>
-                    ) : null}
+                    {noChat}
                 </View>
             ) : null}
 
@@ -242,6 +248,20 @@ export function PersonScreen({
                 )
             ) : (
                 <>
+                    {/* Blocked, one comes to unblock: writing is a row under that button. */}
+                    {blocked && starter ? (
+                        <View style={{ gap: spacing.sm }}>
+                            <ActionRow
+                                place={ONLY}
+                                icon="bubble.left.and.bubble.right"
+                                text={words.message}
+                                opens
+                                busy={writing}
+                                onPress={() => void write()}
+                            />
+                            {noChat}
+                        </View>
+                    ) : null}
                     {mine && listed ? (
                         <ActionRow
                             place={ONLY}

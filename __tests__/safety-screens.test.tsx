@@ -6,7 +6,7 @@ import { openBlock, openReport, type ReportSubject } from "@/features/safety/act
 import { BlockScreen } from "@/features/safety/block-screen";
 import { BlockedScreen } from "@/features/safety/blocked-screen";
 import { FoldLine } from "@/features/safety/fold-line";
-import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
+import { PersonSafety, UnblockButton, YouBlocked } from "@/features/safety/person-safety";
 import { ReportScreen } from "@/features/safety/report-screen";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { hideToast } from "@/features/safety/toast";
@@ -293,6 +293,7 @@ function About() {
     return (
         <>
             <YouBlocked userId="vik" name="Viktor Hale" />
+            <UnblockButton userId="vik" name="Viktor Hale" />
             <PersonSafety userId="vik" name="Viktor Hale" detail="Technician" picture="" />
         </>
     );
@@ -311,6 +312,9 @@ test("the page of a blocked person says so and unblocks in place", async () => {
     const { server } = await setup({ blocked: ["vik"] });
     await render(<About />);
     expect(screen.getByText("You blocked Viktor Hale.")).toBeOnTheScreen();
+    // Unblocking is the button above the rows; blocking again is not offered beside it.
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    expect(button("Report person")).toBeOnTheScreen();
     server.refuses = new ApiError("server", 500);
     await fireEvent.press(button("Unblock"));
     await settle();
