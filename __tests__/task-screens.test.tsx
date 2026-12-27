@@ -1491,7 +1491,9 @@ describe("the links and files of a task", () => {
         await waitFor(() =>
             expect(attachToTask).toHaveBeenCalledWith(
                 "1",
-                expect.objectContaining({ name: "a.pdf" })
+                expect.objectContaining({ name: "a.pdf" }),
+                // The new file's own id.
+                expect.any(String)
             )
         );
     });
