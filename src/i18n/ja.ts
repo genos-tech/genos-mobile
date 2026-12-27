@@ -1362,6 +1362,8 @@ export const ja: Messages = {
         terms: "利用規約",
         privacy: "プライバシーポリシー",
         agree: "作成すると、両方に同意したことになります。",
+        rulesLine: "Genos で禁止されていることは、{rules}に記載しています。",
+        rules: "コミュニティルール",
         create: "同意してアカウントを作成",
         back: "アカウントを持っています",
         useOther: "以前と同じ方法でサインインしてください。",

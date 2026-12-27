@@ -4,12 +4,14 @@ import { Alert, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Button } from "@/components/button";
 import { confirmButton } from "@/components/confirm-button";
 import { Message } from "@/components/message-view";
 import { ROW_START } from "@/components/rows";
 import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
+import { openWebsite } from "@/platform/browser";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, radius, spacing, type } from "@/theme";
@@ -36,7 +38,8 @@ export function ReportScreen() {
 }
 
 function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubject }) {
-    const all = useMessages().safety;
+    const messages = useMessages();
+    const all = messages.safety;
     const t = all.report;
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -148,21 +151,31 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                     </View>
                 ) : null}
 
-                <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
-                    <Card>
-                        {REPORT_REASONS.map((one, index) => (
-                            <ChoiceRow
-                                key={one}
-                                first={index === 0}
-                                title={t.reasons[one]}
-                                chosen={reason === one}
-                                onPress={() => {
-                                    haptics.selection();
-                                    setReason(one);
-                                }}
-                            />
-                        ))}
-                    </Card>
+                <View>
+                    <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
+                        <Card>
+                            {REPORT_REASONS.map((one, index) => (
+                                <ChoiceRow
+                                    key={one}
+                                    first={index === 0}
+                                    title={t.reasons[one]}
+                                    chosen={reason === one}
+                                    onPress={() => {
+                                        haptics.selection();
+                                        setReason(one);
+                                    }}
+                                />
+                            ))}
+                        </Card>
+                    </View>
+                    <Button
+                        variant="link"
+                        title={t.rules}
+                        accessibilityRole="link"
+                        accessibilityHint={messages.signIn.opensBrowser}
+                        onPress={() => void openWebsite("/community-rules")}
+                        style={{ alignSelf: "flex-start" }}
+                    />
                 </View>
 
                 <Card>

@@ -21,6 +21,7 @@ export const safetyHi: Strings<typeof safetyEn> = {
             private_info: "निजी जानकारी",
             other: "कुछ और",
         },
+        rules: "सामुदायिक नियम",
         note: "नोट (वैकल्पिक)",
         noteHint: "उन्हें क्या पता होना चाहिए?",
         sendTo: "किसे भेजें",

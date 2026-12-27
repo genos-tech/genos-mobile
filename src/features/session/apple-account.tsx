@@ -5,11 +5,12 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
 import { Notice } from "@/components/notice";
+import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { openWebsite } from "@/platform/browser";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { spacing } from "@/theme";
+import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import { namePart } from "@shared/team-door";
 
@@ -33,6 +34,7 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
     const t = messages.appleAccount;
     const { refused } = useFlow();
     const [creating, setCreating] = useState(false);
+    const [beforeRules, afterRules] = t.rulesLine.split("{rules}");
 
     const create = async () => {
         setCreating(true);
@@ -80,6 +82,22 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
                         />
                     ))}
                 </View>
+                {/* One link, the whole sentence: the name alone is too low for a finger. */}
+                <Press
+                    accessibilityRole="link"
+                    accessibilityLabel={format(t.rulesLine, { rules: t.rules })}
+                    accessibilityHint={messages.signIn.opensBrowser}
+                    onPress={() => void openWebsite("/community-rules")}
+                    style={{ minHeight: MIN_TOUCH, justifyContent: "center" }}
+                >
+                    <ThemedText variant="secondary">
+                        {beforeRules}
+                        <ThemedText variant="secondary" style={{ color: colors.accentText }}>
+                            {t.rules}
+                        </ThemedText>
+                        {afterRules}
+                    </ThemedText>
+                </Press>
             </View>
             {refused ? <Notice kind="error" text={problemText(messages, refused)} /> : null}
             <Button

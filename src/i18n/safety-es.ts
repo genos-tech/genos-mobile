@@ -21,6 +21,7 @@ export const safetyEs: Strings<typeof safetyEn> = {
             private_info: "Información privada",
             other: "Otro motivo",
         },
+        rules: "Normas de la comunidad",
         note: "Nota (opcional)",
         noteHint: "¿Qué deberían saber?",
         sendTo: "Enviar a",

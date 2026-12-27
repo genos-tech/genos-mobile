@@ -1377,6 +1377,8 @@ export const es: Messages = {
         terms: "Términos del servicio",
         privacy: "Política de privacidad",
         agree: "Al crear una cuenta, aceptas ambos documentos.",
+        rulesLine: "Nuestras {rules} indican lo que no está permitido aquí.",
+        rules: "Normas de la comunidad",
         create: "Aceptar y crear cuenta",
         back: "Ya tengo una cuenta",
         useOther: "Inicia sesión como lo hacías antes.",

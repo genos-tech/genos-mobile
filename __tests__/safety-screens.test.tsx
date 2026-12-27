@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, Text } from "react-native";
+import { Alert, Linking, Text } from "react-native";
 
 import { type DataState, useDataState } from "@/features/data/data";
 import { openBlock, openReport, type ReportSubject } from "@/features/safety/actions";
@@ -136,6 +136,15 @@ test("nothing is sent before a reason is chosen", async () => {
     await fireEvent.press(button("Send report"));
     await settle();
     expect(server.sent).toEqual([]);
+});
+
+test("the community rules open from the report, and are no choice", async () => {
+    await setup();
+    await reporting();
+    const site = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    await fireEvent.press(screen.getByRole("link", { name: "Community Rules" }));
+    expect(site.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/community-rules"]);
+    expect(screen.queryByRole("radio", { name: "Community Rules" })).toBeNull();
 });
 
 test("a report that also blocks says both, and the block can be taken back", async () => {
