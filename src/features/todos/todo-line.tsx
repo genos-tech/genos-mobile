@@ -1,6 +1,6 @@
 import { type Href, router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
@@ -21,7 +21,8 @@ import type { ShownTodo } from "@shared/todos";
 import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { Check } from "./check";
-import { sourceKind, TagDot, todoActions, type TodoActs } from "./use-todo-acts";
+import { TodoTagChip } from "./tag-chip";
+import { sourceKind, todoActions, type TodoActs } from "./use-todo-acts";
 import type { Tick } from "./use-todos";
 
 const ICON = 24;
@@ -59,6 +60,7 @@ export const TodoLine = memo(function TodoLine({
 }) {
     const t = useMessages();
     const scale = useIconScale();
+    const large = useLargeText();
     const { said } = t.todos;
     const { done } = todo;
     const size = (part ? PART_ICON : ICON) * scale;
@@ -98,13 +100,7 @@ export const TodoLine = memo(function TodoLine({
         ) : null,
         coming || day ? <Meta key="day" text={coming || day} /> : null,
         reminder ? <Meta key="reminder" icon="bell" text={reminder} /> : null,
-        tag ? (
-            <Meta
-                key="tag"
-                text={tag.name}
-                before={<TagDot color={tag.color} size={9 * scale} />}
-            />
-        ) : null,
+        tag ? <TodoTagChip key="tag" tag={tag} oneLine={!large} /> : null,
         source ? (
             <Pressable
                 key="source"
@@ -185,7 +181,7 @@ export const TodoLine = memo(function TodoLine({
                             flexWrap: "wrap",
                             alignItems: "center",
                             columnGap: 10,
-                            rowGap: 2,
+                            rowGap: 4,
                         }}
                     >
                         {more}
@@ -241,12 +237,10 @@ export function RepeatLine({
 function Meta({
     icon,
     text,
-    before,
     color = colors.textSecondary,
 }: {
     icon?: SymbolViewProps["name"];
     text?: string;
-    before?: ReactNode;
     color?: typeof colors.text;
 }) {
     const scale = useIconScale();
@@ -254,7 +248,6 @@ function Meta({
     return (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
             {icon ? <SymbolView name={icon} tintColor={color} size={14 * scale} /> : null}
-            {before}
             {text ? (
                 <ThemedText
                     variant="footnote"

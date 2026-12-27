@@ -18,7 +18,7 @@ import { colors, motion, radius, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { Ring } from "@shared/huddles";
 
-import { nameOf, openHuddles, useCall, useRings } from "./huddle";
+import { nameOf, openHuddles, useCall, useNotices, useRings } from "./huddle";
 import { goToHuddle } from "./open-huddle";
 
 const COMES = FadeInUp.duration(motion.move).reduceMotion(ReduceMotion.System);
@@ -32,7 +32,10 @@ const firstOf = (rings: readonly Ring[]): Ring | undefined =>
 export function RingCard() {
     const ring = firstOf(useRings());
     const isInCall = useCall() !== null;
-    const buzzes = ring?.state === "ringing" && !ring.quiet && !isInCall;
+    const notices = useNotices();
+    // As its notification: not for who turned the ringing off.
+    const silent = !!notices && (notices.off || !notices.ring);
+    const buzzes = !silent && ring?.state === "ringing" && !ring.quiet && !isInCall;
     useEffect(() => {
         if (!buzzes) return;
         Vibration.vibrate(BUZZ, true);

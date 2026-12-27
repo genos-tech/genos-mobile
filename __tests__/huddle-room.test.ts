@@ -1,0 +1,94 @@
+/** What the settings of huddles make of the call, as the media library is told it. */
+import { createHuddleRoom, openCamera } from "@/platform/huddle-room";
+import type { RoomEvents } from "@shared/huddle-call";
+
+const mockSound = jest.fn();
+const mockRooms: { options: Record<string, unknown>; local: Record<string, jest.Mock> }[] = [];
+const mockTrack = { stop: jest.fn(), restartTrack: jest.fn(async (_: unknown) => {}) };
+const mockCreate = jest.fn(async (_: unknown) => mockTrack);
+jest.mock("@livekit/react-native", () => ({
+    AudioSession: {},
+    registerGlobals: () => {},
+    setupIOSAudioManagement: (...all: unknown[]) => mockSound(...all),
+    VideoTrack: () => null,
+}));
+jest.mock("livekit-client", () => ({
+    createLocalVideoTrack: (options: unknown) => mockCreate(options),
+    DisconnectReason: {},
+    LogLevel: {},
+    RoomEvent: {},
+    setLogLevel: () => {},
+    Track: { Source: { Camera: "camera", ScreenShare: "screen" } },
+    VideoPresets: {
+        h360: { resolution: { height: 360 } },
+        h720: { resolution: { height: 720 } },
+        h1080: { resolution: { height: 1080 } },
+    },
+    Room: class {
+        localParticipant = {
+            setCameraEnabled: jest.fn(async () => {}),
+            getTrackPublication: jest.fn(() => ({ videoTrack: mockTrack })),
+        };
+        constructor(options: Record<string, unknown>) {
+            mockRooms.push({ options, local: this.localParticipant });
+        }
+        on() {}
+    },
+}));
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockRooms.length = 0;
+});
+const events = {} as RoomEvents;
+
+test.each([
+    ["low", 360],
+    ["standard", 720],
+    ["high", 1080],
+] as const)(
+    "%s quality is what the camera sends, before and in the call",
+    async (quality, height) => {
+        const { picture } = await openCamera({ camera: "front", quality });
+        expect(mockCreate).toHaveBeenCalledWith({ resolution: { height }, facingMode: "user" });
+        expect(picture.mirrored).toBe(true);
+        const room = createHuddleRoom(events, { camera: "front", quality, speaker: true });
+        expect(mockRooms[0]!.options.videoCaptureDefaults).toEqual({ resolution: { height } });
+        // The other camera sends the same.
+        await room.turnCamera();
+        expect(mockTrack.restartTrack).toHaveBeenCalledWith({
+            resolution: { height },
+            facingMode: "environment",
+        });
+    }
+);
+
+test("the camera on the back starts, not as in a mirror, and turns to the front", async () => {
+    const { picture } = await openCamera({ camera: "back", quality: "standard" });
+    expect(mockCreate.mock.calls[0]![0]).toMatchObject({ facingMode: "environment" });
+    expect(picture.mirrored).toBe(false);
+    const room = createHuddleRoom(events, { camera: "back", quality: "standard", speaker: true });
+    await room.setCamera(true);
+    expect(mockRooms[0]!.local.setCameraEnabled).toHaveBeenCalledWith(true, {
+        facingMode: "environment",
+    });
+    await room.turnCamera();
+    expect(mockTrack.restartTrack.mock.calls[0]![0]).toMatchObject({ facingMode: "user" });
+});
+
+test("the sound of each call is set up before it starts, speaker or ear", () => {
+    const of = (speaker: boolean) =>
+        createHuddleRoom(events, { camera: "front", quality: "standard", speaker });
+    of(false);
+    of(true);
+    // At the ear also while one only listens, which iOS plays over the speaker by itself.
+    const atTheEar = expect.objectContaining({
+        audioCategory: "playAndRecord",
+        audioMode: "voiceChat",
+        audioCategoryOptions: expect.not.arrayContaining(["defaultToSpeaker"]),
+    });
+    expect(mockSound.mock.calls).toEqual([
+        [false, { recording: atTheEar, playout: atTheEar }],
+        [true],
+    ]);
+});

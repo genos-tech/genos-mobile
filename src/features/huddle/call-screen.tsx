@@ -24,7 +24,7 @@ import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
 
 import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
-import { openChatOfCall, showPeople } from "./open-huddle";
+import { openChatOfCall, showPeople, showSettings } from "./open-huddle";
 import { ReactTray } from "./react-tray";
 import { ROUND, RoundButton } from "./round-button";
 import { SignalMarks } from "./signal-marks";
@@ -109,12 +109,19 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     paddingHorizontal: spacing.sm,
                 }}
             >
-                <View style={{ width: chat && !moved ? 2 * MIN_TOUCH : undefined }}>
+                <View style={{ flexDirection: "row" }}>
                     <BarButton
                         icon="chevron.down"
                         label={t.controls.minimize}
                         onPress={() => router.back()}
                     />
+                    {moved ? null : (
+                        <BarButton
+                            icon="gearshape"
+                            label={t.settings.open}
+                            onPress={showSettings}
+                        />
+                    )}
                 </View>
                 <View style={{ flex: 1, alignItems: "center" }}>
                     <ThemedText
@@ -131,7 +138,14 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     // As wide as the arrow, so that the name stands in the middle.
                     <View style={{ width: MIN_TOUCH }} />
                 ) : (
-                    <>
+                    // Two on each side, so that the name stands in the middle.
+                    <View
+                        style={{
+                            flexDirection: "row",
+                            justifyContent: "flex-end",
+                            minWidth: 2 * MIN_TOUCH,
+                        }}
+                    >
                         {chat ? (
                             <BarButton
                                 icon="bubble.left"
@@ -145,7 +159,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             label={t.invite.title}
                             onPress={showPeople}
                         />
-                    </>
+                    </View>
                 )}
             </View>
             {moved ? null : <ThingsLine />}

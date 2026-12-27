@@ -146,6 +146,7 @@ export function Replies({
                 flexDirection: "row",
                 flexWrap: "wrap",
                 alignItems: "center",
+                alignContent: "center",
                 columnGap: spacing.sm,
                 minHeight: CHIP,
                 marginTop: spacing.xs,

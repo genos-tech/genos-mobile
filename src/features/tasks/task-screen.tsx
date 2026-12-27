@@ -923,6 +923,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",
                 alignItems: large ? "flex-start" : "center",
+                alignContent: "center",
                 justifyContent: "space-between",
                 columnGap: spacing.md,
                 rowGap: 4,

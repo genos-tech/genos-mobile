@@ -4,8 +4,10 @@
  * changes globals.
  */
 import {
+    type AppleAudioConfiguration,
     AudioSession,
     registerGlobals,
+    setupIOSAudioManagement,
     VideoTrack,
     type VideoTrackProps,
 } from "@livekit/react-native";
@@ -20,6 +22,7 @@ import {
     setLogLevel,
     Track,
     VideoPresets,
+    type VideoResolution,
 } from "livekit-client";
 
 import {
@@ -29,9 +32,10 @@ import {
     type RoomEvents,
     type Trouble,
 } from "@shared/huddle-call";
+import type { CallPrefs, CameraSide, Quality } from "@shared/huddle-prefs";
 
 // Sets up the sound too: iOS plays and records with its cancelling of echo while a call runs, over
-// the speaker unless something is plugged in or connected, and gives the sound back after it.
+// the speaker or at the ear (`speaker`), and gives the sound back after it.
 registerGlobals();
 // Its lines can name addresses of the media server. The app logs what it needs to know itself.
 setLogLevel(LogLevel.silent);
@@ -96,7 +100,27 @@ const BLIP_MS = 1500;
 const TOPIC = "genos";
 /** Ours are far shorter. */
 const MAX_BYTES = 100;
-const CAMERA = { resolution: VideoPresets.h720.resolution };
+/** What the camera sends. The web's own three. */
+const SENT: Record<Quality, { resolution: VideoResolution }> = {
+    low: { resolution: VideoPresets.h360.resolution },
+    standard: { resolution: VideoPresets.h720.resolution },
+    high: { resolution: VideoPresets.h1080.resolution },
+};
+/**
+ * As a phone call, also for who only listens: without a microphone iOS plays over the speaker. This
+ * does not ask for the microphone, which comes with its first use.
+ */
+const AT_THE_EAR: AppleAudioConfiguration = {
+    audioCategory: "playAndRecord",
+    audioCategoryOptions: [
+        "mixWithOthers",
+        "allowBluetooth",
+        "allowBluetoothA2DP",
+        "allowAirPlay",
+    ],
+    audioMode: "voiceChat",
+};
+const FACING: Record<CameraSide, Facing> = { front: "user", back: "environment" };
 
 /** The system's own list of where the sound goes: the phone, its speaker, headphones, a car. */
 export const chooseSpeaker = (): Promise<void> => AudioSession.showAudioRoutePicker();
@@ -112,19 +136,32 @@ export const HuddleVideo = ({ picture }: { picture: Picture }) => (
 );
 
 /** One's own picture before the call. `stop` lets the camera go. */
-export async function openCamera(): Promise<{ picture: Picture; stop: () => void }> {
+export async function openCamera({
+    camera,
+    quality,
+}: Omit<CallPrefs, "speaker">): Promise<{ picture: Picture; stop: () => void }> {
     try {
-        const track = await createLocalVideoTrack({ ...CAMERA, facingMode: "user" });
+        const track = await createLocalVideoTrack({
+            ...SENT[quality],
+            facingMode: FACING[camera],
+        });
         // It is in no room yet, so there is only as much of a reference as is drawn from.
         const ref = { publication: { track } } as unknown as Picture["ref"];
-        const picture = { key: "preview", isScreen: false, mirrored: true, ref };
+        const picture = { key: "preview", isScreen: false, mirrored: camera === "front", ref };
         return { picture, stop: () => track.stop() };
     } catch (error) {
         throw new DeviceFailed(troubleOf(error));
     }
 }
 
-export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
+export function createHuddleRoom(
+    events: RoomEvents,
+    { camera, quality, speaker }: CallPrefs
+): HuddleRoom<Picture> {
+    // Before the sound of the call starts: it cannot be changed under it. Headphones come first
+    // in both.
+    if (speaker) setupIOSAudioManagement(true);
+    else setupIOSAudioManagement(false, { recording: AT_THE_EAR, playout: AT_THE_EAR });
     const room = new Room({
         // A picture that nobody looks at is not sent, nor made.
         adaptiveStream: true,
@@ -134,11 +171,11 @@ export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
             autoGainControl: true,
             noiseSuppression: true,
         },
-        videoCaptureDefaults: CAMERA,
+        videoCaptureDefaults: SENT[quality],
     });
     let left = false;
     let blip: ReturnType<typeof setTimeout> | undefined;
-    let facing: Facing = "user";
+    let facing: Facing = FACING[camera];
 
     const pictureOf = (participant: Participant, source: Track.Source): Picture | null => {
         const publication = participant.getTrackPublication(source);
@@ -216,7 +253,7 @@ export function createHuddleRoom(events: RoomEvents): HuddleRoom<Picture> {
                 ?.videoTrack as LocalVideoTrack | undefined;
             if (!track) return;
             const other: Facing = facing === "user" ? "environment" : "user";
-            await device(track.restartTrack({ ...CAMERA, facingMode: other }));
+            await device(track.restartTrack({ ...SENT[quality], facingMode: other }));
             facing = other;
         },
         canSend: () => room.localParticipant.permissions?.canPublishData === true,

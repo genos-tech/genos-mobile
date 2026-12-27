@@ -33,6 +33,7 @@ import { placeOf } from "@/platform/team-place";
 import { download } from "@/platform/transfer";
 import {
     afterCall,
+    heardOfNotices,
     onHuddleEvent,
     refreshHuddles,
     startHuddles,
@@ -930,6 +931,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         subscribe: (channelId) =>
             void live.request("channel.subscribe", { channel_id: channelId }),
         blocked,
+        onPreferences: heardOfNotices,
         onError,
     });
     chatList = chats;

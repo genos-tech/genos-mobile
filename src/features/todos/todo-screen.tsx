@@ -19,6 +19,7 @@ import { dateOf, useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { useToday } from "@/platform/use-today";
+import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useIconScale, useLargeText } from "@/theme";
 import { readBody } from "@shared/body";
 import { titleText } from "@shared/todo-list";
@@ -28,7 +29,8 @@ import type { ShownTodo, Todos } from "@shared/todos";
 
 import { Check } from "./check";
 import { useText } from "./use-text";
-import { sourceKind, TagDot, todoActions, useTodoActs } from "./use-todo-acts";
+import { TodoTagChip } from "./tag-chip";
+import { sourceKind, todoActions, useTodoActs } from "./use-todo-acts";
 import { useTodoActions, useTodos } from "./use-todos";
 
 const ICON = 28;
@@ -118,6 +120,7 @@ function TodoSheet({
     const today = useToday();
     const acts = useTodoActs();
     const tag = todos.get().tags.find(({ id }) => id === todo.tagId);
+    useTestPress("todo-pick-tag", () => acts.tag(todo));
     const { done, notes } = todo;
     const notKept = () => Alert.alert(t.notChanged.title, t.notChanged.notKept);
 
@@ -338,7 +341,7 @@ function TodoSheet({
                             icon="tag"
                             name={t.tag}
                             value={tag?.name ?? t.noTag}
-                            mark={tag ? <TagDot color={tag.color} size={10 * scale} /> : null}
+                            shown={tag ? <TodoTagChip tag={tag} /> : null}
                             last
                             onPress={() => acts.tag(todo)}
                         />
@@ -471,7 +474,7 @@ function Choice({
     icon,
     name,
     value,
-    mark,
+    shown,
     opens = false,
     last = false,
     onPress,
@@ -479,7 +482,8 @@ function Choice({
     icon: SymbolViewProps["name"];
     name: string;
     value: string;
-    mark?: ReactNode;
+    /** In place of the words of `value`. */
+    shown?: ReactNode;
     /** It leads to another screen, and `value` says to what. */
     opens?: boolean;
     last?: boolean;
@@ -515,15 +519,16 @@ function Choice({
                 <View
                     style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}
                 >
-                    {mark}
-                    <ThemedText
-                        style={{
-                            flexShrink: 1,
-                            color: opens ? colors.accentText : colors.textSecondary,
-                        }}
-                    >
-                        {value}
-                    </ThemedText>
+                    {shown ?? (
+                        <ThemedText
+                            style={{
+                                flexShrink: 1,
+                                color: opens ? colors.accentText : colors.textSecondary,
+                            }}
+                        >
+                            {value}
+                        </ThemedText>
+                    )}
                 </View>
             </View>
             {last ? null : <Hairline />}

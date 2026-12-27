@@ -38,11 +38,13 @@ export interface MenuItem {
     level?: number;
     /** Only in a menu that shows one of several values: the one that is set now. */
     chosen?: boolean;
+    /** The first of a group of its own, under a line. */
+    apart?: boolean;
     /** Takes something away. It stands last and apart, whatever its place in the list. */
     destructive?: boolean;
 }
 
-interface NativeItem extends Omit<MenuItem, "run"> {
+interface NativeItem extends Omit<MenuItem, "run" | "apart"> {
     key: string;
 }
 
@@ -133,11 +135,12 @@ export function Menu({
             </Pressable>
         );
     }
-    const keyed = withKeys(items).map(({ run: _, ...item }) => item);
-    const groups = [
-        keyed.filter((item) => !item.destructive),
-        keyed.filter((item) => item.destructive),
-    ].filter((group) => group.length);
+    const groups: NativeItem[][] = [[]];
+    const last: NativeItem[] = [];
+    for (const { run: _, apart, ...item } of withKeys(items)) {
+        if (apart) groups.push([]);
+        (item.destructive ? last : groups.at(-1)!).push(item);
+    }
     return (
         <View style={style} onStartShouldSetResponder={() => true}>
             {/* It takes the tap: a row it stands in must not act on the same one. */}
@@ -149,7 +152,7 @@ export function Menu({
                 value={value}
                 heading={title}
                 disabled={disabled}
-                groups={groups}
+                groups={[...groups, last].filter((group) => group.length)}
                 onChoose={({ nativeEvent }) =>
                     withKeys(items)
                         .find(({ key }) => key === nativeEvent.key)
