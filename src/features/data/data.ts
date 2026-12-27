@@ -67,6 +67,7 @@ import {
 } from "@shared/naming";
 import { createInboxServer } from "@shared/inbox-server";
 import { LiveConnection } from "@shared/live";
+import { createTitleHint, type TitleHint } from "@shared/title-hint";
 import type { OpenAccount } from "@shared/session";
 import { type Actions, createActions } from "@shared/actions";
 import type { Person } from "@shared/mentions";
@@ -160,6 +161,8 @@ export interface Data {
     gifs: (query: string, offset?: string) => Promise<GifPage>;
     /** Quick capture: what is written there, and what waits to be saved. */
     capture: Capture;
+    /** Whether a task that is being written is there already. */
+    titleHint: TitleHint;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
     /** Messages flagged for later, and reminders of them. */
@@ -513,6 +516,13 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
             ? await import("./test-app-drafts")
             : null;
+    const testHint =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-title-hint")
+            : null;
+    const titleHint = createTitleHint(
+        testHint?.testTitleHintApi() ?? (api && liveBase ? api : null)
+    );
     /** The list of chats, once it is there. */
     let chatList: Chats | null = null;
     const appDrafts = createAppDrafts({
@@ -762,6 +772,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             pictures,
             gifs,
             capture,
+            titleHint,
             inbox,
             flags,
             tasks,
@@ -1230,6 +1241,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                 })
             ),
         capture,
+        titleHint,
         inbox,
         flags,
         tasks,

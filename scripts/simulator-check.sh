@@ -784,6 +784,12 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+# A task of nearly the same name is there already: one line, which shows it.
+similar=("${capture[@]}" -genosTestCapture similar)
+check capture-similar-light light capture "${similar[@]}"
+check capture-similar-dark dark capture "${similar[@]}"
+check capture-similar-japanese light capture "${similar[@]}" "${japanese[@]}"
+largest capture-similar-large-text light capture "${similar[@]}"
 # The reminder of a to-do, a menu at its chip.
 check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
 check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder

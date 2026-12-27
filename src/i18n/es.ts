@@ -82,6 +82,7 @@ export const es: Messages = {
         edit: "Cambiarlo",
         delete: "Eliminar",
         source: "Con un enlace al mensaje",
+        looksLike: "Se parece a",
     },
     languageCode: "es",
     back: "Atrás",

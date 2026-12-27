@@ -78,6 +78,8 @@ export const en = {
         edit: "Change it",
         delete: "Delete",
         source: "With a link to the message",
+        /** Stands over the title of a task that is nearly the same. */
+        looksLike: "Looks like",
     },
     /** The language's own code, for the few parts that are not ours. */
     languageCode: "en",
