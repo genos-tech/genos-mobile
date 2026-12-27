@@ -26,8 +26,8 @@ export const random: Randomness = {
  * linked to the website. That is the same link as for passkeys (`app.config.ts`).
  */
 export function canReturnOverHttps(): boolean {
-    if (Platform.OS !== "ios" || passkeySite !== new URL(HTTPS_REDIRECT_URI).hostname)
-        return false;
+    const linked = HTTPS_REDIRECT_URI.startsWith(`https://${passkeySite}/`);
+    if (Platform.OS !== "ios" || !linked) return false;
     const [major = 0, minor = 0] = String(Platform.Version).split(".").map(Number);
     return major > 17 || (major === 17 && minor >= 4);
 }
