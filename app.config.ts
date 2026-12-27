@@ -65,7 +65,7 @@ const USES = {
 const config: ExpoConfig = {
     name: production ? "Genos" : "Genos Dev",
     slug: "genos-mobile",
-    version: "0.1.0",
+    version: "1.0.0",
     scheme: production ? "genos" : "genos-dev",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
@@ -89,6 +89,9 @@ const config: ExpoConfig = {
             // A huddle goes on while the phone is locked or another app is in front (MIP-4003).
             // Needs no entitlement, so a free team can sign it.
             UIBackgroundModes: ["audio"],
+            // Only exempt encryption (standard protocols and the person's own data). The store asks at
+            // each upload unless the app says it; the lawyer agreed (MIP-3785).
+            ITSAppUsesNonExemptEncryption: false,
             // Read by `modules/genos-passkey`: without it the app has no passkey button.
             ...(push ? { GenosPasskeySite: site } : {}),
             NSAppTransportSecurity: {
