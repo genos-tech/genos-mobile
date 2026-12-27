@@ -113,6 +113,12 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   for the unlock first. An answer that does not get through stays on the phone, a notification says
   so, and the app sends it with its own messages
   ([`replies.ts`](src/features/push/replies.ts)). A server that sends no pass: no Reply.
+- A notification plays a Genos sound, or iOS's own, as chosen under Account > Notification sound.
+  [`sounds.json`](modules/genos-push/sounds.json) lists the sounds and names the default: a sound is
+  one line there and one `.wav` in `assets/sounds`, which
+  [`make-notification-sounds.py`](scripts/make-notification-sounds.py) writes. The choice stays on
+  the phone, where the extension reads it. A silent notification stays silent, and a call rings as
+  before.
 
 ## A huddle as a phone call, and the phone's screen in it
 

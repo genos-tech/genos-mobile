@@ -12,6 +12,7 @@ import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
     "/account",
+    "/notification-sound",
     "/blocked",
     "/chat/test-chat-1",
     "/ask",

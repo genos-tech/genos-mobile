@@ -26,6 +26,7 @@ import { log } from "@/platform/log";
 import { phoneCalls } from "@/platform/phone-calls";
 import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
+import { isSoundTry } from "@/platform/push-sound";
 import { servers } from "@/platform/servers";
 import { useTestPress } from "@/platform/test-press";
 import type { OpenAccount } from "@shared/session";
@@ -101,6 +102,14 @@ function Push({ account }: { account: OpenAccount }) {
             handleNotification: async (notification) => {
                 const { identifier, content } = notification.request;
                 const { data } = content;
+                if (isSoundTry(data)) {
+                    return {
+                        shouldShowBanner: false,
+                        shouldShowList: false,
+                        shouldPlaySound: true,
+                        shouldSetBadge: false,
+                    };
+                }
                 const call = isCall(data);
                 // The app's own card says who calls. The notification still brings the sound.
                 if (call) heardOfCall();
