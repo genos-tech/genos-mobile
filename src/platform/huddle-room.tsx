@@ -107,8 +107,8 @@ const SENT: Record<Quality, { resolution: VideoResolution }> = {
     high: { resolution: VideoPresets.h1080.resolution },
 };
 /**
- * As a phone call, also for who only listens. iOS plays sound without a microphone over the speaker, so it is told that
- * this is a call too. It does not ask for the microphone: that comes with its first use.
+ * As a phone call, also for who only listens: without a microphone iOS plays over the speaker. This
+ * does not ask for the microphone, which comes with its first use.
  */
 const AT_THE_EAR: AppleAudioConfiguration = {
     audioCategory: "playAndRecord",
