@@ -749,7 +749,7 @@ check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTes
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
-# A muted thread with a task and a note, and what its "…" offers.
+# A muted thread with three tasks and a note, and what its "…" offers.
 about=("${reply[@]}" -genosTestThread 1)
 check thread-about-light light thread "${about[@]}"
 more check thread-about-dark dark thread "${about[@]}"

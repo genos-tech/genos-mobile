@@ -1,4 +1,4 @@
-/** The task, the note and the mute of a thread: what its "…" offers, and what the thread shows. */
+/** The tasks, the note and the mute of a thread: what its "…" offers, and what the thread shows. */
 import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
@@ -50,12 +50,12 @@ export function useThreadLinks({
     const chatId = root?.channelId;
     // Each is undefined until the server has said.
     const [muted, setMuted] = useState<boolean>();
-    const [task, setTask] = useState<ThreadTask | null>();
+    const [tasks, setTasks] = useState<ThreadTask[]>();
     const [note, setNote] = useState<ThreadNote | null>();
     const [making, setMaking] = useState(false);
     const busy = useRef(false);
     const own = kind !== undefined && kind !== ChatKind.project;
-    // Asked again when the screen is back in front: its task may have been made meanwhile.
+    // Asked again when the screen is back in front: a task may have been made meanwhile.
     useEffect(() => {
         if (!links || offline || !focused || !rootId || !chatId || kind === undefined) return;
         let here = true;
@@ -65,7 +65,7 @@ export function useThreadLinks({
         ask(links.muted(rootId), setMuted);
         // A project's thread is about a task already, which has a note of its own.
         if (own) {
-            ask(links.task(place), setTask);
+            ask(links.tasks(place), setTasks);
             ask(links.note(place), setNote);
         }
         return () => {
@@ -73,7 +73,7 @@ export function useThreadLinks({
         };
     }, [links, offline, focused, rootId, chatId, kind, own]);
 
-    if (!root || !links || !data) return { items: [], task: null, note: null, muted, making };
+    if (!root || !links || !data) return { items: [], tasks: [], note: null, muted, making };
     const place = kind === undefined ? null : { kind, chatId: root.channelId, rootId: root.id };
     const words = plainText(readBody(bodyOf(root), t.chats.row.refs), t.chats.row.media)
         .replace(/\s+/g, " ")
@@ -89,7 +89,13 @@ export function useThreadLinks({
                   )
             : undefined;
     const known = note ?? shared ?? null;
-    const taskId = root.taskId != null ? String(root.taskId) : (task?.id ?? null);
+    // With several, each has its row under the message instead.
+    const taskId =
+        own && tasks && tasks.length > 1
+            ? null
+            : root.taskId != null
+              ? String(root.taskId)
+              : (tasks?.[0]?.id ?? null);
 
     const mute = (on: boolean) => {
         if (!place) return;
@@ -145,15 +151,17 @@ export function useThreadLinks({
                       run: () => openScreen({ screen: "task", id: taskId }),
                   },
               ]
-            : own && task === null && place && !archived
-              ? [
-                    {
-                        title: s.createTask,
-                        icon: icons.task,
-                        run: () => onMakeTask(root, place),
-                    },
-                ]
-              : []),
+            : []),
+        // Any number can be made from it, except in a project: that thread is one task's own.
+        ...(own && tasks && place && !archived
+            ? [
+                  {
+                      title: s.createTask,
+                      icon: taskId === null ? icons.task : ("plus" as const),
+                      run: () => onMakeTask(root, place),
+                  },
+              ]
+            : []),
         ...(known
             ? [{ title: s.openNote, icon: "doc.text" as const, run: () => open(known) }]
             : own && note === null && !archived
@@ -179,5 +187,5 @@ export function useThreadLinks({
         { title: t.chat.menu, icon: "text.bubble", run: () => onMessage(root) },
     ];
     // The card of a project's task is the first message itself.
-    return { items, task: own ? (task ?? null) : null, note: known, muted, making };
+    return { items, tasks: own ? (tasks ?? []) : [], note: known, muted, making };
 }

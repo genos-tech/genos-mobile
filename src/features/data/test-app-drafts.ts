@@ -55,7 +55,7 @@ const TEXTS = {
 
 const words = () => TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
 
-/** A muted thread with a task and a note, when the check asks for it. */
+/** A muted thread with three tasks and a note, when the check asks for it. */
 export function testThreadApi(): Api | null {
     if (!Settings.get("genosTestThread")) return null;
     const ja = getLocales()[0]?.languageCode === "ja";
@@ -65,8 +65,23 @@ export function testThreadApi(): Api | null {
             return { muted_targets: [{ target_type: "thread", target_id }] };
         }
         if (path === "/api/v2/task/getTaskByThreadId/") {
-            const title = ja ? "キオスクの印刷見本を選ぶ" : "Choose the paper for the kiosk print";
-            return [{ id: 901, displayId: "KSK-231", title, status: { status: "WIP" } }];
+            const row = (id: number, displayId: string, title: string, status: string) => ({
+                id,
+                displayId,
+                title,
+                status: { status },
+            });
+            return ja
+                ? [
+                      row(901, "KSK-231", "キオスクの印刷見本を選ぶ", "WIP"),
+                      row(903, "KSK-232", "印刷所に最終データを送る", "Closed"),
+                      row(904, "KSK-240", "屋外に置く場合の耐久性を確認する", "Open"),
+                  ]
+                : [
+                      row(901, "KSK-231", "Choose the paper for the kiosk print", "WIP"),
+                      row(903, "KSK-232", "Send the final files to the printer", "Closed"),
+                      row(904, "KSK-240", "Check how the print holds up outdoors", "Open"),
+                  ];
         }
         return [{ noteId: 902, title: ja ? "紙のサンプルの比較" : "Paper samples compared" }];
     };

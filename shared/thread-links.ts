@@ -1,4 +1,4 @@
-/** What belongs to one thread besides its messages: its task, its note, and whether it is muted. */
+/** What belongs to one thread besides its messages: its tasks, its note, and whether it is muted. */
 import { type Api, ApiError } from "./api";
 import { paragraph } from "./capture-server";
 import { type Status, statusOf } from "./task-server";
@@ -119,8 +119,8 @@ export function createThreadLinks({
             return run;
         },
 
-        /** The task that was made from the thread. Null also for one this person may not see. */
-        async task({ kind, chatId, rootId }: ThreadPlace): Promise<ThreadTask | null> {
+        /** The tasks made from the thread, oldest first, without those this person may not see. */
+        async tasks({ kind, chatId, rootId }: ThreadPlace): Promise<ThreadTask[]> {
             const answer = await server().get<unknown>("/api/v2/task/getTaskByThreadId/", {
                 team_id: teamId,
                 chat_type: String(kind),
@@ -128,15 +128,17 @@ export function createThreadLinks({
                 thread_id: rootId,
                 attachments: "meta",
             });
-            const row: unknown = Array.isArray(answer) ? answer[0] : null;
-            const id = isRow(row) ? idOf(row.id) : null;
-            if (!isRow(row) || id === null) return null;
-            return {
-                id,
-                displayId: text(row.displayId),
-                title: text(row.title),
-                status: statusOf(row.status),
-            };
+            const rows = Array.isArray(answer) ? answer.filter(isRow) : [];
+            return rows.flatMap((row) => {
+                const id = idOf(row.id);
+                if (id === null) return [];
+                return {
+                    id,
+                    displayId: text(row.displayId),
+                    title: text(row.title),
+                    status: statusOf(row.status),
+                };
+            });
         },
 
         note,

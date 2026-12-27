@@ -1,4 +1,4 @@
-/** The task and the note that belong to a thread, under the message it is about. */
+/** The tasks and the note that belong to a thread, under the message it is about. */
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -13,23 +13,18 @@ import type { ThreadNote, ThreadTask } from "@shared/thread-links";
 
 const ICON = 18;
 
-export function ThreadLinkRows({
-    task,
-    note,
-}: {
-    task: ThreadTask | null;
-    note: ThreadNote | null;
-}) {
+export function ThreadLinkRows({ tasks, note }: { tasks: ThreadTask[]; note: ThreadNote | null }) {
     const t = useMessages();
     const scale = useIconScale();
-    if (!task && !note) return null;
+    if (!tasks.length && !note) return null;
     const untitled = t.chat.thread.untitled;
     return (
         <View style={{ paddingVertical: spacing.sm }}>
-            {task ? (
+            {tasks.map((task, index) => (
                 <LinkRow
-                    first
-                    last={!note}
+                    key={task.id}
+                    first={index === 0}
+                    last={!note && index === tasks.length - 1}
                     icon={<StatusIcon status={task.status} size={ICON * scale} />}
                     label={`${t.chat.thread.openTask}: ${task.displayId} ${task.title || untitled}, ${task.status}`}
                     onPress={() => openScreen({ screen: "task", id: task.id })}
@@ -39,10 +34,10 @@ export function ThreadLinkRows({
                     </ThemedText>
                     {`  ${task.title || untitled}`}
                 </LinkRow>
-            ) : null}
+            ))}
             {note ? (
                 <LinkRow
-                    first={!task}
+                    first={!tasks.length}
                     last
                     icon={
                         <SymbolView
