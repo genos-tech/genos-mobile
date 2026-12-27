@@ -181,6 +181,11 @@ export const huddleEn = {
         full: "This huddle is full.",
         unavailable: "Huddles do not work right now. Try again in a minute.",
         minutesUsed: "The huddle minutes for this month are used up. New ones come on the 1st.",
+        myMinutesUsed:
+            "You have used your huddle minutes for this month. New ones come on the 1st (UTC).",
+        starterMinutesUsed:
+            "The person who started this huddle has used up their minutes for this month. New ones come on the 1st (UTC).",
+        onlyJoin: "You can join huddles that others start, but not start one yourself.",
         notInPlan: "Huddles are not available in this team.",
         ended: "This huddle just ended. Tap the headset to start a new one.",
         demo: "Huddles are not available in the demo.",

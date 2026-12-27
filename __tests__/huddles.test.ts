@@ -1,5 +1,5 @@
 /** Which huddles run, and who calls: the rules of the web app's list and its rings. */
-import { ApiError } from "@shared/api";
+import { ApiError, createApi } from "@shared/api";
 import { titleOfThing } from "@shared/huddle-things";
 import {
     createHuddles,
@@ -290,6 +290,15 @@ describe("joining", () => {
             "minutesUsed",
         ],
         [new ApiError("forbidden", 403, false, false, false, "huddle_not_in_plan"), "notInPlan"],
+        [new ApiError("forbidden", 403, false, false, false, "huddle_only_join"), "onlyJoin"],
+        [
+            new ApiError("forbidden", 403, false, false, false, "huddle_my_minutes_used"),
+            "myMinutesUsed",
+        ],
+        [
+            new ApiError("forbidden", 403, false, false, false, "huddle_starter_minutes_used"),
+            "starterMinutesUsed",
+        ],
         [new ApiError("rejected", 400), "selfChat"],
         [new ApiError("not-found", 404), "notInChat"],
         [new ApiError("server", 429), "tooManyTries"],
@@ -298,4 +307,23 @@ describe("joining", () => {
         [new ApiError("offline"), "unreachable"],
         [new Error("?"), "failed"],
     ])("%s is %s", (error, code) => expect(refusalOf(error).code).toBe(code));
+});
+
+test.each([
+    ["huddle_minutes_used", { monthlyMinutes: 0, needsPlan: "core" }, "onlyJoin"],
+    ["huddle_minutes_used", { monthlyMinutes: 0 }, "notInPlan"],
+    ["huddle_minutes_used", { monthlyMinutes: 300 }, "minutesUsed"],
+    ["huddle_total_minutes_used", { minutesOf: "you" }, "myMinutesUsed"],
+    ["huddle_total_minutes_used", { minutesOf: "starter" }, "starterMinutesUsed"],
+    ["huddle_total_minutes_used", {}, "minutesUsed"],
+])("the server's %s with %j is %s", async (code, more, said) => {
+    const answer = { error: "No.", code, ...more };
+    const reply = { status: 403, json: async () => answer };
+    const api = createApi({
+        base: "https://api.example.com",
+        send: async () => reply as never,
+        token: async () => "t",
+    });
+    const error = await api.post("/x/", {}).catch((thrown: unknown) => thrown);
+    expect(refusalOf(error).code).toBe(said);
 });
