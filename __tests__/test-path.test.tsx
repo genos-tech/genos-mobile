@@ -4,7 +4,7 @@ import { Settings } from "react-native";
 
 import { useTestPath } from "@/features/navigation/test-path";
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 const mockOpenFile = jest.fn(async (..._: string[]) => {});
 jest.mock("@/features/files/use-files", () => ({ useOpenFile: () => mockOpenFile }));
 // The device's preferences have no native side in a test.
@@ -51,6 +51,17 @@ test.each([
 ])("and %s", async (path) => {
     await open(path, "1");
     expect(router.push).toHaveBeenCalledWith(path);
+});
+
+test("for the store, a task is opened from the Tasks tab", async () => {
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK = "1";
+    jest.mocked(Settings.get).mockImplementation((key) =>
+        key === "genosTestStore" ? "1" : "/task/test-task-214"
+    );
+    await render(<Probe />);
+    jest.advanceTimersByTime(5000);
+    expect(router.navigate).toHaveBeenCalledWith("/tasks");
+    expect(router.push).toHaveBeenCalledWith("/task/test-task-214");
 });
 
 test("it opens a file of the chat over the chat", async () => {

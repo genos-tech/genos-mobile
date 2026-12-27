@@ -97,9 +97,10 @@ for model in 'iPhone 17' 'iPhone 17 Pro Max'; do
         take 4-tasks tasks light -genosTestPath /tasks
         take 5-task task light -genosTestPath /task/test-task-214
         take 6-ask ask light -genosTestPath /ask -genosTestAsk done
-        take 7-project project light -genosTestPath /project/1
-        take 8-notes notes light -genosTestPath /notes
-        take 9-dark chats dark
+        take 7-call call light -genosTestHuddle call-5 -genosTestPath /call
+        take 8-project project light -genosTestPath /project/1
+        take 9-notes notes light -genosTestPath /notes
+        take 10-dark chats dark
     done
 done
 

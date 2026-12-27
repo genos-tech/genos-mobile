@@ -23,17 +23,17 @@ import {
 import type { SharedThing } from "@shared/huddle-things";
 import { HuddleRefused } from "@shared/huddles";
 
-import { testId } from "./test-names";
+import { forStore, testId } from "./test-names";
 
 type Test = NonNullable<Parameters<typeof startHuddles>[2]>;
 
-const NAMES = [
+const NAMES = forStore([
     "Clara Lind",
     "Ben Okafor",
     "佐藤 美咲",
     "Aleksandra Wiśniewska-Kowalczyk",
     "Daniel Reyes",
-];
+]);
 const GROUP = "test-chat-4";
 const DIRECT = "test-chat-1";
 const people = (count: number) =>
@@ -115,7 +115,7 @@ export async function testHuddles(userId: string): Promise<Test> {
             () =>
                 void openCall()?.enter(
                     huddle.channelId,
-                    calling ? "Ben Okafor" : "Design review",
+                    forStore(calling ? "Ben Okafor" : "Design review"),
                     { microphone: what !== "alone", camera: false }
                 ),
             500
