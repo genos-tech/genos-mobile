@@ -12,6 +12,11 @@ import {
     type VideoTrackProps,
 } from "@livekit/react-native";
 import {
+    AudioDeviceModule,
+    AudioEngineAvailability,
+    RTCAudioSession,
+} from "@livekit/react-native-webrtc";
+import {
     createLocalVideoTrack,
     DisconnectReason,
     type LocalVideoTrack,
@@ -120,10 +125,36 @@ const AT_THE_EAR: AppleAudioConfiguration = {
     ],
     audioMode: "voiceChat",
 };
+/**
+ * This phone's screen. iOS lets no app outside the front use its own encoder, and that is when a
+ * screen is worth showing: VP8 is encoded without it. As often as the extension gives a picture.
+ */
+const MY_SCREEN = {
+    videoCodec: "vp8",
+    simulcast: false,
+    screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 10 },
+} as const;
 const FACING: Record<CameraSide, Facing> = { front: "user", back: "environment" };
 
 /** The system's own list of where the sound goes: the phone, its speaker, headphones, a car. */
 export const chooseSpeaker = (): Promise<void> => AudioSession.showAudioRoutePicker();
+
+/**
+ * For a call on iOS's own call screen, which turns the sound on and off itself. Started before that,
+ * the sound of a locked phone stays dead for the whole call.
+ */
+export const callSound = {
+    hold: () => AudioDeviceModule.setEngineAvailability(AudioEngineAvailability.none),
+    async given() {
+        RTCAudioSession.audioSessionDidActivate();
+        await AudioDeviceModule.setEngineAvailability(AudioEngineAvailability.default);
+    },
+    async taken() {
+        RTCAudioSession.audioSessionDidDeactivate();
+        await AudioDeviceModule.setEngineAvailability(AudioEngineAvailability.none);
+    },
+    free: () => AudioDeviceModule.setEngineAvailability(AudioEngineAvailability.default),
+};
 
 export const HuddleVideo = ({ picture }: { picture: Picture }) => (
     <VideoTrack
@@ -255,6 +286,9 @@ export function createHuddleRoom(
             const other: Facing = facing === "user" ? "environment" : "user";
             await device(track.restartTrack({ ...SENT[quality], facingMode: other }));
             facing = other;
+        },
+        async setScreen(on) {
+            await room.localParticipant.setScreenShareEnabled(on, { audio: false }, MY_SCREEN);
         },
         canSend: () => room.localParticipant.permissions?.canPublishData === true,
         send: (text, to) =>

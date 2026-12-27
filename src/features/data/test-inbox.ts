@@ -16,7 +16,7 @@ import {
     Surface,
 } from "@shared/inbox-server";
 
-import { testId } from "./test-names";
+import { forStore, testId } from "./test-names";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -119,7 +119,7 @@ export async function fillWithTestInbox(
         item(2, {
             at: now - 12 * MINUTE,
             type: ItemType.note,
-            sender: { userId: "clara", name: "Clara Jensen" },
+            sender: { userId: "clara", name: forStore("Clara Jensen") },
             optionals: { note_title: t.note, note_type: 1, note_id: 12 },
         }),
         // A merged pull request closed it: no person did.

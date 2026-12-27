@@ -73,6 +73,17 @@ export const huddleFr: Strings<typeof huddleEn> = {
         speaking: "{name} parle",
         screenOf: "Écran de {name}",
     },
+    share: {
+        start: "Partager l’écran",
+        askTitle: "Partager votre écran ?",
+        askText:
+            "Tout le monde dans l’appel voit tout ce qui s’y affiche, notifications comprises.",
+        go: "Continuer",
+        stop: "Arrêter le partage",
+        on: "Vous partagez votre écran",
+        noCall: "Ouvrez d’abord un huddle dans Genos. Partagez ensuite votre écran.",
+        failed: "Votre écran n’a pas pu être partagé. Réessayez.",
+    },
     signals: {
         react: "Réagir",
         reactWith: "Réagir avec {emoji}",
@@ -167,6 +178,12 @@ export const huddleFr: Strings<typeof huddleEn> = {
         unavailable: "Les huddles ne fonctionnent pas pour le moment. Réessayez dans une minute.",
         minutesUsed:
             "Les minutes de huddle de ce mois sont épuisées. De nouvelles minutes arrivent le 1er.",
+        myMinutesUsed:
+            "Vous avez épuisé vos minutes de huddle pour ce mois. De nouvelles minutes arrivent le 1er (UTC).",
+        starterMinutesUsed:
+            "La personne qui a démarré ce huddle a épuisé ses minutes pour ce mois. De nouvelles minutes arrivent le 1er (UTC).",
+        onlyJoin:
+            "Vous pouvez rejoindre les huddles démarrés par d’autres, mais pas en démarrer un.",
         notInPlan: "Les huddles ne sont pas disponibles dans cette équipe.",
         ended: "Ce huddle vient de se terminer. Touchez le casque pour en démarrer un autre.",
         demo: "Les huddles ne sont pas disponibles dans la démo.",

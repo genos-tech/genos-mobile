@@ -5,6 +5,7 @@
  */
 const { withEntitlementsPlist, withInfoPlist } = require("expo/config-plugins");
 
+const sounds = require("../modules/genos-push/sounds.json");
 const { APP_GROUPS, groupOf, withExtension } = require("./extension");
 
 /** Compiled into the extension. The app has those of `ios/` through the module's pod. */
@@ -15,6 +16,7 @@ const SOURCES = [
     "ios/PushPictures.swift",
     "ios/PushRemoval.swift",
     "ios/PushLook.swift",
+    "ios/PushSound.swift",
 ];
 /** The AI apps' marks, which lie in the extension. */
 const MARKS = {
@@ -29,6 +31,8 @@ const info = (config) => ({
     displayName: "Genos",
     entries: `    <key>GenosPushGroup</key>
     <string>${groupOf(config)}</string>
+    <key>GenosSoundDefault</key>
+    <string>${sounds.default}</string>
     <key>NSUserActivityTypes</key>
     <array>
         <string>${INTENT}</string>
@@ -46,6 +50,7 @@ const withAppSettings = (config) => {
     const group = groupOf(config);
     config = withInfoPlist(config, (mod) => {
         mod.modResults.GenosPushGroup = group;
+        mod.modResults.GenosSoundDefault = sounds.default;
         const types = new Set(mod.modResults.NSUserActivityTypes ?? []);
         mod.modResults.NSUserActivityTypes = [...types.add(INTENT)];
         return mod;

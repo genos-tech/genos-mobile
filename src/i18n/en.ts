@@ -1924,6 +1924,14 @@ export const en = {
         notSentTitle: "Reply not sent yet",
         notSentBody: "Open Genos to send it.",
     },
+    sound: {
+        row: "Notification sound",
+        title: "Sound",
+        system: "iPhone default",
+        silent: "Silent while your iPhone is silenced.",
+        off: "Notifications are off for Genos.",
+        settings: "Open Settings",
+    },
     share: {
         title: "Share to",
         titleIn: "Share to {team}",

@@ -23,8 +23,10 @@ import { useDataState } from "@/features/data/data";
 import { useLanguage, useMessages } from "@/i18n";
 import { deviceId } from "@/platform/device-id";
 import { log } from "@/platform/log";
+import { phoneCalls } from "@/platform/phone-calls";
 import { phone, pushBuilt } from "@/platform/push";
 import { pushReplies } from "@/platform/push-replies";
+import { isSoundTry } from "@/platform/push-sound";
 import { servers } from "@/platform/servers";
 import { useTestPress } from "@/platform/test-press";
 import type { OpenAccount } from "@shared/session";
@@ -44,6 +46,7 @@ import { setWaitingComments, toCommentField } from "./waiting-comments";
 
 // Sign-out, a new sign-in, and a clearing that was interrupted.
 session.addWiper(() => phone.forget());
+session.addWiper(() => phoneCalls.forget());
 // Nothing of one person is shown to the next.
 session.addWiper(async () => {
     forgetReplies();
@@ -99,6 +102,14 @@ function Push({ account }: { account: OpenAccount }) {
             handleNotification: async (notification) => {
                 const { identifier, content } = notification.request;
                 const { data } = content;
+                if (isSoundTry(data)) {
+                    return {
+                        shouldShowBanner: false,
+                        shouldShowList: false,
+                        shouldPlaySound: true,
+                        shouldSetBadge: false,
+                    };
+                }
                 const call = isCall(data);
                 // The app's own card says who calls. The notification still brings the sound.
                 if (call) heardOfCall();
@@ -122,6 +133,7 @@ function Push({ account }: { account: OpenAccount }) {
     // An answer typed in a notification. The native part sends it, also with the app closed.
     const t = useMessages();
     const words = t.push;
+    const { someone } = t.huddle.people;
     useEffect(() => {
         if (servers.api) pushReplies.offer(servers.api, words);
     }, [words]);
@@ -214,6 +226,7 @@ function Push({ account }: { account: OpenAccount }) {
                     deviceId: id,
                     language,
                     ask,
+                    rings: () => phoneCalls.offer(servers.api ?? "", someone),
                     still: () => current && session.state.status === "signed-in",
                 })
             )
@@ -221,7 +234,7 @@ function Push({ account }: { account: OpenAccount }) {
         return () => {
             current = false;
         };
-    }, [front, reachedChat, userId, teamId, language]);
+    }, [front, reachedChat, userId, teamId, language, someone]);
 
     // What the person is looking at, while the app is in front.
     const surface = surfaceOf(path);

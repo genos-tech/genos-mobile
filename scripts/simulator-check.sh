@@ -611,7 +611,7 @@ more check huddle-join-dark dark huddle "${huddle[@]}" "${window[@]}"
 more check huddle-join-japanese light huddle "${huddle[@]}" "${window[@]}" "${japanese[@]}"
 largest huddle-join-large-text light huddle "${huddle[@]}" "${window[@]}"
 more check huddle-start-light light huddle "${huddle[@]}" -genosTestPath "/huddle?chat=test-chat-1"
-for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
+for scene in call-2 call-5 call-sharing call-alone call-ringing call-blocked call-moved; do
     huddle_in "$scene"
     lead=more
     if [ "$scene" = call-5 ]; then lead=; fi
@@ -1161,6 +1161,13 @@ check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
 more check account-end-light light account-end "${account[@]}" -genosTestPress account-end
+# The sound of notifications, and one chosen with the tick moved to it.
+sound=(-genosTestSession 1 -genosTestPath /notification-sound)
+check sound-light light notification-sound "${sound[@]}"
+more check sound-dark dark notification-sound "${sound[@]}"
+more check sound-japanese light notification-sound "${sound[@]}" "${japanese[@]}"
+largest sound-large-text light notification-sound "${sound[@]}"
+check sound-chosen-light light sound-choose "${sound[@]}" -genosTestPress sound-choose
 # A person in several teams: the team that is open on every tab, the list of them, and the change.
 teams=(-genosTestSession 1 -genosTestTeams 1)
 check teams-chats-light light chats "${teams[@]}"

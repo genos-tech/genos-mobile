@@ -1922,6 +1922,14 @@ export const zh: Messages = {
         notSentTitle: "回复尚未发送",
         notSentBody: "打开 Genos 即可发送。",
     },
+    sound: {
+        row: "通知声音",
+        title: "声音",
+        system: "iPhone 默认",
+        silent: "iPhone 静音时不会响。",
+        off: "Genos 的通知已关闭。",
+        settings: "打开设置",
+    },
     share: {
         title: "分享到",
         titleIn: "分享到 {team}",

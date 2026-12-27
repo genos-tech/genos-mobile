@@ -1950,6 +1950,14 @@ export const es: Messages = {
         notSentTitle: "Respuesta aún sin enviar",
         notSentBody: "Abre Genos para enviarla.",
     },
+    sound: {
+        row: "Sonido de notificación",
+        title: "Sonido",
+        system: "Predeterminado del iPhone",
+        silent: "No suena si el iPhone está en silencio.",
+        off: "Las notificaciones de Genos están desactivadas.",
+        settings: "Abrir Ajustes",
+    },
     share: {
         title: "Compartir en",
         titleIn: "Compartir en {team}",

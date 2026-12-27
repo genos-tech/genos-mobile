@@ -74,6 +74,17 @@ export const huddleEn = {
         speaking: "{name} is speaking",
         screenOf: "{name}’s screen",
     },
+    /** This phone's screen in the call. `noCall` stands in a window of iOS. */
+    share: {
+        start: "Share screen",
+        askTitle: "Share your screen?",
+        askText: "Everyone in the call sees everything on it, notifications too.",
+        go: "Continue",
+        stop: "Stop sharing",
+        on: "You are sharing your screen",
+        noCall: "Open a huddle in Genos first. Then share your screen.",
+        failed: "Your screen could not be shared. Try again.",
+    },
     /** Emoji on one's own picture for a moment, and a hand that stays up. */
     signals: {
         react: "React",
@@ -170,6 +181,11 @@ export const huddleEn = {
         full: "This huddle is full.",
         unavailable: "Huddles do not work right now. Try again in a minute.",
         minutesUsed: "The huddle minutes for this month are used up. New ones come on the 1st.",
+        myMinutesUsed:
+            "You have used your huddle minutes for this month. New ones come on the 1st (UTC).",
+        starterMinutesUsed:
+            "The person who started this huddle has used up their minutes for this month. New ones come on the 1st (UTC).",
+        onlyJoin: "You can join huddles that others start, but not start one yourself.",
         notInPlan: "Huddles are not available in this team.",
         ended: "This huddle just ended. Tap the headset to start a new one.",
         demo: "Huddles are not available in the demo.",

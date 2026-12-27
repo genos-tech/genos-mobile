@@ -347,6 +347,14 @@ function Root() {
                             options={{ ...sheet, ...sheetBar, title: t.huddle.settings.title }}
                         />
                         <Stack.Screen
+                            name="notification-sound"
+                            options={{
+                                ...sheet,
+                                sheetAllowedDetents: [0.7, 1],
+                                title: t.sound.title,
+                            }}
+                        />
+                        <Stack.Screen
                             name="account"
                             options={{ ...sheet, title: t.account.open }}
                         />

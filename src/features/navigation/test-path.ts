@@ -12,6 +12,7 @@ import { markScreenOpened } from "@/platform/simulator-check";
 
 const SCREENS = [
     "/account",
+    "/notification-sound",
     "/blocked",
     "/chat/test-chat-1",
     "/ask",
@@ -130,12 +131,20 @@ export function useTestPath(signedIn: boolean) {
         if (!screen) return;
         // After the tabs are up, as if the person had opened it from there.
         const timers = [setTimeout(go, 1000)];
+        // A picture of the store shows a task or a project under the tab it is opened from.
+        let ofTasks =
+            String(Settings.get("genosTestStore")) === "1" && /^\/(task|project)\//.test(screen);
         function go() {
             // The call's screen closes when there is no call yet. It covers everything, and the web
             // part does not go on loading while it is covered, so the job would wait in vain.
             const early = !openCall()?.get() || Settings.get("genosWebPart") !== "ready";
             const ofCall = screen!.startsWith("/call");
             if (ofCall && early) return void timers.push(setTimeout(go, 250));
+            if (ofTasks) {
+                ofTasks = false;
+                router.navigate("/tasks");
+                return void timers.push(setTimeout(go, 1000));
+            }
             if (!ofCall || screen === "/call") return router.push(screen!);
             router.push("/call");
             timers.push(setTimeout(() => router.push(screen!), 1000));

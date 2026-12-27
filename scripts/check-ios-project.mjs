@@ -68,12 +68,45 @@ for (const mark of ["mark-claude.png", "mark-chatgpt.png"]) {
         problems.push(`the notification extension must hold ${mark}`);
     }
 }
+// Without one of these that sound can be chosen, and the phone plays its own in its place.
+const { sounds } = JSON.parse(readFileSync("modules/genos-push/sounds.json", "utf8"));
+for (const { id } of sounds) {
+    if (!project.includes(`${id}.wav in Resources`)) {
+        problems.push(`the app must hold the sound ${id}.wav`);
+    }
+}
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPush"))) {
     problems.push("the key of the notifications must be linked");
 }
 // Without it a notification has a Reply, and what is typed there goes nowhere.
 if (!linked.some((one) => one.appDelegateSubscribers.includes("PushReplyHost"))) {
     problems.push("an answer to a notification must be listened for from the start");
+}
+// Without one of these a call comes as a notification only, or cannot be answered on a locked phone.
+if (!linked.some((one) => one.appDelegateSubscribers.includes("RingHost"))) {
+    problems.push("a call must be listened for from the start");
+}
+if (!/<key>UIBackgroundModes<\/key>\s*<array>[^/]*(<\/string>[^/]*)*<string>voip</.test(plist)) {
+    problems.push("iOS must be able to start the release for a call");
+}
+if (!readFileSync(`ios/${app}/AppDelegate.swift`, "utf8").includes("genosStartWithoutScreen")) {
+    problems.push("the app must be able to start without a screen");
+}
+// Without one of these nobody can share their screen in a call, or the call shows nothing of it.
+if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.screen"?;/.test(project)) {
+    problems.push("the screen extension must be in the project");
+}
+if (!plist.includes("<string>dev.genosai.app.screen</string>")) {
+    problems.push("the app must name its screen extension");
+}
+if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosScreen"))) {
+    problems.push("the way to share the screen must be linked");
+}
+for (const file of [`ios/${app}/Info.plist`, "ios/GenosScreenShare/Info.plist"]) {
+    const group = /<key>RTCAppGroupIdentifier<\/key>\s*<string>group\.dev\.genosai\.app<\/string>/;
+    if (!group.test(readFileSync(file, "utf8"))) {
+        problems.push(`${file} must name the folder of the shared screen`);
+    }
 }
 // Without one of these Genos is not in the share sheet, or what is shared never gets to the app.
 if (!/PRODUCT_BUNDLE_IDENTIFIER = "?dev\.genosai\.app\.share"?;/.test(project)) {
@@ -83,7 +116,7 @@ if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosShar
     problems.push("what is shared must be linked");
 }
 // The app would import the extension in place of its own part, and not compile.
-for (const extension of ["GenosNotifications", "GenosShare"]) {
+for (const extension of ["GenosNotifications", "GenosShare", "GenosScreenShare"]) {
     if (linked.some(({ pods }) => pods.some(({ podName }) => podName === extension))) {
         problems.push(`no part of the app may be called ${extension} as well`);
     }

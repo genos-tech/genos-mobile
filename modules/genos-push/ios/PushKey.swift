@@ -11,6 +11,13 @@ enum PushKey {
         Bundle.main.object(forInfoDictionaryKey: "GenosPushGroup") as? String
     }
 
+    /// The folder of the shared group.
+    static var folder: URL? {
+        group.flatMap {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0)
+        }
+    }
+
     private static func item(_ group: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

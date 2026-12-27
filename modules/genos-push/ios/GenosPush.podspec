@@ -16,5 +16,7 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoNotifications'
 
   s.source_files = '*.swift'
+  # The mark on the call screen of iOS (`RingHost.swift`).
+  s.resources = '*.png'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

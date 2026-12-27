@@ -1,7 +1,7 @@
 {
     "platforms": ["apple"],
     "apple": {
-        "modules": ["GenosPushModule"],
-        "appDelegateSubscribers": ["PushReplyHost"]
+        "modules": ["GenosPushModule", "GenosRingModule"],
+        "appDelegateSubscribers": ["PushReplyHost", "RingHost"]
     }
 }

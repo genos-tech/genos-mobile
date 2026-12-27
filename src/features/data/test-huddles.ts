@@ -7,6 +7,7 @@
  * - full: as live, but it takes nobody more
  * - ring, missed: somebody calls, or did
  * - call-2, call-5: in a call with that many people
+ * - call-sharing: in a call that sees this phone's screen
  * - call-alone, call-ringing, call-blocked, call-moved: in a call where that happened
  */
 import { createElement, Fragment } from "react";
@@ -23,17 +24,17 @@ import {
 import type { SharedThing } from "@shared/huddle-things";
 import { HuddleRefused } from "@shared/huddles";
 
-import { testId } from "./test-names";
+import { forStore, testId } from "./test-names";
 
 type Test = NonNullable<Parameters<typeof startHuddles>[2]>;
 
-const NAMES = [
+const NAMES = forStore([
     "Clara Lind",
     "Ben Okafor",
     "佐藤 美咲",
     "Aleksandra Wiśniewska-Kowalczyk",
     "Daniel Reyes",
-];
+]);
 const GROUP = "test-chat-4";
 const DIRECT = "test-chat-1";
 const people = (count: number) =>
@@ -43,7 +44,13 @@ export async function testHuddles(userId: string): Promise<Test> {
     const scene = String(Settings.get("genosTestHuddle"));
     const inCall = scene.startsWith("call-");
     const what = scene.replace("call-", "");
-    const others = Number(what) ? Number(what) - 1 : what === "blocked" ? 1 : 0;
+    const others = Number(what)
+        ? Number(what) - 1
+        : what === "blocked"
+          ? 1
+          : what === "sharing"
+            ? 2
+            : 0;
     const calling = what === "ringing" || scene === "ring" || scene === "missed";
     const huddle = {
         huddleId: "test-huddle-1",
@@ -68,6 +75,7 @@ export async function testHuddles(userId: string): Promise<Test> {
         onClosed: (reason: CloseReason) => void;
     }): HuddleRoom<never> {
         let micOn = false;
+        let sharing = what === "sharing";
         /** A hand, and a reaction that is still there when the picture is taken. */
         function signal() {
             events.onMessage(joined.participants[1]!.id, '{"t":"hand","up":true}');
@@ -94,7 +102,7 @@ export async function testHuddles(userId: string): Promise<Test> {
                 ...joined.participants.map(({ id }, at) =>
                     person(id, { speaking: at === 0, micOn: at !== 1 })
                 ),
-                person(me.id, { isMe: true, micOn }),
+                person(me.id, { isMe: true, micOn, screen: sharing ? ({} as never) : null }),
             ],
             async setMicrophone(on) {
                 if (what === "blocked") throw new DeviceFailed("blocked");
@@ -105,6 +113,7 @@ export async function testHuddles(userId: string): Promise<Test> {
                 throw new DeviceFailed("missing");
             },
             turnCamera: async () => {},
+            setScreen: async (on) => void (sharing = on),
             canSend: () => true,
             send: async () => {},
             leave: () => {},
@@ -115,7 +124,7 @@ export async function testHuddles(userId: string): Promise<Test> {
             () =>
                 void openCall()?.enter(
                     huddle.channelId,
-                    calling ? "Ben Okafor" : "Design review",
+                    forStore(calling ? "Ben Okafor" : "Design review"),
                     { microphone: what !== "alone", camera: false }
                 ),
             500
@@ -128,7 +137,9 @@ export async function testHuddles(userId: string): Promise<Test> {
     ];
     return {
         titleOf: async ({ id }) =>
-            id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null,
+            forStore(
+                id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null
+            ),
         server: {
             live: async () => ({
                 huddles: huddle.participants.length ? [huddle] : [],

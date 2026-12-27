@@ -78,6 +78,8 @@ export interface HuddleRoom<Picture = unknown> extends SignalLine {
     setCamera(on: boolean): Promise<void>;
     /** The camera at the other side of the phone. Throws `DeviceFailed`. */
     turnCamera(): Promise<void>;
+    /** What the device shows. Not in every app. */
+    setScreen?(on: boolean): Promise<void>;
     leave(): void;
 }
 
@@ -659,7 +661,18 @@ export function createHuddleCall<Picture = unknown>(options: {
             if (!me) return Promise.resolve();
             return setDevice(device, device === "microphone" ? !me.micOn : !me.camera);
         },
+        /** As the phone's own call screen has it. Also before anybody can be heard. */
+        async setMicrophone(on: boolean): Promise<void> {
+            if (call && call.phase !== "connecting") return setDevice("microphone", on);
+            wanted.microphone = on;
+        },
         turnCamera: () => withDevice("camera", (room) => room.turnCamera()),
+        /** Not taken up again after a lost connection: a screen is only shown when it was asked for. */
+        async shareScreen(on: boolean): Promise<void> {
+            const mine = turn;
+            await line?.room.setScreen?.(on);
+            if (mine === turn) showPeople();
+        },
         /** The app came to the front, or went away. iOS gives no camera to one that is not. */
         async setFront(isFront: boolean) {
             if (front === isFront) return;

@@ -22,6 +22,8 @@ import { useSafetyOn } from "@/features/safety/use-safety";
 import { useChooseTeam } from "@/features/teams/choose-team";
 import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
+import { pushBuilt } from "@/platform/push";
+import { SOUNDS, useChosenSound } from "@/platform/push-sound";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
@@ -51,6 +53,7 @@ export function AccountScreen() {
     const [leaving, setLeaving] = useState(false);
     const safetyOn = useSafetyOn();
     const huddlesOn = useHuddlesOn();
+    const sound = useChosenSound();
     const account = state.status === "signed-in" ? state.account : null;
     // A guest is not in the list, so what they have now could not be shown nor cleared.
     const { person } = usePerson(account?.userId ?? "");
@@ -156,11 +159,21 @@ export function AccountScreen() {
             </View>
             <View>
                 <Row
-                    place={{ first: true, last: !huddlesOn }}
+                    place={{ first: true, last: !pushBuilt && !huddlesOn }}
                     icon="gearshape"
                     text={t.account.settings}
                     onPress={() => router.push("/settings")}
                 />
+                {/* Without notifications in the build there is nothing that sounds. */}
+                {pushBuilt ? (
+                    <Row
+                        place={{ first: false, last: !huddlesOn }}
+                        icon="speaker.wave.2"
+                        text={t.sound.row}
+                        value={SOUNDS.find(({ id }) => id === sound)?.name ?? t.sound.system}
+                        onPress={() => router.push("/notification-sound")}
+                    />
+                ) : null}
                 {huddlesOn ? (
                     <Row
                         place={{ first: false, last: true }}

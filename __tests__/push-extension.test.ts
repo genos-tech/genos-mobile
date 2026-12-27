@@ -7,8 +7,18 @@ import { join } from "node:path";
 
 const root = join(__dirname, "..");
 
-/** The app's own door to them, which needs Expo, and an answer that is typed in a notification. */
-const ONLY_THE_APP = ["GenosPushModule.swift", "PushReplyHost.swift", "PushReplies.swift"];
+/**
+ * The app's own doors to them, which need Expo, an answer that is typed in a notification, and calls:
+ * iOS gives those to the app itself.
+ */
+const ONLY_THE_APP = [
+    "GenosPushModule.swift",
+    "PushReplyHost.swift",
+    "PushReplies.swift",
+    "GenosRingModule.swift",
+    "RingHost.swift",
+    "RingWords.swift",
+];
 
 test("the extension is built with every part the app's notification code has", () => {
     const plugin = readFileSync(join(root, "plugins/with-push.js"), "utf8");

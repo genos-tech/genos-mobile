@@ -1,5 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
+import sounds from "./modules/genos-push/sounds.json";
+
 /**
  * Two variants, so a local build never takes the App Store identifier.
  * `APP_VARIANT=production` is for releases only.
@@ -52,7 +54,8 @@ const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 
 // Notifications need a paid Apple developer team: a free personal team cannot sign them. So a local
 // build has them only when asked for, and a release always. The link between the website and the app
-// needs the paid team too, and so does the folder of the share extension: they are in the same builds.
+// needs the paid team too, and so does the folder that the share extension and the one that sends the
+// screen have in common with the app: they are in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In the other languages under `locales`. */
@@ -71,6 +74,8 @@ const config: ExpoConfig = {
     userInterfaceStyle: "automatic",
     ios: {
         bundleIdentifier: id,
+        // One higher for each build sent to Apple under the same version: the store takes a number once.
+        buildNumber: "2",
         usesAppleSignIn: push,
         // A link of the website to a chat, task or note opens the app, and the app may use the
         // passkeys and saved passwords of the website. Which pages, and that this app may, the
@@ -193,8 +198,22 @@ const config: ExpoConfig = {
         ],
         // Named also without push: left out, it would still be applied, with the Apple push
         // entitlement in every build.
-        ["expo-notifications", { enableRemoteNotifications: push }],
-        ...(push ? ["./plugins/with-push", "./plugins/with-share"] : []),
+        // The Genos sounds go into the app, where iOS finds a notification's sound by name.
+        [
+            "expo-notifications",
+            {
+                enableRemoteNotifications: push,
+                sounds: sounds.sounds.map(({ id }) => `./assets/sounds/${id}.wav`),
+            },
+        ],
+        ...(push
+            ? [
+                  "./plugins/with-push",
+                  "./plugins/with-ring",
+                  "./plugins/with-share",
+                  "./plugins/with-screen",
+              ]
+            : []),
         // Sign in with Apple needs a paid team too, so it is in the builds that have push. The
         // package's own plugin would otherwise put its entitlement into every build.
         ...(push ? [] : ["./plugins/without-apple-sign-in"]),

@@ -1942,6 +1942,14 @@ export const ar: Messages = {
         notSentTitle: "لم يُرسَل الرد بعد",
         notSentBody: "افتح Genos لإرساله.",
     },
+    sound: {
+        row: "صوت الإشعارات",
+        title: "الصوت",
+        system: "صوت iPhone الافتراضي",
+        silent: "لا يصدر صوت عندما يكون iPhone صامتًا.",
+        off: "إشعارات Genos متوقفة.",
+        settings: "فتح الإعدادات",
+    },
     share: {
         title: "مشاركة في",
         titleIn: "مشاركة في {team}",

@@ -1,5 +1,5 @@
 /** What the settings of huddles make of the call, as the media library is told it. */
-import { createHuddleRoom, openCamera } from "@/platform/huddle-room";
+import { callSound, createHuddleRoom, openCamera } from "@/platform/huddle-room";
 import type { RoomEvents } from "@shared/huddle-call";
 
 const mockSound = jest.fn();
@@ -11,6 +11,16 @@ jest.mock("@livekit/react-native", () => ({
     registerGlobals: () => {},
     setupIOSAudioManagement: (...all: unknown[]) => mockSound(...all),
     VideoTrack: () => null,
+}));
+const mockAvailable = jest.fn(async (_: unknown) => {});
+const mockSession = { audioSessionDidActivate: jest.fn(), audioSessionDidDeactivate: jest.fn() };
+jest.mock("@livekit/react-native-webrtc", () => ({
+    AudioDeviceModule: { setEngineAvailability: (now: unknown) => mockAvailable(now) },
+    AudioEngineAvailability: { none: "none", default: "all" },
+    RTCAudioSession: {
+        audioSessionDidActivate: () => mockSession.audioSessionDidActivate(),
+        audioSessionDidDeactivate: () => mockSession.audioSessionDidDeactivate(),
+    },
 }));
 jest.mock("livekit-client", () => ({
     createLocalVideoTrack: (options: unknown) => mockCreate(options),
@@ -27,6 +37,7 @@ jest.mock("livekit-client", () => ({
     Room: class {
         localParticipant = {
             setCameraEnabled: jest.fn(async () => {}),
+            setScreenShareEnabled: jest.fn(async () => {}),
             getTrackPublication: jest.fn(() => ({ videoTrack: mockTrack })),
         };
         constructor(options: Record<string, unknown>) {
@@ -91,4 +102,32 @@ test("the sound of each call is set up before it starts, speaker or ear", () => 
         [false, { recording: atTheEar, playout: atTheEar }],
         [true],
     ]);
+});
+
+test("the phone's screen is sent in a way that also works while another app is in front", async () => {
+    const room = createHuddleRoom(events, { camera: "front", quality: "standard", speaker: true });
+    await room.setScreen!(true);
+    // iOS gives its own encoder, which H.264 needs, only to the app in front.
+    expect(mockRooms[0]!.local.setScreenShareEnabled).toHaveBeenCalledWith(
+        true,
+        { audio: false },
+        expect.objectContaining({ videoCodec: "vp8", simulcast: false })
+    );
+});
+
+test("on iOS's own call screen the sound waits until iOS gives it", async () => {
+    await callSound.hold();
+    expect(mockAvailable.mock.calls).toEqual([["none"]]);
+    expect(mockSession.audioSessionDidActivate).not.toHaveBeenCalled();
+    await callSound.given();
+    // The media library is told first: it would turn the sound on itself otherwise.
+    expect(mockSession.audioSessionDidActivate.mock.invocationCallOrder[0]).toBeLessThan(
+        mockAvailable.mock.invocationCallOrder[1]!
+    );
+    expect(mockAvailable).toHaveBeenLastCalledWith("all");
+    await callSound.taken();
+    expect(mockSession.audioSessionDidDeactivate).toHaveBeenCalledTimes(1);
+    expect(mockAvailable).toHaveBeenLastCalledWith("none");
+    await callSound.free();
+    expect(mockAvailable).toHaveBeenLastCalledWith("all");
 });

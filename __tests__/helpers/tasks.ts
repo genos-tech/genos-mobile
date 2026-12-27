@@ -95,6 +95,11 @@ export class FakeTaskServer {
         if (no) throw no;
         if (path.endsWith("notification-preferences/")) return;
         if (path.endsWith("/reminder/")) return;
+        if (path === "/api/v2/note/task/") {
+            const note = { noteId: 500 + this.notes.length, parentNoteId: null };
+            this.notes.push(note);
+            return note;
+        }
         if (path === "/api/v2/milestone/") {
             const made = 900 + this.milestones.length;
             const row = {

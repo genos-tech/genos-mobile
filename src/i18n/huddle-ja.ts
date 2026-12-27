@@ -73,6 +73,16 @@ export const huddleJa: Strings<typeof huddleEn> = {
         speaking: "{name}が話しています",
         screenOf: "{name}の画面",
     },
+    share: {
+        start: "画面を共有",
+        askTitle: "画面を共有しますか？",
+        askText: "通話中の全員に、通知も含めて画面のすべてが見えます。",
+        go: "続ける",
+        stop: "共有を停止",
+        on: "画面を共有しています",
+        noCall: "先に Genos でハドルを開いてから、画面を共有してください。",
+        failed: "画面を共有できませんでした。もう一度お試しください。",
+    },
     signals: {
         react: "リアクション",
         reactWith: "{emoji}でリアクション",
@@ -165,6 +175,11 @@ export const huddleJa: Strings<typeof huddleEn> = {
         full: "このハドルは満員です。",
         unavailable: "現在ハドルを利用できません。1分ほどしてからもう一度お試しください。",
         minutesUsed: "今月のハドル時間を使い切りました。毎月1日に新しい時間が加わります。",
+        myMinutesUsed:
+            "あなたの今月のハドル時間を使い切りました。毎月1日(UTC)に新しい時間が加わります。",
+        starterMinutesUsed:
+            "このハドルを始めた人の今月のハドル時間が使い切られました。毎月1日(UTC)に新しい時間が加わります。",
+        onlyJoin: "ほかの人が始めたハドルには参加できますが、自分で始めることはできません。",
         notInPlan: "このチームではハドルを利用できません。",
         ended: "このハドルは終了しました。ヘッドセットをタップすると、新しく始められます。",
         demo: "デモではハドルを利用できません。",
