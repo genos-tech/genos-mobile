@@ -57,12 +57,13 @@ preference() {
 
 # running: the app is a process of this simulator. Its processes are processes of the Mac, so this
 # asks the Mac: asking the simulator takes a second or two.
-running() { pgrep -f "Devices/$device/.*/$program\.app/$program" >/dev/null; }
+running() {
+    pgrep -f "Devices/$device/.*/$program\.app/$program" >/dev/null
+}
 
 # written <key>: its value in `$wrote`, which is what `preference` printed. Or nothing.
-newline=$'\n'
 written() {
-    local rest="${wrote#*"    $1 = "}"
+    local rest="${wrote#*"    $1 = "}" newline=$'\n'
     [ "$rest" = "$wrote" ] || printf '%s' "${rest%%"$newline"*}"
 }
 

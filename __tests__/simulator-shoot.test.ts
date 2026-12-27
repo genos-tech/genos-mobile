@@ -44,8 +44,13 @@ xcrun() {
             esac ;;
     esac
 }
+# The Mac's list of processes, which has those of the simulator.
+pgrep() { ! ended_now; }
+# What the app wrote, as PlistBuddy prints it.
 preference() {
-    if [ "$1" = genosOpenedScreen ] && ! ended_now; then echo sign-in; fi
+    echo 'Dict {'
+    if ! ended_now; then echo '    genosOpenedScreen = sign-in'; fi
+    echo '}'
 }
 drawn() { return 0; }
 limited() { shift; "$@"; }
@@ -112,4 +117,37 @@ test("an app that ended for another reason fails", () => {
     const { result, calls } = shoot({ ends: [1], reason: "crashed" });
     expect(result).toBe("failed");
     expect(times(calls, "launch")).toBe(1);
+});
+
+/** The checks that one of the Macs takes, out of `checks` of them. */
+function taken(share: number, shares: number, checks: number): number[] {
+    const here = mkdtempSync(join(folder, `run-${++runs}-`));
+    const file = join(here, "run.sh");
+    writeFileSync(
+        file,
+        [
+            "set -euo pipefail",
+            functions,
+            "shoot() { return 0; }",
+            `out='${here}/out' share=${share} shares=${shares} asked=0 failed=0 taken=''`,
+            `for n in $(seq ${checks}); do check "$n" light sign-in; done`,
+        ].join("\n")
+    );
+    spawnSync("bash", [file], { encoding: "utf8", timeout: 60_000 });
+    return readFileSync(join(here, "out.txt"), "utf8")
+        .split("\n")
+        .filter((line) => line.startsWith("PASS "))
+        .map((line) => Number(line.slice(5)));
+}
+
+test("four Macs take every check once, the one with the tap tests a quarter fewer", () => {
+    const parts = [1, 2, 3, 4].map((share) => taken(share, 4, 150));
+    expect(parts.map((part) => part.length)).toEqual([30, 40, 40, 40]);
+    expect(parts.flat().sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 150 }, (_, n) => n + 1)
+    );
+});
+
+test("one Mac alone takes every check", () => {
+    expect(taken(1, 1, 30)).toHaveLength(30);
 });
