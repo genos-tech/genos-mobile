@@ -273,7 +273,13 @@ export function TaskScreen({
     return (
         <>
             <Stack.Screen
-                options={{ title: copied ? t.tasks.copied : task?.displayId || t.detail.task }}
+                options={{
+                    title: actions.making
+                        ? t.newChat.creating
+                        : copied
+                          ? t.tasks.copied
+                          : task?.displayId || t.detail.task,
+                }}
             />
             {address ? (
                 <Stack.Toolbar placement="right">

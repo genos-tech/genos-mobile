@@ -1558,10 +1558,10 @@ describe("what is done with a task as a whole", () => {
         expect(server.written.at(-1)!.body.remindAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     });
 
-    test("its note and its thread are offered only where there are any", async () => {
+    test("without a note and a thread: one can be made, there is no thread to open", async () => {
         const server = full();
         await show(server, <TaskScreen id="1" />);
-        await waitFor(() => expect(item("History")).toBeOnTheScreen());
+        await waitFor(() => expect(item("Create note")).toBeOnTheScreen());
         expect(item("Open note")).toBeNull();
         expect(item("Open thread")).toBeNull();
         await fireEvent.press(item("History")!);
@@ -1581,6 +1581,63 @@ describe("what is done with a task as a whole", () => {
         expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/7"));
         await fireEvent.press(item("Open thread")!);
         expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("c-1"));
+    });
+
+    const makes = (server: FakeTaskServer) =>
+        server.written.filter(({ path }) => path === "/api/v2/note/task/");
+    const shown = async (server: FakeTaskServer) => {
+        await show(server, <TaskScreen id="1" />);
+        await waitFor(() => expect(item("Create note")).toBeOnTheScreen());
+    };
+
+    test("a note is made once, opens, and is then offered to open", async () => {
+        const server = full();
+        await shown(server);
+        let done = () => {};
+        server.slow = new Promise((go) => (done = go));
+        await fireEvent.press(item("Create note")!);
+        await fireEvent.press(item("Create note")!);
+        expect(title.now).toBe("Creating…");
+        await act(async () => done());
+        await waitFor(() => expect(item("Open note")).toBeOnTheScreen());
+        expect(makes(server)).toHaveLength(1);
+        expect(makes(server)[0]!.body).toMatchObject({
+            task_id: 1,
+            project_id: 1,
+            parent_note_id: null,
+            title: "Order printer paper",
+        });
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/500"));
+        expect(item("Create note")).toBeNull();
+    });
+
+    test("a note that somebody made meanwhile is opened, not made again", async () => {
+        const server = full();
+        await shown(server);
+        server.notes = [{ noteId: 7, parentNoteId: null }];
+        await fireEvent.press(item("Create note")!);
+        await waitFor(() => expect(item("Open note")).toBeOnTheScreen());
+        expect(makes(server)).toEqual([]);
+        expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/7"));
+    });
+
+    test.each([
+        ["offline", new ApiError("offline"), "You’re offline. Try again when you’re connected."],
+        [
+            "a refusal",
+            new ApiError("forbidden", 403, true),
+            "You can’t change this here. The task is as it was.",
+        ],
+    ])("%s is said when a note is not made", async (_name, error, said) => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        await shown(server);
+        server.refuse.set("write /api/v2/note/task/", error);
+        await fireEvent.press(item("Create note")!);
+        await waitFor(() => expect(alert).toHaveBeenCalledWith("The note was not made", said));
+        expect(item("Create note")).toBeOnTheScreen();
+        expect(item("Open note")).toBeNull();
+        alert.mockRestore();
     });
 
     test("the history says who did what", async () => {
