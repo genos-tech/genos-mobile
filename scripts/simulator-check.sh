@@ -291,8 +291,10 @@ turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection 
 # largest <check arguments...>: at the largest text size the person can choose.
 largest() { size=accessibility-extra-extra-extra-large check "$@"; }
 
-check task-repeat-list-light light tasks -genosTestSession 1 -genosTestPath /tasks -genosTestRepeat on
-check task-repeat-list-dark dark tasks -genosTestSession 1 -genosTestPath /tasks -genosTestRepeat on
+sheet=(-genosTestSession 1 -genosTestPath "/task-repeat?id=test-task-214" -genosTestRepeat new)
+check task-repeat-new-light light task-repeat "${sheet[@]}"
+check task-repeat-weekly-light light task-repeat "${sheet[@]}" -genosTestPress repeat-weekly
+check task-repeat-weekly-japanese dark task-repeat "${sheet[@]}" -genosTestPress repeat-weekly "${japanese[@]}"
 
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the checks failed." >&2
