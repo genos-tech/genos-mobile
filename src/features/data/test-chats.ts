@@ -28,7 +28,7 @@ import { forStore, NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
-export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTasks, testRepeatAsk, testTaskPeople } from "./test-tasks";
 export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;

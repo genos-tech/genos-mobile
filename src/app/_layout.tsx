@@ -245,6 +245,10 @@ function Root() {
                             options={{ presentation: "modal", title: t.todoSetup.repeats.new }}
                         />
                         <Stack.Screen
+                            name="task-repeat"
+                            options={{ presentation: "modal", title: t.taskRepeat.name }}
+                        />
+                        <Stack.Screen
                             name="new-todo"
                             options={{
                                 ...sheet,

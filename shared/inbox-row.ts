@@ -44,6 +44,15 @@ export interface InboxWords {
         /** Written through an AI app: "via Claude". */
         via: string;
     };
+    /** A repeating task that stopped, or lost its person. */
+    repeat: {
+        pausedTitle: string;
+        noAssigneeTitle: string;
+        tooManyOpen: string;
+        noTasks: string;
+        unavailable: string;
+        noAssignee: string;
+    };
     reminder: {
         message: string;
         messageFrom: string;
@@ -253,6 +262,17 @@ function reminder({ optionals }: Item, words: InboxWords["reminder"]): Sentence 
     return from ? named(words.messageFrom, from) : plain(words.message);
 }
 
+/**
+ * The line about a repeat, by its reason. The app words these itself: the server stores them in
+ * two languages only, and one of them names a plan.
+ */
+const REPEAT_REASONS = {
+    too_many_open: "tooManyOpen",
+    no_tasks: "noTasks",
+    plan: "unavailable",
+    no_assignee: "noAssignee",
+} as const;
+
 function noticeTarget({ optionals }: Item, chats: ChatNames): Target {
     const { note_id, note_type, task_id, gm_id, project_id } = optionals;
     return (
@@ -284,6 +304,19 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
             sentence: reminder(entry, words.reminder),
             text: string(optionals.preview),
             target: targetOf(string(optionals.href)),
+        };
+    }
+    const reason = REPEAT_REASONS[string(optionals.reason) as keyof typeof REPEAT_REASONS];
+    if (optionals.kind === "task_repeat" && reason) {
+        const { repeat } = words;
+        return {
+            picture: "genos",
+            sentence: plain(reason === "noAssignee" ? repeat.noAssigneeTitle : repeat.pausedTitle),
+            // With its last task gone there is no name to put into the line.
+            text: string(optionals.task_title)
+                ? format(repeat[reason], { title: string(optionals.task_title) })
+                : "",
+            target: noticeTarget(entry, chats),
         };
     }
     const { title, text } = titled(body);

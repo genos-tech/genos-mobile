@@ -1,5 +1,6 @@
 /** A form over the page it changes. Nothing is changed before "Save", nor lost without a question. */
 import { Stack, useRouter } from "expo-router";
+import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useEffect } from "react";
 import { Alert, Image, View } from "react-native";
 
@@ -20,10 +21,12 @@ import { Problem } from "./problem";
 export function EditForm({
     screen,
     changed,
+    fresh,
     ready,
     busy,
     problem,
     save,
+    saveIcon,
     saving,
     onSave,
     children,
@@ -31,6 +34,8 @@ export function EditForm({
     /** For the simulator job. */
     screen: string;
     changed: boolean;
+    /** There is something to save although nothing was chosen here: it is new as it stands. */
+    fresh?: boolean;
     /** Whether it can be saved as it is. */
     ready: boolean;
     busy: boolean;
@@ -38,6 +43,8 @@ export function EditForm({
     /** What the button says, when it is not "Save". */
     save?: string;
     saving?: string;
+    /** In place of the words, which then name the button for a screen reader. */
+    saveIcon?: SFSymbol;
     onSave: () => void;
     children: ReactNode;
 }) {
@@ -64,12 +71,21 @@ export function EditForm({
                 />
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
-                <Stack.Toolbar.Button
-                    {...confirmButton(!changed || !ready || busy)}
-                    onPress={onSave}
-                >
-                    {busy ? (saving ?? words.saving) : (save ?? words.save)}
-                </Stack.Toolbar.Button>
+                {saveIcon ? (
+                    <Stack.Toolbar.Button
+                        {...confirmButton(!(changed || fresh) || !ready || busy)}
+                        icon={saveIcon}
+                        accessibilityLabel={save ?? words.save}
+                        onPress={onSave}
+                    />
+                ) : (
+                    <Stack.Toolbar.Button
+                        {...confirmButton(!(changed || fresh) || !ready || busy)}
+                        onPress={onSave}
+                    >
+                        {busy ? (saving ?? words.saving) : (save ?? words.save)}
+                    </Stack.Toolbar.Button>
+                )}
             </Stack.Toolbar>
             <FormScreen onLayout={() => markScreenOpened(screen)}>
                 <Problem text={problem} />

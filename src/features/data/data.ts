@@ -606,6 +606,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
                 fillWithTestProject,
                 fillWithTestTasks,
                 fillWithTestTodos,
+                testRepeatAsk,
                 testTaskPeople,
                 testGifs,
             } = await import("./test-chats");
@@ -630,6 +631,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             await fillWithTestTodos(store);
             await todos.open();
             tasks.people = () => testTaskPeople(userId);
+            const repeats = testRepeatAsk();
+            if (repeats) tasks.ask = repeats;
             await fillWithTestNotes(store);
             await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
