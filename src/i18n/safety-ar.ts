@@ -21,6 +21,7 @@ export const safetyAr: Strings<typeof safetyEn> = {
             private_info: "معلومات خاصة",
             other: "سبب آخر",
         },
+        rules: "قواعد المجتمع",
         note: "ملاحظة (اختيارية)",
         noteHint: "ما الذي ينبغي أن يعرفوه؟",
         sendTo: "إرسال إلى",

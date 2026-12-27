@@ -1375,6 +1375,8 @@ export const zh: Messages = {
         terms: "服务条款",
         privacy: "隐私政策",
         agree: "创建账号即表示你同意以上两项。",
+        rulesLine: "Genos 上不允许的行为，请见{rules}。",
+        rules: "社区规则",
         create: "同意并创建账号",
         back: "我已有账号",
         useOther: "请使用你之前的方式登录。",

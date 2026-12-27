@@ -1380,6 +1380,8 @@ export const fr: Messages = {
         terms: "Conditions d’utilisation",
         privacy: "Politique de confidentialité",
         agree: "En créant un compte, vous acceptez les deux.",
+        rulesLine: "Nos {rules} indiquent ce qui n’est pas autorisé ici.",
+        rules: "Règles de la communauté",
         create: "Accepter et créer le compte",
         back: "J’ai déjà un compte",
         useOther: "Connectez-vous comme vous l’avez fait auparavant.",

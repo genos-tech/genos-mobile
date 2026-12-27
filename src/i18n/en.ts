@@ -1367,6 +1367,9 @@ export const en = {
         terms: "Terms of Service",
         privacy: "Privacy Policy",
         agree: "By creating an account you agree to both.",
+        /** `{rules}` is `rules`, in the color of a link. The whole line opens the page. */
+        rulesLine: "Our {rules} say what is not allowed here.",
+        rules: "Community Rules",
         create: "Agree and create account",
         /** Goes back to the other ways to sign in. */
         back: "I already have an account",
