@@ -21,6 +21,7 @@ export const fr: Messages = {
         open: "Saisie rapide",
         title: "Saisie rapide",
         placeholder: "Que voulez-vous retenir ?",
+        placeholderTask: "Qu’y a-t-il à faire ?",
         line: "Notez quelque chose…",
         kinds: {
             todo: "À faire",
@@ -1008,6 +1009,10 @@ export const fr: Messages = {
         under: "Sous-note",
         offline: "Hors ligne. Notes mises à jour : {time}",
         empty: "Aucune note ici",
+        none: {
+            title: "Aucune note pour l’instant",
+            body: "Ce que vous notez apparaît ici.",
+        },
         folder: {
             add: "Nouvelle note ou nouveau dossier",
             newNote: "Nouvelle note",
@@ -1713,7 +1718,7 @@ export const fr: Messages = {
         title: "Inviter des membres",
         field: "Adresses e-mail",
         hint: "Une ou plusieurs. Chaque personne reçoit un lien réservé à son adresse.",
-        send: "Envoyer des invitations",
+        send: "Envoyer",
         sending: "Envoi…",
         invalid: "Adresses e-mail non valides : {emails}",
         empty: "Saisissez au moins une adresse e-mail.",
@@ -1919,7 +1924,7 @@ export const fr: Messages = {
             line: "Reconnectez Google · mis à jour : {time}",
             one: "Reconnectez un compte Google",
         },
-        offline: "Hors ligne · mis à jour : {time}",
+        offline: "Hors ligne. Calendrier mis à jour : {time}",
         stale: "Actualisation impossible · mis à jour : {time}",
         partial: "Certains événements manquent",
         offlineEmpty: {
@@ -1939,6 +1944,7 @@ export const fr: Messages = {
         reply: "Répondre",
         send: "Envoyer",
         placeholder: "Message",
+        commentPlaceholder: "Commentaire",
         notSentTitle: "Réponse pas encore envoyée",
         notSentBody: "Ouvrez Genos pour l’envoyer.",
     },

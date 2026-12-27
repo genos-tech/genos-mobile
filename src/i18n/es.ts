@@ -21,6 +21,7 @@ export const es: Messages = {
         open: "Captura rápida",
         title: "Captura rápida",
         placeholder: "¿Qué quieres recordar?",
+        placeholderTask: "¿Qué hay que hacer?",
         line: "Anota algo…",
         kinds: {
             todo: "Por hacer",
@@ -1007,6 +1008,10 @@ export const es: Messages = {
         under: "Subnota",
         offline: "Sin conexión. Notas actualizadas: {time}",
         empty: "No hay notas aquí",
+        none: {
+            title: "Aún no hay notas",
+            body: "Lo que anotes aparecerá aquí.",
+        },
         folder: {
             add: "Nueva nota o carpeta",
             newNote: "Nueva nota",
@@ -1712,7 +1717,7 @@ export const es: Messages = {
         title: "Invitar miembros",
         field: "Direcciones de correo",
         hint: "Una o varias. Cada persona recibe un enlace válido solo para su dirección.",
-        send: "Enviar invitaciones",
+        send: "Enviar",
         sending: "Enviando…",
         invalid: "Dirección de correo no válida: {emails}",
         empty: "Introduce al menos una dirección de correo.",
@@ -1917,7 +1922,7 @@ export const es: Messages = {
             line: "Vuelve a conectar Google · actualizado: {time}",
             one: "Vuelve a conectar una cuenta de Google",
         },
-        offline: "Sin conexión · actualizado: {time}",
+        offline: "Sin conexión. Calendario actualizado: {time}",
         stale: "No se pudo actualizar · última vez: {time}",
         partial: "Faltan algunos eventos",
         offlineEmpty: {
@@ -1937,6 +1942,7 @@ export const es: Messages = {
         reply: "Responder",
         send: "Enviar",
         placeholder: "Mensaje",
+        commentPlaceholder: "Comentario",
         notSentTitle: "Respuesta aún sin enviar",
         notSentBody: "Abre Genos para enviarla.",
     },

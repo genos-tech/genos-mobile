@@ -21,6 +21,7 @@ export const ar: Messages = {
         open: "تدوين سريع",
         title: "تدوين سريع",
         placeholder: "ما الذي تريد تذكّره؟",
+        placeholderTask: "ما الذي يجب إنجازه؟",
         line: "دوّن شيئًا…",
         kinds: {
             todo: "مهام اليوم",
@@ -1010,6 +1011,10 @@ export const ar: Messages = {
         under: "ملاحظة فرعية",
         offline: "غير متصل. الملاحظات حتى {time}",
         empty: "لا توجد ملاحظات هنا",
+        none: {
+            title: "لا توجد ملاحظات بعد",
+            body: "ما تدوّنه يظهر هنا.",
+        },
         folder: {
             add: "ملاحظة أو مجلد جديد",
             newNote: "ملاحظة جديدة",
@@ -1706,7 +1711,7 @@ export const ar: Messages = {
         title: "دعوة الأعضاء",
         field: "عناوين البريد الإلكتروني",
         hint: "عنوان واحد أو أكثر. يحصل كل شخص على رابط خاص بعنوانه فقط.",
-        send: "إرسال الدعوات",
+        send: "إرسال",
         sending: "جارٍ الإرسال…",
         invalid: "ليست عناوين بريد إلكتروني صحيحة: {emails}",
         empty: "أدخل عنوان بريد إلكتروني واحدًا على الأقل.",
@@ -1909,7 +1914,7 @@ export const ar: Messages = {
             line: "أعد ربط Google · حتى {time}",
             one: "أعد ربط أحد حسابات Google",
         },
-        offline: "غير متصل · حتى {time}",
+        offline: "غير متصل. التقويم حتى {time}",
         stale: "تعذّر التحديث · حتى {time}",
         partial: "بعض الأحداث ناقصة",
         offlineEmpty: {
@@ -1929,6 +1934,7 @@ export const ar: Messages = {
         reply: "رد",
         send: "إرسال",
         placeholder: "رسالة",
+        commentPlaceholder: "تعليق",
         notSentTitle: "لم يُرسَل الرد بعد",
         notSentBody: "افتح Genos لإرساله.",
     },

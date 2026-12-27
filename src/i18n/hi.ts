@@ -21,6 +21,7 @@ export const hi: Messages = {
         open: "झटपट लिखें",
         title: "झटपट लिखें",
         placeholder: "आप क्या याद रखना चाहते हैं?",
+        placeholderTask: "क्या करना है?",
         line: "कुछ लिख लें…",
         kinds: {
             todo: "टू-डू",
@@ -1007,6 +1008,10 @@ export const hi: Messages = {
         under: "सब-नोट",
         offline: "ऑफ़लाइन। {time} तक के नोट्स",
         empty: "यहाँ कोई नोट नहीं",
+        none: {
+            title: "अभी कोई नोट नहीं",
+            body: "आप जो लिखते हैं, वह यहाँ दिखता है।",
+        },
         folder: {
             add: "नया नोट या फ़ोल्डर",
             newNote: "नया नोट",
@@ -1705,7 +1710,7 @@ export const hi: Messages = {
         title: "सदस्यों को आमंत्रित करें",
         field: "ईमेल पते",
         hint: "एक या ज़्यादा। हर व्यक्ति को सिर्फ़ उनके पते के लिए लिंक मिलता है।",
-        send: "निमंत्रण भेजें",
+        send: "भेजें",
         sending: "भेजा जा रहा है…",
         invalid: "ईमेल पता नहीं है: {emails}",
         empty: "कम से कम एक ईमेल पता डालें।",
@@ -1910,7 +1915,7 @@ export const hi: Messages = {
             line: "Google फिर से कनेक्ट करें · {time} तक की जानकारी",
             one: "एक Google खाता फिर से कनेक्ट करें",
         },
-        offline: "ऑफ़लाइन · {time} तक की जानकारी",
+        offline: "ऑफ़लाइन। {time} तक का कैलेंडर",
         stale: "अपडेट नहीं हो सका · {time} तक की जानकारी",
         partial: "कुछ इवेंट नहीं दिख रहे",
         offlineEmpty: {
@@ -1930,6 +1935,7 @@ export const hi: Messages = {
         reply: "जवाब दें",
         send: "भेजें",
         placeholder: "संदेश",
+        commentPlaceholder: "टिप्पणी",
         notSentTitle: "जवाब अभी नहीं भेजा गया",
         notSentBody: "भेजने के लिए Genos खोलें।",
     },

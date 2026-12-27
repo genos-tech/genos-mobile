@@ -21,6 +21,7 @@ export const zh: Messages = {
         open: "快速记录",
         title: "快速记录",
         placeholder: "你想记下什么？",
+        placeholderTask: "要做什么？",
         line: "记点什么…",
         kinds: {
             todo: "待办",
@@ -1005,6 +1006,10 @@ export const zh: Messages = {
         under: "子笔记",
         offline: "离线。笔记截至 {time}",
         empty: "这里没有笔记",
+        none: {
+            title: "还没有笔记",
+            body: "你记下的内容会显示在这里。",
+        },
         folder: {
             add: "新建笔记或文件夹",
             newNote: "新建笔记",
@@ -1689,7 +1694,7 @@ export const zh: Messages = {
         title: "邀请成员",
         field: "邮箱地址",
         hint: "一个或多个。每个人都会收到仅限其邮箱使用的链接。",
-        send: "发送邀请",
+        send: "发送",
         sending: "正在发送…",
         invalid: "不是邮箱地址：{emails}",
         empty: "请至少输入一个邮箱地址。",
@@ -1889,7 +1894,7 @@ export const zh: Messages = {
             line: "重新连接 Google · 截至 {time}",
             one: "重新连接一个 Google 账号",
         },
-        offline: "离线 · 截至 {time}",
+        offline: "离线。日历截至 {time}",
         stale: "无法更新 · 截至 {time}",
         partial: "部分日程缺失",
         offlineEmpty: {
@@ -1909,6 +1914,7 @@ export const zh: Messages = {
         reply: "回复",
         send: "发送",
         placeholder: "消息",
+        commentPlaceholder: "评论",
         notSentTitle: "回复尚未发送",
         notSentBody: "打开 Genos 即可发送。",
     },
