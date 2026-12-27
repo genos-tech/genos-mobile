@@ -87,11 +87,9 @@ function addTarget(project, bundleId, { name, sources, resources }) {
     project.addBuildPhase(files, "PBXSourcesBuildPhase", "Sources", target.uuid);
     project.addBuildPhase([], "PBXFrameworksBuildPhase", "Frameworks", target.uuid);
     project.addBuildPhase(others, "PBXResourcesBuildPhase", "Resources", target.uuid);
-    const group = project.addPbxGroup(
-        [...files, ...others, "Info.plist", `${name}.entitlements`],
-        name,
-        name
-    );
+    // Not the Info.plist: `INFOPLIST_FILE` below names it. The library gives files of one name one
+    // entry, so the second extension's would be the first's, and Xcode refuses such a project.
+    const group = project.addPbxGroup([...files, ...others, `${name}.entitlements`], name, name);
     project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup);
 
     const settings = {
