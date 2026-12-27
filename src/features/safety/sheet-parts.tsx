@@ -83,7 +83,7 @@ export function SwitchRow({
     onChange,
 }: {
     title: string;
-    hint: string;
+    hint?: string;
     value: boolean;
     disabled?: boolean;
     first?: boolean;
@@ -104,9 +104,11 @@ export function SwitchRow({
         >
             <View style={{ flex: 1 }}>
                 <ThemedText accessible={false}>{title}</ThemedText>
-                <ThemedText variant="footnote" accessible={false}>
-                    {hint}
-                </ThemedText>
+                {hint ? (
+                    <ThemedText variant="footnote" accessible={false}>
+                        {hint}
+                    </ThemedText>
+                ) : null}
             </View>
             <Switch
                 accessibilityLabel={title}

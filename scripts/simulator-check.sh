@@ -600,6 +600,22 @@ for sheet in people things; do
     more check "huddle-$sheet-japanese" dark "call-$sheet" "${huddle[@]}" "${over[@]}" "${japanese[@]}"
     more largest "huddle-$sheet-large-text" light "call-$sheet" "${huddle[@]}" "${over[@]}"
 done
+# The settings, from the account and from the call; and straight into a call, without the window.
+huddle_in live
+settings=(-genosTestPath /huddle-settings)
+check huddle-settings-light light huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-dark dark huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-japanese light huddle-settings "${huddle[@]}" "${settings[@]}" "${japanese[@]}"
+largest huddle-settings-large-text light huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-end-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
+more check huddle-settings-end-japanese dark huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end "${japanese[@]}"
+more largest huddle-settings-end-large-text light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
+more check huddle-settings-off-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end -genosTestNotices off
+more check huddle-settings-quality-light light huddle-quality "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-quality
+more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs '{"checkOnJoin":false}'
+huddle_in call-2
+more check huddle-settings-call-light light huddle-settings "${huddle[@]}" "${settings[@]}"
+huddle_in call-5
 # From the call to its chat, and to a task that is on it: the call is put away and goes on.
 check huddle-to-chat-light light call-chat "${huddle[@]}" -genosTestPath /call -genosTestPress call-chat
 more check huddle-to-task-light light call-thing "${huddle[@]}" "${over[@]}" -genosTestPress call-thing
@@ -817,6 +833,15 @@ check todo-remind-light light remind -genosTestSession 1 -genosTestPart todo \
 # Ticked just now, with the way back above the tab bar.
 check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
 check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick
+# Its tag: the sheet to choose one, and the filter of the list with its menu.
+check todo-pick-tag-light light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+check todo-pick-tag-dark dark todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+more check todo-pick-tag-japanese light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag "${japanese[@]}"
+largest todo-pick-tag-large-text light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+check todo-filter-light light todo-filter "${todos[@]}" -genosTestPress todo-filter
+check todo-filter-dark dark todo-filter "${todos[@]}" -genosTestPress todo-filter "${japanese[@]}"
+check todo-filtered-light light todo-filtered "${todos[@]}" -genosTestPress todo-filtered
+more check todo-filtered-dark dark todo-filtered "${todos[@]}" -genosTestPress todo-filtered "${japanese[@]}"
 # The "+" of the bar: a to-do at once.
 new_todo=(-genosTestSession 1 -genosTestPath /new-todo)
 check new-todo-light light new-todo "${new_todo[@]}"
@@ -1093,7 +1118,7 @@ more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
 more check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
 more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
-account=(-genosTestSession 1 -genosTestPath /account)
+account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"

@@ -51,6 +51,7 @@ export async function testHuddles(userId: string): Promise<Test> {
         maxParticipants: 25,
         ageSeconds: scene === "missed" ? 40 : 1,
     };
+    let noticeSettings: Record<string, unknown> = { huddle_start: false };
     const joined = { ...huddle, participants: inCall ? people(others) : people(3) };
     const me = { id: "test-huddle-me", userId };
 
@@ -142,6 +143,15 @@ export async function testHuddles(userId: string): Promise<Test> {
             things: async () => (what === "5" ? things : []),
             putOn: async () => {},
             takeOff: async () => {},
+        },
+        notices: {
+            read: async () => ({
+                // `genosTestNotices off`: all notifications are turned off.
+                master_enabled: Settings.get("genosTestNotices") !== "off",
+                enable_chats: true,
+                category_settings: noticeSettings,
+            }),
+            write: async (settings) => void (noticeSettings = settings),
         },
         media: {
             createHuddleRoom,
