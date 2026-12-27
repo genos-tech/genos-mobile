@@ -184,6 +184,7 @@ final class TouchTests: LaunchingTestCase {
         XCTAssertTrue(button("Coffee Break").waitForExistence(timeout: 10), "the new status")
         app.navigationBars["Profile"].buttons["Edit"].tap()
         expect("Edit profile", "the form")
+        sleep(2)  // a tap while the sheet still moves opens no keyboard
         let title = app.textFields["Job title"]
         title.tap()
         title.typeText(" of signs")

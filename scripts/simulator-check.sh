@@ -36,8 +36,7 @@ for service in searchd spotlightknowledged spotlightknowledged.updater corespotl
     suggestd photoanalysisd mediaanalysisd assetsd siriknowledged assistantd siriinferenced \
     intelligenceplatformd knowledgeconstructiond healthd newsd chronod cloudd bird routined \
     mobileassetd triald dasd weatherd passd remindd calaccessd proactiveeventtrackerd \
-    ScreenTimeAgent sirittsd translationd gamed itunesstored appstored financed homed followupd \
-    diagnosticd apsd; do
+    ScreenTimeAgent sirittsd translationd gamed itunesstored appstored financed homed apsd; do
     xcrun simctl spawn "$device" launchctl bootout "user/foreground/com.apple.$service" \
         >/dev/null 2>&1 &
 done
