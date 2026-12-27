@@ -84,6 +84,7 @@ export const zh: Messages = {
         edit: "修改",
         delete: "删除",
         source: "附带该消息的链接",
+        looksLike: "类似项",
     },
     languageCode: "zh",
     back: "返回",

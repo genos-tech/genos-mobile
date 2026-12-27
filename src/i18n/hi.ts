@@ -84,6 +84,7 @@ export const hi: Messages = {
         edit: "इसे बदलें",
         delete: "हटाएँ",
         source: "मेसेज के लिंक के साथ",
+        looksLike: "इससे मिलता-जुलता",
     },
     languageCode: "hi",
     back: "वापस",

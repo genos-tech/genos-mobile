@@ -81,6 +81,7 @@ export const ja: Messages = {
         edit: "内容を直す",
         delete: "削除",
         source: "メッセージへのリンク付き",
+        looksLike: "似た項目",
     },
     languageCode: "ja",
     back: "戻る",

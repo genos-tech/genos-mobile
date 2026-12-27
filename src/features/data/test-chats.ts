@@ -862,6 +862,13 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
         // Opening the app puts away a message that nobody did anything with.
         return taken.then(() => capture.change({ text }));
     }
+    if (Settings.get("genosTestCapture") === "similar") {
+        return capture.change({
+            kind: "task",
+            text: japanese ? "開館時間の文字が切れる" : "The opening hours are cut off",
+            project: { id: 1, name: japanese ? "キオスク公開準備" : "Kiosk launch" },
+        });
+    }
     return capture.change({
         text: japanese
             ? "印刷会社に電話して、用紙の納期を確認する"

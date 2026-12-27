@@ -84,6 +84,7 @@ export const ar: Messages = {
         edit: "تغيير النص",
         delete: "حذف",
         source: "مع رابط إلى الرسالة",
+        looksLike: "يشبه",
     },
     languageCode: "ar",
     back: "رجوع",
