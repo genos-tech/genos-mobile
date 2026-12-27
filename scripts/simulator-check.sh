@@ -790,6 +790,12 @@ check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
 # Above the to-dos stands what is left of today's calendar; without Google, one row that closes.
 check todos-no-calendar-light light tasks "${todos[@]}" -genosTestCalendar none
+# A day with nothing in it: one bar.
+free=("${todos[@]}" -genosTestCalendar free)
+check todos-free-light light tasks "${free[@]}"
+check todos-free-dark dark tasks "${free[@]}"
+check todos-free-japanese light tasks "${free[@]}" "${japanese[@]}"
+largest todos-free-large-text light tasks "${free[@]}"
 check todos-turned light tasks "${todos[@]}" "${turned[@]}"
 folds=("${todos[@]}" -genosTestTodos few -genosTestPress todo-folds)
 check todo-folds-light light todo-folds "${folds[@]}"
