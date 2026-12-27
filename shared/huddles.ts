@@ -63,6 +63,9 @@ export type RefusalCode =
     | "full"
     | "unavailable"
     | "minutesUsed"
+    | "myMinutesUsed"
+    | "starterMinutesUsed"
+    | "onlyJoin"
     | "notInPlan"
     | "ended"
     | "demo"
@@ -86,6 +89,9 @@ const CODES: Record<string, RefusalCode> = {
     huddles_unavailable: "unavailable",
     huddle_minutes_used: "minutesUsed",
     huddle_total_minutes_used: "minutesUsed",
+    huddle_my_minutes_used: "myMinutesUsed",
+    huddle_starter_minutes_used: "starterMinutesUsed",
+    huddle_only_join: "onlyJoin",
     huddle_not_in_plan: "notInPlan",
     huddle_ended: "ended",
     huddle_demo: "demo",

@@ -250,7 +250,14 @@ async function codeOf(reply: Reply): Promise<string | undefined> {
     // The first workspace says it under the second name.
     const said = body?.code ?? body?.reason;
     // Used up, or never there: the same name, and the number tells them apart.
-    if (said === "huddle_minutes_used" && body?.monthlyMinutes === 0) return "huddle_not_in_plan";
+    if (said === "huddle_minutes_used" && body?.monthlyMinutes === 0) {
+        // Said of the person, who can join what others start; without it, of the whole team.
+        return body.needsPlan ? "huddle_only_join" : "huddle_not_in_plan";
+    }
+    // A huddle uses the minutes of who started it.
+    if (said === "huddle_total_minutes_used" && body?.minutesOf) {
+        return body.minutesOf === "you" ? "huddle_my_minutes_used" : "huddle_starter_minutes_used";
+    }
     return typeof said === "string" ? said : undefined;
 }
 
