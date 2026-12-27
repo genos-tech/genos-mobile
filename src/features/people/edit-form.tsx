@@ -1,5 +1,6 @@
 /** A form over the page it changes. Nothing is changed before "Save", nor lost without a question. */
 import { Stack, useRouter } from "expo-router";
+import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useEffect } from "react";
 import { Alert, Image, View } from "react-native";
 
@@ -25,6 +26,7 @@ export function EditForm({
     busy,
     problem,
     save,
+    saveIcon,
     saving,
     onSave,
     children,
@@ -41,6 +43,8 @@ export function EditForm({
     /** What the button says, when it is not "Save". */
     save?: string;
     saving?: string;
+    /** In place of the words, which then name the button for a screen reader. */
+    saveIcon?: SFSymbol;
     onSave: () => void;
     children: ReactNode;
 }) {
@@ -67,12 +71,21 @@ export function EditForm({
                 />
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
-                <Stack.Toolbar.Button
-                    {...confirmButton(!(changed || fresh) || !ready || busy)}
-                    onPress={onSave}
-                >
-                    {busy ? (saving ?? words.saving) : (save ?? words.save)}
-                </Stack.Toolbar.Button>
+                {saveIcon ? (
+                    <Stack.Toolbar.Button
+                        {...confirmButton(!(changed || fresh) || !ready || busy)}
+                        icon={saveIcon}
+                        accessibilityLabel={save ?? words.save}
+                        onPress={onSave}
+                    />
+                ) : (
+                    <Stack.Toolbar.Button
+                        {...confirmButton(!(changed || fresh) || !ready || busy)}
+                        onPress={onSave}
+                    >
+                        {busy ? (saving ?? words.saving) : (save ?? words.save)}
+                    </Stack.Toolbar.Button>
+                )}
             </Stack.Toolbar>
             <FormScreen onLayout={() => markScreenOpened(screen)}>
                 <Problem text={problem} />
