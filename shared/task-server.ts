@@ -1,10 +1,19 @@
 /** What the task screens ask of the server, as small rows of our own. */
-import { type Api, ApiError } from "./api";
+import { ApiError, type PatchApi } from "./api";
 import type { MediaKind } from "./body";
 import type { Person } from "./mentions";
 import type { Reaction } from "./reactions";
 import { type Project, myProjects, projectPeople } from "./projects";
 import { type ViaApp, viaApp } from "./via-app";
+import {
+    type RepeatAnswer,
+    type RepeatRule,
+    ruleBody,
+    type TaskRepeat,
+    type TaskRepeatBrief,
+    toRepeat,
+    toRepeatBrief,
+} from "./task-repeat";
 
 /** In the order of the web app. */
 export const STATUSES = [
@@ -40,6 +49,8 @@ export interface TaskRow {
     milestoneId: number | null;
     /** Missing in a page kept by an older version of the app. */
     sprintId?: number | null;
+    /** Null: it does not repeat. Missing: not known, or the server does not offer it. */
+    repeat?: TaskRepeatBrief | null;
 }
 
 /** One status as a project calls it. */
@@ -198,6 +209,8 @@ export interface NewMilestone {
 
 export interface TaskPage {
     task: TaskRow & {
+        /** As on a row, with all that the server says of it. */
+        repeat?: TaskRepeat | null;
         /** How much work it is. Missing in a page kept by an older version of the app. */
         effort?: string | null;
         /** Missing when they are not known, as in a page kept by an older version of the app. */
@@ -292,8 +305,14 @@ function toRow(row: Raw): TaskRow | null {
         isMilestone: row.isMilestone === true,
         milestoneId: numberOf(row.milestoneId),
         sprintId: numberOf(row.sprintId),
+        ...(row.repeat !== undefined && { repeat: toRepeatBrief(row.repeat) }),
     };
 }
+
+const repeatAnswer = (answer: Raw | null): RepeatAnswer => ({
+    repeat: toRepeat(answer?.repeat),
+    planAllows: answer?.planAllows !== false,
+});
 
 const toRows = (rows: Raw[]): TaskRow[] => rows.flatMap((row) => toRow(row) ?? []);
 
@@ -347,7 +366,7 @@ const isId = (value: unknown) => typeof value === "string" && !!value && value !
 
 const PREFERENCES = "/api/v2/user/notification-preferences/";
 
-export function createTaskServer(api: Api, teamId: string, userId: string) {
+export function createTaskServer(api: PatchApi, teamId: string, userId: string) {
     let known: Promise<Project[]> | null = null;
 
     const projects = () => {
@@ -793,6 +812,25 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             await api.delete(`/api/v2/task/${id}/reminder/`);
         },
 
+        /** The task's repeat as the server has it now, and whether this person may set one. */
+        async repeat(id: string): Promise<RepeatAnswer> {
+            return repeatAnswer(await api.get<Raw | null>(`/api/v2/task/${id}/repeat/`));
+        },
+
+        /** Starts one, or takes the place of its whole rule. A paused one stays paused. */
+        async setRepeat(id: string, rule: RepeatRule) {
+            await api.put(`/api/v2/task/${id}/repeat/`, ruleBody(rule));
+        },
+
+        async pauseRepeat(id: string, paused: boolean) {
+            await api.patch(`/api/v2/task/${id}/repeat/`, { paused });
+        },
+
+        /** Its tasks stay. */
+        async stopRepeat(id: string) {
+            await api.delete(`/api/v2/task/${id}/repeat/`);
+        },
+
         /** The task's own note, the first one that is no page under another. */
         async note(id: string, projectId: number): Promise<string | null> {
             const rows = rowsOf(
@@ -1010,6 +1048,8 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
                     ...row,
                     effort: named(card.effortLevel ?? whole?.effortLevel, "level") || null,
                     // Left out when they are not known: none must not be written over them.
+                    // Not from the row: the page holds all of it, and only `getTask` says it.
+                    repeat: whole?.repeat === undefined ? undefined : toRepeat(whole.repeat),
                     ...(whole && {
                         tags: toTags(whole.tags),
                         thread:

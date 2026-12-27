@@ -20,6 +20,7 @@ import { Problem } from "./problem";
 export function EditForm({
     screen,
     changed,
+    fresh,
     ready,
     busy,
     problem,
@@ -31,6 +32,8 @@ export function EditForm({
     /** For the simulator job. */
     screen: string;
     changed: boolean;
+    /** There is something to save although nothing was chosen here: it is new as it stands. */
+    fresh?: boolean;
     /** Whether it can be saved as it is. */
     ready: boolean;
     busy: boolean;
@@ -65,7 +68,7 @@ export function EditForm({
             </Stack.Toolbar>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
-                    {...confirmButton(!changed || !ready || busy)}
+                    {...confirmButton(!(changed || fresh) || !ready || busy)}
                     onPress={onSave}
                 >
                     {busy ? (saving ?? words.saving) : (save ?? words.save)}

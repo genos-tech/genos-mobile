@@ -4,6 +4,7 @@
  */
 import { huddleEs } from "./huddle-es";
 import { safetyEs } from "./safety-es";
+import { taskRepeatEs } from "./task-repeat-es";
 import { todoSetupEs } from "./todo-setup-es";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const es: Messages = {
     huddle: huddleEs,
     safety: safetyEs,
     todoSetup: todoSetupEs,
+    taskRepeat: taskRepeatEs,
     tabs: {
         chats: "Chats",
         inbox: "Bandeja",
@@ -358,6 +360,7 @@ export const es: Messages = {
                 task: "Recordatorio de esta tarea",
                 milestone: "Recordatorio de este hito",
             },
+            repeat: taskRepeatEs.notice,
             digest: "Resumen Genos",
             report: "Informe de Genos",
             aiApp: {

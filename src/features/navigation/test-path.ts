@@ -86,6 +86,8 @@ const SCREENS = [
     "/todo-repeat?id=2",
     // A milestone, for its star.
     "/task/test-task-180",
+    // A task that repeats or could: its sheet, and the list with its mark.
+    "/task-repeat?id=test-task-214",
     "/task/test-task-214/description?projectId=1",
     "/tasks",
     "/chat/test-chat-2/thread/test-chat-2-2",

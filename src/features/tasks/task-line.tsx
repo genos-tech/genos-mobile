@@ -10,12 +10,13 @@ import { ThemedText } from "@/components/themed-text";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openPeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
-import { useMessages } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, useIconScale } from "@/theme";
 import { format } from "@shared/format";
 import type { TaskRow } from "@shared/task-server";
 
+import { taskRuleWords } from "./repeat-words";
 import { dueText, PriorityBars, priorityName, StatusIcon } from "./status";
 import { isFinished, taskSwipe, useTaskAct } from "./use-task-swipe";
 
@@ -63,6 +64,15 @@ export const TaskLine = memo(function TaskLine({
     const { said } = t.tasks;
     const due = dueText(row, today, times, t);
     const below = under ? format(said.under, { count: under }) : "";
+    const language = useLanguage();
+    const { repeat } = row;
+    const rule = repeat
+        ? [
+              t.taskRepeat.name,
+              taskRuleWords(t, language, repeat),
+              repeat.paused ? t.taskRepeat.paused : "",
+          ]
+        : [];
     const label = [
         row.title,
         status,
@@ -72,6 +82,7 @@ export const TaskLine = memo(function TaskLine({
         row.priority ? format(said.priority, { name: priorityName(row.priority, t) }) : "",
         detail,
         below,
+        ...rule,
     ];
     const finished = isFinished(row);
     const { leading, trailing } = taskSwipe(t, row, (what) => act(row, what));
@@ -126,6 +137,13 @@ export const TaskLine = memo(function TaskLine({
                             <SymbolView name="calendar" tintColor={due.color} size={14 * scale} />
                             <Meta text={due.text} color={due.color} />
                         </View>
+                    ) : null}
+                    {repeat ? (
+                        <SymbolView
+                            name={repeat.paused ? "pause.circle" : "repeat"}
+                            tintColor={repeat.paused ? colors.textTertiary : colors.accentText}
+                            size={14 * scale}
+                        />
                     ) : null}
                     {row.priority ? <PriorityBars priority={row.priority} scale={scale} /> : null}
                     {row.isMilestone ? (

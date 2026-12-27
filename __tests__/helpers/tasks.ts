@@ -1,6 +1,6 @@
 /** The tasks with the real store and calls, and a small server that keeps the same rules. */
 import { createStore, migrate } from "@/features/offline/store";
-import { type Api, ApiError } from "@shared/api";
+import { ApiError, type PatchApi } from "@shared/api";
 import { createTaskServer } from "@shared/task-server";
 import { createTasks } from "@shared/tasks";
 
@@ -186,6 +186,30 @@ export class FakeTaskServer {
     }
 
     /** A reaction, or the new words of a comment. */
+    /** By the task's id: its repeat, as the server's answer has it. */
+    repeats: Record<string, Row | null> = {};
+    planAllows = true;
+
+    private async repeatWrite(method: "put" | "patch" | "delete", path: string, body: Row) {
+        if (!this.up) throw new ApiError("offline", undefined, false, true);
+        this.written.push({ path: `${method} ${path}`, body });
+        await this.slow;
+        const no = this.refuse.get(`write ${path}`);
+        if (no) throw no;
+        const id = path.split("/").at(-3)!;
+        if (method === "delete") this.repeats[id] = null;
+        else if (method === "patch") {
+            this.repeats[id] = { ...this.repeats[id], state: body.paused ? "paused" : "active" };
+        } else {
+            this.repeats[id] = {
+                state: "active",
+                date: "2026-12-25",
+                ...this.repeats[id],
+                ...body,
+            };
+        }
+    }
+
     private async amend(method: "post" | "put" | "delete", path: string, fields: Row) {
         if (!this.up) throw new ApiError("offline", undefined, false, true);
         this.written.push({ path: `${method} ${path}`, body: fields });
@@ -351,6 +375,10 @@ export class FakeTaskServer {
                 };
             }
         }
+        const repeat = /^\/api\/v2\/task\/(\d+)\/repeat\/$/.exec(path);
+        if (repeat) {
+            return { repeat: this.repeats[repeat[1]!] ?? null, planAllows: this.planAllows };
+        }
         if (/^\/api\/v2\/projects\/\d+\/statuses\/$/.test(path)) {
             return { statuses: this.statuses };
         }
@@ -369,14 +397,21 @@ export class FakeTaskServer {
             return JSON.parse(JSON.stringify(answer)) as T;
         },
         put: (path: string, body: Row) =>
-            path.endsWith("comment/") ? this.amend("put", path, body) : this.write(path, body),
+            path.endsWith("repeat/")
+                ? this.repeatWrite("put", path, body)
+                : path.endsWith("comment/")
+                  ? this.amend("put", path, body)
+                  : this.write(path, body),
+        patch: (path: string, body: Row) => this.repeatWrite("patch", path, body),
         post: (path: string, body: Row) =>
             path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
-        delete: (path: string, query: Query) =>
-            /dependency\/|attachment\/|reminder\//.test(path)
+        delete: (path: string, query: Query) => {
+            if (path.endsWith("repeat/")) return this.repeatWrite("delete", path, {});
+            return /dependency\/|attachment\/|reminder\//.test(path)
                 ? this.write(`delete ${path}`, { task_id: 0 })
-                : this.amend("delete", path, query),
-    } as unknown as Api;
+                : this.amend("delete", path, query);
+        },
+    } as unknown as PatchApi;
 }
 
 const open: (() => unknown)[] = [];
