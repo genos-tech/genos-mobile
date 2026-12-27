@@ -26,7 +26,7 @@ import { WebPartCheck } from "@/features/web-check/web-part-check";
 import { NotNotified } from "@/features/chat/not-notified";
 import { KeptViewKeeper } from "@/features/web/kept-view-keeper";
 import { useMessages } from "@/i18n";
-import { colors } from "@/theme";
+import { colors, useLargeText } from "@/theme";
 import { navigationTheme, sheetBar, solidBar } from "@/theme/navigation";
 import { isOpen } from "@shared/session";
 
@@ -41,6 +41,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 function Root() {
     const t = useMessages();
     const scheme = useColorScheme();
+    const largeText = useLargeText();
     const session = useSessionState();
     const [failure, setFailure] = useState<Error | null>(null);
     /** Then there is only one screen, and nothing else is needed for it. */
@@ -83,10 +84,12 @@ function Root() {
     // The launch screen stays up until it is known who is signed in, and what they had chosen.
     if (waiting) return null;
 
+    // At the large text sizes a low sheet shows a row or two: it opens to its full height.
+    const upFrom = (height: number) => (largeText ? [1] : [height, 1]);
     const sheet = {
         presentation: "formSheet",
         sheetGrabberVisible: true,
-        sheetAllowedDetents: [0.5, 1],
+        sheetAllowedDetents: upFrom(0.5),
         contentStyle: { backgroundColor: colors.raised },
     } satisfies ComponentProps<typeof Stack.Screen>["options"];
     return (
@@ -165,13 +168,13 @@ function Root() {
                         />
                         <Stack.Screen
                             name="move-folder"
-                            options={{ ...sheet, sheetAllowedDetents: [0.6, 1], title: "" }}
+                            options={{ ...sheet, sheetAllowedDetents: upFrom(0.6), title: "" }}
                         />
                         <Stack.Screen
                             name="remind"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.7, 1],
+                                sheetAllowedDetents: upFrom(0.7),
                                 title: t.remind.title,
                             }}
                         />
@@ -179,7 +182,7 @@ function Root() {
                             name="status"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.7, 1],
+                                sheetAllowedDetents: upFrom(0.7),
                                 title: t.status.title,
                             }}
                         />
@@ -203,7 +206,7 @@ function Root() {
                             name="delete-group"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.7, 1],
+                                sheetAllowedDetents: upFrom(0.7),
                                 title: t.chatPage.manage.delete.open,
                                 headerShown: false,
                             }}
@@ -216,7 +219,7 @@ function Root() {
                             name="todo"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.6, 1],
+                                sheetAllowedDetents: upFrom(0.6),
                                 title: t.todos.title,
                             }}
                         />
@@ -224,7 +227,7 @@ function Root() {
                             name="todo-tags"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.6, 1],
+                                sheetAllowedDetents: upFrom(0.6),
                                 title: t.todoSetup.tags.title,
                             }}
                         />
@@ -232,7 +235,7 @@ function Root() {
                             name="todo-repeats"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.6, 1],
+                                sheetAllowedDetents: upFrom(0.6),
                                 title: t.todoSetup.repeats.title,
                             }}
                         />
@@ -258,7 +261,7 @@ function Root() {
                         <Stack.Screen name="pick" options={{ ...sheet, title: "" }} />
                         <Stack.Screen
                             name="day"
-                            options={{ ...sheet, sheetAllowedDetents: [0.7, 1], title: "" }}
+                            options={{ ...sheet, sheetAllowedDetents: upFrom(0.7), title: "" }}
                         />
                         {/* What a row leads to, for who cannot hold it. */}
                         <Stack.Screen name="peek" options={{ ...sheet, ...solidBar, title: "" }} />
@@ -266,7 +269,7 @@ function Root() {
                             name="emoji"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.6, 1],
+                                sheetAllowedDetents: upFrom(0.6),
                                 title: t.emoji.title,
                                 headerShown: false,
                             }}
@@ -283,7 +286,7 @@ function Root() {
                             name="gif"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.6, 1],
+                                sheetAllowedDetents: upFrom(0.6),
                                 title: t.gif.title,
                                 headerShown: false,
                             }}
@@ -302,7 +305,7 @@ function Root() {
                             name="block"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.65, 1],
+                                sheetAllowedDetents: upFrom(0.65),
                                 title: t.safety.block.action,
                                 headerShown: false,
                             }}
@@ -350,7 +353,7 @@ function Root() {
                             name="notification-sound"
                             options={{
                                 ...sheet,
-                                sheetAllowedDetents: [0.7, 1],
+                                sheetAllowedDetents: upFrom(0.7),
                                 title: t.sound.title,
                             }}
                         />
