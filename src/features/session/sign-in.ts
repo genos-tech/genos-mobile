@@ -1,9 +1,18 @@
 /** The ways to sign in. Each answers once it is done, and leaves its result in `flow`. */
 import { appleSheet, canSignInWithApple } from "@/platform/apple-sign-in";
 import { log } from "@/platform/log";
-import { random, signInWindow } from "@/platform/browser";
+import { canReturnOverHttps, random, signInWindow } from "@/platform/browser";
 import { passkeySheet, passkeySite } from "@/platform/passkey";
-import { type Provider, type Refused, refused, type SignInAnswer } from "@shared/app-session";
+import {
+    APP_REDIRECT_URI,
+    type BrowserCode,
+    HTTPS_REDIRECT_URI,
+    type Provider,
+    type Refused,
+    refused,
+    type ReturnAddress,
+    type SignInAnswer,
+} from "@shared/app-session";
 import { startAttempt } from "@shared/browser-sign-in";
 
 import { flow } from "./flow";
@@ -85,19 +94,46 @@ export async function signInWithPasskey(): Promise<Refused | null> {
 
 export const confirmWithPasskey = () => secondStep(provePasskey);
 
+/** After iOS refused the https return once, the app uses its own address until it starts again. */
+let httpsRefused = false;
+
+/** Null when the window was closed, or its answer was not for this attempt. Rejects as the window. */
+async function askBrowser(
+    server: Session,
+    provider: Provider,
+    returnTo: ReturnAddress
+): Promise<BrowserCode | null> {
+    const attempt = await startAttempt(random, returnTo);
+    const address = await signInWindow(server.browserStartUrl(provider, attempt), returnTo);
+    return address ? attempt.read(address) : null;
+}
+
 export async function signInWithBrowser(provider: Provider): Promise<Refused | null> {
     if (!appSession) return refused("not-ready");
-    const notReady = await appSession.browserReady();
+    const wayBack: Promise<ReturnAddress | Refused> =
+        !httpsRefused && canReturnOverHttps()
+            ? appSession.browserReturn()
+            : Promise.resolve(APP_REDIRECT_URI);
+    const [notReady, returnTo] = await Promise.all([appSession.browserReady(), wayBack]);
     if (notReady) return notReady;
-    let address: string | null;
-    const attempt = await startAttempt(random);
+    if (typeof returnTo === "object") return returnTo;
+    const failed = (error: unknown) => {
+        log.error("session.browser_failed", {
+            name: (error as Error).name,
+            https: returnTo === HTTPS_REDIRECT_URI,
+        });
+        return null;
+    };
+    let code: BrowserCode | null;
     try {
-        address = await signInWindow(appSession.browserStartUrl(provider, attempt));
+        code = await askBrowser(appSession, provider, returnTo);
     } catch (error) {
-        log.error("session.browser_failed", { name: (error as Error).name });
-        address = null;
+        code = failed(error);
+        if (returnTo === HTTPS_REDIRECT_URI) {
+            httpsRefused = true;
+            code = await askBrowser(appSession, provider, APP_REDIRECT_URI).catch(failed);
+        }
     }
-    const code = address ? attempt.read(address) : null;
     if (!code) return refused("not-finished");
     return finish(await appSession.browserExchange(code), true);
 }

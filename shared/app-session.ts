@@ -100,10 +100,19 @@ export interface PasskeyProof {
 export interface BrowserCode {
     code: string;
     verifier: string;
+    /** The address it came back to. The server takes the code only together with it. */
+    returnTo: ReturnAddress;
 }
 
 export const APP_CLIENT_ID = "phone";
+/** Where the browser comes back to when iOS or the server does not offer the one below. */
 export const APP_REDIRECT_URI = "dev.genosai.app:/oauth";
+/**
+ * The same over https (MIP-4112): iOS gives it only to an app that the file of the website names, so
+ * no other app can ask for a sign-in in the name of Genos.
+ */
+export const HTTPS_REDIRECT_URI = "https://genosai.dev/oauth/app/return";
+export type ReturnAddress = typeof APP_REDIRECT_URI | typeof HTTPS_REDIRECT_URI;
 
 const SESSION = "/api/v2/app/session";
 const BROWSER = "/api/v2/oauth/app";
@@ -111,14 +120,19 @@ const BROWSER = "/api/v2/oauth/app";
 type Body = Record<string, unknown>;
 
 export function createAppSession({ base, send }: { base: string; send: Transport }) {
+    const accept = { Accept: "application/json" };
+
     /** Null when there is no answer. */
     async function post(path: string, body: Body): Promise<{ reply: Reply; body: Body } | null> {
         const reply = await send(`${base}${path}`, {
             method: "POST",
-            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            headers: { ...accept, "Content-Type": "application/json" },
             body: JSON.stringify(body),
         }).catch(() => null);
-        if (!reply) return null;
+        return reply && read(reply);
+    }
+
+    async function read(reply: Reply): Promise<{ reply: Reply; body: Body }> {
         const answer = await reply.json().catch(() => null);
         return { reply, body: isObject(answer) ? answer : {} };
     }
@@ -221,6 +235,17 @@ export function createAppSession({ base, send }: { base: string; send: Transport
             if (answer.body.error === "invalid_client") return refused("not-ready");
             return refusal(answer.reply, answer.body);
         },
+        /** Where the browser may come back to, for a phone that can take the https address. */
+        async browserReturn(): Promise<ReturnAddress | Refused> {
+            const url = `${base}${BROWSER}/return-address/`;
+            const reply = await send(url, { method: "GET", headers: accept }).catch(() => null);
+            if (!reply) return refused("offline");
+            // A server from before this question.
+            if (reply.status === 404) return APP_REDIRECT_URI;
+            const { body } = await read(reply);
+            if (reply.status !== 200) return refusal(reply, body);
+            return body.phone === HTTPS_REDIRECT_URI ? HTTPS_REDIRECT_URI : APP_REDIRECT_URI;
+        },
         /**
          * A nonce for one press of Sign in with Apple. Null when the server does not offer it,
          * or cannot be asked: the app then has no Apple button.
@@ -248,21 +273,24 @@ export function createAppSession({ base, send }: { base: string; send: Transport
                 accepted_terms: true,
                 team_name: teamName,
             }),
-        browserStartUrl: (provider: Provider, request: { challenge: string; state: string }) =>
+        browserStartUrl: (
+            provider: Provider,
+            request: { challenge: string; state: string; returnTo: ReturnAddress }
+        ) =>
             `${base}${BROWSER}/${provider}/start/?` +
             Object.entries({
                 client_id: APP_CLIENT_ID,
-                redirect_uri: APP_REDIRECT_URI,
+                redirect_uri: request.returnTo,
                 code_challenge: request.challenge,
                 code_challenge_method: "S256",
                 state: request.state,
             })
                 .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
                 .join("&"),
-        browserExchange: ({ code, verifier }: BrowserCode) =>
+        browserExchange: ({ code, verifier, returnTo }: BrowserCode) =>
             signIn(`${BROWSER}/exchange/`, {
                 client_id: APP_CLIENT_ID,
-                redirect_uri: APP_REDIRECT_URI,
+                redirect_uri: returnTo,
                 code,
                 code_verifier: verifier,
             }),

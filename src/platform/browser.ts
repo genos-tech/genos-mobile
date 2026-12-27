@@ -3,12 +3,14 @@
  * typed there, and only the app that opened it gets the answer.
  */
 import * as Crypto from "expo-crypto";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 
-import { APP_REDIRECT_URI } from "@shared/app-session";
+import { HTTPS_REDIRECT_URI, type ReturnAddress } from "@shared/app-session";
 import type { Randomness } from "@shared/browser-sign-in";
 import { pageUrl } from "@shared/web-part";
+
+import { passkeySite } from "./passkey";
 
 export const random: Randomness = {
     hex: (bytes) =>
@@ -19,10 +21,33 @@ export const random: Randomness = {
         }),
 };
 
-/** The address the browser came back with, or null when the person closed it. */
-export async function signInWindow(url: string): Promise<string | null> {
-    const result = await WebBrowser.openAuthSessionAsync(url, APP_REDIRECT_URI);
-    return result.type === "success" ? result.url : null;
+/**
+ * Whether iOS can give this app an https address of the website: from iOS 17.4, in a build that is
+ * linked to the website. That is the same link as for passkeys (`app.config.ts`).
+ */
+export function canReturnOverHttps(): boolean {
+    if (Platform.OS !== "ios" || passkeySite !== new URL(HTTPS_REDIRECT_URI).hostname)
+        return false;
+    const [major = 0, minor = 0] = String(Platform.Version).split(".").map(Number);
+    return major > 17 || (major === 17 && minor >= 4);
+}
+
+/**
+ * The address the browser came back with, or null when the person closed it. Rejects when it could
+ * not open.
+ */
+export async function signInWindow(url: string, returnTo: ReturnAddress): Promise<string | null> {
+    const result = await WebBrowser.openAuthSessionAsync(url, returnTo, {
+        preferUniversalLinks: returnTo === HTTPS_REDIRECT_URI,
+    });
+    if (result.type === "success") return result.url;
+    // iOS does not take this app for one of the website, and says so as if the window was closed.
+    // Only the text tells them apart: it names the website, in every language.
+    const { error } = result as { error?: string | null };
+    if (returnTo === HTTPS_REDIRECT_URI && passkeySite && error?.includes(passkeySite)) {
+        throw new Error("not-linked");
+    }
+    return null;
 }
 
 /** A page of the Genos website, in the browser and outside the app. */
