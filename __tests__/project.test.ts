@@ -89,3 +89,14 @@ test("the app asks the server through that fetch, and not another way", () => {
         expect(readFileSync(file, "utf8")).not.toContain("EXPO_PUBLIC_USE_RN_FETCH");
     }
 });
+
+test("each language of the app has every text iOS asks permission with", () => {
+    const uses = Object.keys(appConfig.locales?.ja ? (appConfig.locales.ja as any).ios : {});
+    expect(uses.length).toBeGreaterThan(0);
+    for (const locale of ["es", "fr", "zh-Hans", "hi", "ar"]) {
+        expect([locale, Object.keys((appConfig.locales?.[locale] as any).ios)]).toEqual([
+            locale,
+            uses,
+        ]);
+    }
+});
