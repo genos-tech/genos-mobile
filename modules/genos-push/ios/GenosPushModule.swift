@@ -36,10 +36,11 @@ public class GenosPushModule: Module {
         AsyncFunction("replies") { () -> [[String: Any]] in
             (PushReplyDelegate.waiting?.all() ?? []).map { answer in
                 var said: [String: Any] = [
-                    "id": answer.reply.id, "chat": answer.reply.chat, "text": answer.text,
-                    "at": answer.at,
+                    "id": answer.reply.id, "text": answer.text, "at": answer.at,
                 ]
+                said["chat"] = answer.reply.chat
                 said["thread"] = answer.reply.thread
+                said["task"] = answer.reply.task
                 said["team"] = answer.team
                 return said
             }

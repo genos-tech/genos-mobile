@@ -1910,6 +1910,7 @@ export const ja: Messages = {
         reply: "返信",
         send: "送信",
         placeholder: "メッセージ",
+        commentPlaceholder: "コメント",
         notSentTitle: "返信はまだ送信されていません",
         notSentBody: "Genosを開くと送信されます。",
     },

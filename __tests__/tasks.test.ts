@@ -775,6 +775,16 @@ describe("writing a comment", () => {
         expect(count()).toBe(3);
     });
 
+    test("one written outside the screens is sent with its id", async () => {
+        const { server, tasks } = await setup();
+        await tasks.commentOnce("1", hello(), "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e");
+        expect(server.written).toHaveLength(1);
+        expect(server.written[0]!.body).toMatchObject({
+            task_id: 1,
+            correlation_id: "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e",
+        });
+    });
+
     test("a no from the server is not asked twice", async () => {
         const { server, tasks, count } = await setup();
         server.refuse.set("write /api/v2/task/comment/", forbidden());

@@ -18,11 +18,13 @@ class NotificationService: UNNotificationServiceExtension {
         // Where expo-notifications reads the data of a notification from a server.
         var data: [String: Any] = ["url": words.url, "category": words.category]
         data["team"] = words.team
-        if let reply = words.reply {
+        if let reply = words.reply ?? words.commentReply {
             // With this name iOS offers the Reply, once the app has said what that looks like.
-            content.categoryIdentifier = PushReply.category
-            var given = ["id": reply.id, "pass": reply.pass, "chat": reply.chat]
+            content.categoryIdentifier = reply.category
+            var given = ["id": reply.id, "pass": reply.pass]
+            given["chat"] = reply.chat
             given["thread"] = reply.thread
+            given["task"] = reply.task
             data["reply"] = given
         }
         content.userInfo["body"] = data

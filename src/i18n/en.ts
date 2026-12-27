@@ -1914,6 +1914,7 @@ export const en = {
         reply: "Reply",
         send: "Send",
         placeholder: "Message",
+        commentPlaceholder: "Comment",
         notSentTitle: "Reply not sent yet",
         notSentBody: "Open Genos to send it.",
     },
