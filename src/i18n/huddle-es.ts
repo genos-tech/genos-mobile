@@ -177,6 +177,11 @@ export const huddleEs: Strings<typeof huddleEn> = {
         unavailable: "Los huddles no funcionan en este momento. Inténtalo de nuevo en un minuto.",
         minutesUsed:
             "Los minutos de huddle de este mes se han agotado. Habrá minutos nuevos el día 1.",
+        myMinutesUsed:
+            "Has agotado tus minutos de huddle de este mes. Habrá minutos nuevos el día 1 (UTC).",
+        starterMinutesUsed:
+            "La persona que inició este huddle ha agotado sus minutos de este mes. Habrá minutos nuevos el día 1 (UTC).",
+        onlyJoin: "Puedes unirte a los huddles que inicien otras personas, pero no iniciar uno.",
         notInPlan: "Los huddles no están disponibles en este equipo.",
         ended: "Este huddle acaba de terminar. Toca los auriculares para iniciar otro.",
         demo: "Los huddles no están disponibles en la demo.",
