@@ -1,8 +1,15 @@
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, ScrollView, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    Linking,
+    ScrollView,
+    type ScrollViewInstance,
+    View,
+} from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
@@ -17,6 +24,7 @@ import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
 import { useSize } from "@/platform/size";
 import { markScreenOpened } from "@/platform/simulator-check";
+import { useTestPress } from "@/platform/test-press";
 import { colors, icons, spacing, useIconScale, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import { statusNow } from "@shared/my-profile";
@@ -57,6 +65,8 @@ export function AccountScreen() {
         router.back();
         router.push("/team");
     };
+    const page = useRef<ScrollViewInstance>(null);
+    useTestPress("account-end", () => page.current?.scrollToEnd({ animated: false }));
     const words = t.account.leave;
     const leave = () =>
         Alert.alert(words.title, choose ? words.bodyTeams : words.body, [
@@ -73,6 +83,7 @@ export function AccountScreen() {
     return (
         <ScrollView
             {...size}
+            ref={page}
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.raised }}
             contentContainerStyle={{ gap: spacing.lg, paddingVertical: spacing.md }}
@@ -143,20 +154,22 @@ export function AccountScreen() {
                     onPress={() => router.push("/join-team")}
                 />
             </View>
-            <Row
-                place={ONLY}
-                icon="gearshape"
-                text={t.account.settings}
-                onPress={() => router.push("/settings")}
-            />
-            {huddlesOn ? (
+            <View>
                 <Row
-                    place={ONLY}
-                    icon={icons.huddle}
-                    text={t.huddle.settings.title}
-                    onPress={() => router.push("/huddle-settings")}
+                    place={{ first: true, last: !huddlesOn }}
+                    icon="gearshape"
+                    text={t.account.settings}
+                    onPress={() => router.push("/settings")}
                 />
-            ) : null}
+                {huddlesOn ? (
+                    <Row
+                        place={{ first: false, last: true }}
+                        icon={icons.huddle}
+                        text={t.huddle.settings.title}
+                        onPress={() => router.push("/huddle-settings")}
+                    />
+                ) : null}
+            </View>
             {safetyOn ? (
                 <Row
                     place={ONLY}

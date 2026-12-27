@@ -19,7 +19,7 @@ import { useMessages } from "@/i18n";
 import { dateOf, daysBetween, useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { colors, MIN_TOUCH } from "@/theme";
+import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
 import { format } from "@shared/format";
 import { nextDue } from "@shared/repeats";
 import { arrange, openCount, type TagFilter, type TodoEntry } from "@shared/todo-list";
@@ -52,6 +52,7 @@ export function useTodoPart(front: boolean): TodoPart {
     const times = useTimes();
     const today = useToday();
     const router = useRouter();
+    const large = useLargeText();
     const todos = useTodoActions();
     const { status, todos: all, tags, repeats, asOf, offline, putBack } = useTodos(front);
     const { tick, stays } = useTick();
@@ -273,12 +274,14 @@ export function useTodoPart(front: boolean): TodoPart {
                     <Line text={format(t.todos.offline, { time: times.moment(asOf, today) })} />
                 ) : null}
                 {tag === "all" ? null : (
-                    <Chip
-                        name={tagName}
-                        tint={shownTag && tagColors(shownTag)}
-                        back={t.todos.clearTag}
-                        onClear={() => setTag("all")}
-                    />
+                    <View style={{ paddingTop: spacing.sm }}>
+                        <Chip
+                            name={tagName}
+                            tint={shownTag && tagColors(shownTag)}
+                            back={t.todos.clearTag}
+                            onClear={() => setTag("all")}
+                        />
+                    </View>
                 )}
             </>
         ),
@@ -316,7 +319,8 @@ export function useTodoPart(front: boolean): TodoPart {
                                           : "tag"
                                 }
                                 tintColor={colors.text}
-                                size={22}
+                                // As the bar's own symbols, which grow a little with the text.
+                                size={large ? 26 : 22}
                             />
                         </View>
                     )}

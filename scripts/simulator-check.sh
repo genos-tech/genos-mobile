@@ -1125,6 +1125,7 @@ check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
+more check account-end-light light account-end "${account[@]}" -genosTestPress account-end
 # A person in several teams: the team that is open on every tab, the list of them, and the change.
 teams=(-genosTestSession 1 -genosTestTeams 1)
 check teams-chats-light light chats "${teams[@]}"

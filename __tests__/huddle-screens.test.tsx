@@ -629,6 +629,32 @@ describe("the settings", () => {
         expect(screen.getByLabelText("Mute")).toBeOnTheScreen();
     });
 
+    test("straight in after a tap on a notification waits for the chats, but not for ever", async () => {
+        saveHuddlePrefs({ checkOnJoin: false });
+        await setUp({ others: ["ben"] });
+        const known = mockChat;
+        mockChat = null;
+        const early = await render(<StartScreen channelId="c1" join />);
+        expect(screen.getByText("Joining…")).toBeOnTheScreen();
+        expect(join).not.toHaveBeenCalled();
+        mockChat = known;
+        await early.rerender(<StartScreen channelId="c1" join />);
+        await act(async () => {});
+        expect(join).toHaveBeenCalledTimes(1);
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
+        await early.unmount();
+        await act(async () => openCall()!.leave());
+
+        jest.useFakeTimers();
+        mockChat = null;
+        await render(<StartScreen channelId="c1" join />);
+        await act(async () => jest.advanceTimersByTime(3000));
+        jest.useRealTimers();
+        mockChat = known;
+        expect(screen.getByLabelText("Join")).toBeOnTheScreen();
+        expect(join).toHaveBeenCalledTimes(1);
+    });
+
     test("a no on the way straight in brings the window, which says why", async () => {
         saveHuddlePrefs({ checkOnJoin: false });
         await setUp({ others: ["ben"] });

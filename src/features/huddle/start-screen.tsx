@@ -34,6 +34,9 @@ import {
 import { huddlePrefs } from "./prefs";
 import { RoundButton } from "./round-button";
 
+/** So long a way straight in waits for the chats. Then the window comes. */
+const CHAT_MS = 3000;
+
 export function StartScreen({
     channelId,
     join,
@@ -58,9 +61,8 @@ export function StartScreen({
         () =>
             join &&
             !huddlePrefs().checkOnJoin &&
-            // The window says what one leaves, and the call needs a name.
-            (!call || call.channelId === channelId || call.phase === "moved") &&
-            !!chat
+            // The window says what one leaves.
+            (!call || call.channelId === channelId || call.phase === "moved")
     );
     const [starting, setStarting] = useState(straight);
     const camera = useCamera(wants.camera && !starting && !straight);
@@ -106,10 +108,19 @@ export function StartScreen({
         }
     };
     useTestPress("huddle-start", start);
+    // The call needs the chat's name. After a tap on a notification the chats are still being read.
+    const known = !!chat;
     const goStraight = useEffectEvent(() => {
         if (straight) void enter();
     });
-    useEffect(() => goStraight(), []);
+    const giveUp = useEffectEvent(() => {
+        if (straight) stay();
+    });
+    useEffect(() => {
+        if (known) return goStraight();
+        const late = setTimeout(() => giveUp(), CHAT_MS);
+        return () => clearTimeout(late);
+    }, [known]);
 
     const trouble = camera.trouble && t.problems.camera[camera.trouble];
     const Video = loadedMedia()?.HuddleVideo;

@@ -117,6 +117,8 @@ export function SwitchRow({
                 disabled={disabled}
                 onValueChange={onChange}
                 trackColor={{ true: colors.accent }}
+                // By itself it is at the top of its row.
+                style={{ alignSelf: "center" }}
             />
         </View>
     );
