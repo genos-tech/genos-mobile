@@ -4,6 +4,7 @@
  * changes globals.
  */
 import {
+    type AppleAudioConfiguration,
     AudioSession,
     registerGlobals,
     setupIOSAudioManagement,
@@ -105,6 +106,20 @@ const SENT: Record<Quality, { resolution: VideoResolution }> = {
     standard: { resolution: VideoPresets.h720.resolution },
     high: { resolution: VideoPresets.h1080.resolution },
 };
+/**
+ * As a phone call, also for who only listens. iOS plays sound without a microphone over the speaker, so it is told that
+ * this is a call too. It does not ask for the microphone: that comes with its first use.
+ */
+const AT_THE_EAR: AppleAudioConfiguration = {
+    audioCategory: "playAndRecord",
+    audioCategoryOptions: [
+        "mixWithOthers",
+        "allowBluetooth",
+        "allowBluetoothA2DP",
+        "allowAirPlay",
+    ],
+    audioMode: "voiceChat",
+};
 const FACING: Record<CameraSide, Facing> = { front: "user", back: "environment" };
 
 /** The system's own list of where the sound goes: the phone, its speaker, headphones, a car. */
@@ -145,7 +160,8 @@ export function createHuddleRoom(
 ): HuddleRoom<Picture> {
     // Before the sound of the call starts: it cannot be changed under it. Headphones come first
     // in both.
-    setupIOSAudioManagement(speaker);
+    if (speaker) setupIOSAudioManagement(true);
+    else setupIOSAudioManagement(false, { recording: AT_THE_EAR, playout: AT_THE_EAR });
     const room = new Room({
         // A picture that nobody looks at is not sent, nor made.
         adaptiveStream: true,

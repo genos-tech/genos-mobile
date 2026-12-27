@@ -9,7 +9,7 @@ const mockCreate = jest.fn(async (_: unknown) => mockTrack);
 jest.mock("@livekit/react-native", () => ({
     AudioSession: {},
     registerGlobals: () => {},
-    setupIOSAudioManagement: (speaker: boolean) => mockSound(speaker),
+    setupIOSAudioManagement: (...all: unknown[]) => mockSound(...all),
     VideoTrack: () => null,
 }));
 jest.mock("livekit-client", () => ({
@@ -81,5 +81,14 @@ test("the sound of each call is set up before it starts, speaker or ear", () => 
         createHuddleRoom(events, { camera: "front", quality: "standard", speaker });
     of(false);
     of(true);
-    expect(mockSound.mock.calls).toEqual([[false], [true]]);
+    // At the ear also while one only listens, which iOS plays over the speaker by itself.
+    const atTheEar = expect.objectContaining({
+        audioCategory: "playAndRecord",
+        audioMode: "voiceChat",
+        audioCategoryOptions: expect.not.arrayContaining(["defaultToSpeaker"]),
+    });
+    expect(mockSound.mock.calls).toEqual([
+        [false, { recording: atTheEar, playout: atTheEar }],
+        [true],
+    ]);
 });
