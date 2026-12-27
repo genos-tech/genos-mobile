@@ -74,6 +74,8 @@ const config: ExpoConfig = {
     userInterfaceStyle: "automatic",
     ios: {
         bundleIdentifier: id,
+        // One higher for each build sent to Apple under the same version: the store takes a number once.
+        buildNumber: "2",
         usesAppleSignIn: push,
         // A link of the website to a chat, task or note opens the app, and the app may use the
         // passkeys and saved passwords of the website. Which pages, and that this app may, the
