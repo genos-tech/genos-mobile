@@ -234,6 +234,14 @@ shot() {
         return 1
     fi
     if [ "$seen" != "$screen" ]; then
+        # On a busy Mac a screen can be there, or still on its way, without the app's note of it. An
+        # app that still runs is asked once more. One that ended is not: that is a failure.
+        if [ -z "${asked_again:-}" ] && running; then
+            echo "NOTE $name: the app runs but did not say that '$screen' opened, asking once more."
+            local asked_again=1
+            shot "$name" "$appearance" "$screen" "$@"
+            return
+        fi
         echo "FAIL $name: the screen '$screen' did not open (saw '${seen:-nothing}')." >&2
         return 1
     fi

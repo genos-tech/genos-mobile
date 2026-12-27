@@ -19,6 +19,8 @@ type Simulator = {
     ends?: number[];
     /** What the system's log says of such an end. */
     reason?: string;
+    /** Launches after which the app runs and does not say that the screen opened. */
+    silent?: number[];
 };
 
 const standIn = `
@@ -49,7 +51,7 @@ pgrep() { ! ended_now; }
 # What the app wrote, as PlistBuddy prints it.
 preference() {
     echo 'Dict {'
-    if ! ended_now; then echo '    genosOpenedScreen = sign-in'; fi
+    case " $SILENT " in *" $(count launches) "*) ;; *) ended_now || echo '    genosOpenedScreen = sign-in' ;; esac
     echo '}'
 }
 drawn() { return 0; }
@@ -58,7 +60,7 @@ sleep() { :; }
 `;
 
 let runs = 0;
-function shoot({ lingers = 0, ends = [], reason = "uninstalling app" }: Simulator) {
+function shoot({ lingers = 0, ends = [], reason = "uninstalling app", silent = [] }: Simulator) {
     const here = mkdtempSync(join(folder, `run-${++runs}-`));
     const file = join(here, "run.sh");
     writeFileSync(
@@ -69,6 +71,7 @@ function shoot({ lingers = 0, ends = [], reason = "uninstalling app" }: Simulato
             standIn,
             `folder='${here}' out='${here}' device=d app=a bundle=ai.example program=Example`,
             `LINGERS=${lingers} ENDS='${ends.join(" ")}' REASON='${reason}'`,
+            `SILENT='${silent.join(" ")}'`,
             "if shoot sign-in light sign-in; then echo passed; else echo failed; fi",
         ]
             .join("\n")
@@ -117,6 +120,20 @@ test("an app that ended for another reason fails", () => {
     const { result, calls } = shoot({ ends: [1], reason: "crashed" });
     expect(result).toBe("failed");
     expect(times(calls, "launch")).toBe(1);
+});
+
+test("an app that runs and did not say that its screen opened is asked once more", () => {
+    const { result, said, calls } = shoot({ silent: [1] });
+    expect(result).toBe("passed");
+    expect(said).toContain("NOTE sign-in: the app runs but did not say");
+    expect(times(calls, "launch")).toBe(2);
+});
+
+test("a screen that never opens fails after that one more try", () => {
+    const { result, said, calls } = shoot({ silent: [1, 2, 3] });
+    expect(result).toBe("failed");
+    expect(said).toContain("FAIL sign-in: the screen 'sign-in' did not open");
+    expect(times(calls, "launch")).toBe(2);
 });
 
 /** The checks that one of the Macs takes, out of `checks` of them. */
