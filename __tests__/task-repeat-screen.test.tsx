@@ -114,6 +114,32 @@ test("nothing is saved until something is changed", async () => {
     expect(disabled("Save")).toBe(false);
 });
 
+test("today is the day of the repeat's time zone, not this phone's", async () => {
+    // Noon in UTC on the 10th is already the 11th at +14.
+    jest.useFakeTimers({ advanceTimers: true, now: Date.parse("2027-01-10T12:00:00Z") });
+    const server = withTask({
+        ...monthly,
+        timeZone: "Pacific/Kiritimati",
+        date: "2027-01-01",
+        nextDate: "2027-01-02",
+    });
+    server.tasks = [task(1, { title: "Send the invoices", dueDate: "2027-01-01" })];
+    await show(server);
+    await act(async () => void chooseFrom("How often", "Daily"));
+    expect(screen.getByText(/^Next: .*January 11/)).toBeOnTheScreen();
+    jest.useRealTimers();
+});
+
+test("resuming with a new rule asks to resume first, so a refusal stores nothing", async () => {
+    const server = withTask({ ...monthly, state: "paused", pausedReason: "too_many_open" });
+    await show(server);
+    await act(async () => void chooseFrom("How often", "Daily"));
+    await fireEvent(screen.getByRole("switch", { name: "Paused" }), "valueChange", false);
+    await press("Save");
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(written(server).map(({ path }) => path)).toEqual([`patch ${PATH}`, `put ${PATH}`]);
+});
+
 test("it says why it is paused, and resuming changes no rule", async () => {
     const server = withTask({ ...monthly, state: "paused", pausedReason: "too_many_open" });
     await show(server);
