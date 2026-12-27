@@ -612,9 +612,11 @@ more check huddle-settings-end-japanese dark huddle-settings-end "${huddle[@]}" 
 more largest huddle-settings-end-large-text light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
 more check huddle-settings-off-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end -genosTestNotices off
 more check huddle-settings-quality-light light huddle-quality "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-quality
-more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs '{"checkOnJoin":false}'
+# In quotes of its own: iOS reads an argument that starts with a brace as a list of its own kind.
+straight='"{\"checkOnJoin\":false}"'
+more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs "$straight"
 huddle_in full
-more check huddle-straight-full-light light huddle "${huddle[@]}" "${window[@]}" -genosHuddlePrefs '{"checkOnJoin":false}'
+more check huddle-straight-full-light light huddle "${huddle[@]}" "${window[@]}" -genosHuddlePrefs "$straight"
 huddle_in call-2
 more check huddle-settings-call-light light huddle-settings "${huddle[@]}" "${settings[@]}"
 huddle_in call-5
