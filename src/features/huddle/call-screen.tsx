@@ -27,7 +27,7 @@ import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
 import { openChatOfCall, showPeople, showSettings } from "./open-huddle";
 import { ReactTray } from "./react-tray";
 import { ROUND, RoundButton } from "./round-button";
-import { canShareScreen, screenShare } from "./share-screen";
+import { askToShareScreen, canShareScreen, screenShare } from "./share-screen";
 import { SignalMarks } from "./signal-marks";
 import { ThingsLine } from "./things";
 import { timeOf, useEverySecond } from "./time";
@@ -243,7 +243,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                                 label={sharing ? t.share.stop : t.share.start}
                                 disabled={!connected}
                                 onPress={() =>
-                                    void (sharing ? screenShare.stop() : screenShare.start())
+                                    sharing ? void screenShare.stop() : askToShareScreen()
                                 }
                             />
                         ) : null}

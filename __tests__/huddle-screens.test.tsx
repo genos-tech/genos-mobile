@@ -1,7 +1,7 @@
 /** What a huddle shows, and what its buttons do. The media library itself needs an iPhone. */
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { AccessibilityInfo, Vibration } from "react-native";
+import { AccessibilityInfo, Alert, Vibration } from "react-native";
 
 import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
@@ -348,7 +348,12 @@ describe("the call", () => {
         await setUp({ others: ["ben"] });
         await enter();
         await drawCall();
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
         await fireEvent.press(screen.getByLabelText("Share screen"));
+        const [, text, buttons] = alert.mock.calls[0]!;
+        expect(text).toContain("notifications too");
+        expect(iOS.choose).not.toHaveBeenCalled();
+        await act(async () => buttons!.at(-1)!.onPress!());
         expect(iOS.choose).toHaveBeenCalledWith(expect.stringContaining("huddle"));
         // Nothing is shown before the person starts it in the window of iOS.
         expect(screen.queryByText("You are sharing your screen")).toBeNull();

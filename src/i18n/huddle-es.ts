@@ -75,6 +75,10 @@ export const huddleEs: Strings<typeof huddleEn> = {
     },
     share: {
         start: "Compartir pantalla",
+        askTitle: "¿Compartir tu pantalla?",
+        askText:
+            "Todos en la llamada ven todo lo que aparece en ella, también las notificaciones.",
+        go: "Continuar",
         stop: "Dejar de compartir",
         on: "Estás compartiendo tu pantalla",
         noCall: "Abre primero un huddle en Genos. Después comparte tu pantalla.",

@@ -75,6 +75,10 @@ export const huddleFr: Strings<typeof huddleEn> = {
     },
     share: {
         start: "Partager l’écran",
+        askTitle: "Partager votre écran ?",
+        askText:
+            "Tout le monde dans l’appel voit tout ce qui s’y affiche, notifications comprises.",
+        go: "Continuer",
         stop: "Arrêter le partage",
         on: "Vous partagez votre écran",
         noCall: "Ouvrez d’abord un huddle dans Genos. Partagez ensuite votre écran.",

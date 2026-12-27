@@ -2,6 +2,8 @@
  * Showing this phone's screen in the call. iOS takes the pictures from the moment the person starts
  * it in its own window. The call has them until it is stopped here, in iOS, or the call ends.
  */
+import { Alert } from "react-native";
+
 import { showToast } from "@/features/safety/toast";
 import { getMessages } from "@/i18n";
 import { log } from "@/platform/log";
@@ -56,5 +58,13 @@ export const screenShare = createScreenShare({
     noCall: () => getMessages().huddle.share.noCall,
     onFailed,
 });
+/** The person knows first what the others will see. Then iOS asks, and starts it. */
+export function askToShareScreen(): void {
+    const { share, preview } = getMessages().huddle;
+    Alert.alert(share.askTitle, share.askText, [
+        { text: preview.cancel, style: "cancel" },
+        { text: share.go, onPress: () => void screenShare.start() },
+    ]);
+}
 export const canShareScreen = phoneScreen.built;
 if (canShareScreen) screenShare.listen();
