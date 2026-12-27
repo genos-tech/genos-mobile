@@ -31,6 +31,19 @@ export async function fillWithTestFind(store: Pick<RecentStore, "setMark">): Pro
             project: "",
         });
     }
+    // More than the Notes tab shows at once, for the pictures of "Show all".
+    if (Settings.get("genosTestStar") === "many") {
+        for (const id of [1, 3, 6, 7, 8, 9]) {
+            const noteKind = id === 8 ? "task" : id === 9 ? "chat" : "personal";
+            favorites.push({
+                kind: "note",
+                id: `test-note-${id}`,
+                noteKind,
+                title: "",
+                place: "",
+            });
+        }
+    }
     await store.setMark("recent", JSON.stringify(recent));
     await store.setMark("favorites", JSON.stringify(favorites));
 }

@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
+import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -111,14 +112,15 @@ export function ReportCard({
         <View
             style={{
                 marginHorizontal: spacing.md,
-                padding: spacing.md,
+                // As the other cards of the Inbox, so their words stand in one line.
+                padding: ROW_START,
                 gap: spacing.sm,
                 borderRadius: radius.rows,
                 borderCurve: "continuous",
                 backgroundColor: colors.surface,
             }}
         >
-            <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
                 <View
                     style={{
                         width: 40,

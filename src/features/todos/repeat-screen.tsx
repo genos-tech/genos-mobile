@@ -8,9 +8,9 @@ import { useState } from "react";
 import { Alert, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { MenuRow } from "@/components/menu-row";
+import { MenuRow, ValueRow } from "@/components/menu-row";
 import { Message } from "@/components/message-view";
-import { CardRow, type Place } from "@/components/rows";
+import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { Press } from "@/components/press";
 import { SheetClose } from "@/components/sheet-close";
 import { TextField } from "@/components/text-field";
@@ -19,6 +19,7 @@ import { noonOf } from "@/features/capture/use-capture";
 import { EditForm } from "@/features/people/edit-form";
 import { useSaving } from "@/features/people/use-my-profile";
 import { openDay } from "@/features/pick/day";
+import { openPick } from "@/features/pick/pick";
 import { DaysField } from "@/features/projects/days-field";
 import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { useMessages } from "@/i18n";
@@ -33,6 +34,7 @@ import { TODO_TITLE_LENGTH } from "@shared/todo-server";
 
 import { NotLoaded } from "./not-loaded";
 import { fromMonday } from "./repeat-words";
+import { tagOptions, TodoTagChip } from "./tag-chip";
 import { useTodoActions, useTodos } from "./use-todos";
 
 const EVERY = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
@@ -263,7 +265,11 @@ export function RepeatScreen({ id }: { id: number | null }) {
                     />
                 ) : null}
                 {paused || (!dueToday && !next) ? null : (
-                    <ThemedText variant="footnote" accessibilityLiveRegion="polite">
+                    <ThemedText
+                        variant="footnote"
+                        accessibilityLiveRegion="polite"
+                        style={{ paddingHorizontal: ROW_START }}
+                    >
                         {dueToday
                             ? words.first
                             : format(words.next, { day: times.coming(noonOf(next!), now) })}
@@ -271,17 +277,29 @@ export function RepeatScreen({ id }: { id: number | null }) {
                 )}
                 {tags.length ? (
                     <View style={{ marginHorizontal: -spacing.md }}>
-                        <MenuRow
+                        <ValueRow
                             place={{ first: true, last: true }}
                             onSheet
                             name={t.todos.tag}
                             value={tag?.name ?? t.todos.noTag}
+                            shown={tag ? <TodoTagChip tag={tag} /> : undefined}
                             disabled={busy}
-                            items={[...tags, { id: null, name: t.todos.noTag }].map((one) => ({
-                                title: one.name,
-                                chosen: one.id === tagId,
-                                run: () => set({ tagId: one.id }),
-                            }))}
+                            onPress={() =>
+                                openPick(router, {
+                                    title: t.todos.tag,
+                                    options: [
+                                        ...tagOptions(tags, tagId),
+                                        {
+                                            key: "none",
+                                            name: t.todos.noTag,
+                                            selected: tagId === null,
+                                            shown: <ThemedText>{t.todos.noTag}</ThemedText>,
+                                        },
+                                    ],
+                                    onPick: (key) =>
+                                        set({ tagId: key === "none" ? null : Number(key) }),
+                                })
+                            }
                         />
                     </View>
                 ) : null}

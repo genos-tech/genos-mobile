@@ -45,8 +45,6 @@ const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
 };
 
 const WIDEST = 320;
-/** What was shared from another app goes on a task only. */
-const TASK_ONLY = ["task"] as const;
 
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
 export function CaptureScreen() {
@@ -90,7 +88,10 @@ function CaptureSheet({
     /** Where a file that goes with it is, for its picture. */
     uriOf: (id: string) => string | null;
 }) {
-    const t = useMessages().capture;
+    const {
+        capture: t,
+        share: { newTask },
+    } = useMessages();
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const room = useBarRoom();
@@ -157,25 +158,27 @@ function CaptureSheet({
             <Stack.Screen
                 options={{
                     // In the bar, so that the field starts high above the keyboard.
-                    headerTitle: () => (
-                        <View style={{ width: Math.min(room, WIDEST) }}>
-                            <Segments
-                                options={(files.length ? TASK_ONLY : CAPTURE_KINDS).map(
-                                    (kind) => ({
-                                        value: kind,
-                                        label: t.kinds[kind],
-                                        icon: ICONS[kind],
-                                    })
-                                )}
-                                value={draft.kind}
-                                onChange={(kind) => {
-                                    if (sending) return;
-                                    haptics.selection();
-                                    change({ kind });
-                                }}
-                            />
-                        </View>
-                    ),
+                    // Files that were shared from another app go on a task only: nothing to choose.
+                    title: files.length ? newTask : t.title,
+                    headerTitle: files.length
+                        ? undefined
+                        : () => (
+                              <View style={{ width: Math.min(room, WIDEST) }}>
+                                  <Segments
+                                      options={CAPTURE_KINDS.map((kind) => ({
+                                          value: kind,
+                                          label: t.kinds[kind],
+                                          icon: ICONS[kind],
+                                      }))}
+                                      value={draft.kind}
+                                      onChange={(kind) => {
+                                          if (sending) return;
+                                          haptics.selection();
+                                          change({ kind });
+                                      }}
+                                  />
+                              </View>
+                          ),
                 }}
             />
             <TextInput
@@ -193,7 +196,7 @@ function CaptureSheet({
                 submitBehavior={draft.kind === "note" ? "newline" : "submit"}
                 onSubmitEditing={() => void save()}
                 accessibilityLabel={t.title}
-                placeholder={t.placeholder}
+                placeholder={draft.kind === "task" ? t.placeholderTask : t.placeholder}
                 placeholderTextColor={colors.textTertiary}
                 selectionColor={colors.accent}
                 style={[
@@ -219,6 +222,7 @@ function CaptureSheet({
                                 sending || change({ files: files.filter((one) => one.id !== id) }),
                         }}
                         uriOf={uriOf}
+                        start={spacing.md}
                     />
                 ) : null}
                 {source ? (

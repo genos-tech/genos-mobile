@@ -28,6 +28,27 @@ export const filterName = (filter: TaskFilter, t: Messages): string =>
 const iconOf = (filter: TaskFilter) =>
     filter === "all" ? "tray.full" : filter === "mine" ? "person" : STATUS[filter].icon;
 
+/** The choices of a filter, the current one ticked. */
+const filterActions = (
+    filters: readonly TaskFilter[],
+    value: TaskFilter,
+    onChange: (filter: TaskFilter) => void,
+    t: Messages
+) =>
+    filters.map((filter) => (
+        <Stack.Toolbar.MenuAction
+            key={filter}
+            icon={iconOf(filter) as "circle"}
+            isOn={filter === value}
+            onPress={() => onChange(filter)}
+        >
+            {filterName(filter, t)}
+        </Stack.Toolbar.MenuAction>
+    ));
+
+const filterIcon = (value: TaskFilter) =>
+    value === "all" ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill";
+
 /** The button in the bar, with the system's menu. Not a component: the bar looks for the menu. */
 export const filterMenu = (
     filters: readonly TaskFilter[],
@@ -37,27 +58,26 @@ export const filterMenu = (
 ) => (
     <Stack.Toolbar.Menu
         key="filter"
-        icon={
-            value === "all"
-                ? "line.3.horizontal.decrease"
-                : "line.3.horizontal.decrease.circle.fill"
-        }
+        icon={filterIcon(value)}
         accessibilityLabel={
             value === "all"
                 ? t.tasks.filter.open
                 : `${t.tasks.filter.open}, ${filterName(value, t)}`
         }
     >
-        {filters.map((filter) => (
-            <Stack.Toolbar.MenuAction
-                key={filter}
-                icon={iconOf(filter) as "circle"}
-                isOn={filter === value}
-                onPress={() => onChange(filter)}
-            >
-                {filterName(filter, t)}
-            </Stack.Toolbar.MenuAction>
-        ))}
+        {filterActions(filters, value, onChange, t)}
+    </Stack.Toolbar.Menu>
+);
+
+/** The same choices as one line of another menu, where the bar has no room for a button. */
+export const filterSubmenu = (
+    filters: readonly TaskFilter[],
+    value: TaskFilter,
+    onChange: (filter: TaskFilter) => void,
+    t: Messages
+) => (
+    <Stack.Toolbar.Menu key="filter" icon={filterIcon(value)} title={t.tasks.filter.open}>
+        {filterActions(filters, value, onChange, t)}
     </Stack.Toolbar.Menu>
 );
 
@@ -71,9 +91,12 @@ export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () 
 export function Chip({
     name,
     back,
+    tint,
     onClear,
 }: {
     name: string;
+    /** The colors of what it shows, such as a tag. Otherwise it is grey. */
+    tint?: { ground: string; words: string };
     /** What a tap does, for a screen reader. */
     back: string;
     onClear: () => void;
@@ -100,13 +123,20 @@ export function Chip({
                     paddingStart: 14,
                     paddingEnd: 11,
                     borderRadius: radius.full,
-                    backgroundColor: colors.fill2,
+                    backgroundColor: tint?.ground ?? colors.fill2,
                 }}
             >
-                <ThemedText variant="secondary" style={{ fontWeight: "500", color: colors.text }}>
+                <ThemedText
+                    variant="secondary"
+                    style={{ fontWeight: "500", color: tint?.words ?? colors.text }}
+                >
                     {name}
                 </ThemedText>
-                <LineSymbol name="xmark" tintColor={colors.textSecondary} size={12} />
+                <LineSymbol
+                    name="xmark"
+                    tintColor={tint?.words ?? colors.textSecondary}
+                    size={12}
+                />
             </View>
         </Press>
     );

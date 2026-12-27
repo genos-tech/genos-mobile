@@ -1,6 +1,7 @@
 /** The call that runs, over every other screen: a tap opens it again. */
-import { usePathname } from "expo-router";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,7 +11,7 @@ import { useMessages } from "@/i18n";
 import { colors, icons, MIN_TOUCH, radius, spacing } from "@/theme";
 
 import { useCall } from "./huddle";
-import { goToCall } from "./open-huddle";
+import { goToCall, HUDDLE_SCREENS, isUnder } from "./open-huddle";
 import { timeOf, useEverySecond } from "./time";
 
 /** The bar at the top of a screen. The mark stands below it, where a large title leaves room. */
@@ -19,7 +20,9 @@ const BAR = 56;
 export function CallMark() {
     const call = useCall();
     const path = usePathname();
-    return call && path !== "/call" && path !== "/huddle" ? <Mark /> : null;
+    const { kind } = useGlobalSearchParams();
+    useEffect(() => isUnder(path, kind), [path, kind]);
+    return call && !HUDDLE_SCREENS.includes(path) ? <Mark /> : null;
 }
 
 function Mark() {

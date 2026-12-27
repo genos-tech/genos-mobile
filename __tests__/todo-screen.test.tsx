@@ -15,6 +15,7 @@ import { currentPick } from "@/features/pick/pick";
 import { dateOf } from "@/i18n/time";
 import { ApiError } from "@shared/api";
 
+import { chooseFrom } from "./helpers/menu";
 import { swipe } from "./helpers/swipes";
 import { FakeTaskServer, stopTasks, task, testTasks } from "./helpers/tasks";
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
@@ -177,7 +178,7 @@ test("many from earlier days: ten, and the others with one tap", async () => {
 test("the tag filter shows what it does, and one tap takes it back", async () => {
     await show(full());
     await screen.findByText("Print tickets");
-    await fireEvent.press(screen.getByRole("menuitem", { name: "Sales" }));
+    await chooseFrom("Filter", "Sales");
     expect(screen.queryByText("Print tickets")).toBeNull();
     expect(screen.getByLabelText("Call the museum. Tag Sales")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Sales. Show all to-dos again" }));
@@ -229,10 +230,10 @@ test("a change that the server refuses is told once, with its name", async () =>
 test("the menu leads to the tags and the repeating ones, also before there is a tag", async () => {
     await show(new FakeTodoServer());
     await act(async () => {});
-    expect(screen.getByRole("button", { name: "Tags and repeating to-dos" })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("menuitem", { name: "Edit tags" }));
+    const menu = "Tags and repeating to-dos";
+    await chooseFrom(menu, "Edit tags");
     expect(mockPush).toHaveBeenLastCalledWith("/todo-tags");
-    await fireEvent.press(screen.getByRole("menuitem", { name: "Repeating to-dos" }));
+    await chooseFrom(menu, "Repeating to-dos");
     expect(mockPush).toHaveBeenLastCalledWith("/todo-repeats");
 });
 

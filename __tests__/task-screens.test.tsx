@@ -15,6 +15,7 @@ import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { ProjectScreen } from "@/features/tasks/project-screen";
 import { currentPick } from "@/features/pick/pick";
+import { setWaitingComments } from "@/features/push/waiting-comments";
 import { TaskScreen } from "@/features/tasks/task-screen";
 import { TasksScreen } from "@/features/tasks/tasks-screen";
 import { WhoScreen } from "@/features/emoji/who-screen";
@@ -300,6 +301,16 @@ describe("a project", () => {
         expect(choices.get().project).toBe(1);
         await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
         expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
+    });
+
+    test("the filter is in the menu, and in the bar only while it is on", async () => {
+        await show(full(), <ProjectScreen id={1} />);
+        await screen.findByText("Print tickets");
+        expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Blocked" }));
+        expect(button("Filter, Blocked")).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
+        expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
     });
 
     test("a filter looks at every level", async () => {
@@ -888,6 +899,44 @@ describe("writing a comment", () => {
         expect(chats.get().drafts["task:1"]).toBe("");
     });
 
+    test("one typed in a notification that still waits stands over the field", async () => {
+        const waits = (task: string, text: string) => ({ id: text, task, text, at: 1 });
+        await setup();
+        await act(async () =>
+            setWaitingComments([waits("1", "From the lock screen"), waits("2", "Another task")])
+        );
+        expect(screen.getByText("From the lock screen")).toBeOnTheScreen();
+        expect(screen.getByText("Not sent yet")).toBeOnTheScreen();
+        expect(screen.queryByText("Another task")).toBeNull();
+        await act(async () => setWaitingComments([]));
+        expect(screen.queryByText("From the lock screen")).toBeNull();
+    });
+
+    test("one that waits can be had back in the field, or deleted", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const choose = (name: string) =>
+            act(async () =>
+                alert.mock.lastCall![2]!.find(({ text }) => text === name)!.onPress!()
+            );
+        const waits = (id: string, text: string) => ({ id, task: "1", text, at: 1 });
+        const { field, chats } = await setup(full(), { "task:1": "Half" });
+        const both = [waits("a", "First one"), waits("b", "Second one")];
+        await act(async () => setWaitingComments(both));
+
+        await fireEvent.press(screen.getByRole("button", { name: /First one/ }));
+        await choose("Edit");
+        expect(field.props.value).toBe("Half\nFirst one");
+        expect(chats.get().drafts["task:1"]).toBe("Half\nFirst one");
+        expect(screen.queryByRole("button", { name: /First one/ })).toBeNull();
+
+        await fireEvent.press(screen.getByRole("button", { name: /Second one/ }));
+        await choose("Delete");
+        expect(screen.queryByText("Second one")).toBeNull();
+        // A look at the phone that began before does not bring them back.
+        await act(async () => setWaitingComments(both));
+        expect(screen.queryByText("Second one")).toBeNull();
+    });
+
     test("a person of the project can be named", async () => {
         const { server, field } = await setup();
         await fireEvent.changeText(field, "@");
@@ -1442,7 +1491,9 @@ describe("the links and files of a task", () => {
         await waitFor(() =>
             expect(attachToTask).toHaveBeenCalledWith(
                 "1",
-                expect.objectContaining({ name: "a.pdf" })
+                expect.objectContaining({ name: "a.pdf" }),
+                // The new file's own id.
+                expect.any(String)
             )
         );
     });

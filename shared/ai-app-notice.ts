@@ -106,12 +106,28 @@ function sentence(meta: Row, words: AiAppWords): string {
     }
 }
 
-export function aiAppHeadline(meta: Row, words: AiAppWords): string {
+const appOf = (meta: Row) => text(meta.app) || "AI";
+
+/** The same, in three parts: the name of the app stands out in it as a person's does. */
+export function aiAppSentence(
+    meta: Row,
+    words: AiAppWords
+): { before: string; name: string; after: string } {
+    const whole = aiAppHeadline(meta, words);
+    const name = appOf(meta);
+    // Arabic has a mark for its direction in front of the name.
+    const [before = ""] = words.withApp.split("{app}");
+    return whole !== words.keyLeaked && whole.startsWith(before + name)
+        ? { before, name, after: whole.slice(before.length + name.length) }
+        : { before: whole, name: "", after: "" };
+}
+
+function aiAppHeadline(meta: Row, words: AiAppWords): string {
     // Of the key, which has no app in front of it.
     if (meta.verb === "revoked" && meta.kind === "app" && meta.action === "leaked_key") {
         return words.keyLeaked;
     }
-    return format(words.withApp, { app: text(meta.app) || "AI", sentence: sentence(meta, words) });
+    return format(words.withApp, { app: appOf(meta), sentence: sentence(meta, words) });
 }
 
 /** The web address of what it is about, or null when there is nothing left to open. */

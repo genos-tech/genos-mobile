@@ -4,7 +4,7 @@ import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { FormScreen } from "@/components/form-screen";
+import { FormScreen, InSight } from "@/components/form-screen";
 import { Notice } from "@/components/notice";
 import { Press } from "@/components/press";
 import { FieldCard, TextField, type TextFieldRef } from "@/components/text-field";
@@ -153,7 +153,15 @@ export function SignInScreen() {
             {humanCheckKey ? (
                 <HumanCheck ref={check} siteKey={humanCheckKey} language={t.languageCode} />
             ) : null}
-            {problem ? <Notice kind="error" text={problem} /> : null}
+            {!problem ? null : missing ? (
+                // The field that is missing takes the typing, and the form goes there.
+                <Notice kind="error" text={problem} />
+            ) : (
+                // Of the buttons far under it, it can be out of sight.
+                <InSight>
+                    <Notice kind="error" text={problem} />
+                </InSight>
+            )}
             <Button
                 variant="primary"
                 title={t.signIn.submit}

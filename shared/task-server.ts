@@ -880,9 +880,16 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             });
         },
 
-        /** Not safe to repeat: every call is one more comment. */
-        async comment(id: string, body: unknown[]) {
-            await api.post("/api/v2/task/comment/", { task_id: Number(id), comment_body: body });
+        /**
+         * Without a `correlationId` not safe to repeat: every call is one more comment. With one,
+         * the same call again adds nothing.
+         */
+        async comment(id: string, body: unknown[], correlationId?: string) {
+            await api.post("/api/v2/task/comment/", {
+                task_id: Number(id),
+                comment_body: body,
+                ...(correlationId && { correlation_id: correlationId }),
+            });
         },
 
         /** Adds the person's own reaction to a comment, or takes it back. Safe to repeat. */

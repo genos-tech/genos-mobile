@@ -180,6 +180,9 @@ test("the project's name in a bar opens its page", async () => {
     expect(router.push).toHaveBeenCalledWith("/project/7/profile");
     // A longer one ends before the bar's buttons, which are wider with large text, as here.
     const { width, fontScale } = Dimensions.get("window");
-    const room = width - (fontScale >= 1.5 ? 264 : 248);
-    expect(screen.getByRole("button")).toHaveStyle({ maxWidth: room });
+    const large = fontScale >= 1.5;
+    expect(screen.getByRole("button")).toHaveStyle({ maxWidth: width - (large ? 212 : 196) });
+    // With a third button after it, it has less.
+    await screen.rerender(<ProjectTitle id={7} name="Kiosk launch" third />);
+    expect(screen.getByRole("button")).toHaveStyle({ maxWidth: width - (large ? 264 : 248) });
 });

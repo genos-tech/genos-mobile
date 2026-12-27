@@ -20,6 +20,7 @@ jest.mock("@shared/outgoing", () => ({ createOutgoing: () => ({}) }));
 jest.mock("expo-crypto", () => ({}));
 
 const picked = { uri: "file:///cache/picked/a.jpg", name: "a.jpg", mime: "image/jpeg" };
+const FILE = "c1f3a5e7-0b2d-4c6e-8a90-1b3d5f7a9c0e";
 const answers = (...all: { status: number; problem?: string }[]) => {
     for (const { status, problem = "" } of all) {
         jest.mocked(upload).mockReturnValueOnce({
@@ -37,7 +38,7 @@ beforeEach(() => {
 
 test("it is sent by the app's transfer part, with the fields the route asks for", async () => {
     answers({ status: 401 }, { status: 201 });
-    await attachToTask("7", picked);
+    await attachToTask("7", picked, FILE);
     expect(jest.mocked(upload).mock.calls.map(([sent]) => sent.headers.Authorization)).toEqual([
         "Bearer first",
         "Bearer second",
@@ -51,6 +52,31 @@ test("it is sent by the app's transfer part, with the fields the route asks for"
     });
 });
 
+const sentIds = () => jest.mocked(upload).mock.calls.map(([sent]) => sent.fields!.correlation_id);
+
+test("every try for one file brings its id", async () => {
+    answers({ status: 0, problem: "network" }, { status: 201 });
+    await expect(attachToTask("7", picked, FILE)).rejects.toMatchObject({ kind: "offline" });
+    await attachToTask("7", picked, FILE);
+    expect(sentIds()).toEqual([FILE, FILE]);
+});
+
+test("a file without an id the server reads is sent as before", async () => {
+    answers({ status: 201 });
+    await attachToTask("7", picked, "no-id");
+    expect(jest.mocked(upload).mock.calls[0]![0].fields).toEqual({
+        task: "7",
+        attachment_id: "-1",
+        attached_type: "image/jpeg",
+    });
+});
+
+test("one added by an earlier try and taken off since is not an error", async () => {
+    answers({ status: 410 }, { status: 410 });
+    await attachToTask("7", picked, FILE);
+    await expect(attachToTask("7", picked, "no-id")).rejects.toMatchObject({ kind: "rejected" });
+});
+
 test.each([
     [{ status: 0, problem: "network" }, "offline"],
     [{ status: 0, problem: "missing" }, "server"],
@@ -58,7 +84,7 @@ test.each([
     [{ status: 500 }, "server"],
 ])("one that did not arrive says why: %o", async (answer, kind) => {
     answers(answer);
-    await expect(attachToTask("7", picked)).rejects.toMatchObject({ kind });
+    await expect(attachToTask("7", picked, FILE)).rejects.toMatchObject({ kind });
 });
 
 test("another team's data opens while something is on its way: it is not cleared away", () => {

@@ -9,14 +9,17 @@ import { ThemedText } from "./themed-text";
 export function ChoiceChip({
     name,
     selected,
+    tint,
     onPress,
 }: {
     name: string;
     selected: boolean;
+    /** The colors of a tag: its ground while it is chosen, else of a small mark before it. */
+    tint?: { ground: string; words: string };
     onPress: () => void;
 }) {
     const scale = useIconScale();
-    const color = selected ? colors.accentText : colors.text;
+    const color = selected ? (tint?.words ?? colors.accentText) : colors.text;
     return (
         <Press
             accessibilityRole="button"
@@ -30,7 +33,9 @@ export function ChoiceChip({
                 paddingVertical: spacing.sm,
                 paddingHorizontal: spacing.md,
                 borderRadius: radius.full,
-                backgroundColor: selected ? colors.accentSubtle : colors.sheetFill,
+                backgroundColor: selected
+                    ? (tint?.ground ?? colors.accentSubtle)
+                    : colors.sheetFill,
             }}
         >
             {selected ? (
@@ -40,6 +45,8 @@ export function ChoiceChip({
                     tintColor={color}
                     size={14 * scale}
                 />
+            ) : tint ? (
+                <SymbolView name="tag.fill" tintColor={tint.ground} size={14 * scale} />
             ) : null}
             <ThemedText variant="secondary" style={{ fontWeight: "500", color, flexShrink: 1 }}>
                 {name}

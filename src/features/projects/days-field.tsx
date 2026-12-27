@@ -1,6 +1,7 @@
 /** Days of the week: each is on or off, and one always stays. */
 import { Pressable, View } from "react-native";
 
+import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useLanguage, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -42,7 +43,9 @@ export function DaysField({
     };
     return (
         <View style={{ gap: spacing.xs }}>
-            <ThemedText variant="secondary">{label ?? t.project.workingDays}</ThemedText>
+            <ThemedText variant="secondary" style={{ paddingHorizontal: ROW_START }}>
+                {label ?? t.project.workingDays}
+            </ThemedText>
             <View
                 style={{
                     flexDirection: "row",
@@ -84,7 +87,11 @@ export function DaysField({
                     );
                 })}
             </View>
-            {under ? <ThemedText variant="footnote">{under}</ThemedText> : null}
+            {under ? (
+                <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
+                    {under}
+                </ThemedText>
+            ) : null}
         </View>
     );
 }

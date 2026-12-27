@@ -153,15 +153,15 @@ describe("invitations", () => {
     test("a wrong address is named, and nothing is sent", async () => {
         await as("owner");
         await render(<InviteScreen />);
-        expect(button("Send invites")).toBeDisabled();
+        expect(button("Send")).toBeDisabled();
         await fireEvent.changeText(
             screen.getByLabelText("Email addresses"),
             "ben@example.com clara@example"
         );
-        await fireEvent.press(button("Send invites"));
+        await fireEvent.press(button("Send"));
         expect(screen.getByText("Not an email address: clara@example")).toBeOnTheScreen();
         await fireEvent.changeText(screen.getByLabelText("Email addresses"), " , ");
-        await fireEvent.press(button("Send invites"));
+        await fireEvent.press(button("Send"));
         expect(screen.getByText("Enter at least one email address.")).toBeOnTheScreen();
         expect(admin.invite).not.toHaveBeenCalled();
     });
@@ -172,7 +172,7 @@ describe("invitations", () => {
         const typed = "ben@example.com, clara@example.com";
         await fireEvent.changeText(screen.getByLabelText("Email addresses"), typed);
         admin.invite.mockRejectedValueOnce(new ApiError("offline"));
-        await fireEvent.press(button("Send invites"));
+        await fireEvent.press(button("Send"));
         await settle();
         expect(screen.getByText("No connection. The addresses are still here.")).toBeOnTheScreen();
         expect(screen.getByLabelText("Email addresses")).toHaveProp("value", typed);
@@ -180,7 +180,7 @@ describe("invitations", () => {
             { email: "ben@example.com", status: "sent" },
             { email: "clara@example.com", status: "already_member" },
         ]);
-        await fireEvent.press(button("Send invites"));
+        await fireEvent.press(button("Send"));
         await settle();
         expect(screen.getByLabelText("ben@example.com, Invite sent")).toBeOnTheScreen();
         expect(screen.getByLabelText("clara@example.com, Already a member")).toBeOnTheScreen();

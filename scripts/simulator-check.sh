@@ -285,7 +285,7 @@ more() {
 }
 
 japanese=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
-# Arabic is not one of the app's languages yet. This turns the layout around, for the parts that move.
+# The layout turned around in English, for the parts that move.
 turned=(-RCTI18nUtil_allowRTL YES -RCTI18nUtil_forceRTL YES -AppleTextDirection YES \
     -NSForceRightToLeftWritingDirection YES)
 # largest <check arguments...>: at the largest text size the person can choose.
@@ -422,6 +422,8 @@ check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
+# Turned around, the line under a message that was not sent was cut off (MIP-4056).
+more largest chat-turned-large-text light chat "${chat[@]}" "${turned[@]}"
 # Messages of one person in a row, in a group.
 group_chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-8)
 check chat-group-light light chat "${group_chat[@]}"
@@ -584,6 +586,43 @@ for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
     more check "huddle-$scene-japanese" dark call "${huddle[@]}" -genosTestPath /call "${japanese[@]}"
     more largest "huddle-$scene-large-text" light call "${huddle[@]}" -genosTestPath /call
 done
+# What can be done in a call: a reaction or a hand, ringing others, and what is put on it.
+huddle_in call-5
+tray=(-genosTestPath /call -genosTestPress call-tray)
+check huddle-tray-light light call-tray "${huddle[@]}" "${tray[@]}"
+more check huddle-tray-japanese dark call-tray "${huddle[@]}" "${tray[@]}" "${japanese[@]}"
+more largest huddle-tray-large-text light call-tray "${huddle[@]}" "${tray[@]}"
+for sheet in people things; do
+    # With few people in the call, there are more to ring.
+    if [ "$sheet" = people ]; then huddle_in call-2; else huddle_in call-5; fi
+    over=(-genosTestPath "/call-$sheet")
+    check "huddle-$sheet-light" light "call-$sheet" "${huddle[@]}" "${over[@]}"
+    more check "huddle-$sheet-japanese" dark "call-$sheet" "${huddle[@]}" "${over[@]}" "${japanese[@]}"
+    more largest "huddle-$sheet-large-text" light "call-$sheet" "${huddle[@]}" "${over[@]}"
+done
+# The settings, from the account and from the call; and straight into a call, without the window.
+huddle_in live
+settings=(-genosTestPath /huddle-settings)
+check huddle-settings-light light huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-dark dark huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-japanese light huddle-settings "${huddle[@]}" "${settings[@]}" "${japanese[@]}"
+largest huddle-settings-large-text light huddle-settings "${huddle[@]}" "${settings[@]}"
+check huddle-settings-end-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
+more check huddle-settings-end-japanese dark huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end "${japanese[@]}"
+more largest huddle-settings-end-large-text light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
+more check huddle-settings-off-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end -genosTestNotices off
+more check huddle-settings-quality-light light huddle-quality "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-quality
+# In quotes of its own: iOS reads an argument that starts with a brace as a list of its own kind.
+straight='"{\"checkOnJoin\":false}"'
+more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs "$straight"
+huddle_in full
+more check huddle-straight-full-light light huddle "${huddle[@]}" "${window[@]}" -genosHuddlePrefs "$straight"
+huddle_in call-2
+more check huddle-settings-call-light light huddle-settings "${huddle[@]}" "${settings[@]}"
+huddle_in call-5
+# From the call to its chat, and to a task that is on it: the call is put away and goes on.
+check huddle-to-chat-light light call-chat "${huddle[@]}" -genosTestPath /call -genosTestPress call-chat
+more check huddle-to-task-light light call-thing "${huddle[@]}" "${over[@]}" -genosTestPress call-thing
 # The call goes on behind the other screens.
 huddle_in call-2
 check huddle-mark-light light chat "${huddle[@]}" "${group[@]}"
@@ -771,6 +810,12 @@ check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
 # Above the to-dos stands what is left of today's calendar; without Google, one row that closes.
 check todos-no-calendar-light light tasks "${todos[@]}" -genosTestCalendar none
+# A day with nothing in it: one bar.
+free=("${todos[@]}" -genosTestCalendar free)
+check todos-free-light light tasks "${free[@]}"
+check todos-free-dark dark tasks "${free[@]}"
+check todos-free-japanese light tasks "${free[@]}" "${japanese[@]}"
+largest todos-free-large-text light tasks "${free[@]}"
 check todos-turned light tasks "${todos[@]}" "${turned[@]}"
 folds=("${todos[@]}" -genosTestTodos few -genosTestPress todo-folds)
 check todo-folds-light light todo-folds "${folds[@]}"
@@ -792,6 +837,15 @@ check todo-remind-light light remind -genosTestSession 1 -genosTestPart todo \
 # Ticked just now, with the way back above the tab bar.
 check todo-ticked-light light todo-tick "${todos[@]}" -genosTestPress todo-tick
 check todo-ticked-dark dark todo-tick "${todos[@]}" -genosTestPress todo-tick
+# Its tag: the sheet to choose one, and the filter of the list with its menu.
+check todo-pick-tag-light light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+check todo-pick-tag-dark dark todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+more check todo-pick-tag-japanese light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag "${japanese[@]}"
+largest todo-pick-tag-large-text light todo-pick-tag "${todo[@]}" -genosTestPress todo-pick-tag
+check todo-filter-light light todo-filter "${todos[@]}" -genosTestPress todo-filter
+check todo-filter-dark dark todo-filter "${todos[@]}" -genosTestPress todo-filter "${japanese[@]}"
+check todo-filtered-light light todo-filtered "${todos[@]}" -genosTestPress todo-filtered
+more check todo-filtered-dark dark todo-filtered "${todos[@]}" -genosTestPress todo-filtered "${japanese[@]}"
 # The "+" of the bar: a to-do at once.
 new_todo=(-genosTestSession 1 -genosTestPath /new-todo)
 check new-todo-light light new-todo "${new_todo[@]}"
@@ -950,7 +1004,8 @@ check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosT
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title
 check task-tags-light light task-tags "${task[@]}" -genosTestPress task-tags
 check task-tags-dark dark task-tags "${task[@]}" -genosTestPress task-tags
-check task-add-light light task-add "${task[@]}" -genosTestPress task-end -genosTestPress task-add
+# The field comes up over the keyboard and the field for comments.
+check task-add-light light task-add "${task[@]}" -genosTestPress task-add
 check task-collaborators-light light task-collaborators "${task[@]}" \
     -genosTestPress task-collaborators
 check task-more-light light task-more "${task[@]}" -genosTestPress task-more
@@ -1067,11 +1122,12 @@ more check ask-earlier-dark dark ask-earlier "${earlier[@]}"
 more check ask-earlier-japanese light ask-earlier "${earlier[@]}" "${japanese[@]}"
 more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
-account=(-genosTestSession 1 -genosTestPath /account)
+account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
+more check account-end-light light account-end "${account[@]}" -genosTestPress account-end
 # A person in several teams: the team that is open on every tab, the list of them, and the change.
 teams=(-genosTestSession 1 -genosTestTeams 1)
 check teams-chats-light light chats "${teams[@]}"
@@ -1252,6 +1308,25 @@ touches() {
     fi
     echo "PASS touch: names open under a finger, and so does the list of teams."
 }
+# The other languages of the web app, one screen each, and Arabic, right to left, on the main ones.
+spanish=(-AppleLanguages '(es)' -AppleLocale es_ES)
+french=(-AppleLanguages '(fr)' -AppleLocale fr_FR)
+chinese=(-AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
+hindi=(-AppleLanguages '(hi)' -AppleLocale hi_IN)
+# Not ar_SA: it counts the days by another calendar.
+arabic=(-AppleLanguages '(ar)' -AppleLocale ar_AE "${turned[@]}")
+check chats-spanish light chats "${chats[@]}" "${spanish[@]}"
+check todos-french light tasks "${todos[@]}" "${french[@]}"
+check inbox-chinese light inbox "${inbox[@]}" "${chinese[@]}"
+check account-hindi light account "${account[@]}" "${hindi[@]}"
+check chats-arabic light chats "${chats[@]}" "${arabic[@]}"
+check chat-arabic light chat "${chat[@]}" "${arabic[@]}"
+check tasks-arabic light tasks "${tasks[@]}" "${arabic[@]}"
+check todos-arabic dark tasks "${todos[@]}" "${arabic[@]}"
+check notes-arabic light notes "${notes[@]}" "${arabic[@]}"
+check account-arabic light account "${account[@]}" "${arabic[@]}"
+largest chats-arabic-large-text light chats "${chats[@]}" "${arabic[@]}"
+
 if [ "$share" = 1 ] && ! touches; then
     failed=$((failed + 1))
 fi

@@ -19,6 +19,7 @@ import {
     type NotSent,
     notSent,
 } from "@/features/offline/store";
+import { appLocale } from "@/i18n";
 import { dateOf } from "@/i18n/time";
 import { databases, openDatabase, removeDatabases } from "@/platform/database";
 import { emojiFolder } from "@/platform/emoji-folder";
@@ -32,6 +33,7 @@ import { placeOf } from "@/platform/team-place";
 import { download } from "@/platform/transfer";
 import {
     afterCall,
+    heardOfNotices,
     onHuddleEvent,
     refreshHuddles,
     startHuddles,
@@ -371,7 +373,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             const uri = outgoing.uri(file.id);
             // Another try would not bring it back.
             if (!uri) throw new ApiError("rejected");
-            await attachToTask(taskId, { uri, name: file.name, mime: file.mime });
+            await attachToTask(taskId, { uri, name: file.name, mime: file.mime }, file.id);
         },
         // Also of a team that is not open: nothing else would ever say it.
         onFilesMissed: tellFilesMissed,
@@ -539,7 +541,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             server,
             teamId,
             // Only the language: the server does not know "ja-JP".
-            locale: () => getLocales()[0]?.languageCode ?? "en",
+            locale: () => appLocale(getLocales())?.languageCode ?? "en",
             draft: chats.get().drafts[ASK_DRAFT],
             keepDraft: (text) => chats.saveDraft(ASK_DRAFT, text),
             newId: () => Crypto.randomUUID(),
@@ -929,6 +931,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         subscribe: (channelId) =>
             void live.request("channel.subscribe", { channel_id: channelId }),
         blocked,
+        onPreferences: heardOfNotices,
         onError,
     });
     chatList = chats;

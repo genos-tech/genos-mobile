@@ -17,6 +17,7 @@ export const en = {
         open: "Quick capture",
         title: "Quick capture",
         placeholder: "What do you want to remember?",
+        placeholderTask: "What needs to be done?",
         line: "Write something down…",
         kinds: {
             todo: "To-Do",
@@ -986,11 +987,19 @@ export const en = {
         /** The heading over the rows that are always there: where the notes are. */
         browse: "Browse",
         recent: "Recent",
+        /** The last row of a list that has more than its first few, and the way back. */
+        showAll: "Show all ({count})",
+        showLess: "Show less",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",
         offline: "Offline. Notes as of {time}",
         empty: "No notes here",
+        /** Under the places, before there is a single note. */
+        none: {
+            title: "No notes yet",
+            body: "What you write down shows up here.",
+        },
         folder: {
             add: "New note or folder",
             newNote: "New note",
@@ -1358,6 +1367,9 @@ export const en = {
         terms: "Terms of Service",
         privacy: "Privacy Policy",
         agree: "By creating an account you agree to both.",
+        /** `{rules}` is `rules`, in the color of a link. The whole line opens the page. */
+        rulesLine: "Our {rules} say what is not allowed here.",
+        rules: "Community Rules",
         create: "Agree and create account",
         /** Goes back to the other ways to sign in. */
         back: "I already have an account",
@@ -1686,7 +1698,7 @@ export const en = {
         title: "Invite members",
         field: "Email addresses",
         hint: "One or more. Each person gets a link for their address only.",
-        send: "Send invites",
+        send: "Send",
         sending: "Sending…",
         invalid: "Not an email address: {emails}",
         empty: "Enter at least one email address.",
@@ -1888,7 +1900,7 @@ export const en = {
             line: "Connect Google again · as of {time}",
             one: "Connect one Google account again",
         },
-        offline: "Offline · as of {time}",
+        offline: "Offline. Calendar as of {time}",
         stale: "Couldn’t update · as of {time}",
         partial: "Some events are missing",
         offlineEmpty: {
@@ -1908,6 +1920,7 @@ export const en = {
         reply: "Reply",
         send: "Send",
         placeholder: "Message",
+        commentPlaceholder: "Comment",
         notSentTitle: "Reply not sent yet",
         notSentBody: "Open Genos to send it.",
     },

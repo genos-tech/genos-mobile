@@ -14,7 +14,9 @@ import { deviceId } from "@/platform/device-id";
 import { haptics } from "@/platform/haptics";
 import type { Picture } from "@/platform/huddle-room";
 import { log } from "@/platform/log";
+import { announce } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
+import { format } from "@shared/format";
 import {
     type Call,
     createHuddleCall,
@@ -22,6 +24,14 @@ import {
     type HuddleCall,
     type Wants,
 } from "@shared/huddle-call";
+import {
+    createHuddleNotices,
+    createNoticeServer,
+    type HuddleNotices,
+    type Notices,
+    type NoticeServer,
+} from "@shared/huddle-notices";
+import { type Thing, titleOfThing } from "@shared/huddle-things";
 import {
     createHuddles,
     createHuddleServer,
@@ -31,23 +41,31 @@ import {
     type LiveHuddle,
 } from "@shared/huddles";
 
+import { huddlePrefs } from "./prefs";
+
 export type { Picture };
 type Media = Pick<
     typeof import("@/platform/huddle-room"),
     "createHuddleRoom" | "openCamera" | "chooseSpeaker" | "HuddleVideo"
 >;
 
+type TitleOf = (thing: Thing, teamId: string) => Promise<string | null>;
+
 /** Only in a build with the simulator check, and in tests: invented people, no server. */
 interface Invented {
+    titleOf?: TitleOf;
     server: HuddleServer;
+    notices: NoticeServer;
     media: Media;
     names: Map<string, string>;
 }
 
 interface Parts {
+    titleOf: TitleOf;
     userId: string;
     huddles: Huddles;
     call: HuddleCall<Picture>;
+    notices: HuddleNotices;
 }
 
 const onError = (error: unknown) => log.warn("huddle.failed", { name: (error as Error).name });
@@ -89,20 +107,31 @@ interface Team {
     name: (userId: string) => string | undefined;
 }
 let team: Team | null = null;
+/** The one that was open when the call began: it knows who else is in the call's chat. */
+let teamOfCall: Team | null = null;
 /** Who was in a call, or rang, may not be in the team that opened meanwhile. */
 const names = new Map<string, string>();
 
 export function nameOf(userId: string | null): string | null {
     if (!userId) return null;
-    const name = team?.name(userId);
+    const name = team?.name(userId) || teamOfCall?.name(userId);
     if (name) names.set(userId, name);
     return name || (names.get(userId) ?? null);
 }
 
+/** Said wherever the person is in the app, for who does not see it. */
+function onHand(userId: string | null) {
+    const t = getMessages().huddle;
+    announce(format(t.signals.raised, { name: nameOf(userId) ?? t.people.someone }));
+}
+
 /** For the person who is signed in, at each team that opens. A call of theirs goes on. */
 export function startHuddles(userId: string, now: Team, test?: Invented): void {
-    team = now;
-    if (parts?.userId === userId) return;
+    if (parts?.userId === userId) {
+        if (parts.call.get()) teamOfCall ??= team;
+        team = now;
+        return;
+    }
     stopHuddles();
     team = now;
     if (test) {
@@ -118,15 +147,22 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
         server,
         huddles,
         userId,
-        createRoom: async (events) => (await loadMedia()).createHuddleRoom(events),
+        createRoom: async (events) => (await loadMedia()).createHuddleRoom(events, huddlePrefs()),
         onEnd,
         onStayFailed: () =>
             showToast({ text: getMessages().huddle.messages.stayFailed, tone: "problem" }),
+        onHand,
         onError,
     });
     huddles.subscribe(tell);
-    call.subscribe(tell);
-    parts = { userId, huddles, call };
+    call.subscribe(() => {
+        if (!call.get()) teamOfCall = null;
+        tell();
+    });
+    const titleOf: TitleOf =
+        test?.titleOf ?? (async (thing, teamId) => titleOfThing(api!, { teamId, userId }, thing));
+    const notices = createHuddleNotices(test?.notices ?? (api && createNoticeServer(api)));
+    parts = { userId, huddles, call, titleOf, notices };
     tell();
 }
 
@@ -135,6 +171,7 @@ export function stopHuddles(): void {
     const was = parts;
     parts = null;
     team = null;
+    teamOfCall = null;
     names.clear();
     was?.call.stop();
     was?.huddles.stop();
@@ -161,15 +198,28 @@ AppState.addEventListener("change", (state) => {
     if (state !== "inactive") void parts?.call.setFront(state === "active").catch(onError);
 });
 
+/** Null: this person cannot open it, or it is gone. */
+export const titleOf: TitleOf = async (thing, teamId) =>
+    parts ? parts.titleOf(thing, teamId) : null;
+
 export const openCall = (): HuddleCall<Picture> | null => parts?.call ?? null;
 export const openHuddles = (): Huddles | null => parts?.huddles ?? null;
 
-/** As they were last chosen before a huddle, while the app is open. */
-let lastWants: Wants = { microphone: true, camera: false };
-export const wantsBefore = (): Wants => lastWants;
-export const keepWants = (wants: Wants): void => {
-    lastWants = wants;
+/** What the person's settings start a huddle with. */
+export function wantsBefore(): Wants {
+    const { joinMicrophone, joinCamera } = huddlePrefs();
+    return { microphone: joinMicrophone, camera: joinCamera };
+}
+
+const NO_NOTICES = { get: () => null, subscribe: () => () => {} };
+/** Whether they are told of huddles. Null: not known yet. */
+export const useNotices = (): Notices | null => {
+    const notices = useSyncExternalStore(subscribe, () => parts?.notices) ?? NO_NOTICES;
+    return useSyncExternalStore(notices.subscribe, notices.get);
 };
+export const openNotices = (): HuddleNotices | null => parts?.notices ?? null;
+/** The notification settings, which the list of chats asks for with each connection. */
+export const heardOfNotices = (answer: unknown): void => void parts?.notices.heard(answer);
 
 export const useCall = (): Call<Picture> | null =>
     useSyncExternalStore(subscribe, () => parts?.call.get() ?? null);

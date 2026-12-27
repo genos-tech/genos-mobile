@@ -54,6 +54,47 @@ export function PlaceLine({
     );
 }
 
+/** The last row of a list that shows only its first few: opens the rest, or closes it again. */
+export function MoreLine({
+    title,
+    list,
+    open,
+    first,
+    last,
+    onPress,
+}: Place & {
+    title: string;
+    /** The heading of its list, so that a screen reader says which one it opens. */
+    list: string;
+    open: boolean;
+    onPress: () => void;
+}) {
+    const scale = useIconScale();
+    return (
+        <CardRow
+            first={first}
+            last={last}
+            label={`${title}, ${list}`}
+            expanded={open}
+            onPress={onPress}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: GAP,
+                minHeight: 44,
+                paddingVertical: 11,
+            }}
+        >
+            <ThemedText style={{ flex: 1, color: colors.accentText }}>{title}</ThemedText>
+            <SymbolView
+                name={open ? "chevron.up" : "chevron.down"}
+                tintColor={colors.accentText}
+                size={14 * scale}
+            />
+        </CardRow>
+    );
+}
+
 /** A note under a note is moved in, but never so far that its title has no room. */
 const STEP = 18;
 const DEEPEST = 4;

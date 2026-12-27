@@ -20,6 +20,7 @@ export const safetyJa: Strings<typeof safetyEn> = {
             private_info: "個人情報",
             other: "その他",
         },
+        rules: "コミュニティルール",
         note: "補足（任意）",
         noteHint: "伝えておきたいこと",
         sendTo: "送信先",

@@ -55,7 +55,7 @@ const id = production ? "dev.genosai.app" : "dev.genosai.app.dev";
 // needs the paid team too, and so does the folder of the share extension: they are in the same builds.
 const push = production || process.env.APP_PUSH === "1";
 
-/** What iOS shows when the app asks to use something. In Japanese under `locales`. */
+/** What iOS shows when the app asks to use something. In the other languages under `locales`. */
 const USES = {
     NSCameraUsageDescription: "To take a photo for a message, and to be seen in a huddle.",
     NSMicrophoneUsageDescription: "To be heard in a huddle.",
@@ -65,7 +65,7 @@ const USES = {
 const config: ExpoConfig = {
     name: production ? "Genos" : "Genos Dev",
     slug: "genos-mobile",
-    version: "0.1.0",
+    version: "1.0.0",
     scheme: production ? "genos" : "genos-dev",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
@@ -89,6 +89,9 @@ const config: ExpoConfig = {
             // A huddle goes on while the phone is locked or another app is in front (MIP-4003).
             // Needs no entitlement, so a free team can sign it.
             UIBackgroundModes: ["audio"],
+            // Only exempt encryption (standard protocols and the person's own data). The store asks at
+            // each upload unless the app says it; the lawyer agreed (MIP-3785).
+            ITSAppUsesNonExemptEncryption: false,
             // Read by `modules/genos-passkey`: without it the app has no passkey button.
             ...(push ? { GenosPasskeySite: site } : {}),
             NSAppTransportSecurity: {
@@ -105,6 +108,46 @@ const config: ExpoConfig = {
                 NSMicrophoneUsageDescription: "ハドルで声を届けるために使用します。",
                 NSPhotoLibraryUsageDescription:
                     "選択した写真をメッセージに添付するために使用します。",
+            },
+        },
+        es: {
+            ios: {
+                NSCameraUsageDescription:
+                    "Para hacer una foto para un mensaje y para que te vean en un huddle.",
+                NSMicrophoneUsageDescription: "Para que te oigan en un huddle.",
+                NSPhotoLibraryUsageDescription: "Para añadir a un mensaje las fotos que elijas.",
+            },
+        },
+        fr: {
+            ios: {
+                NSCameraUsageDescription:
+                    "Pour prendre une photo à joindre à un message et pour être vu dans un huddle.",
+                NSMicrophoneUsageDescription: "Pour être entendu dans un huddle.",
+                NSPhotoLibraryUsageDescription:
+                    "Pour ajouter à un message les photos que vous choisissez.",
+            },
+        },
+        "zh-Hans": {
+            ios: {
+                NSCameraUsageDescription:
+                    "用于拍摄要添加到消息中的照片，以及在抱团通话中让他人看到您。",
+                NSMicrophoneUsageDescription: "用于在抱团通话中让他人听到您。",
+                NSPhotoLibraryUsageDescription: "用于将您选择的照片添加到消息中。",
+            },
+        },
+        hi: {
+            ios: {
+                NSCameraUsageDescription: "संदेश के लिए फ़ोटो लेने और हडल में दिखाई देने के लिए।",
+                NSMicrophoneUsageDescription: "हडल में सुनाई देने के लिए।",
+                NSPhotoLibraryUsageDescription: "आपकी चुनी हुई फ़ोटो संदेश में जोड़ने के लिए।",
+            },
+        },
+        ar: {
+            ios: {
+                NSCameraUsageDescription:
+                    "لالتقاط صورة لرسالة، ولكي يراك الآخرون في مكالمة الهدل.",
+                NSMicrophoneUsageDescription: "لكي يسمعك الآخرون في مكالمة الهدل.",
+                NSPhotoLibraryUsageDescription: "لإضافة الصور التي تختارها إلى رسالة.",
             },
         },
     },
@@ -137,7 +180,13 @@ const config: ExpoConfig = {
                 microphonePermission: false,
             },
         ],
-        ["expo-localization", { supportsRTL: true, supportedLocales: ["en", "ja"] }],
+        [
+            "expo-localization",
+            {
+                supportsRTL: true,
+                supportedLocales: ["en", "ja", "es", "fr", "zh-Hans", "hi", "ar"],
+            },
+        ],
         [
             "expo-splash-screen",
             { backgroundColor: "#ffffff", dark: { backgroundColor: "#0d0b11" } },

@@ -2,7 +2,7 @@
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -15,11 +15,8 @@ import { markScreenOpened } from "@/platform/simulator-check";
 import { colors, spacing, useIconScale } from "@/theme";
 
 import { NotLoaded } from "./not-loaded";
-import { TagDot } from "./use-todo-acts";
+import { TodoTagChip } from "./tag-chip";
 import { useTodos } from "./use-todos";
-
-const DOT = 14;
-const GAP = 12;
 
 export function TagsScreen() {
     const t = useMessages();
@@ -52,19 +49,19 @@ export function TagsScreen() {
                         <CardRow
                             key={tag.id}
                             {...placeOf(index, tags.length)}
-                            indent={DOT * scale + GAP}
                             label={tag.name}
                             onPress={() => router.push(`/todo-tag?id=${tag.id}`)}
                             style={{
                                 flexDirection: "row",
                                 alignItems: "center",
-                                gap: GAP,
+                                gap: spacing.sm,
                                 minHeight: 52,
                                 paddingVertical: spacing.sm,
                             }}
                         >
-                            <TagDot color={tag.color} size={DOT * scale} />
-                            <ThemedText style={{ flex: 1 }}>{tag.name}</ThemedText>
+                            <View style={{ flex: 1, alignItems: "flex-start" }}>
+                                <TodoTagChip tag={tag} />
+                            </View>
                             <SymbolView
                                 name="chevron.forward"
                                 size={13 * scale}

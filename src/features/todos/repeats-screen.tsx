@@ -22,7 +22,7 @@ import { titleText } from "@shared/todo-list";
 
 import { NotLoaded } from "./not-loaded";
 import { ruleWords } from "./repeat-words";
-import { TagDot } from "./use-todo-acts";
+import { TodoTagChip } from "./tag-chip";
 import { useTodos } from "./use-todos";
 
 const ICON = 22;
@@ -107,20 +107,8 @@ export function RepeatsScreen() {
                                     </ThemedText>
                                     <ThemedText variant="footnote">{line}</ThemedText>
                                     {tag ? (
-                                        <View
-                                            style={{
-                                                flexDirection: "row",
-                                                alignItems: "center",
-                                                gap: 4,
-                                            }}
-                                        >
-                                            <TagDot color={tag.color} size={8 * scale} />
-                                            <ThemedText
-                                                variant="footnote"
-                                                style={{ flexShrink: 1 }}
-                                            >
-                                                {tag.name}
-                                            </ThemedText>
+                                        <View style={{ flexDirection: "row" }}>
+                                            <TodoTagChip tag={tag} />
                                         </View>
                                     ) : null}
                                 </View>

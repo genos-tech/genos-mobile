@@ -31,13 +31,15 @@ final class PushReplyDelegate: NotificationDelegate {
         @Field var reply = ""
         @Field var send = ""
         @Field var placeholder = ""
+        @Field var commentPlaceholder = ""
         @Field var notSentTitle = ""
         @Field var notSentBody = ""
 
         fileprivate var stored: [String: String] {
             [
                 "server": server, "reply": reply, "send": send, "placeholder": placeholder,
-                "notSentTitle": notSentTitle, "notSentBody": notSentBody,
+                "commentPlaceholder": commentPlaceholder, "notSentTitle": notSentTitle,
+                "notSentBody": notSentBody,
             ]
         }
     }
@@ -76,17 +78,25 @@ final class PushReplyDelegate: NotificationDelegate {
 
     static func offer() {
         guard let said, let reply = said["reply"], !reply.isEmpty else { return }
+        // A message and a comment: the field says which of the two is written.
+        UNUserNotificationCenter.current().setNotificationCategories([
+            category(PushReply.messageCategory, reply, said, said["placeholder"]),
+            category(PushReply.commentCategory, reply, said, said["commentPlaceholder"]),
+        ])
+    }
+
+    private static func category(
+        _ identifier: String, _ reply: String, _ said: [String: String], _ placeholder: String?
+    ) -> UNNotificationCategory {
         let action = UNTextInputNotificationAction(
             identifier: Self.action, title: reply,
             // On a locked phone it is unlocked first: nobody else answers as this person.
             options: [.authenticationRequired],
             icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
             textInputButtonTitle: said["send"] ?? reply,
-            textInputPlaceholder: said["placeholder"] ?? "")
-        UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(
-                identifier: PushReply.category, actions: [action], intentIdentifiers: [])
-        ])
+            textInputPlaceholder: placeholder ?? "")
+        return UNNotificationCategory(
+            identifier: identifier, actions: [action], intentIdentifiers: [])
     }
 
     func didReceive(
@@ -113,11 +123,16 @@ final class PushReplyDelegate: NotificationDelegate {
     private static func answer(_ text: String, to content: UNNotificationContent) -> PushAnswer? {
         guard let data = content.userInfo["body"] as? [String: Any],
             let given = data["reply"] as? [String: String],
-            let id = given["id"], let pass = given["pass"], let chat = given["chat"]
+            let id = given["id"], let pass = given["pass"],
+            given["chat"] != nil || given["task"] != nil
         else { return nil }
+        let task = given["task"]
+        // Where one that was not sent is read and sent: a comment's text goes to its task.
+        let url = task.map { "/workspace/tasks/task/\($0)" } ?? data["url"] as? String ?? ""
         return PushAnswer(
-            reply: PushReply(id: id, pass: pass, chat: chat, thread: given["thread"]),
-            team: data["team"] as? String, url: data["url"] as? String ?? "", text: text,
+            reply: PushReply(
+                id: id, pass: pass, chat: given["chat"], thread: given["thread"], task: task),
+            team: data["team"] as? String, url: url, text: text,
             at: (Date().timeIntervalSince1970 * 1000).rounded())
     }
 
@@ -168,7 +183,7 @@ final class PushReplyDelegate: NotificationDelegate {
         // Its text, where the app will not have it.
         content.body = kept ? said["notSentBody"] ?? "" : answer.text
         content.sound = .default
-        // A tap leads to the chat, where it is sent. The library gives the app the data of one from
+        // A tap leads to the chat or the task, where it is sent. The library gives the app the data of one from
         // the server from under "body", and that of one of our own as it is.
         content.userInfo["url"] = answer.url
         content.userInfo["team"] = answer.team

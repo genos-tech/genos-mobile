@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 
+import { Button } from "@/components/button";
 import { ActionRow } from "@/components/profile";
 import { placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
@@ -29,6 +30,61 @@ export function YouBlocked({ userId, name }: { userId: string; name: string }) {
     );
 }
 
+/** Whether this person is blocked, while report and block is on. */
+export function useIsBlocked(userId: string): boolean {
+    const state = useSafetyState();
+    return !!state?.on && state.ids.has(userId);
+}
+
+/** The big button on the page of a blocked person: what one comes there for. */
+export function UnblockButton({ userId, name }: { userId: string; name: string }) {
+    const t = useMessages().safety.block;
+    const safety = useSafety();
+    const blocked = useIsBlocked(userId);
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+    if (!safety || !blocked) return null;
+
+    const unblock = async () => {
+        if (busy) return;
+        setBusy(true);
+        setProblem(null);
+        const outcome = await safety.unblock(userId);
+        setBusy(false);
+        if (outcome === "done") {
+            haptics.success();
+            return announce(format(t.unblocked, { name }));
+        }
+        const text = outcome === "offline" ? t.offline : format(t.unblockFailed, { name });
+        haptics.error();
+        announce(text);
+        setProblem(text);
+    };
+
+    return (
+        <View style={{ alignItems: "center", gap: spacing.sm }}>
+            <Button
+                title={t.unblock}
+                variant="primary"
+                busy={busy}
+                onPress={() => void unblock()}
+            />
+            {problem ? (
+                <ThemedText
+                    variant="secondary"
+                    style={{
+                        color: colors.danger,
+                        textAlign: "center",
+                        marginHorizontal: spacing.lg,
+                    }}
+                >
+                    {problem}
+                </ThemedText>
+            ) : null}
+        </View>
+    );
+}
+
 export function PersonSafety({
     userId,
     name,
@@ -45,10 +101,8 @@ export function PersonSafety({
     const t = useMessages().safety;
     const safety = useSafety();
     const state = useSafetyState();
-    const [busy, setBusy] = useState(false);
-    const [problem, setProblem] = useState<string | null>(null);
+    const blocked = useIsBlocked(userId);
     const on = !!state?.on;
-    const blocked = state?.ids.has(userId) ?? false;
     const person = { id: userId, name, picture: picture || null, deleted: false };
     useTestPress("safety-person", on ? () => {} : null);
     useTestPress("safety-block", on ? () => openBlock(person) : null);
@@ -62,50 +116,26 @@ export function PersonSafety({
             person,
         });
 
-    const unblock = async () => {
-        if (busy) return;
-        setBusy(true);
-        setProblem(null);
-        const outcome = await safety.unblock(userId);
-        setBusy(false);
-        if (outcome === "done") {
-            haptics.success();
-            return announce(format(t.block.unblocked, { name }));
-        }
-        const text =
-            outcome === "offline" ? t.block.offline : format(t.block.unblockFailed, { name });
-        haptics.error();
-        announce(text);
-        setProblem(text);
-    };
-
+    // Taking a block back is the page's big button, so only the block is a row.
+    const rows = blocked ? 1 : 2;
     return (
-        <View style={{ gap: spacing.sm }}>
-            <View>
+        <View>
+            <ActionRow
+                place={placeOf(0, rows)}
+                icon="exclamationmark.bubble"
+                text={t.report.person}
+                color="danger"
+                onPress={report}
+            />
+            {blocked ? null : (
                 <ActionRow
-                    place={placeOf(0, 2)}
-                    icon="exclamationmark.bubble"
-                    text={t.report.person}
-                    color="danger"
-                    onPress={report}
-                />
-                <ActionRow
-                    place={placeOf(1, 2)}
+                    place={placeOf(1, rows)}
                     icon="nosign"
-                    text={blocked ? t.block.unblock : t.block.action}
-                    color={blocked ? "accentText" : "danger"}
-                    busy={busy}
-                    onPress={blocked ? () => void unblock() : () => openBlock(person)}
+                    text={t.block.action}
+                    color="danger"
+                    onPress={() => openBlock(person)}
                 />
-            </View>
-            {problem ? (
-                <ThemedText
-                    variant="secondary"
-                    style={{ color: colors.danger, marginHorizontal: spacing.lg }}
-                >
-                    {problem}
-                </ThemedText>
-            ) : null}
+            )}
         </View>
     );
 }

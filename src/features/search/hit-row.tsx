@@ -123,7 +123,7 @@ export const HitRow = memo(function HitRow({
                         {hit.rootId ? (
                             <SymbolView
                                 testID="mark-thread"
-                                name="arrowshape.turn.up.left"
+                                name="arrowshape.turn.up.backward"
                                 tintColor={colors.textTertiary}
                                 size={mark}
                             />

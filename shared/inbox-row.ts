@@ -1,5 +1,5 @@
 /** What the rows of the inbox say, and what they open. */
-import { aiAppHeadline, aiAppPath, type AiAppWords } from "./ai-app-notice";
+import { aiAppPath, aiAppSentence, type AiAppWords } from "./ai-app-notice";
 import { contentText, previewOf } from "./body";
 import type { RowWords } from "./chat-row";
 import { format } from "./format";
@@ -228,7 +228,7 @@ function appRow({ meta }: Feed, words: InboxWords): ActivityRow {
     const family = appFamily(meta.appFamily);
     return {
         picture: family ? { ai: family } : "app",
-        sentence: plain(aiAppHeadline(meta, words.aiApp)),
+        sentence: aiAppSentence(meta, words.aiApp),
         // One thing is named in the sentence already.
         text:
             items.length > 1

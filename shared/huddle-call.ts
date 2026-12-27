@@ -6,11 +6,15 @@
  *
  * The media server is behind `HuddleRoom`; `src/platform/huddle-room.ts` is the real one.
  */
+import { ApiError } from "./api";
+import { type CallReaction, createSignals, type SignalLine } from "./huddle-signals";
+import { type SharedThing, type Thing, thingKey } from "./huddle-things";
 import {
     type HuddlePerson,
     type Huddles,
     type HuddleServer,
     type JoinAnswer,
+    type LiveHuddle,
     readHuddle,
     refusalOf,
     RING_MS,
@@ -58,11 +62,15 @@ export interface RoomEvents {
     onPeople: () => void;
     onReconnecting: () => void;
     onReconnected: () => void;
+    /** What the app of somebody in the call sent, for `huddle-signals.ts`. */
+    onMessage: (from: string, text: string) => void;
+    onArrived: (id: string) => void;
+    onGone: (id: string) => void;
     /** Not called after `leave()`. */
     onClosed: (reason: CloseReason) => void;
 }
 
-export interface HuddleRoom<Picture = unknown> {
+export interface HuddleRoom<Picture = unknown> extends SignalLine {
     connect(url: string, token: string): Promise<void>;
     people(): RoomPerson<Picture>[];
     /** Both throw `DeviceFailed`. */
@@ -76,6 +84,8 @@ export interface HuddleRoom<Picture = unknown> {
 export interface CallPerson<Picture = unknown> extends RoomPerson<Picture> {
     /** Null until it is known whose place it is. */
     userId: string | null;
+    handUp: boolean;
+    reaction: CallReaction | null;
 }
 
 /**
@@ -99,9 +109,19 @@ export interface Call<Picture = unknown> {
     aloneSince: number | null;
     people: readonly CallPerson<Picture>[];
     problem: { device: Device; trouble: Trouble } | null;
-    /** In a direct chat that this person started: the other one's devices ring until then. */
+    /** In a direct chat where this person is alone: the other one's devices ring until then. */
     ringingUntil: number | null;
+    direct: boolean;
+    /** Whom this person rang into the call, and until when. */
+    rung: ReadonlyMap<string, number>;
+    /** Reactions and a raised hand can be sent. */
+    canReact: boolean;
+    /** The tasks and notes that people put on the call, newest first. */
+    things: readonly SharedThing[];
 }
+
+/** Why nobody was rung. */
+export type RingProblem = "tooMany" | "failed";
 
 /** Why a call ended that the person did not end. */
 export type EndReason = "ended" | "notConnected" | "removed" | "alone" | RefusalCode;
@@ -121,6 +141,7 @@ const TRUST_BREAK_MS = 60_000;
 const RETRY_MS = [0, 2_000, 4_000, 8_000, 15_000];
 /** Then it takes a tap: nobody's microphone goes on again long after they put the phone away. */
 const GIVE_UP_MS = 5 * 60_000;
+const DIRECT = 1;
 const BEAT_MS = 5_000;
 const ASK_WHO_AGAIN_MS = 3_000;
 /** These mend by themselves, so the call is tried again. */
@@ -129,7 +150,7 @@ const MENDS: readonly RefusalCode[] = ["unreachable", "unavailable", "tooManyTri
 export type HuddleCall<Picture = unknown> = ReturnType<typeof createHuddleCall<Picture>>;
 
 export function createHuddleCall<Picture = unknown>(options: {
-    server: Pick<HuddleServer, "live" | "join" | "stay">;
+    server: Omit<HuddleServer, "dismiss">;
     huddles: Pick<
         Huddles,
         "get" | "subscribe" | "refresh" | "note" | "left" | "isOver" | "answered"
@@ -140,11 +161,13 @@ export function createHuddleCall<Picture = unknown>(options: {
     /** The call is over and the person did not end it. */
     onEnd: (reason: EndReason) => void;
     onStayFailed: () => void;
+    /** Somebody else in the call raised a hand. Null: it is not known who. */
+    onHand?: (userId: string | null) => void;
     now?: () => number;
     onError?: (error: unknown) => void;
 }) {
     const { server, huddles, userId, createRoom, onEnd, onStayFailed } = options;
-    const { now = Date.now, onError = () => {} } = options;
+    const { now = Date.now, onError = () => {}, onHand = () => {} } = options;
     let call: Call<Picture> | null = null;
     let line: { room: HuddleRoom<Picture>; owners: Map<string, string> } | null = null;
     /** As the person left them, so that a reconnect brings them back. */
@@ -176,6 +199,12 @@ export function createHuddleCall<Picture = unknown>(options: {
         if (call) set({ ...call, ...change });
     };
 
+    const signals = createSignals({
+        onChange: () => showPeople(),
+        onHand: (id) => onHand(line?.owners.get(id) ?? null),
+        now,
+    });
+
     const learn = (owners: Map<string, string>, people: readonly HuddlePerson[]) =>
         people.forEach((person) => owners.set(person.id, person.userId));
 
@@ -197,7 +226,10 @@ export function createHuddleCall<Picture = unknown>(options: {
             people: inRoom.map((person) => ({
                 ...person,
                 userId: person.isMe ? userId : (owners.get(person.id) ?? null),
+                handUp: person.isMe ? signals.myHand() : signals.handOf(person.id),
+                reaction: person.isMe ? signals.myReaction() : signals.reactionOf(person.id),
             })),
+            canReact: signals.canSend(),
         });
         watchAlone(inRoom.length < 2);
     }
@@ -226,6 +258,7 @@ export function createHuddleCall<Picture = unknown>(options: {
         clearTimeout(alone);
         line?.room.leave();
         line = null;
+        signals.lost();
     }
 
     /** The app may have been asleep: then the clock stood still too. */
@@ -250,6 +283,7 @@ export function createHuddleCall<Picture = unknown>(options: {
         const was = call;
         turn += 1;
         dropLine();
+        signals.reset();
         clearInterval(clock);
         brokenAt = null;
         set(null);
@@ -262,6 +296,7 @@ export function createHuddleCall<Picture = unknown>(options: {
     function isElsewhere() {
         turn += 1;
         dropLine();
+        signals.reset();
         clearInterval(clock);
         patch({
             phase: "moved",
@@ -269,6 +304,7 @@ export function createHuddleCall<Picture = unknown>(options: {
             problem: null,
             aloneSince: null,
             ringingUntil: null,
+            canReact: false,
         });
     }
 
@@ -302,7 +338,11 @@ export function createHuddleCall<Picture = unknown>(options: {
                 camera: null,
                 screen: null,
                 speaking: false,
+                // A hand of mine stays up: it is said again once the call is back.
+                handUp: one.isMe && one.handUp,
+                reaction: null,
             })),
+            canReact: false,
             aloneSince: null,
         });
         retryLater();
@@ -381,10 +421,15 @@ export function createHuddleCall<Picture = unknown>(options: {
                     if (mine !== turn) return;
                     brokenAt = null;
                     patch({ phase: "connected" });
+                    signals.connected(room);
                     showPeople();
+                    void readThings();
                     if (call?.aloneSince) countAlone(call.aloneSince);
                 },
                 onClosed: (reason) => mine === turn && onClosed(reason),
+                onMessage: (from, text) => mine === turn && signals.received(from, text),
+                onArrived: (id) => mine === turn && signals.arrived(id),
+                onGone: (id) => mine === turn && signals.gone(id),
             });
         } catch (error) {
             return lost(error);
@@ -404,7 +449,9 @@ export function createHuddleCall<Picture = unknown>(options: {
         wantedHere = false;
         brokenAt = null;
         patch({ phase: "connected", joinedAt: call?.joinedAt ?? now(), retriesStopped: false });
+        signals.connected(room);
         showPeople();
+        void readThings();
         if (wanted.microphone) await setDevice("microphone", true);
         // Asked again: it may have been turned off while the microphone started.
         if (wanted.camera && front && mine === turn) await setDevice("camera", true);
@@ -434,8 +481,36 @@ export function createHuddleCall<Picture = unknown>(options: {
         );
     }
 
+    let askedThings = 0;
+    /** The chat's huddle as it was when they were asked for. */
+    let thingsOf: LiveHuddle | undefined;
+    async function readThings() {
+        if (!call || call.phase !== "connected") return;
+        const { huddleId, channelId } = call;
+        thingsOf = huddles.get().byChannel.get(channelId);
+        askedThings += 1;
+        const mine = askedThings;
+        // A server that has no such list says no: then nothing is on the call.
+        const things = await server.things(huddleId).catch(() => null);
+        if (things && mine === askedThings && call?.huddleId === huddleId) patch({ things });
+    }
+    /** Null when it was done. */
+    async function changeThings(change: (huddleId: string) => Promise<void>) {
+        if (!call) return "failed" as const;
+        try {
+            await change(call.huddleId);
+        } catch (error) {
+            onError(error);
+            return "failed" as const;
+        }
+        await readThings();
+        return null;
+    }
+
     // A place whose person was not known is named by the list that was asked for.
     const stopHearing = huddles.subscribe(() => {
+        // The server says that the huddle changed also when something is put on it.
+        if (call && huddles.get().byChannel.get(call.channelId) !== thingsOf) void readThings();
         if (line && call?.people.some((person) => person.userId === null)) showPeople();
     });
 
@@ -477,7 +552,8 @@ export function createHuddleCall<Picture = unknown>(options: {
             brokenAt = null;
             huddles.answered(answer.huddle.huddleId);
             // Nobody is in it, so this person is calling: in a direct chat the other one rings.
-            const calls = answer.huddle.channelKind === 1 && !answer.huddle.participants.length;
+            const direct = answer.huddle.channelKind === DIRECT;
+            const calls = direct && !answer.huddle.participants.length;
             set({
                 channelId,
                 chatName,
@@ -489,6 +565,10 @@ export function createHuddleCall<Picture = unknown>(options: {
                 people: [],
                 problem: null,
                 ringingUntil: calls ? now() + RING_MS : null,
+                direct,
+                rung: new Map(),
+                canReact: false,
+                things: [],
             });
             void open(answer, wants).catch(onError);
             return true;
@@ -528,6 +608,52 @@ export function createHuddleCall<Picture = unknown>(options: {
                 onStayFailed();
             }
         },
+        /** Who of the chat is not in the call and can be rung into it. */
+        ringable: (): Promise<string[]> =>
+            call ? server.ringable(call.huddleId) : Promise.resolve([]),
+        /**
+         * Rings one member of the chat into the call. What that person switched off is not told, so
+         * null (no problem) does not mean that something rang.
+         */
+        async ring(target: string): Promise<RingProblem | null> {
+            if (!call) return null;
+            const { huddleId } = call;
+            const until = now() + RING_MS;
+            const note = (change: (rung: Map<string, number>) => void) => {
+                if (call?.huddleId !== huddleId) return;
+                const rung = new Map(call.rung);
+                change(rung);
+                patch({ rung });
+            };
+            note((rung) => rung.set(target, until));
+            try {
+                await server.ring(huddleId, target);
+            } catch (error) {
+                onError(error);
+                note((rung) => rung.get(target) === until && rung.delete(target));
+                return error instanceof ApiError && error.status === 429 ? "tooMany" : "failed";
+            }
+            if (call?.huddleId === huddleId && call.direct && call.aloneSince !== null) {
+                patch({ ringingUntil: until });
+            }
+            return null;
+        },
+        putOn: (thing: Thing) => changeThings((id) => server.putOn(id, thing)),
+        async takeOff(thing: Thing) {
+            const key = thingKey(thing);
+            const before = call;
+            // It goes at once, and is back when the server says no.
+            askedThings += 1;
+            patch({ things: before?.things.filter((one) => thingKey(one) !== key) });
+            const problem = await changeThings((id) => server.takeOff(id, thing));
+            if (problem && before && call?.huddleId === before.huddleId) {
+                patch({ things: before.things });
+                void readThings();
+            }
+            return problem;
+        },
+        react: signals.react,
+        raiseHand: signals.raiseHand,
         toggle(device: Device): Promise<void> {
             const me = call?.people.find((person) => person.isMe);
             if (!me) return Promise.resolve();

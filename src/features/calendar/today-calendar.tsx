@@ -136,6 +136,8 @@ export function TodayCalendar() {
                             flexDirection: "row",
                             flexWrap: "wrap",
                             alignItems: "center",
+                            // Lines that can wrap stand at the top of a taller row without this.
+                            alignContent: "center",
                             columnGap: 10,
                             minHeight: MIN_TOUCH,
                             paddingVertical: spacing.sm,

@@ -10,10 +10,12 @@ import {
     AccessibilityInfo,
     ActivityIndicator,
     FlatList,
+    I18nManager,
     Linking,
     RefreshControl,
     View,
     Pressable,
+    type HostInstance,
 } from "react-native";
 
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
@@ -33,6 +35,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
+import { useOnCall } from "@/features/huddle/use-things";
 import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
@@ -58,6 +61,7 @@ import { dayOf, statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
+import { FieldInView } from "./field-in-view";
 import { openProject } from "./project-line";
 import {
     dueText,
@@ -96,7 +100,7 @@ const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
 const RELATION_ICON: Record<Relation, SymbolViewProps["name"]> = {
     milestone: "flag",
-    parent: "arrow.turn.left.up",
+    parent: I18nManager.isRTL ? "arrow.turn.right.up" : "arrow.turn.left.up",
     blockedBy: "nosign",
     blocking: "hand.raised",
 };
@@ -126,6 +130,7 @@ export function TaskScreen({
     const [pulled, setPulled] = useState(false);
     const [copied, setCopied] = useState(false);
     const list = useRef<FlatList<Row>>(null);
+    const content = useRef<HostInstance>(null);
     const ready = page.status === "ready";
     const { value } = page;
     const folds = useFolds(value?.children, value?.comments, commentId);
@@ -260,6 +265,9 @@ export function TaskScreen({
                   })
             : null;
     useTestPress("task-ask", askGenos);
+    const onCall = useOnCall(
+        task?.projectId ? { kind: "task", id: Number(task.id), projectId: task.projectId } : null
+    );
     const comments = useCommentActions(task, address, (link) => void copy(link));
 
     return (
@@ -282,6 +290,11 @@ export function TaskScreen({
                         {askGenos ? (
                             <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>
                                 {t.ask.open}
+                            </Stack.Toolbar.MenuAction>
+                        ) : null}
+                        {onCall ? (
+                            <Stack.Toolbar.MenuAction icon={onCall.icon} onPress={onCall.run}>
+                                {onCall.title}
                             </Stack.Toolbar.MenuAction>
                         ) : null}
                         <Stack.Toolbar.MenuAction icon="link" onPress={() => void copy(address)}>
@@ -321,9 +334,10 @@ export function TaskScreen({
                 }
             >
                 {(covered) => (
-                    <>
+                    <FieldInView list={list} content={content} covered={covered}>
                         <FlatList
                             ref={list}
+                            innerViewRef={content}
                             data={rows}
                             keyExtractor={keyOf}
                             renderItem={({ item }) =>
@@ -450,7 +464,7 @@ export function TaskScreen({
                             }
                         />
                         <UndoBar over={covered} />
-                    </>
+                    </FieldInView>
                 )}
             </ListWithField>
         </>
@@ -909,6 +923,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 flexDirection: large ? "column" : "row",
                 flexWrap: large ? "nowrap" : "wrap",
                 alignItems: large ? "flex-start" : "center",
+                alignContent: "center",
                 justifyContent: "space-between",
                 columnGap: spacing.md,
                 rowGap: 4,

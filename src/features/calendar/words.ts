@@ -1,8 +1,9 @@
 /** How an event is put into words, the same in the list and on its own screen. */
 import { useLocales } from "expo-localization";
 import { useMemo } from "react";
+import { I18nManager } from "react-native";
 
-import { useMessages } from "@/i18n";
+import { appLocale, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { addDays, type CalendarEvent, dayOf, timeOf } from "@shared/calendar";
 import { format } from "@shared/format";
@@ -13,7 +14,7 @@ const noon = (day: string): number => new Date(`${day}T12:00:00`).getTime();
 export function useCalendarWords() {
     const t = useMessages();
     const times = useTimes();
-    const locale = useLocales()[0]?.languageTag ?? "en";
+    const locale = appLocale(useLocales())?.languageTag ?? "en";
     return useMemo(() => {
         const long = new Intl.DateTimeFormat(locale, {
             weekday: "long",
@@ -40,7 +41,8 @@ export function useCalendarWords() {
                 const starts = times.clock(event.start);
                 const ends = last > on ? short.format(event.end) : times.clock(event.end);
                 // It began on a day before: only its end says something here.
-                return first < on ? ["→", ends] : [starts, ends];
+                // An arrow does not turn with the layout by itself.
+                return first < on ? [I18nManager.isRTL ? "←" : "→", ends] : [starts, ends];
             },
             /** The day and the time in full, for the event's own screen. */
             when(event: CalendarEvent, today: string): string[] {

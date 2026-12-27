@@ -590,6 +590,15 @@ export function createTasks(options: TasksOptions) {
         },
 
         /**
+         * One that was written outside of the app's screens, under an id it was maybe sent with
+         * already: it is added once, however often it is sent. Rejects as every request does.
+         */
+        async commentOnce(id: string, body: unknown[], correlationId: string): Promise<void> {
+            await online().comment(id, body, correlationId);
+            void refresh(`task:${id}`);
+        },
+
+        /**
          * Adds the person's reaction to a comment, or takes it back when it is there. Shown at
          * once; rejects when the server does not take it, and it is as before.
          */

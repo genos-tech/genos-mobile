@@ -1,4 +1,5 @@
 /** Putting links and files on a task, and taking them off. */
+import * as Crypto from "expo-crypto";
 import { useState } from "react";
 import { Alert, Linking } from "react-native";
 
@@ -56,7 +57,7 @@ export function useAttach(task: TaskPage["task"]) {
             try {
                 const picked = await prepare(original);
                 try {
-                    await attachToTask(id, picked);
+                    await attachToTask(id, picked, Crypto.randomUUID());
                 } finally {
                     discard(picked.uri);
                 }

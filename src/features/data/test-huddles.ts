@@ -4,6 +4,7 @@
  * `scripts/check-bundle.mjs` proves that a bundle without the check does not contain it.
  *
  * - live: a huddle runs in a group, and it can be joined
+ * - full: as live, but it takes nobody more
  * - ring, missed: somebody calls, or did
  * - call-2, call-5: in a call with that many people
  * - call-alone, call-ringing, call-blocked, call-moved: in a call where that happened
@@ -18,6 +19,9 @@ import {
     type HuddleRoom,
     type RoomPerson,
 } from "@shared/huddle-call";
+
+import type { SharedThing } from "@shared/huddle-things";
+import { HuddleRefused } from "@shared/huddles";
 
 import { testId } from "./test-names";
 
@@ -45,18 +49,33 @@ export async function testHuddles(userId: string): Promise<Test> {
         huddleId: "test-huddle-1",
         channelId: calling ? DIRECT : GROUP,
         channelKind: calling ? 1 : 2,
-        participants: scene === "live" ? people(3) : calling && !inCall ? people(2).slice(1) : [],
+        participants:
+            scene === "live" || scene === "full"
+                ? people(3)
+                : calling && !inCall
+                  ? people(2).slice(1)
+                  : [],
         maxParticipants: 25,
         ageSeconds: scene === "missed" ? 40 : 1,
     };
+    let noticeSettings: Record<string, unknown> = { huddle_start: false };
     const joined = { ...huddle, participants: inCall ? people(others) : people(3) };
     const me = { id: "test-huddle-me", userId };
 
     function createHuddleRoom(events: {
         onPeople: () => void;
+        onMessage: (from: string, text: string) => void;
         onClosed: (reason: CloseReason) => void;
     }): HuddleRoom<never> {
         let micOn = false;
+        /** A hand, and a reaction that is still there when the picture is taken. */
+        function signal() {
+            events.onMessage(joined.participants[1]!.id, '{"t":"hand","up":true}');
+            const react = () =>
+                events.onMessage(joined.participants[2]!.id, '{"t":"react","e":"🎉"}');
+            react();
+            setInterval(react, 3000);
+        }
         const person = (id: string, more: Partial<RoomPerson<never>>): RoomPerson<never> => ({
             id,
             isMe: false,
@@ -69,6 +88,7 @@ export async function testHuddles(userId: string): Promise<Test> {
         return {
             connect: async () => {
                 if (what === "moved") setTimeout(() => events.onClosed("moved"), 100);
+                if (what === "5") setTimeout(signal, 500);
             },
             people: () => [
                 ...joined.participants.map(({ id }, at) =>
@@ -85,6 +105,8 @@ export async function testHuddles(userId: string): Promise<Test> {
                 throw new DeviceFailed("missing");
             },
             turnCamera: async () => {},
+            canSend: () => true,
+            send: async () => {},
             leave: () => {},
         };
     }
@@ -99,7 +121,14 @@ export async function testHuddles(userId: string): Promise<Test> {
             500
         );
     }
+    const things: SharedThing[] = [
+        { kind: "task", id: 214, projectId: 1, sharedBy: testId(NAMES[1]!) },
+        { kind: "note", id: 1, noteType: 1, sharedBy: userId },
+        { kind: "note", id: 2, noteType: 3, sharedBy: testId(NAMES[2]!) },
+    ];
     return {
+        titleOf: async ({ id }) =>
+            id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null,
         server: {
             live: async () => ({
                 huddles: huddle.participants.length ? [huddle] : [],
@@ -108,14 +137,31 @@ export async function testHuddles(userId: string): Promise<Test> {
                 quiet: [],
                 rings: [],
             }),
-            join: async () => ({
-                huddle: joined,
-                participantId: me.id,
-                url: "wss://test-huddle-server",
-                token: "test-huddle-token",
-            }),
+            join: async () => {
+                if (scene === "full") throw new HuddleRefused("full");
+                return {
+                    huddle: joined,
+                    participantId: me.id,
+                    url: "wss://test-huddle-server",
+                    token: "test-huddle-token",
+                };
+            },
             stay: async () => {},
             dismiss: async () => {},
+            ringable: async () => NAMES.slice(others).map(testId),
+            ring: async () => {},
+            things: async () => (what === "5" ? things : []),
+            putOn: async () => {},
+            takeOff: async () => {},
+        },
+        notices: {
+            read: async () => ({
+                // `genosTestNotices off`: all notifications are turned off.
+                master_enabled: Settings.get("genosTestNotices") !== "off",
+                enable_chats: true,
+                category_settings: noticeSettings,
+            }),
+            write: async (settings) => void (noticeSettings = settings),
         },
         media: {
             createHuddleRoom,

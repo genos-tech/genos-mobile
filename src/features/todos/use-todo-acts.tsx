@@ -1,22 +1,21 @@
 /** What can be done with a to-do besides ticking it: from a swipe, a held row or its sheet. */
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useMemo } from "react";
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 
 import { rowLeaves } from "@/components/moving-list";
 import type { RowAction } from "@/components/swipe";
+import { ThemedText } from "@/components/themed-text";
 import { offerUndo, tellDone } from "@/components/undo";
 import { noonOf, useCaptureActions } from "@/features/capture/use-capture";
 import { openScreen } from "@/features/links/open-address";
 import { openDay } from "@/features/pick/day";
-import { Named } from "@/features/pick/option";
 import { openPick } from "@/features/pick/pick";
 import { type Messages, useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
-import { colors, icons, radius } from "@/theme";
+import { colors, icons } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { format } from "@shared/format";
 import { todoAddress } from "@shared/links";
@@ -24,6 +23,7 @@ import { titleParts, titleText } from "@shared/todo-list";
 import { plainNotes, sourceOf, type TodoSource } from "@shared/todo-notes";
 import type { ShownTodo } from "@shared/todos";
 
+import { tagOptions } from "./tag-chip";
 import { type Tick, useTodoActions } from "./use-todos";
 
 const NO_TAG = "none";
@@ -43,18 +43,6 @@ const inDays = (now: number, days: number) => {
     day.setDate(day.getDate() + days);
     return dateOf(day.getTime());
 };
-
-/** The dot of a tag, in the color that the person gave it. */
-export const TagDot = ({ color, size }: { color: string; size: number }) => (
-    <View
-        style={{
-            width: size,
-            height: size,
-            borderRadius: radius.full,
-            backgroundColor: color || colors.textSecondary,
-        }}
-    />
-);
 
 export function useTodoActs() {
     const t = useMessages();
@@ -95,33 +83,21 @@ export function useTodoActs() {
                 openPick(router, {
                     title: t.todos.tag,
                     options: [
-                        ...tags.map(({ id, name, color }) => ({
-                            key: String(id),
-                            name,
-                            selected: id === todo.tagId,
-                            shown: <Named mark={<TagDot color={color} size={12} />} name={name} />,
-                        })),
+                        ...tagOptions(tags, todo.tagId),
                         {
                             key: NO_TAG,
                             name: t.todos.noTag,
                             selected: todo.tagId === null,
-                            shown: <Named mark={null} name={t.todos.noTag} />,
+                            shown: <ThemedText>{t.todos.noTag}</ThemedText>,
                         },
                         {
                             key: NEW_TAG,
                             name: t.todoSetup.tags.new,
                             selected: false,
                             shown: (
-                                <Named
-                                    mark={
-                                        <SymbolView
-                                            name="plus"
-                                            size={14}
-                                            tintColor={colors.accentText}
-                                        />
-                                    }
-                                    name={t.todoSetup.tags.new}
-                                />
+                                <ThemedText style={{ color: colors.accentText }}>
+                                    {t.todoSetup.tags.new}
+                                </ThemedText>
                             ),
                         },
                     ],

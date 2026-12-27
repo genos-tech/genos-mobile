@@ -122,6 +122,36 @@ private enum Words {
             "保存できませんでした。iPhoneの空き容量が不足している可能性があります。",
             "完了",
         ],
+        "es": [
+            "Guardado. Abre Genos para terminar.",
+            "Genos no admite este tipo de elemento.",
+            "No se pudo guardar. Puede que el iPhone no tenga espacio.",
+            "Listo",
+        ],
+        "fr": [
+            "Enregistré. Ouvrez Genos pour terminer.",
+            "Genos ne peut pas recevoir ce type d’élément.",
+            "Impossible de l’enregistrer. L’iPhone manque peut-être d’espace.",
+            "Terminé",
+        ],
+        "zh": [
+            "已保存。请打开 Genos 完成。",
+            "Genos 不支持此类内容。",
+            "无法保存。iPhone 可能空间不足。",
+            "完成",
+        ],
+        "hi": [
+            "सेव हो गया। पूरा करने के लिए Genos खोलें।",
+            "Genos इस तरह की चीज़ नहीं ले सकता।",
+            "रखा नहीं जा सका। हो सकता है iPhone में जगह न हो।",
+            "हो गया",
+        ],
+        "ar": [
+            "تم الحفظ. افتح Genos للإكمال.",
+            "لا يقبل Genos هذا النوع من العناصر.",
+            "تعذّر الحفظ. ربما نفدت مساحة التخزين على الـ iPhone.",
+            "تم",
+        ],
     ]
     private static let mine: [String] = {
         let languages = Locale.preferredLanguages.map { String($0.prefix(2)) }
