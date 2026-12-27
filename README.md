@@ -89,8 +89,9 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
 - A build has notifications only when it is made with `APP_PUSH=1`, and a release always. Signing
   them needs a paid Apple developer team (a free personal team cannot), with the capabilities Push
   Notifications, Communication Notifications and App Groups for the app, and App Groups for each
-  of its extensions. Choose the team in Xcode for all three targets: `Genos…`, `GenosNotifications`
-  and `GenosShare` (see [Sharing into Genos](#sharing-into-genos)).
+  of its extensions. Choose the team in Xcode for all four targets: `Genos…`, `GenosNotifications`,
+  `GenosShare` (see [Sharing into Genos](#sharing-into-genos)) and `GenosScreenShare` (see
+  [A huddle as a phone call](#a-huddle-as-a-phone-call-and-the-phones-screen-in-it)).
 - The permission is asked at the first chat the person opens, and only when the server sends
   notifications at all.
 - A notification's words are sealed by the server with a key this phone made
@@ -113,6 +114,28 @@ The server (genos-api) talks to Apple itself; no push service of anybody else is
   so, and the app sends it with its own messages
   ([`replies.ts`](src/features/push/replies.ts)). A server that sends no pass: no Reply.
 
+## A huddle as a phone call, and the phone's screen in it
+
+Both are only in the builds with notifications. Any other build has neither the button nor the call
+screen, and works as before. Neither can be tried on the simulator.
+
+- **A call rings on iOS's own call screen**, also on a locked phone and with the app closed. The app
+  gives the server a second address for that (`voip_token`), and Apple starts the app for each such
+  push. [`RingHost.swift`](modules/genos-push/ios/RingHost.swift) shows the call at once, as Apple
+  demands, and asks the server every two seconds whether it still rings, with a pass that came with
+  the push. "Decline" is sent from there too. `scripts/test-push-seal.sh` tries the sealed words.
+- An answered call is joined by the app's own code, which iOS then runs without a screen:
+  [`src/index.ts`](src/index.ts) starts [`phone-host.ts`](src/features/huddle/phone-host.ts) first,
+  and [`plugins/with-ring.js`](plugins/with-ring.js) gives the app the way to start like that. The
+  sound begins when iOS gives it, and "mute" and "end" are the same on both screens.
+- A phone in mainland China has no such call screen (Apple allows it to no app there), and neither
+  has one whose server is older: the call comes as a notification, as before.
+- **"Share screen"** opens iOS's own window, the only place where a person can start it. iOS then
+  gives each picture to [`modules/genos-screen`](modules/genos-screen), an extension of its own that
+  sends it to the app through the folder they share, and the app shows it in the call. Nothing is
+  kept. No sound of the phone is sent. It ends in the call, at iOS's red sign, or with the call.
+- `scripts/test-screen.sh` tries the way of the pictures from the extension to the app.
+
 ## Sharing into Genos
 
 Text, the address of a page, pictures and files of another app go into a chat or a new task.
@@ -129,7 +152,7 @@ Text, the address of a page, pictures and files of another app go into a chat or
   finish", and the app asks when it is opened.
 - What waits in the folder for more than a day is deleted, and so is everything at a sign-out and at
   a sign-in: what was shared while nobody was signed in has to be shared again.
-- `scripts/test-share.sh` tries the folder. Both extensions are put into the Xcode project by
+- `scripts/test-share.sh` tries the folder. All extensions are put into the Xcode project by
   [`plugins/extension.js`](plugins/extension.js).
 
 ## Links that open the app

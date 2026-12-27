@@ -59,9 +59,19 @@ test("a phone that allows it is registered with its own key", async () => {
                 device_id: "d-1",
                 language: "ja",
                 team_id: TEAM,
+                // Calls come as a notification.
+                voip_token: "",
             },
         ],
     ]);
+});
+
+test("the server is told where a call rings, and a phone without that is registered too", async () => {
+    const { posted, run } = fakes();
+    await run({ rings: async () => "cd".repeat(32) });
+    expect(posted.at(-1)![1]).toMatchObject({ voip_token: "cd".repeat(32) });
+    await run({ rings: async () => Promise.reject(new Error("none")) });
+    expect(posted.at(-1)![1]).toMatchObject({ voip_token: "" });
 });
 
 test("nobody is asked before it is a moment to ask", async () => {

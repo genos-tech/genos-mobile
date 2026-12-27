@@ -74,6 +74,14 @@ export const huddleEn = {
         speaking: "{name} is speaking",
         screenOf: "{name}’s screen",
     },
+    /** This phone's screen in the call. `noCall` stands in a window of iOS. */
+    share: {
+        start: "Share screen",
+        stop: "Stop sharing",
+        on: "You are sharing your screen",
+        noCall: "Open a huddle in Genos first. Then share your screen.",
+        failed: "Your screen could not be shared. Try again.",
+    },
     /** Emoji on one's own picture for a moment, and a hand that stays up. */
     signals: {
         react: "React",

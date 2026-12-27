@@ -12,4 +12,6 @@ export const icons = {
     doneFilled: "checkmark.circle.fill",
     /** A huddle: the web's headset. */
     huddle: "headphones",
+    /** One's own screen in a huddle: FaceTime's sign for it. */
+    shareScreen: "rectangle.inset.filled.and.person.filled",
 } as const;

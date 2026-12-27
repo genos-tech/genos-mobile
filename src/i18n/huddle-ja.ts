@@ -73,6 +73,13 @@ export const huddleJa: Strings<typeof huddleEn> = {
         speaking: "{name}が話しています",
         screenOf: "{name}の画面",
     },
+    share: {
+        start: "画面を共有",
+        stop: "共有を停止",
+        on: "画面を共有しています",
+        noCall: "先に Genos でハドルを開いてから、画面を共有してください。",
+        failed: "画面を共有できませんでした。もう一度お試しください。",
+    },
     signals: {
         react: "リアクション",
         reactWith: "{emoji}でリアクション",

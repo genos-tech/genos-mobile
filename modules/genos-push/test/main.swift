@@ -154,4 +154,43 @@ check(
     request?.url?.absoluteString == "https://api.example.com/api/v2/app/push/reply/"
         && request?.httpMethod == "POST" && sent == ["pass": place.pass, "text": answer.text])
 check("sends nowhere without a server", PushAnswer.request(to: "", for: answer) == nil)
+
+// A call for the call screen: the sample of genos-api's `test_app_push_ring.py`.
+let ringSample =
+    "AAECAwQFBgcICQoLPCC4eqiA4CGvAPjikb0ZA+K95hbcWTwUWRPHvz+BqB/puCbeg+N67RDAE4iqvQoIjGwFvDnl" +
+    "wvcN8Rp9NdeU28cR/x7gtAtXemXJXI22b9Bcu/lAWkEwAJyT8KkU0oOv/pxphZMn+X+zJF+GelgVHY0CT5KF8xa3" +
+    "f5xmqbaDW2iNMzeklvvpJnqNapsf9TutRJ+QRVRy9mXvN4kD1bWEwabzrnbemf0bilu8zu2tstmqq+cb7Z1AkVe8" +
+    "8aNFoIKVJS29mC/x9LlWJaDEgGO4qZEfiwUHZtWDS+XyrjJl7JsvT/bS3SfaPW8HlGXDo94aJVwKjw=="
+let ring = RingWords.open(["v": 1, "sealed": ringSample], key: key)
+check(
+    "opens a call",
+    ring
+        == RingWords(
+            name: "Aoi Tanaka", chat: "設計", huddle: "0b5e1c3a-2f0d-4a57-9d3e-6f1c2b9a8d10",
+            channel: "5d0c7f1e-8a42-4b7e-9f63-2c1d4e5f6a7b",
+            url: "/workspace/chat/gm/5d0c7f1e-8a42-4b7e-9f63-2c1d4e5f6a7b",
+            pass: "a-pass:for:this-call"))
+check("says who calls and into what", ring?.title == "Aoi Tanaka · 設計")
+check("a call is no notification", PushSeal.open(["v": 1, "sealed": ringSample], key: key) == nil)
+check("a notification is no call", RingWords.open(["v": 1, "sealed": sample], key: key) == nil)
+let asked = ring?.request(to: "https://api.example.com")
+func said(_ body: Data?) -> NSDictionary? {
+    body.flatMap {
+        try? JSONSerialization.jsonObject(with: $0) as? NSDictionary
+    }
+}
+check(
+    "asks for this one call",
+    asked?.url?.absoluteString == "https://api.example.com/api/v2/app/push/ring/"
+        && asked?.httpMethod == "POST" && said(asked?.httpBody) == ["pass": "a-pass:for:this-call"])
+check(
+    "and declines it",
+    said(ring?.request(to: "https://api.example.com", decline: true)?.httpBody)
+        == ["pass": "a-pass:for:this-call", "decline": true])
+check("asks nobody without a server", ring?.request(to: "") == nil)
+func heard(_ text: String) -> RingState? { RingState.read(Data(text.utf8)) }
+check("hears that it is over", heard("{\"state\":\"over\"}") == .over)
+check("hears that it was answered elsewhere", heard("{\"state\":\"answered\"}") == .answered)
+check("rings on when the answer is another one", heard("{\"detail\":\"later\"}") == nil)
+check("rings on without an answer", heard("<html>") == nil)
 exit(failed == 0 ? 0 : 1)

@@ -285,6 +285,10 @@ jobs:
               if: always() && matrix.part == 3
               timeout-minutes: 5
               run: scripts/test-share.sh
+            - name: Try sending the screen to the app
+              if: always() && matrix.part == 3
+              timeout-minutes: 5
+              run: scripts/test-screen.sh
             - name: Keep the screenshots for a week
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

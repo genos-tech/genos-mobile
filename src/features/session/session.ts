@@ -79,8 +79,32 @@ function followSignOut() {
 
 let following = false;
 
-/** Call once at app start, and again only when it failed. */
-export async function startSession(): Promise<void> {
+let opening: Promise<void> | null = null;
+let openedEarly = false;
+
+/**
+ * Call once at app start, and again only when it failed. `early`: for a call that comes before the
+ * first screen, which then takes what is open.
+ */
+export function startSession({ early = false } = {}): Promise<void> {
+    if (early && session.state.status !== "restoring") return Promise.resolve();
+    if (!early && openedEarly) {
+        openedEarly = false;
+        return opening ?? Promise.resolve();
+    }
+    if (!opening) {
+        openedEarly = early;
+        opening = openSession()
+            .catch((error: unknown) => {
+                openedEarly = false;
+                throw error;
+            })
+            .finally(() => (opening = null));
+    }
+    return opening;
+}
+
+async function openSession(): Promise<void> {
     if (installMark.isFreshInstall()) {
         await session.discard();
         installMark.set();

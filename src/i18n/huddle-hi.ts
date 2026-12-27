@@ -73,6 +73,13 @@ export const huddleHi: Strings<typeof huddleEn> = {
         speaking: "{name} बोल रहे हैं",
         screenOf: "{name} की स्क्रीन",
     },
+    share: {
+        start: "स्क्रीन शेयर करें",
+        stop: "शेयर करना बंद करें",
+        on: "आप अपनी स्क्रीन शेयर कर रहे हैं",
+        noCall: "पहले Genos में हडल खोलें। फिर अपनी स्क्रीन शेयर करें।",
+        failed: "आपकी स्क्रीन शेयर नहीं हो सकी। फिर कोशिश करें।",
+    },
     signals: {
         react: "प्रतिक्रिया दें",
         reactWith: "{emoji} से प्रतिक्रिया दें",

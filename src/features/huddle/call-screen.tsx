@@ -18,7 +18,7 @@ import { useChat } from "@/features/chats/use-chats";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
-import { colors, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { colors, icons, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
 import { isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
@@ -27,6 +27,7 @@ import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
 import { openChatOfCall, showPeople, showSettings } from "./open-huddle";
 import { ReactTray } from "./react-tray";
 import { ROUND, RoundButton } from "./round-button";
+import { canShareScreen, screenShare } from "./share-screen";
 import { SignalMarks } from "./signal-marks";
 import { ThingsLine } from "./things";
 import { timeOf, useEverySecond } from "./time";
@@ -76,7 +77,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const moved = call.phase === "moved";
     const usable = connected || call.phase === "reconnecting";
     // A shared screen is what everybody looks at, so it comes first and as wide as the phone.
-    const screens = call.people.filter((person) => person.screen);
+    // One's own is a line with Stop: it would show itself inside itself.
+    const screens = call.people.filter((person) => person.screen && !person.isMe);
     const { people } = call;
     const columns = people.length > 2 || screens.length ? 2 : 1;
     const lines = Math.ceil(people.length / columns);
@@ -85,8 +87,9 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const height = Math.max(LEAST_TILE, Math.floor(fits));
     const width = Math.floor((area.width - GAP * (columns - 1)) / columns);
     const below = Math.max(insets.bottom, spacing.md);
+    const sharing = !!me?.screen;
     // All of them in one line, also on the narrowest phone with the camera on.
-    const buttons = me?.camera ? 6 : 5;
+    const buttons = 5 + (me?.camera ? 1 : 0) + (canShareScreen ? 1 : 0);
     const room = window.width - 2 * spacing.sm;
     const round = Math.min(ROUND, Math.floor((room - GAP * (buttons - 1)) / buttons));
     const { canReact } = call;
@@ -232,6 +235,18 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                                 onPress={() => void openCall()?.turnCamera()}
                             />
                         ) : null}
+                        {canShareScreen ? (
+                            <RoundButton
+                                icon={icons.shareScreen}
+                                size={round}
+                                on={sharing}
+                                label={sharing ? t.share.stop : t.share.start}
+                                disabled={!connected}
+                                onPress={() =>
+                                    void (sharing ? screenShare.stop() : screenShare.start())
+                                }
+                            />
+                        ) : null}
                         <RoundButton
                             icon="speaker.wave.2.fill"
                             size={round}
@@ -364,6 +379,14 @@ function Notices() {
             : Math.max(1, Math.ceil((aloneSince + ALONE_ENDS_MS - now) / 60e3));
     return (
         <View style={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
+            {call.people.some((person) => person.isMe && person.screen) ? (
+                <Told
+                    icon={icons.shareScreen}
+                    text={t.share.on}
+                    action={t.share.stop}
+                    onPress={() => void screenShare.stop()}
+                />
+            ) : null}
             {problem ? (
                 <Told
                     icon={problem.device === "camera" ? "video.slash.fill" : "mic.slash.fill"}

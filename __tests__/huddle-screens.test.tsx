@@ -7,6 +7,7 @@ import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
 import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
 import { HuddleButton } from "@/features/huddle/huddle-button";
+import { startPhoneCalls } from "@/features/huddle/phone-host";
 import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
 import { saveHuddlePrefs } from "@/features/huddle/prefs";
@@ -18,6 +19,8 @@ import { timeOf } from "@/features/huddle/time";
 import { useOnCall } from "@/features/huddle/use-things";
 import { hideToast, useToast } from "@/features/safety/toast";
 import { CATALOGS } from "@/i18n";
+import { phoneCalls, type PhoneCall, type PhoneState } from "@/platform/phone-calls";
+import { phoneScreen } from "@/platform/screen-share";
 import { DeviceFailed, type RoomEvents, type RoomPerson } from "@shared/huddle-call";
 import type { SharedThing } from "@shared/huddle-things";
 import { type CallPrefs, NEW_PREFS } from "@shared/huddle-prefs";
@@ -42,6 +45,28 @@ jest.mock("@/platform/kept-text", () => ({
     kept: (key: string) => mockKept.get(key),
     keep: (key: string, text: string) => mockKept.set(key, text),
 }));
+jest.mock("@/platform/phone-calls", () => {
+    const phoneCalls = {
+        built: true,
+        say: (_: PhoneState) => {},
+        onChange: (heard: (state: PhoneState) => void) => void (phoneCalls.say = heard),
+        state: async () => ({ sound: false }),
+        joined: async () => {},
+        left: async () => {},
+        mute: async () => {},
+    };
+    return { phoneCalls };
+});
+jest.mock("@/platform/screen-share", () => {
+    const phoneScreen = {
+        built: true,
+        say: (_: boolean) => {},
+        onChange: (heard: (shared: boolean) => void) => void (phoneScreen.say = heard),
+        choose: jest.fn(async () => {}),
+        stop: jest.fn(async () => {}),
+    };
+    return { phoneScreen };
+});
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -63,6 +88,9 @@ jest.mock("@/features/pictures/use-picture", () => ({
     usePicture: () => ({ uri: null, onLost: jest.fn() }),
 }));
 
+/** `say`: what iOS tells of it. */
+const iOS = phoneScreen as typeof phoneScreen & { say: (shared: boolean) => void };
+const callScreen = phoneCalls as typeof phoneCalls & { say: (state: PhoneState) => void };
 const NAMES = new Map([
     ["me", "Mika Lund"],
     ["ben", "Ben Okafor"],
@@ -114,13 +142,14 @@ async function setUp({
     };
     join.mockResolvedValue({ huddle, participantId: "p-me", url: "wss://x", token: "t" });
     let mic = false;
+    let shares = false;
     const person = (id: string, isMe: boolean): RoomPerson<never> => ({
         id,
         isMe,
         speaking: id === speaking,
         micOn: isMe ? mic : id !== "place-clara",
         camera: null,
-        screen: null,
+        screen: isMe && shares ? ({} as never) : null,
     });
     startHuddles(
         "me",
@@ -159,6 +188,10 @@ async function setUp({
                         },
                         setCamera: async () => {},
                         turnCamera: async () => {},
+                        setScreen: async (on) => {
+                            if (on && device) throw device;
+                            shares = on;
+                        },
                         canSend: () => true,
                         send: async (text) => void sent.push(text),
                         leave: () => {},
@@ -309,6 +342,44 @@ describe("the call", () => {
         await fireEvent.press(screen.getByLabelText("Leave"));
         expect(openCall()!.get()).toBeNull();
         expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    });
+
+    test("the phone's screen: iOS starts it, and the call says it and stops it", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("Share screen"));
+        expect(iOS.choose).toHaveBeenCalledWith(expect.stringContaining("huddle"));
+        // Nothing is shown before the person starts it in the window of iOS.
+        expect(screen.queryByText("You are sharing your screen")).toBeNull();
+        await act(async () => iOS.say(true));
+        expect(screen.getByText("You are sharing your screen")).toBeOnTheScreen();
+        // Not inside itself.
+        expect(screen.queryByLabelText(/’s screen/)).toBeNull();
+        expect(screen.getAllByLabelText("Stop sharing")).toHaveLength(2);
+        await fireEvent.press(screen.getAllByLabelText("Stop sharing")[0]!);
+        expect(iOS.stop).toHaveBeenLastCalledWith();
+        expect(screen.queryByText("You are sharing your screen")).toBeNull();
+        // Stopped at iOS's own red sign.
+        await act(async () => iOS.say(true));
+        await act(async () => iOS.say(false));
+        expect(screen.queryByText("You are sharing your screen")).toBeNull();
+    });
+
+    test("a screen that the call does not take is not shown by iOS either", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        device = new Error("no");
+        const { result } = await renderHook(useToast);
+        await act(async () => iOS.say(true));
+        expect(iOS.stop).toHaveBeenLastCalledWith();
+        expect(result.current?.text).toBe("Your screen could not be shared. Try again.");
+    });
+
+    test("started with no call open, iOS says that it needs one", async () => {
+        await setUp({ others: ["ben"] });
+        await act(async () => iOS.say(true));
+        expect(iOS.stop).toHaveBeenLastCalledWith(true);
     });
 
     test("alone, with a way to stay", async () => {
@@ -513,6 +584,10 @@ describe("the call", () => {
         await enter();
         await fireEvent.press(screen.getByLabelText("Open the call, Design"));
         expect(router.navigate).toHaveBeenLastCalledWith("/call");
+        await act(async () => iOS.say(true));
+        expect(
+            screen.getByLabelText("Open the call, Design, You are sharing your screen")
+        ).toBeOnTheScreen();
         mockPath = "/call";
         await drawn.rerender(<CallMark key="again" />);
         expect(screen.toJSON()).toBeNull();
@@ -534,6 +609,19 @@ describe("somebody calls", () => {
         await enter();
         expect(screen.toJSON()).toBeNull();
         expect(cancel).toHaveBeenCalled();
+    });
+
+    test("what rings on iOS's own call screen does not ring a second time in the app", async () => {
+        startPhoneCalls();
+        await setUp({ others: ["ben"], kind: 1 });
+        await render(<RingCard />);
+        expect(screen.getByText("is calling you")).toBeOnTheScreen();
+        const call = { id: "call-1", stage: "rings", huddle: "h1", channel: "c1" } as PhoneCall;
+        await act(async () => callScreen.say({ call, sound: false }));
+        expect(screen.toJSON()).toBeNull();
+        // Declined there: it does not come back here.
+        await act(async () => callScreen.say({ declined: "h1", sound: false }));
+        expect(screen.toJSON()).toBeNull();
     });
 
     test("Not now ends it, on the other devices too", async () => {

@@ -9,7 +9,7 @@ out="$1"
 place="$2" # its path ends up in the compiled file
 mkdir -p "$out" "$place"
 NODE_ENV=production npx expo export:embed --platform ios --dev false --minify false --reset-cache \
-    --entry-file node_modules/expo-router/entry.js \
+    --entry-file src/index.ts \
     --bundle-output "$place/main.jsbundle" --assets-dest "$out"
 node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -w -O \
     -out "$out/main.jsbundle" "$place/main.jsbundle"
