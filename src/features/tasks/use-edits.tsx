@@ -242,7 +242,10 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                 await tasks.addSubTask(task.id, task.projectId, title, correlationId);
                 haptics.success();
             } catch (error) {
-                say(whyNot(error));
+                // At the plan's limit, the words a new task gets from quick capture.
+                if (error instanceof ApiError && error.limitReached) {
+                    Alert.alert(t.tasks.plan.notCreated, t.capture.limit);
+                } else say(whyNot(error));
                 throw error;
             }
         },

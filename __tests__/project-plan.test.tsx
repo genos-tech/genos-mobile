@@ -1,5 +1,6 @@
 /** A project's milestones and running sprint, and a new milestone. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 
 import { choices } from "@/features/choices/choices";
 import { type DataState, useDataState } from "@/features/data/data";
@@ -236,6 +237,22 @@ test("a new milestone is sent, is on the plan, and is opened", async () => {
     expect(tasks.get("plan:1").value!.milestones.map((one) => one.title)).toContain(
         "Spring release"
     );
+});
+
+test("at the plan's limit a new milestone says so, as a new task does", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { server, tasks } = await show(<NewMilestoneScreen projectId={1} sprintId={null} />);
+    await waitFor(() => expect(tasks.get("plan:1").status).toBe("ready"));
+    server.refuse.set("write /api/v2/milestone/", new ApiError("server", 429, false, false, true));
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Spring release");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Create" })));
+    await waitFor(() =>
+        expect(alert).toHaveBeenCalledWith(
+            "Not created",
+            "Not saved. Your plan has no room for more of these. Your text is still here"
+        )
+    );
+    expect(screen.getByLabelText("Name").props.value).toBe("Spring release");
 });
 
 test("an answer that was lost does not make a second one", async () => {
