@@ -34,6 +34,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { MessageBody } from "@/features/chat/message-body";
 import { Reactions } from "@/features/chat/reactions";
 import { Media } from "@/features/files/media";
+import { useOnCall } from "@/features/huddle/use-things";
 import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
@@ -263,6 +264,9 @@ export function TaskScreen({
                   })
             : null;
     useTestPress("task-ask", askGenos);
+    const onCall = useOnCall(
+        task?.projectId ? { kind: "task", id: Number(task.id), projectId: task.projectId } : null
+    );
     const comments = useCommentActions(task, address, (link) => void copy(link));
 
     return (
@@ -285,6 +289,11 @@ export function TaskScreen({
                         {askGenos ? (
                             <Stack.Toolbar.MenuAction icon="sparkles" onPress={askGenos}>
                                 {t.ask.open}
+                            </Stack.Toolbar.MenuAction>
+                        ) : null}
+                        {onCall ? (
+                            <Stack.Toolbar.MenuAction icon={onCall.icon} onPress={onCall.run}>
+                                {onCall.title}
                             </Stack.Toolbar.MenuAction>
                         ) : null}
                         <Stack.Toolbar.MenuAction icon="link" onPress={() => void copy(address)}>

@@ -28,6 +28,7 @@ const VARIANTS = {
 
 export function Button({
     title,
+    spoken = title,
     onPress,
     variant = "neutral",
     small,
@@ -39,6 +40,8 @@ export function Button({
     ...accessibility
 }: {
     title: string;
+    /** What a screen reader says, where the title alone does not tell one row's from another's. */
+    spoken?: string;
     onPress: () => void;
     variant?: keyof typeof VARIANTS;
     /** Smaller words, one of several next to each other. As high as any other. */
@@ -56,7 +59,7 @@ export function Button({
     return (
         <Press
             accessibilityRole="button"
-            accessibilityLabel={title}
+            accessibilityLabel={spoken}
             accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
             disabled={disabled || busy}
             onPress={onPress}

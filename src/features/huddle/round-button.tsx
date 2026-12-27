@@ -5,11 +5,16 @@ import { ActivityIndicator } from "react-native";
 import { Press } from "@/components/press";
 import { colors, radius } from "@/theme";
 
+import { Emoji } from "./signal-marks";
+
 export const ROUND = 56;
 
 export function RoundButton({
     icon,
+    emoji,
+    size = ROUND,
     label,
+    open,
     on,
     danger,
     busy,
@@ -17,8 +22,13 @@ export function RoundButton({
     onPress,
 }: {
     icon: SymbolViewProps["name"];
+    /** In the symbol's place for a moment: what was just sent with it. */
+    emoji?: string | null;
+    size?: number;
     /** What a press does. */
     label: string;
+    /** Of a button that opens something over itself: whether that is there. */
+    open?: boolean;
     /** Of a switch: what it switches is in use. */
     on?: boolean;
     danger?: boolean;
@@ -31,12 +41,12 @@ export function RoundButton({
         <Press
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+            accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy, expanded: open }}
             disabled={disabled || busy}
             onPress={onPress}
             style={{
-                width: ROUND,
-                height: ROUND,
+                width: size,
+                height: size,
                 borderRadius: radius.full,
                 alignItems: "center",
                 justifyContent: "center",
@@ -46,6 +56,8 @@ export function RoundButton({
         >
             {busy ? (
                 <ActivityIndicator color={tint} />
+            ) : emoji ? (
+                <Emoji value={emoji} size={26} />
             ) : (
                 <SymbolView name={icon} tintColor={tint} size={24} />
             )}

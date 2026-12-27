@@ -41,6 +41,9 @@ const SCREENS = [
     "/huddle?chat=test-chat-1",
     "/huddle?chat=test-chat-4&join=1",
     "/call",
+    // Over the call: its people, and the tasks and notes on it.
+    "/call-people",
+    "/call-things",
     "/chat/test-chat-4",
     "/flagged",
     "/inbox",
@@ -130,8 +133,11 @@ export function useTestPath(signedIn: boolean) {
             // The call's screen closes when there is no call yet. It covers everything, and the web
             // part does not go on loading while it is covered, so the job would wait in vain.
             const early = !openCall()?.get() || Settings.get("genosWebPart") !== "ready";
-            if (screen === "/call" && early) timers.push(setTimeout(go, 250));
-            else router.push(screen!);
+            const ofCall = screen!.startsWith("/call");
+            if (ofCall && early) return void timers.push(setTimeout(go, 250));
+            if (!ofCall || screen === "/call") return router.push(screen!);
+            router.push("/call");
+            timers.push(setTimeout(() => router.push(screen!), 1000));
         }
         if (file) {
             const [address, name] = FILES[file];

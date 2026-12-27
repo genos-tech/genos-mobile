@@ -1,28 +1,34 @@
 /** What a huddle shows, and what its buttons do. The media library itself needs an iPhone. */
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Vibration } from "react-native";
+import { AccessibilityInfo, Vibration } from "react-native";
 
 import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
 import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
 import { HuddleButton } from "@/features/huddle/huddle-button";
+import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
 import { RingCard } from "@/features/huddle/ring-card";
 import { StartScreen } from "@/features/huddle/start-screen";
+import { ThingsSheet } from "@/features/huddle/things";
 import { timeOf } from "@/features/huddle/time";
+import { useOnCall } from "@/features/huddle/use-things";
 import { hideToast, useToast } from "@/features/safety/toast";
 import { CATALOGS } from "@/i18n";
 import { DeviceFailed, type RoomEvents, type RoomPerson } from "@shared/huddle-call";
+import type { SharedThing } from "@shared/huddle-things";
 import { HuddleRefused } from "@shared/huddles";
 
 const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
 let mockPath = "/";
 jest.mock("expo-router", () => ({
-    router: { navigate: jest.fn() },
+    router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
+    Stack: { SearchBar: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
     useRouter: () => mockRouter,
     useIsFocused: () => true,
     usePathname: () => mockPath,
+    useGlobalSearchParams: () => ({}),
 }));
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -35,11 +41,11 @@ jest.mock("@/features/session/session", () => ({
     api: null,
     useSessionState: () => ({
         status: "signed-in",
-        account: { userId: "me", name: "Mika Lund" },
+        account: { userId: "me", name: "Mika Lund", teamId: "t1" },
     }),
 }));
 jest.mock("@/features/chats/use-chats", () => ({
-    useChat: (id: string) => ({ id, kind: 2, title: "Design" }),
+    useChat: (id: string) => mockChat && { id, kind: 2, ...mockChat },
 }));
 jest.mock("@/features/pictures/use-picture", () => ({
     usePicture: () => ({ uri: null, onLost: jest.fn() }),
@@ -59,6 +65,13 @@ let device: Error | null;
 const join = jest.fn();
 const dismiss = jest.fn(async () => {});
 const stay = jest.fn(async () => {});
+const ringable = jest.fn(async () => ["clara", "ben"]);
+const ring = jest.fn(async (_huddle: string, _user: string) => {});
+let sent: string[];
+let onCall: SharedThing[];
+const putOn = jest.fn(async () => {});
+const takeOff = jest.fn(async () => {});
+let mockChat: Record<string, unknown> | null;
 const chooseSpeaker = jest.fn(async () => {});
 
 /** Huddles as the server's list has them, with `others` in the group's one. */
@@ -93,11 +106,20 @@ async function setUp({
         { blocked: () => new Set(), name: () => undefined },
         {
             names: NAMES,
+            titleOf: async ({ id }) => {
+                if (id === 7) throw new Error("offline");
+                return id === 5 ? "Opening hours" : null;
+            },
             server: {
                 live: async () => ({ huddles: others.length ? [huddle] : [], missed }),
                 join,
                 stay,
                 dismiss,
+                ringable,
+                ring,
+                things: async () => onCall,
+                putOn,
+                takeOff,
             },
             media: {
                 createHuddleRoom: (given) => {
@@ -114,6 +136,8 @@ async function setUp({
                         },
                         setCamera: async () => {},
                         turnCamera: async () => {},
+                        canSend: () => true,
+                        send: async (text) => void sent.push(text),
                         leave: () => {},
                     };
                 },
@@ -143,6 +167,9 @@ async function drawCall() {
 beforeEach(() => {
     jest.clearAllMocks();
     speaking = null;
+    sent = [];
+    onCall = [];
+    mockChat = { title: "Design", unreadCount: 0 };
     device = null;
     mockPath = "/";
 });
@@ -289,6 +316,158 @@ describe("the call", () => {
         await fireEvent.press(screen.getByLabelText("Move it here"));
         await act(async () => {});
         expect(screen.getByLabelText("Mute")).toBeOnTheScreen();
+    });
+
+    test("a reaction shows on the button and on one's picture, and the tray goes", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+        await press("React");
+        await press("React with 🎉");
+        expect(sent.at(-1)).toBe('{"t":"react","e":"🎉"}');
+        expect(screen.queryByLabelText("Raise hand")).toBeNull();
+        expect(screen.getAllByText("🎉")).toHaveLength(2);
+        await press("React");
+        await press("Raise hand");
+        expect(screen.getByLabelText("You, hand raised")).toBeOnTheScreen();
+        await press("React");
+        await press("Lower hand");
+        expect(screen.getByLabelText("You")).toBeOnTheScreen();
+        await press("React");
+        const outside = screen.getByTestId("tray-outside", { includeHiddenElements: true });
+        await fireEvent.press(outside);
+        expect(screen.queryByLabelText("Raise hand")).toBeNull();
+    });
+
+    test("a hand of somebody else is on their picture, and read aloud", async () => {
+        const said = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await act(async () => events.onMessage("place-ben", '{"t":"hand","up":true}'));
+        expect(screen.getByLabelText("Ben Okafor, hand raised")).toBeOnTheScreen();
+        expect(said).toHaveBeenCalledWith("Ben Okafor raised a hand", { queue: true });
+    });
+
+    test("who is not here can be rung, one by one", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("People"));
+        expect(router.push).toHaveBeenCalledWith("/call-people");
+        await screen.unmount();
+        await render(<PeopleSheet />);
+        expect(await screen.findByLabelText("Not here yet, 1")).toBeOnTheScreen();
+        // In the call already, whatever the server's list says.
+        expect(screen.queryByLabelText("Ring Ben Okafor")).toBeNull();
+        await fireEvent.press(screen.getByLabelText("Ring Clara Lind"));
+        expect(ring).toHaveBeenCalledWith("h1", "clara");
+        expect(screen.getByText("Ringing…")).toBeOnTheScreen();
+        // She comes: the list is asked for again.
+        there.push("clara");
+        ringable.mockResolvedValueOnce([]);
+        await act(async () => {
+            openHuddles()!.onEvent("huddle.updated", {
+                huddleId: "h1",
+                channelId: "c1",
+                participants: there.map(place),
+            });
+            events.onPeople();
+        });
+        expect(screen.getByText("Everyone in this chat is here.")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Clara Lind, microphone off")).toBeOnTheScreen();
+    });
+
+    test("nobody was rung: it is said, and can be tried again", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        ringable.mockRejectedValueOnce(new Error("offline"));
+        await render(<PeopleSheet />);
+        await fireEvent.press(await screen.findByLabelText("Try again"));
+        ring.mockRejectedValueOnce(new Error("offline"));
+        await fireEvent.press(await screen.findByLabelText("Ring Clara Lind"));
+        expect(await screen.findByText("Couldn’t ring Clara Lind. Try again.")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Ring Clara Lind")).toBeOnTheScreen();
+    });
+
+    test("the list of people goes with the call", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        await render(<PeopleSheet />);
+        await act(async () => openCall()!.leave());
+        expect(mockRouter.back).toHaveBeenCalled();
+    });
+
+    test("the chat of the call is one tap away, and says that something is new there", async () => {
+        await setUp({ others: ["ben"] });
+        await enter();
+        mockChat = { title: "Design", unreadCount: 2 };
+        mockPath = "/tasks";
+        await render(<CallMark />);
+        await screen.unmount();
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("Open the chat, new messages"));
+        expect(router.push).toHaveBeenLastCalledWith("/chat/c1");
+        // It is the screen under the call already: nothing more opens over it.
+        await screen.unmount();
+        jest.mocked(router.push).mockClear();
+        mockPath = "/chat/c1";
+        await render(<CallMark />);
+        await screen.unmount();
+        mockChat = { title: "Design", unreadCount: 0 };
+        await drawCall();
+        await fireEvent.press(screen.getByLabelText("Open the chat"));
+        expect(router.back).toHaveBeenCalled();
+        expect(router.push).not.toHaveBeenCalled();
+        // Another team is open: its chat is not here.
+        await screen.unmount();
+        mockChat = null;
+        await drawCall();
+        expect(screen.queryByLabelText("Open the chat")).toBeNull();
+    });
+
+    test("the newest thing on the call stands in it, and leads to all of them", async () => {
+        onCall = [
+            { kind: "task", id: 5, projectId: 1, sharedBy: "ben" },
+            { kind: "note", id: 6, noteType: 3, sharedBy: "me" },
+            { kind: "note", id: 7, noteType: 1, sharedBy: "clara" },
+        ];
+        await setUp({ others: ["ben"] });
+        await enter();
+        await drawCall();
+        await fireEvent.press(await screen.findByLabelText("On the call: Opening hours, +2"));
+        expect(router.push).toHaveBeenLastCalledWith("/call-things");
+        await screen.unmount();
+        await render(<ThingsSheet />);
+        await fireEvent.press(
+            await screen.findByLabelText("Opening hours, Task · from Ben Okafor")
+        );
+        expect(router.push).toHaveBeenLastCalledWith("/task/5");
+        expect(screen.getByLabelText("You can’t open this note, Note · from you")).toBeDisabled();
+        expect(
+            screen.getByLabelText("Couldn’t load it. Tap to try again, Note · from Clara Lind")
+        ).toBeEnabled();
+        onCall = onCall.slice(1);
+        await fireEvent(screen.getByLabelText(/^Opening hours/), "accessibilityAction", {
+            nativeEvent: { actionName: "takeOff" },
+        });
+        expect(takeOff).toHaveBeenCalledWith("h1", expect.objectContaining({ id: 5 }));
+        expect(screen.queryByText("Opening hours")).toBeNull();
+    });
+
+    test("a task is put on the call from its own menu, and taken off there", async () => {
+        const task = { kind: "task", id: 5, projectId: 1 } as const;
+        const { result } = await renderHook(() => useOnCall(task));
+        // Without a call there is no such line.
+        expect(result.current).toBeNull();
+        await setUp({ others: ["ben"] });
+        await enter();
+        expect(result.current).toMatchObject({ title: "Put on the call" });
+        onCall = [{ ...task, sharedBy: "me" }];
+        await act(async () => result.current!.run());
+        expect(putOn).toHaveBeenCalledWith("h1", task);
+        expect(result.current).toMatchObject({ title: "Take off the call" });
     });
 
     test("an end that the person did not choose is said", async () => {

@@ -14,7 +14,9 @@ import { deviceId } from "@/platform/device-id";
 import { haptics } from "@/platform/haptics";
 import type { Picture } from "@/platform/huddle-room";
 import { log } from "@/platform/log";
+import { announce } from "@/platform/screen-reader";
 import { servers } from "@/platform/servers";
+import { format } from "@shared/format";
 import {
     type Call,
     createHuddleCall,
@@ -22,6 +24,7 @@ import {
     type HuddleCall,
     type Wants,
 } from "@shared/huddle-call";
+import { type Thing, titleOfThing } from "@shared/huddle-things";
 import {
     createHuddles,
     createHuddleServer,
@@ -37,14 +40,18 @@ type Media = Pick<
     "createHuddleRoom" | "openCamera" | "chooseSpeaker" | "HuddleVideo"
 >;
 
+type TitleOf = (thing: Thing, teamId: string) => Promise<string | null>;
+
 /** Only in a build with the simulator check, and in tests: invented people, no server. */
 interface Invented {
+    titleOf?: TitleOf;
     server: HuddleServer;
     media: Media;
     names: Map<string, string>;
 }
 
 interface Parts {
+    titleOf: TitleOf;
     userId: string;
     huddles: Huddles;
     call: HuddleCall<Picture>;
@@ -89,20 +96,31 @@ interface Team {
     name: (userId: string) => string | undefined;
 }
 let team: Team | null = null;
+/** The one that was open when the call began: it knows who else is in the call's chat. */
+let teamOfCall: Team | null = null;
 /** Who was in a call, or rang, may not be in the team that opened meanwhile. */
 const names = new Map<string, string>();
 
 export function nameOf(userId: string | null): string | null {
     if (!userId) return null;
-    const name = team?.name(userId);
+    const name = team?.name(userId) || teamOfCall?.name(userId);
     if (name) names.set(userId, name);
     return name || (names.get(userId) ?? null);
 }
 
+/** Said wherever the person is in the app, for who does not see it. */
+function onHand(userId: string | null) {
+    const t = getMessages().huddle;
+    announce(format(t.signals.raised, { name: nameOf(userId) ?? t.people.someone }));
+}
+
 /** For the person who is signed in, at each team that opens. A call of theirs goes on. */
 export function startHuddles(userId: string, now: Team, test?: Invented): void {
-    team = now;
-    if (parts?.userId === userId) return;
+    if (parts?.userId === userId) {
+        if (parts.call.get()) teamOfCall ??= team;
+        team = now;
+        return;
+    }
     stopHuddles();
     team = now;
     if (test) {
@@ -122,11 +140,17 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
         onEnd,
         onStayFailed: () =>
             showToast({ text: getMessages().huddle.messages.stayFailed, tone: "problem" }),
+        onHand,
         onError,
     });
     huddles.subscribe(tell);
-    call.subscribe(tell);
-    parts = { userId, huddles, call };
+    call.subscribe(() => {
+        if (!call.get()) teamOfCall = null;
+        tell();
+    });
+    const titleOf: TitleOf =
+        test?.titleOf ?? (async (thing, teamId) => titleOfThing(api!, { teamId, userId }, thing));
+    parts = { userId, huddles, call, titleOf };
     tell();
 }
 
@@ -135,6 +159,7 @@ export function stopHuddles(): void {
     const was = parts;
     parts = null;
     team = null;
+    teamOfCall = null;
     names.clear();
     was?.call.stop();
     was?.huddles.stop();
@@ -160,6 +185,10 @@ AppState.addEventListener("change", (state) => {
     // "inactive" is the app under a system alert or the control centre: still in front.
     if (state !== "inactive") void parts?.call.setFront(state === "active").catch(onError);
 });
+
+/** Null: this person cannot open it, or it is gone. */
+export const titleOf: TitleOf = async (thing, teamId) =>
+    parts ? parts.titleOf(thing, teamId) : null;
 
 export const openCall = (): HuddleCall<Picture> | null => parts?.call ?? null;
 export const openHuddles = (): Huddles | null => parts?.huddles ?? null;

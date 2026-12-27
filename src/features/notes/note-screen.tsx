@@ -9,7 +9,9 @@ import { useCallback } from "react";
 
 import { MessageView } from "@/components/message-view";
 import { GenosPage } from "@/features/web/genos-page";
+import { useOnCall } from "@/features/huddle/use-things";
 import { useMessages } from "@/i18n";
+import { noteThing } from "@shared/huddle-things";
 import { isNoteKind, type NoteKind } from "@shared/links";
 import { notePage, type Reader } from "@shared/web-address";
 
@@ -38,15 +40,25 @@ function Note({ id, kind }: { id: string; kind: NoteKind }) {
     useFreshFavorites();
     const one = { kind: "note", id, noteKind: kind } as const;
     const on = favorites.has(one);
+    const onCall = useOnCall(noteThing(kind, id));
     return (
         <>
-            {favorites.offers && !gone ? (
+            {!gone && (favorites.offers || onCall) ? (
                 <Stack.Toolbar placement="right">
-                    <Stack.Toolbar.Button
-                        icon={on ? "star.fill" : "star"}
-                        accessibilityLabel={on ? t.unstar : t.star}
-                        onPress={() => void favorites.set(one, !on)}
-                    />
+                    {onCall ? (
+                        <Stack.Toolbar.Button
+                            icon={onCall.icon}
+                            accessibilityLabel={onCall.title}
+                            onPress={onCall.run}
+                        />
+                    ) : null}
+                    {favorites.offers ? (
+                        <Stack.Toolbar.Button
+                            icon={on ? "star.fill" : "star"}
+                            accessibilityLabel={on ? t.unstar : t.star}
+                            onPress={() => void favorites.set(one, !on)}
+                        />
+                    ) : null}
                 </Stack.Toolbar>
             ) : null}
             <GenosPage
