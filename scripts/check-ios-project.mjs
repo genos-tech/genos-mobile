@@ -68,6 +68,13 @@ for (const mark of ["mark-claude.png", "mark-chatgpt.png"]) {
         problems.push(`the notification extension must hold ${mark}`);
     }
 }
+// Without one of these that sound can be chosen, and the phone plays its own in its place.
+const { sounds } = JSON.parse(readFileSync("modules/genos-push/sounds.json", "utf8"));
+for (const { id } of sounds) {
+    if (!project.includes(`${id}.wav in Resources`)) {
+        problems.push(`the app must hold the sound ${id}.wav`);
+    }
+}
 if (!linked.some(({ pods }) => pods.some(({ podName }) => podName === "GenosPush"))) {
     problems.push("the key of the notifications must be linked");
 }

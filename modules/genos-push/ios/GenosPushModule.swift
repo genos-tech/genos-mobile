@@ -1,7 +1,11 @@
+import AudioToolbox
 import ExpoModulesCore
 import Intents
 
 public class GenosPushModule: Module {
+    /// The sound that was tried last.
+    private var tried: SystemSoundID = 0
+
     public func definition() -> ModuleDefinition {
         Name("GenosPush")
 
@@ -10,6 +14,21 @@ public class GenosPushModule: Module {
 
         /// Whether this build was made with notifications.
         Function("isBuilt") { () -> Bool in PushKey.group != nil }
+
+        /// The sound of notifications the person chose, nil when they never did.
+        Function("sound") { () -> String? in PushSound.chosen(in: PushKey.folder) }
+
+        Function("chooseSound") { (id: String) -> Bool in PushSound.choose(id, in: PushKey.folder) }
+
+        /// Plays one of the app's sounds once, as loud as a notification would: not at all while
+        /// the phone is silenced. The one tried before stops.
+        Function("playSound") { (id: String) in
+            if self.tried != 0 { AudioServicesDisposeSystemSoundID(self.tried) }
+            self.tried = 0
+            guard let file = Bundle.main.url(forResource: id, withExtension: "wav") else { return }
+            AudioServicesCreateSystemSoundID(file as CFURL, &self.tried)
+            AudioServicesPlaySystemSound(self.tried)
+        }
 
         /// The key for the server, in base64. Nil when the keychain would not keep one.
         AsyncFunction("key") { () -> String? in PushKey.make()?.base64EncodedString() }

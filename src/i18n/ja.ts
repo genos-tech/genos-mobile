@@ -1918,6 +1918,14 @@ export const ja: Messages = {
         notSentTitle: "返信はまだ送信されていません",
         notSentBody: "Genosを開くと送信されます。",
     },
+    sound: {
+        row: "通知音",
+        title: "サウンド",
+        system: "iPhoneのデフォルト",
+        silent: "iPhoneが消音のときは鳴りません。",
+        off: "Genosの通知はオフです。",
+        settings: "設定を開く",
+    },
     share: {
         title: "共有先",
         titleIn: "{team}に共有",

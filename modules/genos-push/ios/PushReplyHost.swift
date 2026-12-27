@@ -183,6 +183,12 @@ final class PushReplyDelegate: NotificationDelegate {
         // Its text, where the app will not have it.
         content.body = kept ? said["notSentBody"] ?? "" : answer.text
         content.sound = .default
+        if let file = PushSound.file(
+            chosen: PushSound.chosen(in: PushKey.folder), standard: PushSound.standard,
+            sounds: true, category: "")
+        {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(file))
+        }
         // A tap leads to the chat or the task, where it is sent. The library gives the app the data of one from
         // the server from under "body", and that of one of our own as it is.
         content.userInfo["url"] = answer.url

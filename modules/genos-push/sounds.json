@@ -1,0 +1,11 @@
+{
+    "default": "genos-rise",
+    "sounds": [
+        { "id": "genos-rise", "name": "Genos Rise" },
+        { "id": "genos-bloom", "name": "Genos Bloom" },
+        { "id": "genos-drop", "name": "Genos Drop" },
+        { "id": "genos-wood", "name": "Genos Wood" },
+        { "id": "genos-glass", "name": "Genos Glass" },
+        { "id": "genos-spark", "name": "Genos Spark" }
+    ]
+}

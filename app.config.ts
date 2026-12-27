@@ -1,5 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
+import sounds from "./modules/genos-push/sounds.json";
+
 /**
  * Two variants, so a local build never takes the App Store identifier.
  * `APP_VARIANT=production` is for releases only.
@@ -193,7 +195,14 @@ const config: ExpoConfig = {
         ],
         // Named also without push: left out, it would still be applied, with the Apple push
         // entitlement in every build.
-        ["expo-notifications", { enableRemoteNotifications: push }],
+        // The Genos sounds go into the app, where iOS finds a notification's sound by name.
+        [
+            "expo-notifications",
+            {
+                enableRemoteNotifications: push,
+                sounds: sounds.sounds.map(({ id }) => `./assets/sounds/${id}.wav`),
+            },
+        ],
         ...(push ? ["./plugins/with-push", "./plugins/with-share"] : []),
         // Sign in with Apple needs a paid team too, so it is in the builds that have push. The
         // package's own plugin would otherwise put its entitlement into every build.

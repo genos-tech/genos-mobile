@@ -28,6 +28,12 @@ class NotificationService: UNNotificationServiceExtension {
             data["reply"] = given
         }
         content.userInfo["body"] = data
+        if let file = PushSound.file(
+            chosen: PushSound.chosen(in: PushKey.folder), standard: PushSound.standard,
+            sounds: content.sound != nil, category: words.category)
+        {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(file))
+        }
         contentHandler(PushLook.applied(to: content, for: words))
     }
 }

@@ -154,4 +154,19 @@ check(
     request?.url?.absoluteString == "https://api.example.com/api/v2/app/push/reply/"
         && request?.httpMethod == "POST" && sent == ["pass": place.pass, "text": answer.text])
 check("sends nowhere without a server", PushAnswer.request(to: "", for: answer) == nil)
+func sound(_ chosen: String?, sounds: Bool = true, category: String = "message") -> String? {
+    PushSound.file(chosen: chosen, standard: "genos-rise", sounds: sounds, category: category)
+}
+check("plays the default when nothing was chosen", sound(nil) == "genos-rise.wav")
+check("plays the chosen one", sound("genos-wood") == "genos-wood.wav")
+check("leaves iOS's own when that was chosen", sound(PushSound.system) == nil)
+check("leaves a silent one silent", sound("genos-wood", sounds: false) == nil)
+check("leaves a call as it rings", sound("genos-wood", category: "huddle_ring") == nil)
+
+let shared = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+try! FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+check("has no choice before one is made", PushSound.chosen(in: shared) == nil)
+check("keeps the choice", PushSound.choose("genos-glass", in: shared))
+check("and reads it back", PushSound.chosen(in: shared) == "genos-glass")
+check("keeps nothing without a shared folder", !PushSound.choose("genos-glass", in: nil))
 exit(failed == 0 ? 0 : 1)

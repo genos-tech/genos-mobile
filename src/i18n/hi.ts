@@ -1943,6 +1943,14 @@ export const hi: Messages = {
         notSentTitle: "जवाब अभी नहीं भेजा गया",
         notSentBody: "भेजने के लिए Genos खोलें।",
     },
+    sound: {
+        row: "सूचना की ध्वनि",
+        title: "ध्वनि",
+        system: "iPhone की डिफ़ॉल्ट ध्वनि",
+        silent: "iPhone साइलेंट हो तो आवाज़ नहीं आती।",
+        off: "Genos की सूचनाएँ बंद हैं।",
+        settings: "सेटिंग खोलें",
+    },
     share: {
         title: "यहाँ शेयर करें",
         titleIn: "{team} में शेयर करें",
