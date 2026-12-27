@@ -121,26 +121,14 @@ test("with the app open on another screen each one shows, and a call has the app
     expect(shown).toEqual(Object.fromEntries(told.map(({ id }) => [id, right(id)])));
 });
 
-/** Their address has no screen in the app yet (MIP-4155). */
-const ONLY_OPENS_THE_APP = [
-    "ai_app_milestone_deleted.own_app",
-    "ai_app_note_deleted.own_app",
-    "ai_app_refusal_burst.own_app",
-    "ai_app_app_connected.own_app",
-    "api_key_leaked.genos",
-    "ai_answer_done.genos",
-    "ai_answer_failed.genos",
-];
 test("a tap leads to a screen of the app", () => {
     const lost = told.filter(({ id }) => linkOf(dataOf(id)) === null);
-    expect(lost.map(({ id }) => id)).toEqual(ONLY_OPENS_THE_APP);
+    expect(lost.map(({ id }) => id)).toEqual([]);
 });
 
 // One case for each kind of address: the rest differ in their ids only.
 const kinds = new Map(
-    told
-        .filter(({ id }) => !ONLY_OPENS_THE_APP.includes(id))
-        .map(({ id }) => [dataOf(id).url.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\d+/g, "…"), id])
+    told.map(({ id }) => [dataOf(id).url.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\d+/g, "…"), id])
 );
 test.each([...kinds])("a tap on %s opens it", async (_kind, id) => {
     const { url, category } = dataOf(id);

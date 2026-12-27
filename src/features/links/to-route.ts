@@ -20,6 +20,8 @@ export function toRoute(link: AppLink): string {
             return withQuery("/tasks", { part: link.part });
         case "todo":
             return withQuery("/todo", { id: link.id });
+        case "ask":
+            return withQuery("/ask", { session: link.session });
         case "settings":
             return withQuery("/settings", { tab: link.tab });
         case "chat": {
