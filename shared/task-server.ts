@@ -1,6 +1,7 @@
 /** What the task screens ask of the server, as small rows of our own. */
 import { type Api, ApiError } from "./api";
 import type { MediaKind } from "./body";
+import { paragraph } from "./capture-server";
 import type { Person } from "./mentions";
 import type { Reaction } from "./reactions";
 import { type Project, myProjects, projectPeople } from "./projects";
@@ -805,6 +806,28 @@ export function createTaskServer(api: Api, teamId: string, userId: string) {
             const note = rows.find((row) => !row.parentNoteId) ?? rows[0];
             const noteId = numberOf(note?.noteId);
             return noteId === null ? null : String(noteId);
+        },
+
+        /**
+         * The task's note, made where there is none. The server makes one for every request, so
+         * it is asked first: somebody may have made one, or an answer may have been lost.
+         */
+        async addNote(id: string, projectId: number, title: string): Promise<string> {
+            const known = await this.note(id, projectId);
+            if (known !== null) return known;
+            const made = await api.post<{ noteId?: unknown } | null>("/api/v2/note/task/", {
+                team_id: await teamOf(projectId),
+                user_id: userId,
+                parent_note_id: null,
+                project_id: projectId,
+                task_id: Number(id),
+                // The server takes no longer one.
+                title: Array.from(title).slice(0, 255).join(""),
+                body: [paragraph("")],
+            });
+            const noteId = numberOf(made?.noteId);
+            if (noteId === null) throw new ApiError("server");
+            return String(noteId);
         },
 
         async history(id: string, projectId: number): Promise<Change[]> {

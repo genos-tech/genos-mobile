@@ -1,6 +1,6 @@
 /** What the "…" of a task page does with the task as a whole, and what it shows of that. */
 import { useIsFocused, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import type { MenuItem } from "@/components/menu";
@@ -11,6 +11,7 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { useTestPress } from "@/platform/test-press";
+import { ApiError } from "@shared/api";
 import type { TaskPage } from "@shared/task-server";
 
 import { whyNot } from "./use-edits";
@@ -27,7 +28,17 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const [muted, setMuted] = useState<boolean>();
     const [reminder, setReminder] = useState<number | null>();
     const times = useTimes();
-    const [note, setNote] = useState<string | null>(null);
+    /** Null where there is none. Undefined until the server has said. */
+    const [note, setNote] = useState<string | null>();
+    const [making, setMaking] = useState(false);
+    const busy = useRef(false);
+    const front = useRef(focused);
+    useEffect(() => {
+        front.current = focused;
+        return () => {
+            front.current = false;
+        };
+    }, [focused]);
     const projectId = task?.projectId ?? null;
     const now = useToday();
     // Asked again when the page is back in front.
@@ -79,6 +90,41 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     };
     useTestPress("task-delete", task ? remove : null);
 
+    const openNote = (noteId: string) => openScreen({ screen: "note", id: noteId, kind: "task" });
+    const makeNote = () => {
+        if (!tasks || !task || projectId === null || busy.current) return;
+        const words = t.chat.thread.noteFailed;
+        if (tasks.isOffline()) return Alert.alert(words.title, words.offline);
+        busy.current = true;
+        setMaking(true);
+        tasks
+            .ask((server) => server.addNote(task.id, projectId, task.title))
+            .then(
+                (made) => {
+                    tasks.forgetBeside(`note:${task.id}`);
+                    setNote(made);
+                    haptics.success();
+                    // Not over another page, where the person has gone meanwhile.
+                    if (front.current) openNote(made);
+                },
+                (error: unknown) => {
+                    const why = whyNot(error);
+                    Alert.alert(
+                        words.title,
+                        error instanceof ApiError && error.limitReached
+                            ? words.limit
+                            : why === "refused"
+                              ? t.tasks.notChanged.refused
+                              : words[why]
+                    );
+                }
+            )
+            .finally(() => {
+                busy.current = false;
+                setMaking(false);
+            });
+    };
+
     const mute = (on: boolean) => {
         if (!tasks || !task) return;
         haptics.selection();
@@ -93,7 +139,7 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
             });
     };
 
-    if (!task) return { items: [], rows: [] };
+    if (!task) return { items: [], rows: [], making };
     const remind = () => {
         if (!tasks || tasks.isOffline()) return say("offline");
         router.push(`/remind?taskId=${task.id}`);
@@ -122,14 +168,10 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const rows = [...reminded, ...bell];
     const items: MenuItem[] = [
         ...(note
-            ? [
-                  {
-                      title: t.tasks.openNote,
-                      icon: "doc.text",
-                      run: () => openScreen({ screen: "note", id: note, kind: "task" }),
-                  },
-              ]
-            : []),
+            ? [{ title: t.tasks.openNote, icon: "doc.text", run: () => openNote(note) }]
+            : note === null
+              ? [{ title: t.chat.thread.createNote, icon: "doc.badge.plus", run: makeNote }]
+              : []),
         ...(task.thread
             ? [
                   {
@@ -164,5 +206,5 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
             ? []
             : [{ title: t.tasks.deleteTask, icon: "trash", destructive: true, run: remove }]),
     ];
-    return { items, rows };
+    return { items, rows, making };
 }
