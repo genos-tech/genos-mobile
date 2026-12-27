@@ -2,7 +2,7 @@ import XCTest
 
 /// What a finger does with names such as "@Daniel Reyes" and "#KSK-214". The app is opened with
 /// `genosTestNames`: see `src/features/data/test-names.ts`.
-final class TouchTests: XCTestCase {
+final class TouchTests: LaunchingTestCase {
     let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"]!)
 
     /// The lines of the message, from the top.
@@ -17,14 +17,9 @@ final class TouchTests: XCTestCase {
         add(picture)
     }
 
-    override func record(_ issue: XCTIssue) {
-        picture("failed")
-        super.record(issue)
-    }
-
     func open(_ path: String) {
         app.launchArguments = ["-genosTestSession", "1", "-genosTestNames", "1", "-genosTestPath", path]
-        app.launch()
+        launch(app)
     }
 
     var message: XCUIElement {
@@ -255,7 +250,7 @@ final class TouchTests: XCTestCase {
             "-genosTestSession", "1", "-genosTestDrafts", "claude",
             "-genosTestPath", "/chat/test-chat-2",
         ]
-        app.launch()
+        launch(app)
         let use = app.buttons["Use"].firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 90), "the draft")
         sleep(2)

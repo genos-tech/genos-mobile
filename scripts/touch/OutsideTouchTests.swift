@@ -2,7 +2,7 @@ import XCTest
 
 /// What reaches the app from outside of it: the share sheet of another app, and the answer to a
 /// notification. Both go through parts of the system that no test in JavaScript has.
-final class OutsideTouchTests: XCTestCase {
+final class OutsideTouchTests: LaunchingTestCase {
     let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"]!)
     let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -15,11 +15,6 @@ final class OutsideTouchTests: XCTestCase {
         add(picture)
     }
 
-    override func record(_ issue: XCTIssue) {
-        picture("failed")
-        super.record(issue)
-    }
-
     func any(_ text: String, in place: XCUIApplication) -> XCUIElement {
         place.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -30,7 +25,7 @@ final class OutsideTouchTests: XCTestCase {
 
     func testAPageOfSafariGoesIntoAChat() {
         app.launchArguments = ["-genosTestSession", "1"]
-        app.launch()
+        launch(app)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the app opens")
 
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
@@ -71,7 +66,7 @@ final class OutsideTouchTests: XCTestCase {
 
     func testANotificationIsAnswered() {
         app.launchArguments = ["-genosTestSession", "1", "-genosTestPress", "notification"]
-        app.launch()
+        launch(app)
         let allow = system.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 90) { allow.tap() }
         XCUIDevice.shared.press(.home)
