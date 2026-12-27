@@ -174,7 +174,7 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                         accessibilityRole="link"
                         accessibilityHint={messages.signIn.opensBrowser}
                         onPress={() => void openWebsite("/community-rules")}
-                        style={{ alignSelf: "flex-start" }}
+                        style={{ alignSelf: "flex-start", paddingHorizontal: ROW_START }}
                     />
                 </View>
 
