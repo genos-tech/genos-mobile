@@ -154,7 +154,7 @@ test.each([
     connected(true);
     put(next);
     await tick();
-    expect(log.slice(-2)).toEqual(["free", "left call-1"]);
+    expect(log.slice(-2).sort()).toEqual(["free", "left call-1"]);
     await say(null);
     expect(call.leave).not.toHaveBeenCalled();
 });
@@ -164,7 +164,7 @@ test("one that cannot be joined fails there, and the app says why", async () => 
     const refused = new HuddleRefused("ended");
     call.enter.mockRejectedValueOnce(refused);
     await say({ stage: "answered" });
-    expect(log).toEqual(["hold", "free", "left call-1 failed"]);
+    expect(log.sort()).toEqual(["free", "hold", "left call-1 failed"]);
     expect(onRefused).toHaveBeenCalledWith(refused);
     // iOS may repeat how it stands.
     await say({ stage: "answered" });
@@ -174,7 +174,7 @@ test("one that cannot be joined fails there, and the app says why", async () => 
 test("with nobody signed in there is nothing to join", async () => {
     const { call, log, say } = setUp({ signedIn: false });
     await say({ stage: "answered" });
-    expect(log).toEqual(["free", "left call-1 failed"]);
+    expect(log.sort()).toEqual(["free", "left call-1 failed"]);
     expect(call.enter).not.toHaveBeenCalled();
 });
 
@@ -196,6 +196,45 @@ test("the microphone is the same on both, whoever turns it", async () => {
     connected(false);
     connected(true);
     expect(log).toEqual(["mute call-1"]);
+});
+
+test("muted in the app before a lost connection, and on again after it", async () => {
+    const { log, say, connected, put } = setUp();
+    await say({ stage: "answered" });
+    connected(true);
+    connected(false);
+    put({ phase: "lost" });
+    connected(false);
+    log.length = 0;
+    connected(true);
+    expect(log).toEqual(["unmute call-1"]);
+});
+
+test("the sound goes back only when iOS has taken it, also after the call", async () => {
+    const { log, say, connected, call } = setUp();
+    await say({ stage: "answered" });
+    connected(true);
+    await say({ stage: "connected" }, { sound: true });
+    log.length = 0;
+    await say(null, { sound: true });
+    expect(call.leave).toHaveBeenCalled();
+    expect(log).toEqual([]);
+    await say(null);
+    expect(log).toEqual(["taken", "free"]);
+    // Another call of the app has nothing to do with it.
+    await say(null, { sound: true });
+    expect(log).toEqual(["taken", "free"]);
+});
+
+test("a call of another app takes the sound for a while", async () => {
+    const { log, say, connected } = setUp();
+    await say({ stage: "answered" });
+    connected(true);
+    await say({ stage: "connected" }, { sound: true });
+    log.length = 0;
+    await say({ stage: "connected" });
+    await say({ stage: "connected" }, { sound: true });
+    expect(log).toEqual(["taken", "given"]);
 });
 
 test("a microphone that iOS does not give is shown as off", async () => {

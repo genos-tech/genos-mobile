@@ -24,6 +24,8 @@ interface Mine {
     id: string;
     channel: string;
     presses: number;
+    /** As the call screen shows it now. */
+    muted: boolean;
     /** The microphone as both sides know it. Null while it changes, or the connection does. */
     mic: boolean | null;
     joined: boolean;
@@ -54,13 +56,24 @@ export function createPhoneCalls({
     let running: HuddleCall<any> | null = null;
     const listeners = new Set<() => void>();
     const quietly = (work: Promise<unknown>) => void work.catch(onError);
+    let line: Promise<void> = Promise.resolve();
+    /** One after the other: each is a step on from the last. */
+    const change = (step: () => Promise<void>) => (line = line.then(step).catch(onError));
+    /** The media library was told that iOS lets it be heard, and so has to hear the end of that. */
+    let given = false;
+    const give = () => {
+        given = true;
+        return change(sound.given);
+    };
+    /** After the call. iOS takes the sound a moment later than the call screen goes. */
+    const free = () => void (given || change(sound.free));
 
     /** The app's side is over. */
     function letGo(id: string, failed: boolean) {
         if (mine?.id !== id) return;
         mine.stop();
         mine = null;
-        quietly(sound.free());
+        free();
         quietly(phone.left(id, failed));
     }
 
@@ -78,7 +91,7 @@ export function createPhoneCalls({
         }
         const me = call.people.find((one) => one.isMe);
         if (!me) return;
-        const wanted = !shownMuted(id);
+        const wanted = !mine.muted;
         if (mine.mic === null) {
             // It is on its way, unless iOS said no.
             if (me.micOn !== wanted && call.problem?.device !== "microphone") return;
@@ -86,13 +99,22 @@ export function createPhoneCalls({
         if (mine.mic === me.micOn) return;
         const told = mine.mic ?? wanted;
         mine.mic = me.micOn;
-        if (told !== me.micOn) quietly(phone.mute(id, !me.micOn));
+        if (told === me.micOn) return;
+        mine.muted = !me.micOn;
+        quietly(phone.mute(id, mine.muted));
     }
-    const shownMuted = (id: string) => (state.call?.id === id ? state.call.muted : false);
 
     async function answer({ id, channel, name, chat, muted, presses }: PhoneCall) {
         taken = id;
-        const me: Mine = { id, channel, presses, mic: null, joined: false, stop: () => {} };
+        const me: Mine = {
+            id,
+            channel,
+            presses,
+            muted,
+            mic: null,
+            joined: false,
+            stop: () => {},
+        };
         mine = me;
         const still = () => mine === me;
         try {
@@ -100,10 +122,11 @@ export function createPhoneCalls({
             if (!still()) return;
             if (!call) return letGo(id, true);
             running = call;
-            await sound.hold();
-            if (state.sound) await sound.given();
-            if (!still()) return quietly(sound.free());
-            const wants = { microphone: !muted, camera: false };
+            await change(sound.hold);
+            if (!still()) return free();
+            if (state.sound && !given) await give();
+            if (!still()) return;
+            const wants = { microphone: !me.muted, camera: false };
             const isIn = await call.enter(channel, chat || name, wants, { onlyJoin: true });
             // Hung up before it was joined.
             if (!still()) return isIn ? call.leave() : undefined;
@@ -122,20 +145,24 @@ export function createPhoneCalls({
         state = next;
         const { call } = next;
         if (next.declined && next.declined !== before.declined) onDeclined(next.declined);
-        if (mine && next.sound !== before.sound) {
-            quietly(next.sound ? sound.given() : sound.taken());
+        if (mine && next.sound && !given) void give();
+        if (!next.sound && given) {
+            given = false;
+            void change(sound.taken);
+            if (!mine) free();
         }
         if (mine && call?.id !== mine.id) {
             // Hung up on the call screen.
             const { channel, joined, stop } = mine;
             mine = null;
             stop();
-            quietly(sound.free());
+            free();
             if (joined || running?.get()?.channelId === channel) running?.leave();
         }
         if (call?.stage === "answered" && taken !== call.id) void answer(call);
         if (mine && call && call.presses !== mine.presses) {
             mine.presses = call.presses;
+            mine.muted = call.muted;
             mine.mic = null;
             quietly(running?.setMicrophone(!call.muted) ?? Promise.resolve());
         }
