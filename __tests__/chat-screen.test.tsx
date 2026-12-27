@@ -1187,6 +1187,44 @@ describe("what belongs to a thread", () => {
         expect(mockRouter.push).toHaveBeenLastCalledWith("/note/8?kind=chat");
     });
 
+    const row = (id: number, title: string, status: string) => ({
+        ...{ id, displayId: `KSK-${id}`, title },
+        status: { status },
+    });
+
+    test("each of its tasks has a row, and one more can be made", async () => {
+        const { capture } = await open({
+            ...nothing,
+            [TASK]: [row(7, "Print", "WIP"), row(8, "Ink", "Closed"), row(9, "Paper", "Open")],
+        });
+        expect(
+            screen.getAllByLabelText(/^Open task: /).map((one) => one.props.accessibilityLabel)
+        ).toEqual([
+            "Open task: KSK-7 Print, WIP",
+            "Open task: KSK-8 Ink, Closed",
+            "Open task: KSK-9 Paper, Open",
+        ]);
+        await fireEvent.press(screen.getByLabelText("Open task: KSK-8 Ink, Closed"));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/task/8");
+        // The rows open them: the menu does not name one of the three.
+        expect(offers().slice(0, 2)).toEqual(["Create task", "Create note"]);
+        await choose("Create task");
+        expect(capture.get().draft).toMatchObject({
+            kind: "task",
+            thread: { kind: 1, chatId: "c1", rootId: "m00001" },
+        });
+    });
+
+    test.each([
+        ["made from the thread", {}],
+        ["made from its first message", { taskId: 7 }],
+    ])("with one task, %s, the menu opens it and offers another", async (_, over) => {
+        await open({ ...nothing, [TASK]: [row(7, "Print", "WIP")] }, over as never);
+        expect(offers().slice(0, 3)).toEqual(["Open task", "Create task", "Create note"]);
+        await choose("Open task");
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/task/7");
+    });
+
     test("without them they can be made: a task in quick capture, tied to the thread", async () => {
         const { capture } = await open(nothing);
         expect(screen.queryByLabelText(/^Open /)).toBeNull();
