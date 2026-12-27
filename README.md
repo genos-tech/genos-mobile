@@ -145,6 +145,11 @@ screen, and works as before. Neither can be tried on the simulator.
   kept. No sound of the phone is sent. It ends in the call, at iOS's red sign, or with the call.
 - `scripts/test-screen.sh` tries the way of the pictures from the extension to the app.
 
+Every notification of Genos is in one list that genos-api owns.
+`__tests__/notification-cases.test.tsx` gives the app each one the server sends to a phone.
+`npm run notification-cases` copies the list here, and CI fails when the copy is old. To change a
+case: the README of genos-api, "Notifications".
+
 ## Sharing into Genos
 
 Text, the address of a page, pictures and files of another app go into a chat or a new task.
