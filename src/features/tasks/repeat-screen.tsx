@@ -208,6 +208,8 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
             busy={busy}
             problem={problem}
             save={repeat ? undefined : words.name}
+            // A new one is confirmed with the repeat sign alone (Ken, 2026-12-27, MIP-4142).
+            saveIcon={repeat ? undefined : "repeat"}
             onSave={save}
         >
             {notice ? (
