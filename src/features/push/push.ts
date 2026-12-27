@@ -25,6 +25,7 @@ export async function register({
     deviceId,
     language,
     ask,
+    rings = async () => "",
     still,
 }: {
     api: Pick<Api, "get" | "post" | "delete">;
@@ -33,6 +34,8 @@ export async function register({
     deviceId: string;
     language: string;
     ask: boolean;
+    /** Apple's address for calls to this phone. "": they come as a notification. */
+    rings?: () => Promise<string>;
     /** False once the person signed out: then nothing more is done. */
     still: () => boolean;
 }): Promise<Registration> {
@@ -53,6 +56,8 @@ export async function register({
     if (!still()) return "off";
     const key = await phone.key();
     if (!still()) return "off";
+    const voip = await rings().catch(() => "");
+    if (!still()) return "off";
     await api.post(PUSH_PATH, {
         token: address.token,
         environment: address.environment,
@@ -62,6 +67,7 @@ export async function register({
         language,
         // This version shows huddles, so it is told of them. One without them never is.
         calls: true,
+        voip_token: voip,
         // Team ids of a test session are not ids.
         ...(/^[0-9a-f-]{36}$/i.test(teamId) ? { team_id: teamId } : {}),
     });

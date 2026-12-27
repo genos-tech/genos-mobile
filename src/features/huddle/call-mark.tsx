@@ -31,7 +31,9 @@ function Mark() {
     const call = useCall();
     const now = useEverySecond();
     if (!call) return null;
-    const muted = call.phase === "connected" && !call.people.find((one) => one.isMe)?.micOn;
+    const me = call.people.find((one) => one.isMe);
+    const muted = call.phase === "connected" && !me?.micOn;
+    const sharing = !!me?.screen;
     const broken = call.phase !== "connected" && call.phase !== "connecting";
     const time = call.joinedAt === null ? "" : timeOf(now - call.joinedAt);
     return (
@@ -41,7 +43,9 @@ function Mark() {
         >
             <Press
                 accessibilityRole="button"
-                accessibilityLabel={`${t.openCall}, ${call.chatName}`}
+                accessibilityLabel={[t.openCall, call.chatName, sharing && t.share.on]
+                    .filter(Boolean)
+                    .join(", ")}
                 onPress={goToCall}
                 style={{
                     minHeight: MIN_TOUCH,
@@ -55,7 +59,15 @@ function Mark() {
                 }}
             >
                 <SymbolView
-                    name={broken ? "wifi.slash" : muted ? "mic.slash.fill" : icons.huddle}
+                    name={
+                        broken
+                            ? "wifi.slash"
+                            : sharing
+                              ? icons.shareScreen
+                              : muted
+                                ? "mic.slash.fill"
+                                : icons.huddle
+                    }
                     tintColor={colors.onAccent}
                     size={18}
                 />

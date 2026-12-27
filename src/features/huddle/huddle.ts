@@ -147,7 +147,11 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
         server,
         huddles,
         userId,
-        createRoom: async (events) => (await loadMedia()).createHuddleRoom(events, huddlePrefs()),
+        createRoom: async (events) => {
+            const prefs = huddlePrefs();
+            const speaker = prefs.speaker && !isAtTheEar();
+            return (await loadMedia()).createHuddleRoom(events, { ...prefs, speaker });
+        },
         onEnd,
         onStayFailed: () =>
             showToast({ text: getMessages().huddle.messages.stayFailed, tone: "problem" }),
@@ -165,6 +169,16 @@ export function startHuddles(userId: string, now: Team, test?: Invented): void {
     parts = { userId, huddles, call, titleOf, notices };
     tell();
 }
+
+/** Without a team: iOS started the app for a call, and nothing of it is on the screen. */
+const NO_TEAM: Team = { blocked: () => new Set(), name: () => undefined };
+export function callOf(userId: string): HuddleCall<Picture> | null {
+    if (parts?.userId !== userId) startHuddles(userId, NO_TEAM);
+    return parts?.call ?? null;
+}
+/** Set by `phone-host.ts`: a call answered as a phone call starts at the ear, as those do. */
+let isAtTheEar = () => false;
+export const setAtTheEar = (when: () => boolean): void => void (isAtTheEar = when);
 
 /** Hangs up too: at a sign-out. */
 export function stopHuddles(): void {

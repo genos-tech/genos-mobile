@@ -519,3 +519,14 @@ describe("what is on the call", () => {
         expect(call.get()!.things).toEqual([task]);
     });
 });
+
+test("the microphone can be set before anybody is heard, and again in the call", async () => {
+    const { call, wait, room } = setUp();
+    await call.enter("c1", "Design", WANTS);
+    await call.setMicrophone(false);
+    await wait();
+    expect(call.get()!.phase).toBe("connected");
+    expect(room().mic).toBe(false);
+    await call.setMicrophone(true);
+    expect(room().mic).toBe(true);
+});

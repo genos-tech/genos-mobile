@@ -157,12 +157,7 @@ final class PushReplyDelegate: NotificationDelegate {
 
     private static func attempt(_ answer: PushAnswer, server: String) async -> (Bool, Int?) {
         guard let request = PushAnswer.request(to: server, for: answer) else { return (false, nil) }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.httpCookieStorage = nil
-        configuration.urlCredentialStorage = nil
-        let session = URLSession(
-            configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        let session = NoRedirects.session()
         defer { session.finishTasksAndInvalidate() }
         // Once more when there was no answer. The server writes one message for one id.
         for _ in 0..<2 {
@@ -193,9 +188,9 @@ final class PushReplyDelegate: NotificationDelegate {
     }
 }
 
-/// Keeps the app running until the answer is sent, for as long as iOS allows.
+/// Keeps the app running until something is sent, for as long as iOS allows.
 @MainActor
-private final class BackgroundTime {
+final class BackgroundTime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init() {
@@ -212,8 +207,18 @@ private final class BackgroundTime {
     }
 }
 
-/// An answer goes to our server only.
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+/// What is sent from here goes to our server only.
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    /// It keeps nothing. Whoever makes it ends it.
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(
+            configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    }
+
     func urlSession(
         _ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,

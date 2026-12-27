@@ -71,6 +71,16 @@ export const huddleZh: Strings<typeof huddleEn> = {
         speaking: "{name} 正在发言",
         screenOf: "{name} 的屏幕",
     },
+    share: {
+        start: "共享屏幕",
+        askTitle: "要共享屏幕吗？",
+        askText: "通话中的所有人都会看到屏幕上的一切，包括通知。",
+        go: "继续",
+        stop: "停止共享",
+        on: "你正在共享屏幕",
+        noCall: "请先在 Genos 中打开抱团通话，再共享屏幕。",
+        failed: "无法共享你的屏幕。请重试。",
+    },
     signals: {
         react: "表情回应",
         reactWith: "用 {emoji} 回应",

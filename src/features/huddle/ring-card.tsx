@@ -20,6 +20,7 @@ import type { Ring } from "@shared/huddles";
 
 import { nameOf, openHuddles, useCall, useNotices, useRings } from "./huddle";
 import { goToHuddle } from "./open-huddle";
+import { useAnsweredOnPhone, useRingingOnPhone } from "./phone-host";
 
 const COMES = FadeInUp.duration(motion.move).reduceMotion(ReduceMotion.System);
 /** A pause, a buzz. iOS gives each buzz its own length. */
@@ -29,9 +30,17 @@ const BUZZ = [0, 400, 1600];
 const firstOf = (rings: readonly Ring[]): Ring | undefined =>
     rings.find((ring) => ring.state === "ringing") ?? rings[0];
 
+/** Not the one that iOS's own call screen shows. */
+function useShownRings(): readonly Ring[] {
+    const onPhone = useRingingOnPhone();
+    const rings = useRings();
+    return onPhone ? rings.filter((ring) => ring.huddleId !== onPhone) : rings;
+}
+
 export function RingCard() {
-    const ring = firstOf(useRings());
+    const ring = firstOf(useShownRings());
     const isInCall = useCall() !== null;
+    useAnsweredOnPhone(isInCall);
     const notices = useNotices();
     // As its notification: not for who turned the ringing off.
     const silent = !!notices && (notices.off || !notices.ring);

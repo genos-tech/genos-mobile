@@ -2,7 +2,7 @@
     "name": "genos-mobile",
     "version": "0.1.0",
     "private": true,
-    "main": "expo-router/entry",
+    "main": "src/index.ts",
     "engines": {
         "node": ">=22.22.0"
     },

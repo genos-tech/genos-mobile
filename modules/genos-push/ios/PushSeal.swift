@@ -54,15 +54,20 @@ enum PushSeal {
     /// `genos` is the payload's own part: `{v: 1, sealed: base64(nonce, ciphertext, tag)}`.
     /// Nil for anything else, a changed one and one sealed with another key included.
     static func open(_ genos: Any?, key: Data) -> PushWords? {
+        open(genos, key: key, as: context).flatMap {
+            try? JSONDecoder().decode(PushWords.self, from: $0)
+        }
+    }
+
+    /// What was sealed. `context` says what kind of thing it is: one is never taken for another.
+    static func open(_ genos: Any?, key: Data, as context: Data) -> Data? {
         guard key.count == 32,
             let part = genos as? [String: Any],
             (part["v"] as? NSNumber)?.intValue == 1,
             let text = part["sealed"] as? String,
             let sealed = Data(base64Encoded: text),
-            let box = try? AES.GCM.SealedBox(combined: sealed),
-            let plain = try? AES.GCM.open(
-                box, using: SymmetricKey(data: key), authenticating: context)
+            let box = try? AES.GCM.SealedBox(combined: sealed)
         else { return nil }
-        return try? JSONDecoder().decode(PushWords.self, from: plain)
+        return try? AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: context)
     }
 }

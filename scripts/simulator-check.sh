@@ -578,7 +578,7 @@ more check huddle-join-dark dark huddle "${huddle[@]}" "${window[@]}"
 more check huddle-join-japanese light huddle "${huddle[@]}" "${window[@]}" "${japanese[@]}"
 largest huddle-join-large-text light huddle "${huddle[@]}" "${window[@]}"
 more check huddle-start-light light huddle "${huddle[@]}" -genosTestPath "/huddle?chat=test-chat-1"
-for scene in call-2 call-5 call-alone call-ringing call-blocked call-moved; do
+for scene in call-2 call-5 call-sharing call-alone call-ringing call-blocked call-moved; do
     huddle_in "$scene"
     lead=more
     if [ "$scene" = call-5 ]; then lead=; fi

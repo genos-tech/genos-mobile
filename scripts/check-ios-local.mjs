@@ -11,7 +11,10 @@ const project = readFileSync(`ios/${app}.xcodeproj/project.pbxproj`, "utf8");
 const paid = /aps-environment|application-groups|associated-domains|usernotifications/.test(
     entitlements
 );
-if (paid || /\.notifications|GenosShare/.test(project)) {
+const plist = readFileSync(`ios/${app}/Info.plist`, "utf8");
+// The app offers what these name.
+const offered = /<string>voip<|RTCScreenSharingExtension/.test(plist);
+if (paid || offered || /\.notifications|GenosShare|GenosScreenShare/.test(project)) {
     console.error("A local build without APP_PUSH must not ask for what needs a paid team.");
     process.exit(1);
 }
