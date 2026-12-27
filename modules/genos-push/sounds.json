@@ -1,5 +1,5 @@
 {
-    "default": "genos-rise",
+    "default": "genos-wood",
     "sounds": [
         { "id": "genos-rise", "name": "Genos Rise" },
         { "id": "genos-bloom", "name": "Genos Bloom" },

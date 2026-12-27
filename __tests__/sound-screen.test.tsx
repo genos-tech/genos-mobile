@@ -49,7 +49,7 @@ const ticked = () =>
 test("lists the sounds and iOS's own, with the default ticked and nothing kept", async () => {
     await render(<SoundScreen />);
     expect(screen.getAllByRole("radio")).toHaveLength(SOUNDS.length + 1);
-    expect(ticked()).toEqual(["Genos Rise"]);
+    expect(ticked()).toEqual(["Genos Wood"]);
     expect(mockNative.kept).toBeNull();
 });
 
@@ -83,6 +83,6 @@ test("says so when notifications are off", async () => {
 test("a kept sound that the app no longer has counts as none", async () => {
     mockNative.kept = "genos-gone";
     await render(<SoundScreen />);
-    expect(ticked()).toEqual(["Genos Rise"]);
+    expect(ticked()).toEqual(["Genos Wood"]);
     expect(mockNative.kept).toBeNull();
 });
