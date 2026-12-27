@@ -3,7 +3,7 @@
  * it goes in and out in the form drafts are kept in, so the rest of the app knows nothing of it.
  */
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
-import { useColorScheme, useWindowDimensions } from "react-native";
+import { I18nManager, useColorScheme, useWindowDimensions, View } from "react-native";
 import {
     type EnrichedInputStyle,
     EnrichedTextInput,
@@ -12,6 +12,7 @@ import {
     type OnChangeStateEvent,
 } from "react-native-enriched-html";
 
+import { ThemedText } from "@/components/themed-text";
 import { usePictureOnDevice } from "@/features/emoji/use-emoji";
 import { useMessages } from "@/i18n";
 import {
@@ -272,6 +273,10 @@ export function RichField({
     const [first] = useState(() => toField(draft));
     /** The words as they are now, for VoiceOver. */
     const [words, setWords] = useState(() => draftPlain(draft));
+    /** Nothing at all in the field: where the library would show its hint. */
+    const [bare, setBare] = useState(() => !draftPlain(draft));
+    // Right to left, the library's hint lands beside the field, where nobody sees it (MIP-4057).
+    const ownHint = I18nManager.isRTL;
 
     useImperativeHandle(ref, () => {
         const toggles: Record<Format, (on: EnrichedTextInputInstance) => void> = {
@@ -289,7 +294,10 @@ export function RichField({
         return {
             focus: () => field.current?.focus(),
             read: async () => kept((await field.current?.getHTML()) ?? ""),
-            write: (next) => field.current?.setValue(toField(next)),
+            write: (next) => {
+                setBare(!draftPlain(next));
+                field.current?.setValue(toField(next));
+            },
             // The library has no command for plain words; a name that is not one of a person's
             // is read back as the words it shows.
             insert: (text) => {
@@ -320,11 +328,11 @@ export function RichField({
         };
     });
 
-    return (
+    const input = (
         <EnrichedTextInput
             ref={field}
             defaultValue={first}
-            placeholder={placeholder}
+            placeholder={ownHint ? "" : placeholder}
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel={label}
             // The library's own view takes VoiceOver's focus and has no value, so what is typed
@@ -342,8 +350,13 @@ export function RichField({
                 paddingVertical: spacing.sm + 3,
                 paddingStart: spacing.md,
                 ...style,
+                // In a row, the box around it takes the room.
+                ...(ownHint && { flex: undefined }),
             }}
-            onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
+            onChangeText={({ nativeEvent }) => {
+                setBare(!nativeEvent.value);
+                onText(nativeEvent.value);
+            }}
             onChangeHtml={({ nativeEvent }) => {
                 const next = kept(nativeEvent.value);
                 // From the draft, where a team emoji has its name and not only its picture.
@@ -363,5 +376,31 @@ export function RichField({
             onFocus={onFocus}
             onBlur={onBlur}
         />
+    );
+    if (!ownHint) return input;
+    return (
+        <View style={{ flex: style?.flex }}>
+            {input}
+            {bare ? (
+                <View
+                    pointerEvents="none"
+                    // The field is named: the hint is for the eye.
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{
+                        position: "absolute",
+                        top: Number(style?.paddingTop ?? spacing.sm + 3),
+                        start: spacing.md,
+                        end: Number(style?.paddingEnd ?? spacing.md),
+                        // The side the words start on.
+                        alignItems: "flex-start",
+                    }}
+                >
+                    <ThemedText numberOfLines={1} style={{ color: colors.textSecondary }}>
+                        {placeholder}
+                    </ThemedText>
+                </View>
+            ) : null}
+        </View>
     );
 }
