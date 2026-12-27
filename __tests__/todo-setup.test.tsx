@@ -221,10 +221,8 @@ test("with no list yet it says it did not come, and can be asked again", async (
 /** The ground and the words of a tag, as they are drawn. */
 const look = (name: string) => {
     const words = screen.getByText(name);
-    const { color } = StyleSheet.flatten<TextStyle>(words.props.style as TextStyle);
-    const { backgroundColor } = StyleSheet.flatten<ViewStyle>(
-        words.parent!.props.style as ViewStyle
-    );
+    const { color } = StyleSheet.flatten(words.props.style as TextStyle)!;
+    const { backgroundColor } = StyleSheet.flatten(words.parent!.props.style as ViewStyle)!;
     return [backgroundColor, color];
 };
 
