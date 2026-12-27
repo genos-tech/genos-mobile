@@ -89,7 +89,8 @@ final class OutsideTouchTests: XCTestCase {
 
         // Nothing listens there, so it did not get through.
         let unsent = any("Reply not sent yet", in: system)
-        XCTAssertTrue(unsent.waitForExistence(timeout: 60), "that it was not sent is said")
+        // A busy runner has taken more than a minute here; a longer wait costs a green run nothing.
+        XCTAssertTrue(unsent.waitForExistence(timeout: 180), "that it was not sent is said")
         picture("reply-not-sent")
         unsent.tap()
         // A build of the check has no server, so nothing takes it into the app's queue here.

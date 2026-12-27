@@ -208,7 +208,7 @@ final class TouchTests: XCTestCase {
         field.tap()
         field.typeText("ines@example.com tom@example.com")
         picture("invite-keyboard")
-        button("Send invites").tap()
+        app.navigationBars.buttons["Send"].firstMatch.tap()
         let sent = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Invite sent'")).firstMatch
         XCTAssertTrue(sent.waitForExistence(timeout: 10), "what became of them")
