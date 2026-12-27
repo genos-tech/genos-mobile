@@ -613,6 +613,8 @@ more largest huddle-settings-end-large-text light huddle-settings-end "${huddle[
 more check huddle-settings-off-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end -genosTestNotices off
 more check huddle-settings-quality-light light huddle-quality "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-quality
 more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs '{"checkOnJoin":false}'
+huddle_in full
+more check huddle-straight-full-light light huddle "${huddle[@]}" "${window[@]}" -genosHuddlePrefs '{"checkOnJoin":false}'
 huddle_in call-2
 more check huddle-settings-call-light light huddle-settings "${huddle[@]}" "${settings[@]}"
 huddle_in call-5

@@ -46,7 +46,7 @@ export function ChoiceChip({
                     size={14 * scale}
                 />
             ) : tint ? (
-                <SymbolView name={"tag.fill"} tintColor={tint.ground} size={14 * scale} />
+                <SymbolView name="tag.fill" tintColor={tint.ground} size={14 * scale} />
             ) : null}
             <ThemedText variant="secondary" style={{ fontWeight: "500", color, flexShrink: 1 }}>
                 {name}
