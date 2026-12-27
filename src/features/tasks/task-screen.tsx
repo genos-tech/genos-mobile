@@ -3,7 +3,7 @@
  * button opens the editor on a screen of its own.
  */
 import * as Clipboard from "expo-clipboard";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -45,7 +45,7 @@ import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
 import { useCommentFold, useReportItems } from "@/features/safety/comment-safety";
 import { FoldLine } from "@/features/safety/fold-line";
-import { useMessages } from "@/i18n";
+import { useLanguage, useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
@@ -63,6 +63,7 @@ import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 import { CommentField } from "./comment-field";
 import { FieldInView } from "./field-in-view";
 import { openProject } from "./project-line";
+import { taskRuleWords } from "./repeat-words";
 import {
     dueText,
     EffortDot,
@@ -500,6 +501,17 @@ function Top({
     const editDescription = useEditDescription(task);
     useTestPress("task-description", editDescription);
     const due = dueText(task, today, times, t);
+    const language = useLanguage();
+    const router = useRouter();
+    const { repeat } = task;
+    // Without the key the server does not offer it, and a milestone does not repeat.
+    const repeats = repeat !== undefined && !task.isMilestone && projectId !== null;
+    const openRepeat = () =>
+        edit.offline
+            ? edit.sayOffline()
+            : router.push({ pathname: "/task-repeat", params: { id: task.id } });
+    useTestPress("task-repeat", repeats ? openRepeat : null);
+    const earlier = repeats ? repeat?.earlierOpen : null;
     // In the words a due date has, without its warning colours: a start is never late.
     const start = task.start ? times.coming(dayOf(task.start), today) : null;
     const people = task.assignees.length
@@ -567,7 +579,34 @@ function Top({
             color: due?.color,
             mark: due ? <Mark icon="calendar" color={due.color} /> : null,
             choose: edit.due,
+            // Next to the date, and no row of its own until the task repeats.
+            aside:
+                repeats && !repeat ? { label: t.taskRepeat.name, onPress: openRepeat } : undefined,
         },
+        ...(repeats && repeat
+            ? [
+                  {
+                      name: t.taskRepeat.name,
+                      value: repeat.paused
+                          ? t.taskRepeat.paused
+                          : taskRuleWords(t, language, repeat),
+                      quiet: repeat.paused,
+                      mark: <Mark icon={repeat.paused ? "pause.circle" : "repeat"} />,
+                      choose: openRepeat,
+                  },
+              ]
+            : []),
+        ...(earlier?.taskId
+            ? [
+                  {
+                      name: t.taskRepeat.earlier,
+                      value: format(t.taskRepeat.earlierOpen, { count: earlier.count }),
+                      color: colors.warn,
+                      mark: null,
+                      open: () => openTask(earlier.taskId!),
+                  },
+              ]
+            : []),
         {
             name: t.tasks.priority,
             value: task.priority ? priorityName(task.priority, t) : t.tasks.nothing,
@@ -900,13 +939,16 @@ interface Field {
     busy?: boolean;
     /** Whose picture is the mark. */
     person?: { userId: string; name: string } | null;
+    /** A second thing to do, on the row: the button that makes a task repeat. */
+    aside?: { label: string; onPress: () => void };
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
 function FieldRow({ field, first, last }: { field: Field } & Place) {
     const large = useLargeText();
     const scale = useIconScale();
-    const { name, value, shown, quiet, color, mark, open, choose, menu, busy, person } = field;
+    const { name, value, shown, quiet, color, mark, open, choose, menu, busy, person, aside } =
+        field;
     const t = useMessages();
     const row = (held?: boolean) => (
         <CardRow
@@ -935,6 +977,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 rowGap: 4,
                 minHeight: 48,
                 paddingVertical: 10,
+                ...(aside && { paddingEnd: MIN_TOUCH + spacing.md }),
             }}
         >
             <ThemedText>{name}</ThemedText>
@@ -969,6 +1012,42 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
             </View>
         </CardRow>
     );
+    if (aside) {
+        return (
+            <View>
+                {row()}
+                {/* On the row, but not in it: a screen reader stops at both. */}
+                <View
+                    pointerEvents="box-none"
+                    style={{
+                        position: "absolute",
+                        top: 0,
+                        bottom: 0,
+                        end: spacing.md,
+                        justifyContent: "center",
+                    }}
+                >
+                    <Press
+                        accessibilityRole="button"
+                        accessibilityLabel={aside.label}
+                        onPress={aside.onPress}
+                        style={{
+                            width: MIN_TOUCH,
+                            height: MIN_TOUCH,
+                            alignItems: "center",
+                            justifyContent: "center",
+                        }}
+                    >
+                        <SymbolView
+                            name="repeat"
+                            tintColor={colors.accentText}
+                            size={19 * scale}
+                        />
+                    </Press>
+                </View>
+            </View>
+        );
+    }
     if (!menu) return row();
     return (
         <Menu label={name} value={value} items={menu.items} testPress={menu.testPress}>

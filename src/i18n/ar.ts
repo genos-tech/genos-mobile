@@ -4,6 +4,7 @@
  */
 import { huddleAr } from "./huddle-ar";
 import { safetyAr } from "./safety-ar";
+import { taskRepeatAr } from "./task-repeat-ar";
 import { todoSetupAr } from "./todo-setup-ar";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const ar: Messages = {
     huddle: huddleAr,
     safety: safetyAr,
     todoSetup: todoSetupAr,
+    taskRepeat: taskRepeatAr,
     tabs: {
         chats: "المحادثات",
         inbox: "الوارد",
@@ -82,6 +84,7 @@ export const ar: Messages = {
         edit: "تغيير النص",
         delete: "حذف",
         source: "مع رابط إلى الرسالة",
+        looksLike: "يشبه",
     },
     languageCode: "ar",
     back: "رجوع",
@@ -358,6 +361,7 @@ export const ar: Messages = {
                 task: "تذكير بهذه المهمة",
                 milestone: "تذكير بهذا المعلم",
             },
+            repeat: taskRepeatAr.notice,
             digest: "ملخص Genos",
             report: "تقرير Genos",
             aiApp: {

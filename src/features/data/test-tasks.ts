@@ -7,7 +7,8 @@ import { Settings } from "react-native";
 
 import { dateOf } from "@/i18n/time";
 import type { Person } from "@shared/mentions";
-import type { Status, TaskPage, TaskRow } from "@shared/task-server";
+import type { Status, TaskPage, TaskRow, TaskServer } from "@shared/task-server";
+import { datesAfter, monthDayOf, type TaskRepeat } from "@shared/task-repeat";
 import type { TaskStore } from "@shared/tasks";
 
 import { NAMES_IN_COMMENT, NAMES_IN_TASK, namesWanted, testId } from "./test-names";
@@ -87,6 +88,45 @@ export async function testTaskPeople(userId: string): Promise<Person[]> {
     ];
 }
 
+/**
+ * The repeat in the pictures of the check: "on" or "paused" for a task that repeats, "new" for
+ * one that does not yet. Unset: the server does not offer it, and nothing shows.
+ */
+const repeatShape = (): string => String(Settings.get("genosTestRepeat") ?? "");
+
+function testRepeat(now: number): TaskRepeat | null {
+    const shape = repeatShape();
+    if (shape !== "on" && shape !== "paused") return null;
+    const date = dateOf(now);
+    const rule = {
+        frequency: "monthly" as const,
+        weekdays: [],
+        monthDay: monthDayOf(date),
+        daysBefore: 3,
+    };
+    const paused = shape === "paused";
+    return {
+        ...rule,
+        paused,
+        date,
+        pausedReason: paused ? "too_many_open" : null,
+        nextDate: paused ? null : datesAfter(rule, date, 1)[0]!,
+        timeZone: "",
+        earlierOpen: { count: 1, taskId: "test-task-187" },
+    };
+}
+
+/** For the pictures, which have no server: what the sheet of a repeat asks. */
+export function testRepeatAsk():
+    | (<T>(read: (server: TaskServer) => Promise<T>) => Promise<T>)
+    | null {
+    if (!repeatShape()) return null;
+    const server = {
+        repeat: async () => ({ repeat: testRepeat(Date.now()), planAllows: true }),
+    } as unknown as TaskServer;
+    return (read) => read(server);
+}
+
 const text = (value: string) => [{ type: "paragraph", content: [{ type: "text", text: value }] }];
 
 export async function fillWithTestTasks(
@@ -131,6 +171,12 @@ export async function fillWithTestTasks(
         row(220, t.mine[5]!, "Open", null, null, 3),
         row(221, t.mine[6]!, "Open", null, null, 3),
     ];
+    const repeat = testRepeat(now);
+    if (repeat) {
+        // One that repeats in the lists too, and one that is paused.
+        Object.assign(mine[2]!, { repeat });
+        Object.assign(mine[4]!, { repeat: { ...repeat, paused: true } });
+    }
     const milestone = row(180, t.milestone, "WIP", 9, "High", 1, {
         isMilestone: true,
         milestoneId: 1,
@@ -228,6 +274,7 @@ export async function fillWithTestTasks(
             blockedBy: [],
             links: [{ url: "https://example.com/kiosk", title: t.link }],
             files: [{ url: "/media/test-chat-hours.pdf", name: t.file, kind: "file" }],
+            repeat: repeatShape() ? repeat : undefined,
         },
         children,
         done: { closed: children.filter((one) => one.status === "Closed").length, total: 3 },
