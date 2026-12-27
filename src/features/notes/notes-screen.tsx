@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { UndoBar } from "@/components/undo";
+import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons, spacing } from "@/theme";
@@ -31,6 +32,8 @@ const ICONS: Record<Section, SymbolViewProps["name"]> = {
 const ALWAYS: readonly Section[] = ["mine", "team", "task"];
 /** A screen or two of them. The rest is in its section, and the search finds it. */
 const RECENT = 20;
+/** So many of Favorites and of Recent show at once, so that the other one stays in reach. */
+const FIRST = 5;
 
 export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
@@ -40,6 +43,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     useNotesStart();
     const { can, making, newNote, newFolder, actionsFor } = useFolderActions();
     const starred = useNoteFavorites().list;
+    const [all, setAll] = useChoice("notesAll");
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -65,6 +69,35 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             );
             return known ? [known] : [];
         });
+        /** A heading, the first rows of its list, and the way to the rest. */
+        const list = (
+            key: keyof typeof all,
+            heading: string,
+            found: readonly ListRow[]
+        ): ListRow[] => {
+            if (!found.length) return [];
+            const more = found.length > FIRST;
+            const open = all[key];
+            const shownRows = more && !open ? found.slice(0, FIRST) : found;
+            const count = shownRows.length + (more ? 1 : 0);
+            return [
+                { key, heading },
+                ...shownRows.map((row, index) => ({ ...row, ...placeOf(index, count) })),
+                ...(more
+                    ? [
+                          {
+                              key: `more:${key}`,
+                              more: key,
+                              list: heading,
+                              open,
+                              count: found.length,
+                              onToggle: () => setAll((now) => ({ ...now, [key]: !now[key] })),
+                              ...placeOf(count - 1, count),
+                          },
+                      ]
+                    : []),
+            ];
+        };
         const favorites: ListRow[] = [
             ...folders.map((one) => ({
                 key: `favorite:folder:${one.id}`,
@@ -75,7 +108,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 folder: one.id,
             })),
             ...noteRows(notes, where).map((row) => ({ ...row, key: `favorite:${row.key}` })),
-        ].map((row, index, all) => ({ ...row, ...placeOf(index, all.length) }));
+        ].map((row, index, every) => ({ ...row, ...placeOf(index, every.length) }));
         return [
             // Where the notes are: always there, so it says so in the same place every time.
             { key: "browse", heading: t.notes.browse },
@@ -87,13 +120,10 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 section,
                 ...placeOf(index, counted.length),
             })),
-            ...(favorites.length
-                ? [{ key: "favorites", heading: t.find.headings.favorites }, ...favorites]
-                : []),
-            ...(recent.length ? [{ key: "recent", heading: t.notes.recent }] : []),
-            ...noteRows(recent, where),
+            ...list("favorites", t.find.headings.favorites, favorites),
+            ...list("recent", t.notes.recent, noteRows(recent, where)),
         ];
-    }, [value, t, starred]);
+    }, [value, t, starred, all, setAll]);
     // Made at every draw, so that a menu says what is starred now.
     const rows = listed.map((row): ListRow => {
         if (!("folder" in row) || !value) return row;

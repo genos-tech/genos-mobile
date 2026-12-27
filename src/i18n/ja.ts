@@ -992,6 +992,8 @@ export const ja: Messages = {
         count: "{count, plural, other {#件のノート}}",
         browse: "ブラウズ",
         recent: "最近の項目",
+        showAll: "すべて表示（{count}件）",
+        showLess: "表示を減らす",
         untitled: "無題",
         under: "サブノート",
         offline: "オフラインです。ノートは{time}時点のものです",

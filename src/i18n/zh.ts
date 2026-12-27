@@ -1002,6 +1002,8 @@ export const zh: Messages = {
         },
         count: "{count, plural, one {# 篇笔记} other {# 篇笔记}}",
         recent: "最近",
+        showAll: "显示全部（{count}）",
+        showLess: "收起",
         untitled: "未命名",
         under: "子笔记",
         offline: "离线。笔记截至 {time}",

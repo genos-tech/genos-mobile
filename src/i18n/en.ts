@@ -987,6 +987,9 @@ export const en = {
         /** The heading over the rows that are always there: where the notes are. */
         browse: "Browse",
         recent: "Recent",
+        /** The last row of a list that has more than its first few, and the way back. */
+        showAll: "Show all ({count})",
+        showLess: "Show less",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",

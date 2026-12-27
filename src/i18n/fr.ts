@@ -1005,6 +1005,8 @@ export const fr: Messages = {
         },
         count: "{count, plural, one {# note} other {# notes}}",
         recent: "Récentes",
+        showAll: "Tout afficher ({count})",
+        showLess: "Afficher moins",
         untitled: "Sans titre",
         under: "Sous-note",
         offline: "Hors ligne. Notes mises à jour : {time}",

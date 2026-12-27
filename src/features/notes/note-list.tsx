@@ -1,8 +1,16 @@
 /** The list that the tab, a folder and the search have in common. */
 import { router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
-import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
+import {
+    type ComponentRef,
+    type ReactElement,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { FlatList, RefreshControl, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
@@ -24,7 +32,7 @@ import { format } from "@shared/format";
 import { keyOf, type NoteRow, type Section, type ShelfNote } from "@shared/notes";
 import type { Starred } from "@shared/note-folders";
 
-import { NoteLine, PlaceLine } from "./note-lines";
+import { MoreLine, NoteLine, PlaceLine } from "./note-lines";
 import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import type { ShownNotes } from "./use-notes";
 
@@ -40,7 +48,16 @@ export type ListRow =
           /** What a folder can be done with, held or through a screen reader. */
           actions?: RowAction[];
       } & Place)
-    | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place);
+    | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place)
+    | ({
+          key: string;
+          /** The key of the heading of its list. */
+          more: string;
+          list: string;
+          open: boolean;
+          count: number;
+          onToggle: () => void;
+      } & Place);
 
 const pathOf = (section: Section, folder?: number) =>
     `/notes/${section}${folder === undefined ? "" : `?folder=${folder}`}` as const;
@@ -62,6 +79,9 @@ export const noteRows = (
         detail: detail(note),
         ...placeOf(index, notes.length),
     }));
+
+/** The height of the bar at the top, once its large title is scrolled away. */
+const BAR = 44;
 
 export function NoteList({
     rows,
@@ -95,6 +115,24 @@ export function NoteList({
         []
     );
     const { page, offline, refresh, retry } = shown;
+    const scroller = useRef<FlatList<ListRow>>(null);
+    // A list closed from below can take its own rows off the screen, and the person with them.
+    const barEnd = useSafeAreaInsets().top + BAR;
+    const moreRows = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+    const closed = useRef<{ row: ComponentRef<typeof View>; heading: string } | null>(null);
+    useEffect(() => {
+        const last = closed.current;
+        if (!last) return;
+        closed.current = null;
+        requestAnimationFrame(() =>
+            last.row.measureInWindow((_x, y) => {
+                const index = rows.findIndex((row) => row.key === last.heading);
+                if (y < barEnd && index >= 0) {
+                    scroller.current?.scrollToIndex({ index, viewOffset: barEnd });
+                }
+            })
+        );
+    }, [rows, barEnd]);
     const pull = async () => {
         setPulled(true);
         await refresh();
@@ -102,11 +140,40 @@ export function NoteList({
     };
     return (
         <FlatList
+            ref={scroller}
+            // Browse and both short lists, at once: a long list is one the person opened.
+            initialNumToRender={24}
             data={rows}
             keyExtractor={(item) => item.key}
             renderItem={({ item }) =>
                 "heading" in item ? (
                     <Heading text={item.heading} count={0} />
+                ) : "more" in item ? (
+                    <View
+                        // Not flattened away: it is measured after the list closes.
+                        collapsable={false}
+                        ref={(row) => {
+                            moreRows.current[item.more] = row;
+                        }}
+                    >
+                        <MoreLine
+                            title={
+                                item.open
+                                    ? t.notes.showLess
+                                    : format(t.notes.showAll, { count: item.count })
+                            }
+                            list={item.list}
+                            open={item.open}
+                            first={item.first}
+                            last={item.last}
+                            onPress={() => {
+                                const row = moreRows.current[item.more];
+                                closed.current =
+                                    item.open && row ? { row, heading: item.more } : null;
+                                item.onToggle();
+                            }}
+                        />
+                    </View>
                 ) : "note" in item ? (
                     // Held: a look at it, and its star.
                     <Peekable
