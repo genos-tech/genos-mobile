@@ -1,0 +1,56 @@
+import type { taskRepeatEn } from "./task-repeat-en";
+
+export const taskRepeatJa: typeof taskRepeatEn = {
+    name: "繰り返し",
+    howOften: "頻度",
+    daily: "毎日",
+    weekdays: "平日",
+    weekly: "毎週",
+    monthly: "毎月",
+    onDays: "曜日",
+    onDay: "日付",
+    createIt: "作成日",
+    onThatDay: "当日",
+    daysBefore: "{count} 日前",
+    next: "次回: {date}",
+    nextThen: "その後 {dates}",
+    listComma: "、",
+    pickADay: "曜日を 1 つ以上選んでください",
+    paused: "一時停止中",
+    pausedHint: "一時停止中は次のタスクを作成しません",
+    pausedDetail: "再開すると次の日付から続きます",
+    stop: "繰り返しを終了",
+    stopTitle: "繰り返しを終了しますか？",
+    stopBody: "作成済みのタスクは残ります。",
+    stopAction: "終了",
+    ruleWeekdays: "平日ごと",
+    ruleWeekly: "毎週 {days}",
+    ruleMonthly: "毎月 {day} 日",
+    earlier: "以前のタスク",
+    earlierOpen: "未完了 {count} 件",
+    notAvailable: "繰り返しタスクは利用できません。",
+    pausedTooMany:
+        "一時停止中: 未完了のタスクが 10 件あります。いくつか完了してから再開してください。",
+    pausedNoTasks: "一時停止中: タスクがすべて削除または移動されました。",
+    pausedNoOwner: "一時停止中: 設定した人がプロジェクトを離れました。",
+    pausedUnavailable: "一時停止中: 繰り返しタスクは利用できません。設定は残ります。",
+    notOnProject: "この操作はプロジェクトのメンバーだけができます。",
+    tooMany:
+        "このプロジェクトには有効な繰り返しがすでに 20 件あります。どれかを一時停止または終了してください。",
+    archived: "このプロジェクトはアーカイブされています。",
+    gone: "このタスクはもう繰り返されていません。",
+    noAccess: "このタスクは変更できません。",
+    offline: "オフラインです。何も変更されていません",
+    failed: "保存できませんでした。Genosから応答がありません",
+    /** The lines of the Inbox about a repeat that stopped or lost its person. */
+    notice: {
+        pausedTitle: "繰り返しタスクを一時停止しました",
+        noAssigneeTitle: "繰り返しタスクの担当者がいません",
+        tooManyOpen:
+            "「{title}」の未完了タスクが 10 件あるため、新しいタスクは作成されませんでした。いくつか完了してから再開してください。",
+        noTasks: "「{title}」のタスクがすべて削除または移動されたため、コピー元がありません。",
+        unavailable: "「{title}」の設定は残ります。現在、繰り返しタスクは利用できません。",
+        noAssignee:
+            "「{title}」の担当者がいなくなりました。担当者を選ぶまで、新しいタスクは担当者なしで作成されます。",
+    },
+};

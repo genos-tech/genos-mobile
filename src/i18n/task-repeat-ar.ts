@@ -1,0 +1,56 @@
+import type { taskRepeatEn } from "./task-repeat-en";
+
+export const taskRepeatAr: typeof taskRepeatEn = {
+    name: "تكرار",
+    howOften: "عدد المرات",
+    daily: "يوميًا",
+    weekdays: "أيام العمل",
+    weekly: "أسبوعيًا",
+    monthly: "شهريًا",
+    onDays: "في هذه الأيام",
+    onDay: "في اليوم",
+    createIt: "وقت الإنشاء",
+    onThatDay: "في اليوم نفسه",
+    daysBefore:
+        "{count, plural, one {قبل يوم واحد} two {قبل يومين} few {قبل # أيام} other {قبل # يومًا}}",
+    next: "التالية: {date}",
+    nextThen: "ثم {dates}",
+    listComma: "، ",
+    pickADay: "اختر يومًا واحدًا على الأقل",
+    paused: "متوقف مؤقتًا",
+    pausedHint: "لا مهمة تالية أثناء الإيقاف المؤقت",
+    pausedDetail: "يبدأ الاستئناف من التاريخ التالي",
+    stop: "إنهاء التكرار",
+    stopTitle: "هل تريد إنهاء التكرار؟",
+    stopBody: "ستبقى مهامه.",
+    stopAction: "إنهاء",
+    ruleWeekdays: "كل يوم عمل",
+    ruleWeekly: "أسبوعيًا: {days}",
+    ruleMonthly: "شهريًا في اليوم {day}",
+    earlier: "المهام السابقة",
+    earlierOpen:
+        "{count, plural, one {مهمة واحدة ما زالت مفتوحة} two {مهمتان ما زالتا مفتوحتين} few {# مهام ما زالت مفتوحة} other {# مهمة ما زالت مفتوحة}}",
+    notAvailable: "المهام المتكررة غير متاحة لك.",
+    pausedTooMany: "متوقف مؤقتًا: 10 من مهامه مفتوحة. أغلق بعضها ثم استأنفه.",
+    pausedNoTasks: "متوقف مؤقتًا: حُذفت كل مهامه أو نُقلت.",
+    pausedNoOwner: "متوقف مؤقتًا: غادر المشروعَ مَن أعدّه.",
+    pausedUnavailable: "متوقف مؤقتًا: المهام المتكررة غير متاحة. يبقى محفوظًا.",
+    notOnProject: "هذا متاح لأعضاء هذا المشروع فقط.",
+    tooMany: "في هذا المشروع 20 تكرارًا نشطًا بالفعل. أوقف واحدًا أو أنهِه أولًا.",
+    archived: "هذا المشروع مؤرشف.",
+    gone: "لم تعد هذه المهمة تتكرر.",
+    noAccess: "لا يمكنك تغيير هذه المهمة.",
+    offline: "أنت غير متصل. لم يتغير شيء",
+    failed: "لم يُحفظ. لم يردّ Genos",
+    /** The lines of the Inbox about a repeat that stopped or lost its person. */
+    notice: {
+        pausedTitle: "أُوقفت مهمة متكررة مؤقتًا",
+        noAssigneeTitle: "مهمة متكررة بلا مكلَّف",
+        tooManyOpen:
+            "لدى «{title}» ‏10 مهام مفتوحة، لذلك لم تُنشأ مهمة جديدة. أغلق بعضها ثم استأنفها.",
+        noTasks: "حُذفت كل مهام «{title}» أو نُقلت، فلا يوجد ما يُنسخ.",
+        unavailable: "تبقى «{title}» محفوظة. المهام المتكررة غير متاحة حاليًا.",
+        noAssignee:
+            "غادر المكلَّف بمهمة «{title}». تبقى المهام الجديدة بلا مكلَّف حتى تختار أحدًا.",
+    },
+};
