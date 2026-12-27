@@ -78,7 +78,10 @@ The server's routes are in [`shared/app-session.ts`](shared/app-session.ts), the
 - **Google and GitHub** open in the system's sign-in browser, never in a web view. The app gets a
   code that works once, and only with a secret the browser never saw
   ([`shared/browser-sign-in.ts`](shared/browser-sign-in.ts)). The app then shows which account it
-  is before it opens.
+  is before it opens. The browser comes back over `https://genosai.dev/oauth/app/return`, which iOS
+  gives only to an app that the website names, when the server offers it and the phone has iOS 17.4
+  or later. The build must be linked to the website, as for passkeys below. In every other case it
+  comes back to `dev.genosai.app:/oauth`, which the server can switch off.
 - A person whose team the server does not know chooses it once. Nothing is loaded before that.
 - New accounts and forgotten passwords are for the website, in the browser.
 

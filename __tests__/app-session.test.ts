@@ -184,7 +184,11 @@ test.each<[string, Answer, object | null]>([
 
 test("the browser's address carries only what the server asks for", () => {
     const url = new URL(
-        server("none").app.browserStartUrl("google", { challenge: "c", state: "s" })
+        server("none").app.browserStartUrl("google", {
+            challenge: "c",
+            state: "s",
+            returnTo: "dev.genosai.app:/oauth",
+        })
     );
     expect(url.origin + url.pathname).toBe(
         "https://api.example.test/api/v2/oauth/app/google/start/"
@@ -196,4 +200,26 @@ test("the browser's address carries only what the server asks for", () => {
         code_challenge_method: "S256",
         state: "s",
     });
+});
+
+const own = "dev.genosai.app:/oauth";
+const https = "https://genosai.dev/oauth/app/return";
+test.each<[string, Answer, unknown]>([
+    ["offered", { status: 200, body: { mac: null, phone: https } }, https],
+    ["switched off", { status: 200, body: { mac: https, phone: null } }, own],
+    ["a server from before", { status: 200, body: { mac: https } }, own],
+    ["an older server still", { status: 404 }, own],
+    ["another address", { status: 200, body: { phone: "https://example.test/" } }, own],
+    ["no network", "none", { kind: "refused", problem: "offline" }],
+    ["a server in trouble", { status: 503 }, { kind: "refused", problem: "server" }],
+])("where the browser may come back to: %s", async (_, answer, expected) => {
+    const { app, sent } = server(answer);
+    expect(await app.browserReturn()).toEqual(expected);
+    expect(sent).toEqual([
+        {
+            url: "https://api.example.test/api/v2/oauth/app/return-address/",
+            body: null,
+            headers: { Accept: "application/json" },
+        },
+    ]);
 });
