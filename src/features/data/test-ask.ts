@@ -101,6 +101,9 @@ const TEXTS: Record<"en" | "ja", Texts> = {
         },
     },
 };
+/** For the store, the number that the same task has in the list, where a picture shows both. */
+const danish = () => (Settings.get("genosTestStore") ? 207 : 219);
+
 const step = (state: "start" | "result", number: number, tool_name: string): Event => ({
     type: `tool_call_${state}`,
     step: number,
@@ -112,7 +115,7 @@ const sources = (t: Texts): Event => ({
     sources: [
         task(203, t.tickets),
         task(214, t.hours),
-        task(219, t.danish),
+        task(danish(), t.danish),
         {
             entity_type: "chat",
             entity_id: "gm:0b0b0b0b-1111-4222-8333-444455556666",
@@ -263,7 +266,9 @@ function follow(ask: Ask, wanted: string) {
 export function startTestAsk(make: (server: Server) => Ask): Ask {
     const wanted: unknown = Settings.get("genosTestAsk");
     const play = typeof wanted === "string" ? wanted : "";
-    const t = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
+    const words = TEXTS[getLocales()[0]?.languageCode === "ja" ? "ja" : "en"];
+    // The link in the answer's words has the number of its source.
+    const t = { ...words, rest: words.rest.replace("task:219", `task:${danish()}`) };
     const now = Date.now();
     const DAY = 86_400_000;
     const sessions = t.earlier.map(([first_query, days, turn_count], index) => ({

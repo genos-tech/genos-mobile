@@ -24,7 +24,7 @@ import type { Starter } from "@shared/start-chat";
 import type { Team } from "@shared/teams";
 import type { ViaApp } from "@shared/via-app";
 
-import { NAMES, namesWanted, testId } from "./test-names";
+import { forStore, NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
@@ -65,7 +65,7 @@ export async function fillWithTestProject(
             members: [
                 member(userId, "Mika Lund", "owner"),
                 member("daniel", "Daniel Reyes", "editor"),
-                member("ben", "Ben Okafor", "editor"),
+                member("ben", forStore("Ben Okafor"), "editor"),
                 member("clara", "Clara Lind", "viewer", ja ? "印刷パートナー" : "Print partner"),
             ],
             labels: [
@@ -293,7 +293,7 @@ interface TestChat {
 const { direct, group, project } = ChatKind;
 const day = DAY / MINUTE;
 
-const CHATS: Record<"en" | "ja", TestChat[]> = {
+const ALL_CHATS: Record<"en" | "ja", TestChat[]> = {
     en: [
         {
             name: "Ben Okafor",
@@ -417,6 +417,8 @@ const CHATS: Record<"en" | "ja", TestChat[]> = {
     ],
 };
 
+const CHATS = forStore(ALL_CHATS);
+
 type Talk = {
     /** Who wrote it; "me" for the person themselves. */
     by: string;
@@ -459,7 +461,7 @@ const hours = (name: string) => ({
     props: { name, url: "/media/test-chat-hours.pdf" },
 });
 
-const TALK: Record<"en" | "ja", Talk[]> = {
+const ALL_TALK: Record<"en" | "ja", Talk[]> = {
     en: [
         {
             by: "Clara Lind",
@@ -626,6 +628,8 @@ const TALK: Record<"en" | "ja", Talk[]> = {
     ],
 };
 
+const TALK = forStore(ALL_TALK);
+
 /** Messages in a row in the last group: a project's chat shows a name on each. */
 const GROUP_TALK: Record<"en" | "ja", [by: string, before: number, text: string][]> = {
     en: [
@@ -685,7 +689,7 @@ const PEOPLE: Record<"en" | "ja", [name: string, detail: string][]> = {
 const GUEST = { en: ["Eve Morgan", "Lindholm Museum"], ja: ["伊藤 直樹", "リンドホルム美術館"] };
 
 /** Online in the pictures. A person's id here is their name. */
-const HERE = ["佐藤 美咲", "Clara Lind", "نادية حداد", "高橋 健一"];
+const HERE = forStore(["佐藤 美咲", "Clara Lind", "نادية حداد", "高橋 健一"]);
 
 const testLanguage = () => (getLocales()[0]?.languageCode === "ja" ? "ja" : "en");
 
