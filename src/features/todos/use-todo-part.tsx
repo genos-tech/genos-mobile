@@ -319,8 +319,8 @@ export function useTodoPart(front: boolean): TodoPart {
                                           : "tag"
                                 }
                                 tintColor={colors.text}
-                                // As the bar's own symbols, which grow a little with the text.
-                                size={large ? 26 : 22}
+                                // As large as the bar draws its own, which grow a little with the text.
+                                size={large ? 33 : 27}
                             />
                         </View>
                     )}
