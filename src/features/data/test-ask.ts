@@ -112,7 +112,8 @@ const sources = (t: Texts): Event => ({
     sources: [
         task(203, t.tickets),
         task(214, t.hours),
-        task(219, t.danish),
+        // The number that the same task has in the list, where a picture shows both.
+        task(Settings.get("genosTestStore") ? 207 : 219, t.danish),
         {
             entity_type: "chat",
             entity_id: "gm:0b0b0b0b-1111-4222-8333-444455556666",

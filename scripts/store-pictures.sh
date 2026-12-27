@@ -38,6 +38,20 @@ opened() {
     return 1
 }
 
+# The app's own time zone, a whole number of hours from UTC, in which it is now between 8:42 and
+# 9:41: the times in the chats are then before the 9:41 of the status bar.
+morning_zone() {
+    local hour minute offset
+    hour="$((10#$(date -u +%H)))"
+    minute="$((10#$(date -u +%M)))"
+    offset=$((9 - hour))
+    [ "$minute" -le 41 ] || offset=$((8 - hour))
+    [ "$offset" -ge -12 ] || offset=$((offset + 24))
+    [ "$offset" -le 14 ] || offset=$((offset - 24))
+    # The signs of these names are the other way round: Etc/GMT-5 is UTC+5.
+    if [ "$offset" -ge 0 ]; then echo "Etc/GMT-$offset"; else echo "Etc/GMT+$((-offset))"; fi
+}
+
 # picture <file> <expected screen> <light|dark> [launch arguments...]
 picture() {
     local file="$1" screen="$2" appearance="$3" try
@@ -49,7 +63,8 @@ picture() {
     xcrun simctl ui "$device" appearance "$appearance" || return 1
     # Now and then a simulator does not know yet the app it has just installed.
     for try in 1 2 3 4; do
-        xcrun simctl launch "$device" "$bundle" -genosExpectedScreen "$screen" \
+        SIMCTL_CHILD_TZ="$(morning_zone)" xcrun simctl launch "$device" "$bundle" \
+            -genosExpectedScreen "$screen" \
             -genosTestSession 1 -genosTestStore 1 "$@" >/dev/null && break
         [ "$try" -lt 4 ] || return 1
         sleep 5

@@ -44,6 +44,8 @@ const STORE_WORDS: Record<"en" | "ja", Record<string, string>> = {
         "明日の朝に共有します。": "I’ll share them tomorrow morning.",
         "Aleksandra Wiśniewska-Kowalczyk": "Aleksandra Nowak",
         "Museum visits 2027: partners and volunteers": "Museum visits 2027",
+        "Clara Jensen": "Clara Lind",
+        "Opening hours of the new kiosks": "Opening hours text is cut off",
     },
     ja: {
         "نادية حداد": "中村 陽子",
@@ -52,6 +54,8 @@ const STORE_WORDS: Record<"en" | "ja", Record<string, string>> = {
         "2027年 美術館訪問の計画（協力館とボランティア）": "2027年 美術館訪問の計画",
         "Ben Okafor": "高橋 健一",
         "Design review": "デザインレビュー",
+        "Clara Jensen": "Clara Lind",
+        "Opening hours of the new kiosks": "開館時間の文字が途中で切れる",
     },
 };
 

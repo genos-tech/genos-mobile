@@ -128,7 +128,9 @@ export async function testHuddles(userId: string): Promise<Test> {
     ];
     return {
         titleOf: async ({ id }) =>
-            id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null,
+            forStore(
+                id === 214 ? "Opening hours of the new kiosks" : id === 1 ? "Visitors note" : null
+            ),
         server: {
             live: async () => ({
                 huddles: huddle.participants.length ? [huddle] : [],
