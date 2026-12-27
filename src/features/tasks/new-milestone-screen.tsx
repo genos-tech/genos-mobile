@@ -64,13 +64,15 @@ export function NewMilestoneScreen({
             if (id) openScreen({ screen: "task", id });
         } catch (error) {
             // The sheet stays, with what was typed.
+            // At the plan's limit, the words a new task gets there.
+            const full = error instanceof ApiError && error.limitReached;
             const why =
                 error instanceof ApiError && error.kind === "offline"
                     ? "offline"
                     : error instanceof ApiError && error.fromApi
                       ? "refused"
                       : "failed";
-            Alert.alert(words.notCreated, t.tasks.notChanged[why]);
+            Alert.alert(words.notCreated, full ? t.capture.limit : t.tasks.notChanged[why]);
             sending.current = false;
             setBusy(false);
         }

@@ -1239,6 +1239,22 @@ describe("adding a sub-task", () => {
         expect(ids[0]).toBe(ids[1]);
         expect(screen.getAllByText("Order the paper")).toHaveLength(1);
     });
+
+    test("at the plan's limit it says so, and the words stay", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+        const server = full();
+        const { field } = await setup(server);
+        server.refuse.set("write /api/v2/task/", new ApiError("server", 429, false, false, true));
+        await fireEvent.changeText(field, "Order the paper");
+        await fireEvent(field, "submitEditing");
+        await waitFor(() =>
+            expect(alert).toHaveBeenCalledWith(
+                "Not created",
+                "Not saved. Your plan has no room for more of these. Your text is still here"
+            )
+        );
+        expect(field.props.value).toBe("Order the paper");
+    });
 });
 
 describe("who helps with a task, and when it starts", () => {
