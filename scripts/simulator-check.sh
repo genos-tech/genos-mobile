@@ -422,6 +422,8 @@ check chat-light light chat "${chat[@]}"
 check chat-dark dark chat "${chat[@]}"
 check chat-japanese light chat "${chat[@]}" "${japanese[@]}"
 largest chat-large-text light chat "${chat[@]}"
+# Turned around, the line under a message that was not sent was cut off (MIP-4056).
+more largest chat-turned-large-text light chat "${chat[@]}" "${turned[@]}"
 # Messages of one person in a row, in a group.
 group_chat=(-genosTestSession 1 -genosTestPath /chat/test-chat-8)
 check chat-group-light light chat "${group_chat[@]}"
@@ -950,7 +952,8 @@ check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosT
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title
 check task-tags-light light task-tags "${task[@]}" -genosTestPress task-tags
 check task-tags-dark dark task-tags "${task[@]}" -genosTestPress task-tags
-check task-add-light light task-add "${task[@]}" -genosTestPress task-end -genosTestPress task-add
+# The field comes up over the keyboard and the field for comments.
+check task-add-light light task-add "${task[@]}" -genosTestPress task-add
 check task-collaborators-light light task-collaborators "${task[@]}" \
     -genosTestPress task-collaborators
 check task-more-light light task-more "${task[@]}" -genosTestPress task-more

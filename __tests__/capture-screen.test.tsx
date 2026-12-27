@@ -241,6 +241,13 @@ test.each([
     await waitFor(() => expect(sent).toHaveLength(1));
 });
 
+test("a task is asked for in words of its own", async () => {
+    const { capture } = await open();
+    expect(field().props.placeholder).toBe("What do you want to remember?");
+    await act(async () => capture.change({ kind: "task" }));
+    expect(field().props.placeholder).toBe("What needs to be done?");
+});
+
 test("offline: said before, kept, and never called saved", async () => {
     mockOffline = true;
     const { link, capture } = await open();

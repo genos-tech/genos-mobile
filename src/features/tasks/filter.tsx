@@ -28,6 +28,27 @@ export const filterName = (filter: TaskFilter, t: Messages): string =>
 const iconOf = (filter: TaskFilter) =>
     filter === "all" ? "tray.full" : filter === "mine" ? "person" : STATUS[filter].icon;
 
+/** The choices of a filter, the current one ticked. */
+const filterActions = (
+    filters: readonly TaskFilter[],
+    value: TaskFilter,
+    onChange: (filter: TaskFilter) => void,
+    t: Messages
+) =>
+    filters.map((filter) => (
+        <Stack.Toolbar.MenuAction
+            key={filter}
+            icon={iconOf(filter) as "circle"}
+            isOn={filter === value}
+            onPress={() => onChange(filter)}
+        >
+            {filterName(filter, t)}
+        </Stack.Toolbar.MenuAction>
+    ));
+
+const filterIcon = (value: TaskFilter) =>
+    value === "all" ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill";
+
 /** The button in the bar, with the system's menu. Not a component: the bar looks for the menu. */
 export const filterMenu = (
     filters: readonly TaskFilter[],
@@ -37,27 +58,26 @@ export const filterMenu = (
 ) => (
     <Stack.Toolbar.Menu
         key="filter"
-        icon={
-            value === "all"
-                ? "line.3.horizontal.decrease"
-                : "line.3.horizontal.decrease.circle.fill"
-        }
+        icon={filterIcon(value)}
         accessibilityLabel={
             value === "all"
                 ? t.tasks.filter.open
                 : `${t.tasks.filter.open}, ${filterName(value, t)}`
         }
     >
-        {filters.map((filter) => (
-            <Stack.Toolbar.MenuAction
-                key={filter}
-                icon={iconOf(filter) as "circle"}
-                isOn={filter === value}
-                onPress={() => onChange(filter)}
-            >
-                {filterName(filter, t)}
-            </Stack.Toolbar.MenuAction>
-        ))}
+        {filterActions(filters, value, onChange, t)}
+    </Stack.Toolbar.Menu>
+);
+
+/** The same choices as one line of another menu, where the bar has no room for a button. */
+export const filterSubmenu = (
+    filters: readonly TaskFilter[],
+    value: TaskFilter,
+    onChange: (filter: TaskFilter) => void,
+    t: Messages
+) => (
+    <Stack.Toolbar.Menu key="filter" icon={filterIcon(value)} title={t.tasks.filter.open}>
+        {filterActions(filters, value, onChange, t)}
     </Stack.Toolbar.Menu>
 );
 

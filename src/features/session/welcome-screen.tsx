@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
-import { LineSymbol } from "@/components/line-symbol";
+import { ActivityIndicator, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
+import { LineSymbol } from "@/components/line-symbol";
 import { Notice } from "@/components/notice";
+import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { TeamEntry } from "@/features/teams/team-entry";
+import { markOf } from "@/features/teams/use-teams";
 import { waitingInvitation } from "@/features/teams/invitation";
 import { useJoinRequests, useLookAgain, useTeamDoor } from "@/features/teams/use-team-door";
 import { useMessages } from "@/i18n";
 import { log } from "@/platform/log";
 import { markScreenOpened } from "@/platform/simulator-check";
-import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import type { NoWorkspace } from "@shared/team-door";
 import { myTeams, type Team } from "@shared/teams";
@@ -22,6 +25,8 @@ import { api, session, useSessionState } from "./session";
 import { testTeams } from "./test-session";
 
 const doNothing = () => {};
+/** The picture of a team, as in the list to switch teams. */
+const MARK = 36;
 
 /**
  * Between signing in and the app: which account it is after a sign-in in the browser, and which
@@ -216,44 +221,37 @@ function TeamList({ teams, onChoose }: { teams: Team[]; onChoose: (id: string) =
             <ThemedText variant="headline" accessibilityRole="header">
                 {t.welcome.chooseTeam}
             </ThemedText>
-            <View
-                style={{
-                    borderRadius: radius.group,
-                    borderCurve: "continuous",
-                    backgroundColor: colors.fill,
-                    overflow: "hidden",
-                }}
-            >
+            {/* The rows have the margins of a list of their own. */}
+            <View style={{ marginHorizontal: -spacing.md }}>
                 {teams.map((team, index) => (
-                    <Pressable
+                    <CardRow
                         key={team.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                            team.guest ? `${team.name}, ${t.welcome.guest}` : team.name
-                        }
+                        {...placeOf(index, teams.length)}
+                        onSheet
+                        indent={MARK + 12}
+                        label={team.guest ? `${team.name}, ${t.welcome.guest}` : team.name}
                         onPress={() => onChoose(team.id)}
-                        style={({ pressed }) => ({
-                            minHeight: MIN_TOUCH,
+                        style={{
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: spacing.sm,
-                            paddingHorizontal: spacing.md,
+                            gap: 12,
+                            minHeight: 52,
                             paddingVertical: spacing.sm,
-                            borderTopWidth: index ? 1 : 0,
-                            borderColor: colors.separator,
-                            backgroundColor: pressed ? colors.fill2 : undefined,
-                        })}
+                        }}
                     >
-                        <ThemedText style={{ flex: 1 }}>{team.name}</ThemedText>
-                        {team.guest ? (
-                            <ThemedText variant="secondary">{t.welcome.guest}</ThemedText>
-                        ) : null}
+                        <Avatar {...markOf(team, teams)} size={MARK} onSheet />
+                        <View style={{ flex: 1 }}>
+                            <ThemedText>{team.name}</ThemedText>
+                            {team.guest ? (
+                                <ThemedText variant="secondary">{t.welcome.guest}</ThemedText>
+                            ) : null}
+                        </View>
                         <LineSymbol
                             name="chevron.forward"
                             size={14}
                             tintColor={colors.textTertiary}
                         />
-                    </Pressable>
+                    </CardRow>
                 ))}
             </View>
         </View>

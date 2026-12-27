@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
+import { ROW_START } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -70,7 +71,7 @@ export function BlockScreen() {
                 paddingBottom: insets.bottom + spacing.md,
             }}
         >
-            <View style={{ gap: spacing.md, paddingHorizontal: spacing.sm }}>
+            <View style={{ gap: spacing.md, paddingHorizontal: ROW_START }}>
                 <ThemedText variant="title" accessibilityRole="header">
                     {format(t.title, values)}
                 </ThemedText>

@@ -17,6 +17,7 @@ export const en = {
         open: "Quick capture",
         title: "Quick capture",
         placeholder: "What do you want to remember?",
+        placeholderTask: "What needs to be done?",
         line: "Write something down…",
         kinds: {
             todo: "To-Do",
@@ -991,6 +992,11 @@ export const en = {
         under: "Sub-note",
         offline: "Offline. Notes as of {time}",
         empty: "No notes here",
+        /** Under the places, before there is a single note. */
+        none: {
+            title: "No notes yet",
+            body: "What you write down shows up here.",
+        },
         folder: {
             add: "New note or folder",
             newNote: "New note",
@@ -1686,7 +1692,7 @@ export const en = {
         title: "Invite members",
         field: "Email addresses",
         hint: "One or more. Each person gets a link for their address only.",
-        send: "Send invites",
+        send: "Send",
         sending: "Sending…",
         invalid: "Not an email address: {emails}",
         empty: "Enter at least one email address.",
@@ -1888,7 +1894,7 @@ export const en = {
             line: "Connect Google again · as of {time}",
             one: "Connect one Google account again",
         },
-        offline: "Offline · as of {time}",
+        offline: "Offline. Calendar as of {time}",
         stale: "Couldn’t update · as of {time}",
         partial: "Some events are missing",
         offlineEmpty: {

@@ -6,7 +6,7 @@ import { openBlock, openReport, type ReportSubject } from "@/features/safety/act
 import { BlockScreen } from "@/features/safety/block-screen";
 import { BlockedScreen } from "@/features/safety/blocked-screen";
 import { FoldLine } from "@/features/safety/fold-line";
-import { PersonSafety, YouBlocked } from "@/features/safety/person-safety";
+import { PersonSafety, UnblockButton, YouBlocked } from "@/features/safety/person-safety";
 import { ReportScreen } from "@/features/safety/report-screen";
 import { SafetyToast } from "@/features/safety/safety-toast";
 import { hideToast } from "@/features/safety/toast";
@@ -162,7 +162,7 @@ test("someone already blocked is not offered to block again", async () => {
     await setup({ blocked: ["vik"] });
     await reporting();
     expect(screen.queryByRole("switch", { name: /Also block/ })).toBeNull();
-    expect(screen.getByText(/Viktor Hale isn't told\./)).toBeOnTheScreen();
+    expect(screen.getByText(/Viktor Hale isn’t told\./)).toBeOnTheScreen();
 });
 
 test("at the limit of blocks the report is said to be sent, with nothing to try again", async () => {
@@ -178,7 +178,7 @@ test("at the limit of blocks the report is said to be sent, with nothing to try 
     await fireEvent.press(button("Send report"));
     await settle();
     expect(
-        screen.getByText(/^Report sent to your team's managers\. You have blocked/)
+        screen.getByText(/^Report sent to your team’s managers\. You have blocked/)
     ).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
@@ -207,7 +207,7 @@ test("a report that does not go through stays, and says why", async () => {
     await fireEvent.press(radio("Spam or scam"));
     await fireEvent.press(button("Send report"));
     await settle();
-    expect(screen.getByText(/today's limit for reports/)).toBeOnTheScreen();
+    expect(screen.getByText(/today’s limit for reports/)).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
@@ -226,7 +226,7 @@ test("a failure that comes after the sheet was closed is still told", async () =
     await settle();
     expect(alert).toHaveBeenCalledWith(
         "Report message",
-        "You're offline. Try again when you're connected."
+        "You’re offline. Try again when you’re connected."
     );
     alert.mockRestore();
 });
@@ -260,7 +260,7 @@ test("the block question says what happens, then blocks", async () => {
     await render(<BlockScreen />);
     expect(screen.getByText("Block Viktor Hale?")).toBeOnTheScreen();
     expect(
-        screen.getByText("Viktor Hale isn't told. You still share projects.")
+        screen.getByText("Viktor Hale isn’t told. You still share projects.")
     ).toBeOnTheScreen();
     server.refuses = new ApiError("server", 500);
     await fireEvent.press(button("Block"));
@@ -285,7 +285,7 @@ test("blocked people can be unblocked, down to none", async () => {
     server.refuses = null;
     await fireEvent.press(button("Unblock"));
     await settle();
-    expect(screen.getByText("You haven't blocked anyone.")).toBeOnTheScreen();
+    expect(screen.getByText("You haven’t blocked anyone.")).toBeOnTheScreen();
 });
 
 /** What report and block add to a person's page. */
@@ -293,6 +293,7 @@ function About() {
     return (
         <>
             <YouBlocked userId="vik" name="Viktor Hale" />
+            <UnblockButton userId="vik" name="Viktor Hale" />
             <PersonSafety userId="vik" name="Viktor Hale" detail="Technician" picture="" />
         </>
     );
@@ -311,10 +312,13 @@ test("the page of a blocked person says so and unblocks in place", async () => {
     const { server } = await setup({ blocked: ["vik"] });
     await render(<About />);
     expect(screen.getByText("You blocked Viktor Hale.")).toBeOnTheScreen();
+    // Unblocking is the button above the rows; blocking again is not offered beside it.
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    expect(button("Report person")).toBeOnTheScreen();
     server.refuses = new ApiError("server", 500);
     await fireEvent.press(button("Unblock"));
     await settle();
-    expect(screen.getByText(/Viktor Hale is still blocked|Couldn't unblock/)).toBeOnTheScreen();
+    expect(screen.getByText(/Viktor Hale is still blocked|Couldn’t unblock/)).toBeOnTheScreen();
     server.refuses = null;
     await fireEvent.press(button("Unblock"));
     await settle();

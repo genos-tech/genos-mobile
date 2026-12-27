@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { ActionSheetIOS, Alert } from "react-native";
 
@@ -170,6 +170,18 @@ describe("the tab", () => {
             expect.stringMatching(/Favorites/),
             expect.stringMatching(/Recent/),
         ]);
+    });
+
+    test("without a single note it says so under the places, and makes the first one", async () => {
+        const none = { ...lists, notes: [], recent: [] };
+        await show(<NotesScreen />, none);
+        expect(button("My Notes, 0 notes")).toBeOnTheScreen();
+        expect(screen.getByText("No notes yet")).toBeOnTheScreen();
+        await fireEvent.press(button("New note"));
+        await waitFor(() => expect(does.newNote).toHaveBeenCalled());
+        await screen.unmount();
+        await show(<NotesScreen />, lists);
+        expect(screen.queryByText("No notes yet")).toBeNull();
     });
 
     test("loading, then failed with another try", async () => {

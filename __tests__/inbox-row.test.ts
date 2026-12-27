@@ -244,6 +244,18 @@ test("what an AI app did is said as on the web, and opened", () => {
     const task = { displayId: "KSK-1", title: "Order paper", projectId: 4, taskId: 1 };
     const one = did({ app: "Claude", verb: "created", kind: "task", count: 1, items: [task] });
     expect(says(one)).toBe("Claude created task KSK-1 Order paper");
+    // It stands out as the name of a person does.
+    expect(row(one).sentence).toMatchObject({ before: "", name: "Claude" });
+    // Also where a mark for the direction stands in front, as in Arabic.
+    const { aiApp } = en.inbox.words;
+    const turned = {
+        ...en,
+        inbox: {
+            ...en.inbox,
+            words: { ...en.inbox.words, aiApp: { ...aiApp, withApp: `\u200F${aiApp.withApp}` } },
+        },
+    };
+    expect(row(one, turned).sentence).toMatchObject({ before: "\u200F", name: "Claude" });
     expect(says(one, ja)).toBe("Claude がタスク KSK-1 Order paper を作成しました");
     expect(row(one)).toMatchObject({ text: "", target: { app: { screen: "task", id: "1" } } });
     const two = did({

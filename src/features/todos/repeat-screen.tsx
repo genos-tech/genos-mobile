@@ -10,7 +10,7 @@ import { Alert, View } from "react-native";
 import { Button } from "@/components/button";
 import { MenuRow } from "@/components/menu-row";
 import { Message } from "@/components/message-view";
-import { CardRow, type Place } from "@/components/rows";
+import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { Press } from "@/components/press";
 import { SheetClose } from "@/components/sheet-close";
 import { TextField } from "@/components/text-field";
@@ -263,7 +263,11 @@ export function RepeatScreen({ id }: { id: number | null }) {
                     />
                 ) : null}
                 {paused || (!dueToday && !next) ? null : (
-                    <ThemedText variant="footnote" accessibilityLiveRegion="polite">
+                    <ThemedText
+                        variant="footnote"
+                        accessibilityLiveRegion="polite"
+                        style={{ paddingHorizontal: ROW_START }}
+                    >
                         {dueToday
                             ? words.first
                             : format(words.next, { day: times.coming(noonOf(next!), now) })}

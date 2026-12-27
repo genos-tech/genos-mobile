@@ -152,7 +152,7 @@ export function AppDraftCard({
                     paddingHorizontal: 12,
                 }}
             >
-                <Button small title={s.discard} onPress={field.discard} />
+                <Button small onSheet title={s.discard} onPress={field.discard} />
                 <Button
                     small
                     variant="primary"

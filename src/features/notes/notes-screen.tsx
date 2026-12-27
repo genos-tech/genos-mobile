@@ -2,13 +2,15 @@
 import { Stack } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
+import { View } from "react-native";
 
+import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
 import { UndoBar } from "@/components/undo";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
-import { icons } from "@/theme";
+import { icons, spacing } from "@/theme";
 import { contentsOf } from "@shared/note-folders";
 import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
@@ -134,6 +136,27 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 making={making}
                 // The rows of the sections are there also with nothing in them.
                 empty={<Message title={t.notes.empty} />}
+                footer={
+                    value && ready && !value.notes.length ? (
+                        <View style={{ paddingTop: spacing.xl }}>
+                            <Message
+                                icon="doc.text"
+                                title={t.notes.none.title}
+                                body={t.notes.none.body}
+                            >
+                                {can ? (
+                                    <Button
+                                        variant="primary"
+                                        title={t.notes.folder.newNote}
+                                        busy={making === "note"}
+                                        onPress={() => newNote(null)}
+                                        style={{ marginTop: spacing.sm }}
+                                    />
+                                ) : null}
+                            </Message>
+                        </View>
+                    ) : undefined
+                }
             />
             <UndoBar />
         </>

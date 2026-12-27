@@ -19,7 +19,10 @@ const TILE = 76;
 export function ChosenTray({
     chosen,
     uriOf,
+    start = 10,
 }: {
+    /** The space before the first one, where it stands in no card. */
+    start?: number;
     chosen: Pick<ChosenFiles, "files" | "arriving" | "remove">;
     uriOf: Outgoing["uri"];
 }) {
@@ -31,7 +34,7 @@ export function ChosenTray({
             horizontal
             keyboardShouldPersistTaps="always"
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing.sm, padding: 10, paddingBottom: 0 }}
+            contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: start, paddingTop: 10 }}
         >
             {files.map((file) => (
                 <Tile key={file.id} file={file} uriOf={uriOf} onRemove={() => remove(file.id)} />

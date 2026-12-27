@@ -88,7 +88,7 @@ test("a report says who, why, where and what, and is answered in place", async (
     expect(screen.getByText("Harassment or bullying")).toBeOnTheScreen();
     expect(screen.getByText(/^Juniper Kiosks · Answer by /)).toBeOnTheScreen();
     expect(screen.getByText("Stop posting here.")).toBeOnTheScreen();
-    expect(screen.getByText("Mika Lund's note: “It is the third time.”")).toBeOnTheScreen();
+    expect(screen.getByText("Mika Lund’s note: “It is the third time.”")).toBeOnTheScreen();
     await fireEvent.press(button("No action"));
     await settle();
     expect(server.sent).toEqual([
@@ -110,7 +110,7 @@ test("deleting asks first, also whether the writer is told", async () => {
     expect(message).toContain("Viktor Hale is told");
     expect(server.sent).toEqual([]);
     const quietly = (buttons as AlertButton[])[1]!;
-    expect(quietly.text).toBe("Delete, don't tell Viktor Hale");
+    expect(quietly.text).toBe("Delete, don’t tell Viktor Hale");
     await act(async () => quietly.onPress!());
     await settle();
     expect(server.sent).toEqual([

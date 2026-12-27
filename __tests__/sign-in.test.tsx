@@ -366,6 +366,8 @@ describe("no team known", () => {
         await submitPassword();
         expect(await screen.findByText("Choose a team")).toBeOnTheScreen();
         expect(mockStartData).not.toHaveBeenCalled();
+        // Each with the letter or picture it has in the app.
+        expect(screen.getAllByText("TT", { includeHiddenElements: true })).toHaveLength(2);
         await press("Team t8, Guest");
         await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
         expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t8" }));

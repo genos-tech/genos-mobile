@@ -67,6 +67,7 @@ export function NoteList({
     rows,
     shown,
     empty,
+    footer,
     making,
 }: {
     rows: ListRow[];
@@ -75,6 +76,8 @@ export function NoteList({
     making?: "note" | "folder" | null;
     /** What stands there when the lists came and have nothing for this screen. */
     empty: ReactElement;
+    /** Under the last row. */
+    footer?: ReactElement;
 }) {
     const t = useMessages();
     const times = useTimes();
@@ -197,6 +200,7 @@ export function NoteList({
                     ) : null}
                 </>
             }
+            ListFooterComponent={footer}
             ListEmptyComponent={
                 <EmptyPlace>
                     {page.status === "ready" ? (

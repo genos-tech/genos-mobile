@@ -6,19 +6,23 @@ import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, useLargeText } from "@/theme";
 
-/** Of a project's tasks: one button before the title, and three after it. */
-const TASK_BUTTONS = 248;
-/** At the large text sizes the system draws the bar's buttons wider. */
-const TASK_BUTTONS_LARGE = 264;
+/**
+ * Of a project's tasks: one button before the title, and two or three after it. The number is the
+ * room they take; at the large text sizes the system draws the bar's buttons wider.
+ */
+const BUTTONS = { two: [196, 212], three: [248, 264] } as const;
 
 export function ProjectTitle({
     id,
     name,
     starred = false,
+    third = false,
 }: {
     id: number;
     name: string;
     starred?: boolean;
+    /** The bar has a third button after the name. */
+    third?: boolean;
 }) {
     const t = useMessages();
     const large = useLargeText();
@@ -27,7 +31,7 @@ export function ProjectTitle({
             to={`/project/${id}/profile`}
             name={name}
             hint={t.project.about}
-            buttons={large ? TASK_BUTTONS_LARGE : TASK_BUTTONS}
+            buttons={BUTTONS[third ? "three" : "two"][large ? 1 : 0]}
             after={
                 starred ? <SymbolView name="star.fill" size={13} tintColor={colors.warn} /> : null
             }

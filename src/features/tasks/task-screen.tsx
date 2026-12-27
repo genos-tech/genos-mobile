@@ -14,6 +14,7 @@ import {
     RefreshControl,
     View,
     Pressable,
+    type HostInstance,
 } from "react-native";
 
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
@@ -58,6 +59,7 @@ import { dayOf, statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 
 import { CommentField } from "./comment-field";
+import { FieldInView } from "./field-in-view";
 import { openProject } from "./project-line";
 import {
     dueText,
@@ -126,6 +128,7 @@ export function TaskScreen({
     const [pulled, setPulled] = useState(false);
     const [copied, setCopied] = useState(false);
     const list = useRef<FlatList<Row>>(null);
+    const content = useRef<HostInstance>(null);
     const ready = page.status === "ready";
     const { value } = page;
     const folds = useFolds(value?.children, value?.comments, commentId);
@@ -321,9 +324,10 @@ export function TaskScreen({
                 }
             >
                 {(covered) => (
-                    <>
+                    <FieldInView list={list} content={content} covered={covered}>
                         <FlatList
                             ref={list}
+                            innerViewRef={content}
                             data={rows}
                             keyExtractor={keyOf}
                             renderItem={({ item }) =>
@@ -450,7 +454,7 @@ export function TaskScreen({
                             }
                         />
                         <UndoBar over={covered} />
-                    </>
+                    </FieldInView>
                 )}
             </ListWithField>
         </>

@@ -1,5 +1,5 @@
 import * as Crypto from "expo-crypto";
-import { useRef, useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
 import { ActivityIndicator, TextInput, View } from "react-native";
 
 import { LineSymbol } from "@/components/line-symbol";
@@ -8,6 +8,8 @@ import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing, type } from "@/theme";
+
+import { useShowField } from "./field-in-view";
 
 /** A line under the sub-tasks that becomes the field for the title of one more. */
 export function AddSubTask({
@@ -31,6 +33,8 @@ export function AddSubTask({
     const [busy, setBusy] = useState(false);
     /** The same words sent again make no second task. */
     const sent = useRef<{ title: string; id: string } | null>(null);
+    const field = useRef<ComponentRef<typeof TextInput>>(null);
+    const showField = useShowField();
     const open = () => {
         if (canAdd()) setText("");
     };
@@ -45,6 +49,8 @@ export function AddSubTask({
             await onAdd(title, sent.current.id);
             sent.current = null;
             setText("");
+            // The new one stands above it, and moved it down.
+            showField(field.current);
         } catch {
             // The words stay. Why was said already.
         } finally {
@@ -79,6 +85,8 @@ export function AddSubTask({
         <View style={row}>
             <LineSymbol name="plus" tintColor={colors.textTertiary} size={15} />
             <TextInput
+                ref={field}
+                onFocus={() => showField(field.current)}
                 accessibilityLabel={label}
                 placeholder={link ? "https://" : t.tasks.newTitle}
                 {...(link && {

@@ -92,6 +92,7 @@ export function TaskList({
     const second = TEST_PRESSES ? rows.filter((item) => "row" in item)[1] : undefined;
     const swiped = second && "row" in second ? second.row.id : null;
     const [pulled, setPulled] = useState(false);
+    const [above, setAbove] = useState(0);
     const pull = async () => {
         setPulled(true);
         await onRefresh?.();
@@ -144,14 +145,16 @@ export function TaskList({
                 onEndReachedThreshold={0.6}
                 ListHeaderComponent={
                     <>
-                        {header}
+                        <View onLayout={({ nativeEvent }) => setAbove(nativeEvent.layout.height)}>
+                            {header}
+                        </View>
                         {/* A heading brings its own room. */}
                         {rows[0] && !("heading" in rows[0]) ? (
                             <View style={{ height: spacing.sm }} />
                         ) : null}
                     </>
                 }
-                ListEmptyComponent={<EmptyPlace>{empty}</EmptyPlace>}
+                ListEmptyComponent={<EmptyPlace taken={above}>{empty}</EmptyPlace>}
                 ListFooterComponent={rows.length ? footer : undefined}
             />
             <UndoBar />

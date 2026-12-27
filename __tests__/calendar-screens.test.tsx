@@ -125,7 +125,7 @@ describe("the days", () => {
 
     test("offline, the copy stays and says from when it is", async () => {
         await show(<CalendarScreen />, { copy: copy([review]) }, true);
-        expect(screen.getByText(/^Offline · as of /)).toBeOnTheScreen();
+        expect(screen.getByText(/^Offline\. Calendar as of /)).toBeOnTheScreen();
         expect(screen.getByRole("button", { name: /Review/ })).toBeOnTheScreen();
     });
 
