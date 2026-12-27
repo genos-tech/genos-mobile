@@ -25,6 +25,8 @@ export type ProjectPart = (typeof PROJECT_PARTS)[number];
 export type ProjectView = { part: ProjectPart; closed: boolean };
 /** A section of the notes, or a folder in it. */
 export type NotesPlace = { section: Section; folder: number | null };
+/** Which of the Notes tab's own lists show all of their rows, not the first few. */
+export type NotesAll = { favorites: boolean; recent: boolean };
 export type TodoOpen = { coming: boolean; done: boolean; earlier: boolean };
 
 export interface Choices {
@@ -45,6 +47,7 @@ export interface Choices {
     project: number | null;
     /** Null: the first screen of the Notes tab. */
     notes: NotesPlace | null;
+    notesAll: NotesAll;
 }
 
 export const NEW_CHOICES: Choices = {
@@ -60,6 +63,7 @@ export const NEW_CHOICES: Choices = {
     todoOpen: { coming: false, done: false, earlier: false },
     project: null,
     notes: null,
+    notesAll: { favorites: false, recent: false },
 };
 
 /** After this long away, the news matters more than where one stopped. */
@@ -159,6 +163,10 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     notes: (value) =>
         isObject(value) && isSection(value.section)
             ? { section: value.section, folder: isId(value.folder) ? value.folder : null }
+            : undefined,
+    notesAll: (value) =>
+        isObject(value)
+            ? { favorites: value.favorites === true, recent: value.recent === true }
             : undefined,
 };
 

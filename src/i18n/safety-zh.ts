@@ -21,6 +21,7 @@ export const safetyZh: Strings<typeof safetyEn> = {
             private_info: "隐私信息",
             other: "其他",
         },
+        rules: "社区规则",
         note: "备注（选填）",
         noteHint: "有什么需要对方了解的？",
         sendTo: "发送给",

@@ -40,6 +40,7 @@ const CHOSEN = {
     todoOpen: { coming: true, done: false, earlier: true },
     project: 3,
     notes: { section: "team", folder: 12 },
+    notesAll: { favorites: true, recent: false },
 } as const;
 
 test("what was chosen is there again, and nothing else is kept", async () => {
@@ -110,6 +111,7 @@ test("what means nothing any more is what a new device has", () => {
         todoOpen: { done: true, coming: "yes" },
         project: 1.5,
         notes: { section: "nowhere", folder: 1 },
+        notesAll: { favorites: true, recent: "yes" },
     };
     expect(readChoices(JSON.stringify(kept))).toEqual({
         ...NEW_CHOICES,
@@ -117,6 +119,7 @@ test("what means nothing any more is what a new device has", () => {
         projectFilters: { p3: "Open" },
         projectViews: { p3: { part: "tasks", closed: true } },
         todoOpen: { coming: false, done: true, earlier: false },
+        notesAll: { favorites: true, recent: false },
     });
 });
 

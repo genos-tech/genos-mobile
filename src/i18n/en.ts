@@ -987,6 +987,9 @@ export const en = {
         /** The heading over the rows that are always there: where the notes are. */
         browse: "Browse",
         recent: "Recent",
+        /** The last row of a list that has more than its first few, and the way back. */
+        showAll: "Show all ({count})",
+        showLess: "Show less",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",
@@ -1364,6 +1367,9 @@ export const en = {
         terms: "Terms of Service",
         privacy: "Privacy Policy",
         agree: "By creating an account you agree to both.",
+        /** `{rules}` is `rules`, in the color of a link. The whole line opens the page. */
+        rulesLine: "Our {rules} say what is not allowed here.",
+        rules: "Community Rules",
         create: "Agree and create account",
         /** Goes back to the other ways to sign in. */
         back: "I already have an account",

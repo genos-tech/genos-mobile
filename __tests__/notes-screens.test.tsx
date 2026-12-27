@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { ActionSheetIOS, Alert } from "react-native";
+import { ActionSheetIOS, Alert, FlatList, View } from "react-native";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { MoveFolderScreen } from "@/features/notes/move-folder-screen";
 import { NotesScreen } from "@/features/notes/notes-screen";
@@ -459,4 +460,78 @@ test("a star in a folder that another team shared", async () => {
         true
     );
     expect(spoken(/^Their note/)[0]).toBe("Remove from Favorites");
+});
+
+describe("a long list of the tab", () => {
+    const many = Array.from({ length: 8 }, (_, i) => note(`${20 + i}`, `Note ${i + 1}`));
+    const long: NoteLists = { notes: many, folders: [], recent: many };
+    const star = (count: number): Found[] =>
+        many.slice(0, count).map(({ id, title: name }) => ({
+            kind: "note",
+            id,
+            noteKind: "personal",
+            title: name,
+            place: "",
+        }));
+    const drawn = () => screen.queryAllByRole("button", { name: /^Note \d/ }).length;
+    afterEach(() => choices.close());
+
+    test("shows five of each, and each opens and closes on its own", async () => {
+        starred = star(7);
+        await show(<NotesScreen />, long);
+        expect(drawn()).toBe(10);
+        const favorites = () => button(/, Favorites$/);
+        const recent = () => button(/, Recent$/);
+        expect(favorites()).toHaveAccessibleName("Show all (7), Favorites");
+        expect(favorites()).toBeCollapsed();
+        expect(recent()).toHaveAccessibleName("Show all (8), Recent");
+
+        await fireEvent.press(favorites());
+        expect(drawn()).toBe(12);
+        expect(favorites()).toHaveAccessibleName("Show less, Favorites");
+        expect(favorites()).toBeExpanded();
+        expect(recent()).toBeCollapsed();
+        expect(choices.get().notesAll).toEqual({ favorites: true, recent: false });
+
+        // Drawn anew, as after another start: the choice is as it was left.
+        await screen.unmount();
+        await show(<NotesScreen />, long, { offline: true });
+        expect(favorites()).toBeExpanded();
+        await fireEvent.press(favorites());
+        expect(drawn()).toBe(10);
+        await fireEvent.press(recent());
+        expect(drawn()).toBe(13);
+    });
+
+    test.each([
+        ["off the screen", -300, 1],
+        ["still on the screen", 500, 0],
+    ])("closed with its row %s, the list is scrolled %s times", async (_, y, times) => {
+        const scroll = jest
+            .spyOn(FlatList.prototype, "scrollToIndex")
+            .mockImplementation(() => {});
+        const measure = jest.fn((done: (x: number, y: number) => void) => done(0, y));
+        jest.spyOn(View.prototype as never, "measureInWindow" as never).mockImplementation(
+            measure as never
+        );
+        jest.spyOn(global, "requestAnimationFrame").mockImplementation((run) => {
+            run(0);
+            return 0;
+        });
+        starred = star(7);
+        await show(<NotesScreen />, long);
+        await fireEvent.press(button(/, Favorites$/));
+        expect(measure).not.toHaveBeenCalled();
+        await fireEvent.press(button(/, Favorites$/));
+        expect(measure).toHaveBeenCalled();
+        expect(scroll).toHaveBeenCalledTimes(times);
+        jest.restoreAllMocks();
+    });
+
+    test("five or fewer need no row", async () => {
+        starred = star(5);
+        await show(<NotesScreen />, { ...long, recent: many.slice(0, 5) });
+        expect(drawn()).toBe(10);
+        expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
+    });
 });

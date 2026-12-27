@@ -182,7 +182,14 @@ test("a new person agrees to the terms before an account is made", async () => {
     const site = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await fireEvent.press(screen.getByRole("link", { name: "Terms of Service" }));
     await fireEvent.press(screen.getByRole("link", { name: "Privacy Policy" }));
-    expect(site.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/terms", "/privacy"]);
+    await fireEvent.press(
+        screen.getByRole("link", { name: "Our Community Rules say what is not allowed here." })
+    );
+    expect(site.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+        "/terms",
+        "/privacy",
+        "/community-rules",
+    ]);
 
     await press("Agree and create account");
     await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
