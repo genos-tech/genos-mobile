@@ -107,6 +107,7 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
     const due = page.value?.task.due ?? null;
     /** As it was when the sheet opened: what is compared with what is chosen here. */
     const [{ repeat, planAllows }] = useState(answer);
+    const [opened] = useState(() => Date.now());
     const [rule, setRule] = useState<RepeatRule | null>(null);
     const [paused, setPaused] = useState(!!repeat?.paused);
     const { busy, problem, clear, run } = useSaving({
@@ -117,7 +118,9 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
     });
     useEffect(() => markScreenOpened("task-repeat-asked"), []);
 
-    const today = todayIn(repeat?.timeZone, now);
+    // The instant, not this phone's midnight: in the repeat's time zone that can be yesterday.
+    // `useToday` draws the sheet again when the day turns.
+    const today = todayIn(repeat?.timeZone, Math.max(opened, now));
     const shown = rule ?? startRule(repeat, due ?? today);
     const ruled = !repeat || !sameRule(shown, repeat);
     const pausing = !!repeat && paused !== repeat.paused;
@@ -150,10 +153,13 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
         );
     const save = () =>
         change(async () => {
+            const pause = () => tasks!.relate(id, (server) => server.pauseRepeat(id, paused));
+            // Resuming first: the server can refuse it, and then nothing was stored.
+            if (pausing && !paused) await pause();
             if (ruled && planAllows) {
                 await tasks!.relate(id, (server) => server.setRepeat(id, shown));
             }
-            if (pausing) await tasks!.relate(id, (server) => server.pauseRepeat(id, paused));
+            if (pausing && paused) await pause();
         });
     const stop = () =>
         Alert.alert(words.stopTitle, words.stopBody, [
@@ -196,7 +202,7 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
     return (
         <EditForm
             screen="task-repeat"
-            changed={pausing || (planAllows && !!repeat && ruled)}
+            changed={pausing || (planAllows && (repeat ? ruled : rule !== null))}
             fresh={!repeat && planAllows}
             ready={!!tasks && isWholeRule(shown)}
             busy={busy}

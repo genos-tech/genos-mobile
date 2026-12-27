@@ -318,4 +318,6 @@ test("a repeat that stopped is worded by the app, which names no plan", () => {
     expect(text).toBe("“Invoices” is kept. Repeating tasks aren’t available right now.");
     expect(target).toEqual({ app: { screen: "task", id: "9" } });
     expect(row(stored, ja).text).not.toMatch(/プラン/);
+    const nameless = { ...stored, itemOptionals: { kind: "task_repeat", reason: "no_tasks" } };
+    expect(row(nameless).text).toBe("");
 });

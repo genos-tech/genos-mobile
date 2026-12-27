@@ -19,6 +19,8 @@ type Simulator = {
     ends?: number[];
     /** What the system's log says of such an end. */
     reason?: string;
+    /** Launches after which the app runs and does not say that the screen opened. */
+    silent?: number[];
 };
 
 const standIn = `
@@ -44,8 +46,13 @@ xcrun() {
             esac ;;
     esac
 }
+# The Mac's list of processes, which has those of the simulator.
+pgrep() { ! ended_now; }
+# What the app wrote, as PlistBuddy prints it.
 preference() {
-    if [ "$1" = genosOpenedScreen ] && ! ended_now; then echo sign-in; fi
+    echo 'Dict {'
+    case " $SILENT " in *" $(count launches) "*) ;; *) ended_now || echo '    genosOpenedScreen = sign-in' ;; esac
+    echo '}'
 }
 drawn() { return 0; }
 limited() { shift; "$@"; }
@@ -53,7 +60,7 @@ sleep() { :; }
 `;
 
 let runs = 0;
-function shoot({ lingers = 0, ends = [], reason = "uninstalling app" }: Simulator) {
+function shoot({ lingers = 0, ends = [], reason = "uninstalling app", silent = [] }: Simulator) {
     const here = mkdtempSync(join(folder, `run-${++runs}-`));
     const file = join(here, "run.sh");
     writeFileSync(
@@ -64,6 +71,7 @@ function shoot({ lingers = 0, ends = [], reason = "uninstalling app" }: Simulato
             standIn,
             `folder='${here}' out='${here}' device=d app=a bundle=ai.example program=Example`,
             `LINGERS=${lingers} ENDS='${ends.join(" ")}' REASON='${reason}'`,
+            `SILENT='${silent.join(" ")}'`,
             "if shoot sign-in light sign-in; then echo passed; else echo failed; fi",
         ]
             .join("\n")
@@ -112,4 +120,51 @@ test("an app that ended for another reason fails", () => {
     const { result, calls } = shoot({ ends: [1], reason: "crashed" });
     expect(result).toBe("failed");
     expect(times(calls, "launch")).toBe(1);
+});
+
+test("an app that runs and did not say that its screen opened is asked once more", () => {
+    const { result, said, calls } = shoot({ silent: [1] });
+    expect(result).toBe("passed");
+    expect(said).toContain("NOTE sign-in: the app runs but did not say");
+    expect(times(calls, "launch")).toBe(2);
+});
+
+test("a screen that never opens fails after that one more try", () => {
+    const { result, said, calls } = shoot({ silent: [1, 2, 3] });
+    expect(result).toBe("failed");
+    expect(said).toContain("FAIL sign-in: the screen 'sign-in' did not open");
+    expect(times(calls, "launch")).toBe(2);
+});
+
+/** The checks that one of the Macs takes, out of `checks` of them. */
+function taken(share: number, shares: number, checks: number): number[] {
+    const here = mkdtempSync(join(folder, `run-${++runs}-`));
+    const file = join(here, "run.sh");
+    writeFileSync(
+        file,
+        [
+            "set -euo pipefail",
+            functions,
+            "shoot() { return 0; }",
+            `out='${here}/out' share=${share} shares=${shares} asked=0 failed=0 taken=''`,
+            `for n in $(seq ${checks}); do check "$n" light sign-in; done`,
+        ].join("\n")
+    );
+    spawnSync("bash", [file], { encoding: "utf8", timeout: 60_000 });
+    return readFileSync(join(here, "out.txt"), "utf8")
+        .split("\n")
+        .filter((line) => line.startsWith("PASS "))
+        .map((line) => Number(line.slice(5)));
+}
+
+test("four Macs take every check once, the one with the tap tests a quarter fewer", () => {
+    const parts = [1, 2, 3, 4].map((share) => taken(share, 4, 150));
+    expect(parts.map((part) => part.length)).toEqual([30, 40, 40, 40]);
+    expect(parts.flat().sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 150 }, (_, n) => n + 1)
+    );
+});
+
+test("one Mac alone takes every check", () => {
+    expect(taken(1, 1, 30)).toHaveLength(30);
 });

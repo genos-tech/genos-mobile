@@ -140,7 +140,8 @@ export const TaskLine = memo(function TaskLine({
                     ) : null}
                     {repeat ? (
                         <SymbolView
-                            name={repeat.paused ? "pause.circle" : "repeat"}
+                            // Dimmed while paused, as on the web: a pause sign reads as a status.
+                            name="repeat"
                             tintColor={repeat.paused ? colors.textTertiary : colors.accentText}
                             size={14 * scale}
                         />

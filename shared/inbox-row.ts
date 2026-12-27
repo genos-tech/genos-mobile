@@ -312,7 +312,10 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
         return {
             picture: "genos",
             sentence: plain(reason === "noAssignee" ? repeat.noAssigneeTitle : repeat.pausedTitle),
-            text: format(repeat[reason], { title: string(optionals.task_title) }),
+            // With its last task gone there is no name to put into the line.
+            text: string(optionals.task_title)
+                ? format(repeat[reason], { title: string(optionals.task_title) })
+                : "",
             target: noticeTarget(entry, chats),
         };
     }
