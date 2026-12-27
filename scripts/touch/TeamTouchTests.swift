@@ -2,23 +2,16 @@ import XCTest
 
 /// A person in several teams, with a finger: the button in the bar is a view of the app's own
 /// inside a system part, so only a real touch shows that it can be tapped and held.
-final class TeamTouchTests: XCTestCase {
+final class TeamTouchTests: LaunchingTestCase {
     let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"]!)
     let first = "Kiosk Works"
     let second = "Lindholm Museum, visitor services"
 
     override func setUp() { continueAfterFailure = false }
 
-    override func record(_ issue: XCTIssue) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.lifetime = .keepAlways
-        add(picture)
-        super.record(issue)
-    }
-
     func open() {
         app.launchArguments = ["-genosTestSession", "1", "-genosTestTeams", "1"]
-        app.launch()
+        launch(app)
         XCTAssertTrue(account(first).waitForExistence(timeout: 90), "the button says the team")
         sleep(2)
     }

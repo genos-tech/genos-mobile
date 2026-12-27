@@ -5,9 +5,9 @@
 # the end.
 # A screen whose picture stays empty fails too.
 # Usage: simulator-check.sh <App.app> <output folder> [<share> <of how many>]
-# With a share, this machine takes its part of the list below and others take the rest: the first of
-# three takes the checks 1, 4, 7 and so on. `<output folder>.txt` says what became of each check, for
-# `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
+# With a share, this machine takes its part of the list below and others take the rest, check by
+# check. The first one takes a quarter fewer: it also runs the tap tests, which take about as long as
+# those pictures. `<output folder>.txt` says what became of each check, for `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
 # app after its check go inside `if [ "$taken" ]; then`.
 set -euo pipefail
 
@@ -28,6 +28,19 @@ device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
+# A new simulator starts the services of a phone in use: search indexing, photo analysis, Siri,
+# widgets, iCloud and more. No screen needs them, and on a Mac with three cores they take much of it
+# and make every picture slower. The tap tests get them back: see `touches`. One that this runtime
+# does not have is no harm.
+for service in searchd spotlightknowledged spotlightknowledged.updater corespotlightservice \
+    suggestd photoanalysisd mediaanalysisd assetsd siriknowledged assistantd siriinferenced \
+    intelligenceplatformd knowledgeconstructiond healthd newsd chronod cloudd bird routined \
+    mobileassetd triald dasd weatherd passd remindd calaccessd proactiveeventtrackerd \
+    ScreenTimeAgent sirittsd translationd gamed itunesstored appstored financed homed apsd; do
+    xcrun simctl spawn "$device" launchctl bootout "user/foreground/com.apple.$service" \
+        >/dev/null 2>&1 &
+done
+wait
 # The system's own tip about typing would cover the keyboard in a picture.
 xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true || true
@@ -39,6 +52,18 @@ preference() {
     [ -n "$data" ] || data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
     /usr/libexec/PlistBuddy -c "Print${1:+ :$1}" \
         "$data/Library/Preferences/$bundle.plist" 2>/dev/null || true
+}
+
+# running: the app is a process of this simulator. Its processes are processes of the Mac, so this
+# asks the Mac: asking the simulator takes a second or two.
+running() {
+    pgrep -f "Devices/$device/.*/$program\.app/$program" >/dev/null
+}
+
+# written <key>: its value in `$wrote`, which is what `preference` printed. Or nothing.
+written() {
+    local rest="${wrote#*"    $1 = "}" newline=$'\n'
+    [ "$rest" = "$wrote" ] || printf '%s' "${rest%%"$newline"*}"
 }
 
 # limited <seconds> <command...>: macOS has no `timeout`.
@@ -192,21 +217,31 @@ shot() {
             ;;
     esac
     # A slow runner can take two minutes to start a process of the web part.
-    local deadline=$((SECONDS + 180)) data
+    local deadline=$((SECONDS + 180)) data wrote
     data="$(xcrun simctl get_app_container "$device" "$bundle" data || true)"
     while [ "$SECONDS" -lt "$deadline" ]; do
-        seen="$(preference genosOpenedScreen)"
-        store="$(preference genosStore)"
-        part="$(preference genosWebPart)"
+        # All it wrote, read once: the three are then from the same moment too.
+        wrote="$(preference)"
+        seen="$(written genosOpenedScreen)"
+        store="$(written genosStore)"
+        part="$(written genosWebPart)"
         [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && [ "$part" = "$wanted_part" ] && break
         sleep 0.5
     done
-    sleep 3 # let the launch screen fade
+    sleep 1.5 # let the launch screen fade
     if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
         echo "FAIL $name: no screenshot." >&2
         return 1
     fi
     if [ "$seen" != "$screen" ]; then
+        # On a busy Mac a screen can be there, or still on its way, without the app's note of it. An
+        # app that still runs is asked once more. One that ended is not: that is a failure.
+        if [ -z "${asked_again:-}" ] && running; then
+            echo "NOTE $name: the app runs but did not say that '$screen' opened, asking once more."
+            local asked_again=1
+            shot "$name" "$appearance" "$screen" "$@"
+            return
+        fi
         echo "FAIL $name: the screen '$screen' did not open (saw '${seen:-nothing}')." >&2
         return 1
     fi
@@ -229,10 +264,7 @@ shot() {
         echo "FAIL $name: the web part did not answer." >&2
         return 1
     fi
-    # Read the whole list first: `grep -q` on a pipe can fail under `pipefail`.
-    local running
-    running="$(xcrun simctl spawn "$device" launchctl list || true)"
-    if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
+    if ! running; then
         echo "FAIL $name: the app is not running any more." >&2
         return 1
     fi
@@ -252,7 +284,8 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
-    if [ $((asked % shares + 1)) = "$share" ]; then taken=1; fi
+    # In every `4 * shares - 1` checks the first part takes three, each other one four.
+    if [ $(((asked % (4 * shares - 1) + 1) % shares + 1)) = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
     # The lines after such a check ask a server on this machine what it heard, so every machine
     # takes it.
@@ -1305,7 +1338,14 @@ if [ "$share" = "$shares" ] && ! web_cache; then
 fi
 
 # With real touches: the presses above call a part of the app and do not go through the screen.
+# They go through Safari, the share sheet and notifications, so they get the simulator as it comes:
+# a restart brings back the services that were stopped above.
 touches() {
+    if ! { xcrun simctl shutdown "$device" && xcrun simctl boot "$device" &&
+        xcrun simctl bootstatus "$device" -b >/dev/null; }; then
+        echo "FAIL touch: the simulator did not restart." >&2
+        return 1
+    fi
     remove touch
     xcrun simctl ui "$device" appearance light || true
     if ! xcrun simctl install "$device" "$app" ||
