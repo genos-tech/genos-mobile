@@ -2,8 +2,8 @@
  * The sound of notifications on this phone: the Genos sounds, and iOS's own. A tap plays one and
  * keeps it.
  */
-import { useEffect, useState } from "react";
-import { AppState, Linking, ScrollView } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Linking, ScrollView, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -14,6 +14,9 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { phone } from "@/platform/push";
 import { pushSound, SOUNDS, SYSTEM_SOUND, useChosenSound } from "@/platform/push-sound";
+import { useSize } from "@/platform/size";
+import { markScreenOpened } from "@/platform/simulator-check";
+import { useTestPress } from "@/platform/test-press";
 import { spacing } from "@/theme";
 
 /** Whether iOS shows no notification of Genos, also after a return from the system's Settings. */
@@ -51,6 +54,10 @@ export function SoundScreen() {
         haptics.selection();
         pushSound.play(id);
     };
+    const list = useRef<ScrollViewInstance>(null);
+    const size = useSize(() => markScreenOpened("notification-sound"), list);
+    useTestPress("sound-choose", () => choose("genos-wood"));
+    useTestPress("sound-end", () => list.current?.scrollToEnd({ animated: false }));
     const row = ({ id, name }: { id: string; name: string }, index: number) => (
         <ChoiceRow
             key={id}
@@ -62,6 +69,7 @@ export function SoundScreen() {
     );
     return (
         <ScrollView
+            {...size}
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{
                 gap: spacing.lg,
