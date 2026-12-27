@@ -22,6 +22,7 @@ import { format } from "@shared/format";
 import { dayOf } from "@shared/task-list";
 import { TODO_TITLE_LENGTH } from "@shared/todo-server";
 
+import { tagColors } from "./tag-chip";
 import { useTodoActions, useTodos } from "./use-todos";
 
 export function NewTodoScreen() {
@@ -175,6 +176,7 @@ export function NewTodoScreen() {
                 {tag ? (
                     <ChoiceChip
                         name={tag.name}
+                        tint={tagColors(tag)}
                         selected={tagged}
                         onPress={() => setTagged((was) => !was)}
                     />

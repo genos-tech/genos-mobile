@@ -1,6 +1,6 @@
 /** Tags and repeating to-dos (MIP-4002): the four sheets, with the real store and calls. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { Alert, StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 
 import { choices } from "@/features/choices/choices";
 import { type DataState, useDataState } from "@/features/data/data";
@@ -10,6 +10,7 @@ import { TagScreen } from "@/features/todos/tag-screen";
 import { TagsScreen } from "@/features/todos/tags-screen";
 import { dateOf } from "@/i18n/time";
 
+import { picks } from "./helpers/picks";
 import { FakeTodoServer, stopTodos, testTodos } from "./helpers/todos";
 
 const mockPush = jest.fn();
@@ -215,4 +216,41 @@ test("with no list yet it says it did not come, and can be asked again", async (
     server.up = true;
     await press("Try again");
     await waitFor(() => expect(screen.getByText("Sales")).toBeOnTheScreen());
+});
+
+/** The ground and the words of a tag, as they are drawn. */
+const look = (name: string) => {
+    const words = screen.getByText(name);
+    const { color } = StyleSheet.flatten<TextStyle>(words.props.style as TextStyle);
+    const { backgroundColor } = StyleSheet.flatten<ViewStyle>(
+        words.parent!.props.style as ViewStyle
+    );
+    return [backgroundColor, color];
+};
+
+test("a tag has its own color wherever it is shown, with words that can be read on it", async () => {
+    const server = withRepeat();
+    server.tags = [
+        { categoryId: 3, name: "Sales", color: "#ffd400" },
+        { categoryId: 4, name: "Plain", color: null },
+    ];
+    const { view } = await show(<TagsScreen />, server);
+    expect(look("Sales")).toEqual(["#ffd400", "black"]);
+    // Grey without one of its own, as on the web.
+    expect(look("Plain")).toEqual(["#808080", "white"]);
+    await view.unmount();
+    const list = await show(<RepeatsScreen />, server);
+    expect(look("Sales")).toEqual(["#ffd400", "black"]);
+    await list.view.unmount();
+
+    await show(<RepeatScreen id={7} />, server);
+    expect(look("Sales")).toEqual(["#ffd400", "black"]);
+    const asked = picks(mockPush, "Plain");
+    await press("Tag, Sales");
+    expect(asked).toMatchObject([
+        { title: "Tag", names: ["Sales", "Plain", "No tag"], ticked: ["Sales"] },
+    ]);
+    expect(look("Plain")).toEqual(["#808080", "white"]);
+    await press("Save");
+    await waitFor(() => expect(server.schedules[0]).toMatchObject({ categoryId: 4 }));
 });

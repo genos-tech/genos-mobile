@@ -91,9 +91,12 @@ export function FilterChip({ value, onClear }: { value: TaskFilter; onClear: () 
 export function Chip({
     name,
     back,
+    tint,
     onClear,
 }: {
     name: string;
+    /** The colors of what it shows, such as a tag. Otherwise it is grey. */
+    tint?: { ground: string; words: string };
     /** What a tap does, for a screen reader. */
     back: string;
     onClear: () => void;
@@ -120,13 +123,20 @@ export function Chip({
                     paddingStart: 14,
                     paddingEnd: 11,
                     borderRadius: radius.full,
-                    backgroundColor: colors.fill2,
+                    backgroundColor: tint?.ground ?? colors.fill2,
                 }}
             >
-                <ThemedText variant="secondary" style={{ fontWeight: "500", color: colors.text }}>
+                <ThemedText
+                    variant="secondary"
+                    style={{ fontWeight: "500", color: tint?.words ?? colors.text }}
+                >
                     {name}
                 </ThemedText>
-                <LineSymbol name="xmark" tintColor={colors.textSecondary} size={12} />
+                <LineSymbol
+                    name="xmark"
+                    tintColor={tint?.words ?? colors.textSecondary}
+                    size={12}
+                />
             </View>
         </Press>
     );

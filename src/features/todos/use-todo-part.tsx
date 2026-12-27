@@ -1,9 +1,12 @@
 /** The to-dos as a part of the Tasks tab: its rows, what stands there without any, its filter. */
 import { Stack, useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { type ReactElement, useMemo } from "react";
+import { View } from "react-native";
 
 import { Button } from "@/components/button";
 import { rowLeaves } from "@/components/moving-list";
+import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
@@ -16,13 +19,14 @@ import { useMessages } from "@/i18n";
 import { dateOf, daysBetween, useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
-import { colors } from "@/theme";
+import { colors, MIN_TOUCH } from "@/theme";
 import { format } from "@shared/format";
 import { nextDue } from "@shared/repeats";
 import { arrange, openCount, type TagFilter, type TodoEntry } from "@shared/todo-list";
 
 import { Fold } from "./fold";
 import { RepeatLine, TodoLine } from "./todo-line";
+import { tagColors } from "./tag-chip";
 import { useTodoActs } from "./use-todo-acts";
 import { usePutBack, useTick, useTodoActions, useTodos } from "./use-todos";
 
@@ -67,6 +71,8 @@ export function useTodoPart(front: boolean): TodoPart {
     // A tag can be deleted on the web while it is the filter here.
     const isThere = typeof chosen !== "number" || tags.some(({ id }) => id === chosen);
     const tag = isThere ? chosen : "all";
+    useTestPress("todo-filtered", tags[0] ? () => setTag(tags[0]!.id) : null);
+    const shownTag = tags.find(({ id }) => id === tag);
     const tagName =
         tag === "all"
             ? ""
@@ -229,10 +235,32 @@ export function useTodoPart(front: boolean): TodoPart {
         </Message>
     );
 
-    const choices: { key: TagFilter; name: string }[] = [
-        { key: "all", name: t.todos.allTags },
-        ...tags.map(({ id, name }) => ({ key: id, name })),
-        { key: "none", name: t.todos.noTag },
+    const filterBy = (key: TagFilter, title: string, color?: string): MenuItem => ({
+        title,
+        chosen: key === tag,
+        run: () => setTag(key),
+        // A menu of the system draws no chip: a tag has its symbol in its color.
+        ...(color && { icon: "tag.fill", color }),
+    });
+    const items: MenuItem[] = [
+        ...(tags.length
+            ? [
+                  filterBy("all", t.todos.allTags),
+                  ...tags.map((one) => filterBy(one.id, one.name, tagColors(one).ground)),
+                  filterBy("none", t.todos.noTag),
+              ]
+            : []),
+        {
+            title: t.todoSetup.editTags,
+            icon: "tag",
+            apart: true,
+            run: () => router.push("/todo-tags"),
+        },
+        {
+            title: t.todoSetup.repeating,
+            icon: "repeat",
+            run: () => router.push("/todo-repeats"),
+        },
     ];
     return {
         ready,
@@ -245,53 +273,55 @@ export function useTodoPart(front: boolean): TodoPart {
                     <Line text={format(t.todos.offline, { time: times.moment(asOf, today) })} />
                 ) : null}
                 {tag === "all" ? null : (
-                    <Chip name={tagName} back={t.todos.clearTag} onClear={() => setTag("all")} />
+                    <Chip
+                        name={tagName}
+                        tint={shownTag && tagColors(shownTag)}
+                        back={t.todos.clearTag}
+                        onClear={() => setTag("all")}
+                    />
                 )}
             </>
         ),
         menu: (
-            <Stack.Toolbar.Menu
-                key="tags"
-                icon={
-                    tag !== "all"
-                        ? "line.3.horizontal.decrease.circle.fill"
-                        : tags.length
-                          ? "line.3.horizontal.decrease"
-                          : "tag"
-                }
-                accessibilityLabel={
-                    tag !== "all"
-                        ? `${t.tasks.filter.open}, ${tagName}`
-                        : tags.length
-                          ? t.tasks.filter.open
-                          : t.todoSetup.more
-                }
-            >
-                {tags.length ? (
-                    <Stack.Toolbar.Menu inline>
-                        {choices.map(({ key, name }) => (
-                            <Stack.Toolbar.MenuAction
-                                key={key}
-                                isOn={key === tag}
-                                onPress={() => setTag(key)}
-                            >
-                                {name}
-                            </Stack.Toolbar.MenuAction>
-                        ))}
-                    </Stack.Toolbar.Menu>
-                ) : null}
-                <Stack.Toolbar.Menu inline>
-                    <Stack.Toolbar.MenuAction icon="tag" onPress={() => router.push("/todo-tags")}>
-                        {t.todoSetup.editTags}
-                    </Stack.Toolbar.MenuAction>
-                    <Stack.Toolbar.MenuAction
-                        icon="repeat"
-                        onPress={() => router.push("/todo-repeats")}
-                    >
-                        {t.todoSetup.repeating}
-                    </Stack.Toolbar.MenuAction>
-                </Stack.Toolbar.Menu>
-            </Stack.Toolbar.Menu>
+            <Stack.Toolbar.View key="tags">
+                <Menu
+                    label={
+                        tag !== "all"
+                            ? `${t.tasks.filter.open}, ${tagName}`
+                            : tags.length
+                              ? t.tasks.filter.open
+                              : t.todoSetup.more
+                    }
+                    items={items}
+                    testPress="todo-filter"
+                    style={{ width: MIN_TOUCH, height: MIN_TOUCH }}
+                >
+                    {(pressed) => (
+                        <View
+                            style={{
+                                // Of its own: the bar gives it no room to fill.
+                                width: MIN_TOUCH,
+                                height: MIN_TOUCH,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                opacity: pressed ? 0.5 : 1,
+                            }}
+                        >
+                            <SymbolView
+                                name={
+                                    tag !== "all"
+                                        ? "line.3.horizontal.decrease.circle.fill"
+                                        : tags.length
+                                          ? "line.3.horizontal.decrease"
+                                          : "tag"
+                                }
+                                tintColor={colors.text}
+                                size={22}
+                            />
+                        </View>
+                    )}
+                </Menu>
+            </Stack.Toolbar.View>
         ),
     };
 }
