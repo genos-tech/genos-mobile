@@ -2,6 +2,7 @@
  * Chinese (simplified). The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkZh } from "./agent-work-zh";
 import { huddleZh } from "./huddle-zh";
 import { safetyZh } from "./safety-zh";
 import { taskRepeatZh } from "./task-repeat-zh";
@@ -9,6 +10,7 @@ import { todoSetupZh } from "./todo-setup-zh";
 import type { Messages } from "./types";
 
 export const zh: Messages = {
+    agentWork: agentWorkZh,
     huddle: huddleZh,
     safety: safetyZh,
     todoSetup: todoSetupZh,

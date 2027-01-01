@@ -1,0 +1,41 @@
+/** `agent-work-en.ts` in Spanish. */
+import type { agentWorkEn } from "./agent-work-en";
+import type { Strings } from "./types";
+
+export const agentWorkEs: Strings<typeof agentWorkEn> = {
+    updates: "Novedades",
+    tab: "Trabajo del agente",
+    counts: "Resumen del trabajo del agente",
+    needsYou: "Te necesitan",
+    activeNow: "Activas ahora",
+    finished: "Terminadas",
+    finishedToday: "Terminadas hoy",
+    planned: "Planificadas",
+    notConfirmed: "Sin confirmar",
+    justNow: "Ahora mismo",
+    minutesAgo: "hace {count} min",
+    reportedDone: "Marcada como hecha a las {time}",
+    dueToday: "Vence hoy",
+    due: "Vence el {date}",
+    ready: "Lista",
+    notStarted: "Sin empezar",
+    lastSign: "Última señal: {time}",
+    apiKey: "Clave de API",
+    otherApp: "Aplicación de IA",
+    notListed: "Hay {count} más que no se muestran aquí.",
+    status: "Estado: {status}",
+    answeredHeading: "Respondidas",
+    answer: "Guardado: {answer}",
+    saved: "Guardado: {answer}. Tu aplicación de IA lo verá la próxima vez que abra la tarea.",
+    pickedUpBy: "Recogida por {app} {time}",
+    pickedUpByApp: "Recogida por tu app de IA {time}",
+    openTask: "Abrir tarea",
+    quiet: "Ahora no hay trabajo del agente que mostrar.",
+    loadFailed: "No se pudo cargar el trabajo del agente",
+    loadFailedBody: "Genos no respondió. No se ha perdido nada.",
+    offline: "Sin conexión. A fecha de {time}",
+    introTitle: "Mira en qué trabaja Claude, sin preguntar",
+    introBody:
+        "Conecta Claude una vez. Después úsalo como siempre: las tareas, el progreso y las decisiones que registre aparecerán aquí.",
+    introButton: "Conectar Claude",
+};

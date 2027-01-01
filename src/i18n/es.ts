@@ -2,6 +2,7 @@
  * Spanish. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkEs } from "./agent-work-es";
 import { huddleEs } from "./huddle-es";
 import { safetyEs } from "./safety-es";
 import { taskRepeatEs } from "./task-repeat-es";
@@ -9,6 +10,7 @@ import { todoSetupEs } from "./todo-setup-es";
 import type { Messages } from "./types";
 
 export const es: Messages = {
+    agentWork: agentWorkEs,
     huddle: huddleEs,
     safety: safetyEs,
     todoSetup: todoSetupEs,

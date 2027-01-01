@@ -1,0 +1,41 @@
+/** `agent-work-en.ts` in Arabic. */
+import type { agentWorkEn } from "./agent-work-en";
+import type { Strings } from "./types";
+
+export const agentWorkAr: Strings<typeof agentWorkEn> = {
+    updates: "المستجدات",
+    tab: "عمل الوكيل",
+    counts: "ملخص عمل الوكيل",
+    needsYou: "بانتظارك",
+    activeNow: "نشطة الآن",
+    finished: "المنتهية",
+    finishedToday: "انتهت اليوم",
+    planned: "المخطط لها",
+    notConfirmed: "غير مؤكدة",
+    justNow: "الآن",
+    minutesAgo: "قبل {count} د",
+    reportedDone: "أُبلغ عن إنجازها {time}",
+    dueToday: "مستحقة اليوم",
+    due: "الاستحقاق {date}",
+    ready: "جاهزة",
+    notStarted: "لم تبدأ",
+    lastSign: "آخر إشارة {time}",
+    apiKey: "مفتاح API",
+    otherApp: "تطبيق ذكاء اصطناعي",
+    notListed: "هناك {count} أخرى غير مدرجة هنا.",
+    status: "الحالة: {status}",
+    answeredHeading: "تمت الإجابة",
+    answer: "تم الحفظ: {answer}",
+    saved: "تم الحفظ: {answer}. سيجدها تطبيق الذكاء الاصطناعي عند فتح المهمة في المرة القادمة.",
+    pickedUpBy: "جلبها {app} {time}",
+    pickedUpByApp: "جلبها تطبيق الذكاء الاصطناعي لديك {time}",
+    openTask: "فتح المهمة",
+    quiet: "لا يوجد عمل للوكيل لعرضه الآن.",
+    loadFailed: "تعذّر تحميل عمل الوكيل",
+    loadFailedBody: "لم يستجب Genos. لم يُفقد شيء.",
+    offline: "غير متصل. حتى {time}",
+    introTitle: "اطّلع على ما يعمل عليه Claude دون أن تسأل",
+    introBody:
+        "اربط Claude مرة واحدة. ثم اعمل معه كالمعتاد: ستظهر هنا المهام والتقدّم والقرارات التي يسجّلها.",
+    introButton: "ربط Claude",
+};

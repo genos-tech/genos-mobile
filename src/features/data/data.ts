@@ -43,6 +43,7 @@ import { filtered } from "@/features/safety/filtered";
 import { attachToTask } from "@/features/tasks/attach";
 import { tellFilesMissed } from "@/features/capture/files-missed";
 import { createAhead } from "@shared/ahead";
+import { type AgentBoard, createAgentBoard } from "@shared/agent-board";
 import { ApiError, apiUntil, createStreams } from "@shared/api";
 import { type AppDrafts, createAppDrafts } from "@shared/app-drafts";
 import { askOnce } from "@shared/ask-once";
@@ -166,6 +167,8 @@ export interface Data {
     titleHint: TitleHint;
     /** Requests, mentions and reminders. */
     inbox: Inbox;
+    /** What the person's AI apps do, as the server last told it. */
+    agents: AgentBoard;
     /** Messages flagged for later, and reminders of them. */
     flags: Flags;
     tasks: Tasks;
@@ -493,6 +496,19 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         teamId,
         onError,
     });
+    // For the pictures, when the build has no servers.
+    const testAgents =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-agent-work")
+            : null;
+    await testAgents?.fillWithTestAgents(store);
+    const agents = createAgentBoard({
+        store,
+        api: testAgents?.testAgentsApi() ?? (api && liveBase ? api : null),
+        teamId,
+        onError,
+    });
+    await agents.open();
     const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
     const tasks = createTasks({ store, server: taskServer, onError });
     // Report and block for the pictures, when the check asks for them.
@@ -786,6 +802,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             capture,
             titleHint,
             inbox,
+            agents,
             flags,
             tasks,
             todos,
@@ -1267,6 +1284,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         capture,
         titleHint,
         inbox,
+        agents,
         flags,
         tasks,
         todos,

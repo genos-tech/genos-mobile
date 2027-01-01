@@ -1,0 +1,72 @@
+/** The Inbox tab: what waits and what happened, or the work of the person's AI apps. */
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect } from "react";
+import { View } from "react-native";
+
+import { Segments } from "@/components/segments";
+import { useChoice } from "@/features/choices/choices";
+import { InboxScreen } from "@/features/inbox/inbox-screen";
+import { useInbox } from "@/features/inbox/use-inbox";
+import { useMessages } from "@/i18n";
+import { spacing } from "@/theme";
+import type { InboxView } from "@shared/choices";
+
+import { AgentWorkScreen } from "./agent-work-screen";
+import { useAgentWork } from "./use-agent-work";
+
+export function InboxTab({
+    onReady,
+    onAgentsReady,
+}: {
+    onReady?: () => void;
+    onAgentsReady?: () => void;
+}) {
+    const t = useMessages().agentWork;
+    const [chosen, choose] = useChoice("inboxView");
+    const { view } = useLocalSearchParams<{ view?: string }>();
+    const { agents, state } = useAgentWork();
+    const { state: inbox } = useInbox();
+
+    useEffect(() => {
+        if (view === "agents" || view === "updates") choose(view);
+    }, [view, choose]);
+
+    // Whether the server has the view at all.
+    useFocusEffect(
+        useCallback(() => {
+            void agents?.check();
+        }, [agents])
+    );
+
+    if (state?.tab !== "on") return <InboxScreen onReady={onReady} />;
+
+    // What waits there and is not on this view, such as a request to join the team.
+    const elsewhere =
+        inbox?.requests.filter(
+            (one) => one.entry.kind !== "question" && !one.waiting && !one.result
+        ).length ?? 0;
+    const header = (
+        <View style={{ flexDirection: "row", paddingHorizontal: spacing.md }}>
+            <Segments<InboxView>
+                grouped
+                value={chosen}
+                onChange={choose}
+                options={[
+                    {
+                        value: "updates",
+                        label:
+                            chosen === "agents" && elsewhere
+                                ? `${t.updates} · ${elsewhere}`
+                                : t.updates,
+                    },
+                    { value: "agents", label: t.tab },
+                ]}
+            />
+        </View>
+    );
+    return chosen === "agents" ? (
+        <AgentWorkScreen header={header} onReady={onAgentsReady} />
+    ) : (
+        <InboxScreen header={header} onReady={onReady} />
+    );
+}

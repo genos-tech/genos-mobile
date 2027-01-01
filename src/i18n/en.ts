@@ -1,3 +1,4 @@
+import { agentWorkEn } from "./agent-work-en";
 import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
 import { taskRepeatEn } from "./task-repeat-en";
@@ -5,6 +6,7 @@ import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    agentWork: agentWorkEn,
     huddle: huddleEn,
     safety: safetyEn,
     todoSetup: todoSetupEn,

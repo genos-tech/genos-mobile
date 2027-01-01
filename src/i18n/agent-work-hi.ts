@@ -1,0 +1,41 @@
+/** `agent-work-en.ts` in Hindi. */
+import type { agentWorkEn } from "./agent-work-en";
+import type { Strings } from "./types";
+
+export const agentWorkHi: Strings<typeof agentWorkEn> = {
+    updates: "अपडेट",
+    tab: "एजेंट का काम",
+    counts: "एजेंट के काम की झलक",
+    needsYou: "आपका इंतज़ार",
+    activeNow: "अभी चालू",
+    finished: "पूरे हुए",
+    finishedToday: "आज पूरे हुए",
+    planned: "नियोजित",
+    notConfirmed: "अपुष्ट",
+    justNow: "अभी-अभी",
+    minutesAgo: "{count} मिनट पहले",
+    reportedDone: "{time} पर पूरा बताया गया",
+    dueToday: "आज देय",
+    due: "{date} को देय",
+    ready: "तैयार",
+    notStarted: "शुरू नहीं हुआ",
+    lastSign: "आख़िरी संकेत: {time}",
+    apiKey: "API कुंजी",
+    otherApp: "AI ऐप",
+    notListed: "{count} और यहाँ सूचीबद्ध नहीं हैं।",
+    status: "स्थिति: {status}",
+    answeredHeading: "जवाब दिए गए",
+    answer: "सहेजा गया: {answer}",
+    saved: "सहेजा गया: {answer}। आपका AI ऐप अगली बार कार्य खोलने पर इसे देखेगा।",
+    pickedUpBy: "{app} ने ले लिया {time}",
+    pickedUpByApp: "आपके AI ऐप ने ले लिया {time}",
+    openTask: "कार्य खोलें",
+    quiet: "अभी दिखाने के लिए एजेंट का कोई काम नहीं है।",
+    loadFailed: "एजेंट का काम लोड नहीं हो सका",
+    loadFailedBody: "Genos ने जवाब नहीं दिया। कुछ भी खोया नहीं है।",
+    offline: "ऑफ़लाइन। {time} तक का",
+    introTitle: "बिना पूछे देखें कि Claude किस पर काम कर रहा है",
+    introBody:
+        "Claude को एक बार जोड़ें। फिर हमेशा की तरह उसके साथ काम करें: उसके दर्ज किए कार्य, प्रगति और निर्णय यहाँ दिखेंगे।",
+    introButton: "Claude जोड़ें",
+};

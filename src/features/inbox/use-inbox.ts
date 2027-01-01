@@ -1,11 +1,16 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { Alert } from "react-native";
 
 import { type DataState, useDataState } from "@/features/data/data";
+import { openTarget } from "@/features/links/open-target";
 import { useMessages } from "@/i18n";
+import { haptics } from "@/platform/haptics";
 import { chatName } from "@shared/chat-row";
 import { type Chat, ChatKind } from "@shared/chats";
 import type { Inbox, InboxState } from "@shared/inbox";
 import type { ChatNames } from "@shared/inbox-row";
+
+import type { RequestActions } from "./request-card";
 
 const never = () => () => {};
 const NO_CHATS: Chat[] = [];
@@ -61,4 +66,30 @@ export function useChatNames(userId: string): ChatNames {
             ofProject: (project) => rows.find(([, , of]) => of === project)?.[0] ?? null,
         };
     }, [names]);
+}
+
+/** The device could not keep it, so nothing was done. */
+export function useNotKept(): () => void {
+    const { title, body } = useMessages().inbox.notKept;
+    return useCallback(() => Alert.alert(title, body), [title, body]);
+}
+
+/** What the card of a request can do. */
+export function useRequestActions(inbox: Inbox | null): RequestActions {
+    const notKept = useNotKept();
+    return useMemo<RequestActions>(
+        () => ({
+            open: openTarget,
+            answer: (key, answer) => {
+                haptics.selection();
+                inbox?.answer(key, answer).catch(notKept);
+            },
+            decide: (key, verdict) => {
+                haptics.selection();
+                inbox?.decide(key, verdict).catch(notKept);
+            },
+            type: (key, text) => void inbox?.saveDraft(key, text),
+        }),
+        [inbox, notKept]
+    );
 }
