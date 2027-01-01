@@ -1,5 +1,12 @@
 import { createContext, type ReactNode, useCallback, useContext, useRef } from "react";
-import { type HostInstance, Keyboard, Platform, useWindowDimensions, View } from "react-native";
+import {
+    type HostInstance,
+    Keyboard,
+    Platform,
+    StatusBar,
+    useWindowDimensions,
+    View,
+} from "react-native";
 import {
     KeyboardAwareScrollView,
     type KeyboardAwareScrollViewRef,
@@ -64,7 +71,6 @@ export function FormScreen({
     /** No bar over it, so it keeps clear of the clock itself: iOS does that, Android does not. */
     bare?: boolean;
 }) {
-    const { top } = useSafeAreaInsets();
     const scroll = useRef<KeyboardAwareScrollViewRef>(null);
     const size = useSize(onLayout, scroll);
     const scrollTo = useCallback(
@@ -83,7 +89,9 @@ export function FormScreen({
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{
                 padding: spacing.md,
-                paddingTop: spacing.lg + (bare && Platform.OS === "android" ? top : 0),
+                paddingTop:
+                    spacing.lg +
+                    (bare && Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0),
                 gap: spacing.md,
             }}
         >

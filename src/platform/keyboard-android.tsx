@@ -9,7 +9,6 @@ import { Keyboard, type HostInstance, View, type ViewProps } from "react-native"
 
 export * from "react-native-keyboard-controller";
 
-// eslint-disable-next-line import/export
 export function KeyboardAvoidingView({
     behavior: _behavior,
     automaticOffset: _automaticOffset,
@@ -39,5 +38,8 @@ export function KeyboardAvoidingView({
             hidden.remove();
         };
     }, [keyboardVerticalOffset]);
-    return <View ref={view} style={[style, { paddingBottom: room }]} {...props} />;
+    // Android leaves out a view that only places others, and then there is nothing to measure.
+    return (
+        <View ref={view} collapsable={false} style={[style, { paddingBottom: room }]} {...props} />
+    );
 }
