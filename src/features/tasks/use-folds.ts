@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 
 import { ACTIVE, type TaskComment, type TaskRow } from "@shared/task-server";
 
+const NONE: TaskRow[] = [];
+
 /** How many comments an opened task shows. */
 export const NEWEST = 5;
 /** New ones are added below them, up to this many; then the oldest go back to the others. */
@@ -39,8 +41,9 @@ export function useFolds(
     const earlier = chosen ?? (target >= 0 && target < older);
 
     return {
-        /** The tasks under it that are listed now. */
-        children: closed ? [...tasks.open, ...tasks.finished] : tasks.open,
+        /** The tasks under it that are not finished, and the finished ones once they are shown. */
+        open: tasks.open,
+        shownFinished: closed ? tasks.finished : NONE,
         finished: tasks.finished.length,
         closed,
         toggleClosed: () => setClosed((now) => !now),

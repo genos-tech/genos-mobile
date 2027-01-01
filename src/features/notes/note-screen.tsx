@@ -16,6 +16,8 @@ import { isNoteKind, type NoteKind } from "@shared/links";
 import { notePage, type Reader } from "@shared/web-address";
 
 import { NoteCopyView } from "./note-copy";
+import { noteToolbar } from "./note-menu";
+import { useNoteActions } from "./use-note-actions";
 import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import { useNoteCopy } from "./use-note-copy";
 
@@ -35,7 +37,11 @@ export function NoteScreen() {
 function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const page = useCallback((reader: Reader) => notePage(kind, id, reader), [kind, id]);
     const { copy, offline, gone, stored, edited } = useNoteCopy(kind, id);
-    const t = useMessages().notes.folder;
+    const messages = useMessages();
+    const t = messages.notes.folder;
+    // No rename here: the title at the top of the page is written in, and a name changed past the
+    // page would be saved over with the one it holds.
+    const acts = useNoteActions(kind, id);
     const favorites = useNoteFavorites();
     useFreshFavorites();
     const one = { kind: "note", id, noteKind: kind } as const;
@@ -43,26 +49,35 @@ function Note({ id, kind }: { id: string; kind: NoteKind }) {
     const onCall = useOnCall(noteThing(kind, id));
     return (
         <>
-            {!gone && (favorites.offers || onCall) ? (
-                <Stack.Toolbar placement="right">
-                    {onCall ? (
-                        <Stack.Toolbar.Button
-                            icon={onCall.icon}
-                            accessibilityLabel={onCall.title}
-                            onPress={onCall.run}
-                        />
-                    ) : null}
-                    {favorites.offers ? (
-                        <Stack.Toolbar.Button
-                            icon={on ? "star.fill" : "star"}
-                            accessibilityLabel={on ? t.unstar : t.star}
-                            onPress={() => void favorites.set(one, !on)}
-                        />
-                    ) : null}
-                </Stack.Toolbar>
+            {acts.importing || acts.deleting ? (
+                <Stack.Screen options={{ title: acts.importing ? t.making : messages.loading }} />
             ) : null}
             <GenosPage
                 page={page}
+                toolbar={(bar, press) =>
+                    // A note the server does not give has nothing to act on.
+                    gone
+                        ? null
+                        : noteToolbar({
+                              bar,
+                              press,
+                              acts,
+                              words: messages.notes.file,
+                              more: messages.tasks.more,
+                              own: [
+                                  onCall
+                                      ? { icon: onCall.icon, label: onCall.title, run: onCall.run }
+                                      : null,
+                                  favorites.offers
+                                      ? {
+                                            icon: on ? "star.fill" : "star",
+                                            label: on ? t.unstar : t.star,
+                                            run: () => void favorites.set(one, !on),
+                                        }
+                                      : null,
+                              ],
+                          })
+                }
                 title=""
                 kept={
                     // A note the server does not give is not waited for: the page says why.

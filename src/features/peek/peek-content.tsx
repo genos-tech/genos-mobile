@@ -6,6 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { createContext, type ReactNode, use, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
+import { MarkedText } from "@/components/marked-text";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
@@ -28,6 +29,7 @@ import { daysBetween, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale } from "@/theme";
 import { plainText, readBody } from "@shared/body";
+import { bodyMarks } from "@shared/marks";
 import { chatName } from "@shared/chat-row";
 import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
@@ -414,7 +416,13 @@ function TaskPeek({ id }: { id: string }) {
                         </View>
                     ) : null}
                 </View>
-                {body ? <EmojiText numberOfLines={8} text={body} /> : null}
+                {body ? (
+                    <MarkedText
+                        numberOfLines={8}
+                        text={body}
+                        marks={bodyMarks(task?.body, t.chats.row.refs)}
+                    />
+                ) : null}
                 {talk.map((comment) => (
                     <View
                         key={comment.id}
@@ -439,7 +447,8 @@ function TaskPeek({ id }: { id: string }) {
                             </ThemedText>
                             {comment.app ? <ViaAppMark app={comment.app} /> : null}
                         </View>
-                        <EmojiText
+                        <MarkedText
+                            marks={bodyMarks(comment.body, t.chats.row.refs)}
                             variant="secondary"
                             numberOfLines={3}
                             text={

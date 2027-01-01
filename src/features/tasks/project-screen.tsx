@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { Segments } from "@/components/segments";
+import { useShowAll } from "@/components/show-more-row";
 import { choices, useProjectFilter, useProjectView } from "@/features/choices/choices";
 import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { ProjectTitle } from "@/features/projects/project-title";
@@ -58,6 +59,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     const page = usePage(key);
     const retry = useRetry(key);
     const [filter, setFilter] = useProjectFilter(id);
+    const { isOpen, toggle } = useShowAll();
     const [typed, setTyped] = useState("");
     const query = typed.trim();
     const [view, setView] = useProjectView(id);
@@ -144,10 +146,17 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         if (asking) return group("found", null, found ?? [], more);
         // A filter looks at every level: a task must not hide under one that does not match.
         const shown = filter === "all" ? top : open.filter((row) => matches(row, filter, userId));
-        return byStatus(shown).flatMap(({ key: status, rows: some }) =>
-            group(status, status, some, more)
-        );
-    }, [asking, found, open, page.value, filter, userId]);
+        const groups = byStatus(shown);
+        return groups.flatMap(({ key: status, rows: some }) => {
+            const section = `project:${id}:${status}`;
+            // One group alone is the whole list, which is not cut.
+            const fold =
+                groups.length > 1
+                    ? { open: isOpen(section), toggle: () => toggle(section) }
+                    : undefined;
+            return group(status, status, some, more, fold);
+        });
+    }, [asking, found, open, page.value, filter, userId, id, isOpen, toggle]);
 
     const newMilestone = () =>
         router.push(
@@ -178,21 +187,45 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                     (row.milestoneId !== null && ids.has(row.milestoneId)))
         );
         const marks = milestoneRows(inSprint, names, unfolded, fold);
-        const works = byStatus(mine).flatMap(({ key: status, rows: some }) =>
-            group(status, status, some, (row) => ({
+        const groups = byStatus(mine);
+        const works = groups.flatMap(({ key: status, rows: some }) => {
+            const section = `sprint:${id}:${status}`;
+            const says = (row: TaskRow) => ({
                 status: statusName(row, names),
                 tint: tintOf(statusRow(row, names)),
                 detail: row.assignee?.name,
                 personId: row.assignee?.userId,
-            }))
-        );
+            });
+            return group(
+                status,
+                status,
+                some,
+                says,
+                groups.length > 1 || marks.length
+                    ? { open: isOpen(section), toggle: () => toggle(section) }
+                    : undefined
+            );
+        });
         if (!marks.length && !works.length) return [];
         return [
             { key: "sprint", shown: <SprintHead sprint={sprint} milestones={inSprint} /> },
             ...marks,
             ...works,
         ];
-    }, [part, plan.value, page.value, sprint, inSprint, open, unfolded, setView, t]);
+    }, [
+        part,
+        plan.value,
+        page.value,
+        sprint,
+        inSprint,
+        open,
+        unfolded,
+        setView,
+        t,
+        id,
+        isOpen,
+        toggle,
+    ]);
 
     const newButton = <Button title={t.tasks.plan.new} onPress={newMilestone} />;
     const planEmpty =

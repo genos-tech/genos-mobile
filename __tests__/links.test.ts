@@ -49,6 +49,8 @@ test.each([
     [`genos://chat/${uuid}?threadId=7&messageId=9`, `/chat/${uuid}?threadId=7&messageId=9`],
     ["genos://note/12?kind=task", "/note/12?kind=task"],
     ["genos-dev://inbox", "/inbox"],
+    ["https://genosai.dev/workspace/genos", "/ask"],
+    [`https://genosai.dev/workspace/genos?session=${uuid}`, `/ask?session=${uuid}`],
     ["genos://", "/"],
     // The token is in no route: the screen finds it where it is kept.
     ["https://genosai.dev/accept-invite?token=Ab_9-x", "/join-team"],

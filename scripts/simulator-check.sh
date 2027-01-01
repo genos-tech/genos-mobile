@@ -367,6 +367,8 @@ check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # A person in no team: their workspace is being made, or they join a team or create one here.
 none=(-genosTestSession 1)
 check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+# The page behind "Delete account" is the web's and needs a real sign-in: the link alone is seen.
+more largest no-team-large-text light welcome "${none[@]}" -genosTestPath /no-team
 more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
 more check no-team-invited-japanese light welcome "${none[@]}" -genosTestPath /no-team-invited "${japanese[@]}"
 check no-team-waiting-dark dark welcome "${none[@]}" -genosTestPath /no-team-waiting
@@ -478,6 +480,9 @@ check own-page-light light person "${own[@]}"
 check own-page-dark dark person "${own[@]}"
 check own-page-japanese light person "${own[@]}" "${japanese[@]}"
 largest own-page-large-text light person "${own[@]}"
+# Whether the others see one as online, and the choice to appear offline, where it is tapped.
+check own-presence-menu-light light presence "${own[@]}" -genosTestPress presence
+check own-presence-menu-dark dark presence "${own[@]}" -genosTestPress presence
 status=(-genosTestSession 1 -genosTestPath /status)
 check status-light light status "${status[@]}"
 check status-dark dark status "${status[@]}"
@@ -846,6 +851,11 @@ check todos-dark dark tasks "${todos[@]}"
 check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
 largest todos-large-text light tasks "${todos[@]}"
 check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
+many=("${todos[@]}" -genosTestTodos many)
+check todos-show-all-light light tasks "${many[@]}"
+more check todos-show-all-dark dark tasks "${many[@]}"
+more check todos-show-all-japanese light tasks "${many[@]}" "${japanese[@]}"
+more largest todos-show-all-large-text light tasks "${many[@]}"
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
 # Above the to-dos stands what is left of today's calendar; without Google, one row that closes.
 check todos-no-calendar-light light tasks "${todos[@]}" -genosTestCalendar none
@@ -955,6 +965,11 @@ check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
 check project-japanese light project "${project[@]}" "${japanese[@]}"
 check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+# A long section: its first few, then "Show all".
+many=("${project[@]}" -genosTestTasks many)
+check project-show-all-light light project "${many[@]}"
+more check project-show-all-dark dark project "${many[@]}"
+more check project-show-all-japanese light project "${many[@]}" "${japanese[@]}"
 profile=(-genosTestSession 1 -genosTestPath /project/1/profile)
 check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"
@@ -1124,6 +1139,16 @@ check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
 largest note-copy-large-text light note "${note[@]}"
 more check note-copy-page-light light note -genosTestSession 1 \
     -genosTestPath "/note/test-note-2?kind=personal" -genosTestOffline 1
+# The note's bar has its "…" in the pictures above. The menu itself is the system's and cannot be
+# opened here: what two of its lines lead to is pictured.
+check note-delete-light light note-delete "${note[@]}" -genosTestPress note-delete
+check note-delete-japanese dark note-delete "${note[@]}" -genosTestPress note-delete \
+    "${japanese[@]}"
+move=(-genosTestSession 1 -genosTestPath "/move-note?id=test-note-2")
+check note-move-light light move-note "${move[@]}"
+check note-move-dark dark move-note "${move[@]}"
+more check note-move-japanese light move-note "${move[@]}" "${japanese[@]}"
+largest note-move-large-text light move-note "${move[@]}"
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
@@ -1135,6 +1160,18 @@ folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
 check notes-folder-light light notes-section "${folder[@]}"
 check notes-folder-dark dark notes-section "${folder[@]}"
 largest notes-folder-large-text light notes-section "${folder[@]}"
+# Task Notes: the projects, one project with its milestones, one milestone. Chat Notes: the chats.
+tasknotes=(-genosTestSession 1 -genosTestPath /notes/task)
+check notes-task-light light notes-section "${tasknotes[@]}"
+more check notes-task-dark dark notes-section "${tasknotes[@]}"
+project=(-genosTestSession 1 -genosTestPath "/notes/task?project=1")
+check notes-project-light light notes-section "${project[@]}"
+check notes-project-dark dark notes-section "${project[@]}"
+check notes-project-japanese light notes-section "${project[@]}" "${japanese[@]}"
+largest notes-project-large-text light notes-section "${project[@]}"
+more check notes-milestone-light light notes-section -genosTestSession 1 \
+    -genosTestPath "/notes/task?project=1&milestone=180"
+more check notes-chats-light light notes-section -genosTestSession 1 -genosTestPath /notes/chat
 # Ask Genos: before the first question, while it is typed, and each way an answer can go. The app
 # plays the server itself here, and no model is asked.
 genos=(-genosTestSession 1 -genosTestPath /ask)
@@ -1151,6 +1188,11 @@ more check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosT
 more check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
 check ask-write-japanese dark ask-write "${genos[@]}" -genosTestAsk typed \
     -genosTestPress ask-write "${japanese[@]}"
+# A chosen name has its colour in the field too.
+check ask-named-light light ask "${genos[@]}" -genosTestAsk named
+more check ask-named-dark dark ask "${genos[@]}" -genosTestAsk named
+more check ask-named-japanese light ask "${genos[@]}" -genosTestAsk named "${japanese[@]}"
+more largest ask-named-large-text light ask "${genos[@]}" -genosTestAsk named
 more check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
 more check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
 more check ask-come-light light ask "${genos[@]}" -genosTestAsk come

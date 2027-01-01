@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { createPresence } from "@shared/presence";
+import { createPresence, withSelf } from "@shared/presence";
 
 beforeEach(() => jest.useFakeTimers({ now: 0 }));
 afterEach(() => {
@@ -62,4 +62,28 @@ test("after stop, nothing is kept and nothing is heard", () => {
     presence.stop();
     heard("ann");
     expect(online()).toEqual([]);
+});
+
+test("oneself is here with the app's own connection, and not when one appears offline", () => {
+    const heard = new Set(["ben"]);
+    expect([...withSelf(heard, "me", false)]).toEqual(["ben", "me"]);
+    // The web may report one in, and the choice still holds.
+    expect([...withSelf(new Set(["ben", "me"]), "me", true)]).toEqual(["ben"]);
+    expect(withSelf(heard, "me", true)).toBe(heard);
+    expect(withSelf(heard, "", false)).toBe(heard);
+});
+
+test("someone may be called offline only after a while on a connection", () => {
+    const { presence, changes } = setup();
+    presence.connected();
+    expect(presence.settled()).toBe(false);
+    jest.advanceTimersByTime(70_000);
+    expect(presence.settled()).toBe(true);
+    expect(changes()).toBe(1);
+    presence.dropped();
+    expect(presence.settled()).toBe(false);
+    presence.connected();
+    presence.stop();
+    presence.connected();
+    expect(presence.settled()).toBe(false);
 });

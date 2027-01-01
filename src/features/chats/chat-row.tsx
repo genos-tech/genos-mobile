@@ -5,11 +5,12 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
+import { MarkedText } from "@/components/marked-text";
 import { MEDIA_ICON } from "@/components/media-icon";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { openPerson } from "@/features/people/open-person";
 import { chatPicture } from "@/features/pictures/use-picture";
@@ -18,7 +19,7 @@ import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, icons, radius, spacing, useLargeText } from "@/theme";
 import type { AppDraft } from "@shared/app-drafts";
-import { chatRow } from "@shared/chat-row";
+import { chatRow, kindName } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { blockedPreview } from "@shared/folding";
 import { format } from "@shared/format";
@@ -85,6 +86,7 @@ export const ChatListRow = memo(function ChatListRow({
               ...plain,
               from: null,
               text: format(t.safety.fold.preview, { name: blocked.name }),
+              marks: undefined,
               media: null,
           }
         : plain;
@@ -118,8 +120,10 @@ export const ChatListRow = memo(function ChatListRow({
               run: () => router.push(`/chat/${chat.id}/profile`),
           };
 
+    const kind = kindName(chat.kind);
     const spoken = [
         row.name,
+        t.chats.row.kinds[kind],
         pinned && t.chats.row.pinned,
         muted && t.chats.row.muted,
         online && t.chats.row.online,
@@ -165,6 +169,7 @@ export const ChatListRow = memo(function ChatListRow({
                             kind={row.kind}
                             size={large ? LARGE_AVATAR : AVATAR}
                             online={online}
+                            mark={kind === "direct" ? undefined : kind}
                             {...picture}
                         />
                     </View>
@@ -267,7 +272,8 @@ export const ChatListRow = memo(function ChatListRow({
                                         style={{ marginTop: 2 }}
                                     />
                                 ) : null}
-                                <EmojiText
+                                <MarkedText
+                                    marks={row.marks}
                                     variant="secondary"
                                     numberOfLines={2}
                                     style={{

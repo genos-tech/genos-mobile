@@ -171,6 +171,10 @@ function Root() {
                             options={{ ...sheet, sheetAllowedDetents: upFrom(0.6), title: "" }}
                         />
                         <Stack.Screen
+                            name="move-note"
+                            options={{ ...sheet, sheetAllowedDetents: upFrom(0.6), title: "" }}
+                        />
+                        <Stack.Screen
                             name="remind"
                             options={{
                                 ...sheet,
@@ -380,6 +384,14 @@ function Root() {
                     </Stack.Protected>
                     <Stack.Protected guard={!outdated && account !== null && open === null}>
                         <Stack.Screen name="welcome" options={{ headerShown: false }} />
+                        <Stack.Screen
+                            name="delete-account"
+                            options={{
+                                ...solidBar,
+                                presentation: "modal",
+                                title: t.welcome.deleteAccount,
+                            }}
+                        />
                     </Stack.Protected>
                     <Stack.Protected guard={!outdated && account === null}>
                         <Stack.Screen

@@ -70,7 +70,7 @@ const ENTITIES: Record<string, string> = {
     nbsp: "\u00a0",
 };
 
-const decode = (text: string): string =>
+export const decode = (text: string): string =>
     text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
         if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? all;
         const hex = name[1] === "x" || name[1] === "X";

@@ -535,3 +535,69 @@ describe("a long list of the tab", () => {
         expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
     });
 });
+
+describe("Task Notes and Chat Notes", () => {
+    const task = (id: string, name: string, milestone?: number) =>
+        note(id, name, {
+            kind: "task",
+            section: "task",
+            place: `KSK-${id} A task`,
+            project: 1,
+            ...(milestone !== undefined && { milestone }),
+        });
+    const many = [11, 12, 13, 14, 15, 16];
+    const filed: NoteLists = {
+        notes: [
+            ...many.map((id) => task(String(id), `In ${id}`, id)),
+            task("20", "In the old one", 20),
+            task("21", "Loose"),
+            note("30", "Results", {
+                kind: "chat",
+                section: "chat",
+                place: "Front desk",
+                link: { chatId: "c1", chatType: "gm" },
+            }),
+        ],
+        folders: [],
+        recent: [],
+        projects: [{ id: 1, name: "Kiosk" }],
+        milestones: [
+            ...many.map((id) => ({ id, title: `Milestone ${id}`, closed: false })),
+            { id: 20, title: "Old one", closed: true },
+        ],
+    };
+    beforeEach(() => choices.set({ showAll: [] }));
+
+    test("Task Notes opens with its projects, and a project with its milestones", async () => {
+        mockParams = { section: "task" };
+        await show(<SectionScreen />, filed);
+        await fireEvent.press(button("Kiosk, 7 notes"));
+        expect(mockPush).toHaveBeenLastCalledWith("/notes/task?project=1");
+
+        await screen.unmount();
+        mockParams = { section: "task", project: "1" };
+        await show(<SectionScreen />, filed);
+        // Only the first few, as notes follow them.
+        expect(screen.queryByRole("button", { name: /^Milestone 16/ })).toBeNull();
+        expect(button(/^Loose\. KSK-21 A task/)).toBeOnTheScreen();
+        await fireEvent.press(button("Show all (6), Milestones"));
+        await fireEvent.press(button("Milestone 16, 1 note"));
+        expect(mockPush).toHaveBeenLastCalledWith("/notes/task?project=1&milestone=16");
+        expect(screen.queryByRole("button", { name: /^Old one/ })).toBeNull();
+        await fireEvent.press(screen.getByRole("switch", { name: "Closed milestones, 1" }));
+        expect(button("Old one, Closed, 1 note")).toBeOnTheScreen();
+    });
+
+    test("a milestone shows its notes", async () => {
+        mockParams = { section: "task", project: "1", milestone: "20" };
+        await show(<SectionScreen />, filed);
+        expect(rows()).toEqual([expect.stringMatching(/^In the old one\. KSK-20 A task/)]);
+    });
+
+    test("Chat Notes opens with its chats", async () => {
+        mockParams = { section: "chat" };
+        await show(<SectionScreen />, filed);
+        await fireEvent.press(button("Front desk, 1 note"));
+        expect(mockPush).toHaveBeenLastCalledWith("/notes/chat?chat=c1");
+    });
+});

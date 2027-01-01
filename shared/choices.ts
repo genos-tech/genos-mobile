@@ -24,7 +24,14 @@ export type ProjectPart = (typeof PROJECT_PARTS)[number];
 /** Which part a project's page shows, and whether its closed milestones are open. */
 export type ProjectView = { part: ProjectPart; closed: boolean };
 /** A section of the notes, or a folder in it. */
-export type NotesPlace = { section: Section; folder: number | null };
+export type NotesPlace = {
+    section: Section;
+    folder: number | null;
+    /** In Task Notes, and in Chat Notes the chat. */
+    project?: number;
+    milestone?: number;
+    chat?: string;
+};
 /** Which of the Notes tab's own lists show all of their rows, not the first few. */
 export type NotesAll = { favorites: boolean; recent: boolean };
 export type TodoOpen = { coming: boolean; done: boolean; earlier: boolean };
@@ -48,6 +55,8 @@ export interface Choices {
     /** Null: the first screen of the Notes tab. */
     notes: NotesPlace | null;
     notesAll: NotesAll;
+    /** The other long sections that were opened in full, by key, the one opened last at the end. */
+    showAll: readonly string[];
 }
 
 export const NEW_CHOICES: Choices = {
@@ -64,6 +73,7 @@ export const NEW_CHOICES: Choices = {
     project: null,
     notes: null,
     notesAll: { favorites: false, recent: false },
+    showAll: [],
 };
 
 /** After this long away, the news matters more than where one stopped. */
@@ -108,6 +118,12 @@ export function withProjectView(
     const view = { ...(views[projectKey(project)] ?? FIRST_VIEW), ...change };
     return withProject(views, project, view.part === "tasks" && !view.closed ? null : view);
 }
+
+/** This many sections stay open; the one opened longest ago closes first. */
+export const MOST_OPEN = 200;
+
+export const withShowAll = (all: Choices["showAll"], key: string): Choices["showAll"] =>
+    all.includes(key) ? all.filter((one) => one !== key) : [...all, key].slice(-MOST_OPEN);
 
 type Read<T> = (value: unknown) => T | undefined;
 
@@ -162,11 +178,21 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     project: (value) => (isId(value) ? value : undefined),
     notes: (value) =>
         isObject(value) && isSection(value.section)
-            ? { section: value.section, folder: isId(value.folder) ? value.folder : null }
+            ? {
+                  section: value.section,
+                  folder: isId(value.folder) ? value.folder : null,
+                  ...(isId(value.project) && { project: value.project }),
+                  ...(isId(value.milestone) && { milestone: value.milestone }),
+                  ...(typeof value.chat === "string" && { chat: value.chat }),
+              }
             : undefined,
     notesAll: (value) =>
         isObject(value)
             ? { favorites: value.favorites === true, recent: value.recent === true }
+            : undefined,
+    showAll: (value) =>
+        Array.isArray(value)
+            ? value.filter((one): one is string => typeof one === "string").slice(-MOST_OPEN)
             : undefined,
 };
 

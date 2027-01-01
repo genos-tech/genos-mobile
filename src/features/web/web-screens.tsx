@@ -9,7 +9,7 @@ import { useMessages } from "@/i18n";
 import {
     boardPage,
     dashboardPage,
-    projectPage,
+    projectSetupPage,
     type Reader,
     settingsPage,
 } from "@shared/web-address";
@@ -52,6 +52,6 @@ export function BoardScreen() {
 }
 
 export function ManageProjectScreen() {
-    const page = useProjectPage(projectPage);
+    const page = useProjectPage(projectSetupPage);
     return <GenosPage page={page} title="" picture="leaving" />;
 }

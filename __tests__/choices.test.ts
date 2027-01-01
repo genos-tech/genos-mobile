@@ -3,12 +3,14 @@ import { createStore, migrate } from "@/features/offline/store";
 import {
     AWAY_MS,
     createChoices,
+    MOST_OPEN,
     MOST_PROJECTS,
     NEW_CHOICES,
     openingTab,
     readChoices,
     withProjectFilter,
     withProjectView,
+    withShowAll,
 } from "@shared/choices";
 
 import { nodeDatabase } from "./helpers/node-database";
@@ -41,6 +43,7 @@ const CHOSEN = {
     project: 3,
     notes: { section: "team", folder: 12 },
     notesAll: { favorites: true, recent: false },
+    showAll: ["notes:task:3"],
 } as const;
 
 test("what was chosen is there again, and nothing else is kept", async () => {
@@ -163,4 +166,11 @@ test("each project keeps its own view, and the first one is not kept", () => {
     });
     views = withProjectView(views, 2, { part: "tasks" });
     expect(Object.keys(views)).toEqual(["p1"]);
+});
+
+test("a section opened in full is closed by the same key, and the oldest go first", () => {
+    expect(withShowAll(["a"], "b")).toEqual(["a", "b"]);
+    expect(withShowAll(["a", "b"], "a")).toEqual(["b"]);
+    const many = Array.from({ length: MOST_OPEN }, (_, index) => `${index}`);
+    expect(withShowAll(many, "new")).toEqual([...many.slice(1), "new"]);
 });

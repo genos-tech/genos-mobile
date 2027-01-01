@@ -17,6 +17,8 @@ export type AppLink =
     /** The tasks, or the person's own to-dos in the same tab. */
     | { screen: "tasks"; part?: "todo" }
     | { screen: "todo"; id: string }
+    /** Ask Genos, on one of its conversations. */
+    | { screen: "ask"; session?: string }
     /** The settings, on one of their tabs. */
     | { screen: "settings"; tab?: string }
     | { screen: "chat"; id: string; threadId?: string; messageId?: string; commentId?: string }
@@ -204,6 +206,10 @@ function parseWeb(parts: string[], query: string): AppLink | null {
         }
         case "inbox":
             return { screen: "inbox" };
+        case "genos": {
+            const session = param(query, "session");
+            return { screen: "ask", ...(session && { session }) };
+        }
         case "settings": {
             const tab = param(query, "tab");
             return { screen: "settings", ...(tab && { tab }) };

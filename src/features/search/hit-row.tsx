@@ -3,14 +3,15 @@ import { SymbolView } from "expo-symbols";
 import { memo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
+import { MarkedText } from "@/components/marked-text";
 import { Avatar } from "@/components/avatar";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useLargeText } from "@/theme";
-import { chatName, partnerId } from "@shared/chat-row";
+import { chatName, kindName, partnerId } from "@shared/chat-row";
 import { type Chat, ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
 import type { Hit } from "@shared/search";
@@ -65,8 +66,10 @@ export const HitRow = memo(function HitRow({
     const from = inChat ? null : said;
     const line = parts.map((part) => part.text).join("");
     const time = hit.at ? times.short(hit.at, now) : "";
+    const kind = chat && kindName(chat.kind);
     const spoken = [
         title,
+        !inChat && kind ? t.chats.row.kinds[kind] : null,
         from ? format(t.chats.row.said, { name: from, text: line }) : line,
         hit.rootId && t.search.inThread,
         time,
@@ -94,6 +97,7 @@ export const HitRow = memo(function HitRow({
                           : "group"
                 }
                 size={inChat ? PERSON : AVATAR}
+                mark={!(inChat && sender) && kind && kind !== "direct" ? kind : undefined}
                 {...(inChat && sender ? { userId: sender.userId } : chatPicture(chat))}
             />
             <View
@@ -136,7 +140,8 @@ export const HitRow = memo(function HitRow({
                         </ThemedText>
                     </View>
                 </View>
-                <EmojiText
+                <MarkedText
+                    marks={hit.marks}
                     variant="secondary"
                     numberOfLines={large ? undefined : 2}
                     text={[

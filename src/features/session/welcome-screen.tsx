@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
@@ -35,6 +36,7 @@ const MARK = 36;
  */
 export function WelcomeScreen() {
     const t = useMessages();
+    const router = useRouter();
     const state = useSessionState();
     const account = state.status === "signed-in" ? state.account : null;
     const userId = account?.userId;
@@ -210,6 +212,15 @@ export function WelcomeScreen() {
                     void session.signOut();
                 }}
             />
+            {/* The app with its settings never opens for who is in no team, and deleting the
+                account has to be possible from inside the app. */}
+            {chooses ? (
+                <Button
+                    variant="link"
+                    title={t.welcome.deleteAccount}
+                    onPress={() => router.push("/delete-account")}
+                />
+            ) : null}
         </FormScreen>
     );
 }

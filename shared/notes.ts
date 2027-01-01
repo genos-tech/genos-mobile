@@ -27,6 +27,24 @@ export interface NoteRow {
     at: number;
     /** Where it belongs, as a link to it needs it: of a task's or a chat's note. */
     link?: Record<string, string>;
+    /** Of a task's note: its project. */
+    project?: number;
+    /** Of a task's note: the task that stands for the nearest milestone above or at it. */
+    milestone?: number;
+}
+
+export interface NoteProject {
+    id: number;
+    /** "" when the server did not name it. */
+    name: string;
+}
+
+export interface NoteMilestone {
+    /** The id of its own task. */
+    id: number;
+    title: string;
+    /** Closed or rejected: not listed until asked for, as on the web. */
+    closed: boolean;
 }
 
 export interface Folder {
@@ -47,6 +65,9 @@ export interface NoteLists {
     folders: Folder[];
     /** The last ones this person opened, on any device. */
     recent: NoteRow[];
+    /** Of the task notes. Not in a copy that an older app kept: those notes are one list. */
+    projects?: NoteProject[];
+    milestones?: NoteMilestone[];
 }
 
 type Raw = Record<string, unknown>;
@@ -78,6 +99,52 @@ function linkOf(row: Raw, section: Section): { link?: Record<string, string> } {
 function listOf(value: unknown): Raw[] {
     if (!Array.isArray(value)) throw new Error("not a list of notes");
     return value.filter(isRow);
+}
+
+/**
+ * The project and the milestone of a task's note. The milestone is the nearest of the note's own
+ * task and the tasks above it, which the server lists from the top down (the web's folders).
+ */
+function filing(
+    row: Raw,
+    projects: Map<number, NoteProject>,
+    milestones: Map<number, NoteMilestone & { status: string }>
+): Pick<NoteRow, "project" | "milestone"> {
+    const project = numberOf(row.projectId);
+    if (project === null) return {};
+    const name = text(row.projectName) || (projects.get(project)?.name ?? "");
+    projects.set(project, { id: project, name });
+    // A server without the whole chain still names the task above.
+    const above = Array.isArray(row.ancestors)
+        ? row.ancestors.filter(isRow)
+        : [
+              {
+                  taskId: row.parentTaskId,
+                  title: row.parentTaskTitle,
+                  isMilestone: row.parentTaskIsMilestone,
+              },
+          ];
+    const own = {
+        taskId: row.taskId,
+        title: row.taskTitle,
+        isMilestone: row.isMilestone,
+        status: row.taskStatus,
+    };
+    let milestone: number | undefined;
+    for (const task of [...above, own] as Raw[]) {
+        const id = numberOf(task.taskId);
+        if (id === null || task.isMilestone !== true) continue;
+        const known = milestones.get(id);
+        const status = known?.status || text(task.status);
+        milestones.set(id, {
+            id,
+            title: known?.title || text(task.title),
+            status,
+            closed: status === "Closed" || status === "Rejected",
+        });
+        milestone = id;
+    }
+    return { project, ...(milestone !== undefined && { milestone }) };
 }
 
 function placeIn(row: Raw, section: Section, folders: Map<number, Folder>): string {
@@ -152,6 +219,8 @@ export async function loadNotes(
         });
     const folders = [...foldersOf(myFolders, "mine"), ...foldersOf(teamFolders, "team")];
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
+    const projects = new Map<number, NoteProject>();
+    const milestones = new Map<number, NoteMilestone & { status: string }>();
 
     const rowOf = (row: Raw, section: Section): NoteRow[] => {
         const id = numberOf(row.noteId);
@@ -169,6 +238,7 @@ export async function loadNotes(
                 place: placeIn(row, section, byId),
                 at: time(row.tsUpdated),
                 ...linkOf(row, section),
+                ...(section === "task" && filing(row, projects, milestones)),
             },
         ];
     };
@@ -206,6 +276,12 @@ export async function loadNotes(
         notes: [...notes.values()],
         folders,
         recent: recents.sort((a, b) => b.at - a.at),
+        projects: [...projects.values()],
+        milestones: [...milestones.values()].map(({ id, title, closed }) => ({
+            id,
+            title,
+            closed,
+        })),
     };
 }
 
@@ -217,6 +293,28 @@ export interface ShelfFolder extends Folder {
 /** A note and how far it is moved in below the one it belongs to. */
 export type ShelfNote = NoteRow & { depth: number };
 
+const latestFirst = (notes: NoteRow[]) => notes.sort((a, b) => b.at - a.at);
+
+/**
+ * The notes, which come latest first, each followed by the notes that belong to it. One whose
+ * parent is not among them stands at the top. `keep` says which of the top ones are wanted.
+ */
+function nested(notes: NoteRow[]): (keep?: (note: NoteRow) => boolean) => ShelfNote[] {
+    const known = new Set(notes.map(({ id }) => id));
+    const under = new Map<string | null, NoteRow[]>();
+    for (const note of notes) {
+        const parent = note.parent !== null && known.has(note.parent) ? note.parent : null;
+        const some = under.get(parent);
+        if (some) some.push(note);
+        else under.set(parent, [note]);
+    }
+    const withOwn = (note: NoteRow, depth = 0): ShelfNote[] => [
+        { ...note, depth },
+        ...(under.get(note.id) ?? []).flatMap((one) => withOwn(one, depth + 1)),
+    ];
+    return (keep = () => true) => (under.get(null) ?? []).filter(keep).flatMap((n) => withOwn(n));
+}
+
 /**
  * What stands in a section, or in one folder of it: its folders by name, then its notes, the
  * latest first, each with the notes that belong to it. What belongs to something this person does
@@ -227,25 +325,11 @@ export function shelfOf(
     section: Section,
     folder: number | null
 ): { folders: ShelfFolder[]; notes: ShelfNote[] } {
-    const mine = notes.filter((note) => note.section === section).sort((a, b) => b.at - a.at);
-    const known = new Set(mine.map(({ id }) => id));
-    const under = new Map<string | null, NoteRow[]>();
-    for (const note of mine) {
-        const parent = note.parent !== null && known.has(note.parent) ? note.parent : null;
-        under.set(parent, [...(under.get(parent) ?? []), note]);
-    }
+    const filed = nested(latestFirst(notes.filter((note) => note.section === section)));
     const some = folders.filter((one) => one.section === section);
     const there = new Set(some.map(({ id }) => id));
     const placeOf = (id: number | null) => (id !== null && there.has(id) ? id : null);
-
-    const withOwn = (note: NoteRow, depth = 0): ShelfNote[] => [
-        { ...note, depth },
-        ...(under.get(note.id) ?? []).flatMap((one) => withOwn(one, depth + 1)),
-    ];
-    const notesIn = (id: number | null) =>
-        (under.get(null) ?? [])
-            .filter((note) => placeOf(note.folder) === id)
-            .flatMap((note) => withOwn(note));
+    const notesIn = (id: number | null) => filed((note) => placeOf(note.folder) === id);
     const foldersIn = (id: number | null) => some.filter((one) => placeOf(one.parent) === id);
     const countIn = (id: number): number =>
         foldersIn(id).reduce((sum, one) => sum + countIn(one.id), notesIn(id).length);
@@ -257,6 +341,110 @@ export function shelfOf(
         notes: notesIn(folder),
     };
 }
+
+/** A project, a milestone or a chat that has notes, and how many. */
+export interface NoteGroup<Id> {
+    id: Id;
+    name: string;
+    count: number;
+}
+
+/** In the order of `notes`: the one with the latest note first. */
+function groupsOf<Id>(
+    notes: NoteRow[],
+    idOf: (note: NoteRow) => Id | undefined,
+    nameOf: (id: Id, note: NoteRow) => string
+): NoteGroup<Id>[] {
+    const groups = new Map<Id, NoteGroup<Id>>();
+    for (const note of notes) {
+        const id = idOf(note);
+        if (id === undefined) continue;
+        const group = groups.get(id);
+        if (group) group.count += 1;
+        else groups.set(id, { id, name: nameOf(id, note), count: 1 });
+    }
+    return [...groups.values()];
+}
+
+const taskNotes = ({ notes }: NoteLists) =>
+    latestFirst(notes.filter((note) => note.section === "task"));
+const closedOf = ({ milestones = [] }: NoteLists) =>
+    new Set(milestones.filter((one) => one.closed).map(({ id }) => id));
+const namesOf = (all: { id: number; name: string }[]) =>
+    new Map(all.map(({ id, name }) => [id, name]));
+
+/**
+ * The projects that have task notes. Without `showClosed` the notes of closed milestones are not
+ * counted, and a project with nothing else is left out; `closed` says how many milestones that is.
+ * `notes` are those the server files in no project.
+ */
+export function taskProjects(
+    lists: NoteLists,
+    showClosed: boolean
+): { projects: NoteGroup<number>[]; notes: ShelfNote[]; closed: number } {
+    const closed = closedOf(lists);
+    const all = taskNotes(lists);
+    const hidden = (note: NoteRow) => note.milestone !== undefined && closed.has(note.milestone);
+    const names = namesOf(lists.projects ?? []);
+    return {
+        projects: groupsOf(
+            showClosed ? all : all.filter((note) => !hidden(note)),
+            (note) => note.project,
+            (id) => names.get(id) ?? ""
+        ),
+        notes: nested(all.filter((note) => note.project === undefined))(),
+        closed: new Set(all.filter(hidden).map((note) => note.milestone)).size,
+    };
+}
+
+/** One project: its milestones, the closed ones last, and the notes that are in none. */
+export function projectNotes(
+    lists: NoteLists,
+    project: number,
+    showClosed: boolean
+): {
+    milestones: (NoteGroup<number> & { closed: boolean })[];
+    notes: ShelfNote[];
+    closed: number;
+} {
+    const closed = closedOf(lists);
+    const here = taskNotes(lists).filter((note) => note.project === project);
+    const titles = namesOf((lists.milestones ?? []).map(({ id, title }) => ({ id, name: title })));
+    const found = groupsOf(
+        here,
+        (note) => note.milestone,
+        (id) => titles.get(id) ?? ""
+    ).map((one) => ({ ...one, closed: closed.has(one.id) }));
+    return {
+        milestones: [
+            ...found.filter((one) => !one.closed),
+            ...(showClosed ? found.filter((one) => one.closed) : []),
+        ],
+        notes: nested(here.filter((note) => note.milestone === undefined))(),
+        closed: found.filter((one) => one.closed).length,
+    };
+}
+
+export const milestoneNotes = (lists: NoteLists, project: number, milestone: number) =>
+    nested(
+        taskNotes(lists).filter((note) => note.project === project && note.milestone === milestone)
+    )();
+
+const chatNotes = ({ notes }: NoteLists) =>
+    latestFirst(notes.filter((note) => note.section === "chat"));
+const chatOf = (note: NoteRow) => note.link?.chatId ?? "";
+
+/** The chats that have notes, the one written in last first. */
+export function noteChats(lists: NoteLists): (NoteGroup<string> & { kind: string })[] {
+    const kinds = new Map<string, string>();
+    return groupsOf(chatNotes(lists), chatOf, (id, note) => {
+        kinds.set(id, note.link?.chatType ?? "gm");
+        return note.place;
+    }).map((one) => ({ ...one, kind: kinds.get(one.id)! }));
+}
+
+export const notesOfChat = (lists: NoteLists, chat: string) =>
+    nested(chatNotes(lists).filter((note) => chatOf(note) === chat))();
 
 /** The notes whose title or place has every one of the words, the latest first. */
 export function findNotes({ notes }: NoteLists, query: string): NoteRow[] {

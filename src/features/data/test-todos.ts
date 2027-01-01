@@ -95,8 +95,15 @@ export async function fillWithTestTodos(store: Pick<TodoStore, "setMark">): Prom
     ];
     const wanted = Settings.get("genosTestTodos");
     const empty = wanted === "empty";
-    // So that what is folded below has room in the picture.
-    const shown = wanted === "few" ? [items[0]!, ...items.slice(7)] : items;
+    // So that what is folded below has room in the picture, or so many for today that the section
+    // shows its first few and "Show all".
+    const more = [...t.coming, ...t.done].map((title) => todo(title, 0));
+    const shown =
+        wanted === "few"
+            ? [items[0]!, ...items.slice(7)]
+            : wanted === "many"
+              ? [...items, ...more]
+              : items;
     const list: TodoList = {
         repeats: empty
             ? []

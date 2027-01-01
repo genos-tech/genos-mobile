@@ -74,10 +74,16 @@ export async function register({
     return "registered";
 }
 
+/** An AI app did something that has no page of its own, such as deleting a note. */
+const AI_APP = /^ai_app(_|$)/;
+
 /** Where a notification's address leads, or null when it leads nowhere. */
 export function linkOf(data: unknown): AppLink | null {
-    const url = (data as { url?: unknown } | null | undefined)?.url;
-    return typeof url === "string" && url ? parseLink(url) : null;
+    const { url, category } = (data ?? {}) as { url?: unknown; category?: unknown };
+    if (typeof url !== "string" || !url) return null;
+    // The Inbox has a line that says what happened.
+    if (url === "/workspace" && AI_APP.test(String(category))) return { screen: "inbox" };
+    return parseLink(url);
 }
 
 /** Somebody calls this person, or did: the open app has a card for that. */

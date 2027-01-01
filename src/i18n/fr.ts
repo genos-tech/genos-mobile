@@ -121,6 +121,12 @@ export const fr: Messages = {
             pinned: "Épinglé",
             muted: "En sourdine",
             online: "En ligne",
+            kinds: {
+                direct: "Discussion directe",
+                group: "Discussion de groupe",
+                project: "Discussion de projet",
+                people: "Discussion directe à plusieurs",
+            },
             mentioned: "Vous mentionne",
             refs: {
                 note: "note",
@@ -426,6 +432,10 @@ export const fr: Messages = {
             purple: "Violet",
             pink: "Rose",
         },
+    },
+    showMore: {
+        all: "Tout afficher ({count})",
+        less: "Afficher moins",
     },
     emoji: {
         title: "Emoji",
@@ -774,7 +784,7 @@ export const fr: Messages = {
         searchOffline: "Hors ligne. Recherche limitée aux tâches de cet iPhone",
         dashboard: "Tableau de bord",
         board: "Tableau",
-        manage: "Gérer le projet",
+        manage: "Étiquettes, statuts et champs",
         projectGone: {
             title: "Ce projet n’est pas disponible",
             body: "Il a été supprimé, ou vous n’en faites plus partie.",
@@ -933,7 +943,6 @@ export const fr: Messages = {
         coming: "À venir",
         doneToday: "Terminées aujourd’hui",
         noneToday: "Rien pour aujourd’hui",
-        showAll: "Tout afficher ({count})",
         untitled: "Tâche à faire sans titre",
         empty: {
             title: "Tout est à jour",
@@ -1009,8 +1018,11 @@ export const fr: Messages = {
         },
         count: "{count, plural, one {# note} other {# notes}}",
         recent: "Récentes",
-        showAll: "Tout afficher ({count})",
-        showLess: "Afficher moins",
+        milestones: "Jalons",
+        noMilestone: "Sans jalon",
+        closedMilestones: "Jalons clôturés",
+        closed: "Clôturé",
+        project: "Projet {id}",
         untitled: "Sans titre",
         under: "Sous-note",
         offline: "Hors ligne. Notes mises à jour : {time}",
@@ -1063,6 +1075,35 @@ export const fr: Messages = {
             offline: "Hors ligne. La modification nécessite une connexion",
             failed: "Impossible d’ouvrir l’éditeur",
             edit: "Modifier",
+        },
+        file: {
+            move: "Déplacer vers un dossier",
+            share: "Partager en Markdown",
+            import: "Importer un fichier",
+            delete: "Supprimer la note",
+            deleteTitle: "Supprimer « {name} » ?",
+            deleteBody:
+                "Elle est supprimée pour toutes les personnes qui peuvent l’ouvrir. Cette action est irréversible.",
+            toTeamTitle: "Déplacer vers « {name} » ?",
+            toTeamBody:
+                "Toutes les personnes qui peuvent ouvrir ce dossier pourront lire la note.",
+            moveThere: "Déplacer",
+            importFailed: "Importation impossible",
+            named: "{name} :",
+            gone: "Cette note n’est pas disponible",
+            problem: {
+                offline: "Vous êtes hors ligne. Réessayez une fois connecté.",
+                forbidden: "Vous n’avez pas l’autorisation de faire cela.",
+                held: "Cette note ne peut pas être modifiée ainsi.",
+                tooLarge: "Le fichier est trop volumineux. Le texte est limité à 256 Ko.",
+                notText:
+                    "Ce n’est pas un fichier texte. Les fichiers Markdown, texte et HTML conviennent.",
+                notYet: "Ce n’est pas encore disponible.",
+                limit: "Vous avez atteint la limite de nouvelles notes de ce mois.",
+                noPlan: "Les notes HTML ne sont pas disponibles pour votre équipe.",
+                subNotes: "Elle a des sous-notes. Supprimez-les d’abord.",
+                failed: "Cela n’a pas fonctionné",
+            },
         },
     },
     ask: {
@@ -1451,6 +1492,7 @@ export const fr: Messages = {
         chooseTeam: "Choisissez une équipe",
         guest: "Invité",
         other: "Utiliser un autre compte",
+        deleteAccount: "Supprimer le compte",
         loading: "Chargement de vos équipes",
         settingUp: "Configuration de votre espace de travail",
         notSetUp: "Impossible de configurer votre espace de travail. Créez plutôt une équipe ici.",
@@ -1611,6 +1653,11 @@ export const fr: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "Statut en ligne",
+            offline: "Hors ligne",
+            alwaysOffline: "Toujours hors ligne",
+        },
         title: "Profil",
         message: "Message",
         noChat: "Impossible d’ouvrir le chat. Réessayez.",

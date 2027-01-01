@@ -1,14 +1,15 @@
 /** The list that the tasks of this person, of a project and of a search have in common. */
 import type { ReactElement } from "react";
-import { useCallback, useState } from "react";
-import { RefreshControl, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { type FlatList, RefreshControl, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { placeOf, type Place } from "@/components/rows";
-import { MovingList } from "@/components/moving-list";
+import { MovingList, rowLeaves } from "@/components/moving-list";
+import { firstFew, ShowMoreRow, useBackToHeading } from "@/components/show-more-row";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { UndoBar } from "@/components/undo";
 import { retryData } from "@/features/data/data";
@@ -32,7 +33,20 @@ export type ListRow =
     | ({ key: string; project: Project } & Place)
     | ({ key: string; row: TaskRow } & RowSays & Place)
     /** Something that is no task and draws itself, such as a to-do. */
-    | { key: string; shown: ReactElement };
+    | { key: string; shown: ReactElement }
+    | ({ key: string; more: Fold } & Place);
+
+/** The end of a long section: what it takes to show the rest of it, and to close it again. */
+export interface Fold {
+    /** What a screen reader calls the section. */
+    name: string;
+    /** The row that the list goes back to when the section is closed from below. */
+    heading: string;
+    /** How many the section has in all. */
+    count: number;
+    open: boolean;
+    toggle: () => void;
+}
 
 /** What a list says of a task, besides the task itself. */
 export interface RowSays {
@@ -47,23 +61,44 @@ export interface RowSays {
 
 const keyOf = (item: ListRow) => item.key;
 
-/** The rows of one card, below a heading if it has one. */
+/**
+ * The rows of one card, below a heading if it has one. With `fold` a long one shows its first few;
+ * not for a list that is the whole screen.
+ */
 export function group(
     key: string,
     heading: string | null,
     rows: TaskRow[],
-    more: (row: TaskRow) => RowSays
+    more: (row: TaskRow) => RowSays,
+    fold?: { open: boolean; toggle: () => void }
 ): ListRow[] {
+    const { shown, more: long } = firstFew(rows, !fold || fold.open);
+    const ends = !!fold && long;
+    const count = shown.length + (ends ? 1 : 0);
     return [
         ...(heading && rows.length
             ? [{ key: `heading:${key}`, heading, count: rows.length }]
             : []),
-        ...rows.map((row, index) => ({
+        ...shown.map((row, index) => ({
             key: `task:${row.id}`,
             row,
             ...more(row),
-            ...placeOf(index, rows.length),
+            ...placeOf(index, count),
         })),
+        ...(ends
+            ? [
+                  {
+                      key: `more:${key}`,
+                      more: {
+                          name: heading ?? "",
+                          heading: `heading:${key}`,
+                          count: rows.length,
+                          ...fold,
+                      },
+                      ...placeOf(count - 1, count),
+                  },
+              ]
+            : []),
     ];
 }
 
@@ -93,6 +128,8 @@ export function TaskList({
     const swiped = second && "row" in second ? second.row.id : null;
     const [pulled, setPulled] = useState(false);
     const [above, setAbove] = useState(0);
+    const list = useRef<FlatList<ListRow>>(null);
+    const closing = useBackToHeading(list, rows);
     const pull = async () => {
         setPulled(true);
         await onRefresh?.();
@@ -101,6 +138,7 @@ export function TaskList({
     return (
         <>
             <MovingList
+                ref={list}
                 // A to-do is one line high: with the default the lower half came a moment later.
                 initialNumToRender={16}
                 data={rows}
@@ -108,6 +146,19 @@ export function TaskList({
                 renderItem={({ item }) =>
                     "shown" in item ? (
                         item.shown
+                    ) : "more" in item ? (
+                        <ShowMoreRow
+                            count={item.more.count}
+                            list={item.more.name}
+                            open={item.more.open}
+                            first={item.first}
+                            last={item.last}
+                            onPress={(row) => {
+                                closing(item.more.open, row, item.more.heading);
+                                rowLeaves();
+                                item.more.toggle();
+                            }}
+                        />
                     ) : "heading" in item ? (
                         <Heading text={item.heading} count={item.count} />
                     ) : "project" in item ? (

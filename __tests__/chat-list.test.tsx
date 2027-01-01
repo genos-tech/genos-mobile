@@ -126,7 +126,7 @@ test("loading, then the chats; a row says everything in one name and opens its c
     expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
     await act(() => chats.refresh());
     expect(names()).toEqual(["Chat a", "Chat b"]);
-    const row = screen.getByRole("button", { name: /^Chat a\. 2 unread\. / });
+    const row = screen.getByRole("button", { name: /^Chat a\. Group chat\. 2 unread\. / });
     expect(row.props.accessibilityLabel).toContain("Ben: Text of a");
     await fireEvent.press(row);
     expect(mockPush).toHaveBeenCalledWith("/chat/a");
@@ -248,7 +248,7 @@ test("a read chat is marked unread from its row, and the mark is taken off again
     expect(labels("Chat a")).toEqual(["Preview", "Unread", "Mute", "Pin", "About this chat"]);
 
     await say("unread");
-    expect(spoken("Chat a")).toMatch(/^Chat a\. Unread\. /);
+    expect(spoken("Chat a")).toMatch(/^Chat a\. Group chat\. Unread\. /);
     expect(dots()).toHaveLength(1);
     expect(labels("Chat a")).toEqual(["Preview", "Read", "Mute", "Pin", "About this chat"]);
     await fireEvent.press(screen.getByRole("button", { name: "Unread" }));

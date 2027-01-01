@@ -119,6 +119,12 @@ export const en = {
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
+            kinds: {
+                direct: "Direct chat",
+                group: "Group chat",
+                project: "Project chat",
+                people: "Direct chat with several people",
+            },
             mentioned: "Mentions you",
             refs: { note: "note", chat: "chat", project: "project" },
             draft: "Draft",
@@ -430,6 +436,11 @@ export const en = {
             purple: "Purple",
             pink: "Pink",
         },
+    },
+    /** The last row of a long section that shows only its first few, and the way back. */
+    showMore: {
+        all: "Show all ({count})",
+        less: "Show less",
     },
     emoji: {
         title: "Emoji",
@@ -759,7 +770,7 @@ export const en = {
         searchOffline: "Offline. Only the tasks on this iPhone are searched",
         dashboard: "Dashboard",
         board: "Board",
-        manage: "Manage project",
+        manage: "Tags, statuses and fields",
         projectGone: {
             title: "This project isn’t available",
             body: "It was deleted, or you are no longer in it.",
@@ -919,7 +930,6 @@ export const en = {
         coming: "Upcoming",
         doneToday: "Completed today",
         noneToday: "Nothing for today",
-        showAll: "Show all {count}",
         untitled: "Untitled to-do",
         empty: {
             title: "All caught up",
@@ -992,9 +1002,11 @@ export const en = {
         /** The heading over the rows that are always there: where the notes are. */
         browse: "Browse",
         recent: "Recent",
-        /** The last row of a list that has more than its first few, and the way back. */
-        showAll: "Show all ({count})",
-        showLess: "Show less",
+        milestones: "Milestones",
+        noMilestone: "Without a milestone",
+        closedMilestones: "Closed milestones",
+        closed: "Closed",
+        project: "Project {id}",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",
@@ -1047,6 +1059,33 @@ export const en = {
             offline: "Offline. Editing needs a connection",
             failed: "Couldn’t open the editor",
             edit: "Edit",
+        },
+        /** What is done with one note, and a file brought in as one. */
+        file: {
+            move: "Move to folder",
+            share: "Share as Markdown",
+            import: "Import a file",
+            delete: "Delete note",
+            deleteTitle: "Delete “{name}”?",
+            deleteBody: "It’s deleted for everyone who can open it. This can’t be undone.",
+            toTeamTitle: "Move to “{name}”?",
+            toTeamBody: "Everyone who can open that folder can read the note.",
+            moveThere: "Move",
+            importFailed: "Couldn’t import",
+            named: "{name}:",
+            gone: "This note isn’t available",
+            problem: {
+                offline: "You’re offline. Try again when you’re connected.",
+                forbidden: "You don’t have permission to do that.",
+                held: "This note can’t be changed that way.",
+                tooLarge: "The file is too large. Text can be up to 256 KB.",
+                notText: "This isn’t a text file. Markdown, text and HTML files work.",
+                notYet: "This isn’t available yet.",
+                limit: "You’ve reached this month’s limit for new notes.",
+                noPlan: "HTML notes aren’t available for your team.",
+                subNotes: "It has sub-notes. Delete those first.",
+                failed: "That didn’t work",
+            },
         },
     },
     ask: {
@@ -1440,6 +1479,7 @@ export const en = {
         chooseTeam: "Choose a team",
         guest: "Guest",
         other: "Use another account",
+        deleteAccount: "Delete account",
         loading: "Loading your teams",
         /** A new person's first workspace is made without a form. */
         settingUp: "Setting up your workspace",
@@ -1592,6 +1632,11 @@ export const en = {
     },
     /** The page of one person of the team. */
     person: {
+        presence: {
+            name: "Online status",
+            offline: "Offline",
+            alwaysOffline: "Always offline",
+        },
         title: "Profile",
         message: "Message",
         noChat: "The chat could not be opened. Try again.",

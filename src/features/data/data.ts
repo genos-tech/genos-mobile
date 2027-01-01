@@ -74,6 +74,7 @@ import type { Person } from "@shared/mentions";
 import { createMyTeams, type MyTeams } from "@shared/my-teams";
 import { createPagePictures, type PagePictures } from "@shared/page-pictures";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
+import { createNoteActions, type NoteActions } from "@shared/note-actions";
 import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
@@ -187,6 +188,7 @@ export interface Data {
     pagePictures: PagePictures;
     /** New folders and notes, and what is done with a folder. */
     noteFolders: NoteFolders;
+    noteActions: NoteActions;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -570,6 +572,13 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         anew: () => notes.anew(),
         newId: () => Crypto.randomUUID(),
     });
+    const noteActions = createNoteActions({
+        api: liveBase ? (asked ?? null) : null,
+        teamId,
+        userId,
+        changed: () => notes.changed(),
+        newId: () => Crypto.randomUUID(),
+    });
     // Kept out of a release: `app.config.ts` refuses the switch there.
     const testCalendar =
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
@@ -789,6 +798,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             noteCopies,
             pagePictures,
             noteFolders,
+            noteActions,
             find,
             sync: null,
             reads: null,
@@ -870,6 +880,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
         onConnected: () => {
+            presence.connected();
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
@@ -901,6 +912,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             chatProfiles.onConnected();
         },
         onDropped: () => {
+            presence.dropped();
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
@@ -925,6 +937,15 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             tasks.onEvent(name, payload);
             todos.onEvent(name, payload);
             presence.onEvent(name, payload);
+            // What the others are told of oneself is also how one's own choice to appear
+            // offline, made on the web, reaches this phone.
+            const me = profilePictures.person(userId);
+            const about = payload as { userId?: unknown; status?: unknown } | null;
+            if (name === "presence.changed" && me && about?.userId === userId) {
+                const offlineForced = about.status === "offline";
+                if (offlineForced !== !!me.offlineForced)
+                    profilePictures.change(userId, { offlineForced });
+            }
             safety.onEvent(name);
             if (!unseen) onHuddleEvent(name, payload);
         },
@@ -1258,6 +1279,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         noteCopies,
         pagePictures,
         noteFolders,
+        noteActions,
         find,
         sync,
         reads,

@@ -1,7 +1,9 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
+import { useSessionState } from "@/features/session/session";
 import { type ChatList, type Chats, isUnread } from "@shared/chats";
+import { withSelf } from "@shared/presence";
 
 const never = () => () => {};
 const NOBODY: ReadonlySet<string> = new Set();
@@ -43,16 +45,45 @@ export const useIsOffline = (): boolean => useChatList((list) => list.offline) ?
 /** What was typed in a chat and not sent. */
 export const useDraft = (id: string): string => useChatList((list) => list.drafts[id]) ?? "";
 
-/** Who is online, as far as this phone has heard. Without a connection, nobody is known to be. */
-export function useOnline(): ReadonlySet<string> {
+const heardBy = (state: DataState) => (state.status === "ready" ? state.data.presence : null);
+
+/** One's own choice to appear offline, made here or on the web. */
+function useAppearsOffline(me: string): boolean {
     const state = useDataState();
-    const presence = state.status === "ready" ? state.data.presence : null;
+    const people = state.status === "ready" ? state.data.profilePictures : null;
+    return useSyncExternalStore(
+        people?.subscribe ?? never,
+        () => !!people?.person(me)?.offlineForced
+    );
+}
+
+/**
+ * Who is online, as far as this phone has heard, and oneself while connected. Without a
+ * connection, nobody is known to be.
+ */
+export function useOnline(): ReadonlySet<string> {
+    const presence = heardBy(useDataState());
+    const session = useSessionState();
+    const me = session.status === "signed-in" ? session.account.userId : "";
+    const hidden = useAppearsOffline(me);
     const offline = useIsOffline();
     const heard = useSyncExternalStore(
         presence?.subscribe ?? never,
         () => presence?.get() ?? NOBODY
     );
-    return offline ? NOBODY : heard;
+    const all = useMemo(() => withSelf(heard, me, hidden), [heard, me, hidden]);
+    return offline || !presence ? NOBODY : all;
+}
+
+/** Whether somebody who is not among those online can be said to be offline. */
+export function useKnowsOffline(): boolean {
+    const presence = heardBy(useDataState());
+    const offline = useIsOffline();
+    const settled = useSyncExternalStore(
+        presence?.subscribe ?? never,
+        () => presence?.settled() ?? false
+    );
+    return !offline && settled;
 }
 
 /** When the server last answered the chat list, or when the connection was lost after that. */

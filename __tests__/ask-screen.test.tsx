@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { AccessibilityInfo, Linking } from "react-native";
+import { AccessibilityInfo, ActionSheetIOS, Linking } from "react-native";
 
 import { AskScreen } from "@/features/ask/ask-screen";
 import { useDataState } from "@/features/data/data";
@@ -9,7 +9,7 @@ import { createAsk } from "@shared/ask";
 
 import { askServer } from "./helpers/ask-server";
 
-const mockRouter = { push: jest.fn(), navigate: jest.fn() };
+const mockRouter = { push: jest.fn(), navigate: jest.fn(), setParams: jest.fn() };
 jest.mock("expo-router", () => {
     const { Pressable } = jest.requireActual("react-native");
     const Stack = {
@@ -25,6 +25,7 @@ jest.mock("expo-router", () => {
         router: {
             push: (path: unknown) => mockRouter.push(path),
             navigate: (path: unknown) => mockRouter.navigate(path),
+            setParams: (values: unknown) => mockRouter.setParams(values),
         },
         useIsFocused: () => true,
     };
@@ -49,7 +50,20 @@ const task = (id: number, title: string) => ({
     title,
 });
 
-async function open({ offline = false, get = jest.fn(), put = jest.fn(), post = jest.fn() } = {}) {
+interface Opened {
+    offline?: boolean;
+    get?: jest.Mock;
+    put?: jest.Mock;
+    post?: jest.Mock;
+    session?: string;
+}
+async function open({
+    offline = false,
+    get = jest.fn(),
+    put = jest.fn(),
+    post = jest.fn(),
+    session,
+}: Opened = {}) {
     const server = askServer();
     const ask = createAsk({
         server: {
@@ -68,7 +82,7 @@ async function open({ offline = false, get = jest.fn(), put = jest.fn(), post = 
     const list = { chats: [], offline, asOf: 0, drafts: {}, status: "ready" };
     const chats = { subscribe: () => () => {}, get: () => list };
     jest.mocked(useDataState).mockReturnValue({ status: "ready", data: { ask, chats } } as never);
-    await render(<AskScreen />);
+    await render(<AskScreen session={session} />);
     const send = async (question: string) => {
         await fireEvent.changeText(field(), question);
         await fireEvent.press(button("Send question"));
@@ -510,5 +524,74 @@ describe("about a thing, and after the answer", () => {
         await act(() => ask.write("/"));
         await act(server.settle);
         expect(button("Run the skill Catch up")).toBeOnTheScreen();
+    });
+});
+
+describe("opened by a notification about an answer (MIP-4155)", () => {
+    const turns = [{ run_id: "r1", query: "What is open?", answer: "Two tasks.", status: "done" }];
+
+    it("shows that conversation, and takes the address once", async () => {
+        const get = jest.fn(async (path: string) =>
+            path.endsWith("/sessions/")
+                ? { sessions: [{ session_id: "s9", is_pinned: true }] }
+                : { turns }
+        );
+        await open({ get, session: "s9" });
+        await act(async () => {});
+        expect(get).toHaveBeenCalledWith(expect.stringContaining("/sessions/s9/"), {
+            team_id: "team",
+        });
+        expect(screen.getByLabelText("You asked: What is open?")).toBeOnTheScreen();
+        expect(screen.getByText("Two tasks.")).toBeOnTheScreen();
+        expect(button("Unpin conversation")).toBeOnTheScreen();
+        expect(mockRouter.setParams).toHaveBeenCalledWith({ session: undefined });
+    });
+
+    it("reads the one on the screen again: a later question can be from another device", async () => {
+        const get = jest.fn(async () => ({
+            turns: [...turns, { ...turns[0], run_id: "r2", query: "What is late?" }],
+        }));
+        const { send, say } = await open({ get });
+        await send("What is open?");
+        await say(text("Two tasks."), { type: "done", session_id: "s9" });
+        await screen.rerender(<AskScreen session="s9" />);
+        await act(async () => {});
+        expect(screen.getByLabelText("You asked: What is late?")).toBeOnTheScreen();
+    });
+
+    it("leaves an answer alone that still arrives, and reads it when the connection ends", async () => {
+        const get = jest.fn(async () => ({ turns }));
+        const { ask, server, send, say } = await open({ get });
+        await send("What is open?");
+        await act(() => server.last().take(200, {}, "s9"));
+        await say(text("Two"));
+        expect(ask.get().sessionId).toBe("s9");
+        await screen.rerender(<AskScreen session="s9" />);
+        expect(get).not.toHaveBeenCalled();
+        await act(async () => {
+            await server.last().drop();
+            jest.advanceTimersByTime(100);
+        });
+        await act(async () => {});
+        expect(get).toHaveBeenCalledWith(expect.stringContaining("/sessions/s9/"), {
+            team_id: "team",
+        });
+        expect(screen.getByText("Two tasks.")).toBeOnTheScreen();
+    });
+
+    it("asks before it stops another answer that still arrives", async () => {
+        const choose = jest
+            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+            .mockImplementation(() => {});
+        const get = jest.fn();
+        const { send } = await open({ get });
+        await send("What is late?");
+        await screen.rerender(<AskScreen session="s9" />);
+        expect(get).not.toHaveBeenCalled();
+        expect(screen.getByLabelText("You asked: What is late?")).toBeOnTheScreen();
+        // "Stop"
+        await act(async () => choose.mock.calls[0]![1](0));
+        expect(get).toHaveBeenCalledTimes(1);
+        choose.mockRestore();
     });
 });

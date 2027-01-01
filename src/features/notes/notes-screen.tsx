@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
+import { firstFew } from "@/components/show-more-row";
 import { UndoBar } from "@/components/undo";
 import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
@@ -17,6 +18,7 @@ import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useFolderActions } from "./use-folder-actions";
+import { useImportFile } from "./import-file";
 import { useNoteFavorites } from "./use-note-favorites";
 import { useNotes } from "./use-notes";
 import { useNotesStart } from "./use-notes-place";
@@ -32,9 +34,6 @@ const ICONS: Record<Section, SymbolViewProps["name"]> = {
 const ALWAYS: readonly Section[] = ["mine", "team", "task"];
 /** A screen or two of them. The rest is in its section, and the search finds it. */
 const RECENT = 20;
-/** So many of Favorites and of Recent show at once, so that the other one stays in reach. */
-const FIRST = 5;
-
 export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
     const shown = useNotes();
@@ -42,6 +41,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const ready = status === "ready";
     useNotesStart();
     const { can, making, newNote, newFolder, actionsFor } = useFolderActions();
+    const importFile = useImportFile();
     const starred = useNoteFavorites().list;
     const [all, setAll] = useChoice("notesAll");
 
@@ -76,9 +76,8 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             found: readonly ListRow[]
         ): ListRow[] => {
             if (!found.length) return [];
-            const more = found.length > FIRST;
             const open = all[key];
-            const shownRows = more && !open ? found.slice(0, FIRST) : found;
+            const { shown: shownRows, more } = firstFew(found, open);
             const count = shownRows.length + (more ? 1 : 0);
             return [
                 { key, heading },
@@ -144,6 +143,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                             >
                                 {t.notes.folder.newNote}
                             </Stack.Toolbar.MenuAction>
+                            {importFile.action(null)}
                             <Stack.Toolbar.MenuAction
                                 icon="folder.badge.plus"
                                 onPress={() => newFolder("mine", null)}
@@ -163,7 +163,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             <NoteList
                 rows={rows}
                 shown={shown}
-                making={making}
+                making={importFile.importing ? "note" : making}
                 // The rows of the sections are there also with nothing in them.
                 empty={<Message title={t.notes.empty} />}
                 footer={

@@ -96,7 +96,8 @@ export function pageShape(path: string): LoadingShape {
     const [address = "", query = ""] = path.split("?");
     const view = /(?:^|&)view=([a-z]+)(?:&|$)/.exec(query)?.[1];
     if (view === "description" || view === "board") return view;
-    if (address.startsWith("/app/workspace/settings")) return "settings";
+    // A project's setup is a list of rows, as the settings are.
+    if (view === "setup" || address.startsWith("/app/workspace/settings")) return "settings";
     if (address.startsWith("/app/workspace/notes/")) return "note";
     return address.startsWith("/app/workspace/tasks/project/") ? "project" : "dashboard";
 }

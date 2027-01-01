@@ -4,3 +4,4 @@ android/
 dist/
 .expo/
 package-lock.json
+__tests__/notification-cases/*.json

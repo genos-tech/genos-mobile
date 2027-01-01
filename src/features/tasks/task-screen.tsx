@@ -40,6 +40,7 @@ import { useFreshFavorites, useStar } from "@/features/find/use-stars";
 import { useFlagMark } from "@/features/flags/use-flags";
 import { openAddress, openScreen } from "@/features/links/open-address";
 import { UndoBar } from "@/components/undo";
+import { firstFew, ShowMoreRow, useBackToHeading, useShowAll } from "@/components/show-more-row";
 import { useBlockedIds } from "@/features/safety/use-safety";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
@@ -95,7 +96,8 @@ type Row =
     | { key: string; attached: TaskPage }
     | { key: string; note: string }
     | { key: string; fold: "closed" | "earlier"; count: number; open: boolean }
-    | { key: string; comment: TaskComment };
+    | { key: string; comment: TaskComment }
+    | ({ key: string; more: number; open: boolean } & Place);
 
 const keyOf = (row: Row) => row.key;
 const openTask = (id: string) => openScreen({ screen: "task", id });
@@ -110,6 +112,31 @@ const COPIED_MS = 1_600;
 /** The rows above a comment must be measured before the list can go there, a few at a time. */
 const TRY_AGAIN_MS = 80;
 const MOST_TRIES = 25;
+
+/** The first few of those that are not finished, how to see the rest, and the finished ones. */
+function subTaskRows(unfinished: TaskRow[], done: TaskRow[], all: boolean): Row[] {
+    const { shown, more } = firstFew(unfinished, all);
+    const count = shown.length + (more ? 1 : 0) + done.length;
+    const line = (child: TaskRow, index: number) => ({
+        key: `task:${child.id}`,
+        child,
+        ...placeOf(index, count),
+    });
+    return [
+        ...shown.map(line),
+        ...(more
+            ? [
+                  {
+                      key: "more:subtasks",
+                      more: unfinished.length,
+                      open: all,
+                      ...placeOf(shown.length, count),
+                  },
+              ]
+            : []),
+        ...done.map((child, index) => line(child, shown.length + (more ? 1 : 0) + index)),
+    ];
+}
 
 export function TaskScreen({
     id,
@@ -135,7 +162,10 @@ export function TaskScreen({
     const ready = page.status === "ready";
     const { value } = page;
     const folds = useFolds(value?.children, value?.comments, commentId);
-    const { children: listed, finished, closed, older, earlier } = folds;
+    const { open: unfinished, shownFinished, finished, closed, older, earlier } = folds;
+    const { isOpen, toggle } = useShowAll();
+    const subKey = `task:${id}:subtasks`;
+    const allSubs = isOpen(subKey);
 
     useEffect(() => {
         if (ready) onReady?.();
@@ -161,14 +191,10 @@ export function TaskScreen({
                       },
                   ]
                 : []),
-            ...(children.length && !listed.length
+            ...(children.length && !unfinished.length && !shownFinished.length
                 ? [{ key: "none-open", note: t.tasks.fold.noneOpen }]
                 : []),
-            ...listed.map((child, index) => ({
-                key: `task:${child.id}`,
-                child,
-                ...placeOf(index, listed.length),
-            })),
+            ...subTaskRows(unfinished, shownFinished, allSubs),
             ...(finished
                 ? [{ key: "fold:closed", fold: "closed" as const, count: finished, open: closed }]
                 : []),
@@ -182,7 +208,8 @@ export function TaskScreen({
                 .slice(earlier ? 0 : older)
                 .map((comment) => ({ key: `comment:${comment.id}`, comment })),
         ];
-    }, [value, t, listed, finished, closed, older, earlier]);
+    }, [value, t, unfinished, shownFinished, allSubs, finished, closed, older, earlier]);
+    const closing = useBackToHeading(list, rows);
 
     // Only once: the person may have moved on when newer comments come.
     const went = useRef(false);
@@ -350,6 +377,22 @@ export function TaskScreen({
                             renderItem={({ item }) =>
                                 "heading" in item ? (
                                     <Heading text={item.heading} count={item.count} />
+                                ) : "more" in item ? (
+                                    <ShowMoreRow
+                                        count={item.more}
+                                        list={
+                                            value?.task.isMilestone
+                                                ? t.tasks.inMilestone
+                                                : t.tasks.subTasks
+                                        }
+                                        open={item.open}
+                                        first={item.first}
+                                        last={item.last}
+                                        onPress={(row) => {
+                                            closing(item.open, row, "children");
+                                            toggle(subKey);
+                                        }}
+                                    />
                                 ) : "child" in item ? (
                                     <TaskLine
                                         row={item.child}
@@ -764,13 +807,26 @@ function Top({
 function AddLine({ page: { task, statuses } }: { page: TaskPage }) {
     const t = useMessages();
     const edit = useEdits({ task, statuses });
+    const show = useShow();
     return (
         <AddSubTask
             label={task.isMilestone ? t.tasks.addTask : t.tasks.addSubTask}
             canAdd={edit.canEdit}
-            onAdd={edit.addSubTask}
+            onAdd={(title, correlationId) => {
+                // What was just added must be seen.
+                show(`task:${task.id}:subtasks`);
+                return edit.addSubTask(title, correlationId);
+            }}
         />
     );
+}
+
+/** Opens a long section in full, as when something is added to its end. */
+function useShow() {
+    const { isOpen, toggle } = useShowAll();
+    return (key: string) => {
+        if (!isOpen(key)) toggle(key);
+    };
 }
 
 /** The links and files of the task. */
@@ -779,6 +835,13 @@ function Attached({ task }: { task: TaskPage["task"] }) {
     const scale = useIconScale();
     const attach = useAttach(task);
     const editable = task.projectId !== null;
+    const { isOpen, toggle } = useShowAll();
+    const show = useShow();
+    const linksKey = `task:${task.id}:links`;
+    const filesKey = `task:${task.id}:files`;
+    const links = firstFew(task.links, isOpen(linksKey));
+    const files = firstFew(task.files, isOpen(filesKey));
+    const linkRows = links.shown.length + (links.more ? 1 : 0);
     const more = (name: string, items: MenuItem[]) => (
         <Menu
             label={format(t.tasks.optionsFor, { name })}
@@ -796,10 +859,10 @@ function Attached({ task }: { task: TaskPage["task"] }) {
     return (
         <View>
             {task.links.length || editable ? <Heading text={t.tasks.links} count={0} /> : null}
-            {task.links.map((link, index) => (
+            {links.shown.map((link, index) => (
                 <View key={link.url}>
                     <CardRow
-                        {...placeOf(index, task.links.length)}
+                        {...placeOf(index, linkRows)}
                         indent={22 * scale + 12}
                         label={link.title || link.url}
                         onPress={() => openAddress(link.url)}
@@ -844,18 +907,30 @@ function Attached({ task }: { task: TaskPage["task"] }) {
                     ) : null}
                 </View>
             ))}
+            {links.more ? (
+                <ShowMoreRow
+                    count={task.links.length}
+                    list={t.tasks.links}
+                    open={isOpen(linksKey)}
+                    {...placeOf(linkRows - 1, linkRows)}
+                    onPress={() => toggle(linksKey)}
+                />
+            ) : null}
             {editable ? (
                 <AddSubTask
                     link
                     label={t.tasks.addLink}
                     canAdd={attach.canAdd}
-                    onAdd={attach.addLink}
+                    onAdd={(url) => {
+                        show(linksKey);
+                        return attach.addLink(url);
+                    }}
                 />
             ) : null}
             {task.files.length || editable ? <Heading text={t.tasks.files} count={0} /> : null}
             {task.files.length ? (
                 <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
-                    {task.files.map(({ id, url, name, kind }) => (
+                    {files.shown.map(({ id, url, name, kind }) => (
                         <View
                             key={url}
                             style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
@@ -879,10 +954,31 @@ function Attached({ task }: { task: TaskPage["task"] }) {
                                 : null}
                         </View>
                     ))}
+                    {files.more ? (
+                        <View style={{ marginHorizontal: -spacing.md }}>
+                            <ShowMoreRow
+                                count={task.files.length}
+                                list={t.tasks.files}
+                                open={isOpen(filesKey)}
+                                first
+                                last
+                                onPress={() => toggle(filesKey)}
+                            />
+                        </View>
+                    ) : null}
                 </View>
             ) : null}
             {editable ? (
-                <Menu label={t.tasks.addFile} items={attach.sources}>
+                <Menu
+                    label={t.tasks.addFile}
+                    items={attach.sources.map((item) => ({
+                        ...item,
+                        run: () => {
+                            show(filesKey);
+                            item.run();
+                        },
+                    }))}
+                >
                     {(pressed) => (
                         <View
                             style={{
