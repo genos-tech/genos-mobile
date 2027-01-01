@@ -115,7 +115,7 @@ export function SignInScreen() {
         return <AppleAccount signup={signup} onBack={back} />;
     }
     return (
-        <FormScreen onLayout={() => markScreenOpened("sign-in")}>
+        <FormScreen bare onLayout={() => markScreenOpened("sign-in")}>
             <ThemedText
                 variant="largeTitle"
                 accessibilityRole="header"
