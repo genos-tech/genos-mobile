@@ -70,8 +70,8 @@ export interface CustomStatus {
     builtinKey?: string;
 }
 
-/** From the most urgent one, as in the web app. */
-export const PRIORITIES = ["Critical", "High", "Normal", "Low", "Minimal"] as const;
+/** From the least urgent one: a list of choices goes up. Lists of tasks put the most urgent first. */
+export const PRIORITIES = ["Minimal", "Low", "Normal", "High", "Critical"] as const;
 
 /** From the smallest, as in the web app. */
 export const EFFORTS = ["Minimal", "Low", "Moderate", "High", "Extensive"] as const;
