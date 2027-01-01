@@ -17,6 +17,7 @@ import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useFolderActions } from "./use-folder-actions";
+import { useImportFile } from "./import-file";
 import { useNoteFavorites } from "./use-note-favorites";
 import { useNotes } from "./use-notes";
 import { useNotesStart } from "./use-notes-place";
@@ -42,6 +43,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const ready = status === "ready";
     useNotesStart();
     const { can, making, newNote, newFolder, actionsFor } = useFolderActions();
+    const importFile = useImportFile();
     const starred = useNoteFavorites().list;
     const [all, setAll] = useChoice("notesAll");
 
@@ -144,6 +146,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                             >
                                 {t.notes.folder.newNote}
                             </Stack.Toolbar.MenuAction>
+                            {importFile.action(null)}
                             <Stack.Toolbar.MenuAction
                                 icon="folder.badge.plus"
                                 onPress={() => newFolder("mine", null)}
@@ -163,7 +166,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             <NoteList
                 rows={rows}
                 shown={shown}
-                making={making}
+                making={importFile.importing ? "note" : making}
                 // The rows of the sections are there also with nothing in them.
                 empty={<Message title={t.notes.empty} />}
                 footer={

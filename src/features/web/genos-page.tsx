@@ -4,7 +4,7 @@
  */
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 
 import { TakingShape } from "@/components/loading/taking-shape";
@@ -23,6 +23,7 @@ import { PagePictureView, usePagePicture } from "./page-picture";
 
 /** How long the title says that the link was copied, as on a task. */
 const COPIED_MS = 1_600;
+const noPress = () => {};
 
 /** What stands last in the address of a file. Only a name to show: it decides nothing. */
 function fileName(url: string): string {
@@ -40,6 +41,7 @@ export function GenosPage({
     title,
     kept,
     picture,
+    toolbar,
 }: {
     /** One of the pages in `shared/web-address.ts`. */
     page: (reader: Reader) => string;
@@ -54,6 +56,11 @@ export function GenosPage({
      * is pictured only then, for a page on which something may show that is not to be kept.
      */
     picture?: "opening" | "leaving";
+    /**
+     * For a screen with buttons of its own beside the page's: it draws the one bar. A second
+     * toolbar on the same side would replace the first.
+     */
+    toolbar?: (bar: Bar | null, press: (id: string) => void) => ReactNode;
 }) {
     const t = useMessages();
     const router = useRouter();
@@ -91,7 +98,11 @@ export function GenosPage({
     return (
         <>
             <Stack.Screen options={{ title: shown }} />
-            {held ? <PageBar bar={held.bar} press={held.press} /> : null}
+            {toolbar ? (
+                toolbar(held?.bar ?? null, held?.press ?? noPress)
+            ) : held ? (
+                <PageBar bar={held.bar} press={held.press} />
+            ) : null}
             <KeptWebPart
                 onBar={hold}
                 onCopyLink={(url) => void copy(url)}

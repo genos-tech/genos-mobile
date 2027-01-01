@@ -115,6 +115,9 @@ export async function prepareSquare({ uri, mime }: Original): Promise<Picked> {
     }
 }
 
+/** Asked before a file is read, which takes it into memory whole. */
+export const sizeOf = (uri: string): number => new File(uri).size ?? 0;
+
 export const bytesOf = (uri: string): Promise<Uint8Array> => new File(uri).bytes();
 
 /**

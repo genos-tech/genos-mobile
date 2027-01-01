@@ -9,6 +9,7 @@ import { useTestPress } from "@/platform/test-press";
 import { rightsOf } from "@shared/note-folders";
 import { isSection, type Section, shelfOf } from "@shared/notes";
 
+import { useImportFile } from "./import-file";
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useFolderActions } from "./use-folder-actions";
 import { useNotes } from "./use-notes";
@@ -54,6 +55,7 @@ function Shelf({
     const gone = ready && folder !== null && !here;
     useNotesPlace(section, folder, gone, kept);
     const { can, making, newNote, newFolder, actionsFor } = useFolderActions();
+    const importFile = useImportFile();
     // Notes of tasks and chats, and shared ones, are not filed by the person.
     const ours = section === "mine" || section === "team" ? section : null;
     const adds = can && ours && !gone && (folder === null || (here && rightsOf(here).add));
@@ -124,6 +126,7 @@ function Shelf({
                                     {t.notes.folder.newNote}
                                 </Stack.Toolbar.MenuAction>
                             ) : null}
+                            {takesNote ? importFile.action(folder) : null}
                             <Stack.Toolbar.MenuAction
                                 icon="folder.badge.plus"
                                 onPress={() => newFolder(ours, folder)}
@@ -137,7 +140,7 @@ function Shelf({
             <NoteList
                 rows={rows}
                 shown={shown}
-                making={making}
+                making={importFile.importing ? "note" : making}
                 empty={
                     gone ? (
                         <Message

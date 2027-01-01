@@ -1064,6 +1064,35 @@ export const fr: Messages = {
             failed: "Impossible d’ouvrir l’éditeur",
             edit: "Modifier",
         },
+        file: {
+            move: "Déplacer vers un dossier",
+            share: "Partager en Markdown",
+            import: "Importer un fichier",
+            delete: "Supprimer la note",
+            deleteTitle: "Supprimer « {name} » ?",
+            deleteBody:
+                "Elle est supprimée pour toutes les personnes qui peuvent l’ouvrir. Cette action est irréversible.",
+            toTeamTitle: "Déplacer vers « {name} » ?",
+            toTeamBody:
+                "Toutes les personnes qui peuvent ouvrir ce dossier pourront lire la note.",
+            moveThere: "Déplacer",
+            importFailed: "Importation impossible",
+            named: "{name} :",
+            gone: "Cette note n’est pas disponible",
+            problem: {
+                offline: "Vous êtes hors ligne. Réessayez une fois connecté.",
+                forbidden: "Vous n’avez pas l’autorisation de faire cela.",
+                held: "Cette note ne peut pas être modifiée ainsi.",
+                tooLarge: "Le fichier est trop volumineux. Le texte est limité à 256 Ko.",
+                notText:
+                    "Ce n’est pas un fichier texte. Les fichiers Markdown, texte et HTML conviennent.",
+                notYet: "Ce n’est pas encore disponible.",
+                limit: "Vous avez atteint la limite de nouvelles notes de ce mois.",
+                noPlan: "Les notes HTML ne sont pas disponibles pour votre équipe.",
+                subNotes: "Elle a des sous-notes. Supprimez-les d’abord.",
+                failed: "Cela n’a pas fonctionné",
+            },
+        },
     },
     ask: {
         open: "Demander à Genos",
