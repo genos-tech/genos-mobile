@@ -4,6 +4,7 @@
  */
 import { huddleZh } from "./huddle-zh";
 import { safetyZh } from "./safety-zh";
+import { taskRepeatZh } from "./task-repeat-zh";
 import { todoSetupZh } from "./todo-setup-zh";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const zh: Messages = {
     huddle: huddleZh,
     safety: safetyZh,
     todoSetup: todoSetupZh,
+    taskRepeat: taskRepeatZh,
     tabs: {
         chats: "聊天",
         inbox: "收件箱",
@@ -82,6 +84,7 @@ export const zh: Messages = {
         edit: "修改",
         delete: "删除",
         source: "附带该消息的链接",
+        looksLike: "类似项",
     },
     languageCode: "zh",
     back: "返回",
@@ -358,6 +361,7 @@ export const zh: Messages = {
                 task: "此任务的提醒",
                 milestone: "这个里程碑的提醒",
             },
+            repeat: taskRepeatZh.notice,
             digest: "Genos 摘要",
             report: "Genos 报告",
             aiApp: {

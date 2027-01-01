@@ -749,7 +749,7 @@ check thread-write-japanese light write "${reply[@]}" "${japanese[@]}" -genosTes
 check thread-dark dark thread "${thread[@]}"
 check thread-japanese light thread "${thread[@]}" "${japanese[@]}"
 largest thread-large-text light thread "${thread[@]}"
-# A muted thread with a task and a note, and what its "…" offers.
+# A muted thread with three tasks and a note, and what its "…" offers.
 about=("${reply[@]}" -genosTestThread 1)
 check thread-about-light light thread "${about[@]}"
 more check thread-about-dark dark thread "${about[@]}"
@@ -784,6 +784,12 @@ check capture-dark dark capture "${capture[@]}"
 check capture-japanese light capture "${capture[@]}" "${japanese[@]}"
 largest capture-large-text light capture "${capture[@]}"
 check capture-task-light light capture "${capture[@]}" -genosTestCapture task
+# A task of nearly the same name is there already: one line, which shows it.
+similar=("${capture[@]}" -genosTestCapture similar)
+check capture-similar-light light capture "${similar[@]}"
+check capture-similar-dark dark capture "${similar[@]}"
+check capture-similar-japanese light capture "${similar[@]}" "${japanese[@]}"
+largest capture-similar-large-text light capture "${similar[@]}"
 # The reminder of a to-do, a menu at its chip.
 check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
 check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder
@@ -913,6 +919,31 @@ check todo-repeat-weekly-light light todo-repeat -genosTestSession 1 -genosTestP
     -genosTestPath "/todo-repeat?id=1"
 check todo-repeat-new-light light todo-repeat -genosTestSession 1 -genosTestPart todo \
     -genosTestPath /todo-repeat
+# A task that repeats (MIP-4108): the button on its due date, its rows, the mark in the list, and
+# the sheet. `-genosTestRepeat` is on, paused or new; without it, the server does not offer it.
+unrepeated=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat new)
+check task-repeat-button-light light task "${unrepeated[@]}"
+largest task-repeat-button-large-text light task "${unrepeated[@]}"
+repeating=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat on)
+check task-repeating-light light task "${repeating[@]}"
+check task-repeating-dark dark task "${repeating[@]}"
+check task-repeating-japanese light task "${repeating[@]}" "${japanese[@]}"
+largest task-repeating-large-text light task "${repeating[@]}"
+check task-repeat-list-light light tasks -genosTestSession 1 -genosTestPath /tasks \
+    -genosTestRepeat on
+sheet=(-genosTestSession 1 -genosTestPath "/task-repeat?id=test-task-214")
+check task-repeat-light light task-repeat "${sheet[@]}" -genosTestRepeat on
+check task-repeat-dark dark task-repeat "${sheet[@]}" -genosTestRepeat on
+check task-repeat-japanese light task-repeat "${sheet[@]}" -genosTestRepeat on "${japanese[@]}"
+largest task-repeat-large-text light task-repeat "${sheet[@]}" -genosTestRepeat on
+check task-repeat-new-light light task-repeat "${sheet[@]}" -genosTestRepeat new
+check task-repeat-weekly-light light task-repeat "${sheet[@]}" -genosTestRepeat new \
+    -genosTestPress repeat-weekly
+check task-repeat-weekly-japanese dark task-repeat "${sheet[@]}" -genosTestRepeat new \
+    -genosTestPress repeat-weekly "${japanese[@]}"
+check task-repeat-paused-light light task-repeat "${sheet[@]}" -genosTestRepeat paused
+check task-repeat-stop-light light task-repeat "${sheet[@]}" -genosTestRepeat on \
+    -genosTestPress repeat-stop
 # The star of a milestone, filled (MIP-4018). The pictures of the project show a project's.
 starred=(-genosTestSession 1 -genosTestPath /task/test-task-180 -genosTestStar milestone)
 check milestone-star-light light task "${starred[@]}"

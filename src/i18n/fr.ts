@@ -4,6 +4,7 @@
  */
 import { huddleFr } from "./huddle-fr";
 import { safetyFr } from "./safety-fr";
+import { taskRepeatFr } from "./task-repeat-fr";
 import { todoSetupFr } from "./todo-setup-fr";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const fr: Messages = {
     huddle: huddleFr,
     safety: safetyFr,
     todoSetup: todoSetupFr,
+    taskRepeat: taskRepeatFr,
     tabs: {
         chats: "Chats",
         inbox: "Réception",
@@ -82,6 +84,7 @@ export const fr: Messages = {
         edit: "Le modifier",
         delete: "Supprimer",
         source: "Avec un lien vers le message",
+        looksLike: "Ressemble à",
     },
     languageCode: "fr",
     back: "Retour",
@@ -359,6 +362,7 @@ export const fr: Messages = {
                 task: "Rappel pour cette tâche",
                 milestone: "Rappel pour ce jalon",
             },
+            repeat: taskRepeatFr.notice,
             digest: "Récapitulatif Genos",
             report: "Rapport Genos",
             aiApp: {

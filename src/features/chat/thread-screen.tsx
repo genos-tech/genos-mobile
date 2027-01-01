@@ -380,7 +380,7 @@ export function ThreadScreen({
                                         on={rows}
                                         fold={foldOf(root.id)}
                                     />
-                                    <ThreadLinkRows task={links.task} note={links.note} />
+                                    <ThreadLinkRows tasks={links.tasks} note={links.note} />
                                     {count ? (
                                         <Divider
                                             label={format(t.chat.thread.replies, { count })}

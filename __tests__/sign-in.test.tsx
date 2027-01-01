@@ -565,6 +565,10 @@ test("a forgotten password and a new account open the website, not the app", asy
     expect(browser).toHaveBeenLastCalledWith("https://genosai.dev/signin");
     await fireEvent.press(screen.getByRole("link", { name: "Create an account" }));
     expect(browser).toHaveBeenLastCalledWith("https://genosai.dev/signup");
+    await fireEvent.press(screen.getByRole("link", { name: "Privacy Policy" }));
+    expect(browser).toHaveBeenLastCalledWith("https://genosai.dev/privacy");
+    await fireEvent.press(screen.getByRole("link", { name: "Terms of Service" }));
+    expect(browser).toHaveBeenLastCalledWith("https://genosai.dev/terms");
 });
 
 test.each([

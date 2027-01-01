@@ -216,6 +216,26 @@ export function SignInScreen() {
                     onPress={() => void openWebsite("/signup")}
                 />
             </View>
+            {/* The privacy policy and the terms, also for who has not signed in yet. */}
+            <View
+                style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    justifyContent: "center",
+                    columnGap: spacing.md,
+                }}
+            >
+                {(["terms", "privacy"] as const).map((page) => (
+                    <Button
+                        key={page}
+                        variant="link"
+                        title={t.appleAccount[page]}
+                        accessibilityRole="link"
+                        accessibilityHint={t.signIn.opensBrowser}
+                        onPress={() => void openWebsite(`/${page}`)}
+                    />
+                ))}
+            </View>
             {TEST_SESSION_ENABLED ? (
                 <Button
                     variant="link"

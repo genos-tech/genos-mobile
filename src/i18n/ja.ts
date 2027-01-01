@@ -1,5 +1,6 @@
 import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
+import { taskRepeatJa } from "./task-repeat-ja";
 import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
@@ -7,6 +8,7 @@ export const ja: Messages = {
     huddle: huddleJa,
     safety: safetyJa,
     todoSetup: todoSetupJa,
+    taskRepeat: taskRepeatJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",
@@ -79,6 +81,7 @@ export const ja: Messages = {
         edit: "内容を直す",
         delete: "削除",
         source: "メッセージへのリンク付き",
+        looksLike: "似た項目",
     },
     languageCode: "ja",
     back: "戻る",
@@ -349,6 +352,7 @@ export const ja: Messages = {
                 task: "タスクのリマインダー",
                 milestone: "マイルストーンのリマインダー",
             },
+            repeat: taskRepeatJa.notice,
             digest: "Genos ダイジェスト",
             report: "Genos レポート",
             aiApp: {
