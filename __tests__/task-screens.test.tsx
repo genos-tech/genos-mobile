@@ -776,8 +776,8 @@ describe("changing a task", () => {
         const asked = picks(mockPush, "2027-01-05", "No due date");
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
-        // The words of a day depend on how near it is to today, so any day will do.
-        await fireEvent.press(await screen.findByRole("button", { name: /^Due date, (?!None)/ }));
+        // The clock of the tests is in another place than their words for a day.
+        await fireEvent.press(await screen.findByRole("button", { name: /^Due date, Jan [45]$/ }));
         expect(await screen.findByRole("button", { name: "Due date, None" })).toBeOnTheScreen();
         expect(asked[1]).toMatchObject({ title: "Due date", ticked: ["2027-01-05"] });
         expect(bodies(server)).toEqual([
