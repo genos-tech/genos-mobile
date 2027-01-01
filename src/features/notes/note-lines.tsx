@@ -24,11 +24,14 @@ export function PlaceLine({
     first,
     last,
     spoken,
+    closed,
     onOpen,
 }: Place & {
     icon: SymbolViewProps["name"];
     name: string;
     count: number;
+    /** A closed milestone: faded, and said so. */
+    closed?: boolean;
     spoken?: ComponentProps<typeof CardRow>["spoken"];
     onOpen: () => void;
 }) {
@@ -39,17 +42,67 @@ export function PlaceLine({
             first={first}
             last={last}
             indent={ICON * scale + GAP}
-            label={`${name}, ${format(t.notes.count, { count })}`}
+            label={[name, closed ? t.notes.closed : "", format(t.notes.count, { count })]
+                .filter(Boolean)
+                .join(", ")}
             spoken={spoken}
             onPress={onOpen}
             style={{ flexDirection: "row", alignItems: "center", gap: GAP, paddingVertical: 12 }}
         >
-            <SymbolView name={icon} tintColor={colors.accentText} size={ICON * scale} />
-            <ThemedText style={{ flex: 1 }}>{name}</ThemedText>
+            <SymbolView
+                name={icon}
+                tintColor={closed ? colors.textTertiary : colors.accentText}
+                size={ICON * scale}
+            />
+            <ThemedText style={{ flex: 1, color: closed ? colors.textSecondary : colors.text }}>
+                {name}
+            </ThemedText>
             <ThemedText style={{ color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
                 {count}
             </ThemedText>
             <SymbolView name="chevron.forward" tintColor={colors.textTertiary} size={14 * scale} />
+        </CardRow>
+    );
+}
+
+/** Shows or hides the closed milestones: an eye, and how many there are. */
+export function ClosedLine({
+    count,
+    shown,
+    onToggle,
+}: {
+    count: number;
+    shown: boolean;
+    onToggle: () => void;
+}) {
+    const t = useMessages();
+    const scale = useIconScale();
+    return (
+        <CardRow
+            first
+            last
+            label={`${t.notes.closedMilestones}, ${count}`}
+            on={shown}
+            onPress={onToggle}
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: GAP,
+                minHeight: 44,
+                paddingVertical: 12,
+            }}
+        >
+            <SymbolView
+                name={shown ? "eye" : "eye.slash"}
+                tintColor={shown ? colors.accentText : colors.textTertiary}
+                size={ICON * scale}
+            />
+            <ThemedText style={{ flex: 1, color: shown ? colors.text : colors.textSecondary }}>
+                {t.notes.closedMilestones}
+            </ThemedText>
+            <ThemedText style={{ color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
+                {count}
+            </ThemedText>
         </CardRow>
     );
 }

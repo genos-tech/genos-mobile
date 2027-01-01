@@ -4,6 +4,11 @@ import {
     createNotes,
     findNotes,
     loadNotes,
+    milestoneNotes,
+    noteChats,
+    notesOfChat,
+    projectNotes,
+    taskProjects,
     type NoteLists,
     type NoteRow,
     shelfOf,
@@ -298,5 +303,78 @@ describe("before the tab is opened", () => {
         const lists = await loadNotes(slow, "team", "me", 2);
         expect(most).toBe(2);
         expect(lists).toEqual(await load(answers()));
+    });
+});
+
+describe("how the notes of tasks are filed", () => {
+    const task = (taskId: number, over: object = {}) => ({
+        taskId,
+        title: `Task ${taskId}`,
+        displayId: `KSK-${taskId}`,
+        isMilestone: false,
+        status: "WIP",
+        ...over,
+    });
+    const milestone = (taskId: number, status: string) =>
+        task(taskId, { isMilestone: true, status });
+    const taskRow = (noteId: number, over: object) =>
+        row(noteId, {
+            noteType: 2,
+            projectId: 1,
+            projectName: "Kiosk",
+            taskTitle: "A task",
+            isMilestone: false,
+            taskStatus: "WIP",
+            ancestors: [],
+            ...over,
+        });
+    const taskLists = () =>
+        load({
+            ...answers(),
+            "task/meta": [
+                // Below a task below an open milestone.
+                taskRow(11, { taskId: 3, ancestors: [milestone(10, "WIP"), task(2)] }),
+                // On a closed milestone's own task.
+                taskRow(12, { taskId: 20, isMilestone: true, taskStatus: "Closed" }),
+                taskRow(13, { taskId: 4 }),
+                taskRow(14, { taskId: 4, parentNoteId: 13 }),
+                // Another project, whose only note is in a closed milestone.
+                taskRow(15, {
+                    projectId: 2,
+                    projectName: "Shop",
+                    taskId: 31,
+                    ancestors: [milestone(30, "Rejected")],
+                }),
+            ],
+        });
+
+    test("by project and by the nearest milestone; closed ones only when asked for", async () => {
+        const lists = await taskLists();
+        expect(taskProjects(lists, false)).toEqual({
+            projects: [{ id: 1, name: "Kiosk", count: 3 }],
+            notes: [],
+            closed: 2,
+        });
+        expect(taskProjects(lists, true).projects).toEqual([
+            { id: 1, name: "Kiosk", count: 4 },
+            { id: 2, name: "Shop", count: 1 },
+        ]);
+
+        const kiosk = projectNotes(lists, 1, false);
+        expect(kiosk.milestones).toEqual([{ id: 10, name: "Task 10", count: 1, closed: false }]);
+        expect(kiosk.closed).toBe(1);
+        expect(kiosk.notes.map(({ id, depth }) => [id, depth])).toEqual([
+            ["13", 0],
+            ["14", 1],
+        ]);
+        expect(projectNotes(lists, 1, true).milestones.map(({ id }) => id)).toEqual([10, 20]);
+        expect(milestoneNotes(lists, 1, 10).map(({ id }) => id)).toEqual(["11"]);
+    });
+
+    test("by chat", async () => {
+        const lists = await load(answers());
+        const [chat] = noteChats(lists);
+        expect(chat).toMatchObject({ name: "Front desk", count: 1 });
+        expect(notesOfChat(lists, chat!.id)).toHaveLength(1);
     });
 });

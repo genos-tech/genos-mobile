@@ -22,6 +22,10 @@ const TEXTS = {
         ],
         team: ["Screen spec for the small kiosk", "Why visitors leave the ticket line"],
         task: "Decision: the ticket button moves down",
+        projects: ["Kiosk", "Gift shop"],
+        milestones: ["Pilot at the north entrance", "First prototype"],
+        taskNotes: ["Test plan for the pilot", "What the prototype taught us", "Price labels"],
+        inShop: "GFT-31 Labels for the shelves",
         inTask: "KSK-214 Opening hours text is cut off",
         chat: "Printer test results",
         inChat: "Kiosk launch",
@@ -48,6 +52,10 @@ const TEXTS = {
         ],
         team: ["小型キオスクの画面仕様", "来館者が券売の列を離れる理由"],
         task: "決定: チケットのボタンを下へ動かす",
+        projects: ["キオスク", "ミュージアムショップ"],
+        milestones: ["北口での試験導入", "最初の試作"],
+        taskNotes: ["試験導入のテスト計画", "試作でわかったこと", "値札"],
+        inShop: "GFT-31 棚の表示",
         inTask: "KSK-214 開館時間の文字が切れている",
         chat: "印刷テストの結果",
         inChat: "キオスクの公開",
@@ -129,6 +137,21 @@ export async function fillWithTestNotes(
         at: now - hours * HOUR,
         ...over,
     });
+    const taskNote = (
+        id: number,
+        title: string,
+        hours: number,
+        place: string,
+        project: number,
+        milestone?: number
+    ) =>
+        note(id, title, hours, {
+            section: "task",
+            kind: "task",
+            place,
+            project,
+            ...(milestone && { milestone }),
+        });
     const notes = [
         note(1, t.mine[0]!, 0.3, {}),
         note(2, t.mine[1]!, 26, { folder: 2 }),
@@ -137,14 +160,31 @@ export async function fillWithTestNotes(
         note(5, t.mine[4]!, 30, { folder: 2, parent: "test-note-2" }),
         note(6, t.team[0]!, 24 * 3, { section: "team", folder: 4 }),
         note(7, t.team[1]!, 24 * 12, { section: "team", folder: 3 }),
-        note(8, t.task, 24 * 4, { section: "task", kind: "task", place: t.inTask }),
-        note(9, t.chat, 24 * 3.2, { section: "chat", kind: "chat", place: t.inChat }),
+        taskNote(8, t.task, 24 * 4, t.inTask, 1),
+        note(9, t.chat, 24 * 3.2, {
+            section: "chat",
+            kind: "chat",
+            place: t.inChat,
+            link: { chatId: "test-chat-1", chatType: "gm" },
+        }),
+        taskNote(10, t.taskNotes[0]!, 24 * 5, t.inTask, 1, 180),
+        taskNote(11, t.taskNotes[1]!, 24 * 40, t.inTask, 1, 150),
+        taskNote(12, t.taskNotes[2]!, 24 * 6, t.inShop, 2),
     ];
     const recent = [0, 1, 5, 8, 7, 2, 6].map((index) => notes[index]!);
     const value: NoteLists =
         Settings.get("genosTestNotes") === "empty"
             ? { notes: [], folders: [], recent: [] }
-            : { notes, folders, recent };
+            : {
+                  notes,
+                  folders,
+                  recent,
+                  projects: t.projects.map((name, index) => ({ id: index + 1, name })),
+                  milestones: [
+                      { id: 180, title: t.milestones[0]!, closed: false },
+                      { id: 150, title: t.milestones[1]!, closed: true },
+                  ],
+              };
     await store.setMark("notes", JSON.stringify({ at: now - 12 * 60_000, value }));
     for (const [index, copy] of testCopies(t).entries()) {
         const key = noteCopyKey("personal", `test-note-${index + 1}`);

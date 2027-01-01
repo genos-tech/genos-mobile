@@ -1,5 +1,5 @@
 /** The list that the tab, a folder and the search have in common. */
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
@@ -25,9 +25,10 @@ import { format } from "@shared/format";
 import { keyOf, type NoteRow, type Section, type ShelfNote } from "@shared/notes";
 import type { Starred } from "@shared/note-folders";
 
-import { NoteLine, PlaceLine } from "./note-lines";
+import { ClosedLine, NoteLine, PlaceLine } from "./note-lines";
 import { useFreshFavorites, useNoteFavorites } from "./use-note-favorites";
 import type { ShownNotes } from "./use-notes";
+import { paramsOf, type Within } from "./use-notes-place";
 
 export type ListRow =
     | { key: string; heading: string }
@@ -38,10 +39,15 @@ export type ListRow =
           count: number;
           section: Section;
           folder?: number;
+          /** A project, a milestone or a chat of the section. */
+          within?: Within;
+          closed?: boolean;
           /** What a folder can be done with, held or through a screen reader. */
           actions?: RowAction[];
       } & Place)
     | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place)
+    /** The row that shows or hides the closed milestones. */
+    | { key: string; closedCount: number; shown: boolean; onToggle: () => void }
     | ({
           key: string;
           /** The key of the heading of its list. */
@@ -52,10 +58,12 @@ export type ListRow =
           onToggle: () => void;
       } & Place);
 
-const pathOf = (section: Section, folder?: number) =>
-    `/notes/${section}${folder === undefined ? "" : `?folder=${folder}`}` as const;
-export const openSection = (section: Section, folder?: number) =>
-    router.push(pathOf(section, folder));
+const pathOf = (section: Section, within: Within = {}) => {
+    const query = new URLSearchParams(paramsOf(within)).toString();
+    return `/notes/${section}${query ? `?${query}` : ""}` as const;
+};
+export const openSection = (section: Section, within?: Within) =>
+    router.push(pathOf(section, within) as Href);
 
 const openNote = ({ id, kind }: NoteRow) => openScreen({ screen: "note", id, kind });
 
@@ -134,6 +142,14 @@ export function NoteList({
                             item.onToggle();
                         }}
                     />
+                ) : "closedCount" in item ? (
+                    <View style={{ paddingTop: spacing.md }}>
+                        <ClosedLine
+                            count={item.closedCount}
+                            shown={item.shown}
+                            onToggle={item.onToggle}
+                        />
+                    </View>
                 ) : "note" in item ? (
                     // Held: a look at it, and its star.
                     <Peekable
@@ -166,7 +182,7 @@ export function NoteList({
                 ) : (
                     <Peekable
                         peek={null}
-                        path={pathOf(item.section, item.folder)}
+                        path={pathOf(item.section, item.within ?? { folder: item.folder })}
                         actions={item.actions}
                     >
                         <PlaceLine
@@ -176,7 +192,10 @@ export function NoteList({
                             first={item.first}
                             last={item.last}
                             spoken={item.actions && spokenActions(...item.actions)}
-                            onOpen={() => openSection(item.section, item.folder)}
+                            closed={item.closed}
+                            onOpen={() =>
+                                openSection(item.section, item.within ?? { folder: item.folder })
+                            }
                         />
                     </Peekable>
                 )
