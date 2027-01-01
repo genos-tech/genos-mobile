@@ -150,7 +150,7 @@ export function WelcomeScreen() {
                 : null;
 
     return (
-        <FormScreen onLayout={() => markScreenOpened("welcome")}>
+        <FormScreen bare onLayout={() => markScreenOpened("welcome")}>
             <View style={{ gap: spacing.xs }}>
                 <ThemedText variant="secondary">{t.welcome.title}</ThemedText>
                 <ThemedText variant="title" accessibilityRole="header" selectable>

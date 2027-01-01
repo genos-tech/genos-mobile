@@ -1,5 +1,8 @@
 {
-    "platforms": ["apple"],
+    "platforms": ["apple", "android"],
+    "android": {
+        "modules": ["expo.modules.genostransfer.TransferModule"]
+    },
     "apple": {
         "modules": ["TransferModule"],
         "appDelegateSubscribers": ["WebCacheOff"]
