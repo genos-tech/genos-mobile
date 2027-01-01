@@ -6,6 +6,7 @@ import { showToast } from "@/features/safety/toast";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
+import { working } from "@/features/working/working";
 import { type Thing, thingKey } from "@shared/huddle-things";
 
 import { openCall, titleOf, useCall } from "./huddle";
@@ -69,7 +70,9 @@ export function useOnCall(thing: Thing | null): OnCall | null {
     const on = call.things.some((one) => thingKey(one) === thingKey(thing));
     const run = async () => {
         haptics.selection();
-        const failed = await (on ? openCall()?.takeOff(thing) : openCall()?.putOn(thing));
+        const failed = await working(on ? "removing" : "adding", async () =>
+            on ? openCall()?.takeOff(thing) : openCall()?.putOn(thing)
+        );
         if (failed) haptics.error();
         showToast(
             failed

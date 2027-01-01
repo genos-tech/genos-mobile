@@ -6,9 +6,11 @@ import { viaApp, writtenBy } from "@shared/via-app";
 
 import { activity } from "./helpers/inbox";
 
-test("only the two names the server gives have a mark", () => {
+test("only the names the server gives have a mark", () => {
     expect(viaApp({ kind: "oauth", app: "claude" })).toBe("claude");
     expect(viaApp({ kind: "api_key", app: "chatgpt" })).toBe("chatgpt");
+    expect(viaApp({ kind: "api_key", app: "cursor" })).toBe("cursor");
+    expect(viaApp({ kind: "oauth", app: "windsurf" })).toBe("windsurf");
     for (const via of [
         undefined,
         null,

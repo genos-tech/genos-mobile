@@ -7,6 +7,7 @@ import { Alert } from "react-native";
 
 import { useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 
 export function NotNotified() {
@@ -26,9 +27,11 @@ export function NotNotified() {
                     {
                         text: report.scope === "project" ? words.addToProject : words.add,
                         onPress: () => {
-                            void data.addMembers(report).then((failed) => {
-                                if (failed.length) Alert.alert(words.failed);
-                            });
+                            void working("adding", () => data.addMembers(report)).then(
+                                (failed) => {
+                                    if (failed.length) Alert.alert(words.failed);
+                                }
+                            );
                         },
                     },
                 ]);

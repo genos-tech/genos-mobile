@@ -2021,6 +2021,32 @@ export const es: Messages = {
             body: "Compártelo de nuevo desde la otra app.",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "No está en este proyecto",
+        addToProject: "Añadir al proyecto",
+        askMember: "Pedir a un miembro",
+        addAndAssignTitle: "¿Añadir a {name} a {project} y asignar?",
+        addTitle: "¿Añadir a {name} a {project}?",
+        addBody: "Verá las tareas, las notas y el chat del proyecto.",
+        addAndAssign: "Añadir y asignar",
+        add: "Añadir",
+        cancel: "Cancelar",
+        cannotTitle: "{name} no está en {project}",
+        cannotBody: "Pide a un miembro del proyecto que añada a esta persona.",
+        failedTitle: "No se ha añadido",
+        failed: "Inténtalo de nuevo o pide ayuda a un miembro del proyecto.",
+    },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "Añadiendo…",
+        creating: "Creando…",
+        deleting: "Eliminando…",
+        preparing: "Preparando…",
+        removing: "Quitando…",
+        saving: "Guardando…",
+        working: "En curso…",
+    },
     error: {
         title: "Algo salió mal",
         body: "No se pudo mostrar la pantalla.",

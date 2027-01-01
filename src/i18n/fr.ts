@@ -2025,6 +2025,32 @@ export const fr: Messages = {
             body: "Partagez-le à nouveau depuis l’autre app.",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "Pas dans ce projet",
+        addToProject: "Ajouter au projet",
+        askMember: "Demander à un membre",
+        addAndAssignTitle: "Ajouter {name} à {project} et assigner ?",
+        addTitle: "Ajouter {name} à {project} ?",
+        addBody: "Cette personne verra les tâches, les notes et le chat du projet.",
+        addAndAssign: "Ajouter et assigner",
+        add: "Ajouter",
+        cancel: "Annuler",
+        cannotTitle: "{name} n’est pas dans {project}",
+        cannotBody: "Demandez à un membre du projet d’ajouter cette personne.",
+        failedTitle: "Ajout impossible",
+        failed: "Réessayez ou demandez à un membre du projet.",
+    },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "Ajout…",
+        creating: "Création…",
+        deleting: "Suppression…",
+        preparing: "Préparation…",
+        removing: "Retrait…",
+        saving: "Enregistrement…",
+        working: "En cours…",
+    },
     error: {
         title: "Une erreur est survenue",
         body: "Impossible d’afficher l’écran.",

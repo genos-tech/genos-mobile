@@ -1992,6 +1992,32 @@ export const zh: Messages = {
             body: "请从另一个应用中重新分享。",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "不在此项目中",
+        addToProject: "添加到项目",
+        askMember: "请成员添加",
+        addAndAssignTitle: "将 {name} 添加到 {project} 并指派？",
+        addTitle: "将 {name} 添加到 {project}？",
+        addBody: "对方将能看到该项目的任务、笔记和聊天。",
+        addAndAssign: "添加并指派",
+        add: "添加",
+        cancel: "取消",
+        cannotTitle: "{name} 不在 {project} 中",
+        cannotBody: "请让项目成员添加此人。",
+        failedTitle: "未能添加",
+        failed: "请重试，或请项目成员帮忙。",
+    },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "正在添加…",
+        creating: "正在创建…",
+        deleting: "正在删除…",
+        preparing: "正在准备…",
+        removing: "正在移除…",
+        saving: "正在保存…",
+        working: "正在处理…",
+    },
     error: {
         title: "出了点问题",
         body: "无法显示此页面。",

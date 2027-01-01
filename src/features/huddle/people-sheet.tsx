@@ -1,7 +1,7 @@
 /** Who is in the call, and who of its chat is not and can be rung into it, one by one. */
 import { Stack, useIsFocused, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -67,6 +67,9 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
     const live = useLiveHuddle(call?.channelId ?? "");
     const [query, setQuery] = useState("");
     const [problem, setProblem] = useState<string | null>(null);
+    /** Who is being rung: the button shows it until the server has answered. */
+    const [asking, setAsking] = useState<ReadonlySet<string>>(new Set());
+    const asked = useRef(new Set<string>());
 
     const people = useMemo(() => call?.people ?? [], [call?.people]);
     // As this phone sees it and as the server does: either one changes the list.
@@ -125,9 +128,14 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
     const rows = everyone ? [...here, ...missing] : [...missing, ...here];
 
     const ring = async (userId: string, name: string) => {
+        if (asked.current.has(userId)) return;
+        asked.current.add(userId);
         haptics.selection();
         setProblem(null);
+        setAsking(new Set(asked.current));
         const why = await openCall()?.ring(userId);
+        asked.current.delete(userId);
+        setAsking(new Set(asked.current));
         if (!why) return;
         haptics.error();
         setProblem(why === "tooMany" ? words.tooMany : format(words.ringFailed, { name }));
@@ -173,6 +181,7 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
                             userId={item.away}
                             place={item.place}
                             until={call.rung.get(item.away)}
+                            busy={asking.has(item.away)}
                             onRing={() => void ring(item.away, item.name)}
                         />
                     )
@@ -257,12 +266,14 @@ function Away({
     userId,
     place,
     until,
+    busy,
     onRing,
 }: {
     name: string;
     userId: string;
     place: Place;
     until?: number;
+    busy: boolean;
     onRing: () => void;
 }) {
     const words = useMessages().huddle.invite;
@@ -277,7 +288,7 @@ function Away({
                 {/* On a line of its own it starts where the name does. */}
                 <View style={large && { flexBasis: "100%", paddingStart: FACE + LINE.gap }}>
                     {until === undefined ? (
-                        <RingButton name={name} onPress={onRing} />
+                        <RingButton name={name} busy={busy} onPress={onRing} />
                     ) : (
                         <Rings until={until} name={name} onRing={onRing} label={words.ringing} />
                     )}
@@ -287,7 +298,15 @@ function Away({
     );
 }
 
-function RingButton({ name, onPress }: { name: string; onPress: () => void }) {
+function RingButton({
+    name,
+    busy,
+    onPress,
+}: {
+    name: string;
+    busy?: boolean;
+    onPress: () => void;
+}) {
     const words = useMessages().huddle.invite;
     return (
         <Button
@@ -296,6 +315,7 @@ function RingButton({ name, onPress }: { name: string; onPress: () => void }) {
             title={words.ring}
             spoken={format(words.ringName, { name })}
             icon={<SymbolView name="bell.fill" tintColor={colors.accentText} size={16} />}
+            busy={busy}
             onPress={onPress}
         />
     );

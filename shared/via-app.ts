@@ -1,13 +1,19 @@
 /**
- * The AI apps that get their own mark. The list is the web app's: only these two exact names, which
+ * The AI apps that get their own mark. The list is the web app's: only these exact names, which
  * the server itself gives. Anything else is some app, with no mark.
  */
-export type ViaApp = "claude" | "chatgpt";
+const VIA_APPS = ["claude", "chatgpt", "cursor", "windsurf"] as const;
+export type ViaApp = (typeof VIA_APPS)[number];
 
-export const VIA_APP_NAMES: Record<ViaApp, string> = { claude: "Claude", chatgpt: "ChatGPT" };
+export const VIA_APP_NAMES: Record<ViaApp, string> = {
+    claude: "Claude",
+    chatgpt: "ChatGPT",
+    cursor: "Cursor",
+    windsurf: "Windsurf",
+};
 
 export const appFamily = (value: unknown): ViaApp | undefined =>
-    value === "claude" || value === "chatgpt" ? value : undefined;
+    VIA_APPS.find((app) => app === value);
 
 /** The app a message, a comment or a change was written through, from its `via`. */
 export function viaApp(via: unknown): ViaApp | undefined {

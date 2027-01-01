@@ -1989,6 +1989,32 @@ export const ja: Messages = {
             body: "元のアプリからもう一度共有してください。",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "このプロジェクトに未参加",
+        addToProject: "プロジェクトに追加",
+        askMember: "メンバーに依頼",
+        addAndAssignTitle: "{name}さんを{project}に追加して担当にしますか？",
+        addTitle: "{name}さんを{project}に追加しますか？",
+        addBody: "プロジェクトのタスク、ノート、チャットが見られるようになります。",
+        addAndAssign: "追加して担当にする",
+        add: "追加",
+        cancel: "キャンセル",
+        cannotTitle: "{name}さんは{project}に参加していません",
+        cannotBody: "プロジェクトのメンバーに追加を依頼してください。",
+        failedTitle: "追加できませんでした",
+        failed: "もう一度試すか、プロジェクトのメンバーに依頼してください。",
+    },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "追加しています…",
+        creating: "作成しています…",
+        deleting: "削除しています…",
+        preparing: "準備しています…",
+        removing: "外しています…",
+        saving: "保存しています…",
+        working: "処理しています…",
+    },
     error: {
         title: "問題が発生しました",
         body: "この画面を表示できませんでした。",

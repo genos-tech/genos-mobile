@@ -65,8 +65,13 @@ export async function fillWithTestProject(
             members: [
                 member(userId, "Mika Lund", "owner"),
                 member("daniel", "Daniel Reyes", "editor"),
-                member("ben", forStore("Ben Okafor"), "editor"),
-                member("clara", "Clara Lind", "viewer", ja ? "印刷パートナー" : "Print partner"),
+                member(testId("Ben Okafor"), forStore("Ben Okafor"), "editor"),
+                member(
+                    testId("Clara Lind"),
+                    "Clara Lind",
+                    "viewer",
+                    ja ? "印刷パートナー" : "Print partner"
+                ),
             ],
             labels: [
                 { id: 1, name: ja ? "ハードウェア" : "Hardware" },

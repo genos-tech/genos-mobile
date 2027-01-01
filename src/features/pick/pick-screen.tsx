@@ -37,6 +37,14 @@ export function PickScreen() {
 
     const wanted = query.trim().toLocaleLowerCase();
     const shown = request.options.filter(({ name }) => name.toLocaleLowerCase().includes(wanted));
+    // Where the list has a second part, each part is a card of its own.
+    const second = shown.findIndex((one) => one.startsPart);
+    const place = (index: number) =>
+        second <= 0
+            ? placeOf(index, shown.length)
+            : index < second
+              ? placeOf(index, second)
+              : placeOf(index - second, shown.length - second);
     const isOn = (option: PickOption) =>
         request.multiple ? ticked.has(option.key) : !!option.selected;
     const pick = (option: PickOption) => {
@@ -84,7 +92,7 @@ export function PickScreen() {
                 }}
                 renderItem={({ item, index }) => (
                     <CardRow
-                        {...placeOf(index, shown.length)}
+                        {...place(index)}
                         onSheet
                         label={item.name}
                         selected={isOn(item)}
@@ -95,6 +103,7 @@ export function PickScreen() {
                             gap: spacing.sm,
                             minHeight: 52,
                             paddingVertical: spacing.sm,
+                            ...(second > 0 && index === second && { marginTop: spacing.md }),
                         }}
                     >
                         <View style={{ flex: 1, alignItems: "flex-start" }}>{item.shown}</View>

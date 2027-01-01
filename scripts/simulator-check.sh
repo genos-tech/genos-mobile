@@ -6,8 +6,9 @@
 # A screen whose picture stays empty fails too.
 # Usage: simulator-check.sh <App.app> <output folder> [<share> <of how many>]
 # With a share, this machine takes its part of the list below and others take the rest, check by
-# check. The first one takes a quarter fewer: it also runs the tap tests, which take about as long as
-# those pictures. `<output folder>.txt` says what became of each check, for `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
+# check. The first one takes 3 for every 5 of the others: it also runs the tap tests, which take about
+# as long as the pictures it leaves out. `<output folder>.txt` says what became of each check, for
+# `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
 # app after its check go inside `if [ "$taken" ]; then`.
 set -euo pipefail
 
@@ -284,12 +285,21 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
-    # In every `4 * shares - 1` checks the first part takes three, each other one four.
-    if [ $(((asked % (4 * shares - 1) + 1) % shares + 1)) = "$share" ]; then taken=1; fi
+    # In every `5 * shares - 2` checks the first part takes three, each other one five: first all
+    # take turns three times, then all but the first twice.
+    local turn=$((asked % (5 * shares - 2))) part
+    if [ "$turn" -lt $((3 * shares)) ]; then
+        part=$((turn % shares + 1))
+    else
+        part=$(((turn - 3 * shares) % (shares - 1) + 2))
+    fi
+    if [ "$part" = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
-    # The lines after such a check ask a server on this machine what it heard, so every machine
-    # takes it.
-    case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    # The lines after such a check may ask a server on this machine what it heard, so every machine
+    # takes it. Not with `one_mac` set: then any such lines are inside `if [ "$taken" ]`.
+    if [ -z "${one_mac:-}" ]; then
+        case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    fi
     if [ -z "$taken" ]; then
         echo "OTHER $1" >>"$out.txt"
         return
@@ -1097,6 +1107,21 @@ for one in priority effort assignee; do
     check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
 done
 check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+# An assignee who is not in the project: the mark on the task, and the question before adding.
+outsider=("${task[@]}" -genosTestOutsider 1)
+check task-outsider-light light task "${outsider[@]}"
+check task-outsider-dark dark task "${outsider[@]}"
+check task-outsider-japanese light task "${outsider[@]}" "${japanese[@]}"
+largest task-outsider-large-text light task "${outsider[@]}"
+check task-outsider-list-light light task-assignee "${outsider[@]}" -genosTestPress task-assignee
+check task-outsider-ask-light light task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
+check task-outsider-ask-dark dark task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
+check task-outsider-ask-japanese light task-assignee-outside "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-assignee-outside
+largest task-outsider-ask-large-text light task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
 check task-status-japanese light task-status "${task[@]}" "${japanese[@]}" \
     -genosTestPress task-status
 largest task-status-large-text light task-status "${task[@]}" -genosTestPress task-status
@@ -1149,6 +1174,12 @@ check note-move-light light move-note "${move[@]}"
 check note-move-dark dark move-note "${move[@]}"
 more check note-move-japanese light move-note "${move[@]}" "${japanese[@]}"
 largest note-move-large-text light move-note "${move[@]}"
+# The sign that something is on its way to the server: over a note, and over a sheet.
+check working-light light working-sign "${note[@]}" -genosTestPress working-sign
+check working-dark dark working-sign "${note[@]}" -genosTestPress working-sign
+check working-japanese light working-sign "${note[@]}" -genosTestPress working-sign "${japanese[@]}"
+largest working-large-text light working-sign "${note[@]}" -genosTestPress working-sign
+check working-over-sheet-light light working-sign "${move[@]}" -genosTestPress working-sign
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
@@ -1327,16 +1358,19 @@ stand_in=$!
 trap 'kill "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 50); do [ -s "$heard" ] && break || sleep 0.2; done
 stream=("${genos[@]}" -genosTestAskServer "http://localhost:$(head -1 "$heard")")
-check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
-check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
+# Long ones (the end of an answer takes a minute and a half), so one Mac takes each, not all.
+one_mac=1 check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
+one_mac=1 check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
 stopped_before="$(grep -c "closed by the app" "$heard" || true)"
-check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
-if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
-    echo "PASS ask-live-stop: the server heard of it."
-else
-    echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
-    cat "$heard"
-    failed=$((failed + 1))
+one_mac=1 check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
+if [ "$taken" ]; then
+    if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
+        echo "PASS ask-live-stop: the server heard of it."
+    else
+        echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
+        cat "$heard"
+        failed=$((failed + 1))
+    fi
 fi
 
 # A page of the web app as it last opened, which stands in for it while it loads: a board made here is

@@ -11,6 +11,7 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { useTestPress } from "@/platform/test-press";
+import { working } from "@/features/working/working";
 import { ApiError } from "@shared/api";
 import type { TaskPage } from "@shared/task-server";
 
@@ -76,7 +77,7 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
                     title: t.tasks.deleteTask,
                     destructive: true,
                     run: () =>
-                        void tasks.remove(task.id).then(
+                        void working("deleting", () => tasks.remove(task.id)).then(
                             () => {
                                 haptics.success();
                                 router.back();
@@ -97,8 +98,9 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
         if (tasks.isOffline()) return Alert.alert(words.title, words.offline);
         busy.current = true;
         setMaking(true);
-        tasks
-            .ask((server) => server.addNote(task.id, projectId, task.title))
+        working("creating", () =>
+            tasks.ask((server) => server.addNote(task.id, projectId, task.title))
+        )
             .then(
                 (made) => {
                     tasks.forgetBeside(`note:${task.id}`);

@@ -10,6 +10,7 @@ import { useMessages } from "@/i18n";
 import { askName } from "@/platform/ask-name";
 import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import { ApiError } from "@shared/api";
 import { contentsOf, type FolderSection, heldBy, problemOf, rightsOf } from "@shared/note-folders";
@@ -68,7 +69,9 @@ export function useFolderActions() {
             cancel: words.cancel,
             done: (name) => {
                 const create = (visibility: "public" | "private" | null) =>
-                    void run(() => does.create(section, name, parent, visibility));
+                    void run(() =>
+                        working("creating", () => does.create(section, name, parent, visibility))
+                    );
                 // Only a team folder at the top has nothing to take its access from.
                 if (section !== "team" || parent !== null) return create(null);
                 choose(
@@ -89,7 +92,8 @@ export function useFolderActions() {
             value: folder.name,
             save: words.save,
             cancel: words.cancel,
-            done: (name) => void run(async () => does?.rename(folder, name)),
+            done: (name) =>
+                void run(() => working("saving", async () => does?.rename(folder, name))),
         });
     }
 
@@ -129,12 +133,12 @@ export function useFolderActions() {
                 onPress: () =>
                     void run(async () => {
                         // The question may have stood for a while.
-                        const now = await readFolder(folder.id);
+                        const now = await working("deleting", () => readFolder(folder.id));
                         if (now === undefined) return;
                         if (now === null) return then?.();
                         const before = new Set(told.held);
                         if (now.held.some((one) => !before.has(one))) return ask(now, then);
-                        await does?.remove(now.folder);
+                        await working("deleting", async () => does?.remove(now.folder));
                         haptics.success();
                         then?.();
                     }),

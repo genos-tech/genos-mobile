@@ -9,6 +9,7 @@ import { openScreen } from "@/features/links/open-address";
 import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import {
     ACTIVE,
@@ -48,7 +49,7 @@ export function useRelations(task: TaskPage["task"]): RelationRow[] {
         setBusy(true);
         haptics.selection();
         try {
-            await tasks.relate(id, work);
+            await working("saving", () => tasks.relate(id, work));
         } catch (error) {
             say(whyNot(error));
         } finally {
@@ -61,7 +62,8 @@ export function useRelations(task: TaskPage["task"]): RelationRow[] {
         if (!tasks || projectId === null) return;
         if (tasks.isOffline()) return say("offline");
         const key = `project:${projectId}` as const;
-        await tasks.refresh(key);
+        // The list to choose from is read first.
+        await working("working", () => tasks.refresh(key));
         const page = tasks.get(key).value as ProjectPage | null;
         if (!page) return say("failed");
         const not = new Set([id, ...taken.map((one) => one.id)]);
