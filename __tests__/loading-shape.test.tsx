@@ -18,7 +18,7 @@ import {
     dashboardPage,
     descriptionPage,
     notePage,
-    projectPage,
+    projectSetupPage,
     settingsPage,
 } from "@shared/web-address";
 
@@ -49,7 +49,7 @@ test.each<[string, LoadingShape]>([
     [notePage("chat", "3", reader), "note"],
     [descriptionPage(4, "5", reader), "description"],
     [boardPage(4, reader), "board"],
-    [projectPage(4, reader), "project"],
+    [projectSetupPage(4, reader), "settings"],
     [dashboardPage(reader), "dashboard"],
     [settingsPage(reader), "settings"],
     [settingsPage(reader, "account"), "settings"],

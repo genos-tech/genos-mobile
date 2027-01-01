@@ -773,7 +773,7 @@ export const hi: Messages = {
         searchOffline: "ऑफ़लाइन। सिर्फ़ इस iPhone के टास्क में खोजा जाता है",
         dashboard: "डैशबोर्ड",
         board: "बोर्ड",
-        manage: "प्रोजेक्ट प्रबंधित करें",
+        manage: "टैग, स्थिति और फ़ील्ड",
         projectGone: {
             title: "यह प्रोजेक्ट उपलब्ध नहीं है",
             body: "इसे हटा दिया गया है, या आप अब इसमें नहीं हैं।",

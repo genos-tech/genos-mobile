@@ -776,7 +776,7 @@ export const ar: Messages = {
         searchOffline: "غير متصل. يقتصر البحث على المهام الموجودة على هذا الـ iPhone",
         dashboard: "لوحة المعلومات",
         board: "اللوحة",
-        manage: "إدارة المشروع",
+        manage: "الوسوم والحالات والحقول",
         projectGone: {
             title: "هذا المشروع غير متاح",
             body: "تم حذفه، أو لم تعد عضوًا فيه.",

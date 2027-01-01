@@ -772,7 +772,7 @@ export const zh: Messages = {
         searchOffline: "离线。仅搜索此 iPhone 上的任务",
         dashboard: "仪表板",
         board: "看板",
-        manage: "管理项目",
+        manage: "标签、状态和字段",
         projectGone: {
             title: "此项目不可用",
             body: "它已被删除，或你已不在其中。",

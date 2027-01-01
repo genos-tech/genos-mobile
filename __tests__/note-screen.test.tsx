@@ -10,7 +10,7 @@ import {
     dashboardPage,
     descriptionPage,
     notePage,
-    projectPage,
+    projectSetupPage,
     settingsPage,
 } from "@shared/web-address";
 import { isAllowedAddress, pageUrl } from "@shared/web-part";
@@ -59,7 +59,7 @@ test.each([
     [settingsPage(reader), "/app/workspace/settings", null],
     [dashboardPage(reader), "/app/workspace/tasks", "today"],
     [boardPage(3, reader), "/app/workspace/tasks/project/3", "board"],
-    [projectPage(3, reader), "/app/workspace/tasks/project/3", null],
+    [projectSetupPage(3, reader), "/app/workspace/tasks/project/3", "setup"],
 ])("%s", (page, path, view) => {
     const more = view ? `&view=${view}` : "";
     expect(page).toBe(`${path}?team=t%201%26x%3D2&lang=ja&bar=1${more}`);
@@ -103,7 +103,7 @@ test("a link in a note opens a screen of the app, and other sites outside it", a
 test.each([
     ["/dashboard", dashboardPage, ""],
     ["/project/3/board", (who: typeof reader) => boardPage(3, who), "Board"],
-    ["/project/3/manage", (who: typeof reader) => projectPage(3, who), ""],
+    ["/project/3/manage", (who: typeof reader) => projectSetupPage(3, who), ""],
     ["/settings", settingsPage, ""],
 ] as const)("%s is a page of the web app, and leads back", async (path, page, title) => {
     await renderRouter(app, { initialUrl: "/" });
