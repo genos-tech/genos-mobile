@@ -924,7 +924,6 @@ export const en = {
         coming: "Upcoming",
         doneToday: "Completed today",
         noneToday: "Nothing for today",
-        showAll: "Show all {count}",
         untitled: "Untitled to-do",
         empty: {
             title: "All caught up",

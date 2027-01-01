@@ -935,7 +935,6 @@ export const hi: Messages = {
         coming: "आगामी",
         doneToday: "आज पूरे हुए",
         noneToday: "आज के लिए कुछ नहीं",
-        showAll: "सभी {count} दिखाएँ",
         untitled: "बिना शीर्षक वाला टू-डू",
         empty: {
             title: "सब कुछ पूरा",

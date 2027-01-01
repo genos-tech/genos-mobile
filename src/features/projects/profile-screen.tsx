@@ -1,6 +1,6 @@
 /** What a project is, who is in it, and what this person can change about it. */
 import { router, Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -16,9 +16,9 @@ import {
     HEAD_PICTURE,
     PersonRow,
     ProfileHead,
-    ShowAllRow,
 } from "@/components/profile";
 import { placeOf } from "@/components/rows";
+import { ShowMoreRow, useShowAll } from "@/components/show-more-row";
 import { memberMenu, ownerRows, type Row } from "@/features/people/managed-rows";
 import { openPerson } from "@/features/people/open-person";
 import { useSessionState } from "@/features/session/session";
@@ -51,7 +51,8 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
     const { answer, failed, retry } = useProjectProfile(id);
     const profile = answer === "gone" ? null : answer;
     const manage = useManagingProject(id, profile);
-    const [all, setAll] = useState(false);
+    const { isOpen, toggle } = useShowAll();
+    const all = isOpen(`project:${id}:members`);
 
     useEffect(() => {
         if (profile) onReady?.();
@@ -90,7 +91,8 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
     const named = (member: ProfileMember) => ({ ...member, name: member.name || t.chat.someone });
     const heirs = members.filter((one) => one.userId !== me).map(named);
     const shown = firstOf(members, all);
-    const cut = shown.length < members.length;
+    /** The card ends with the row that shows the rest, and closes it again. */
+    const long = firstOf(members, false).length < members.length;
     const adds = canAddPeople(profile, me);
     const details = [
         profile.code && { name: t.project.code, value: profile.code },
@@ -180,10 +182,14 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
     );
     const foot = (
         <View style={{ paddingBottom: spacing.lg }}>
-            {cut ? (
-                <ShowAllRow
-                    text={format(t.chatPage.showAll, { count: members.length })}
-                    onPress={() => setAll(true)}
+            {long ? (
+                <ShowMoreRow
+                    count={members.length}
+                    list={t.project.members}
+                    open={all}
+                    first={false}
+                    last
+                    onPress={() => toggle(`project:${id}:members`)}
                 />
             ) : null}
             <Heading text={t.project.details} count={0} />
@@ -223,7 +229,7 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
                     <PersonRow
                         place={{
                             first: index === 0 && !adds,
-                            last: !cut && index === shown.length - 1,
+                            last: !long && index === shown.length - 1,
                         }}
                         name={
                             item.userId === me

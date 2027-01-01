@@ -2,7 +2,8 @@
  * A list whose rows are swiped, and where the others close the gap of one that leaves. Rows that
  * move for another reason, such as a search or news from the server, are at their place at once.
  */
-import type { FlatListProps } from "react-native";
+import type { Ref } from "react";
+import type { FlatList, FlatListProps } from "react-native";
 import Animated, {
     Easing,
     type ILayoutAnimationBuilder,
@@ -50,7 +51,7 @@ function closeGap(values: LayoutAnimationsValues) {
     };
 }
 
-export function MovingList<Item>(props: FlatListProps<Item>) {
+export function MovingList<Item>(props: FlatListProps<Item> & { ref?: Ref<FlatList<Item>> }) {
     return (
         <Animated.FlatList<Item>
             onScrollBeginDrag={closeSwiped}

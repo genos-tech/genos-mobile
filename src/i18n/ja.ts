@@ -926,7 +926,6 @@ export const ja: Messages = {
         coming: "今後",
         doneToday: "今日完了",
         noneToday: "今日の To-Do はありません",
-        showAll: "{count}件すべて表示",
         untitled: "無題の To-Do",
         empty: {
             title: "すべて完了しました",

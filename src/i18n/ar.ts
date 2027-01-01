@@ -939,7 +939,6 @@ export const ar: Messages = {
         coming: "القادمة",
         doneToday: "اكتمل اليوم",
         noneToday: "لا شيء لهذا اليوم",
-        showAll: "عرض الكل ({count})",
         untitled: "مهمة بلا عنوان",
         empty: {
             title: "أنجزت كل شيء",

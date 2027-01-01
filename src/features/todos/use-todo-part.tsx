@@ -1,15 +1,15 @@
 /** The to-dos as a part of the Tasks tab: its rows, what stands there without any, its filter. */
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { type ReactElement, useMemo } from "react";
+import { type ReactElement, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { Button } from "@/components/button";
-import { rowLeaves } from "@/components/moving-list";
 import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { firstFew, useShowAll } from "@/components/show-more-row";
 import { useChoice } from "@/features/choices/choices";
 import { retryData } from "@/features/data/data";
 import { Chip } from "@/features/tasks/filter";
@@ -30,8 +30,6 @@ import { tagColors } from "./tag-chip";
 import { useTodoActs } from "./use-todo-acts";
 import { usePutBack, useTick, useTodoActions, useTodos } from "./use-todos";
 
-/** Of what is left from earlier days: old ones must not push the rest out of reach. */
-const FIRST = 10;
 const ROW_ABOVE = 11;
 
 export interface TodoPart {
@@ -59,12 +57,18 @@ export function useTodoPart(front: boolean): TodoPart {
     const acts = useTodoActs();
     const [chosen, setTag] = useChoice("todoTag");
     const [open, setOpen] = useChoice("todoOpen");
+    const { isOpen, toggle } = useShowAll();
+    const allToday = isOpen("todo:today");
+    // Added while the list was looked at: it is seen, wherever in its section it is.
+    const [before, setBefore] = useState<Set<string> | null>(null);
     usePutBack(putBack);
     const ready = status === "ready" || all.length > 0;
     useTestPress(
         "todo-folds",
         ready ? () => setOpen({ coming: true, done: true, earlier: true }) : null
     );
+
+    if (before === null && status === "ready") setBefore(new Set(all.map(({ key }) => key)));
 
     const first = all.find(({ done, parentId }) => !done && parentId === null);
     useTestPress("todo-tick", ready && first ? () => tick(first, true) : null);
@@ -85,7 +89,7 @@ export function useTodoPart(front: boolean): TodoPart {
         const byId = new Map(tags.map((one) => [one.id, one]));
         const options = { today: dateOf(today), isToday: (at: number) => !daysBetween(at, today) };
         let swiped = !TEST_PRESSES;
-        const lines = (entries: TodoEntry[], showDay: boolean, more = 0): ListRow[] => {
+        const lines = (entries: readonly TodoEntry[], showDay: boolean, more = 0): ListRow[] => {
             const shown = entries.flatMap(({ todo, parts }) => [
                 { todo, part: false },
                 ...parts.map((one) => ({ todo: one, part: true })),
@@ -123,12 +127,37 @@ export function useTodoPart(front: boolean): TodoPart {
             .sort((a, b) => a.next.localeCompare(b.next));
         const isEmpty = !Object.values(groups).some((entries) => entries.length);
         if (isEmpty && !again.length) return [];
-        const earlier = open.earlier ? groups.earlier : groups.earlier.slice(0, FIRST);
-        const left = groups.earlier.length - earlier.length;
+        // Today's alone are the whole list, which is not cut.
+        const others =
+            groups.earlier.length + groups.coming.length + groups.done.length + again.length;
+        const { shown: firstToday, more: longToday } = firstFew(groups.today, allToday || !others);
+        const added = groups.today
+            .slice(firstToday.length)
+            .filter(({ todo }) => before && !before.has(todo.key));
+        const todays = [...firstToday, ...added];
+        const moreToday =
+            longToday && !!others && todays.length + (allToday ? -1 : 0) < groups.today.length;
+        const { shown: earlier, more: longEarlier } = firstFew(groups.earlier, open.earlier);
+        /** The row that shows the rest of a section, and closes it again. */
+        const more = (key: "today" | "earlier", count: number, shownAll: boolean): ListRow => ({
+            key: `more:${key}`,
+            more: {
+                name: t.todos[key],
+                heading: `heading:${key}`,
+                count,
+                open: shownAll,
+                toggle: () =>
+                    key === "today"
+                        ? toggle("todo:today")
+                        : setOpen((now) => ({ ...now, earlier: !now.earlier })),
+            },
+            first: false,
+            last: true,
+        });
         const fold = (which: "coming" | "done", text: string): ListRow[] => {
             const entries = groups[which];
-            const others = which === "coming" ? again : [];
-            const count = entries.length + others.length;
+            const repeating = which === "coming" ? again : [];
+            const count = entries.length + repeating.length;
             if (!count) return [];
             return [
                 {
@@ -142,9 +171,9 @@ export function useTodoPart(front: boolean): TodoPart {
                         />
                     ),
                 },
-                ...(open[which] ? lines(entries, which === "coming", others.length) : []),
+                ...(open[which] ? lines(entries, which === "coming", repeating.length) : []),
                 ...(open[which]
-                    ? others.map(({ repeat, next }, index) => ({
+                    ? repeating.map(({ repeat, next }, index) => ({
                           key: `repeat:${repeat.id}`,
                           shown: (
                               <RepeatLine
@@ -163,7 +192,7 @@ export function useTodoPart(front: boolean): TodoPart {
         return [
             { key: "heading:today", heading: t.todos.today, count: openCount(groups.today) },
             ...(groups.today.length
-                ? lines(groups.today, false)
+                ? lines(todays, false, moreToday ? 1 : 0)
                 : [
                       {
                           key: "none",
@@ -176,6 +205,7 @@ export function useTodoPart(front: boolean): TodoPart {
                           ),
                       },
                   ]),
+            ...(moreToday ? [more("today", groups.today.length, allToday)] : []),
             ...(earlier.length
                 ? [
                       {
@@ -183,35 +213,33 @@ export function useTodoPart(front: boolean): TodoPart {
                           heading: t.todos.earlier,
                           count: openCount(groups.earlier),
                       },
-                      ...lines(earlier, true, left ? 1 : 0),
-                  ]
-                : []),
-            ...(left
-                ? [
-                      {
-                          key: "more",
-                          shown: (
-                              <CardRow
-                                  first={false}
-                                  last
-                                  onPress={() => {
-                                      rowLeaves();
-                                      setOpen((now) => ({ ...now, earlier: true }));
-                                  }}
-                                  style={{ paddingVertical: ROW_ABOVE }}
-                              >
-                                  <ThemedText style={{ color: colors.accentText }}>
-                                      {format(t.todos.showAll, { count: groups.earlier.length })}
-                                  </ThemedText>
-                              </CardRow>
-                          ),
-                      },
+                      ...lines(earlier, true, longEarlier ? 1 : 0),
+                      ...(longEarlier
+                          ? [more("earlier", groups.earlier.length, open.earlier)]
+                          : []),
                   ]
                 : []),
             ...fold("coming", t.todos.coming),
             ...fold("done", t.todos.doneToday),
         ];
-    }, [all, tags, repeats, tag, stays, open, setOpen, today, times, tick, acts, t, router]);
+    }, [
+        all,
+        tags,
+        repeats,
+        tag,
+        stays,
+        open,
+        setOpen,
+        allToday,
+        toggle,
+        before,
+        today,
+        times,
+        tick,
+        acts,
+        t,
+        router,
+    ]);
 
     const retry = () => (todos ? void todos.again() : retryData());
     const empty = ready ? (

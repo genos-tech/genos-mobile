@@ -164,15 +164,18 @@ test("the words of a link open it, and the rest of the row does not", async () =
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://museum.example"));
 });
 
-test("many from earlier days: ten, and the others with one tap", async () => {
+test("many from earlier days: the first few, the others with one tap, and back", async () => {
     const server = new FakeTodoServer();
-    for (let at = 1; at <= 14; at += 1) server.add(`Old ${at}`, { localDate: day(-at) });
+    for (let at = 1; at <= 11; at += 1) server.add(`Old ${at}`, { localDate: day(-at) });
     await show(server);
     await screen.findByText("Nothing for today");
-    expect(screen.queryByText("Old 11")).toBeNull();
-    await fireEvent.press(await screen.findByText("Show all 14"));
-    expect(screen.queryByText("Show all 14")).toBeNull();
-    expect(headers()).toEqual(["Today", "From earlier days, 14"]);
+    expect(screen.queryByText("Old 6")).toBeNull();
+    await fireEvent.press(await screen.findByText("Show all (11)"));
+    expect(screen.queryByText("Show all (11)")).toBeNull();
+    expect(screen.getByText("Old 6")).toBeOnTheScreen();
+    expect(headers()).toEqual(["Today", "From earlier days, 11"]);
+    await fireEvent.press(screen.getByText("Show less"));
+    expect(screen.queryByText("Old 6")).toBeNull();
 });
 
 test("the tag filter shows what it does, and one tap takes it back", async () => {
