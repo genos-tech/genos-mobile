@@ -10,7 +10,7 @@ import { ACTIVE, type TaskComment, type TaskRow } from "@shared/task-server";
 const NONE: TaskRow[] = [];
 
 /** How many comments an opened task shows. */
-export const NEWEST = 5;
+export const NEWEST = 3;
 /** New ones are added below them, up to this many; then the oldest go back to the others. */
 export const MOST_NEWEST = 10;
 
