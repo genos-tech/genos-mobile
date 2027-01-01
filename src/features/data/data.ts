@@ -913,9 +913,12 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             void notes.onConnected();
             if (api) void reportZone(userId, api).catch(onError);
             // After the chats: a phone sends only a few requests to one server at once.
-            void listed.catch(() => {}).then(refreshHuddles);
+            void listed
+                .catch(() => {})
+                .then(refreshHuddles)
+                .then(() => groupTags.refresh())
+                .catch(onError);
             rooms.forEach((room) => void room.onConnected());
-            void groupTags.refresh().catch(onError);
             chatPins.onConnected();
             chatProfiles.onConnected();
         },
