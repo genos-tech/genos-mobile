@@ -426,6 +426,10 @@ export const hi: Messages = {
             pink: "गुलाबी",
         },
     },
+    showMore: {
+        all: "सभी {count} दिखाएँ",
+        less: "कम दिखाएँ",
+    },
     emoji: {
         title: "इमोजी",
         add: "इमोजी जोड़ें",
@@ -1008,8 +1012,6 @@ export const hi: Messages = {
         },
         count: "{count, plural, one {# नोट} other {# नोट}}",
         recent: "हाल के",
-        showAll: "सभी {count} दिखाएँ",
-        showLess: "कम दिखाएँ",
         untitled: "बिना शीर्षक",
         under: "सब-नोट",
         offline: "ऑफ़लाइन। {time} तक के नोट्स",

@@ -426,6 +426,10 @@ export const zh: Messages = {
             pink: "粉色",
         },
     },
+    showMore: {
+        all: "显示全部（{count}）",
+        less: "收起",
+    },
     emoji: {
         title: "表情",
         add: "添加表情",
@@ -1006,8 +1010,6 @@ export const zh: Messages = {
         },
         count: "{count, plural, one {# 篇笔记} other {# 篇笔记}}",
         recent: "最近",
-        showAll: "显示全部（{count}）",
-        showLess: "收起",
         untitled: "未命名",
         under: "子笔记",
         offline: "离线。笔记截至 {time}",

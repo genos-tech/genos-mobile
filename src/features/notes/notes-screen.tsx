@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
+import { firstFew } from "@/components/show-more-row";
 import { UndoBar } from "@/components/undo";
 import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
@@ -32,9 +33,6 @@ const ICONS: Record<Section, SymbolViewProps["name"]> = {
 const ALWAYS: readonly Section[] = ["mine", "team", "task"];
 /** A screen or two of them. The rest is in its section, and the search finds it. */
 const RECENT = 20;
-/** So many of Favorites and of Recent show at once, so that the other one stays in reach. */
-const FIRST = 5;
-
 export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
     const shown = useNotes();
@@ -76,9 +74,8 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             found: readonly ListRow[]
         ): ListRow[] => {
             if (!found.length) return [];
-            const more = found.length > FIRST;
             const open = all[key];
-            const shownRows = more && !open ? found.slice(0, FIRST) : found;
+            const { shown: shownRows, more } = firstFew(found, open);
             const count = shownRows.length + (more ? 1 : 0);
             return [
                 { key, heading },

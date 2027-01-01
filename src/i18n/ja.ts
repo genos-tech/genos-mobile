@@ -418,6 +418,10 @@ export const ja: Messages = {
             pink: "ピンク",
         },
     },
+    showMore: {
+        all: "すべて表示（{count}件）",
+        less: "表示を減らす",
+    },
     emoji: {
         title: "絵文字",
         add: "絵文字を追加",
@@ -996,8 +1000,6 @@ export const ja: Messages = {
         count: "{count, plural, other {#件のノート}}",
         browse: "ブラウズ",
         recent: "最近の項目",
-        showAll: "すべて表示（{count}件）",
-        showLess: "表示を減らす",
         untitled: "無題",
         under: "サブノート",
         offline: "オフラインです。ノートは{time}時点のものです",
