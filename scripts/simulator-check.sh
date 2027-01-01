@@ -61,6 +61,50 @@ hush() {
     echo "HUSH $signal $(pgrep -f "$idle" | wc -l)"
 }
 
+# until_recorded <label>: how long after now the chats screen is recorded.
+until_recorded() {
+    local since=$(perl -MTime::HiRes=time -e 'print time') try
+    for try in $(seq 240); do
+        wrote="$(preference)"
+        [ "$(written genosOpenedScreen)" = chats ] && [ "$(written genosWebPart)" = ready ] && break
+        sleep 0.25
+    done
+    perl -MTime::HiRes=time -e 'printf "TIME %s %.2f\n", $ARGV[0], time - $ARGV[1]' "$1" "$since"
+}
+forget() {
+    local data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
+    xcrun simctl spawn "$device" defaults delete "$bundle" genosOpenedScreen >/dev/null 2>&1 || true
+    xcrun simctl spawn "$device" defaults delete "$bundle" genosWebPart >/dev/null 2>&1 || true
+}
+go() { start diag -genosExpectedScreen chats -genosTestSession 1; }
+diagnose() {
+    local round pid
+    for round in 1 2 3; do
+        remove diag; xcrun simctl install "$device" "$app"; go; until_recorded fresh
+        xcrun simctl terminate "$device" "$bundle" || true; forget; go; until_recorded relaunch
+        xcrun simctl terminate "$device" "$bundle" || true; forget; sleep 3; go; until_recorded relaunch2
+    done
+    # The same app installed over itself, with its data.
+    xcrun simctl terminate "$device" "$bundle" || true; forget
+    xcrun simctl install "$device" "$app"; go; until_recorded reinstall-over
+    # Samples of a fresh start, and what the system logged meanwhile.
+    remove diag; xcrun simctl install "$device" "$app"
+    local since="$(date '+%Y-%m-%d %H:%M:%S')"
+    echo "LAUNCH $(date '+%H:%M:%S')"; go
+    pid="$(pgrep -f "/$program.app/$program" | head -1)"
+    (for n in 1 2 3 4 5; do sample "$pid" 1 5 -file "$out/sample-$n.txt" >/dev/null 2>&1; echo "SAMPLED $n $(date '+%H:%M:%S')"; sleep 1; done) &
+    local sampling=$!
+    until_recorded sampled
+    wait "$sampling" || true
+    xcrun simctl spawn "$device" log show --start "$since" --info --style compact \
+        --predicate "process == \"$program\" OR eventMessage CONTAINS \"$bundle\"" >"$out/launch-log.txt" 2>&1 || true
+    # The same for a launch that needs no install.
+    xcrun simctl terminate "$device" "$bundle" || true; forget
+    since="$(date '+%Y-%m-%d %H:%M:%S')"; go; until_recorded relaunch-logged
+    xcrun simctl spawn "$device" log show --start "$since" --info --style compact \
+        --predicate "process == \"$program\" OR eventMessage CONTAINS \"$bundle\"" >"$out/relaunch-log.txt" 2>&1 || true
+}
+
 # preference [key]: what the app wrote there, or nothing. With no key: everything it wrote.
 # `data`: the app's folder, if it was asked for already. Asking takes a second.
 preference() {
@@ -215,7 +259,6 @@ shot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
-    hush
     lap "start:$name"
     remove "$name"
     lap removed
@@ -301,7 +344,12 @@ shot() {
     fi
     drawn "$name" || return 1
     lap drawn
-    if [ "$shot_number" = 3 ]; then
+    shot_number=$((shot_number + 1))
+    if [ "$shot_number" = 8 ]; then
+        diagnose
+        exit 0
+    fi
+    if [ "$shot_number" = -1 ]; then
         echo CACHES
         (cd "$(xcrun simctl get_app_container "$device" "$bundle" data)" && du -ak Library/Caches tmp 2>/dev/null | sort -rn | head -30) || true
         echo SERVICES; xcrun simctl spawn "$device" launchctl list | awk '$1 != "-" {print $3}' || true
