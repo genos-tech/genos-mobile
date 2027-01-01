@@ -118,6 +118,12 @@ export const ja: Messages = {
             pinned: "ピン留め",
             muted: "ミュート中",
             online: "オンライン",
+            kinds: {
+                direct: "ダイレクトチャット",
+                group: "グループチャット",
+                project: "プロジェクトチャット",
+                people: "複数人のダイレクトチャット",
+            },
             mentioned: "あなたへのメンションがあります",
             refs: { note: "ノート", chat: "チャット", project: "プロジェクト" },
             draft: "下書き",

@@ -290,7 +290,7 @@ interface TestChat {
     app?: ViaApp;
 }
 
-const { direct, group, project } = ChatKind;
+const { direct, group, project, people } = ChatKind;
 const day = DAY / MINUTE;
 
 const ALL_CHATS: Record<"en" | "ja", TestChat[]> = {
@@ -349,6 +349,14 @@ const ALL_CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: 3 * day + 30,
             by: "Aiko Mori",
             text: "See you all at ten",
+        },
+        // A direct chat of several people.
+        {
+            name: "Clara Lind, Daniel Reyes",
+            kind: people,
+            ago: 60,
+            by: "Daniel Reyes",
+            text: "Lunch at one?",
         },
     ],
     ja: [
@@ -413,6 +421,13 @@ const ALL_CHATS: Record<"en" | "ja", TestChat[]> = {
             ago: 3 * day,
             by: "森 愛子",
             text: "では10時に集合しましょう",
+        },
+        {
+            name: "Clara Lind, Daniel Reyes",
+            kind: people,
+            ago: 60,
+            by: "Daniel Reyes",
+            text: "1時にお昼はどうですか？",
         },
     ],
 };

@@ -15,6 +15,7 @@ import {
 import { GENOS } from "./genos-author";
 import { isNumber } from "./linked";
 import { type AppLink, type NoteKind, parseLink } from "./links";
+import { bodyMarks } from "./marks";
 import { appFamily, type ViaApp, VIA_APP_NAMES, writtenBy } from "./via-app";
 
 export interface InboxWords {
@@ -94,6 +95,8 @@ export interface ActivityRow {
     picture: { person: string; userId?: string } | { ai: ViaApp } | "bell" | "genos" | "app";
     sentence: Sentence;
     text: string;
+    /** The real mentions and links in `text` (`marks.ts`). */
+    marks?: string[];
     /** The AI app it was written through, only on rows that say so: for its mark, and in words. */
     viaApp?: ViaApp;
     via?: string;
@@ -335,6 +338,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
         picture: sender ? pictureOf(sender, words) : "genos",
         sentence: plain(title || lines[0] || words.said.news),
         text: title ? text : (lines[1] ?? ""),
+        marks: bodyMarks(body, rows.refs),
         target: noticeTarget(entry, chats),
     };
 }
@@ -362,6 +366,7 @@ export function activityRow(
         picture: closedByGenos(entry) ? "genos" : pictureOf(entry.actor, words),
         sentence: feedSentence(entry, words, chats, userId),
         text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
+        ...(message && { marks: bodyMarks(message.body, rows.refs) }),
         target: feedTarget(entry),
     };
 }

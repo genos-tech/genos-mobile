@@ -5,14 +5,16 @@ import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "re
 
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
+import { MarkedText } from "@/components/marked-text";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { MessageBody } from "@/features/chat/message-body";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { ReportAnswer } from "@/features/safety/report-answer";
 import { type Messages, useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { type ColorName, colors, MIN_TOUCH, radius, spacing } from "@/theme";
+import { signOf, tokenOf } from "@shared/ask-refs";
 import type { Ask, AskTurn } from "@shared/ask";
 import {
     type AskSource,
@@ -79,7 +81,11 @@ export const Turn = memo(function Turn({
                     backgroundColor: colors.fill,
                 }}
             >
-                <EmojiText style={{ writingDirection: "auto" }} text={question} />
+                <MarkedText
+                    style={{ writingDirection: "auto" }}
+                    text={question}
+                    marks={turn.refs?.filter((ref) => signOf(ref) !== "/").map(tokenOf)}
+                />
             </View>
             {answer ? <Answer answer={answer} sources={sources} growing={running} /> : null}
             {running ? <Working turn={turn} /> : null}

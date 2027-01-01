@@ -121,6 +121,12 @@ export const hi: Messages = {
             pinned: "पिन की गई",
             muted: "म्यूट है",
             online: "ऑनलाइन",
+            kinds: {
+                direct: "सीधी चैट",
+                group: "समूह चैट",
+                project: "प्रोजेक्ट चैट",
+                people: "कई लोगों की सीधी चैट",
+            },
             mentioned: "आपको मेंशन किया गया",
             refs: {
                 note: "नोट",

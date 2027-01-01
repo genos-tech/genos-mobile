@@ -121,6 +121,12 @@ export const fr: Messages = {
             pinned: "Épinglé",
             muted: "En sourdine",
             online: "En ligne",
+            kinds: {
+                direct: "Discussion directe",
+                group: "Discussion de groupe",
+                project: "Discussion de projet",
+                people: "Discussion directe à plusieurs",
+            },
             mentioned: "Vous mentionne",
             refs: {
                 note: "note",

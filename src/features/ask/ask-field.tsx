@@ -1,7 +1,8 @@
 import { SymbolView } from "expo-symbols";
 import { type ComponentRef, useRef, useState } from "react";
-import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 
+import { markedRuns } from "@/components/marked-text";
 import { SendButton } from "@/components/send-button";
 import { ThemedText } from "@/components/themed-text";
 import { Surface } from "@/features/chat/composer";
@@ -9,7 +10,15 @@ import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, radius, spacing, type, useLargeText } from "@/theme";
 import type { Ask } from "@shared/ask";
-import { type AskAbout, type AskRef, askTrigger, insertRef } from "@shared/ask-refs";
+import {
+    type AskAbout,
+    type AskRef,
+    askTrigger,
+    insertRef,
+    refsIn,
+    signOf,
+    tokenOf,
+} from "@shared/ask-refs";
 import { format } from "@shared/format";
 
 import { leave } from "./leave";
@@ -51,6 +60,15 @@ export function AskField({
     const [jump, setJump] = useState<number>();
     const at = Math.min(cursor, text.length);
     const trigger = askTrigger(text, at, ask?.get().picked);
+    // What was chosen and still stands in the question, coloured as in a message.
+    const marks = refsIn(text, ask?.get().picked ?? [])
+        .filter((ref) => signOf(ref) !== "/")
+        .map(tokenOf);
+    const runs = markedRuns(text, marks);
+    // React Native colours a field by runs in place of `value`. Only with something to colour:
+    // all other typing stays as it was. While Japanese is being composed it compares only the
+    // letters, so the colours do not break the composition.
+    const coloured = runs.some((run) => run.style) ? runs : undefined;
     const pick = (ref: AskRef) => {
         if (!trigger) return;
         const next = insertRef(text, at, trigger.from, ref);
@@ -72,7 +90,7 @@ export function AskField({
                 <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
                     <TextInput
                         ref={field}
-                        value={text}
+                        value={coloured ? undefined : text}
                         onChangeText={ask?.write}
                         selection={jump === undefined ? undefined : { start: jump, end: jump }}
                         onSelectionChange={({ nativeEvent: { selection } }) => {
@@ -96,7 +114,13 @@ export function AskField({
                                 writingDirection: "auto",
                             },
                         ]}
-                    />
+                    >
+                        {coloured?.map((run, index) => (
+                            <Text key={index} style={run.style}>
+                                {run.text}
+                            </Text>
+                        ))}
+                    </TextInput>
                     <SendButton
                         label={running ? t.stop : t.send}
                         icon={running ? "stop.fill" : "arrow.up"}

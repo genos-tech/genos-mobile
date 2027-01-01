@@ -84,7 +84,7 @@ async function filled() {
 test("one message of the open chat was refused", async () => {
     asked();
     const { chats, inbox, unsent } = await filled();
-    expect(chats.get().chats).toHaveLength(8);
+    expect(chats.get().chats).toHaveLength(9);
     expect(unsent).toMatchObject([{ failed: true }]);
     expect([chats.get().offline, inbox.get().offline]).toEqual([false, false]);
 });

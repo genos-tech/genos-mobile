@@ -119,6 +119,12 @@ export const en = {
             pinned: "Pinned",
             muted: "Muted",
             online: "Online",
+            kinds: {
+                direct: "Direct chat",
+                group: "Group chat",
+                project: "Project chat",
+                people: "Direct chat with several people",
+            },
             mentioned: "Mentions you",
             refs: { note: "note", chat: "chat", project: "project" },
             draft: "Draft",

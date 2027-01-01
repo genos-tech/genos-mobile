@@ -121,6 +121,12 @@ export const ar: Messages = {
             pinned: "مثبتة",
             muted: "مكتومة",
             online: "متصل",
+            kinds: {
+                direct: "محادثة مباشرة",
+                group: "محادثة مجموعة",
+                project: "محادثة مشروع",
+                people: "محادثة مباشرة مع عدة أشخاص",
+            },
             mentioned: "يذكرك",
             refs: {
                 note: "ملاحظة",

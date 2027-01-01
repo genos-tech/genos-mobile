@@ -121,6 +121,12 @@ export const es: Messages = {
             pinned: "Fijado",
             muted: "Silenciado",
             online: "En línea",
+            kinds: {
+                direct: "Chat directo",
+                group: "Chat de grupo",
+                project: "Chat de proyecto",
+                people: "Chat directo con varias personas",
+            },
             mentioned: "Te menciona",
             refs: {
                 note: "nota",
