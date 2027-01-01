@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PortalProvider } from "react-native-teleport";
 
+import { AndroidSheet } from "@/components/android-sheet";
 import { ErrorScreen } from "@/components/error-screen";
 import { useChoicesReady } from "@/features/choices/choices";
 import { pauseData, startData } from "@/features/data/data";
@@ -418,6 +419,7 @@ function Root() {
                 {inTeam ? <ShareHost /> : null}
                 {/* Last: over all of it. */}
                 <WorkingHost />
+                <AndroidSheet />
             </KeyboardProvider>
         </ThemeProvider>
     );

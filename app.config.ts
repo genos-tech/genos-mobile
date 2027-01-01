@@ -158,6 +158,19 @@ const config: ExpoConfig = {
     },
     android: {
         package: id,
+        // Android copies app data to the person's Google account unless the app says no.
+        allowBackup: false,
+        // The Genos mark inside the circle or square that the phone's maker chooses.
+        adaptiveIcon: {
+            foregroundImage: "./assets/android-icon.png",
+            backgroundColor: "#ffffff",
+        },
+        // Asked by libraries for things the app does not do. Files come from the system's picker.
+        blockedPermissions: [
+            "android.permission.SYSTEM_ALERT_WINDOW",
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+        ],
     },
     plugins: [
         "expo-router",
@@ -182,7 +195,8 @@ const config: ExpoConfig = {
                 // Never asked: the system's picker gives only what was picked. Apple wants the
                 // text in every app that has the picker.
                 photosPermission: USES.NSPhotoLibraryUsageDescription,
-                microphonePermission: false,
+                // Not `false`: on Android that takes the microphone away from the huddles too.
+                microphonePermission: USES.NSMicrophoneUsageDescription,
             },
         ],
         [
@@ -200,7 +214,7 @@ const config: ExpoConfig = {
         // entitlement in every build.
         // The Genos sounds go into the app, where iOS finds a notification's sound by name.
         [
-            "expo-notifications",
+            "./plugins/with-sounds",
             {
                 enableRemoteNotifications: push,
                 sounds: sounds.sounds.map(({ id }) => `./assets/sounds/${id}.wav`),
@@ -218,6 +232,7 @@ const config: ExpoConfig = {
         // package's own plugin would otherwise put its entitlement into every build.
         ...(push ? [] : ["./plugins/without-apple-sign-in"]),
         "expo-apple-authentication",
+        "./plugins/with-android",
     ],
 };
 
