@@ -45,6 +45,11 @@ wait
 xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true || true
 
+lap() { perl -MTime::HiRes=time -e 'printf "LAP %.2f %s\n", time, $ARGV[0]' "$1"; }
+(while sleep 4; do echo "== $(date +%s) $(sysctl -n vm.swapusage vm.loadavg | tr '\n' ' ')"
+    ps -A -r -o %cpu=,rss=,comm= | head -14 | sed -E 's# /.*/# #'; done >"$out/cpu.txt") &
+sampler=$!
+
 # preference [key]: what the app wrote there, or nothing. With no key: everything it wrote.
 # `data`: the app's folder, if it was asked for already. Asking takes a second.
 preference() {
@@ -199,9 +204,11 @@ shot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
+    lap "start:$name"
     remove "$name"
-    if ! xcrun simctl install "$device" "$app" ||
-        ! xcrun simctl ui "$device" appearance "$appearance" ||
+    lap removed
+    if ! xcrun simctl install "$device" "$app" || ! lap installed ||
+        ! xcrun simctl ui "$device" appearance "$appearance" || ! lap appearance ||
         ! { since="$(date '+%Y-%m-%d %H:%M:%S')" && start "$name" -genosExpectedScreen "$screen" "$@"; }; then
         echo "FAIL $name: the app did not start." >&2
         return 1
@@ -217,7 +224,8 @@ shot() {
             ;;
     esac
     # A slow runner can take two minutes to start a process of the web part.
-    local deadline=$((SECONDS + 180)) data wrote
+    lap launched
+    local deadline=$((SECONDS + 180)) data wrote a="" b="" c=""
     data="$(xcrun simctl get_app_container "$device" "$bundle" data || true)"
     while [ "$SECONDS" -lt "$deadline" ]; do
         # All it wrote, read once: the three are then from the same moment too.
@@ -225,14 +233,20 @@ shot() {
         seen="$(written genosOpenedScreen)"
         store="$(written genosStore)"
         part="$(written genosWebPart)"
+        if [ -z "$a" ] && [ "$seen" = "$screen" ]; then lap saw-screen; a=1; fi
+        if [ -z "$b" ] && [ -n "$store" ]; then lap saw-store; b=1; fi
+        if [ -z "$c" ] && [ -n "$part" ]; then lap saw-part; c=1; fi
         [ "$seen" = "$screen" ] && [ "$store" = "$wanted" ] && [ "$part" = "$wanted_part" ] && break
         sleep 0.5
     done
+    lap recorded
     sleep 1.5 # let the launch screen fade
+    lap slept
     if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
         echo "FAIL $name: no screenshot." >&2
         return 1
     fi
+    lap screenshot
     if [ "$seen" != "$screen" ]; then
         # On a busy Mac a screen can be there, or still on its way, without the app's note of it. An
         # app that still runs is asked once more. One that ended is not: that is a failure.
@@ -274,6 +288,7 @@ shot() {
         return 1
     fi
     drawn "$name" || return 1
+    lap drawn
     echo "PASS $name: '$screen' opened and the app is running."
 }
 
