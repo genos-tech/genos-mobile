@@ -108,6 +108,7 @@ import type { Outgoing } from "@shared/outgoing";
 import { createReads, type Reads } from "@shared/reads";
 import { createRefusals, type Refusals } from "@shared/refusal";
 import { createSafety, type Safety, type SafetyState, watchBlocks } from "@shared/safety";
+import { createTidy, type Tidy } from "@shared/tidy";
 import { createRoom, type Room } from "@shared/room";
 import { createSync } from "@shared/sync";
 import { createZoneReport } from "@shared/time-zone";
@@ -179,6 +180,8 @@ export interface Data {
     notes: Notes;
     /** Report and block: whether the server offers it, and whom this person blocked. */
     safety: Safety;
+    /** The answers on the lines of a tidy report. */
+    tidy: Tidy;
     /** What the content filter did not take, by field. */
     refusals: Refusals;
     /** What connected AI apps wrote for this person to send. */
@@ -528,6 +531,16 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     });
     await safety.open();
     const blocked = () => safety.get().ids;
+    const testTidy =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-tidy")
+            : null;
+    const tidyAnswers = createTidy({
+        store,
+        api: testTidy?.testTidyApi() ?? (api && liveBase ? api : null),
+        teamId,
+        onError,
+    });
     const refusals = createRefusals();
     // Drafts of AI apps for the pictures, when the check asks for them.
     const testDrafts =
@@ -809,6 +822,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             calendar,
             notes,
             safety,
+            tidy: tidyAnswers,
             refusals,
             appDrafts,
             threadLinks,
@@ -1292,6 +1306,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         calendar,
         notes,
         safety,
+        tidy: tidyAnswers,
         refusals,
         appDrafts,
         threadLinks,

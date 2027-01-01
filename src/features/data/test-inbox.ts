@@ -32,6 +32,15 @@ const TEXTS = {
         report: ["Morning report", "2 tasks are late, 3 are due today"],
         sections: ["Overdue", "Waiting on you"],
         lines: ["Order printer paper", "Test the ticket printer", "Ben asked about the wording"],
+        tidy: ["Tidy check", "3 things to decide. Start anywhere; the rest waits."],
+        questions: [
+            "Nothing has happened for a long time. Still needed?",
+            "Their parent is finished. Are these done too?",
+            "Same work twice?",
+        ],
+        stale: ["Draft the returns policy", "No change for 146 days"],
+        under: ["Choose the launch music", "Open, inside “Launch week”, which is closed"],
+        pair: ["Order printer paper", "Reads like KSK-204"],
         reply: "The blue one, please.",
         other: "Lindholm Print",
     },
@@ -45,6 +54,15 @@ const TEXTS = {
         report: ["朝のレポート", "遅れているタスク2件、今日が締切のタスク3件"],
         sections: ["期限切れ", "あなた待ち"],
         lines: ["用紙の発注", "チケットプリンターの確認", "高橋さんから文面の質問"],
+        tidy: ["整理チェック", "決めることが3件あります。どこからでも始められます。"],
+        questions: [
+            "長いあいだ動きがありません。まだ必要ですか？",
+            "親が完了しています。こちらも完了ですか？",
+            "同じ作業が2件？",
+        ],
+        stale: ["返品ポリシーの下書き", "146日間変更がありません"],
+        under: ["ローンチ当日の音楽を選ぶ", "Open。完了した「ローンチ週間」の下にあります"],
+        pair: ["用紙の発注", "KSK-204と内容が似ています"],
         reply: "青いほうでお願いします。",
         other: "リンドホルム印刷",
     },
@@ -62,6 +80,23 @@ const item = (id: number, over: Partial<Item>): Item => ({
     body: null,
     optionals: {},
     ...over,
+});
+
+/** A line of the tidy report with its two answers. */
+const tidyLine = (
+    id: number,
+    displayId: string,
+    [title, detail]: string[],
+    fix: Record<string, unknown>
+) => ({
+    kind: "task",
+    task_id: id,
+    display_id: displayId,
+    title,
+    detail,
+    status: "Open",
+    link: `/workspace/tasks/project/1/task/${id}`,
+    fix: { seen: "0123456789abcdef", ...fix },
 });
 
 /** With picture emoji in the words, for the lines that draw them. */
@@ -174,6 +209,60 @@ export async function fillWithTestInbox(
             type: ItemType.reminder,
             optionals: { kind: "todo_reminder", preview: t.todo, href: "/workspace/todo" },
         }),
+        // The tidy report only for its own pictures: the other inbox pictures stay as they are.
+        ...(Settings.get("genosTestPath") === "/genos-report/test-inbox-16"
+            ? [
+                  item(16, {
+                      at: now - 125 * MINUTE,
+                      type: ItemType.report,
+                      read: true,
+                      body: {
+                          title: t.tidy[0],
+                          text: t.tidy[1],
+                          sections: [
+                              {
+                                  heading: t.questions[0]!,
+                                  emoji: "💤",
+                                  items: [
+                                      tidyLine(181, "KSK-181", t.stale, {
+                                          code: "still_needed",
+                                          to: "Rejected",
+                                      }),
+                                  ],
+                              },
+                              {
+                                  heading: t.questions[1]!,
+                                  emoji: "🚦",
+                                  items: [
+                                      tidyLine(182, "KSK-182", t.under, {
+                                          code: "under_finished",
+                                          to: "Closed",
+                                          owner: "Ben Okafor",
+                                      }),
+                                  ],
+                              },
+                              {
+                                  heading: t.questions[2]!,
+                                  emoji: "👯",
+                                  items: [
+                                      {
+                                          ...tidyLine(198, "KSK-198", t.pair, {
+                                              code: "same",
+                                              other_seen: "89abcdef01234567",
+                                          }),
+                                          other: {
+                                              task_id: 204,
+                                              display_id: "KSK-204",
+                                              title: t.pair[0],
+                                          },
+                                      },
+                                  ],
+                              },
+                          ],
+                      },
+                  }),
+              ]
+            : []),
         item(6, {
             at: now - 130 * MINUTE,
             type: ItemType.report,

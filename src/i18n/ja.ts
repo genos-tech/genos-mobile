@@ -2,6 +2,7 @@ import { agentWorkJa } from "./agent-work-ja";
 import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
 import { taskRepeatJa } from "./task-repeat-ja";
+import { tidyJa } from "./tidy-ja";
 import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const ja: Messages = {
     safety: safetyJa,
     todoSetup: todoSetupJa,
     taskRepeat: taskRepeatJa,
+    tidy: tidyJa,
     tabs: {
         chats: "チャット",
         inbox: "受信箱",

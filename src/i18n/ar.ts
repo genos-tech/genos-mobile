@@ -6,6 +6,7 @@ import { agentWorkAr } from "./agent-work-ar";
 import { huddleAr } from "./huddle-ar";
 import { safetyAr } from "./safety-ar";
 import { taskRepeatAr } from "./task-repeat-ar";
+import { tidyAr } from "./tidy-ar";
 import { todoSetupAr } from "./todo-setup-ar";
 import type { Messages } from "./types";
 
@@ -15,6 +16,7 @@ export const ar: Messages = {
     safety: safetyAr,
     todoSetup: todoSetupAr,
     taskRepeat: taskRepeatAr,
+    tidy: tidyAr,
     tabs: {
         chats: "المحادثات",
         inbox: "الوارد",

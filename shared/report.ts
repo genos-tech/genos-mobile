@@ -6,6 +6,7 @@
 import { ItemType, type Item } from "./inbox-server";
 import { sells, targetOf, type Target } from "./inbox-row";
 import { STATUSES, type Status } from "./task-server";
+import { tidyOf, type TidyLine } from "./tidy";
 
 type Row = Record<string, unknown>;
 const isRow = (value: unknown): value is Row =>
@@ -38,6 +39,8 @@ export interface ReportLine {
     link: ReportLink | null;
     /** A line about a task says it in parts. */
     task: ReportTask | null;
+    /** A tidy report's line: what its two answers need. */
+    tidy?: TidyLine;
 }
 
 export interface ReportSection {
@@ -74,7 +77,9 @@ function lineOf(row: Row): ReportLine | null {
     const text = line(row.text, 240) || [displayId, title].filter(Boolean).join(" · ");
     if (!text || (!row.kind && sells(text))) return null;
     const due = task && typeof row.due_date === "string" ? row.due_date : "";
+    const tidy = task && title ? tidyOf(row) : null;
     return {
+        ...(tidy && { tidy }),
         text,
         link: linkOf(row.link),
         task:
