@@ -35,6 +35,7 @@ import { format } from "@shared/format";
 import { statusNow } from "@shared/my-profile";
 import { myTeams } from "@shared/teams";
 
+import { breakableAddress } from "./breakable-address";
 import { api, session, useSessionState } from "./session";
 import { testTeams } from "./test-session";
 
@@ -124,7 +125,9 @@ export function AccountScreen() {
                     />
                     <View style={{ flex: large ? undefined : 1, gap: 2 }}>
                         <ThemedText variant="title3">{account?.name}</ThemedText>
-                        <ThemedText variant="secondary">{account?.email}</ThemedText>
+                        <ThemedText variant="secondary">
+                            {breakableAddress(account?.email ?? "")}
+                        </ThemedText>
                     </View>
                     {large ? null : <Chevron />}
                 </CardRow>

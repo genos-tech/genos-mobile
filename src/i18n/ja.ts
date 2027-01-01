@@ -1475,6 +1475,7 @@ export const ja: Messages = {
         chooseTeam: "チームを選択",
         guest: "ゲスト",
         other: "別のアカウントを使う",
+        deleteAccount: "アカウントを削除",
         loading: "チームを読み込んでいます",
         settingUp: "ワークスペースを準備しています",
         notSetUp: "ワークスペースを準備できませんでした。代わりにここでチームを作成してください。",

@@ -1472,6 +1472,7 @@ export const zh: Messages = {
         chooseTeam: "选择团队",
         guest: "访客",
         other: "使用其他账号",
+        deleteAccount: "删除账号",
         loading: "正在加载你的团队",
         settingUp: "正在设置你的工作区",
         notSetUp: "无法设置你的工作区。请改在此处创建团队。",
