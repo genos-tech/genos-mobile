@@ -1,3 +1,4 @@
+import { agentWorkJa } from "./agent-work-ja";
 import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
 import { taskRepeatJa } from "./task-repeat-ja";
@@ -5,6 +6,7 @@ import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    agentWork: agentWorkJa,
     huddle: huddleJa,
     safety: safetyJa,
     todoSetup: todoSetupJa,
@@ -711,8 +713,19 @@ export const ja: Messages = {
         problem: {
             tooLarge: "未送信：{limit} MBを超えるファイルがあります",
             tooLargePlain: "未送信：ファイルが大きすぎます",
+            noRoom: {
+                full: "未送信：ファイルの保存容量がいっぱいです。ファイルを削除してから送り直してください",
+                deleted:
+                    "未送信：削除したファイルがまだ容量を使っています。数日後にお試しください",
+                server: "未送信：Genosは今、新しいファイルを保存できません。しばらくしてからお試しください",
+            },
             missing: "未送信：ファイルがこのiPhoneにありません",
             cropped: "未送信：トリミングされた写真を処理できません。先にJPEGで保存してください",
+        },
+        noRoom: {
+            full: "ファイルの保存容量がいっぱいです。不要なファイルを削除してから、もう一度お試しください。",
+            deleted: "削除したファイルがまだ容量を使っています。数日後にもう一度お試しください。",
+            server: "Genosは今、新しいファイルを保存できません。しばらくしてからもう一度お試しください。",
         },
     },
     tasks: {

@@ -49,6 +49,8 @@ const SCREENS = [
     "/chat/test-chat-4",
     "/flagged",
     "/inbox",
+    "/inbox?view=agents",
+    "/inbox?view=updates",
     "/genos-report/test-inbox-6",
     "/join-team",
     "/new-chat",

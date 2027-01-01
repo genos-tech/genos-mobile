@@ -56,6 +56,8 @@ interface Props {
     draft: string;
     offline: boolean;
     actions: RequestActions;
+    /** What is said of a question that was answered here, instead of "Answered: …". */
+    answeredText?: (answer: string) => string;
 }
 
 /** Something that waits for this person's answer. The answer takes the place of the buttons. */
@@ -78,6 +80,7 @@ function QuestionCard({
     draft,
     offline,
     actions,
+    answeredText,
 }: Props & { question: Question }) {
     const t = useMessages();
     const said = useSpokenEmoji();
@@ -123,7 +126,7 @@ function QuestionCard({
             opens={task}
             onOpen={target ? () => actions.open(target) : undefined}
         >
-            <Outcome request={request} person="" offline={offline}>
+            <Outcome request={request} person="" offline={offline} answeredText={answeredText}>
                 {options.length ? (
                     options.map((option) => (
                         <Button
@@ -378,6 +381,7 @@ function Outcome({
     person,
     offline,
     approved,
+    answeredText,
     children,
 }: {
     request: Request;
@@ -385,6 +389,7 @@ function Outcome({
     offline: boolean;
     /** Said instead of "Approved", where there is more to say. */
     approved?: string;
+    answeredText?: Props["answeredText"];
     children: ReactNode;
 }) {
     const t = useMessages();
@@ -423,6 +428,7 @@ function Outcome({
             person={person}
             offline={offline}
             approved={approved}
+            answeredText={answeredText}
             shown={shown}
         />
     );
@@ -433,12 +439,14 @@ function Line({
     person,
     offline,
     approved,
+    answeredText,
     shown,
 }: {
     request: Request;
     person: string;
     offline: boolean;
     approved?: string;
+    answeredText?: Props["answeredText"];
     shown: Shown;
 }) {
     const words = useMessages().inbox;
@@ -460,7 +468,7 @@ function Line({
                 <Said
                     shown={shown}
                     icon="checkmark.circle.fill"
-                    text={format(t.answered, result)}
+                    text={answeredText?.(result.answer) ?? format(t.answered, result)}
                 />
             );
         case "approved":

@@ -44,6 +44,17 @@ export const huddleFr: Strings<typeof huddleEn> = {
             high: "Haute (1080p)",
         },
         qualityHelp: "Ce que votre caméra envoie. Une qualité plus haute utilise plus de données.",
+        background: "Arrière-plan",
+        backgrounds: {
+            none: "Aucun effet",
+            blur: "Arrière-plan flouté",
+            shelves: "Étagères",
+            window: "Fenêtre",
+            hills: "Collines au crépuscule",
+            shapes: "Couleurs douces",
+        },
+        backgroundHelp:
+            "L’arrière-plan est traité sur ce téléphone : aucune image n’est envoyée à un autre service. S’applique aussitôt.",
         nextTime: "Un changement compte à partir de votre prochain huddle.",
         ringing: "Sonnerie et avis",
         ring: "Sonner quand quelqu’un vous appelle dans un message direct",

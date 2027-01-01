@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # macOS only. Takes the pictures of the App Store page from a simulator build, in English and in
-# Japanese, at the two sizes of the store: a 6.3-inch iPhone (1206×2622) and a 6.9-inch one
-# (1320×2868). They show the invented workspace of the simulator check, never a person's data.
+# Japanese, at the sizes of the store: a 6.3-inch iPhone (1206×2622), a 6.9-inch one (1320×2868)
+# and, where this Xcode has it (27.1 on), iPhone Duo: its cover screen (1398×2034) and its inner
+# one (2007×2853). `simctl` cannot open an iPhone Duo, so for the inner screen run it in a
+# terminal: it asks you to open the phone in Device Hub, and leaves those out when it cannot ask.
+# They show the invented workspace of the simulator check, never a person's data.
 # Usage: store-pictures.sh <App.app> <output folder>
 # The app is built for the simulator with EXPO_PUBLIC_SIMULATOR_CHECK=1 and
 # EXPO_PUBLIC_TEST_SESSION=1, as `ci.yml` builds it for the simulator check.
@@ -52,6 +55,27 @@ morning_zone() {
     if [ "$offset" -ge 0 ]; then echo "Etc/GMT-$offset"; else echo "Etc/GMT+$((-offset))"; fi
 }
 
+# screenshot <file>: the screen of the phone. With `wanted` ("<width> <height>", either way round),
+# the screen of that size: iPhone Duo has two, and `simctl` takes the one it is told to.
+wanted=""
+screenshot() {
+    local display got
+    if [ -z "$wanted" ]; then
+        xcrun simctl io "$device" screenshot "$1" >/dev/null
+        return
+    fi
+    for display in "" 1 3; do
+        xcrun simctl io "$device" screenshot ${display:+"--display=$display"} "$1" \
+            >/dev/null 2>&1 || continue
+        got="$(sips -g pixelWidth -g pixelHeight "$1" | awk '/pixel/ { printf "%s ", $2 }')"
+        case "$got" in
+            "${wanted% *} ${wanted#* } " | "${wanted#* } ${wanted% *} ") return 0 ;;
+        esac
+    done
+    echo "no screen of this phone gave a picture of $wanted (is it open or closed?)." >&2
+    return 1
+}
+
 # picture <file> <expected screen> <light|dark> [launch arguments...]
 picture() {
     local file="$1" screen="$2" appearance="$3" try
@@ -71,7 +95,7 @@ picture() {
     done
     opened "$screen" || return 1
     sleep 6 # what moves has come to rest
-    xcrun simctl io "$device" screenshot "$file.png" >/dev/null || return 1
+    screenshot "$file.png" || return 1
     node "$(dirname "$0")/check-picture.mjs" "$file.png" || return 1
     sips -s format jpeg -s formatOptions 95 "$file.png" --out "$file.jpg" >/dev/null || return 1
     rm "$file.png"
@@ -92,14 +116,34 @@ take() {
     fi
 }
 
-for model in 'iPhone 17' 'iPhone 17 Pro Max'; do
+models=('iPhone 17' 'iPhone 17 Pro Max')
+if xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
+    models+=('iPhone Duo' 'iPhone Duo, open')
+else
+    echo "This Xcode has no iPhone Duo: its pictures are left out."
+fi
+
+for model in "${models[@]}"; do
+    if [ "$model" = 'iPhone Duo, open' ] && [ ! -t 0 ]; then
+        echo "Not in a terminal: the pictures of the open iPhone Duo are left out."
+        continue
+    fi
     done_with_device
-    device="$(xcrun simctl create genos-store "$model" "$runtime")"
+    device="$(xcrun simctl create genos-store "${model%, open}" "$runtime")"
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b >/dev/null
     xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged \
         --batteryLevel 100 --wifiBars 3 --cellularBars 4
-    case "$model" in *Max) size=6.9 ;; *) size=6.3 ;; esac
+    wanted=""
+    case "$model" in
+        *Max) size=6.9 ;;
+        'iPhone Duo') size=duo-cover wanted="1398 2034" ;;
+        'iPhone Duo, open')
+            size=duo-inner wanted="2007 2853"
+            read -r -p "Open the iPhone Duo named genos-store in Device Hub, then press Return. "
+            ;;
+        *) size=6.3 ;;
+    esac
     for code in en ja; do
         language=()
         [ "$code" = ja ] && language=(-AppleLanguages '(ja)' -AppleLocale ja_JP)
@@ -108,7 +152,7 @@ for model in 'iPhone 17' 'iPhone 17 Pro Max'; do
         # The order is the order on the page. The list and its reasons: the store page draft.
         take 1-chats chats light
         take 2-thread thread light -genosTestPath /chat/test-chat-2/thread/test-chat-2-2
-        take 3-inbox inbox light -genosTestPath /inbox
+        take 3-inbox inbox light -genosTestPath "/inbox?view=updates"
         take 4-tasks tasks light -genosTestPath /tasks
         take 5-task task light -genosTestPath /task/test-task-214
         take 6-ask ask light -genosTestPath /ask -genosTestAsk done

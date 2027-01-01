@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { View } from "react-native";
 
 import { colors, spacing } from "@/theme";
@@ -10,7 +10,10 @@ export function Heading({
     text,
     count,
     action,
+    ref,
 }: {
+    /** For a screen reader that is taken here. */
+    ref?: Ref<ComponentRef<typeof View>>;
     text: string;
     /** 0 is not shown. */
     count: number | string;
@@ -19,6 +22,7 @@ export function Heading({
 }) {
     const heading = (
         <View
+            ref={ref}
             accessible
             accessibilityRole="header"
             accessibilityLabel={count ? `${text}, ${count}` : text}

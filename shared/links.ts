@@ -13,7 +13,9 @@ export const GENOS_WEB_HOST = "genosai.dev";
 export type NoteKind = "personal" | "task" | "chat";
 
 export type AppLink =
-    | { screen: "chats" | "inbox" | "notes" }
+    | { screen: "chats" | "notes" }
+    // Without a view, the Inbox opens as it would by hand.
+    | { screen: "inbox"; view?: "agents" | "updates" }
     /** The tasks, or the person's own to-dos in the same tab. */
     | { screen: "tasks"; part?: "todo" }
     | { screen: "todo"; id: string }
@@ -204,8 +206,13 @@ function parseWeb(parts: string[], query: string): AppLink | null {
             const id = after("item");
             return isNumber(id) ? { screen: "todo", id } : { screen: "tasks", part: "todo" };
         }
-        case "inbox":
-            return { screen: "inbox" };
+        case "inbox": {
+            const [part] = rest;
+            if (part === "agents") return { screen: "inbox", view: "agents" };
+            return part === "activities" || part === "requests"
+                ? { screen: "inbox", view: "updates" }
+                : { screen: "inbox" };
+        }
         case "genos": {
             const session = param(query, "session");
             return { screen: "ask", ...(session && { session }) };

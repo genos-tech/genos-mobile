@@ -2,6 +2,7 @@
  * French. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkFr } from "./agent-work-fr";
 import { huddleFr } from "./huddle-fr";
 import { safetyFr } from "./safety-fr";
 import { taskRepeatFr } from "./task-repeat-fr";
@@ -9,6 +10,7 @@ import { todoSetupFr } from "./todo-setup-fr";
 import type { Messages } from "./types";
 
 export const fr: Messages = {
+    agentWork: agentWorkFr,
     huddle: huddleFr,
     safety: safetyFr,
     todoSetup: todoSetupFr,
@@ -720,9 +722,21 @@ export const fr: Messages = {
         problem: {
             tooLarge: "Non envoyé : un fichier dépasse {limit} Mo",
             tooLargePlain: "Non envoyé : un fichier est trop volumineux",
+            noRoom: {
+                full: "Non envoyé : votre espace de fichiers est plein. Supprimez des fichiers, puis renvoyez",
+                deleted:
+                    "Non envoyé : des fichiers supprimés occupent encore de l’espace. Réessayez dans quelques jours",
+                server: "Non envoyé : Genos n’a plus de place pour de nouveaux fichiers. Réessayez plus tard",
+            },
             missing: "Non envoyé : un fichier n’est plus sur cet iPhone",
             cropped:
                 "Non envoyé : impossible de traiter une photo recadrée. Enregistrez-la d’abord en JPEG",
+        },
+        noRoom: {
+            full: "Votre espace de fichiers est plein. Supprimez ceux dont vous n’avez plus besoin, puis réessayez.",
+            deleted:
+                "Les fichiers supprimés occupent encore de l’espace. Réessayez dans quelques jours.",
+            server: "Genos n’a plus de place pour de nouveaux fichiers. Réessayez plus tard.",
         },
     },
     tasks: {

@@ -16,11 +16,13 @@ import { Card, SwitchRow } from "@/features/safety/sheet-parts";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
+import { phoneBackground } from "@/platform/background";
 import { useTestPress } from "@/platform/test-press";
 import { colors, spacing } from "@/theme";
 import type { NoticeKey } from "@shared/huddle-notices";
 import { type CameraSide, CAMERAS, QUALITIES } from "@shared/huddle-prefs";
 
+import { BackgroundRow } from "./background-row";
 import { openNotices, useCall, useNotices } from "./huddle";
 import { saveHuddlePrefs, useHuddlePrefs } from "./prefs";
 
@@ -78,7 +80,14 @@ export function HuddleSettingsScreen({ onReady }: { onReady?: () => void }) {
                         />
                     </Card>
                 </Group>
-                <Group title={t.camera} help={t.qualityHelp}>
+                <Group
+                    title={t.camera}
+                    help={
+                        phoneBackground.built
+                            ? `${t.qualityHelp} ${t.backgroundHelp}`
+                            : t.qualityHelp
+                    }
+                >
                     {/* These rows have a margin of their own. */}
                     <View style={{ marginHorizontal: -spacing.md }}>
                         <MenuRow
@@ -94,7 +103,7 @@ export function HuddleSettingsScreen({ onReady }: { onReady?: () => void }) {
                             }))}
                         />
                         <MenuRow
-                            place={{ first: false, last: true }}
+                            place={{ first: false, last: !phoneBackground.built }}
                             onSheet
                             name={t.quality}
                             value={t.qualities[prefs.quality]}
@@ -105,6 +114,12 @@ export function HuddleSettingsScreen({ onReady }: { onReady?: () => void }) {
                                 run: () => saveHuddlePrefs({ quality }),
                             }))}
                         />
+                        {phoneBackground.built ? (
+                            <BackgroundRow
+                                place={{ first: false, last: true }}
+                                testPress="huddle-background"
+                            />
+                        ) : null}
                     </View>
                 </Group>
                 <NoticesGroup />

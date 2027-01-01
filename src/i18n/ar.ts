@@ -2,6 +2,7 @@
  * Arabic. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkAr } from "./agent-work-ar";
 import { huddleAr } from "./huddle-ar";
 import { safetyAr } from "./safety-ar";
 import { taskRepeatAr } from "./task-repeat-ar";
@@ -9,6 +10,7 @@ import { todoSetupAr } from "./todo-setup-ar";
 import type { Messages } from "./types";
 
 export const ar: Messages = {
+    agentWork: agentWorkAr,
     huddle: huddleAr,
     safety: safetyAr,
     todoSetup: todoSetupAr,
@@ -722,8 +724,18 @@ export const ar: Messages = {
         problem: {
             tooLarge: "لم تُرسل: يوجد ملف أكبر من {limit} MB",
             tooLargePlain: "لم تُرسل: يوجد ملف كبير جدًا",
+            noRoom: {
+                full: "لم تُرسل: مساحة الملفات لديك ممتلئة. احذف ملفات ثم أرسل من جديد",
+                deleted: "لم تُرسل: الملفات المحذوفة ما زالت تشغل مساحة. حاول بعد بضعة أيام",
+                server: "لم تُرسل: لا توجد في Genos مساحة لملفات جديدة الآن. حاول لاحقًا",
+            },
             missing: "لم تُرسل: أحد الملفات لم يعد على هذا الـ iPhone",
             cropped: "لم تُرسل: تعذّرت معالجة صورة مقصوصة. احفظها أولًا بصيغة JPEG",
+        },
+        noRoom: {
+            full: "مساحة الملفات لديك ممتلئة. احذف الملفات التي لم تعد تحتاجها ثم حاول مجددًا.",
+            deleted: "الملفات التي حذفتها ما زالت تشغل مساحة. حاول مجددًا بعد بضعة أيام.",
+            server: "لا توجد في Genos مساحة لملفات جديدة الآن. حاول لاحقًا.",
         },
     },
     tasks: {

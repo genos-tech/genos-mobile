@@ -45,6 +45,17 @@ export const huddleEn = {
             high: "High (1080p)",
         },
         qualityHelp: "What your camera sends. Higher uses more data.",
+        background: "Background",
+        backgrounds: {
+            none: "None",
+            blur: "Blurred background",
+            shelves: "Bookshelves",
+            window: "Window",
+            hills: "Hills at dusk",
+            shapes: "Soft colors",
+        },
+        backgroundHelp:
+            "The background is made on this phone: no picture goes to another service. It changes at once.",
         nextTime: "A change counts from your next huddle.",
         ringing: "Ringing and notices",
         ring: "Ring when someone calls you in a direct message",

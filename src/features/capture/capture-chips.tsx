@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -14,7 +14,7 @@ import { useOutsiders } from "@/features/tasks/use-outsiders";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
-import { colors, icons, MIN_TOUCH, spacing, useIconScale } from "@/theme";
+import { colors, icons, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
 
 import { assignable } from "@shared/assignees";
@@ -116,6 +116,7 @@ export function CaptureChips({
     const times = useTimes();
     const router = useRouter();
     const scale = useIconScale();
+    const large = useLargeText();
     const [busy, setBusy] = useState(false);
     const focused = useIsFocused();
     /** Also not under another sheet: a list that comes late must not come up over it. */
@@ -262,12 +263,7 @@ export function CaptureChips({
 
     if (draft.kind === "note") return null;
     return (
-        <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.md }}
-        >
+        <ChipsLine wraps={!large}>
             {draft.kind === "todo" ? (
                 <>
                     <Chip
@@ -313,6 +309,27 @@ export function CaptureChips({
                     />
                 </>
             )}
+        </ChipsLine>
+    );
+}
+
+/**
+ * All of them in view, on a second line when one is not enough. At the large text sizes they stay on
+ * one line that scrolls: above the keyboard there is no room for three lines.
+ */
+function ChipsLine({ wraps, children }: { wraps: boolean; children: ReactNode }) {
+    const gaps = { gap: spacing.sm, paddingHorizontal: spacing.md };
+    if (wraps) {
+        return <View style={[gaps, { flexDirection: "row", flexWrap: "wrap" }]}>{children}</View>;
+    }
+    return (
+        <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
+            contentContainerStyle={gaps}
+        >
+            {children}
         </ScrollView>
     );
 }

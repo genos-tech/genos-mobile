@@ -236,7 +236,7 @@ function CaptureSheet({
                     problem={problem}
                     writing={!sending && draft.kind === "task" ? titleOf(draft.text) : null}
                 />
-                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                         <CaptureChips
                             capture={capture}

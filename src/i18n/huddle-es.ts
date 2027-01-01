@@ -44,6 +44,17 @@ export const huddleEs: Strings<typeof huddleEn> = {
             high: "Alta (1080p)",
         },
         qualityHelp: "Lo que envía tu cámara. Más calidad usa más datos.",
+        background: "Fondo",
+        backgrounds: {
+            none: "Sin efecto",
+            blur: "Fondo desenfocado",
+            shelves: "Estanterías",
+            window: "Ventana",
+            hills: "Colinas al atardecer",
+            shapes: "Colores suaves",
+        },
+        backgroundHelp:
+            "El fondo se procesa en este teléfono: ninguna imagen va a otro servicio. Se aplica al instante.",
         nextTime: "Los cambios se aplican desde tu próximo huddle.",
         ringing: "Llamadas y avisos",
         ring: "Sonar cuando alguien te llama en un mensaje directo",

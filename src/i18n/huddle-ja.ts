@@ -44,6 +44,17 @@ export const huddleJa: Strings<typeof huddleEn> = {
             high: "高 (1080p)",
         },
         qualityHelp: "カメラから送る映像の画質です。高いほどデータ量が増えます。",
+        background: "背景",
+        backgrounds: {
+            none: "なし",
+            blur: "背景をぼかす",
+            shelves: "本棚",
+            window: "窓辺",
+            hills: "夕暮れの丘",
+            shapes: "やわらかい色",
+        },
+        backgroundHelp:
+            "背景はこのiPhoneの中で処理します。映像は別のサービスに送られません。すぐに反映されます。",
         nextTime: "変更は次のハドルから有効になります。",
         ringing: "着信と通知",
         ring: "ダイレクトメッセージでの呼び出しを鳴らす",

@@ -1,3 +1,4 @@
+import { agentWorkEn } from "./agent-work-en";
 import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
 import { taskRepeatEn } from "./task-repeat-en";
@@ -5,6 +6,7 @@ import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
 export const en = {
+    agentWork: agentWorkEn,
     huddle: huddleEn,
     safety: safetyEn,
     todoSetup: todoSetupEn,
@@ -719,8 +721,18 @@ export const en = {
         problem: {
             tooLarge: "Not sent: a file is larger than {limit} MB",
             tooLargePlain: "Not sent: a file is too large",
+            noRoom: {
+                full: "Not sent: your file storage is full. Delete files, then send again",
+                deleted: "Not sent: deleted files still take up storage. Try again in a few days",
+                server: "Not sent: Genos has no room for new files right now. Try again later",
+            },
             missing: "Not sent: a file is no longer on this iPhone",
             cropped: "Not sent: a cropped photo can’t be processed. Save it as a JPEG first",
+        },
+        noRoom: {
+            full: "Your file storage is full. Delete files you no longer need, then try again.",
+            deleted: "Files you deleted still take up storage. Try again in a few days.",
+            server: "Genos has no room for new files right now. Try again later.",
         },
     },
     tasks: {

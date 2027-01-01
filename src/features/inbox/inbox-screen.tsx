@@ -1,7 +1,7 @@
 /** What waits for the person, and what happened: from the device's copy at once, also offline. */
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, RefreshControl, type ScrollViewProps, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, type ScrollViewProps, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Button } from "@/components/button";
@@ -30,8 +30,8 @@ import { activityRow, spoken, type Target } from "@shared/inbox-row";
 
 import { ActivityCard } from "./activity-card";
 import { InboxSkeleton } from "./inbox-skeleton";
-import { RequestCard, type RequestActions } from "./request-card";
-import { useChatNames, useInbox } from "./use-inbox";
+import { RequestCard } from "./request-card";
+import { useChatNames, useInbox, useNotKept, useRequestActions } from "./use-inbox";
 
 type Row =
     | { key: string; heading: string; count: number }
@@ -52,7 +52,14 @@ const scrollWithKeyboard = (props: ScrollViewProps) => (
     <KeyboardAwareScrollView {...props} bottomOffset={BELOW_FIELD} />
 );
 
-export function InboxScreen({ onReady }: { onReady?: () => void }) {
+export function InboxScreen({
+    onReady,
+    header,
+}: {
+    onReady?: () => void;
+    /** Above the list, such as the choice of what the Inbox shows. */
+    header?: ReactNode;
+}) {
     const t = useMessages();
     const times = useTimes();
     const now = useToday();
@@ -85,25 +92,8 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
         }, [inbox])
     );
 
-    /** The device could not keep it, so nothing was done. */
-    const { title, body } = t.inbox.notKept;
-    const notKept = useCallback(() => Alert.alert(title, body), [title, body]);
-
-    const actions = useMemo<RequestActions>(
-        () => ({
-            open: openTarget,
-            answer: (key, answer) => {
-                haptics.selection();
-                inbox?.answer(key, answer).catch(notKept);
-            },
-            decide: (key, verdict) => {
-                haptics.selection();
-                inbox?.decide(key, verdict).catch(notKept);
-            },
-            type: (key, text) => void inbox?.saveDraft(key, text),
-        }),
-        [inbox, notKept]
-    );
+    const notKept = useNotKept();
+    const actions = useRequestActions(inbox);
     const done = useCallback(
         (key: string) => {
             if (!inbox) return;
@@ -273,6 +263,7 @@ export function InboxScreen({ onReady }: { onReady?: () => void }) {
                 }
                 ListHeaderComponent={
                     <>
+                        {header}
                         {ready && (state.requests.length || state.activities.length) ? (
                             <Chips
                                 value={filter}

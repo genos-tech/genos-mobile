@@ -101,3 +101,14 @@ test("another team's data opens while something is on its way: it is not cleared
     open();
     expect(clear).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+    [413, '{"category":"upload_storage"}', "rejected", "upload_storage"],
+    [507, '{"code":"storage_full"}', "server", "storage_full"],
+])("no room (%s) keeps its name", async (status, body, kind, code) => {
+    jest.mocked(upload).mockReturnValueOnce({
+        answer: Promise.resolve({ status, problem: "", body }),
+        cancel: () => {},
+    });
+    await expect(attachToTask("7", picked, FILE)).rejects.toMatchObject({ kind, code });
+});

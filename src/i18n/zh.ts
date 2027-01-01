@@ -2,6 +2,7 @@
  * Chinese (simplified). The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkZh } from "./agent-work-zh";
 import { huddleZh } from "./huddle-zh";
 import { safetyZh } from "./safety-zh";
 import { taskRepeatZh } from "./task-repeat-zh";
@@ -9,6 +10,7 @@ import { todoSetupZh } from "./todo-setup-zh";
 import type { Messages } from "./types";
 
 export const zh: Messages = {
+    agentWork: agentWorkZh,
     huddle: huddleZh,
     safety: safetyZh,
     todoSetup: todoSetupZh,
@@ -719,8 +721,18 @@ export const zh: Messages = {
         problem: {
             tooLarge: "未发送：有文件超过 {limit} MB",
             tooLargePlain: "未发送：有文件过大",
+            noRoom: {
+                full: "未发送：你的文件存储空间已满。删除一些文件后再发送",
+                deleted: "未发送：已删除的文件仍占用空间。请过几天再试",
+                server: "未发送：Genos 目前无法接收新文件。请稍后再试",
+            },
             missing: "未发送：有文件已不在此 iPhone 上",
             cropped: "未发送：裁剪过的照片无法处理。请先另存为 JPEG",
+        },
+        noRoom: {
+            full: "你的文件存储空间已满。请删除不再需要的文件后重试。",
+            deleted: "你删除的文件仍占用空间。请过几天再试。",
+            server: "Genos 目前无法接收新文件。请稍后再试。",
         },
     },
     tasks: {

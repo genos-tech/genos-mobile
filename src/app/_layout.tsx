@@ -368,7 +368,12 @@ function Root() {
                         />
                         <Stack.Screen
                             name="account"
-                            options={{ ...sheet, title: t.account.open }}
+                            options={{
+                                ...sheet,
+                                // Half high, "Settings" was cut through at its edge.
+                                sheetAllowedDetents: upFrom(0.75),
+                                title: t.account.open,
+                            }}
                         />
                         <Stack.Screen
                             name="join-team"

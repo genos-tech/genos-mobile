@@ -660,6 +660,8 @@ more check huddle-settings-end-japanese dark huddle-settings-end "${huddle[@]}" 
 more largest huddle-settings-end-large-text light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end
 more check huddle-settings-off-light light huddle-settings-end "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-settings-end -genosTestNotices off
 more check huddle-settings-quality-light light huddle-quality "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-quality
+check huddle-settings-background-light light huddle-background "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-background
+more check huddle-settings-background-japanese dark huddle-background "${huddle[@]}" "${settings[@]}" -genosTestPress huddle-background "${japanese[@]}"
 # In quotes of its own: iOS reads an argument that starts with a brace as a list of its own kind.
 straight='"{\"checkOnJoin\":false}"'
 more check huddle-straight-light light call "${huddle[@]}" "${window[@]}" -genosHuddlePrefs "$straight"
@@ -813,7 +815,7 @@ check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture me
     "${japanese[@]}"
 check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 # What waits for the person, and an inbox with nothing in it.
-inbox=(-genosTestSession 1 -genosTestPath /inbox)
+inbox=(-genosTestSession 1 -genosTestPath "/inbox?view=updates")
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
 check inbox-peek-light light inbox-peek "${inbox[@]}" -genosTestPress inbox-peek
@@ -841,6 +843,26 @@ swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
 check inbox-swipe-light light inbox-swipe "${swiped[@]}"
 check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
 check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
+# What the person's AI apps do: the other view of the Inbox.
+agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
+# With an AI app connected, the Inbox opens on it by itself.
+check agents-first-light light agents -genosTestSession 1 -genosTestPath /inbox
+check agents-light light agents "${agents[@]}"
+check agents-dark dark agents "${agents[@]}"
+check agents-japanese light agents "${agents[@]}" "${japanese[@]}"
+largest agents-large-text light agents "${agents[@]}"
+check agents-open-light light agents-open "${agents[@]}" -genosTestPress agents-open
+check agents-open-dark dark agents-open "${agents[@]}" -genosTestPress agents-open
+check agents-jump-light light agents-jump "${agents[@]}" -genosTestPress agents-jump
+check agents-intro-light light agents "${agents[@]}" -genosTestAgents intro -genosTestInbox empty
+check agents-intro-dark dark agents "${agents[@]}" -genosTestAgents intro -genosTestInbox empty
+check agents-intro-japanese light agents "${agents[@]}" -genosTestAgents intro \
+    -genosTestInbox empty "${japanese[@]}"
+largest agents-intro-large-text light agents "${agents[@]}" -genosTestAgents intro \
+    -genosTestInbox empty
+check agents-empty-light light agents "${agents[@]}" -genosTestAgents empty -genosTestInbox empty
+check agents-failed-light light agents "${agents[@]}" -genosTestAgents failed -genosTestInbox empty
+check agents-offline-light light agents "${agents[@]}" -genosTestAgents offline -genosTestOffline 1
 tasks=(-genosTestSession 1 -genosTestPath /tasks)
 check tasks-light light tasks "${tasks[@]}"
 check tasks-dark dark tasks "${tasks[@]}"
@@ -1340,7 +1362,7 @@ more largest safety-block-large-text light safety-block "${safety[@]}" "${ben[@]
 safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
     -genosTestPress safety-blocked
 safety_check safety-account account "${safety[@]}" -genosTestPath /account
-safety_check safety-inbox inbox "${safety[@]}" -genosTestPath /inbox
+safety_check safety-inbox inbox "${safety[@]}" -genosTestPath "/inbox?view=updates"
 safety_check safety-task task-end "${safety[@]}" -genosTestPath /task/test-task-214 \
     -genosTestPress task-end
 safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "Daniel Reyes" \
@@ -1566,6 +1588,49 @@ if [ "$share" = 1 ]; then
     tell switcher-cover-keyboard-light \
         switcher_held switcher-cover-keyboard-light light 25 -genosTestPress write
 fi
+
+# iPhone Duo (MIP-4084): the app on its cover screen, which is short and wide. Only where this
+# Xcode has that phone. `simctl` cannot open it, so its inner screen is not pictured here (see
+# `store-pictures.sh`). A picture that cannot be taken is reported and fails nothing, until runs
+# on a Mac have shown that this holds.
+duo_take() {
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size "$size" || true
+    if shoot "$@"; then
+        echo "PASS $1" >>"$out.txt"
+    else
+        echo "NOTE $1: no picture of the iPhone Duo."
+        rm -f "$out/$1.png"
+    fi
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
+}
+duo_pictures() {
+    local duo
+    if ! xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
+        echo "NOTE duo: this Xcode has no iPhone Duo."
+        return 0
+    fi
+    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$runtime")" || {
+        echo "NOTE duo: the simulator of the iPhone Duo was not made."
+        return 0
+    }
+    xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+    xcrun simctl delete "$device" >/dev/null 2>&1 || true
+    device="$duo" # the trap above removes this one
+    if ! { xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null; }; then
+        echo "NOTE duo: the simulator of the iPhone Duo did not start."
+        return 0
+    fi
+    xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
+        DidShowContinuousPathIntroduction -bool true || true
+    duo_take duo-sign-in-light light sign-in
+    duo_take duo-chats-light light chats "${chats[@]}"
+    duo_take duo-chat-keyboard-light light chat "${chat[@]}" -genosTestPress write
+    duo_take duo-inbox-dark dark inbox "${inbox[@]}"
+    duo_take duo-task-light light task "${task[@]}"
+    size=accessibility-extra-extra-extra-large duo_take duo-chats-japanese-large-text light chats \
+        "${chats[@]}" "${japanese[@]}"
+}
+if [ "$share" = "$shares" ]; then duo_pictures; fi
 
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the checks failed." >&2

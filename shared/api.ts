@@ -1,4 +1,5 @@
 /** Calls to the Genos API: the token is added here, and renewed once when it is refused. */
+import { noRoomName } from "./no-room";
 import { formBody, type FormFile } from "./form-body";
 import { withRefusal } from "./refusal";
 
@@ -216,7 +217,10 @@ async function refusal(reply: Reply): Promise<ApiError> {
         (status === 403 || status === 404) && (await isApiRefusal(once)),
         false,
         (status === 413 || status === 429) && (await isPlanLimit(once)),
-        (CODED.has(status) ? await codeOf(once) : undefined) ??
+        (status === 413 || status === 507
+            ? noRoomName(status, await once.json().catch(() => null))
+            : undefined) ??
+            (CODED.has(status) ? await codeOf(once) : undefined) ??
             (status === 400 || status === 403 ? await namedOf(once) : undefined)
     );
     // What the content filter found, for the line under what was written.
