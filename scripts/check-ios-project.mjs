@@ -63,7 +63,8 @@ if (!entitlements.includes("<key>com.apple.developer.usernotifications.communica
 if (!plist.includes("<string>INSendMessageIntent</string>")) {
     problems.push("the app must name the message intent");
 }
-for (const mark of ["mark-claude.png", "mark-chatgpt.png"]) {
+const marks = ["claude", "chatgpt", "cursor", "windsurf"].map((app) => `mark-${app}.png`);
+for (const mark of marks) {
     if (!project.includes(`${mark} in Resources`)) {
         problems.push(`the notification extension must hold ${mark}`);
     }
