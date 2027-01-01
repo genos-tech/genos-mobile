@@ -86,7 +86,8 @@ features/chat-page/use-pins pins.pin
 features/chat/use-message-actions data.actions.react data.flags.flag data.flags.unflag data.flags.complete data.sync.retry
 features/chat/write-message data.sync.write data.outgoing.take
 features/chat/use-thread-links links.mute
-features/inbox/inbox-screen inbox.answer inbox.decide inbox.mark inbox.markAll inbox.takeBack
+features/inbox/inbox-screen inbox.mark inbox.markAll inbox.takeBack
+features/inbox/use-inbox inbox.answer inbox.decide
 features/notes/use-note-favorites does.star
 features/tasks/use-comment-actions tasks.react tasks.deleteComment data.flags.flag data.flags.unflag data.flags.complete
 features/tasks/use-edits tasks.change
@@ -120,6 +121,7 @@ features/find/use-find finder.ask finder.again data.notes.fresh data.store.taskP
 features/huddle/people-sheet openCall.ringable
 features/huddle/settings-screen openNotices.refresh
 features/inbox/inbox-screen inbox.refresh inbox.retry
+features/agent-work/agent-work-screen inbox.refresh inbox.tidy
 features/links/linked-message data.linked
 features/notes/use-note-actions data.noteActions.facts data.noteCopies.refresh
 features/safety/blocked-screen safety.refresh
@@ -171,7 +173,8 @@ features/huddle/call-screen openCall.toggle openCall.turnCamera openCall.leave o
 features/huddle/react-tray openCall.react openCall.raiseHand
 features/huddle/start-screen huddle.leave
 features/huddle/settings-screen openNotices.set
-features/inbox/inbox-screen inbox.saveDraft inbox.tidy
+features/inbox/inbox-screen inbox.tidy
+features/inbox/use-inbox inbox.saveDraft
 features/navigation/genos-line capture.undo
 features/push/push-host tasks.commentOnce
 features/share/share capture.take data.chats.saveDraft

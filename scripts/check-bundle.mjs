@@ -17,6 +17,7 @@ if (!has("Quick capture")) {
 }
 if (
     [
+        "Translate the kiosk screens",
         "test-ask-",
         "test-chat-",
         "test-draft-",

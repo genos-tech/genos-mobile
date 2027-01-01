@@ -2,6 +2,7 @@
  * Arabic. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkAr } from "./agent-work-ar";
 import { huddleAr } from "./huddle-ar";
 import { safetyAr } from "./safety-ar";
 import { taskRepeatAr } from "./task-repeat-ar";
@@ -9,6 +10,7 @@ import { todoSetupAr } from "./todo-setup-ar";
 import type { Messages } from "./types";
 
 export const ar: Messages = {
+    agentWork: agentWorkAr,
     huddle: huddleAr,
     safety: safetyAr,
     todoSetup: todoSetupAr,

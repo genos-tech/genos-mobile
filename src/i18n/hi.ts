@@ -2,6 +2,7 @@
  * Hindi. The keys and what each is for are in `en.ts`. Where the web app has the same
  * sentence, these are its words.
  */
+import { agentWorkHi } from "./agent-work-hi";
 import { huddleHi } from "./huddle-hi";
 import { safetyHi } from "./safety-hi";
 import { taskRepeatHi } from "./task-repeat-hi";
@@ -9,6 +10,7 @@ import { todoSetupHi } from "./todo-setup-hi";
 import type { Messages } from "./types";
 
 export const hi: Messages = {
+    agentWork: agentWorkHi,
     huddle: huddleHi,
     safety: safetyHi,
     todoSetup: todoSetupHi,

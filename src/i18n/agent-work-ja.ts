@@ -1,0 +1,41 @@
+/** `agent-work-en.ts` in Japanese. */
+import type { agentWorkEn } from "./agent-work-en";
+import type { Strings } from "./types";
+
+export const agentWorkJa: Strings<typeof agentWorkEn> = {
+    updates: "新着",
+    tab: "エージェントの作業",
+    needsYou: "対応待ち",
+    activeNow: "作業中",
+    finished: "完了",
+    finishedToday: "今日の完了",
+    planned: "予定",
+    notConfirmed: "未確認",
+    justNow: "たった今",
+    minutesAgo: "{count}分前",
+    reportedDone: "{time}に完了と報告",
+    dueToday: "今日が期限",
+    due: "期限: {date}",
+    ready: "準備完了",
+    notStarted: "未着手",
+    lastSign: "最後の記録 {time}",
+    apiKey: "APIキー",
+    otherApp: "AIアプリ",
+    notListed: "ほかに{count}件はここに表示していません。",
+    status: "ステータス: {status}",
+    answeredHeading: "回答済み",
+    answer: "保存しました: {answer}",
+    saved: "保存しました: {answer}。AIアプリが次にこのタスクを開いたときに確認できます。",
+    pickedUpBy: "{app}が取得 {time}",
+    pickedUpByApp: "AIアプリが取得 {time}",
+    openTask: "タスクを開く",
+    quiet: "今表示できるエージェントの作業はありません。",
+    loadFailed: "エージェントの作業を読み込めませんでした",
+    loadFailedBody: "Genos から応答がありません。何も失われていません。",
+    offlineBody: "オフラインです。接続するとここに表示されます。",
+    offline: "オフラインです。{time}時点",
+    introTitle: "聞かなくても、Claudeの作業がわかります",
+    introBody:
+        "Claudeを一度接続するだけです。あとはいつもどおり使えば、Claudeが記録したタスク、進捗、決定がここに表示されます。",
+    introButton: "Claudeを接続",
+};

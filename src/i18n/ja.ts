@@ -1,3 +1,4 @@
+import { agentWorkJa } from "./agent-work-ja";
 import { huddleJa } from "./huddle-ja";
 import { safetyJa } from "./safety-ja";
 import { taskRepeatJa } from "./task-repeat-ja";
@@ -5,6 +6,7 @@ import { todoSetupJa } from "./todo-setup-ja";
 import type { Messages } from "./types";
 
 export const ja: Messages = {
+    agentWork: agentWorkJa,
     huddle: huddleJa,
     safety: safetyJa,
     todoSetup: todoSetupJa,

@@ -841,6 +841,24 @@ swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
 check inbox-swipe-light light inbox-swipe "${swiped[@]}"
 check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
 check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
+# What the person's AI apps do: the other view of the Inbox.
+agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
+check agents-light light agents "${agents[@]}"
+check agents-dark dark agents "${agents[@]}"
+check agents-japanese light agents "${agents[@]}" "${japanese[@]}"
+largest agents-large-text light agents "${agents[@]}"
+check agents-open-light light agents-open "${agents[@]}" -genosTestPress agents-open
+check agents-open-dark dark agents-open "${agents[@]}" -genosTestPress agents-open
+check agents-jump-light light agents-jump "${agents[@]}" -genosTestPress agents-jump
+check agents-intro-light light agents "${agents[@]}" -genosTestAgents intro -genosTestInbox empty
+check agents-intro-dark dark agents "${agents[@]}" -genosTestAgents intro -genosTestInbox empty
+check agents-intro-japanese light agents "${agents[@]}" -genosTestAgents intro \
+    -genosTestInbox empty "${japanese[@]}"
+largest agents-intro-large-text light agents "${agents[@]}" -genosTestAgents intro \
+    -genosTestInbox empty
+check agents-empty-light light agents "${agents[@]}" -genosTestAgents empty -genosTestInbox empty
+check agents-failed-light light agents "${agents[@]}" -genosTestAgents failed -genosTestInbox empty
+check agents-offline-light light agents "${agents[@]}" -genosTestAgents offline -genosTestOffline 1
 tasks=(-genosTestSession 1 -genosTestPath /tasks)
 check tasks-light light tasks "${tasks[@]}"
 check tasks-dark dark tasks "${tasks[@]}"

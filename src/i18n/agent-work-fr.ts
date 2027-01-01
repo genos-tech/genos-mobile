@@ -1,0 +1,41 @@
+/** `agent-work-en.ts` in French. */
+import type { agentWorkEn } from "./agent-work-en";
+import type { Strings } from "./types";
+
+export const agentWorkFr: Strings<typeof agentWorkEn> = {
+    updates: "Actualités",
+    tab: "Travail des agents",
+    needsYou: "Pour vous",
+    activeNow: "En cours",
+    finished: "Terminées",
+    finishedToday: "Terminées aujourd’hui",
+    planned: "Prévues",
+    notConfirmed: "Non confirmées",
+    justNow: "À l’instant",
+    minutesAgo: "il y a {count} min",
+    reportedDone: "Signalée terminée à {time}",
+    dueToday: "Échéance aujourd’hui",
+    due: "Échéance le {date}",
+    ready: "Prête",
+    notStarted: "Pas commencée",
+    lastSign: "Dernier signe : {time}",
+    apiKey: "Clé d’API",
+    otherApp: "Application d’IA",
+    notListed: "{count} autres ne sont pas listées ici.",
+    status: "Statut : {status}",
+    answeredHeading: "Répondues",
+    answer: "Enregistré : {answer}",
+    saved: "Enregistré : {answer}. Votre application d’IA le verra à la prochaine ouverture de la tâche.",
+    pickedUpBy: "Récupérée par {app} {time}",
+    pickedUpByApp: "Récupérée par votre app d’IA {time}",
+    openTask: "Ouvrir la tâche",
+    quiet: "Aucun travail d’agent à afficher pour le moment.",
+    loadFailed: "Impossible de charger le travail des agents",
+    loadFailedBody: "Genos n’a pas répondu. Rien n’est perdu.",
+    offlineBody: "Vous êtes hors ligne. Tout s’affichera ici une fois la connexion rétablie.",
+    offline: "Hors ligne. À jour au {time}",
+    introTitle: "Voyez sur quoi Claude travaille, sans demander",
+    introBody:
+        "Connectez Claude une seule fois. Utilisez-le ensuite comme d’habitude : les tâches, l’avancement et les décisions qu’il enregistre apparaissent ici.",
+    introButton: "Connecter Claude",
+};
