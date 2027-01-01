@@ -14,6 +14,8 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # Its camera hands every picture to a processor of ours (`BackgroundProcessor.swift`).
   s.dependency 'livekit-react-native-webrtc'
+  # Imported by name in the Swift; its version is the one the library above asks for.
+  s.dependency 'LiveKitWebRTC'
 
   s.source_files = '*.swift'
   # The web app's own drawings (`genos-frontend/src/features/huddle/backgrounds`), as PNG.
