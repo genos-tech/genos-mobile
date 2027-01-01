@@ -1,5 +1,6 @@
 /** The rows of the "Agent work" view. */
 import { SymbolView } from "expo-symbols";
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -15,6 +16,16 @@ import { format } from "@shared/format";
 import { appFamily, VIA_APP_NAMES } from "@shared/via-app";
 
 type Words = ReturnType<typeof useMessages>["agentWork"];
+
+/**
+ * Every read makes new objects, and every draw of the view new functions: a row is drawn again
+ * only if what it says changed. A row's function must so depend on nothing but what it says.
+ */
+function saysTheSame<P extends { times: Times }>(a: P, b: P): boolean {
+    const said = (props: P) =>
+        JSON.stringify(props, (key, value) => (key === "times" ? undefined : value));
+    return a.times === b.times && said(a) === said(b);
+}
 
 export function appName(app: string | null, t: Words): string | null {
     if (!app) return null;
@@ -150,7 +161,7 @@ const LOOK = {
 } as const;
 
 /** One task: its name, what is known of it and the newest update. Open, the last three. */
-export function TaskRow({
+export const TaskRow = memo(function TaskRow({
     list,
     row,
     meta,
@@ -232,10 +243,10 @@ export function TaskRow({
             />
         </CardRow>
     );
-}
+}, saysTheSame);
 
 /** A question that has its answer: what was said, and whether an AI app has it. */
-export function AnswerRow({
+export const AnswerRow = memo(function AnswerRow({
     answer,
     times,
     now,
@@ -271,7 +282,7 @@ export function AnswerRow({
             </View>
         </CardRow>
     );
-}
+}, saysTheSame);
 
 /** Under an open task. */
 export function OpenTaskRow({ onPress, ...place }: Place & { onPress: () => void }) {
