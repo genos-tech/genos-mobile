@@ -14,7 +14,7 @@ Node 22.22 or newer (`.nvmrc`), then `npm ci`.
 | `npm run bundle:ios`, `prebuild:ios`                | Build the JavaScript and generate the Xcode project (works on Linux) |
 | `npm start`                                         | The development server                                               |
 
-Running on a phone or simulator needs macOS with Xcode: `npm run prebuild:ios`, then build the
+Running on a phone or simulator needs macOS with Xcode 27.2 (what CI uses): `npm run prebuild:ios`, then build the
 project in `ios/`. `ios/` and `android/` are generated from `app.config.ts` and never edited or
 committed. Keys, certificates and `.env` files never go into this repository.
 

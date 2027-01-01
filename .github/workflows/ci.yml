@@ -3,6 +3,9 @@ name: CI
 # Every job runs on a standard GitHub runner, which is free for a public repository. No job uses a
 # secret: nothing here signs, uploads to Apple or talks to an Expo service.
 #
+# Xcode 27 is on its own runner image, `xcode-27`: from April 2027 Apple takes only apps built
+# with the iOS 27 SDK.
+#
 # The macOS build is the slow one. It runs for `main` and for pull requests that are ready for
 # review, not for drafts.
 
@@ -184,7 +187,7 @@ jobs:
         name: iPhone simulator, build
         needs: simulator-javascript
         if: "!needs.simulator-javascript.outputs.reused"
-        runs-on: macos-26
+        runs-on: xcode-27
         timeout-minutes: 45
         env: *simulator-app
         steps:
@@ -196,7 +199,7 @@ jobs:
                   node-version-file: .nvmrc
                   cache: npm
             - name: Choose Xcode
-              run: sudo xcode-select -s /Applications/Xcode_26.6.app
+              run: sudo xcode-select -s /Applications/Xcode_27.2.app
             - run: npm ci
             - run: npm run prebuild:ios
             - name: Install pods
@@ -254,7 +257,7 @@ jobs:
             !cancelled() && needs.simulator-javascript.result == 'success' &&
             !needs.simulator-javascript.outputs.checked &&
             (needs.simulator-build.result == 'success' || needs.simulator-build.result == 'skipped')
-        runs-on: macos-26
+        runs-on: xcode-27
         timeout-minutes: 120
         strategy:
             # One that fails does not take the pictures of the others away.
@@ -271,7 +274,7 @@ jobs:
               with:
                   node-version-file: .nvmrc
             - name: Choose Xcode
-              run: sudo xcode-select -s /Applications/Xcode_26.6.app
+              run: sudo xcode-select -s /Applications/Xcode_27.2.app
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: simulator-app
