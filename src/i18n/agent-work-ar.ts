@@ -5,7 +5,6 @@ import type { Strings } from "./types";
 export const agentWorkAr: Strings<typeof agentWorkEn> = {
     updates: "المستجدات",
     tab: "عمل الوكيل",
-    counts: "ملخص عمل الوكيل",
     needsYou: "بانتظارك",
     activeNow: "نشطة الآن",
     finished: "المنتهية",
@@ -33,6 +32,7 @@ export const agentWorkAr: Strings<typeof agentWorkEn> = {
     quiet: "لا يوجد عمل للوكيل لعرضه الآن.",
     loadFailed: "تعذّر تحميل عمل الوكيل",
     loadFailedBody: "لم يستجب Genos. لم يُفقد شيء.",
+    offlineBody: "أنت غير متصل. سيظهر هنا عند الاتصال.",
     offline: "غير متصل. حتى {time}",
     introTitle: "اطّلع على ما يعمل عليه Claude دون أن تسأل",
     introBody:

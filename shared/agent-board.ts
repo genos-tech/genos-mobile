@@ -50,6 +50,7 @@ export interface Answer {
     title: string;
     projectId: string | null;
     answer: string;
+    answeredAt: number;
     /** The first time one of the person's AI apps was given the answer. */
     pickedUp: { app: string; at: number } | null;
 }
@@ -110,6 +111,7 @@ const answerOf = (row: Row): Answer | null => {
         title: text(row.task_title),
         projectId: idOf(row.project_id),
         answer,
+        answeredAt: time(given?.at),
         pickedUp:
             picked && time(picked.at) ? { app: text(picked.app), at: time(picked.at) } : null,
     };
@@ -234,6 +236,18 @@ export function createAgentBoard({
             } catch (error) {
                 onError(error);
             }
+        },
+
+        /** A connection came back: what could not be read is read now. */
+        async onConnected(): Promise<void> {
+            if (state.tab !== "on") await this.check();
+            else if (state.status === "failed") await this.refresh();
+        },
+
+        /** Tapped by the person: the screen shows at once that it is on its way. */
+        retry(): Promise<void> {
+            publish({ status: "loading" });
+            return this.refresh();
         },
 
         async refresh(): Promise<void> {

@@ -5,7 +5,6 @@ import type { Strings } from "./types";
 export const agentWorkZh: Strings<typeof agentWorkEn> = {
     updates: "动态",
     tab: "代理工作",
-    counts: "代理工作概览",
     needsYou: "需要你处理",
     activeNow: "正在进行",
     finished: "已完成",
@@ -33,6 +32,7 @@ export const agentWorkZh: Strings<typeof agentWorkEn> = {
     quiet: "目前没有可显示的代理工作。",
     loadFailed: "无法加载代理工作",
     loadFailedBody: "Genos 没有响应。内容没有丢失。",
+    offlineBody: "当前离线。连接后会显示在这里。",
     offline: "离线。截至 {time}",
     introTitle: "不用问，就能看到 Claude 在做什么",
     introBody: "只需连接一次 Claude。之后照常使用即可：它记录的任务、进展和决定都会显示在这里。",

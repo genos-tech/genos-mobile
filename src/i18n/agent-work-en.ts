@@ -2,7 +2,6 @@
 export const agentWorkEn = {
     updates: "Updates",
     tab: "Agent work",
-    counts: "Agent work at a glance",
     needsYou: "Needs you",
     activeNow: "Active now",
     finished: "Finished",
@@ -30,6 +29,7 @@ export const agentWorkEn = {
     quiet: "No agent work to show right now.",
     loadFailed: "Couldn’t load agent work",
     loadFailedBody: "Genos didn’t answer. Nothing is lost.",
+    offlineBody: "You’re offline. It shows here once you’re connected.",
     offline: "Offline. As of {time}",
     introTitle: "See what Claude works on, without asking",
     introBody:

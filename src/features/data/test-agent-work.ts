@@ -31,8 +31,8 @@ const TEXTS = {
             "Draft is ready for you to read.",
             "Waiting for the supplier’s price.",
         ],
-        questions: ["Which paper width should the ticket printer use?", "Use the blue logo?"],
-        answers: ["80 mm", "Yes"],
+        questions: ["Print the badges in color?", "Use the blue logo?"],
+        answers: ["Yes", "No, the black one"],
     },
     ja: {
         project: "キオスク",
@@ -51,8 +51,8 @@ const TEXTS = {
             "下書きができました。ご確認ください。",
             "仕入れ先の見積もりを待っています。",
         ],
-        questions: ["チケットプリンターの用紙幅はどちらにしますか？", "青いロゴを使いますか？"],
-        answers: ["80 mm", "はい"],
+        questions: ["名札はカラーで印刷しますか？", "青いロゴを使いますか？"],
+        answers: ["はい", "いいえ、黒を使います"],
     },
 };
 
@@ -129,6 +129,7 @@ function answers(now: number) {
               question,
               answer: {
                   choice: t.answers[index],
+                  at: ago(45),
                   picked_up: index === 0 ? { app: "claude", at: ago(40) } : null,
               },
           }));

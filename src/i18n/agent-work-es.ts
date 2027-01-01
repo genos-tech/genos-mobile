@@ -5,7 +5,6 @@ import type { Strings } from "./types";
 export const agentWorkEs: Strings<typeof agentWorkEn> = {
     updates: "Novedades",
     tab: "Trabajo del agente",
-    counts: "Resumen del trabajo del agente",
     needsYou: "Te necesitan",
     activeNow: "Activas ahora",
     finished: "Terminadas",
@@ -33,6 +32,7 @@ export const agentWorkEs: Strings<typeof agentWorkEn> = {
     quiet: "Ahora no hay trabajo del agente que mostrar.",
     loadFailed: "No se pudo cargar el trabajo del agente",
     loadFailedBody: "Genos no respondió. No se ha perdido nada.",
+    offlineBody: "Estás sin conexión. Aparecerá aquí cuando te conectes.",
     offline: "Sin conexión. A fecha de {time}",
     introTitle: "Mira en qué trabaja Claude, sin preguntar",
     introBody:

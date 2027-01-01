@@ -52,6 +52,8 @@ export function InboxTab({
                 value={chosen}
                 onChange={choose}
                 options={[
+                    // First, as on the web.
+                    { value: "agents", label: t.tab },
                     {
                         value: "updates",
                         label:
@@ -59,7 +61,6 @@ export function InboxTab({
                                 ? `${t.updates} · ${elsewhere}`
                                 : t.updates,
                     },
-                    { value: "agents", label: t.tab },
                 ]}
             />
         </View>

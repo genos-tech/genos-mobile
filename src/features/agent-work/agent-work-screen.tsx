@@ -4,8 +4,23 @@
  * tab, from the same route.
  */
 import { useFocusEffect } from "expo-router";
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, type FlatList, RefreshControl, type ScrollViewProps, View } from "react-native";
+import {
+    type ComponentRef,
+    type ReactElement,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+import {
+    ActivityIndicator,
+    AppState,
+    type FlatList,
+    RefreshControl,
+    type ScrollViewProps,
+    View,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -24,9 +39,10 @@ import { useChatNames, useInbox, useRequestActions } from "@/features/inbox/use-
 import { openTarget } from "@/features/links/open-target";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
-import { useTimes } from "@/i18n/time";
+import { dateOf, useTimes } from "@/i18n/time";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
+import { readFrom } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import {
     ACTIVE_MS,
@@ -51,8 +67,8 @@ import { useAgentWork } from "./use-agent-work";
 
 /** As often as the web reads it while the tab is open. */
 const EVERY_MS = 60_000;
-/** How long a part stays marked after its number was pressed. */
-const MARK_MS = 1600;
+/** How long a part stays marked after its number was pressed; the picture comes later. */
+const MARK_MS = process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" ? 300_000 : 1600;
 /** So many answers, and so many of the planned and unconfirmed, before "Show all". */
 const FEW_ANSWERS = 2;
 const FEW_ROWS = 3;
@@ -66,6 +82,7 @@ type Section = "needs" | "answers" | BoardListName;
 type Row =
     | { key: string; kind: "counts" }
     | { key: string; kind: "failed" }
+    | { key: string; kind: "reading" }
     | { key: string; kind: "heading"; section: Section; text: string; count: number }
     | { key: string; kind: "question"; request: Request }
     | { key: string; kind: "answer"; answer: Answer; first: boolean; last: boolean }
@@ -110,6 +127,8 @@ export function AgentWorkScreen({
     const insets = useSafeAreaInsets();
     const list = useRef<FlatList<Row>>(null);
     const [pulled, setPulled] = useState(false);
+    const [retrying, setRetrying] = useState(false);
+    const heading = useRef<ComponentRef<typeof View>>(null);
     const [openRow, setOpenRow] = useState<string | null>(null);
     const [marked, setMarked] = useState<Section | null>(null);
     const { isOpen, toggle } = useShowAll();
@@ -152,31 +171,49 @@ export function AgentWorkScreen({
 
     const board = state?.board ?? null;
     const answered = state?.answered;
+    /** Kept from an earlier day: what was "today" then is not now. */
+    const oldDay = !!state?.asOf && dateOf(state.asOf) < dateOf(clock);
+    const today = oldDay ? dateOf(clock) : (board?.today ?? "");
     const ready = !!state && (state.status !== "loading" || !!board);
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
 
     const lists = useMemo(() => {
-        const asked = new Set(
-            questions.flatMap((one) =>
-                one.entry.kind === "question" && !one.result ? [one.entry.taskId] : []
-            )
-        );
+        // A task whose question waits is under "Needs you" only, and one answered here stays
+        // there until its app does something newer with it.
+        const held = new Map<string, number>();
+        for (const { entry, result } of questions) {
+            if (entry.kind !== "question" || result?.is === "closed") continue;
+            const until = result
+                ? (answered?.find((one) => one.commentId === entry.commentId)?.answeredAt ??
+                  Infinity)
+                : Infinity;
+            held.set(entry.taskId, Math.max(until, held.get(entry.taskId) ?? 0));
+        }
         return Object.fromEntries(
             BOARD_LISTS.map((name) => {
                 const all = board?.[name] ?? { rows: [], total: 0 };
-                // A task whose question waits is under "Needs you" only. A board that could not
-                // be read again grows old: nothing stays "now" for ever.
+                if (name === "finished" && oldDay) return [name, { rows: [], total: 0 }];
+                // A board that could not be read again grows old: nothing stays "now" for ever.
                 const rows = all.rows.filter(
                     (row) =>
-                        !asked.has(row.taskId) &&
+                        (row.at ?? 0) > (held.get(row.taskId) ?? -1) &&
                         (name !== "active" || !row.at || clock - row.at < ACTIVE_MS)
                 );
-                return [name, { rows, total: all.total - (all.rows.length - rows.length) }];
+                const plain = all.rows.filter((row) => !held.has(row.taskId));
+                return [
+                    name,
+                    {
+                        rows: name === "planned" ? plain : rows,
+                        total:
+                            all.total -
+                            (all.rows.length - (name === "planned" ? plain : rows).length),
+                    },
+                ];
             })
         ) as Record<BoardListName, { rows: BoardRow[]; total: number }>;
-    }, [board, questions, clock]);
+    }, [board, questions, answered, clock, oldDay]);
 
     /** Those that are not on a card above. */
     const answers = useMemo(() => {
@@ -202,8 +239,11 @@ export function AgentWorkScreen({
     // Nothing to count and nothing to show: the screen says why instead.
     if (!intro && (board || questions.length)) {
         rows.push({ key: "counts", kind: "counts" });
-        if (state?.status === "failed" && !state.offline) {
+        // Offline with a copy, the line above the list says so.
+        if (retrying || (state?.status === "failed" && (!state.offline || !state.asOf))) {
             rows.push({ key: "failed", kind: "failed" });
+        } else if (!board && state?.status === "loading") {
+            rows.push({ key: "reading", kind: "reading" });
         }
         const heading = (section: Section, count: number) =>
             rows.push({
@@ -278,13 +318,18 @@ export function AgentWorkScreen({
                 }
             );
         }
-        if (board && empty && state?.status !== "failed") {
+        if (board && empty && !answers.length && state?.status !== "failed") {
             rows.push({ key: "quiet", kind: "note", text: w.quiet });
         }
     }
 
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
+    const retry = async () => {
+        setRetrying(true);
+        await agents?.retry();
+        setRetrying(false);
+    };
     const show = (key: string) => {
         const section = key as Section;
         const index = rows.findIndex((row) => row.key === `heading:${section}`);
@@ -293,6 +338,7 @@ export function AgentWorkScreen({
         clearTimeout(timer.current);
         setMarked(section);
         timer.current = setTimeout(() => setMarked(null), MARK_MS);
+        readFrom(() => heading.current);
     };
     const counted = (section: Section, label: string, value: number | null, shown: number) => ({
         key: section,
@@ -339,10 +385,13 @@ export function AgentWorkScreen({
                                 <Button
                                     variant="link"
                                     title={t.error.retry}
-                                    onPress={() => void agents?.refresh()}
+                                    busy={retrying}
+                                    onPress={() => void retry()}
                                 />
                             </View>
                         );
+                    case "reading":
+                        return <ActivityIndicator style={{ padding: spacing.md }} />;
                     case "heading":
                         return (
                             <View
@@ -352,7 +401,11 @@ export function AgentWorkScreen({
                                         : undefined
                                 }
                             >
-                                <Heading text={item.text} count={item.count} />
+                                <Heading
+                                    ref={marked === item.section ? heading : undefined}
+                                    text={item.text}
+                                    count={item.count}
+                                />
                             </View>
                         );
                     case "question": {
@@ -392,14 +445,7 @@ export function AgentWorkScreen({
                             <TaskRow
                                 list={item.list}
                                 row={item.row}
-                                meta={signals(
-                                    item.list,
-                                    item.row,
-                                    board?.today ?? "",
-                                    w,
-                                    times,
-                                    clock
-                                )}
+                                meta={signals(item.list, item.row, today, w, times, clock)}
                                 open={openRow === item.key}
                                 first={item.first}
                                 last={item.last}
@@ -480,9 +526,9 @@ export function AgentWorkScreen({
                         <Message
                             icon="exclamationmark.circle"
                             title={w.loadFailed}
-                            body={w.loadFailedBody}
+                            body={state.offline ? w.offlineBody : w.loadFailedBody}
                         >
-                            <Button title={t.error.retry} onPress={() => void agents?.refresh()} />
+                            <Button title={t.error.retry} onPress={() => void retry()} />
                         </Message>
                     ) : (
                         <InboxSkeleton />

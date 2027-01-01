@@ -91,7 +91,6 @@ export function Counts({
     const large = useLargeText();
     return (
         <View
-            accessibilityLabel={useMessages().agentWork.counts}
             style={{
                 flexDirection: "row",
                 flexWrap: large ? "wrap" : "nowrap",

@@ -898,6 +898,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         token: () => session.accessToken(),
         onConnected: () => {
             presence.connected();
+            void agents.onConnected();
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
