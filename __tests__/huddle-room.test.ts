@@ -170,10 +170,20 @@ test("every camera gets the chosen background before its pictures are given to a
     // The library opens it anew, after a mute or a turn.
     await open();
     expect(mockCameras.at(-1)!._setVideoEffect).toHaveBeenCalledWith("genos-background");
-    // That one let go (the window before a call closed): the one from before has it again.
-    const [before, last] = mockCameras.slice(-2);
-    before!._setVideoEffect.mockClear();
-    last!.readyState = "ended";
+    // A second camera (the window before another huddle) over the one of the call: choosing or
+    // closing there, the older one is never left on its own, which would show the room.
+    const [older, newer] = mockCameras.slice(-2);
+    older!._setVideoEffect.mockClear();
+    newer!._setVideoEffect.mockClear();
     mockBackground().changed();
-    expect(before!._setVideoEffect).toHaveBeenCalledWith("genos-background");
+    expect(older!._setVideoEffect).toHaveBeenCalled();
+    expect(older!._setVideoEffect.mock.invocationCallOrder[0]).toBeLessThan(
+        newer!._setVideoEffect.mock.invocationCallOrder[0]!
+    );
+    // "None" chosen, and the window closed: the call's camera gets it back, or it would freeze.
+    mockBackground().chosen = false;
+    older!._setVideoEffect.mockClear();
+    newer!.readyState = "ended";
+    mockBackground().changed();
+    expect(older!._setVideoEffect).toHaveBeenCalledWith("genos-background");
 });

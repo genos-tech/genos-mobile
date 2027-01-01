@@ -14,7 +14,8 @@ final class BackgroundProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
     private let lock = NSLock()
     private var chosen = "none"
 
-    // Only the camera's own queue touches what follows.
+    // One picture at a time, also when two cameras are open: `work` guards what follows.
+    private let work = NSLock()
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let request: VNGeneratePersonSegmentationRequest = {
         let request = VNGeneratePersonSegmentationRequest()
@@ -25,7 +26,7 @@ final class BackgroundProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
     private var pool: CVPixelBufferPool?
     private var poolShape = ""
     private var drawing: (kind: String, size: CGSize, image: CIImage)?
-    private lazy var black: CVPixelBuffer? = Self.blackBuffer()
+    private lazy var black: CVPixelBuffer? = BackgroundProcessor.blackBuffer()
 
     func choose(_ kind: String) {
         lock.lock()
@@ -45,6 +46,8 @@ final class BackgroundProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
     ) -> LKRTCVideoFrame {
         let kind = self.kind
         if kind == "none" { return frame }
+        work.lock()
+        defer { work.unlock() }
         return autoreleasepool {
             let buffer: LKRTCVideoFrameBuffer
             if let made = process(frame, kind: kind) ?? black {
@@ -75,8 +78,9 @@ final class BackgroundProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
         default: (turn, back) = (.up, .up)
         }
         let upright = CIImage(cvPixelBuffer: input).oriented(turn)
-        context.render(composed(upright, kind: kind).oriented(back), to: output)
+        // First the colours' description: Core Image writes by it.
         CVBufferPropagateAttachments(input, output)
+        context.render(composed(upright, kind: kind).oriented(back), to: output)
         return output
     }
 

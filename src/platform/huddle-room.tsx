@@ -48,12 +48,20 @@ registerGlobals();
 // Its lines can name addresses of the media server. The app logs what it needs to know itself.
 setLogLevel(LogLevel.silent);
 
-/** The cameras that were opened and not let go. The last one is the one that gives pictures. */
+/** The cameras that were opened and not let go, the newest last. */
 let cameras: NativeTrack[] = [];
-/** Sends that camera's pictures through the background (`modules/genos-background`). */
+/** A background was chosen since the app started. */
+let veiled = false;
+/**
+ * Sends the cameras' pictures through the background (`modules/genos-background`). The library has
+ * room for it on one camera at a time, and one that loses it sends nothing more. So all of them get
+ * it in turn: the newest keeps it, and an older one is silent rather than showing the room. Once
+ * used it stays on, also with "None", or a camera that had lost it would stay silent.
+ */
 function veil() {
     cameras = cameras.filter((track) => track.readyState !== "ended");
-    if (phoneBackground.on()) cameras.at(-1)?._setVideoEffect("genos-background");
+    veiled ||= phoneBackground.on();
+    if (veiled) cameras.forEach((track) => track._setVideoEffect("genos-background"));
 }
 // Every camera, also one the library opens again after a mute or a turn, has the background before
 // anybody is given its pictures.
