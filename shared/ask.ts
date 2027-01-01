@@ -696,8 +696,8 @@ export function createAsk({
             publish(EMPTY);
         },
 
-        /** Goes on with an earlier conversation. */
-        async open(id: string, pinned = false) {
+        /** Goes on with an earlier conversation. `pinned`: null when it is not known. */
+        async open(id: string, pinned: boolean | null = false) {
             if (!server) return;
             cut({ state: "stopped" });
             publish({ ...EMPTY, opening: { id, status: "loading" } });
@@ -705,8 +705,10 @@ export function createAsk({
             try {
                 const turns = await turnsOf(id);
                 if (!isWanted()) return;
-                if (turns.length) publish({ turns, sessionId: id, opening: null, pinned });
-                else publish({ opening: { id, status: "unanswered" } });
+                if (turns.length) {
+                    publish({ turns, sessionId: id, opening: null, pinned: pinned ?? false });
+                    if (pinned === null) void findPin(id);
+                } else publish({ opening: { id, status: "unanswered" } });
             } catch (error) {
                 // Something in between can answer "not found" too, and that says nothing.
                 const gone =

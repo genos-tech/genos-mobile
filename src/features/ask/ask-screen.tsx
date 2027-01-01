@@ -30,7 +30,14 @@ import { spokenEnd, Turn } from "./turn";
 import { useAsk } from "./use-ask";
 import { useFollow } from "./use-follow";
 
-export function AskScreen({ onReady }: { onReady?: () => void }) {
+export function AskScreen({
+    onReady,
+    session,
+}: {
+    onReady?: () => void;
+    /** The conversation that a link or a notification is about. */
+    session?: string;
+}) {
     const messages = useMessages();
     const t = messages.ask;
     const { ask, state, broken } = useAsk();
@@ -45,6 +52,31 @@ export function AskScreen({ onReady }: { onReady?: () => void }) {
     useEffect(() => {
         if (ready) onReady?.();
     }, [ready, onReady]);
+
+    const latest = useRef({ state, messages });
+    useEffect(() => {
+        latest.current = { state, messages };
+    });
+    /** A conversation whose answer still seems to arrive here, although the server has it. */
+    const awaited = useRef<string>(undefined);
+    useEffect(() => {
+        if (!ask || !session) return;
+        // Taken once: the person may go to another conversation here.
+        router.setParams({ session: undefined });
+        const now = latest.current;
+        const isHere = now.state.sessionId === session;
+        // Loading it would stop that answer. What it says may also be from before a later question.
+        if (isHere && now.state.turns.at(-1)?.state === "running") awaited.current = session;
+        else leave(now.state, now.messages, () => void ask.open(session, null));
+    }, [ask, session]);
+    const lastState = last?.state;
+    useEffect(() => {
+        if (!awaited.current || lastState === "running") return;
+        const id = awaited.current;
+        awaited.current = undefined;
+        // The connection ended while the app was away: iOS does that.
+        if (lastState === "lost" && sessionId === id) void ask?.open(id, null);
+    }, [ask, lastState, sessionId]);
 
     // Said once for each answer that arrives while the screen is open.
     const before = useRef(last);
