@@ -209,7 +209,8 @@ At every start and return the app asks `GET /api/v2/app/versions/` for the lowes
 still takes ([`shared/app-version.ts`](shared/app-version.ts)). Below it, "Update Genos" is the only
 screen (`src/features/update/`), and nothing is sent or fetched any more; what waits stays on the
 device for the next version. Without a clear answer nothing changes, and the app never waits for one. `EXPO_PUBLIC_STORE_PAGE`, set at build time, is the app's page in the store: with none the
-screen has no Update button.
+screen has no Update button. The page is there only once the app is public. The build that goes to
+the store sets it: `EXPO_PUBLIC_STORE_PAGE=https://apps.apple.com/app/id6852608261`.
 
 ## Data and the network
 
