@@ -293,6 +293,26 @@ test("the server's own limit ends it, and says how much; the text after it still
     expect(await outgoing.limit()).toBe(5);
 });
 
+test.each([
+    [413, { category: "upload_storage", limit_reached: true }, "full"],
+    [413, { category: "upload_storage_deleted", limit_reached: true }, "deleted"],
+    [507, { code: "storage_full" }, "server"],
+])(
+    "no room (%s) is not said to be a large file, and can be sent again",
+    async (status, said, why) => {
+        const { outgoing, write, net, store, next } = await setup();
+        await outgoing.add("c1", [picked("one.png")]);
+        net.answers = [[status, { error: "x", ...said }]];
+        await write("Picture");
+        await next(0);
+        const [failed] = await store.unsent();
+        expect(failed).toMatchObject({ failed: true, problem: { kind: "no-room", why } });
+        // The file is still here for when there is room.
+        expect(failed?.attachments).toHaveLength(1);
+        expect(await outgoing.limit()).not.toBe(0);
+    }
+);
+
 test("a cropped photo the server cannot process is told apart", async () => {
     const { outgoing, write, net, store, next } = await setup();
     await outgoing.add("c1", [picked("one.heic")]);

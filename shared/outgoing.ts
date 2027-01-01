@@ -2,6 +2,7 @@
  * Pictures and files on their way to the server: chosen for a message, then part of a message that
  * waits to be sent. Each is a copy of our own until its message is on the server.
  */
+import { noRoomIn } from "./no-room";
 import { type Refusal, refusalFrom } from "./refusal";
 import { fileKind, HEAD_BYTES } from "./file-kind";
 import type { OpenedFile } from "./files";
@@ -215,6 +216,8 @@ export function createOutgoing(options: OutgoingOptions) {
                 ? { url }
                 : { problem: "server" };
         }
+        const why = noRoomIn(status, said);
+        if (why) return { problem: { kind: "no-room", why } };
         if (status === 413) {
             const limit = typeof said.limit_mb === "number" ? said.limit_mb : null;
             known = limit ?? known;

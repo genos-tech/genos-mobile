@@ -1,4 +1,5 @@
 /** The shape of chat messages as genos-api and genos-sockets send them. */
+import type { NoRoom } from "./no-room";
 import type { ReactionChange } from "./reactions";
 
 export interface Message {
@@ -65,6 +66,8 @@ export interface Attachment {
 /** Why a file will not be taken, however often it is sent. */
 export type SendProblem =
     | { kind: "too-large"; limitMb: number | null }
+    /** No room for it until files are deleted, or until later. It is sent again by hand. */
+    | { kind: "no-room"; why: NoRoom }
     /** It is no longer on the device. */
     | { kind: "missing" }
     /** A cropped photo the server cannot process. */
