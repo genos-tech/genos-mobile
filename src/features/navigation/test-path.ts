@@ -10,8 +10,7 @@ import { useOpenFile } from "@/features/files/use-files";
 import { openCall } from "@/features/huddle/huddle";
 import { markScreenOpened } from "@/platform/simulator-check";
 
-/** Every address the scripts ask for is here or handled at the start: a test sees to it. */
-export const SCREENS = [
+const SCREENS = [
     "/account",
     "/notification-sound",
     "/blocked",
@@ -120,7 +119,7 @@ export const SCREENS = [
 ] as const;
 
 /** What is opened out of the chat, over it: the address of the file and its name. */
-export const FILES = {
+const FILES = {
     picture: ["/media/test-chat-kiosks.png", "kiosk-versions.png"],
     file: ["/media/test-chat-hours.pdf", "opening-hours.pdf"],
 } as const;

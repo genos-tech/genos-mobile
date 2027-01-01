@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { router } from "expo-router";
 import { Settings } from "react-native";
 
-import { FILES, SCREENS, useTestPath } from "@/features/navigation/test-path";
+import { useTestPath } from "@/features/navigation/test-path";
 import { hasNoTeam } from "@/features/session/test-session";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
@@ -110,6 +110,20 @@ function filled(address: string, loops: Record<string, string[]>): string[] {
     );
 }
 
+/**
+ * The addresses of `test-path.ts`, read as text: exporting the list would keep the invented ids in a
+ * release's bundle.
+ */
+function screens(): string[] {
+    const code = source("src/features/navigation/test-path.ts");
+    const list = code.match(/^const SCREENS = \[$([\s\S]*?)^\] as const;$/m)![1]!;
+    const files = code.match(/^const FILES = \{$([\s\S]*?)^\} as const;$/m)![1]!;
+    return [
+        ...[...list.matchAll(/^\s*"([^"]*)",$/gm)].map(([, one]) => one!),
+        ...[...files.matchAll(/^\s*(\w+):/gm)].map(([, one]) => `/open-${one}`),
+    ];
+}
+
 // A screen missing here only shows in the picture job, an hour later.
 test.each([
     "scripts/simulator-check.sh",
@@ -119,10 +133,7 @@ test.each([
     const atStart = ["session/session.ts", "session/test-session.ts", "update/update.ts"]
         .map((one) => source(`src/features/${one}`))
         .join("");
-    const opened: readonly string[] = [
-        ...SCREENS,
-        ...Object.keys(FILES).map((one) => `/open-${one}`),
-    ];
+    const opened = screens();
     const addresses = asked(file);
     expect(addresses.length).toBeGreaterThan(0);
     expect(
