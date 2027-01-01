@@ -1,7 +1,7 @@
 import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PortalProvider } from "react-native-teleport";
@@ -88,8 +88,10 @@ function Root() {
 
     // At the large text sizes a low sheet shows a row or two: it opens to its full height.
     const upFrom = (height: number) => (largeText ? [1] : [height, 1]);
+    // Android draws no top bar on a sheet, and with it neither the title nor "Done": a sheet with
+    // a bar is a screen of its own there. One without a bar stays a sheet.
     const sheet = {
-        presentation: "formSheet",
+        presentation: Platform.OS === "android" ? "modal" : "formSheet",
         sheetGrabberVisible: true,
         sheetAllowedDetents: upFrom(0.5),
         contentStyle: { backgroundColor: colors.raised },
@@ -212,6 +214,7 @@ function Root() {
                             name="delete-group"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 sheetAllowedDetents: upFrom(0.7),
                                 title: t.chatPage.manage.delete.open,
                                 headerShown: false,
@@ -261,6 +264,7 @@ function Root() {
                             name="new-todo"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 // As high as the field and its choices, above the keyboard.
                                 sheetAllowedDetents: "fitToContents",
                                 headerShown: false,
@@ -279,6 +283,7 @@ function Root() {
                             name="emoji"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 sheetAllowedDetents: upFrom(0.6),
                                 title: t.emoji.title,
                                 headerShown: false,
@@ -296,6 +301,7 @@ function Root() {
                             name="gif"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 sheetAllowedDetents: upFrom(0.6),
                                 title: t.gif.title,
                                 headerShown: false,
@@ -315,6 +321,7 @@ function Root() {
                             name="block"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 sheetAllowedDetents: upFrom(0.65),
                                 title: t.safety.block.action,
                                 headerShown: false,
@@ -333,6 +340,7 @@ function Root() {
                             name="huddle"
                             options={{
                                 ...sheet,
+                                presentation: "formSheet",
                                 // As high as the picture and its buttons.
                                 sheetAllowedDetents: "fitToContents",
                                 title: t.huddle.preview.startTitle,

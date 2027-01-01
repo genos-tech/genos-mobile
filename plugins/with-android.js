@@ -3,6 +3,7 @@ const path = require("node:path");
 
 const {
     withAndroidManifest,
+    withAndroidStyles,
     withAppBuildGradle,
     withDangerousMod,
     withGradleProperties,
@@ -104,8 +105,20 @@ const withoutScreenService = (config) =>
         return built;
     });
 
+// The system's own dialogs, such as the date picker, draw with the app's accent.
+const withAccent = (config) =>
+    withAndroidStyles(config, (built) => {
+        const theme = built.modResults.resources.style.find((one) => one.$.name === "AppTheme");
+        theme.item = [
+            ...theme.item.filter((one) => !one.$.name.endsWith("colorAccent")),
+            { $: { name: "android:colorAccent" }, _: "@color/genos_accent" },
+            { $: { name: "colorAccent" }, _: "@color/genos_accent" },
+        ];
+        return built;
+    });
+
 /** What the generated Android project needs and the app config has no field for. */
-module.exports = (config) => withoutScreenService(withAll(config));
+module.exports = (config) => withAccent(withoutScreenService(withAll(config)));
 
 const withAll = (config) =>
     withUploadKey(

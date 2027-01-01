@@ -10,6 +10,8 @@ import { ThemedText } from "@/components/themed-text";
 import { dateOf, useTimes } from "@/i18n/time";
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
+import { SymbolView } from "./symbols";
+
 type Chosen = (event: unknown, date: Date) => void;
 
 export default function DateTimePicker({
@@ -66,7 +68,9 @@ export default function DateTimePicker({
             onPress={press}
             style={({ pressed }) => ({
                 minHeight: MIN_TOUCH,
-                justifyContent: "center",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
                 alignSelf: "flex-start",
                 paddingHorizontal: spacing.md,
                 borderRadius: radius.full,
@@ -74,7 +78,8 @@ export default function DateTimePicker({
                 opacity: disabled ? 0.5 : 1,
             })}
         >
-            <ThemedText>{label}</ThemedText>
+            <SymbolView name="calendar" size={18} tintColor={colors.accentText} />
+            <ThemedText style={{ flexShrink: 1 }}>{label}</ThemedText>
         </Pressable>
     );
 }

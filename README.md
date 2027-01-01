@@ -43,13 +43,13 @@ The bundle is `android/app/build/outputs/bundle/release/app-release.aab`. The ke
 and it and its password are kept outside the repository. Raise `versionCode` in `app.config.ts`
 before each bundle after the first.
 
-Where Android differs: the top bar is drawn by `src/components/android-toolbar.tsx` and lists and
-one-line questions by `src/components/android-sheet.tsx`, and room for the keyboard is made by
-`src/platform/keyboard-android.tsx` (`metro.config.js` gives the screens these and the translated
-symbols, and the date picker as `src/platform/date-picker-android.tsx`), colors are the app's Android
-resources, and files go through `modules/genos-transfer`, which has an Android part of its own
-(tests: `./gradlew :genos-transfer:testDebugUnitTest` in `android/`). Not there yet: notifications, huddles with the phone locked,
-sharing into Genos, passkeys, and links of genosai.dev opening the app.
+Where Android differs: the top bar is drawn by `src/components/android-toolbar.tsx`, and lists and
+one-line questions by `src/components/android-sheet.tsx`. The stand-ins in
+`src/platform/android-stand-ins` (`metro.config.js` gives them to the screens) translate the symbols,
+make room for the keyboard and open the system's date dialog. Colors are the app's Android resources.
+Files go through `modules/genos-transfer`, which has an Android part of its own (tests:
+`./gradlew :genos-transfer:testDebugUnitTest` in `android/`). Not there yet: notifications, huddles
+with the phone locked, sharing into Genos, passkeys, and links of genosai.dev opening the app.
 
 ## Where things live
 
