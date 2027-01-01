@@ -100,7 +100,7 @@ function List({ asked }: { asked: Extract<Asked, { kind: "list" }> }) {
                     title={item.checked ? `✓  ${item.title}` : item.title}
                     color={
                         item.disabled
-                            ? colors.disabledTitle
+                            ? colors.textTertiary
                             : item.destructive
                               ? colors.danger
                               : colors.text

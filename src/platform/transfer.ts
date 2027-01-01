@@ -36,7 +36,7 @@ declare class TransferModule extends NativeModule<{
     keepOutOfBackup(folder: string): void;
 }
 
-// Null where there is none: Android, for now.
+// Null where there is none, as in the tests.
 const native = requireOptionalNativeModule<TransferModule>("GenosTransfer");
 
 let count = 0;

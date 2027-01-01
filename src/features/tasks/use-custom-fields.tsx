@@ -1,13 +1,14 @@
 /** The rows of the fields a project added to its tasks. */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { openDay } from "@/features/pick/day";
 import { Named } from "@/features/pick/option";
 import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
+import { ask } from "@/platform/android-sheet";
 import { useTimes } from "@/i18n/time";
 import { useIconScale } from "@/theme";
 import { working } from "@/features/working/working";
@@ -69,7 +70,17 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
         if (!tasks || tasks.isOffline()) return say("offline");
         const now = values[field.id];
         const word = typeof now === "string" ? now : "";
-        if (field.type === "text") {
+        if (field.type === "text" && Platform.OS === "android") {
+            // Android has no field of the system's for a line of text; the app draws one.
+            ask({
+                kind: "line",
+                title: field.name,
+                value: word,
+                save: t.tasks.save,
+                cancel: t.chat.cancel,
+                done: (next) => save(field, { value: next }),
+            });
+        } else if (field.type === "text") {
             Alert.prompt?.(
                 field.name,
                 undefined,

@@ -4,8 +4,16 @@
  */
 // The library's own, not the one `metro.config.js` gives the screens.
 import { Stack } from "expo-router/build/layouts/Stack";
+import { useNavigation } from "expo-router/build/useNavigation";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import {
+    Children,
+    Fragment,
+    isValidElement,
+    type ReactElement,
+    type ReactNode,
+    useEffect,
+} from "react";
 import { Pressable, View } from "react-native";
 
 import { useMessages } from "@/i18n";
@@ -80,7 +88,7 @@ function Face({
     selected?: boolean;
     badge?: string;
 }) {
-    const color = disabled ? colors.disabledTitle : selected ? colors.accent : colors.accentText;
+    const color = disabled ? colors.textTertiary : selected ? colors.accent : colors.accentText;
     return (
         <>
             {icon ? (
@@ -167,6 +175,10 @@ const ToolbarView = ({ children, hidden }: ItemProps) => (hidden ? null : <>{chi
 const ToolbarSpacer = ({ width = spacing.sm }: ItemProps) => <View style={{ width }} />;
 
 function Bar({ placement, children }: { placement?: "left" | "right"; children: ReactNode }) {
+    const side = placement === "left" ? "headerLeft" : "headerRight";
+    const navigation = useNavigation();
+    // Options stay after what set them is gone, and with them a button that no longer belongs.
+    useEffect(() => () => navigation.setOptions({ [side]: undefined }), [navigation, side]);
     const draw = () => (
         <View style={{ flexDirection: "row", alignItems: "center" }}>{children}</View>
     );

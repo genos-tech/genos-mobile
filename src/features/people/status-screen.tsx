@@ -3,7 +3,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, TextInput, View } from "react-native";
+import { ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { confirmButton } from "@/components/confirm-button";
@@ -210,7 +210,7 @@ export function StatusScreen() {
                     <MenuRow
                         place={{
                             first: false,
-                            last: typeof end !== "number" || Platform.OS !== "ios",
+                            last: typeof end !== "number",
                         }}
                         name={words.clearAfter}
                         value={endWords}
@@ -219,8 +219,7 @@ export function StatusScreen() {
                         onSheet
                         testPress="status-end"
                     />
-                    {/* PLACEHOLDER on Android, where the system's picker is a dialog of its own. */}
-                    {typeof end === "number" && Platform.OS === "ios" ? (
+                    {typeof end === "number" ? (
                         <CardRow
                             first={false}
                             last

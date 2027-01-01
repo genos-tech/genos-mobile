@@ -124,6 +124,7 @@ jobs:
               working-directory: android
               run: |
                   export JAVA_HOME="$JAVA_HOME_17_X64"
+                  ./gradlew :genos-transfer:testDebugUnitTest --no-daemon --quiet
                   ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --quiet
                   cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/genos-test.apk"
             - name: Keep the app for three days
