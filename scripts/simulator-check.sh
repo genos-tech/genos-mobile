@@ -815,7 +815,7 @@ check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture me
     "${japanese[@]}"
 check capture-offline-light light capture "${capture[@]}" -genosTestOffline 1
 # What waits for the person, and an inbox with nothing in it.
-inbox=(-genosTestSession 1 -genosTestPath /inbox)
+inbox=(-genosTestSession 1 -genosTestPath "/inbox?view=updates")
 check inbox-light light inbox "${inbox[@]}"
 check inbox-dark dark inbox "${inbox[@]}"
 check inbox-peek-light light inbox-peek "${inbox[@]}" -genosTestPress inbox-peek
@@ -845,6 +845,8 @@ check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
 check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
 # What the person's AI apps do: the other view of the Inbox.
 agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
+# With an AI app connected, the Inbox opens on it by itself.
+check agents-first-light light agents -genosTestSession 1 -genosTestPath /inbox
 check agents-light light agents "${agents[@]}"
 check agents-dark dark agents "${agents[@]}"
 check agents-japanese light agents "${agents[@]}" "${japanese[@]}"
@@ -1360,7 +1362,7 @@ more largest safety-block-large-text light safety-block "${safety[@]}" "${ben[@]
 safety_check safety-blocked safety-blocked "${folded[@]}" -genosTestPath /blocked \
     -genosTestPress safety-blocked
 safety_check safety-account account "${safety[@]}" -genosTestPath /account
-safety_check safety-inbox inbox "${safety[@]}" -genosTestPath /inbox
+safety_check safety-inbox inbox "${safety[@]}" -genosTestPath "/inbox?view=updates"
 safety_check safety-task task-end "${safety[@]}" -genosTestPath /task/test-task-214 \
     -genosTestPress task-end
 safety_check safety-task-folded task-end -genosTestSession 1 -genosTestSafety "Daniel Reyes" \

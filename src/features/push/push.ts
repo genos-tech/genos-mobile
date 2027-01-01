@@ -82,7 +82,8 @@ export function linkOf(data: unknown): AppLink | null {
     const { url, category } = (data ?? {}) as { url?: unknown; category?: unknown };
     if (typeof url !== "string" || !url) return null;
     // The Inbox has a line that says what happened.
-    if (url === "/workspace" && AI_APP.test(String(category))) return { screen: "inbox" };
+    if (url === "/workspace" && AI_APP.test(String(category)))
+        return { screen: "inbox", view: "updates" };
     return parseLink(url);
 }
 

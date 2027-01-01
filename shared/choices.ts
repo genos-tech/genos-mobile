@@ -18,8 +18,6 @@ export type TabName = (typeof TAB_NAMES)[number];
 export const PARTS = ["todo", "mine", "projects"] as const;
 export type Part = (typeof PARTS)[number];
 export type InboxFilter = "all" | "unread";
-/** What the Inbox shows: what waits and what happened, or the work of the person's AI apps. */
-export type InboxView = "updates" | "agents";
 /** The parts of a project's page. */
 export const PROJECT_PARTS = ["tasks", "milestones", "sprint"] as const;
 export type ProjectPart = (typeof PROJECT_PARTS)[number];
@@ -45,7 +43,6 @@ export interface Choices {
     part: Part;
     chatFilter: ChatFilter;
     inboxFilter: InboxFilter;
-    inboxView: InboxView;
     myTasks: TaskFilter;
     /** By `projectKey`, the one set last at the end; only those that are narrowed. */
     projectFilters: Readonly<Record<string, TaskFilter>>;
@@ -68,7 +65,6 @@ export const NEW_CHOICES: Choices = {
     part: "todo",
     chatFilter: "all",
     inboxFilter: "all",
-    inboxView: "updates",
     myTasks: "all",
     projectFilters: {},
     projectViews: {},
@@ -162,7 +158,6 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     part: oneOf(PARTS),
     chatFilter: oneOf<ChatFilter>(CHAT_FILTERS),
     inboxFilter: oneOf<InboxFilter>(["all", "unread"]),
-    inboxView: oneOf<InboxView>(["updates", "agents"]),
     myTasks: taskFilter,
     projectFilters: (value) => eachOf(value, taskFilter),
     projectViews: (value) =>

@@ -17,7 +17,7 @@ jest.mock("react-native-keyboard-controller", () => {
         KeyboardAwareScrollView: (props: object) => createElement(ScrollView, props),
     };
 });
-const mockRouter = { push: jest.fn(), navigate: jest.fn() };
+const mockRouter = { push: jest.fn(), navigate: jest.fn(), setParams: jest.fn() };
 jest.mock("expo-router", () => {
     const { useEffect } = jest.requireActual("react");
     return {
@@ -43,7 +43,7 @@ jest.mock("@/features/session/session", () => ({
 
 beforeEach(() => {
     jest.clearAllMocks();
-    choices.set({ inboxView: "updates", showAll: [] });
+    choices.set({ showAll: [] });
 });
 afterEach(stopInboxes);
 
@@ -169,15 +169,16 @@ test("an answer given here says that it is saved", async () => {
 test("a person without an AI app is told what this is for", async () => {
     const open = jest.spyOn(Linking, "openURL").mockImplementation(async () => {});
     await setup(board(nothing(false)));
+    // Without one the Inbox opens as it always did.
+    expect(screen.queryByText("See what Claude works on, without asking")).toBeNull();
     await press("Agent work");
     expect(screen.getByText("See what Claude works on, without asking")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("link", { name: "Connect Claude" }));
     expect(open).toHaveBeenCalledWith("https://genosai.dev/first-steps");
 });
 
-test("says when there is nothing to show", async () => {
+test("opens on Agent work for a person with an AI app, and says when there is nothing", async () => {
     await setup(board(nothing(true)));
-    await press("Agent work");
     expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
 });
 
@@ -196,4 +197,10 @@ test("a failed read says so, and can be tried again", async () => {
     await press("Try again");
     expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("what was chosen holds, whatever the server says", async () => {
+    await setup(board(nothing(true)));
+    await press("Updates");
+    expect(screen.queryByText("No agent work to show right now.")).toBeNull();
 });

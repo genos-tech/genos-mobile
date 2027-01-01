@@ -152,7 +152,7 @@ for model in "${models[@]}"; do
         # The order is the order on the page. The list and its reasons: the store page draft.
         take 1-chats chats light
         take 2-thread thread light -genosTestPath /chat/test-chat-2/thread/test-chat-2-2
-        take 3-inbox inbox light -genosTestPath /inbox
+        take 3-inbox inbox light -genosTestPath "/inbox?view=updates"
         take 4-tasks tasks light -genosTestPath /tasks
         take 5-task task light -genosTestPath /task/test-task-214
         take 6-ask ask light -genosTestPath /ask -genosTestAsk done

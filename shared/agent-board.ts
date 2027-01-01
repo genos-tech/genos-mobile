@@ -120,6 +120,8 @@ const answerOf = (row: Row): Answer | null => {
 export interface AgentBoardState {
     /** Whether the Inbox has the view. "unknown": the server has not said yet. */
     tab: "unknown" | "on" | "off";
+    /** The person has connected an AI app at some time: the Inbox then opens on the view. */
+    connected: boolean;
     /** "failed": the last read failed; `board` is the one read before it, if any. */
     status: "loading" | "ready" | "failed";
     board: Board | null;
@@ -136,6 +138,7 @@ export interface AgentBoardStore {
 
 const COPY = "agents.copy";
 const TAB = "agents.tab";
+const CONNECTED = "agents.connected";
 
 const parsed = (value: string | null): Row | null => {
     try {
@@ -163,6 +166,7 @@ export function createAgentBoard({
     const listeners = new Set<() => void>();
     let state: AgentBoardState = {
         tab: api ? "unknown" : "off",
+        connected: false,
         status: "loading",
         board: null,
         answered: [],
@@ -196,11 +200,17 @@ export function createAgentBoard({
 
     function gone() {
         publish({ tab: "off", status: "ready", board: null, answered: [], asOf: null });
+        publish({ connected: false });
+        void keep(CONNECTED, "");
         void keep(TAB, "off");
         void keep(COPY, "");
     }
 
-    function here() {
+    function here(connected: boolean) {
+        if (state.connected !== connected) {
+            publish({ connected });
+            void keep(CONNECTED, connected ? "1" : "");
+        }
         if (state.tab === "on") return;
         publish({ tab: "on" });
         void keep(TAB, "on");
@@ -216,10 +226,15 @@ export function createAgentBoard({
         /** What the device has, before the server is asked. */
         async open(): Promise<void> {
             if (!api) return;
-            const [tab, copy] = await Promise.all([store.mark(TAB), store.mark(COPY)]);
+            const [tab, connected, copy] = await Promise.all([
+                store.mark(TAB),
+                store.mark(CONNECTED),
+                store.mark(COPY),
+            ]);
             const kept = parsed(copy);
             publish({
                 tab: tab === "on" || tab === "off" ? tab : "unknown",
+                connected: connected === "1",
                 ...(isRow(kept?.board) && {
                     status: "ready" as const,
                     board: kept.board as unknown as Board,
@@ -234,7 +249,8 @@ export function createAgentBoard({
             if (!api) return;
             unchecked = false;
             try {
-                if (await read(true)) here();
+                const summary = await read(true);
+                if (summary) here(summary.connected === true);
                 else gone();
             } catch (error) {
                 unchecked = true;
@@ -273,7 +289,7 @@ export function createAgentBoard({
                 ]);
                 if (ticket !== latest) return;
                 if (!answer) return gone();
-                here();
+                here(answer.connected === true);
                 const board: Board = {
                     connected: answer.connected === true,
                     today: text(answer.today),
