@@ -1993,6 +1993,22 @@ export const en = {
         pictures: "{count, plural, one {# photo} other {# photos}}",
         gone: { title: "Nothing to share", body: "Share it again from the other app." },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "Not in this project",
+        addToProject: "Add to project",
+        askMember: "Ask a member",
+        addAndAssignTitle: "Add {name} to {project} and assign?",
+        addTitle: "Add {name} to {project}?",
+        addBody: "They will see the project’s tasks, notes and chat.",
+        addAndAssign: "Add and assign",
+        add: "Add",
+        cancel: "Cancel",
+        cannotTitle: "{name} is not in {project}",
+        cannotBody: "Ask a project member to add them.",
+        failedTitle: "Not added",
+        failed: "Try again, or ask a project member.",
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

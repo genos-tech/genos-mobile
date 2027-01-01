@@ -9,10 +9,12 @@ interface Read {
     answer: ProfileAnswer | null;
     /** The server was asked and could not be reached: what is shown is what was kept. */
     failed: boolean;
+    /** Of which project. */
+    id?: number | null;
 }
 
 /** What is kept at once, then what the server says, and again after a change made here. */
-export function useProjectProfile(id: number) {
+export function useProjectProfile(id: number | null) {
     const state = useDataState();
     const profiles = state.status === "ready" ? state.data.projectProfiles : null;
     const [read, setRead] = useState<Read>({ answer: null, failed: false });
@@ -21,16 +23,23 @@ export function useProjectProfile(id: number) {
         () =>
             profiles?.onChange((projectId, answer) => {
                 if (projectId !== id) return;
-                if (answer) setRead({ answer, failed: false });
+                if (answer) setRead({ answer, failed: false, id });
                 else setAttempt((n) => n + 1);
             }),
         [profiles, id]
     );
     useEffect(() => {
-        if (!profiles) return;
+        if (!profiles || id === null) return;
         let over = false;
         const show = (answer: ProfileAnswer | null, failed: boolean) => {
-            if (!over) setRead((was) => ({ answer: answer ?? was.answer, failed }));
+            // What is shown of another project is not kept for this one.
+            if (!over) {
+                setRead((was) => ({
+                    answer: answer ?? (was.id === id ? was.answer : null),
+                    failed,
+                    id,
+                }));
+            }
         };
         void (async () => {
             const kept = await profiles.kept(id).catch(() => null);
@@ -49,5 +58,6 @@ export function useProjectProfile(id: number) {
         setRead((was) => ({ ...was, failed: false }));
         setAttempt((n) => n + 1);
     }, [profiles]);
-    return { ...read, failed: read.failed || state.status === "failed", retry };
+    const answer = read.id === id ? read.answer : null;
+    return { answer, failed: read.failed || state.status === "failed", retry };
 }
