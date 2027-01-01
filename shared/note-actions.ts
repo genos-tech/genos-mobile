@@ -119,6 +119,7 @@ export type NoteProblem =
     | "notYet"
     | "limit"
     | "noPlan"
+    | "subNotes"
     | "failed";
 
 export class NoteRefused extends Error {
@@ -134,6 +135,8 @@ export function noteProblem(error: unknown): NoteProblem {
     if (error.limitReached) return "limit";
     if (error.kind === "offline") return "offline";
     if (error.status === 413) return "tooLarge";
+    // One the lists here do not show: the server saw it.
+    if (error.code === "has_children") return "subNotes";
     if (error.status === 409) return "held";
     return error.kind === "forbidden" ? "forbidden" : "failed";
 }
