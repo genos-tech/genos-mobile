@@ -6,6 +6,7 @@
  * no clear answer is simply made again. Undo must not take back a text that may be on the server:
  * nothing is sent before the server was reached, and a try is written down before it is made.
  */
+import { type NoRoom, noRoomOf } from "./no-room";
 import { ApiError } from "./api";
 import type { CaptureServer } from "./capture-server";
 import type { Person } from "./mentions";
@@ -145,7 +146,8 @@ export interface CaptureOptions {
     /** Puts one file on a task that is on the server. Rejects as every request does. */
     attach?: (taskId: string, file: Attachment) => Promise<void>;
     /** The task is saved, and the server did not take so many of its files. */
-    onFilesMissed?: (item: Captured, missed: number) => void;
+    /** `room` when the server had none for one of them. */
+    onFilesMissed?: (item: Captured, missed: number, room: NoRoom | null) => void;
     /** Some files are not needed here any more. */
     onFilesDone?: () => void;
     /** The server has it, by this id. */
@@ -325,8 +327,9 @@ export function createCapture(options: CaptureOptions) {
     async function sendFiles(item: Captured): Promise<Step> {
         let left = item.files ?? [];
         let missed = 0;
+        let room: NoRoom | null = null;
         const say = () => {
-            if (missed) onFilesMissed(item, missed);
+            if (missed) onFilesMissed(item, missed, room);
         };
         for (const file of left) {
             try {
@@ -344,6 +347,7 @@ export function createCapture(options: CaptureOptions) {
                     return "later";
                 }
                 missed += 1;
+                room = noRoomOf(error) ?? room;
             }
             left = left.filter((one) => one !== file);
             await put({ ...item, files: left });

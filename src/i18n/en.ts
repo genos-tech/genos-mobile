@@ -721,8 +721,18 @@ export const en = {
         problem: {
             tooLarge: "Not sent: a file is larger than {limit} MB",
             tooLargePlain: "Not sent: a file is too large",
+            noRoom: {
+                full: "Not sent: your file storage is full. Delete files, then send again",
+                deleted: "Not sent: deleted files still take up storage. Try again in a few days",
+                server: "Not sent: Genos has no room for new files right now. Try again later",
+            },
             missing: "Not sent: a file is no longer on this iPhone",
             cropped: "Not sent: a cropped photo can’t be processed. Save it as a JPEG first",
+        },
+        noRoom: {
+            full: "Your file storage is full. Delete files you no longer need, then try again.",
+            deleted: "Files you deleted still take up storage. Try again in a few days.",
+            server: "Genos has no room for new files right now. Try again later.",
         },
     },
     tasks: {

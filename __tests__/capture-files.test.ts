@@ -31,7 +31,8 @@ async function setup(db?: Parameters<typeof testCapture>[1]) {
                 if (net.failing[id]) throw net.failing[id];
                 attached.push(`${taskId}:${id}`);
             },
-            onFilesMissed: (item, count) => missed(item.text, count),
+            onFilesMissed: (item, count, room) =>
+                missed(item.text, count, ...(room ? [room] : [])),
             onFilesDone: filesDone,
         },
         db
@@ -119,4 +120,15 @@ test("files alone are worth keeping, and what was half written waits behind them
     await capture.change({ text: "Second" });
     await capture.take({ ...shared, files: [file("d")] });
     expect((await held()).sort()).toEqual(["a", "b", "c", "d"]);
+});
+
+test("a file the server has no room for is said to be that (MIP-4251)", async () => {
+    const { capture, net, missed } = await setup();
+    await capture.take(shared);
+    net.failing = {
+        b: new ApiError("rejected", 413, false, false, true, "upload_storage"),
+    };
+    await capture.save(() => false);
+    await settle();
+    expect(missed).toHaveBeenCalledWith("Opening hours", 1, "full");
 });

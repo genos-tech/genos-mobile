@@ -3,9 +3,19 @@ import { session } from "@/features/session/session";
 import { servers } from "@/platform/servers";
 import { upload } from "@/platform/transfer";
 import { ApiError } from "@shared/api";
+import { noRoomName } from "@shared/no-room";
 import type { Picked } from "@shared/outgoing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function json(body: string): unknown {
+    try {
+        return JSON.parse(body);
+    } catch {
+        // Not from genos-api.
+        return null;
+    }
+}
 
 export async function attachToTask(
     taskId: string,
@@ -22,7 +32,7 @@ export async function attachToTask(
     let access = await session.accessToken();
     for (let attempt = 0; ; attempt += 1) {
         if (!servers.api || !access) throw new ApiError("offline", undefined, false, true);
-        const { status, problem } = await upload({
+        const { status, problem, body } = await upload({
             url: `${servers.api}/api/v2/task/attachment/`,
             headers: { Accept: "application/json", Authorization: `Bearer ${access}` },
             from: uri,
@@ -47,6 +57,14 @@ export async function attachToTask(
             access = await session.accessToken({ refused: access });
             continue;
         }
-        throw new ApiError(status < 500 ? "rejected" : "server", status);
+        const room = noRoomName(status, json(body));
+        throw new ApiError(
+            status < 500 ? "rejected" : "server",
+            status,
+            false,
+            false,
+            false,
+            room
+        );
     }
 }

@@ -18,6 +18,7 @@ import {
 } from "@/platform/pick";
 import { working } from "@/features/working/working";
 import { format } from "@shared/format";
+import { noRoomOf } from "@shared/no-room";
 import type { TaskPage, TaskServer } from "@shared/task-server";
 
 import { attachToTask } from "./attach";
@@ -35,6 +36,11 @@ export function useAttach(task: TaskPage["task"]) {
 
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
+    /** What is said of a file that did not get there. */
+    const reason = (error: unknown) => {
+        const room = noRoomOf(error);
+        return room ? t.file.noRoom[room] : t.tasks.notChanged[whyNot(error)];
+    };
     const run = (work: (server: TaskServer) => Promise<void>) =>
         working("removing", async () => tasks?.relate(id, work)).catch((error: unknown) =>
             say(whyNot(error))
@@ -54,7 +60,7 @@ export function useAttach(task: TaskPage["task"]) {
         setBusy(true);
         const done = keepPicked();
         let missed = 0;
-        let why: "offline" | "refused" | "failed" = "failed";
+        let why = t.tasks.notChanged.failed as string;
         // One after the other: a photo needs much memory while it is written anew.
         for (const original of originals) {
             try {
@@ -66,7 +72,7 @@ export function useAttach(task: TaskPage["task"]) {
                 }
             } catch (error) {
                 missed += 1;
-                why = whyNot(error);
+                why = reason(error);
             } finally {
                 discard(original.uri);
             }
@@ -80,7 +86,7 @@ export function useAttach(task: TaskPage["task"]) {
             total: originals.length,
             title,
         });
-        Alert.alert(t.tasks.notChanged.title, `${count} ${t.tasks.notChanged[why]}`);
+        Alert.alert(t.tasks.notChanged.title, `${count} ${why}`);
     };
     const from = (pick: () => Promise<Original[] | null>) => () => {
         if (busy || !canAdd()) return;

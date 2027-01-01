@@ -3,10 +3,12 @@ import { Alert } from "react-native";
 
 import { useDataState } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
+import { getMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
 import { ApiError } from "@shared/api";
+import { noRoomOf } from "@shared/no-room";
 
 import { usePerson } from "./use-people";
 
@@ -63,8 +65,10 @@ export function useSaving(words: {
         } catch (error) {
             log.warn("profile.not_saved", { name: (error as Error).name });
             const kind = error instanceof ApiError ? error.kind : null;
+            const room = noRoomOf(error);
             say(
                 reason(error) ??
+                    (room ? getMessages().file.noRoom[room] : null) ??
                     (kind === "offline"
                         ? words.offline
                         : kind === "forbidden"

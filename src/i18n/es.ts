@@ -721,9 +721,21 @@ export const es: Messages = {
         problem: {
             tooLarge: "No enviado: un archivo supera los {limit} MB",
             tooLargePlain: "No enviado: un archivo es demasiado grande",
+            noRoom: {
+                full: "No enviado: tu espacio para archivos está lleno. Elimina archivos y vuelve a enviarlo",
+                deleted:
+                    "No enviado: los archivos eliminados aún ocupan espacio. Inténtalo en unos días",
+                server: "No enviado: Genos no tiene sitio para archivos nuevos ahora. Inténtalo más tarde",
+            },
             missing: "No enviado: un archivo ya no está en este iPhone",
             cropped:
                 "No enviado: no se puede procesar una foto recortada. Guárdala primero como JPEG",
+        },
+        noRoom: {
+            full: "Tu espacio para archivos está lleno. Elimina los que ya no necesites e inténtalo de nuevo.",
+            deleted:
+                "Los archivos que eliminaste aún ocupan espacio. Inténtalo de nuevo en unos días.",
+            server: "Genos no tiene sitio para archivos nuevos ahora. Inténtalo más tarde.",
         },
     },
     tasks: {
