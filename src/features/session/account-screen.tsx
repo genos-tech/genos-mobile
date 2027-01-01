@@ -14,9 +14,11 @@ import {
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { useHuddlesOn } from "@/features/huddle/huddle";
 import { openPersonUnder } from "@/features/people/open-person";
+import { PresenceRow } from "@/features/people/presence-row";
 import { usePerson } from "@/features/people/use-people";
 import { useSafetyOn } from "@/features/safety/use-safety";
 import { useChooseTeam } from "@/features/teams/choose-team";
@@ -59,6 +61,7 @@ export function AccountScreen() {
     const account = state.status === "signed-in" ? state.account : null;
     // A guest is not in the list, so what they have now could not be shown nor cleared.
     const { person } = usePerson(account?.userId ?? "");
+    const online = useOnline();
     const [now] = useState(Date.now);
     const status = statusNow(person, now);
     const asked = useTeamName(account?.teamId ?? null);
@@ -116,6 +119,7 @@ export function AccountScreen() {
                         name={account?.name ?? ""}
                         size={PICTURE}
                         userId={account?.userId}
+                        online={online.has(account?.userId ?? "")}
                         onSheet
                     />
                     <View style={{ flex: large ? undefined : 1, gap: 2 }}>
@@ -124,6 +128,7 @@ export function AccountScreen() {
                     </View>
                     {large ? null : <Chevron />}
                 </CardRow>
+                <PresenceRow place={{ first: false, last: false }} onSheet />
                 {person ? (
                     <Row
                         place={{ first: false, last: false }}

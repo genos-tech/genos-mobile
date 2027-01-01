@@ -23,7 +23,11 @@ jest.mock("@/features/session/session", () => ({
         account: { userId: "me", name: "Mika Lund", email: "mika@example.test" },
     }),
 }));
-jest.mock("@/features/chats/use-chats", () => ({ useOnline: () => new Set() }));
+jest.mock("@/features/chats/use-chats", () => ({
+    useOnline: () => new Set(),
+    useKnowsOffline: () => false,
+    useIsOffline: () => false,
+}));
 jest.mock("@/platform/pick", () => ({ discard: jest.fn(), bytesOf: jest.fn() }));
 jest.mock("expo-router", () => {
     const { Text } = jest.requireActual("react-native");

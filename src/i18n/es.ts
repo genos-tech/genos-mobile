@@ -1649,6 +1649,11 @@ export const es: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "Estado en línea",
+            offline: "Desconectado",
+            alwaysOffline: "Siempre desconectado",
+        },
         title: "Perfil",
         message: "Mensaje",
         noChat: "No se pudo abrir el chat. Inténtalo de nuevo.",

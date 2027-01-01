@@ -29,6 +29,8 @@ export interface TeamPerson {
     status: string;
     /** When their status ends by itself. */
     statusUntil: number | null;
+    /** They chose to appear offline, also while they are here. */
+    offlineForced?: boolean;
     email: string;
     /** Both only where the person shares them. */
     place: string;
@@ -60,6 +62,7 @@ function personOf(row: Raw): TeamPerson {
         about: text(row.aboutMe).trim(),
         status: text(row.customStatus),
         statusUntil: Date.parse(text(row.customStatusExpiry)) || null,
+        offlineForced: row.isOfflineForced === true || row.isOfflineForced === "true",
         email: text(row.userEmail),
         place: text(row.currentLocation),
         timeZone: text(row.timezone),

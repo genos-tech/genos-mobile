@@ -708,7 +708,8 @@ const HERE = forStore(["佐藤 美咲", "Clara Lind", "نادية حداد", "�
 
 const testLanguage = () => (getLocales()[0]?.languageCode === "ja" ? "ja" : "en");
 
-export function hearTestPeople(presence: Pick<Presence, "onEvent">): void {
+export function hearTestPeople(presence: Pick<Presence, "onEvent" | "connected">): void {
+    presence.connected(0);
     HERE.forEach((userId) => presence.onEvent("presence.changed", { userId, status: "online" }));
 }
 

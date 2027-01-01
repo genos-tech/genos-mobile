@@ -11,7 +11,7 @@ import { Pill } from "@/components/pill";
 import { ActionRow, DetailRow, HEAD_PICTURE, ProfileHead } from "@/components/profile";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { useOnline } from "@/features/chats/use-chats";
+import { useKnowsOffline, useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
 import { openAddress } from "@/features/links/open-address";
@@ -34,6 +34,7 @@ import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
 import { MemberAdmin } from "./member-admin";
+import { PresenceRow } from "./presence-row";
 import { usePerson } from "./use-people";
 
 const ONLY = placeOf(0, 1);
@@ -81,6 +82,7 @@ export function PersonScreen({
     const now = useMinute();
     const times = useTimes();
     const online = useOnline();
+    const knowsOffline = useKnowsOffline();
     const session = useSessionState();
     const account = session.status === "signed-in" ? session.account : null;
     const me = account?.userId ?? "";
@@ -133,7 +135,9 @@ export function PersonScreen({
     const mine = userId === me;
     const blocked = useIsBlocked(userId) && !mine;
     const name = person?.name || known || t.chat.someone;
-    const there = !mine && online.has(userId);
+    const there = online.has(userId);
+    // Said only of somebody of the team, once those who are here have had time to report in.
+    const away = !there && !mine && !!inTeam && knowsOffline;
     const status = statusNow(person, now);
     const until = status && person?.statusUntil;
     // Both are names of time zones: the one they chose, and the one of their browser.
@@ -196,7 +200,7 @@ export function PersonScreen({
                 line={[
                     person?.title,
                     person?.team && format(t.project.from, { team: person.team }),
-                    there && t.chats.row.online,
+                    there ? t.chats.row.online : away && words.presence.offline,
                 ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -263,20 +267,23 @@ export function PersonScreen({
                         </View>
                     ) : null}
                     {mine && listed ? (
-                        <ActionRow
-                            place={ONLY}
-                            icon="face.smiling"
-                            text={status || t.status.empty}
-                            detail={
-                                until
-                                    ? format(t.status.until, {
-                                          time: times.ahead(lastMoment(until), now, "inside"),
-                                      })
-                                    : undefined
-                            }
-                            opens
-                            onPress={() => router.push("/status")}
-                        />
+                        <View>
+                            <PresenceRow place={{ first: true, last: false }} />
+                            <ActionRow
+                                place={{ first: false, last: true }}
+                                icon="face.smiling"
+                                text={status || t.status.empty}
+                                detail={
+                                    until
+                                        ? format(t.status.until, {
+                                              time: times.ahead(lastMoment(until), now, "inside"),
+                                          })
+                                        : undefined
+                                }
+                                opens
+                                onPress={() => router.push("/status")}
+                            />
+                        </View>
                     ) : null}
                     {about.length ? (
                         <CardRow {...ONLY} apart style={{ paddingVertical: 11 }}>

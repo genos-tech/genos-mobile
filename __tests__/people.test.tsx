@@ -26,7 +26,13 @@ jest.mock("@/features/session/session", () => ({
         account: { userId: "me", name: "Mika Lund", email: "mika@example.test" },
     }),
 }));
-jest.mock("@/features/chats/use-chats", () => ({ useOnline: () => mockOnline }));
+let mockKnowsOffline = false;
+let mockOffline = false;
+jest.mock("@/features/chats/use-chats", () => ({
+    useOnline: () => mockOnline,
+    useKnowsOffline: () => mockKnowsOffline,
+    useIsOffline: () => mockOffline,
+}));
 jest.mock("expo-router", () => ({
     router: { push: jest.fn() },
     useRouter: () => ({ push: mockPush }),
@@ -98,6 +104,8 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockOnline = new Set();
     mockFocused = true;
+    mockKnowsOffline = false;
+    mockOffline = false;
 });
 
 test("a person's page is there from the phone's copy, and then as they are now", async () => {
@@ -175,6 +183,32 @@ test("a status says until when, and only one's own can be changed", async () => 
     await settle();
     expect(screen.getByLabelText(/^Status, Away\s+until /)).toBeOnTheScreen();
     expect(screen.queryByText("Edit")).toBeNull();
+});
+
+test("someone not heard from is called offline only once the phone has listened a while", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const page = await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(screen.getByText("Designer")).toBeOnTheScreen();
+    mockKnowsOffline = true;
+    await page.rerender(<PersonScreen userId="ben" name="" />);
+    expect(screen.getByText("Designer · Offline")).toBeOnTheScreen();
+});
+
+test("one's own page says how the others see one, and nothing of it without a connection", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    mockData.myProfile = { save: jest.fn() };
+    mockOnline = new Set(["me"]);
+    const page = await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    expect(screen.getByLabelText("Online status")).toHaveProp("value", "Online");
+    await act(() => people.change("me", { offlineForced: true }));
+    expect(screen.getByLabelText("Online status")).toHaveProp("value", "Offline");
+    mockOffline = true;
+    await page.rerender(<PersonScreen userId="me" name="" />);
+    expect(screen.queryByLabelText("Online status")).toBeNull();
 });
 
 test("a person of another team says which, and is read with the whole list", async () => {

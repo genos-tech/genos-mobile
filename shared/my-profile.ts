@@ -10,7 +10,7 @@ export const MOST = { name: 50, title: 50, about: 500, status: 50 };
 export const lengthOf = (text: string): number => [...text].length;
 
 export type ProfileChange = Partial<
-    Pick<TeamPerson, "name" | "title" | "about" | "status" | "statusUntil">
+    Pick<TeamPerson, "name" | "title" | "about" | "status" | "statusUntil" | "offlineForced">
 >;
 
 const FIELDS = {
@@ -19,6 +19,7 @@ const FIELDS = {
     about: "about_me",
     status: "custom_status",
     statusUntil: "custom_status_expiry",
+    offlineForced: "is_offline_forced",
 } as const satisfies Record<keyof ProfileChange, string>;
 
 // One emoji with all that belongs to it: a colour of skin, a flag, several joined to one.
@@ -89,7 +90,7 @@ export function createMyProfile(options: {
         async save(change: ProfileChange): Promise<void> {
             const entries = Object.entries(change) as [
                 keyof ProfileChange,
-                string | number | null,
+                string | number | boolean | null,
             ][];
             if (!entries.length) return;
             await api?.put("/api/v2/user/profile/", {

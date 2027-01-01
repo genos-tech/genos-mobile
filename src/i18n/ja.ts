@@ -1622,6 +1622,11 @@ export const ja: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "オンライン状態",
+            offline: "オフライン",
+            alwaysOffline: "常にオフライン",
+        },
         title: "プロフィール",
         message: "メッセージ",
         noChat: "チャットを開けませんでした。もう一度お試しください。",

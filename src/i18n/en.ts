@@ -1631,6 +1631,11 @@ export const en = {
     },
     /** The page of one person of the team. */
     person: {
+        presence: {
+            name: "Online status",
+            offline: "Offline",
+            alwaysOffline: "Always offline",
+        },
         title: "Profile",
         message: "Message",
         noChat: "The chat could not be opened. Try again.",
