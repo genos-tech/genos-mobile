@@ -10,11 +10,15 @@ import { ThemedText } from "@/components/themed-text";
 import { Named } from "@/features/pick/option";
 import { openDay } from "@/features/pick/day";
 import { openPick } from "@/features/pick/pick";
+import { useOutsiders } from "@/features/tasks/use-outsiders";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { colors, icons, MIN_TOUCH, spacing, useIconScale } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
+
+import { assignable } from "@shared/assignees";
+import type { Person } from "@shared/mentions";
 
 import { reminderTimes } from "./days";
 import { noonOf } from "./use-capture";
@@ -107,6 +111,8 @@ export function CaptureChips({
     const messages = useMessages();
     const t = messages.capture;
     const searchPeople = messages.newChat.search;
+    const outsider = messages.outsider;
+    const outsiders = useOutsiders(capture.me.userId);
     const times = useTimes();
     const router = useRouter();
     const scale = useIconScale();
@@ -200,37 +206,56 @@ export function CaptureChips({
     };
     const choosePerson = async () => {
         setBusy(true);
-        const people = await capture.people();
+        const [members, { project: read, team }] = await Promise.all([
+            capture.people(),
+            project ? outsiders.read(project.id) : { project: null, team: null },
+        ]);
         setBusy(false);
         if (!inFront.current) return;
         // Meanwhile it may be on its way, or for another project with other people.
         if (sending.current || capture.get().project?.id !== project?.id) return;
+        const { inside, outside } = assignable(read, team, members, capture.me.userId);
+        const option = (person: Person, note?: string) => {
+            const name = person.userId === capture.me.userId ? t.person.me : person.name;
+            return {
+                key: person.userId,
+                name,
+                selected: person.userId === (draft.person ?? capture.me).userId,
+                shown: (
+                    <Named
+                        mark={
+                            <Avatar name={person.name} size={28 * scale} userId={person.userId} />
+                        }
+                        name={name}
+                        note={note}
+                    />
+                ),
+            };
+        };
         openPick(router, {
             title: t.person.title,
             search: searchPeople,
-            options: people.map((person) => {
-                const name = person.userId === capture.me.userId ? t.person.me : person.name;
-                return {
-                    key: person.userId,
-                    name,
-                    selected: person.userId === (draft.person ?? capture.me).userId,
-                    shown: (
-                        <Named
-                            mark={
-                                <Avatar
-                                    name={person.name}
-                                    size={28 * scale}
-                                    userId={person.userId}
-                                />
-                            }
-                            name={name}
-                        />
-                    ),
-                };
-            }),
+            options: [
+                ...inside.map((person) => option(person)),
+                ...outside.map((person, index) => ({
+                    ...option(person, outsider.mark),
+                    startsPart: index === 0,
+                })),
+            ],
             onPick: (key) => {
-                const person = people.find((one) => one.userId === key);
-                if (person) onChange({ person });
+                const member = inside.find((one) => one.userId === key);
+                if (member) return onChange({ person: member });
+                const person = outside.find((one) => one.userId === key);
+                if (person && project && read) {
+                    const hadText = capture.get().draft.text.trim() !== "";
+                    outsiders.ask(project.id, read, person, () => {
+                        // Meanwhile it may be saved, or for another project.
+                        const now = capture.get();
+                        if (now.project?.id !== project.id) return;
+                        if (hadText && now.draft.text.trim() === "") return;
+                        onChange({ person });
+                    });
+                }
             },
         });
     };

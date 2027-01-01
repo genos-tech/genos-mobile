@@ -13,6 +13,8 @@ export interface PickOption {
     /** What is drawn for it, its name included. */
     shown: ReactNode;
     selected?: boolean;
+    /** The first of a second part of the list: it stands apart from the one before. */
+    startsPart?: boolean;
 }
 
 export interface PickRequest {

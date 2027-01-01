@@ -1969,6 +1969,22 @@ export const hi: Messages = {
             body: "दूसरे ऐप से इसे फिर शेयर करें।",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "इस प्रोजेक्ट में नहीं",
+        addToProject: "प्रोजेक्ट में जोड़ें",
+        askMember: "सदस्य से कहें",
+        addAndAssignTitle: "{name} को {project} में जोड़कर असाइन करें?",
+        addTitle: "{name} को {project} में जोड़ें?",
+        addBody: "वे प्रोजेक्ट के टास्क, नोट और चैट देख सकेंगे।",
+        addAndAssign: "जोड़कर असाइन करें",
+        add: "जोड़ें",
+        cancel: "रद्द करें",
+        cannotTitle: "{name} {project} में नहीं हैं",
+        cannotBody: "किसी प्रोजेक्ट सदस्य से उन्हें जोड़ने को कहें।",
+        failedTitle: "नहीं जोड़ा गया",
+        failed: "फिर कोशिश करें या किसी प्रोजेक्ट सदस्य से कहें।",
+    },
     error: {
         title: "कुछ गड़बड़ हो गई",
         body: "स्क्रीन दिखाई नहीं जा सकी।",

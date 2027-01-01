@@ -1082,6 +1082,21 @@ for one in priority effort assignee; do
     check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
 done
 check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+# An assignee who is not in the project: the mark on the task, and the question before adding.
+outsider=("${task[@]}" -genosTestOutsider 1)
+check task-outsider-light light task "${outsider[@]}"
+check task-outsider-dark dark task "${outsider[@]}"
+check task-outsider-japanese light task "${outsider[@]}" "${japanese[@]}"
+largest task-outsider-large-text light task "${outsider[@]}"
+check task-outsider-list-light light task-assignee "${outsider[@]}" -genosTestPress task-assignee
+check task-outsider-ask-light light task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
+check task-outsider-ask-dark dark task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
+check task-outsider-ask-japanese light task-assignee-outside "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-assignee-outside
+largest task-outsider-ask-large-text light task-assignee-outside "${task[@]}" \
+    -genosTestPress task-assignee-outside
 check task-status-japanese light task-status "${task[@]}" "${japanese[@]}" \
     -genosTestPress task-status
 largest task-status-large-text light task-status "${task[@]}" -genosTestPress task-status

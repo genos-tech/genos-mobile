@@ -1969,6 +1969,22 @@ export const ar: Messages = {
             body: "شاركه مرة أخرى من التطبيق الآخر.",
         },
     },
+    /** An assignee who is not in the project. */
+    outsider: {
+        mark: "ليس في هذا المشروع",
+        addToProject: "إضافة إلى المشروع",
+        askMember: "اطلب من عضو",
+        addAndAssignTitle: "إضافة {name} إلى {project} وإسناد المهمة؟",
+        addTitle: "إضافة {name} إلى {project}؟",
+        addBody: "سيتمكن من رؤية مهام المشروع وملاحظاته ومحادثته.",
+        addAndAssign: "إضافة وإسناد",
+        add: "إضافة",
+        cancel: "إلغاء",
+        cannotTitle: "{name} ليس في {project}",
+        cannotBody: "اطلب من أحد أعضاء المشروع إضافته.",
+        failedTitle: "لم تتم الإضافة",
+        failed: "حاول مرة أخرى أو اطلب من أحد أعضاء المشروع.",
+    },
     error: {
         title: "حدث خطأ ما",
         body: "تعذّر عرض الشاشة.",

@@ -12,11 +12,13 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { colors, useIconScale } from "@/theme";
 import { ApiError } from "@shared/api";
+import { assignable } from "@shared/assignees";
 import { statusChoices, urgency } from "@shared/task-list";
 import { EFFORTS, PRIORITIES, type TaskChange, type TaskPage } from "@shared/task-server";
 
 import { TagChip } from "./tag-chip";
 import { effortColor, effortName, priorityName, prioritySymbol, STATUS, tintOf } from "./status";
+import { useOutsiders } from "./use-outsiders";
 import { useOffline, useTasks } from "./use-tasks";
 
 /** Which words fit: without a connection, a no from Genos, or no answer. */
@@ -36,6 +38,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     /** What of the project is asked for. */
     const [asking, setAsking] = useState<"assignee" | "tags" | "collaborators" | null>(null);
     const focused = useIsFocused();
+    const outsiders = useOutsiders(tasks?.me ?? "");
     /** A screen that another one came over is still there, but nobody sees whose choice it is. */
     const inFront = useRef(focused);
     useEffect(() => {
@@ -94,14 +97,19 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
             },
         };
     });
-    const assignee = async () => {
+    const assignee = async (pickOutsider = false) => {
         if (!tasks || task.projectId === null) return;
+        const projectId = task.projectId;
         setAsking("assignee");
-        const people = await tasks.people(task.projectId);
+        const [people, { project, team }] = await Promise.all([
+            tasks.people(projectId),
+            outsiders.read(projectId),
+        ]);
         setAsking(null);
         if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
-        const options: PickOption[] = people.map((person) => {
+        const { inside, outside } = assignable(project, team, people, tasks.me ?? "");
+        const option = (person: (typeof inside)[number], note?: string): PickOption => {
             const name = person.userId === tasks.me ? t.capture.person.me : person.name;
             return {
                 key: person.userId,
@@ -113,18 +121,32 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
                             <Avatar name={person.name} size={28 * scale} userId={person.userId} />
                         }
                         name={name}
+                        note={note}
                     />
                 ),
             };
-        });
+        };
+        const choose = (key: string) => {
+            const member = inside.find((one) => one.userId === key);
+            if (member) return save({ assignee: member });
+            const person = outside.find((one) => one.userId === key);
+            if (person && project) {
+                outsiders.ask(projectId, project, person, () => save({ assignee: person }));
+            }
+        };
+        // The simulator check asks about the first outsider without a finger in the sheet.
+        if (pickOutsider) return outside[0] && choose(outside[0].userId);
         openPick(router, {
             title: t.tasks.assignee,
             search: t.newChat.search,
-            options,
-            onPick: (key) => {
-                const person = people.find((one) => one.userId === key);
-                if (person) save({ assignee: person });
-            },
+            options: [
+                ...inside.map((person) => option(person)),
+                ...outside.map((person, index) => ({
+                    ...option(person, t.outsider.mark),
+                    startsPart: index === 0,
+                })),
+            ],
+            onPick: choose,
         });
     };
 
@@ -233,6 +255,9 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
             task.isMilestone || task.projectId === null
                 ? undefined
                 : () => void (isOnline() && assignee()),
+        /** For the simulator check only. */
+        assignOutsider:
+            task.isMilestone || task.projectId === null ? undefined : () => assignee(true),
         asking,
         tags: task.tags && task.projectId !== null ? () => void (isOnline() && tags()) : undefined,
         canEdit: isOnline,

@@ -197,6 +197,11 @@ export async function fillWithTestTasks(
         ...mine.filter((one) => one.projectId === 1),
         ...children.slice(0, 1),
     ];
+    // Given to somebody of the team who is not in its project.
+    if (Settings.get("genosTestOutsider")) {
+        const name = language() === "ja" ? "森 愛子" : "Aiko Mori";
+        Object.assign(mine[2]!, { assignee: { userId: name, name } });
+    }
     const empty = Settings.get("genosTestTasks") === "empty";
     await store.putTaskPage("mine", at, empty ? [] : mine);
     await store.putTaskPage(

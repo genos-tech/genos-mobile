@@ -77,6 +77,7 @@ import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
 import { TaskSkeleton } from "./task-skeleton";
 import { AddSubTask } from "./add-sub-task";
+import { useOutsideAssignee } from "./use-outsiders";
 import { useTaskActions } from "./use-task-actions";
 import { useAttach } from "./use-attach";
 import { useCustomFields } from "./use-custom-fields";
@@ -494,6 +495,7 @@ function Top({
     const { projectId } = task;
     const edit = useEdits({ task, statuses });
     useTestPress("task-assignee", edit.assignee ?? null);
+    useTestPress("task-assignee-outside", edit.assignOutsider ?? null);
     useTestPress("task-due", edit.due);
     useTestPress("task-collaborators", edit.collaborators ?? null);
     useTestPress("task-start", edit.start);
@@ -522,6 +524,7 @@ function Top({
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
     const relations = useRelations(task);
+    const outsider = useOutsideAssignee(task);
     const custom = useCustomFields(task);
     /** The rows with nothing in them wait until they are asked for. */
     const [more, setMore] = useState(false);
@@ -548,6 +551,19 @@ function Top({
                 people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
             busy: edit.asking === "assignee",
         },
+        // Said under the name, with the way to add them.
+        ...(outsider
+            ? [
+                  {
+                      name: t.outsider.mark,
+                      value: outsider.mayAdd ? t.outsider.addToProject : t.outsider.askMember,
+                      color: colors.accentText,
+                      mark: null,
+                      open: edit.offline ? edit.sayOffline : outsider.add,
+                      action: true,
+                  },
+              ]
+            : []),
         ...(task.collaborators && !task.isMilestone
             ? [
                   {
@@ -941,6 +957,8 @@ interface Field {
     person?: { userId: string; name: string } | null;
     /** A second thing to do, on the row: the button that makes a task repeat. */
     aside?: { label: string; onPress: () => void };
+    /** The value is what a tap does: nothing is chosen and no page is opened. */
+    action?: boolean;
 }
 
 /** What it is and its value: next to each other where there is room, else below each other. */
@@ -1002,7 +1020,7 @@ function FieldRow({ field, first, last }: { field: Field } & Place) {
                 )}
                 {busy ? (
                     <ActivityIndicator size="small" color={colors.textSecondary} />
-                ) : open || choose || menu ? (
+                ) : !field.action && (open || choose || menu) ? (
                     <SymbolView
                         name={open ? "chevron.forward" : "chevron.up.chevron.down"}
                         tintColor={colors.textTertiary}
