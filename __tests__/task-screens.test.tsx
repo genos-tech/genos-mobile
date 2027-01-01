@@ -746,7 +746,8 @@ describe("changing a task", () => {
             "Rejected",
         ]);
         expect(ticked("Status")).toEqual(["WIP"]);
-        expect(menuChoices("Priority")).toEqual(["Critical", "High", "Normal", "Low", "Minimal"]);
+        expect(menuChoices("Priority")).toEqual(["Minimal", "Low", "Normal", "High", "Critical"]);
+        expect(menuChoices("Effort")).toEqual(["Minimal", "Low", "Moderate", "High", "Extensive"]);
         expect(ticked("Priority")).toEqual(["High"]);
         // What is set already is not written again.
         await chooseFrom("Priority", "High");
