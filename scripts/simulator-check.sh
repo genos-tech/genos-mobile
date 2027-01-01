@@ -47,8 +47,19 @@ xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
 
 lap() { perl -MTime::HiRes=time -e 'printf "LAP %.2f %s\n", time, $ARGV[0]' "$1"; }
 (while sleep 4; do echo "== $(date +%s) $(sysctl -n vm.swapusage vm.loadavg | tr '\n' ' ')"
-    ps -A -r -o %cpu=,rss=,comm= | head -14 | sed -E 's# /.*/# #'; done >"$out/cpu.txt") &
+    { ps -A -r -o %cpu=,rss=,comm= | head -14 | sed -E 's# /.*/# #'; } || true; done >"$out/cpu.txt") &
 sampler=$!
+
+shot_number=0
+idle='RuntimeRoot/.*(PosterBoard|PosterExtension|Spotlight\.app)'
+# Blocks of five shots: idle processes paused, then running, and so on.
+hush() {
+    local signal=CONT
+    [ $(((shot_number / 5 + ${FIRST:-0}) % 2)) = 1 ] && signal=STOP
+    shot_number=$((shot_number + 1))
+    pkill -$signal -f "$idle" || true
+    echo "HUSH $signal $(pgrep -f "$idle" | wc -l)"
+}
 
 # preference [key]: what the app wrote there, or nothing. With no key: everything it wrote.
 # `data`: the app's folder, if it was asked for already. Asking takes a second.
@@ -204,6 +215,7 @@ shot() {
     local name="$1" appearance="$2" screen="$3"
     shift 3
     # A fresh install for every shot, so nothing from the last one can count as this one's proof.
+    hush
     lap "start:$name"
     remove "$name"
     lap removed
@@ -289,6 +301,12 @@ shot() {
     fi
     drawn "$name" || return 1
     lap drawn
+    if [ "$shot_number" = 3 ]; then
+        echo CACHES
+        (cd "$(xcrun simctl get_app_container "$device" "$bundle" data)" && du -ak Library/Caches tmp 2>/dev/null | sort -rn | head -30) || true
+        echo SERVICES; xcrun simctl spawn "$device" launchctl list | awk '$1 != "-" {print $3}' || true
+    fi
+    if [ $((shot_number % 10)) = 0 ]; then echo CPUTIME; { ps -A -o time=,comm= | sed -E 's# /.*/# #' | sort -rn | head -40; } || true; fi
     echo "PASS $name: '$screen' opened and the app is running."
 }
 

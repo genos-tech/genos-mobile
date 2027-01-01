@@ -15,7 +15,9 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                share: [2, 11]
+                include:
+                    - { share: 2, first: 0 }
+                    - { share: 11, first: 1 }
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -39,7 +41,9 @@ jobs:
                       "$RUNNER_TEMP/GenosDev.app"
             - name: About this Mac
               run: sysctl -n hw.ncpu hw.memsize; sw_vers; bash --version | head -1; mdutil -a -s || true
-            - run: scripts/simulator-check.sh "$RUNNER_TEMP/GenosDev.app" "$RUNNER_TEMP/part/x" ${{ matrix.share }} 20
+            - env:
+                  FIRST: ${{ matrix.first }}
+              run: scripts/simulator-check.sh "$RUNNER_TEMP/GenosDev.app" "$RUNNER_TEMP/part/x" ${{ matrix.share }} 14
             - if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
