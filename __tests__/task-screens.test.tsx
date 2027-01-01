@@ -587,7 +587,7 @@ describe("what a task leaves out until it is asked for", () => {
     test("both open without a connection, from what is on the device", async () => {
         const server = full();
         under(server, "Closed");
-        talk(server, 6);
+        talk(server, 4);
         const { tasks } = await show(server, <TaskScreen id="1" />);
         await screen.findByText("1 closed task");
         server.up = false;
@@ -601,14 +601,14 @@ describe("what a task leaves out until it is asked for", () => {
     test("with nothing left out there is no row", async () => {
         const server = full();
         under(server, "Open");
-        talk(server, 5);
+        talk(server, 3);
         await show(server, <TaskScreen id="1" />);
         await screen.findByText("Open part");
         // The line for the empty fields is there all the same.
         expect(
             screen.queryByRole("button", { name: /(finished|earlier).*(Show|Hide)$/ })
         ).toBeNull();
-        expect(shown()).toEqual(from(31, 35));
+        expect(shown()).toEqual(from(31, 33));
     });
 
     // The list draws only its first rows here, so these have few comments. More of them are
@@ -617,13 +617,13 @@ describe("what a task leaves out until it is asked for", () => {
         const server = full();
         talk(server, 7);
         await show(server, <TaskScreen id="1" />);
-        await screen.findByText("Comment 33");
-        expect(shown()).toEqual(from(33, 37));
+        await screen.findByText("Comment 35");
+        expect(shown()).toEqual(from(35, 37));
         expect(screen.getByLabelText("Comments, 7", hidden)).toBeOnTheScreen();
-        await fireEvent.press(button("2 earlier comments. Show"));
+        await fireEvent.press(button("4 earlier comments. Show"));
         expect(shown()).toEqual(from(31, 37));
-        await fireEvent.press(button("2 earlier comments. Hide"));
-        expect(shown()).toEqual(from(33, 37));
+        await fireEvent.press(button("4 earlier comments. Hide"));
+        expect(shown()).toEqual(from(35, 37));
     });
 
     test("a link to an older comment shows the earlier ones", async () => {
@@ -632,7 +632,7 @@ describe("what a task leaves out until it is asked for", () => {
         await show(server, <TaskScreen id="1" commentId="32" />);
         await screen.findByText("Comment 32");
         expect(shown()).toEqual(from(31, 37));
-        expect(button("2 earlier comments. Hide")).toBeOnTheScreen();
+        expect(button("4 earlier comments. Hide")).toBeOnTheScreen();
     });
 
     test("a link to a newer comment leaves the others out", async () => {
@@ -640,7 +640,7 @@ describe("what a task leaves out until it is asked for", () => {
         talk(server, 7);
         await show(server, <TaskScreen id="1" commentId="36" />);
         await screen.findByText("Comment 36");
-        expect(shown()).toEqual(from(33, 37));
+        expect(shown()).toEqual(from(35, 37));
     });
 
     const comments = (count: number) =>
@@ -656,16 +656,16 @@ describe("what a task leaves out until it is asked for", () => {
             ({ count }: { count: number }) => useFolds([], comments(count), undefined),
             { initialProps: { count: 7 } }
         );
-        expect(result.current.older).toBe(2);
+        expect(result.current.older).toBe(4);
         await rerender({ count: 8 });
-        expect(result.current.older).toBe(2);
+        expect(result.current.older).toBe(4);
         await rerender({ count: 20 });
         expect(result.current.older).toBe(10);
     });
 
     test("one that was opened by a link can be hidden again", async () => {
         const { result } = await renderHook(() => useFolds([], comments(12), "32"));
-        expect(result.current).toMatchObject({ older: 7, earlier: true });
+        expect(result.current).toMatchObject({ older: 9, earlier: true });
         await act(async () => result.current.toggleEarlier());
         expect(result.current.earlier).toBe(false);
     });
