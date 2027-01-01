@@ -277,6 +277,9 @@ function Root() {
                             name="day"
                             options={{ ...sheet, sheetAllowedDetents: upFrom(0.7), title: "" }}
                         />
+                        {/* What an answer of a tidy report's line chooses in. */}
+                        <Stack.Screen name="tidy-place" options={{ ...sheet, title: "" }} />
+                        <Stack.Screen name="tidy-same" options={{ ...sheet, title: "" }} />
                         {/* What a row leads to, for who cannot hold it. */}
                         <Stack.Screen name="peek" options={{ ...sheet, ...solidBar, title: "" }} />
                         <Stack.Screen

@@ -863,6 +863,19 @@ largest agents-intro-large-text light agents "${agents[@]}" -genosTestAgents int
 check agents-empty-light light agents "${agents[@]}" -genosTestAgents empty -genosTestInbox empty
 check agents-failed-light light agents "${agents[@]}" -genosTestAgents failed -genosTestInbox empty
 check agents-offline-light light agents "${agents[@]}" -genosTestAgents offline -genosTestOffline 1
+# The tidy report's two answers a line: as it opens, asked about, done, and what two of them open.
+tidy=(-genosTestSession 1 -genosTestPath /genos-report/test-inbox-16)
+check tidy-report-light light genos-report "${tidy[@]}"
+check tidy-report-dark dark genos-report "${tidy[@]}"
+check tidy-report-japanese light genos-report "${tidy[@]}" "${japanese[@]}"
+largest tidy-report-large-text light genos-report "${tidy[@]}"
+check tidy-ask-light light tidy-ask "${tidy[@]}" -genosTestPress tidy-ask
+check tidy-done-light light tidy-done "${tidy[@]}" -genosTestPress tidy-done
+check tidy-done-dark dark tidy-done "${tidy[@]}" -genosTestPress tidy-done
+check tidy-place-light light tidy-place "${tidy[@]}" -genosTestPress tidy-place
+check tidy-compare-light light tidy-compare "${tidy[@]}" -genosTestPress tidy-compare
+check tidy-compare-japanese dark tidy-compare "${tidy[@]}" -genosTestPress tidy-compare \
+    "${japanese[@]}"
 tasks=(-genosTestSession 1 -genosTestPath /tasks)
 check tasks-light light tasks "${tasks[@]}"
 check tasks-dark dark tasks "${tasks[@]}"

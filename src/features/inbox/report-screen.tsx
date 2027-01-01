@@ -1,7 +1,7 @@
 /** A report of a schedule, or an old digest, read here from the inbox's copy, also offline. */
 import { Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
@@ -12,6 +12,8 @@ import { MessageBody } from "@/features/chat/message-body";
 import { EmojiText } from "@/features/emoji/emoji-text";
 import { openAddress } from "@/features/links/open-address";
 import { openTarget } from "@/features/links/open-target";
+import { TidyAnswers } from "@/features/tidy/answers";
+import { useTidy, useTidyState } from "@/features/tidy/use-tidy";
 import { STATUS, StatusIcon } from "@/features/tasks/status";
 import { noonOf } from "@/features/capture/use-capture";
 import { useMessages } from "@/i18n";
@@ -22,6 +24,7 @@ import { format } from "@shared/format";
 import { readMarkdown } from "@shared/markdown";
 import { linkOf, type ReportLine, type ReportLink, reportOf } from "@shared/report";
 import type { Item } from "@shared/inbox-server";
+import { type Tidy, type TidyEntry, tidyKey } from "@shared/tidy";
 
 import { useInbox } from "./use-inbox";
 
@@ -51,6 +54,12 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
                   })
                 : [],
         [report]
+    );
+    const tidy = useTidy();
+    const tidyState = useTidyState(
+        tidy,
+        !!report?.sections.some((section) => section.lines.some((line) => line.tidy)),
+        state?.asOf
     );
     const ready = !!report || state?.status === "ready";
     useEffect(() => {
@@ -97,6 +106,13 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
                                         line={line}
                                         now={now}
                                         times={times}
+                                        tidy={tidy}
+                                        on={!!tidyState?.on}
+                                        entry={
+                                            line.tidy
+                                                ? tidyState?.entries[tidyKey(line.tidy)]
+                                                : undefined
+                                        }
                                         {...placeOf(index, section.lines.length)}
                                     />
                                 ))}
@@ -120,51 +136,86 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
 const ICON = 20;
 
 function LineRow({
-    line: { text, task, link },
+    line: { text, task, link, tidy: answered },
     times,
     now,
+    tidy,
+    on,
+    entry,
     ...place
-}: Place & { line: ReportLine; times: ReturnType<typeof useTimes>; now: number }) {
+}: Place & {
+    line: ReportLine;
+    times: ReturnType<typeof useTimes>;
+    now: number;
+    tidy: Tidy | null;
+    /** The server offers the answers. A kept result and its Undo show without it. */
+    on: boolean;
+    entry: TidyEntry | undefined;
+}) {
     const t = useMessages();
     const due = task?.due
         ? format(t.inbox.question.due, { day: times.coming(noonOf(task.due), now, "inside") })
         : "";
     const facts = task ? [task.displayId, task.late ? t.inbox.read.late : "", due] : [];
-    const said = task ? [task.title, task.status, ...facts, task.detail] : [text];
-    return (
-        <CardRow
-            {...place}
-            indent={task ? ICON + spacing.sm : 0}
-            label={said.filter(Boolean).join(". ")}
-            onPress={link ? () => open(link) : undefined}
+    // A status that was just set here is on the row at once.
+    const set = entry?.done?.kind === "status" && entry.phase === "done" ? entry.done.to : null;
+    const status = set ?? task?.status;
+    const said = task ? [task.title, status, ...facts, task.detail] : [text];
+    const label = said.filter(Boolean).join(". ");
+    const words = (
+        <View
+            style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
+                minHeight: MIN_TOUCH,
+                paddingVertical: 10,
+            }}
         >
-            <View
-                style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.sm,
-                    minHeight: MIN_TOUCH,
-                    paddingVertical: 10,
-                }}
+            {status && STATUS[status] ? <StatusIcon status={status} size={ICON} /> : null}
+            <View style={{ flex: 1, gap: 2 }}>
+                <EmojiText variant="body" text={task ? task.title : text} />
+                {facts.some(Boolean) ? (
+                    <ThemedText
+                        variant="footnote"
+                        style={task?.late ? { color: colors.danger } : undefined}
+                    >
+                        {facts.filter(Boolean).join(" · ")}
+                    </ThemedText>
+                ) : null}
+                {task?.detail ? <EmojiText variant="footnote" text={task.detail} /> : null}
+            </View>
+            {link ? (
+                <LineSymbol name="chevron.forward" size={13} tintColor={colors.textTertiary} />
+            ) : null}
+        </View>
+    );
+    const indent = task ? ICON + spacing.sm : 0;
+    if (!answered || !tidy || (!on && !entry)) {
+        return (
+            <CardRow
+                {...place}
+                indent={indent}
+                label={label}
+                onPress={link ? () => open(link) : undefined}
             >
-                {task?.status && STATUS[task.status] ? (
-                    <StatusIcon status={task.status} size={ICON} />
-                ) : null}
-                <View style={{ flex: 1, gap: 2 }}>
-                    <EmojiText variant="body" text={task ? task.title : text} />
-                    {facts.some(Boolean) ? (
-                        <ThemedText
-                            variant="footnote"
-                            style={task?.late ? { color: colors.danger } : undefined}
-                        >
-                            {facts.filter(Boolean).join(" · ")}
-                        </ThemedText>
-                    ) : null}
-                    {task?.detail ? <EmojiText variant="footnote" text={task.detail} /> : null}
-                </View>
-                {link ? (
-                    <LineSymbol name="chevron.forward" size={13} tintColor={colors.textTertiary} />
-                ) : null}
+                {words}
+            </CardRow>
+        );
+    }
+    // With buttons under it, the line and each answer are reached one by one.
+    return (
+        <CardRow {...place} indent={indent} apart>
+            <Pressable
+                accessibilityRole={link ? "button" : undefined}
+                accessibilityLabel={label}
+                disabled={!link}
+                onPress={link ? () => open(link) : undefined}
+            >
+                {words}
+            </Pressable>
+            <View style={{ marginStart: indent }}>
+                <TidyAnswers line={answered} tidy={tidy} on={on} entry={entry} />
             </View>
         </CardRow>
     );

@@ -6,6 +6,7 @@ import { agentWorkZh } from "./agent-work-zh";
 import { huddleZh } from "./huddle-zh";
 import { safetyZh } from "./safety-zh";
 import { taskRepeatZh } from "./task-repeat-zh";
+import { tidyZh } from "./tidy-zh";
 import { todoSetupZh } from "./todo-setup-zh";
 import type { Messages } from "./types";
 
@@ -15,6 +16,7 @@ export const zh: Messages = {
     safety: safetyZh,
     todoSetup: todoSetupZh,
     taskRepeat: taskRepeatZh,
+    tidy: tidyZh,
     tabs: {
         chats: "聊天",
         inbox: "收件箱",

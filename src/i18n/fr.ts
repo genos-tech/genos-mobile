@@ -6,6 +6,7 @@ import { agentWorkFr } from "./agent-work-fr";
 import { huddleFr } from "./huddle-fr";
 import { safetyFr } from "./safety-fr";
 import { taskRepeatFr } from "./task-repeat-fr";
+import { tidyFr } from "./tidy-fr";
 import { todoSetupFr } from "./todo-setup-fr";
 import type { Messages } from "./types";
 
@@ -15,6 +16,7 @@ export const fr: Messages = {
     safety: safetyFr,
     todoSetup: todoSetupFr,
     taskRepeat: taskRepeatFr,
+    tidy: tidyFr,
     tabs: {
         chats: "Chats",
         inbox: "Réception",

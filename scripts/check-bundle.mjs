@@ -29,6 +29,7 @@ if (
         "test-safety-",
         "test-task-",
         "test-team-",
+        "test-tidy-",
     ].some(has)
 ) {
     console.error(
