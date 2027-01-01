@@ -3,6 +3,7 @@ import { router } from "expo-router";
 
 import { haptics } from "@/platform/haptics";
 import { getMessages } from "@/i18n";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import type { Person, ReportItem, Safety } from "@shared/safety";
 
@@ -62,7 +63,7 @@ export function writerOf(sender: unknown): Person | null {
 export async function undoBlock(safety: Safety, person: Person) {
     const t = getMessages().safety;
     const values = { name: person.name };
-    const outcome = await safety.unblock(person.id);
+    const outcome = await working("working", () => safety.unblock(person.id));
     if (safety.hasEnded()) return;
     if (outcome === "done") {
         haptics.success();
@@ -89,7 +90,7 @@ export async function afterReport(
         haptics.success();
         return showToast({ tone: "done", text: sent });
     }
-    const outcome = await safety.block(block);
+    const outcome = await working("working", () => safety.block(block));
     if (safety.hasEnded()) return;
     if (outcome === "done") {
         haptics.success();

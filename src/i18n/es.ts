@@ -2037,6 +2037,16 @@ export const es: Messages = {
         failedTitle: "No se ha añadido",
         failed: "Inténtalo de nuevo o pide ayuda a un miembro del proyecto.",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "Añadiendo…",
+        creating: "Creando…",
+        deleting: "Eliminando…",
+        preparing: "Preparando…",
+        removing: "Quitando…",
+        saving: "Guardando…",
+        working: "En curso…",
+    },
     error: {
         title: "Algo salió mal",
         body: "No se pudo mostrar la pantalla.",

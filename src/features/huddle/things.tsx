@@ -1,8 +1,8 @@
 /** The tasks and notes on the call: one line in the call for the newest, and the list of them. */
 import { useIsFocused, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect } from "react";
-import { ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LineSymbol } from "@/components/line-symbol";
@@ -165,9 +165,17 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
         : format(isTask ? t.taskBy : t.noteBy, {
               name: nameOf(thing.sharedBy) ?? all.huddle.people.someone,
           });
+    const [going, setGoing] = useState(false);
+    const asked = useRef(false);
     const takeOff = async () => {
+        if (asked.current) return;
+        asked.current = true;
         haptics.selection();
-        if (!(await openCall()?.takeOff(thing))) return;
+        setGoing(true);
+        const failed = await openCall()?.takeOff(thing);
+        asked.current = false;
+        setGoing(false);
+        if (!failed) return;
         haptics.error();
         showToast({ text: t.failed, tone: "problem" });
     };
@@ -210,6 +218,7 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
                 <Press
                     accessibilityRole="button"
                     accessibilityLabel={t.takeOff}
+                    accessibilityState={{ busy: going, disabled: going }}
                     onPress={() => void takeOff()}
                     style={{
                         width: MIN_TOUCH,
@@ -218,7 +227,11 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
                         justifyContent: "center",
                     }}
                 >
-                    <SymbolView name="xmark" tintColor={colors.textSecondary} size={16} />
+                    {going ? (
+                        <ActivityIndicator color={colors.textSecondary} />
+                    ) : (
+                        <SymbolView name="xmark" tintColor={colors.textSecondary} size={16} />
+                    )}
                 </Press>
             </View>
         </CardRow>

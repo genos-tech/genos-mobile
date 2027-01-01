@@ -2005,6 +2005,16 @@ export const ja: Messages = {
         failedTitle: "追加できませんでした",
         failed: "もう一度試すか、プロジェクトのメンバーに依頼してください。",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "追加しています…",
+        creating: "作成しています…",
+        deleting: "削除しています…",
+        preparing: "準備しています…",
+        removing: "外しています…",
+        saving: "保存しています…",
+        working: "処理しています…",
+    },
     error: {
         title: "問題が発生しました",
         body: "この画面を表示できませんでした。",

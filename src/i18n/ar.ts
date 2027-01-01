@@ -2029,6 +2029,16 @@ export const ar: Messages = {
         failedTitle: "لم تتم الإضافة",
         failed: "حاول مرة أخرى أو اطلب من أحد أعضاء المشروع.",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "جارٍ الإضافة…",
+        creating: "جارٍ الإنشاء…",
+        deleting: "جارٍ الحذف…",
+        preparing: "جارٍ التحضير…",
+        removing: "جارٍ الإزالة…",
+        saving: "جارٍ الحفظ…",
+        working: "جارٍ التنفيذ…",
+    },
     error: {
         title: "حدث خطأ ما",
         body: "تعذّر عرض الشاشة.",

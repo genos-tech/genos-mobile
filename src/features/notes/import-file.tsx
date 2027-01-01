@@ -14,6 +14,7 @@ import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { bytesOf, discard, keepPicked, pickFiles, sizeOf } from "@/platform/pick";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import { mostBytes, noteProblem, NoteRefused } from "@shared/note-actions";
 
@@ -34,8 +35,11 @@ export function useImportFile() {
     const data = state.status === "ready" ? state.data : null;
     const on = useSyncExternalStore(subscribe, () => importing);
 
-    /** `folder`: null for the top of My Notes. */
-    async function run(folder: number | null) {
+    /**
+     * `folder`: null for the top of My Notes. `over`: no list is there to say that a note is being
+     * made.
+     */
+    async function run(folder: number | null, over = false) {
         if (!data || importing) return;
         haptics.selection();
         busy(true);
@@ -48,29 +52,32 @@ export function useImportFile() {
                 "team";
             const made: string[] = [];
             const failed: string[] = [];
-            for (const one of picked) {
-                try {
-                    // A folder, or a document that is one.
-                    if (one.mime && sizeOf(one.uri) > mostBytes(one.name)) {
-                        throw new NoteRefused("tooLarge");
+            const send = async () => {
+                for (const one of picked) {
+                    try {
+                        // A folder, or a document that is one.
+                        if (one.mime && sizeOf(one.uri) > mostBytes(one.name)) {
+                            throw new NoteRefused("tooLarge");
+                        }
+                        const bytes = one.mime ? await bytesOf(one.uri) : new Uint8Array(1);
+                        made.push(
+                            await data.noteActions.importFile(
+                                { name: one.name, bytes },
+                                words.untitled,
+                                folder,
+                                team
+                            )
+                        );
+                    } catch (error) {
+                        failed.push(
+                            `${format(words.file.named, { name: one.name })} ${words.file.problem[noteProblem(error)]}`
+                        );
+                    } finally {
+                        discard(one.uri);
                     }
-                    const bytes = one.mime ? await bytesOf(one.uri) : new Uint8Array(1);
-                    made.push(
-                        await data.noteActions.importFile(
-                            { name: one.name, bytes },
-                            words.untitled,
-                            folder,
-                            team
-                        )
-                    );
-                } catch (error) {
-                    failed.push(
-                        `${format(words.file.named, { name: one.name })} ${words.file.problem[noteProblem(error)]}`
-                    );
-                } finally {
-                    discard(one.uri);
                 }
-            }
+            };
+            await (over ? working("creating", send) : send());
             if (failed.length) {
                 haptics.error();
                 Alert.alert(words.file.importFailed, failed.join("\n"));

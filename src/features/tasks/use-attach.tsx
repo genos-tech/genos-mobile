@@ -16,6 +16,7 @@ import {
     prepare,
     takePhoto,
 } from "@/platform/pick";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import type { TaskPage, TaskServer } from "@shared/task-server";
 
@@ -35,7 +36,9 @@ export function useAttach(task: TaskPage["task"]) {
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
     const run = (work: (server: TaskServer) => Promise<void>) =>
-        tasks?.relate(id, work).catch((error: unknown) => say(whyNot(error)));
+        working("removing", async () => tasks?.relate(id, work)).catch((error: unknown) =>
+            say(whyNot(error))
+        );
     const canAdd = () => {
         const online = !!tasks && !tasks.isOffline();
         if (!online) say("offline");

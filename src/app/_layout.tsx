@@ -21,6 +21,7 @@ import { SafetyToast } from "@/features/safety/safety-toast";
 import { startSession, useSessionState } from "@/features/session/session";
 import { ShareHost } from "@/features/share/share-host";
 import { useOutdated } from "@/features/update/update";
+import { WorkingHost } from "@/features/working/working-host";
 import { PictureCheck } from "@/features/web-check/picture-check";
 import { WebPartCheck } from "@/features/web-check/web-part-check";
 import { NotNotified } from "@/features/chat/not-notified";
@@ -415,6 +416,8 @@ function Root() {
                 {inTeam ? <RingCard /> : null}
                 {inTeam ? <KeptPlace placedRef={placedRef} /> : null}
                 {inTeam ? <ShareHost /> : null}
+                {/* Last: over all of it. */}
+                <WorkingHost />
             </KeyboardProvider>
         </ThemeProvider>
     );

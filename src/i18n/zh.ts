@@ -2008,6 +2008,16 @@ export const zh: Messages = {
         failedTitle: "未能添加",
         failed: "请重试，或请项目成员帮忙。",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "正在添加…",
+        creating: "正在创建…",
+        deleting: "正在删除…",
+        preparing: "正在准备…",
+        removing: "正在移除…",
+        saving: "正在保存…",
+        working: "正在处理…",
+    },
     error: {
         title: "出了点问题",
         body: "无法显示此页面。",

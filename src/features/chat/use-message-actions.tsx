@@ -17,6 +17,7 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { icons } from "@/theme";
+import { working } from "@/features/working/working";
 import { canDelete, isMine, type Outcome } from "@shared/actions";
 import { bodyOf, plainText, readBody } from "@shared/body";
 import { canPin } from "@shared/chat-pins";
@@ -180,8 +181,11 @@ export function useMessageActions(
                 {
                     title: t.chat.delete,
                     destructive: true,
-                    run: () =>
-                        void data?.actions.remove(message).then(tell, () => tell("refused")),
+                    run: () => {
+                        if (!data) return;
+                        const gone = () => data.actions.remove(message);
+                        void working("deleting", gone).then(tell, () => tell("refused"));
+                    },
                 },
             ],
             t.chat.cancel

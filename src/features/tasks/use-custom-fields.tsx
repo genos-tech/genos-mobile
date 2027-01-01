@@ -10,6 +10,7 @@ import { openPick } from "@/features/pick/pick";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useIconScale } from "@/theme";
+import { working } from "@/features/working/working";
 import type { Person } from "@shared/mentions";
 import type { CustomField, FieldChange, TaskPage } from "@shared/task-server";
 
@@ -60,9 +61,9 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
     const say = (why: "offline" | "refused" | "failed") =>
         Alert.alert(t.tasks.notChanged.title, t.tasks.notChanged[why]);
     const save = (field: CustomField, change: FieldChange) => {
-        tasks
-            ?.relate(id, (server) => server.setValue(id, field.id, change))
-            .catch((error: unknown) => say(whyNot(error)));
+        void working("saving", async () =>
+            tasks?.relate(id, (server) => server.setValue(id, field.id, change))
+        ).catch((error: unknown) => say(whyNot(error)));
     };
     const change = (field: CustomField) => {
         if (!tasks || tasks.isOffline()) return say("offline");

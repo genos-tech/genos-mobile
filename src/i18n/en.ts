@@ -2009,6 +2009,16 @@ export const en = {
         failedTitle: "Not added",
         failed: "Try again, or ask a project member.",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "Adding…",
+        creating: "Creating…",
+        deleting: "Deleting…",
+        preparing: "Preparing…",
+        removing: "Removing…",
+        saving: "Saving…",
+        working: "Working…",
+    },
     error: {
         title: "Something went wrong",
         body: "The screen could not be shown.",

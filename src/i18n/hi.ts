@@ -2030,6 +2030,16 @@ export const hi: Messages = {
         failedTitle: "नहीं जोड़ा गया",
         failed: "फिर कोशिश करें या किसी प्रोजेक्ट सदस्य से कहें।",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "जोड़ा जा रहा है…",
+        creating: "बनाया जा रहा है…",
+        deleting: "मिटाया जा रहा है…",
+        preparing: "तैयार किया जा रहा है…",
+        removing: "हटाया जा रहा है…",
+        saving: "सहेजा जा रहा है…",
+        working: "काम हो रहा है…",
+    },
     error: {
         title: "कुछ गड़बड़ हो गई",
         body: "स्क्रीन दिखाई नहीं जा सकी।",

@@ -2041,6 +2041,16 @@ export const fr: Messages = {
         failedTitle: "Ajout impossible",
         failed: "Réessayez ou demandez à un membre du projet.",
     },
+    /** Said while the server is waited for. */
+    working: {
+        adding: "Ajout…",
+        creating: "Création…",
+        deleting: "Suppression…",
+        preparing: "Préparation…",
+        removing: "Retrait…",
+        saving: "Enregistrement…",
+        working: "En cours…",
+    },
     error: {
         title: "Une erreur est survenue",
         body: "Impossible d’afficher l’écran.",

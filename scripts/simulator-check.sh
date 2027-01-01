@@ -1174,6 +1174,12 @@ check note-move-light light move-note "${move[@]}"
 check note-move-dark dark move-note "${move[@]}"
 more check note-move-japanese light move-note "${move[@]}" "${japanese[@]}"
 largest note-move-large-text light move-note "${move[@]}"
+# The sign that something is on its way to the server: over a note, and over a sheet.
+check working-light light working-sign "${note[@]}" -genosTestPress working-sign
+check working-dark dark working-sign "${note[@]}" -genosTestPress working-sign
+check working-japanese light working-sign "${note[@]}" -genosTestPress working-sign "${japanese[@]}"
+largest working-large-text light working-sign "${note[@]}" -genosTestPress working-sign
+check working-over-sheet-light light working-sign "${move[@]}" -genosTestPress working-sign
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"

@@ -8,6 +8,7 @@ import { useDataState } from "@/features/data/data";
 import { useProjectProfile } from "@/features/projects/use-project-profile";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import type { Person } from "@shared/mentions";
 import { inProject, mayAddTo } from "@shared/assignees";
@@ -43,9 +44,13 @@ export function useOutsiders(me: string) {
                 return Alert.alert(format(words.cannotTitle, values), words.cannotBody);
             }
             const add = async () => {
-                const outcome = await data?.projectAdmin
-                    .add({ id: projectId, teamId: project.teamId, name: project.name }, [person])
-                    .catch(() => "refused" as const);
+                const outcome = await working("adding", async () =>
+                    data?.projectAdmin
+                        .add({ id: projectId, teamId: project.teamId, name: project.name }, [
+                            person,
+                        ])
+                        .catch(() => "refused" as const)
+                );
                 if (outcome !== "done") {
                     // "Refused" is also what somebody already added gets.
                     const now = await data?.projectProfiles?.load(projectId).catch(() => null);

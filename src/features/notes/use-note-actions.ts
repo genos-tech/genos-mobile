@@ -8,6 +8,7 @@ import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { shareTextFile } from "@/platform/share-text";
 import { useTestPress } from "@/platform/test-press";
+import { working } from "@/features/working/working";
 import { format } from "@shared/format";
 import type { NoteKind } from "@shared/links";
 import {
@@ -67,7 +68,7 @@ export function useNoteActions(kind: NoteKind, id: string) {
 
     /** Asked of the server's lists: the device's can be old. Null, and said, when it cannot. */
     async function freeToDelete(): Promise<boolean> {
-        const now = await data?.notes.anew();
+        const now = await working("working", async () => data?.notes.anew());
         if (!now) Alert.alert(words.problem.offline);
         else if (hasSubNotes(now, kind, id)) Alert.alert(words.problem.subNotes);
         else return true;
@@ -86,7 +87,9 @@ export function useNoteActions(kind: NoteKind, id: string) {
                         try {
                             // The question may have stood for a while.
                             if (!(await freeToDelete())) return;
-                            await data?.noteActions.remove(kind, id);
+                            await working("deleting", async () =>
+                                data?.noteActions.remove(kind, id)
+                            );
                             haptics.success();
                             // The device's copy goes too: the server has none any more.
                             void data?.noteCopies.refresh(kind, id);
@@ -112,7 +115,9 @@ export function useNoteActions(kind: NoteKind, id: string) {
     const share = () =>
         void run(async () => {
             haptics.selection();
-            const out = await data?.noteActions.markdown(kind, id);
+            const out = await working("preparing", async () =>
+                data?.noteActions.markdown(kind, id)
+            );
             if (out) await shareTextFile(fileNameOf(out.title || title), out.markdown);
         });
 
@@ -123,7 +128,8 @@ export function useNoteActions(kind: NoteKind, id: string) {
         rights,
         move: () => router.push(`/move-note?id=${encodeURIComponent(id)}`),
         share,
-        importBeside: () => void importFile.run(facts?.folder ?? null),
+        // No list is on the screen here that could say it.
+        importBeside: () => void importFile.run(facts?.folder ?? null, true),
         importing: importFile.importing,
         remove,
         deleting,

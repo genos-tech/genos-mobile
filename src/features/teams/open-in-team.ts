@@ -1,6 +1,7 @@
 /** Opens a link in the team it is about, and changes to that team first if another one is open. */
 import { openData, whenStarted } from "@/features/data/data";
 import { api, session } from "@/features/session/session";
+import { working } from "@/features/working/working";
 import { openScreen } from "@/features/links/open-screen";
 import { log } from "@/platform/log";
 import type { AppLink } from "@shared/links";
@@ -30,13 +31,11 @@ async function follow(link: AppLink, how: How): Promise<void> {
     if (!account) return;
     const data = openData();
     if (data) {
-        const other = await otherTeamOf({
-            link,
-            named: how.named,
-            here: account.teamId,
-            data,
-            api,
-        });
+        const find = () =>
+            otherTeamOf({ link, named: how.named, here: account.teamId, data, api });
+        // The server may have to say which team it is about.
+        const asks = !how.named && mayBeElsewhere(link, data);
+        const other = await (asks ? working("working", find) : find());
         const now = openNow();
         // Signed out meanwhile, and maybe someone else is there.
         if (now?.userId !== account.userId) return;
