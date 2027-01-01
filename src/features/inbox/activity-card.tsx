@@ -2,12 +2,13 @@ import { SymbolView } from "expo-symbols";
 import { memo, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { MarkedText } from "@/components/marked-text";
 import { Comes, useChanged } from "@/components/moves";
 import { Press } from "@/components/press";
 import { type RowAction, spokenActions, Swipe } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { ViaAppMark } from "@/components/via-app-mark";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Peekable } from "@/features/peek/peekable";
 import { type Peek, peekedPath, peekOf } from "@/features/peek/peek";
 import { openPerson } from "@/features/people/open-person";
@@ -172,7 +173,8 @@ export const ActivityCard = memo(function ActivityCard({
                                         style={{ fontWeight: "500", color: colors.text }}
                                     />
                                     {row.text ? (
-                                        <EmojiText
+                                        <MarkedText
+                                            marks={row.marks}
                                             variant="secondary"
                                             numberOfLines={large ? undefined : 2}
                                             text={row.text}

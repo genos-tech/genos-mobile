@@ -3,6 +3,7 @@ import { type AppDraft, draftLines } from "./app-drafts";
 import { bodyOf, type MediaKind, previewOf, type RefWords } from "./body";
 import { type Chat, ChatKind, isUnread } from "./chats";
 import { format } from "./format";
+import { bodyMarks, draftMarks } from "./marks";
 import type { Message } from "./messages";
 import { noticeOf, type NoticeWords } from "./notice";
 import { draftPlain } from "./rich";
@@ -39,6 +40,8 @@ export interface ChatRow {
     /** Who wrote the last message, where that is not clear from the chat itself. */
     from: string | null;
     text: string;
+    /** The real mentions and links in `text` (`marks.ts`). */
+    marks?: string[];
     media: MediaKind | null;
     /** When the last message was sent; null for a chat with none. */
     at: number | null;
@@ -56,6 +59,13 @@ export interface ChatRow {
 const MOST_UNREAD = 99;
 
 type Person = { userId?: string; userName?: string } | null | undefined;
+
+/** What kind of chat it is, by name. */
+export function kindName(kind: number): "direct" | "group" | "project" | "people" {
+    if (kind === ChatKind.direct) return "direct";
+    if (kind === ChatKind.project) return "project";
+    return kind === ChatKind.people ? "people" : "group";
+}
 
 /** Who a direct chat is with, or null for any other chat. */
 export function partnerId(chat: Chat): string | null {
@@ -123,7 +133,13 @@ export function chatRow(
                 : direct
                   ? null
                   : (sender.userName?.split(/\s/)[0] ?? null),
-        ...(typed ? { text: typed, media: null } : messageLine(last, words)),
+        ...(typed
+            ? {
+                  text: typed,
+                  media: null,
+                  ...marksOf(draft ? draftMarks(draft) : bodyMarks(appDraft?.body, words.refs)),
+              }
+            : messageLine(last, words)),
         draft: !!typed,
         at: last ? Date.parse(last.tsSent) || null : null,
         unread: !chat.unreadCount
@@ -140,7 +156,7 @@ export function chatRow(
 export function messageLine(
     last: Message | null,
     words: RowWords
-): Pick<ChatRow, "text" | "media"> {
+): Pick<ChatRow, "text" | "media" | "marks"> {
     if (!last || last.deletedAt) return { text: "", media: null };
     const notice = noticeOf(last, words.notices);
     if (notice) return { text: notice.text, media: null };
@@ -150,8 +166,13 @@ export function messageLine(
     if ((last.taskId != null && !last.isThreadReply) || systemNotice != null) {
         return { text: stored, media: null };
     }
-    const { media, images, lines } = previewOf(bodyOf(last), words.refs);
-    if (!media) return { text: lines.join("\n") || stored, media: null };
+    const body = bodyOf(last);
+    const { media, images, lines } = previewOf(body, words.refs);
+    const marks = marksOf(bodyMarks(body, words.refs));
+    if (!media) return { text: lines.join("\n") || stored, media: null, ...marks };
     const label = media === "image" ? format(words.images, { count: images }) : words.media[media];
-    return { text: [label, lines[0]].filter(Boolean).join("\n"), media };
+    return { text: [label, lines[0]].filter(Boolean).join("\n"), media, ...marks };
 }
+
+/** Nothing is added to a line that names nothing. */
+const marksOf = (marks: string[]) => (marks.length ? { marks } : undefined);

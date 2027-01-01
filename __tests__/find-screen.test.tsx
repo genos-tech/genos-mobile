@@ -385,9 +385,9 @@ test("chats by their name and messages by their words; a result opens at the mes
     await open("chats");
     await type("text");
     expect(headings()).toEqual(["Messages"]);
-    await press(/^Chat a\. Ben: Text of a/);
+    await press(/^Chat a\. Group chat\. Ben: Text of a/);
     expect(mockPush).toHaveBeenLastCalledWith("/chat/a?messageId=a-30");
-    await press(/^Chat b\. Ben: Text of b\. In a thread/);
+    await press(/^Chat b\. Group chat\. Ben: Text of b\. In a thread/);
     expect(mockPush).toHaveBeenLastCalledWith("/chat/b/thread/root?messageId=b-40");
 
     kept.messages = [];

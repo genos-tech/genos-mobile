@@ -1151,6 +1151,11 @@ more check ask-offline-light light ask "${genos[@]}" -genosTestAsk typed -genosT
 more check ask-write-light light ask-write "${genos[@]}" -genosTestAsk typed -genosTestPress ask-write
 check ask-write-japanese dark ask-write "${genos[@]}" -genosTestAsk typed \
     -genosTestPress ask-write "${japanese[@]}"
+# A chosen name has its colour in the field too.
+check ask-named-light light ask "${genos[@]}" -genosTestAsk named
+more check ask-named-dark dark ask "${genos[@]}" -genosTestAsk named
+more check ask-named-japanese light ask "${genos[@]}" -genosTestAsk named "${japanese[@]}"
+more largest ask-named-large-text light ask "${genos[@]}" -genosTestAsk named
 more check ask-wait-light light ask "${genos[@]}" -genosTestAsk wait
 more check ask-wait-dark dark ask "${genos[@]}" -genosTestAsk wait
 more check ask-come-light light ask "${genos[@]}" -genosTestAsk come

@@ -121,6 +121,12 @@ export const zh: Messages = {
             pinned: "已置顶",
             muted: "已静音",
             online: "在线",
+            kinds: {
+                direct: "私聊",
+                group: "群聊",
+                project: "项目聊天",
+                people: "多人私聊",
+            },
             mentioned: "提到你",
             refs: {
                 note: "笔记",

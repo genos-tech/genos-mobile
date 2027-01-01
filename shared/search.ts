@@ -7,6 +7,7 @@ import { type Api, ApiError } from "./api";
 import { type Block, bodyOf, type Inline, readBody, type RefWords } from "./body";
 import { chatName, type RowWords } from "./chat-row";
 import type { Chat } from "./chats";
+import { bodyMarks } from "./marks";
 import type { Message } from "./messages";
 import { fetchOlder, type OlderStore } from "./older";
 
@@ -157,6 +158,8 @@ export interface Hit {
     /** Null when it is not known. */
     sender: { userId: string; name: string } | null;
     parts: Part[];
+    /** The real mentions and links in `parts`, of a message that is on the device. */
+    marks?: string[];
     /** 0 when it is not known. */
     at: number;
 }
@@ -273,6 +276,7 @@ export function createSearch(options: SearchOptions) {
             taskId: task == null || task === "" ? null : String(task),
             sender: text(userId) ? { userId: text(userId)!, name: text(userName) ?? "" } : null,
             parts,
+            marks: bodyMarks(bodyOf(message), refs),
             at: Date.parse(message.tsSent) || 0,
         };
         return hit;

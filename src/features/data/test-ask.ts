@@ -320,6 +320,11 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
         "about-message": () =>
             ask.askAbout({ kind: "message", messageId: chatId, label: "Mika Lund 9:05" }),
         name: () => ask.write("#"),
+        // A question with a person who was chosen, for the colour of the name in the field.
+        named: () => {
+            ask.pick({ kind: "user", userId: "Ben Okafor", label: "Ben Okafor" });
+            ask.write(`@Ben Okafor ${t.question}`);
+        },
         skill: () => ask.write("/"),
     };
     if (scenes[play]) {
