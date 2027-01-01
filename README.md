@@ -2,7 +2,8 @@
 
 The Genos phone app, built with React Native and Expo. iPhone first, Android later.
 
-In development. There is no release yet.
+In development. There is no release yet. The Android app builds from the same code and is not
+finished: see [Android](#android).
 
 ## Run it
 
@@ -19,6 +20,34 @@ project in `ios/`. `ios/` and `android/` are generated from `app.config.ts` and 
 committed. Keys, certificates and `.env` files never go into this repository.
 
 Local builds are "Genos Dev" (`dev.genosai.app.dev`). `APP_VARIANT=production` is for releases.
+
+## Android
+
+`npm run prebuild:android` writes the project in `android/` (Linux or macOS, Android SDK 37).
+`cd android && ./gradlew assembleRelease` builds an app to try, signed with the build tools' own
+key. `scripts/emulator-check.sh <app.apk> <folder>` opens the main screens on an emulator and takes
+their pictures; CI does both. The build needs `EXPO_PUBLIC_SIMULATOR_CHECK=1` and
+`EXPO_PUBLIC_TEST_SESSION=1` for the pictures.
+
+For Google Play, on the publisher's machine:
+
+```
+APP_VARIANT=production npm run prebuild:android
+cd android
+GENOS_UPLOAD_KEYSTORE=/path/outside/the/repository/upload.jks GENOS_UPLOAD_PASSWORD=... \
+    APP_VARIANT=production ./gradlew bundleRelease
+```
+
+The bundle is `android/app/build/outputs/bundle/release/app-release.aab`. The key is made once
+(`keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`),
+and it and its password are kept outside the repository. Raise `versionCode` in `app.config.ts`
+before each bundle after the first.
+
+Where Android differs: the top bar is drawn by `src/components/android-toolbar.tsx` and lists and
+one-line questions by `src/components/android-sheet.tsx` (`metro.config.js` gives the screens
+these and the translated symbols), colors are the app's Android resources, and files go through
+`src/platform/transfer.android.ts`. Not there yet: notifications, huddles with the phone locked,
+sharing into Genos, passkeys, and links of genosai.dev opening the app.
 
 ## Where things live
 

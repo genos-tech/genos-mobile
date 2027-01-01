@@ -1,6 +1,16 @@
 /** The list of choices and the field for one line, on Android. Mounted once, over every screen. */
 import { useState, useSyncExternalStore } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import {
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StatusBar,
+    TextInput,
+    useColorScheme,
+    View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ask, currentlyAsked, onAsked, type Asked } from "@/platform/android-sheet";
@@ -11,9 +21,15 @@ import { ThemedText } from "./themed-text";
 const close = () => ask(null);
 
 export function AndroidSheet() {
+    const dark = useColorScheme() === "dark";
     const asked = useSyncExternalStore(onAsked, currentlyAsked);
     const { bottom } = useSafeAreaInsets();
-    if (!asked) return null;
+    // The clock and the battery are drawn over the app, and stay white unless it says otherwise.
+    const statusBar =
+        Platform.OS === "android" ? (
+            <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+        ) : null;
+    if (!asked) return statusBar;
     return (
         <Modal transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
             <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>

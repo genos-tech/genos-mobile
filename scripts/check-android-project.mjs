@@ -22,6 +22,9 @@ for (const name of [
     "WRITE_EXTERNAL_STORAGE",
     "READ_MEDIA_IMAGES",
     "READ_MEDIA_VIDEO",
+    // Each of these is a declaration in Play, for something the app does not do.
+    "FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_MEDIA_PROJECTION",
 ]) {
     if (asked(name)) problems.push(`The app must not ask for ${name}.`);
 }

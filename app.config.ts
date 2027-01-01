@@ -1,7 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
 import sounds from "./modules/genos-push/sounds.json";
-import { palette } from "./src/theme/palette";
 
 /**
  * Two variants, so a local build never takes the App Store identifier.
@@ -159,6 +158,16 @@ const config: ExpoConfig = {
     },
     android: {
         package: id,
+        // One higher for each bundle sent to Google Play: the store takes a number once.
+        versionCode: 1,
+        // The address the browser comes back to after Google or GitHub (`APP_REDIRECT_URI`).
+        intentFilters: [
+            {
+                action: "VIEW",
+                data: [{ scheme: "dev.genosai.app" }],
+                category: ["BROWSABLE", "DEFAULT"],
+            },
+        ],
         // Android copies app data to the person's Google account unless the app says no.
         allowBackup: false,
         // The Genos mark inside the circle or square that the phone's maker chooses.
@@ -169,6 +178,9 @@ const config: ExpoConfig = {
         // Asked by libraries for things the app does not do. Files come from the system's picker.
         blockedPermissions: [
             "android.permission.SYSTEM_ALERT_WINDOW",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.USE_BIOMETRIC",
+            "android.permission.USE_FINGERPRINT",
             "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.WRITE_EXTERNAL_STORAGE",
         ],
@@ -233,7 +245,7 @@ const config: ExpoConfig = {
         // package's own plugin would otherwise put its entitlement into every build.
         ...(push ? [] : ["./plugins/without-apple-sign-in"]),
         "expo-apple-authentication",
-        ["./plugins/with-android", { palette }],
+        "./plugins/with-android",
     ],
 };
 
