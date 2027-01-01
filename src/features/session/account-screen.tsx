@@ -22,6 +22,7 @@ import { useSafetyOn } from "@/features/safety/use-safety";
 import { useChooseTeam } from "@/features/teams/choose-team";
 import { useTeams } from "@/features/teams/use-teams";
 import { useMessages } from "@/i18n";
+import { openWebsite } from "@/platform/browser";
 import { pushBuilt } from "@/platform/push";
 import { SOUNDS, useChosenSound } from "@/platform/push-sound";
 import { useSize } from "@/platform/size";
@@ -46,6 +47,7 @@ const SUPPORT_ADDRESS = "genos.support@genosai.dev";
 
 export function AccountScreen() {
     const t = useMessages();
+    const legal = t.appleAccount;
     const router = useRouter();
     const state = useSessionState();
     const size = useSize(() => markScreenOpened("account"));
@@ -207,6 +209,21 @@ export function AccountScreen() {
                     )
                 }
             />
+            {/* The App Store wants the privacy policy in the app, not only on its page. */}
+            <View>
+                <Row
+                    place={{ first: true, last: false }}
+                    icon="hand.raised"
+                    text={legal.privacy}
+                    onPress={() => void openWebsite("/privacy")}
+                />
+                <Row
+                    place={{ first: false, last: true }}
+                    icon="doc.text"
+                    text={legal.terms}
+                    onPress={() => void openWebsite("/terms")}
+                />
+            </View>
             <Row
                 place={ONLY}
                 icon="rectangle.portrait.and.arrow.right"

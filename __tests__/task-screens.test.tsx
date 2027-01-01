@@ -772,6 +772,25 @@ describe("changing a task", () => {
     });
 
     test("the due date is asked for in its sheet, with the day that is set", async () => {
+        // A day near today is said with its name ("Tomorrow"), so the clock stands still. Only
+        // the clock: the timers of the screen run as always.
+        jest.useFakeTimers({
+            now: new Date("2026-12-01T12:00:00Z"),
+            doNotFake: [
+                "setTimeout",
+                "clearTimeout",
+                "setInterval",
+                "clearInterval",
+                "setImmediate",
+                "clearImmediate",
+                "nextTick",
+                "queueMicrotask",
+                "requestAnimationFrame",
+                "cancelAnimationFrame",
+                "requestIdleCallback",
+                "cancelIdleCallback",
+            ],
+        });
         const asked = picks(mockPush, "2027-01-05", "No due date");
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
@@ -1928,5 +1947,53 @@ describe("what others changed meanwhile is not lost", () => {
         await act(async () => sheet.onPick("c"));
         await waitFor(() => expect(stored(server).customFieldValues["1"]).toEqual(["a", "c"]));
         alert.mockRestore();
+    });
+});
+
+describe("a task that repeats", () => {
+    const monthly = {
+        id: 1,
+        frequency: "monthly",
+        weekdays: [],
+        monthDay: 25,
+        daysBefore: 0,
+        state: "active",
+        date: "2026-12-25",
+    };
+    const one = (repeat: object | null | undefined) => {
+        const server = new FakeTaskServer();
+        server.tasks = [task(1, { title: "Send the invoices", repeat })];
+        if (repeat !== undefined) server.details["1"] = { task: { repeat } };
+        return server;
+    };
+
+    test("nothing of it shows while the server does not offer it", async () => {
+        await show(one(undefined), <TaskScreen id="1" />);
+        await screen.findByText("Send the invoices");
+        expect(screen.queryByRole("button", { name: "Repeat", ...hidden })).toBeNull();
+    });
+
+    test("one that does not repeat has a button next to its date, and no row", async () => {
+        await show(one(null), <TaskScreen id="1" />);
+        await screen.findByText("Send the invoices");
+        expect(screen.queryByRole("button", { name: /^Repeat, / })).toBeNull();
+        await fireEvent.press(button("Repeat"));
+        expect(mockPush).toHaveBeenCalledWith({ pathname: "/task-repeat", params: { id: "1" } });
+    });
+
+    test("one that repeats says its rule, and leads to an earlier task still open", async () => {
+        const server = one({ ...monthly, earlierOpen: { count: 1, taskId: 9 } });
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Send the invoices");
+        expect(button("Repeat, Monthly on the 25th")).toBeOnTheScreen();
+        expect(screen.queryByRole("button", { name: "Repeat" })).toBeNull();
+        await fireEvent.press(button("Earlier tasks, 1 still open"));
+        expect(mockPush).toHaveBeenCalledWith("/task/9");
+    });
+
+    test("its row in a list carries the mark, and says the rule", async () => {
+        await show(one({ ...monthly, state: "paused" }), <TasksScreen />);
+        await screen.findByText("Send the invoices");
+        expect(button(/Repeat\. Monthly on the 25th\. Paused$/)).toBeOnTheScreen();
     });
 });

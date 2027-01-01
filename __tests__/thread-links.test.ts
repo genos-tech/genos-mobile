@@ -44,21 +44,23 @@ test("a list that cannot be read is never written over", async () => {
     expect(api.put).not.toHaveBeenCalled();
 });
 
-test("the thread's task and note, or nothing", async () => {
+test("the thread's tasks and note, or nothing", async () => {
     const task = "/api/v2/task/getTaskByThreadId/";
     const none = setup({ [task]: {}, "/api/v2/note/chat/": [] }).links;
-    expect(await none.task(place)).toBeNull();
+    expect(await none.tasks(place)).toEqual([]);
     expect(await none.note(place)).toBeNull();
     const { api, links } = setup({
-        [task]: [{ id: 5, displayId: "KSK-5", title: "Paper", status: { status: "Closed" } }],
+        [task]: [
+            { id: 5, displayId: "KSK-5", title: "Paper", status: { status: "Closed" } },
+            { title: "Without an id" },
+            { id: 6, displayId: "KSK-6", title: "Ink", status: { status: "Open" } },
+        ],
         "/api/v2/note/chat/": [{ noteId: 6, title: " Samples " }],
     });
-    expect(await links.task(place)).toEqual({
-        id: "5",
-        displayId: "KSK-5",
-        title: "Paper",
-        status: "Closed",
-    });
+    expect(await links.tasks(place)).toEqual([
+        { id: "5", displayId: "KSK-5", title: "Paper", status: "Closed" },
+        { id: "6", displayId: "KSK-6", title: "Ink", status: "Open" },
+    ]);
     expect(api.get).toHaveBeenCalledWith(task, {
         team_id: "t",
         chat_type: "2",

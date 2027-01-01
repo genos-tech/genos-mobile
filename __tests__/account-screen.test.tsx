@@ -112,3 +112,13 @@ test("support is reached by mail, and without a mail app the address is shown to
     open.mockRestore();
     alert.mockRestore();
 });
+
+test("the privacy policy and the terms are one tap away", async () => {
+    mockGet.mockResolvedValue([]);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    await render(<AccountScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Privacy Policy" }));
+    expect(open).toHaveBeenLastCalledWith("https://genosai.dev/privacy");
+    await fireEvent.press(screen.getByRole("button", { name: "Terms of Service" }));
+    expect(open).toHaveBeenLastCalledWith("https://genosai.dev/terms");
+});

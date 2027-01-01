@@ -35,8 +35,10 @@ import { format } from "@shared/format";
 import { GENOS_WEB_HOST } from "@shared/links";
 
 import { CaptureChips } from "./capture-chips";
+import { SimilarTaskLine } from "./similar-task-line";
 import { UndoButton } from "./undo-button";
 import { useCapture, useCaptureActions, useNoticeText } from "./use-capture";
+import { useSimilarTask } from "./use-similar-task";
 
 const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
     todo: "checklist",
@@ -228,7 +230,12 @@ function CaptureSheet({
                 {source ? (
                     <Line icon="link" text={isOurs(source.href) ? t.source : source.href} />
                 ) : null}
-                <Slot capture={capture} state={state} problem={problem} />
+                <Slot
+                    capture={capture}
+                    state={state}
+                    problem={problem}
+                    writing={!sending && draft.kind === "task" ? titleOf(draft.text) : null}
+                />
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                         <CaptureChips
@@ -259,15 +266,19 @@ function Slot({
     capture,
     state,
     problem,
+    writing,
 }: {
     capture: Capture;
     state: CaptureState;
     problem: Problem | null;
+    /** The title of the task in the field. Null for anything else. */
+    writing: string | null;
 }) {
     const t = useMessages().capture;
     const offline = useIsOffline();
     const noticeText = useNoticeText();
     const { notice, items } = state;
+    const similar = useSimilarTask(state.project?.id ?? null, offline ? null : writing);
 
     if (problem) {
         return <Line icon="exclamationmark.circle.fill" danger text={t[problem]} />;
@@ -312,7 +323,8 @@ function Slot({
             />
         );
     }
-    return offline ? <Line icon="wifi.slash" text={t.offline} /> : null;
+    if (offline) return <Line icon="wifi.slash" text={t.offline} />;
+    return similar ? <SimilarTaskLine key={similar.id} task={similar} /> : null;
 }
 
 function Line({

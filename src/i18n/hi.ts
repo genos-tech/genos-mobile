@@ -4,6 +4,7 @@
  */
 import { huddleHi } from "./huddle-hi";
 import { safetyHi } from "./safety-hi";
+import { taskRepeatHi } from "./task-repeat-hi";
 import { todoSetupHi } from "./todo-setup-hi";
 import type { Messages } from "./types";
 
@@ -11,6 +12,7 @@ export const hi: Messages = {
     huddle: huddleHi,
     safety: safetyHi,
     todoSetup: todoSetupHi,
+    taskRepeat: taskRepeatHi,
     tabs: {
         chats: "चैट",
         inbox: "इनबॉक्स",
@@ -82,6 +84,7 @@ export const hi: Messages = {
         edit: "इसे बदलें",
         delete: "हटाएँ",
         source: "मेसेज के लिंक के साथ",
+        looksLike: "इससे मिलता-जुलता",
     },
     languageCode: "hi",
     back: "वापस",
@@ -358,6 +361,7 @@ export const hi: Messages = {
                 task: "इस टास्क का रिमाइंडर",
                 milestone: "इस माइलस्टोन का रिमाइंडर",
             },
+            repeat: taskRepeatHi.notice,
             digest: "Genos डाइजेस्ट",
             report: "Genos रिपोर्ट",
             aiApp: {

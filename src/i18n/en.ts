@@ -1,5 +1,6 @@
 import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
+import { taskRepeatEn } from "./task-repeat-en";
 import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
@@ -7,6 +8,7 @@ export const en = {
     huddle: huddleEn,
     safety: safetyEn,
     todoSetup: todoSetupEn,
+    taskRepeat: taskRepeatEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",
@@ -78,6 +80,8 @@ export const en = {
         edit: "Change it",
         delete: "Delete",
         source: "With a link to the message",
+        /** Stands over the title of a task that is nearly the same. */
+        looksLike: "Looks like",
     },
     /** The language's own code, for the few parts that are not ours. */
     languageCode: "en",
@@ -361,6 +365,7 @@ export const en = {
                 task: "Reminder for this task",
                 milestone: "Reminder for this milestone",
             },
+            repeat: taskRepeatEn.notice,
             digest: "Genos digest",
             report: "Genos report",
             /** The same words as on the web. */

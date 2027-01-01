@@ -304,3 +304,20 @@ test("anything can be missing", () => {
     expect(says(activity("a", { message: null, meta: null, actor: 5 }))).toContain("Someone");
     expect(toQuestion({ task_id: 1 })).toBeNull();
 });
+
+test("a repeat that stopped is worded by the app, which names no plan", () => {
+    const stored = item(5, 0, {
+        itemBody: {
+            title: "A repeating task was paused",
+            text: "Your plan does not include repeating tasks.",
+        },
+        itemOptionals: { kind: "task_repeat", reason: "plan", task_title: "Invoices", task_id: 9 },
+    });
+    const { text, target } = row(stored);
+    expect(says(stored)).toBe("A repeating task was paused");
+    expect(text).toBe("“Invoices” is kept. Repeating tasks aren’t available right now.");
+    expect(target).toEqual({ app: { screen: "task", id: "9" } });
+    expect(row(stored, ja).text).not.toMatch(/プラン/);
+    const nameless = { ...stored, itemOptionals: { kind: "task_repeat", reason: "no_tasks" } };
+    expect(row(nameless).text).toBe("");
+});

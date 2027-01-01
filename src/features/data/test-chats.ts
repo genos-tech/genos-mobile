@@ -28,7 +28,7 @@ import { forStore, NAMES, namesWanted, testId } from "./test-names";
 
 export { fillWithTestInbox } from "./test-inbox";
 export { fillWithTestNotes } from "./test-notes";
-export { fillWithTestTasks, testTaskPeople } from "./test-tasks";
+export { fillWithTestTasks, testRepeatAsk, testTaskPeople } from "./test-tasks";
 export { fillWithTestTodos } from "./test-todos";
 
 const MINUTE = 60_000;
@@ -861,6 +861,13 @@ export function fillWithTestCapture(capture: Capture): Promise<void> {
         const taken = capture.take({ kind: "todo", text, project: null, source });
         // Opening the app puts away a message that nobody did anything with.
         return taken.then(() => capture.change({ text }));
+    }
+    if (Settings.get("genosTestCapture") === "similar") {
+        return capture.change({
+            kind: "task",
+            text: japanese ? "開館時間の文字が切れる" : "The opening hours are cut off",
+            project: { id: 1, name: japanese ? "キオスク公開準備" : "Kiosk launch" },
+        });
     }
     return capture.change({
         text: japanese
