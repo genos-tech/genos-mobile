@@ -1135,6 +1135,18 @@ folder=(-genosTestSession 1 -genosTestPath "/notes/mine?folder=2")
 check notes-folder-light light notes-section "${folder[@]}"
 check notes-folder-dark dark notes-section "${folder[@]}"
 largest notes-folder-large-text light notes-section "${folder[@]}"
+# Task Notes: the projects, one project with its milestones, one milestone. Chat Notes: the chats.
+tasknotes=(-genosTestSession 1 -genosTestPath /notes/task)
+check notes-task-light light notes-section "${tasknotes[@]}"
+more check notes-task-dark dark notes-section "${tasknotes[@]}"
+project=(-genosTestSession 1 -genosTestPath "/notes/task?project=1")
+check notes-project-light light notes-section "${project[@]}"
+check notes-project-dark dark notes-section "${project[@]}"
+check notes-project-japanese light notes-section "${project[@]}" "${japanese[@]}"
+largest notes-project-large-text light notes-section "${project[@]}"
+more check notes-milestone-light light notes-section -genosTestSession 1 \
+    -genosTestPath "/notes/task?project=1&milestone=180"
+more check notes-chats-light light notes-section -genosTestSession 1 -genosTestPath /notes/chat
 # Ask Genos: before the first question, while it is typed, and each way an answer can go. The app
 # plays the server itself here, and no model is asked.
 genos=(-genosTestSession 1 -genosTestPath /ask)

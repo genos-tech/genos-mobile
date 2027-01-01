@@ -997,6 +997,11 @@ export const en = {
         /** The heading over the rows that are always there: where the notes are. */
         browse: "Browse",
         recent: "Recent",
+        milestones: "Milestones",
+        noMilestone: "Without a milestone",
+        closedMilestones: "Closed milestones",
+        closed: "Closed",
+        project: "Project {id}",
         untitled: "Untitled",
         /** What a screen reader says of a note that is moved in below another one. */
         under: "Sub-note",

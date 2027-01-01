@@ -24,7 +24,14 @@ export type ProjectPart = (typeof PROJECT_PARTS)[number];
 /** Which part a project's page shows, and whether its closed milestones are open. */
 export type ProjectView = { part: ProjectPart; closed: boolean };
 /** A section of the notes, or a folder in it. */
-export type NotesPlace = { section: Section; folder: number | null };
+export type NotesPlace = {
+    section: Section;
+    folder: number | null;
+    /** In Task Notes, and in Chat Notes the chat. */
+    project?: number;
+    milestone?: number;
+    chat?: string;
+};
 /** Which of the Notes tab's own lists show all of their rows, not the first few. */
 export type NotesAll = { favorites: boolean; recent: boolean };
 export type TodoOpen = { coming: boolean; done: boolean; earlier: boolean };
@@ -171,7 +178,13 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     project: (value) => (isId(value) ? value : undefined),
     notes: (value) =>
         isObject(value) && isSection(value.section)
-            ? { section: value.section, folder: isId(value.folder) ? value.folder : null }
+            ? {
+                  section: value.section,
+                  folder: isId(value.folder) ? value.folder : null,
+                  ...(isId(value.project) && { project: value.project }),
+                  ...(isId(value.milestone) && { milestone: value.milestone }),
+                  ...(typeof value.chat === "string" && { chat: value.chat }),
+              }
             : undefined,
     notesAll: (value) =>
         isObject(value)

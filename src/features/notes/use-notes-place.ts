@@ -28,21 +28,34 @@ export function useNotesStart(): void {
         const asked = navigation.isFocused() && (arrivedSince(0) || tapWaits());
         if (asked) choices.set({ notes: null });
         if (asked || (navigation.getState()?.routes.length ?? 0) > 1) return;
-        const { section, folder } = kept;
+        const { section, folder, ...group } = kept;
         navigation.dispatch(
             StackActions.push("notes/[section]", {
                 section,
-                ...(folder === null ? null : { folder: String(folder) }),
+                ...paramsOf({ folder: folder ?? undefined, ...group }),
                 kept: "1",
             })
         );
     }, [kept, navigation]);
 }
 
-/** For a section or a folder. `gone`: the folder is not there any more. */
+/** What of a section a screen shows: a folder, or a project, a milestone or a chat. */
+export type Within = Partial<Record<"folder" | "project" | "milestone", number>> & {
+    chat?: string;
+};
+
+/** As a route takes them. */
+export const paramsOf = (within: Within): Record<string, string> =>
+    Object.fromEntries(
+        Object.entries(within).flatMap(([name, value]) =>
+            value === undefined ? [] : [[name, String(value)]]
+        )
+    );
+
+/** For a section or a part of it. `gone`: it is not there any more. */
 export function useNotesPlace(
     section: Section,
-    folder: number | null,
+    { folder, project, milestone, chat }: Within,
     gone: boolean,
     /** It was opened because it was kept: with the folder gone, it goes without a word. */
     brought: boolean
@@ -50,8 +63,10 @@ export function useNotesPlace(
     const navigation = useNavigation();
     useFocusEffect(
         useCallback(() => {
-            if (!gone) choices.set({ notes: { section, folder } });
-        }, [section, folder, gone])
+            if (gone) return;
+            const notes = { section, folder: folder ?? null, project, milestone, chat };
+            choices.set({ notes });
+        }, [section, folder, project, milestone, chat, gone])
     );
     useEffect(() => {
         if (brought && gone) navigation.goBack();
