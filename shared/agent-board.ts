@@ -169,6 +169,8 @@ export function createAgentBoard({
         asOf: null,
         offline: false,
     };
+    /** The server could not be asked whether it has the view. */
+    let unchecked = false;
     /** A slow answer never replaces a newer one. */
     let latest = 0;
 
@@ -230,18 +232,23 @@ export function createAgentBoard({
         /** Whether the server has the view: one small read. */
         async check(): Promise<void> {
             if (!api) return;
+            unchecked = false;
             try {
                 if (await read(true)) here();
                 else gone();
             } catch (error) {
+                unchecked = true;
                 onError(error);
             }
         },
 
-        /** A connection came back: what could not be read is read now. */
+        /**
+         * A connection came back: what could not be read is read now. Nothing else, so that the
+         * app's first requests are not more than they were.
+         */
         async onConnected(): Promise<void> {
-            if (state.tab !== "on") await this.check();
-            else if (state.status === "failed") await this.refresh();
+            if (state.status === "failed") await this.refresh();
+            else if (unchecked) await this.check();
         },
 
         /** Tapped by the person: the screen shows at once that it is on its way. */
