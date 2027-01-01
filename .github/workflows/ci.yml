@@ -98,7 +98,7 @@ jobs:
                   node scripts/check-ios-project.mjs
 
     # The iPhone simulator. Linux makes the app's JavaScript and puts it into the app of an earlier
-    # build if nothing native changed since; otherwise a Mac builds the app. Four Macs share the
+    # build if nothing native changed since; otherwise a Mac builds the app. Five Macs share the
     # pictures, and the last job puts them together and says how it went.
     simulator-javascript:
         name: iPhone simulator, JavaScript
@@ -260,8 +260,9 @@ jobs:
             # One that fails does not take the pictures of the others away.
             fail-fast: false
             matrix:
-                # Each takes its share of the list. If they get slow again, add a number.
-                part: [1, 2, 3, 4]
+                # Each takes its share of the list. Five is all the Macs that run at once for the
+                # account: a sixth would only wait.
+                part: [1, 2, 3, 4, 5]
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:

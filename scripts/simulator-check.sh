@@ -6,8 +6,9 @@
 # A screen whose picture stays empty fails too.
 # Usage: simulator-check.sh <App.app> <output folder> [<share> <of how many>]
 # With a share, this machine takes its part of the list below and others take the rest, check by
-# check. The first one takes a quarter fewer: it also runs the tap tests, which take about as long as
-# those pictures. `<output folder>.txt` says what became of each check, for `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
+# check. The first one takes 3 for every 5 of the others: it also runs the tap tests, which take about
+# as long as the pictures it leaves out. `<output folder>.txt` says what became of each check, for
+# `gather-pictures.mjs`. A new check needs nothing for this; only lines that look into a picture's
 # app after its check go inside `if [ "$taken" ]; then`.
 set -euo pipefail
 
@@ -284,12 +285,21 @@ taken=""
 # `size`, if set, is the text size. Leaves in `taken` whether this machine took the picture.
 check() {
     taken=""
-    # In every `4 * shares - 1` checks the first part takes three, each other one four.
-    if [ $(((asked % (4 * shares - 1) + 1) % shares + 1)) = "$share" ]; then taken=1; fi
+    # In every `5 * shares - 2` checks the first part takes three, each other one five: first all
+    # take turns three times, then all but the first twice.
+    local turn=$((asked % (5 * shares - 2))) part
+    if [ "$turn" -lt $((3 * shares)) ]; then
+        part=$((turn % shares + 1))
+    else
+        part=$(((turn - 3 * shares) % (shares - 1) + 2))
+    fi
+    if [ "$part" = "$share" ]; then taken=1; fi
     asked=$((asked + 1))
-    # The lines after such a check ask a server on this machine what it heard, so every machine
-    # takes it.
-    case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    # The lines after such a check may ask a server on this machine what it heard, so every machine
+    # takes it. Not with `one_mac` set: then any such lines are inside `if [ "$taken" ]`.
+    if [ -z "${one_mac:-}" ]; then
+        case " $* " in *" http://localhost:"*) taken=1 ;; esac
+    fi
     if [ -z "$taken" ]; then
         echo "OTHER $1" >>"$out.txt"
         return
@@ -1342,16 +1352,19 @@ stand_in=$!
 trap 'kill "$stand_in" 2>/dev/null || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 50); do [ -s "$heard" ] && break || sleep 0.2; done
 stream=("${genos[@]}" -genosTestAskServer "http://localhost:$(head -1 "$heard")")
-check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
-check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
+# Long ones (the end of an answer takes a minute and a half), so one Mac takes each, not all.
+one_mac=1 check ask-live-light light ask-live "${stream[@]}" -genosTestAsk live
+one_mac=1 check ask-live-end-light light ask-live-end "${stream[@]}" -genosTestAsk live-end
 stopped_before="$(grep -c "closed by the app" "$heard" || true)"
-check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
-if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
-    echo "PASS ask-live-stop: the server heard of it."
-else
-    echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
-    cat "$heard"
-    failed=$((failed + 1))
+one_mac=1 check ask-live-stop-light light ask-live-stop "${stream[@]}" -genosTestAsk live-stop
+if [ "$taken" ]; then
+    if [ "$(grep -c "closed by the app" "$heard" || true)" -gt "$stopped_before" ]; then
+        echo "PASS ask-live-stop: the server heard of it."
+    else
+        echo "FAIL ask-live-stop: the server went on with an answer that was stopped." >&2
+        cat "$heard"
+        failed=$((failed + 1))
+    fi
 fi
 
 # A page of the web app as it last opened, which stands in for it while it loads: a board made here is

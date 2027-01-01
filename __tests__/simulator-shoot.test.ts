@@ -157,9 +157,28 @@ function taken(share: number, shares: number, checks: number): number[] {
         .map((line) => Number(line.slice(5)));
 }
 
-test("four Macs take every check once, the one with the tap tests a quarter fewer", () => {
-    const parts = [1, 2, 3, 4].map((share) => taken(share, 4, 150));
-    expect(parts.map((part) => part.length)).toEqual([30, 40, 40, 40]);
+test("a check that asks a server here is every Mac's, unless it says one is enough", () => {
+    const here = mkdtempSync(join(folder, `run-${++runs}-`));
+    const file = join(here, "run.sh");
+    writeFileSync(
+        file,
+        [
+            "set -euo pipefail",
+            functions,
+            "shoot() { return 0; }",
+            `out='${here}/out' share=2 shares=5 asked=0 failed=0 taken=''`,
+            "check all light ask http://localhost:1",
+            "one_mac=1 check one light ask http://localhost:1",
+            "check next light ask http://localhost:1",
+        ].join("\n")
+    );
+    expect(spawnSync("bash", [file]).status).toBe(0);
+    expect(readFileSync(join(here, "out.txt"), "utf8")).toBe("PASS all\nPASS one\nPASS next\n");
+});
+
+test("five Macs take every check once, the one with the tap tests fewer", () => {
+    const parts = [1, 2, 3, 4, 5].map((share) => taken(share, 5, 150));
+    expect(parts.map((part) => part.length)).toEqual([21, 33, 32, 32, 32]);
     expect(parts.flat().sort((a, b) => a - b)).toEqual(
         Array.from({ length: 150 }, (_, n) => n + 1)
     );
