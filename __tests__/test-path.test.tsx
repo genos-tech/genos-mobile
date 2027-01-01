@@ -1,8 +1,11 @@
 import { render } from "@testing-library/react-native";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { router } from "expo-router";
 import { Settings } from "react-native";
 
-import { useTestPath } from "@/features/navigation/test-path";
+import { FILES, SCREENS, useTestPath } from "@/features/navigation/test-path";
+import { hasNoTeam } from "@/features/session/test-session";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 const mockOpenFile = jest.fn(async (..._: string[]) => {});
@@ -79,4 +82,52 @@ test.each([
     await open(path, check);
     expect(router.push).not.toHaveBeenCalled();
     expect(mockOpenFile).not.toHaveBeenCalled();
+});
+
+const source = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
+
+/** The addresses a script asks for, with the words of the loop each one stands in. */
+function asked(file: string): string[] {
+    const loops: Record<string, string[]> = {};
+    return source(file)
+        .split("\n")
+        .flatMap((line) => {
+            const loop = line.match(/^\s*for (\w+) in (.+); do$/);
+            if (loop) loops[loop[1]!] = loop[2]!.split(" ");
+            const found = line.matchAll(/(?:-genosTestPath"?,? |\bopen\()("[^"]*"|\/[^\s")]*)/g);
+            return [...found].flatMap(([, quoted]) => filled(quoted!.replace(/"/g, ""), loops));
+        });
+}
+
+/** `/call-$sheet` and `?commentId=${one#*:}`, once for each word of their loop. */
+function filled(address: string, loops: Record<string, string[]>): string[] {
+    const variable = address.match(/\$\{?(\w+)(#\*:)?\}?/);
+    if (!variable) return [address];
+    const [whole, name, afterColon] = variable;
+    // Left as it is when no loop gives it, so that the test names it.
+    return (loops[name!] ?? [whole]).map((word) =>
+        address.replace(whole, afterColon ? word.split(":")[1]! : word)
+    );
+}
+
+// A screen missing here only shows in the picture job, an hour later.
+test.each([
+    "scripts/simulator-check.sh",
+    "scripts/store-pictures.sh",
+    "scripts/touch/TouchTests.swift",
+])("the app can open every address that %s asks for", (file) => {
+    const atStart = ["session/session.ts", "session/test-session.ts", "update/update.ts"]
+        .map((one) => source(`src/features/${one}`))
+        .join("");
+    const opened: readonly string[] = [
+        ...SCREENS,
+        ...Object.keys(FILES).map((one) => `/open-${one}`),
+    ];
+    const addresses = asked(file);
+    expect(addresses.length).toBeGreaterThan(0);
+    expect(
+        addresses.filter(
+            (one) => !opened.includes(one) && !hasNoTeam(one) && !atStart.includes(`"${one}"`)
+        )
+    ).toEqual([]);
 });

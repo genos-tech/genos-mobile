@@ -92,23 +92,23 @@
     "overrides": {
         "react-dom": "$react",
         "@expo/fingerprint": {
-            "minimatch": "11.0.22"
+            "minimatch": "11.0.25"
         },
         "@jest/reporters": {
-            "glob": "14.0.9"
+            "glob": "15.0.14"
         },
         "jest-config": {
-            "glob": "14.0.9"
+            "glob": "15.0.14"
         },
         "jest-runtime": {
-            "glob": "14.0.9"
+            "glob": "15.0.14"
         },
         "test-exclude@^6.0.0": {
             "glob": "7.2.3"
         },
         "test-exclude@^7.0.0": {
-            "glob": "14.0.9",
-            "minimatch": "11.0.22"
+            "glob": "15.0.14",
+            "minimatch": "11.0.25"
         },
         "dompurify": "3.5.2"
     }
