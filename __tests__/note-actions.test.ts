@@ -107,6 +107,12 @@ test("a note with notes under it is not deleted from the phone", () => {
     expect(placesForNote(with8, null, true).some((one) => one.here)).toBe(false);
 });
 
+test("the server's refusal over sub-notes is said as that", () => {
+    const refused = new ApiError("rejected", 409, false, false, false, "has_children");
+    expect(noteProblem(refused)).toBe("subNotes");
+    expect(noteProblem(new ApiError("rejected", 409))).toBe("held");
+});
+
 test("the note is named after the file, and the file after the note", () => {
     expect(titleFromName(" Release notes.MD ")).toBe("Release notes.MD");
     expect(titleFromName("Release notes.md")).toBe("Release notes");
