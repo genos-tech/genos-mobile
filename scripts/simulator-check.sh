@@ -1124,6 +1124,16 @@ check note-copy-japanese light note "${note[@]}" "${japanese[@]}"
 largest note-copy-large-text light note "${note[@]}"
 more check note-copy-page-light light note -genosTestSession 1 \
     -genosTestPath "/note/test-note-2?kind=personal" -genosTestOffline 1
+# The note's bar has its "…" in the pictures above. The menu itself is the system's and cannot be
+# opened here: what two of its lines lead to is pictured.
+check note-delete-light light note-delete "${note[@]}" -genosTestPress note-delete
+check note-delete-japanese dark note-delete "${note[@]}" -genosTestPress note-delete \
+    "${japanese[@]}"
+move=(-genosTestSession 1 -genosTestPath "/move-note?id=test-note-2")
+check note-move-light light move-note "${move[@]}"
+check note-move-dark dark move-note "${move[@]}"
+more check note-move-japanese light move-note "${move[@]}" "${japanese[@]}"
+largest note-move-large-text light move-note "${move[@]}"
 check notes-light light notes "${notes[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"

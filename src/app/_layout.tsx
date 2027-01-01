@@ -171,6 +171,10 @@ function Root() {
                             options={{ ...sheet, sheetAllowedDetents: upFrom(0.6), title: "" }}
                         />
                         <Stack.Screen
+                            name="move-note"
+                            options={{ ...sheet, sheetAllowedDetents: upFrom(0.6), title: "" }}
+                        />
+                        <Stack.Screen
                             name="remind"
                             options={{
                                 ...sheet,
