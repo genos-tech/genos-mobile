@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { StyleSheet } from "react-native";
 
 import { Face } from "@/features/people/face";
 import { GroupScreen } from "@/features/people/group-screen";
@@ -196,8 +197,19 @@ test("someone not heard from is called offline only once the phone has listened 
     expect(screen.getByText("Designer · Offline")).toBeOnTheScreen();
 });
 
+/** How round the top of the card is that the text stands in. */
+function cardTop(text: string): number {
+    let node = screen.getByText(text).parent;
+    while (node && StyleSheet.flatten(node.props.style)?.borderTopStartRadius === undefined) {
+        node = node.parent;
+    }
+    return StyleSheet.flatten(node!.props.style).borderTopStartRadius as number;
+}
+
 test("one's own page says how the others see one, and nothing of it without a connection", async () => {
-    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    const { people } = serve({
+        getTeamMembers: list(ben, { ...mika, customStatus: "Lunch" }),
+    });
     await people.refresh();
     mockData.myProfile = { save: jest.fn() };
     mockOnline = new Set(["me"]);
@@ -206,9 +218,13 @@ test("one's own page says how the others see one, and nothing of it without a co
     expect(screen.getByLabelText("Online status")).toHaveProp("value", "Online");
     await act(() => people.change("me", { offlineForced: true }));
     expect(screen.getByLabelText("Online status")).toHaveProp("value", "Offline");
+    // Under the online row, the status row is not the top of the card.
+    expect(cardTop("Lunch")).toBe(0);
     mockOffline = true;
     await page.rerender(<PersonScreen userId="me" name="" />);
     expect(screen.queryByLabelText("Online status")).toBeNull();
+    // Without that row it is, and its corners are round.
+    expect(cardTop("Lunch")).toBeGreaterThan(0);
 });
 
 test("a person of another team says which, and is read with the whole list", async () => {

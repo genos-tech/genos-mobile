@@ -41,7 +41,10 @@ export function Avatar({
     size: number;
     /** Draws the green dot. Say it in words next to it. */
     online?: boolean;
-    /** Draws a small sign at the top, away from the dot. Say it in words next to it. */
+    /**
+     * Draws a small sign at the top, away from the dot. Say it in words next to it. Not drawn
+     * where the symbol in the circle already says the same.
+     */
     mark?: ChatMark;
     /** On a card of a sheet, whose ground is the usual one of a picture. */
     onSheet?: boolean;
@@ -98,7 +101,9 @@ export function Avatar({
             ) : null}
         </View>
     );
-    if (!online && !mark) return circle;
+    // Without a photo a group and a project show their symbol large: not a second time small.
+    const sign = mark && (picture.uri || mark !== kind) ? mark : undefined;
+    if (!online && !sign) return circle;
     const badge = Math.round(size * 0.42);
     return (
         // The picture's own size: a row that stacks at large text stretches a view that has none,
@@ -108,9 +113,9 @@ export function Avatar({
             style={{ width: size, height: size }}
         >
             {circle}
-            {mark ? (
+            {sign ? (
                 <View
-                    testID={`chat-mark-${mark}`}
+                    testID={`chat-mark-${sign}`}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                     style={{
@@ -128,7 +133,7 @@ export function Avatar({
                     }}
                 >
                     <SymbolView
-                        name={MARKS[mark]}
+                        name={MARKS[sign]}
                         tintColor={colors.text}
                         size={Math.round(badge * 0.62)}
                     />

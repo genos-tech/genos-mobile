@@ -849,6 +849,11 @@ check todos-dark dark tasks "${todos[@]}"
 check todos-japanese light tasks "${todos[@]}" "${japanese[@]}"
 largest todos-large-text light tasks "${todos[@]}"
 check todos-offline-light light tasks "${todos[@]}" -genosTestOffline 1
+many=("${todos[@]}" -genosTestTodos many)
+check todos-show-all-light light tasks "${many[@]}"
+more check todos-show-all-dark dark tasks "${many[@]}"
+more check todos-show-all-japanese light tasks "${many[@]}" "${japanese[@]}"
+more largest todos-show-all-large-text light tasks "${many[@]}"
 check todos-empty-light light tasks "${todos[@]}" -genosTestTodos empty
 # Above the to-dos stands what is left of today's calendar; without Google, one row that closes.
 check todos-no-calendar-light light tasks "${todos[@]}" -genosTestCalendar none
@@ -958,6 +963,11 @@ check project-light light project "${project[@]}"
 check project-dark dark project "${project[@]}"
 check project-japanese light project "${project[@]}" "${japanese[@]}"
 check project-filter-light light project-filter "${project[@]}" -genosTestPress project-filter
+# A long section: its first few, then "Show all".
+many=("${project[@]}" -genosTestTasks many)
+check project-show-all-light light project "${many[@]}"
+more check project-show-all-dark dark project "${many[@]}"
+more check project-show-all-japanese light project "${many[@]}" "${japanese[@]}"
 profile=(-genosTestSession 1 -genosTestPath /project/1/profile)
 check project-profile-light light project-profile "${profile[@]}"
 check project-profile-dark dark project-profile "${profile[@]}"

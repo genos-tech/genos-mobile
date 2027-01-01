@@ -22,16 +22,23 @@ const ICON = 22;
 const GAP = 12;
 const DOT = 11;
 
+/** Whether the row is drawn: the rows around it round their corners by this. */
+export function useShowsPresence(): boolean {
+    const offline = useIsOffline();
+    const { person, profile } = useMyProfile();
+    // A guest is not in the team's list, so what they chose is not known.
+    return !!person && !!profile && !offline;
+}
+
 export function PresenceRow({ place, onSheet }: { place: Place; onSheet?: boolean }) {
     const t = useMessages();
     const words = t.person.presence;
     const scale = useIconScale();
     const large = useLargeText();
-    const offline = useIsOffline();
+    const shows = useShowsPresence();
     const { person, profile } = useMyProfile();
     const { busy, problem, clear, run } = useSaving(t.status);
-    // A guest is not in the team's list, so what they chose is not known.
-    if (!person || !profile || offline) return null;
+    if (!shows || !person || !profile) return null;
 
     const hidden = !!person.offlineForced;
     const value = hidden ? words.offline : t.chats.row.online;

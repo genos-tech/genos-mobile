@@ -197,7 +197,14 @@ export async function fillWithTestTasks(
         ...mine.filter((one) => one.projectId === 1),
         ...children.slice(0, 1),
     ];
-    const empty = Settings.get("genosTestTasks") === "empty";
+    const wanted = Settings.get("genosTestTasks");
+    const empty = wanted === "empty";
+    // So many in one status that the project's page shows its first few and "Show all".
+    if (wanted === "many") {
+        project.push(
+            ...t.mine.slice(0, 6).map((title, index) => row(240 + index, title, "WIP", 2, null, 1))
+        );
+    }
     await store.putTaskPage("mine", at, empty ? [] : mine);
     await store.putTaskPage(
         "projects",

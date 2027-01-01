@@ -81,3 +81,16 @@ test("each kind of chat has its own sign, and a direct chat none", async () => {
         await unmount();
     }
 });
+
+test("a group or project without a photo says its kind once, by its large symbol", async () => {
+    for (const kind of ["group", "project"] as const) {
+        const { unmount } = await render(<Avatar name="a" size={48} kind={kind} mark={kind} />);
+        expect(
+            screen.queryByTestId(`chat-mark-${kind}`, { includeHiddenElements: true })
+        ).toBeNull();
+        await unmount();
+    }
+    // Several people in a direct chat have the group's large symbol: the sign tells them apart.
+    await render(<Avatar name="a" size={48} kind="group" mark="people" />);
+    expect(screen.getByTestId("chat-mark-people", { includeHiddenElements: true })).toBeTruthy();
+});

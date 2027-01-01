@@ -34,7 +34,7 @@ import type { TeamPerson } from "@shared/profile-pictures";
 import { readProfileText } from "@shared/profile-text";
 
 import { MemberAdmin } from "./member-admin";
-import { PresenceRow } from "./presence-row";
+import { PresenceRow, useShowsPresence } from "./presence-row";
 import { usePerson } from "./use-people";
 
 const ONLY = placeOf(0, 1);
@@ -83,6 +83,7 @@ export function PersonScreen({
     const times = useTimes();
     const online = useOnline();
     const knowsOffline = useKnowsOffline();
+    const presence = useShowsPresence();
     const session = useSessionState();
     const account = session.status === "signed-in" ? session.account : null;
     const me = account?.userId ?? "";
@@ -270,7 +271,7 @@ export function PersonScreen({
                         <View>
                             <PresenceRow place={{ first: true, last: false }} />
                             <ActionRow
-                                place={{ first: false, last: true }}
+                                place={{ first: !presence, last: true }}
                                 icon="face.smiling"
                                 text={status || t.status.empty}
                                 detail={
