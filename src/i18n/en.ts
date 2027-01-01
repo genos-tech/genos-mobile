@@ -764,7 +764,7 @@ export const en = {
         searchOffline: "Offline. Only the tasks on this iPhone are searched",
         dashboard: "Dashboard",
         board: "Board",
-        manage: "Manage project",
+        manage: "Tags, statuses and fields",
         projectGone: {
             title: "This project isn’t available",
             body: "It was deleted, or you are no longer in it.",

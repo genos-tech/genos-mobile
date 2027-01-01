@@ -768,7 +768,7 @@ export const ja: Messages = {
         searchOffline: "オフライン。このiPhoneにあるタスクだけを検索しています",
         dashboard: "ダッシュボード",
         board: "ボード",
-        manage: "プロジェクトを管理",
+        manage: "タグ・ステータス・項目",
         projectGone: {
             title: "このプロジェクトは表示できません",
             body: "削除されたか、メンバーではなくなりました。",

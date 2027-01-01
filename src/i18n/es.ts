@@ -777,7 +777,7 @@ export const es: Messages = {
         searchOffline: "Sin conexión. Solo se busca en las tareas de este iPhone",
         dashboard: "Panel",
         board: "Tablero",
-        manage: "Gestionar proyecto",
+        manage: "Etiquetas, estados y campos",
         projectGone: {
             title: "Este proyecto no está disponible",
             body: "Se eliminó o ya no estás en él.",

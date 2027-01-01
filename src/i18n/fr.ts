@@ -778,7 +778,7 @@ export const fr: Messages = {
         searchOffline: "Hors ligne. Recherche limitée aux tâches de cet iPhone",
         dashboard: "Tableau de bord",
         board: "Tableau",
-        manage: "Gérer le projet",
+        manage: "Étiquettes, statuts et champs",
         projectGone: {
             title: "Ce projet n’est pas disponible",
             body: "Il a été supprimé, ou vous n’en faites plus partie.",

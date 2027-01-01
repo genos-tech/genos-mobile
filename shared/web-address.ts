@@ -47,9 +47,12 @@ export const dashboardPage = (reader: Reader): string =>
 export const boardPage = (projectId: number, reader: Reader): string =>
     withReader(`tasks/project/${projectId}`, reader, "&view=board");
 
-/** A project with its menu: statuses, tags, fields, import and archive. */
-export const projectPage = (projectId: number, reader: Reader): string =>
-    withReader(`tasks/project/${projectId}`, reader);
+/**
+ * What only the web sets up of a project: statuses, tags, fields, import, the milestone graph and a
+ * new project. A server older than this view shows the project's whole page, whose menu has them.
+ */
+export const projectSetupPage = (projectId: number, reader: Reader): string =>
+    withReader(`tasks/project/${projectId}`, reader, "&view=setup");
 
 /** The largest of the iPhone's ordinary text sizes; the ones past it are for accessibility. */
 const LARGEST_ORDINARY = 1.353;

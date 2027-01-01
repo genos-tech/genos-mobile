@@ -10,7 +10,7 @@ import {
     pictureKey,
     readLook,
 } from "@shared/page-pictures";
-import { boardPage, dashboardPage, projectPage, settingsPage } from "@shared/web-address";
+import { boardPage, dashboardPage, projectSetupPage, settingsPage } from "@shared/web-address";
 
 import { nodeDatabase } from "./helpers/node-database";
 
@@ -44,7 +44,7 @@ test("a page has its own picture: not that of another project, view, team or lan
     for (const other of [
         boardPage(2, reader),
         boardPage(11, reader),
-        projectPage(1, reader),
+        projectSetupPage(1, reader),
         dashboardPage(reader),
         settingsPage(reader),
         boardPage(1, { ...reader, teamId: "other" }),
@@ -99,7 +99,7 @@ test("what is on the device in another form is no picture, and trouble is none e
 
 test("with a project the person is no longer in, its pictures leave the device", async () => {
     const { pictures, store } = await setUp();
-    const pages = [boardPage(1, reader), boardPage(12, reader), projectPage(12, reader)];
+    const pages = [boardPage(1, reader), boardPage(12, reader), projectSetupPage(12, reader)];
     for (const page of [...pages, dashboardPage(reader)]) await pictures.keep(page, picture());
     await store.keepTaskPagesOf([1]);
     const left = await Promise.all(pages.map(async (page) => !!(await pictures.read(page))));
