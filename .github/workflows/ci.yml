@@ -133,8 +133,15 @@ jobs:
                   name: android-app
                   path: ${{ runner.temp }}/genos-test.apk
                   retention-days: 3
+            # Both tools are told where the virtual device is: on these machines each had its own
+            # idea, and the emulator stopped at once. Its log goes with the screenshots.
             - name: Start an emulator
+              timeout-minutes: 8
+              env:
+                  ANDROID_AVD_HOME: ${{ runner.temp }}/avd
               run: |
+                  shots="$RUNNER_TEMP/android-screenshots"
+                  mkdir -p "$ANDROID_AVD_HOME" "$shots"
                   echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
                       sudo tee /etc/udev/rules.d/99-kvm.rules
                   sudo udevadm control --reload-rules
@@ -144,9 +151,16 @@ jobs:
                   "$sdk/cmdline-tools/latest/bin/sdkmanager" emulator "$image" >/dev/null
                   echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "$image" -d pixel_7
                   "$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
-                      -gpu swiftshader_indirect -no-snapshot -memory 4096 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+                      -gpu swiftshader_indirect -no-snapshot -memory 4096 >"$shots/emulator.log" 2>&1 &
+                  sleep 20
+                  if ! kill -0 $!; then
+                      echo "The emulator stopped right after it started:"
+                      tail -50 "$shots/emulator.log"
+                      exit 1
+                  fi
                   echo "$sdk/platform-tools" >>"$GITHUB_PATH"
             - name: Open the app and take screenshots
+              timeout-minutes: 20
               run: scripts/emulator-check.sh "$RUNNER_TEMP/genos-test.apk" "$RUNNER_TEMP/android-screenshots"
             - name: Keep the screenshots for a week
               if: always()
