@@ -9,6 +9,8 @@ import { Settings } from "react-native";
 import { COMPARED } from "@/features/chat/field-samples";
 import { testQuery } from "@/platform/simulator-check";
 import { afterTestPress } from "@/platform/test-press";
+import { GROUP_TAGS_KEY } from "@shared/group-tags";
+import { TAG_PALETTE } from "@shared/tag-palette";
 import type { Capture } from "@shared/capture";
 import { compose } from "@shared/compose";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
@@ -933,6 +935,19 @@ export async function fillWithTestChats(
     await store.setMark("chats.as_of", String(now - 12 * MINUTE));
     await store.setMark("chats.pinned", JSON.stringify(["test-chat-4"]));
     await store.setMark("chats.muted", JSON.stringify(["test-chat-6"]));
+    // The person's own tags on two groups: one tag, and one with more.
+    const tag = (name: string, color: string) => ({ name, color, textColor: "white" });
+    const design = tag(language === "ja" ? "デザイン" : "design", TAG_PALETTE[5][1]);
+    await store.setMark(
+        GROUP_TAGS_KEY,
+        JSON.stringify({
+            "test-chat-4": [design],
+            "test-chat-6": [
+                tag(language === "ja" ? "お客様" : "clients", TAG_PALETTE[2][1]),
+                design,
+            ],
+        })
+    );
     // With picture emoji in the last messages, for the lines that draw them.
     const coded = Settings.get("genosTestCodes") === "1" ? CODED : {};
     const rows = CHATS[language].map((chat, index): Chat => {

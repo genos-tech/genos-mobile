@@ -14,6 +14,7 @@ import type { Chat, ChatList } from "@shared/chats";
 
 import { ChatListRow } from "./chat-row";
 import { useChatAct } from "./use-chat-swipe";
+import { useGroupTags } from "./use-group-tags";
 import { useOnline } from "./use-chats";
 
 /** `swiped`: the one whose actions the simulator job takes a picture of. */
@@ -37,6 +38,7 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
     const muted = list?.muted;
     const online = useOnline();
     const huddles = useHuddleSizes();
+    const groupTags = useGroupTags();
     const renderChat = useCallback(
         (item: Chat) => {
             const partner = partnerId(item);
@@ -53,6 +55,7 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
                     muted={muted?.has(item.id)}
                     online={partner !== null && online.has(partner)}
                     huddle={huddles.get(item.id)}
+                    tags={groupTags[item.id]}
                     onOpen={open}
                     onPeek={peek}
                     onAct={act}
@@ -67,6 +70,7 @@ export function useChatRow(list: ChatList | null, swiped?: string) {
             muted,
             online,
             huddles,
+            groupTags,
             userId,
             times,
             now,

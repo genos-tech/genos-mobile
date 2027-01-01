@@ -78,6 +78,7 @@ import { createNoteActions, type NoteActions } from "@shared/note-actions";
 import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
+import { createGroupTags, type GroupTagStore } from "@shared/group-tags";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
 import { createTeamAdmin, type TeamAdmin } from "@shared/team-admin";
 import { createTeamProfiles, type TeamProfiles } from "@shared/team-profile";
@@ -128,6 +129,7 @@ export interface Data {
     profilePictures: ProfilePictures;
     /** Who a group such as "@design" stands for. */
     mentionGroups: MentionGroups;
+    groupTags: GroupTagStore;
     teamProfiles: TeamProfiles;
     teamAdmin: TeamAdmin;
     myProfile: MyProfile;
@@ -426,6 +428,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         onChanged: () => report(),
     });
     const mentionGroups = createMentionGroups({ store, api: liveBase ? api : null });
+    const groupTags = createGroupTags({ store, api: liveBase ? api : null });
+    await groupTags.open();
     const teamProfiles = createTeamProfiles({
         store,
         api: liveBase ? api : null,
@@ -679,6 +683,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         }
         if (testDrafts) await appDrafts.onConnected();
         const chats = createChats({ store, api: null, userId, teamId, blocked, onError });
+        const testGroupTags = createGroupTags({ store, api: null });
+        await testGroupTags.open();
         chatList = chats;
         await chats.open();
         const flags = createFlags({
@@ -764,6 +770,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             presence,
             profilePictures,
             mentionGroups,
+            groupTags: testGroupTags,
             teamProfiles,
             teamAdmin,
             myProfile,
@@ -908,6 +915,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             // After the chats: a phone sends only a few requests to one server at once.
             void listed.catch(() => {}).then(refreshHuddles);
             rooms.forEach((room) => void room.onConnected());
+            void groupTags.refresh().catch(onError);
             chatPins.onConnected();
             chatProfiles.onConnected();
         },
@@ -1234,6 +1242,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         presence,
         profilePictures,
         mentionGroups,
+        groupTags,
         teamProfiles,
         teamAdmin,
         myProfile,

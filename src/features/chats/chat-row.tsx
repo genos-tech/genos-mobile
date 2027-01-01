@@ -15,6 +15,7 @@ import { Peekable } from "@/features/peek/peekable";
 import { openPerson } from "@/features/people/open-person";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useSafetyState } from "@/features/safety/use-safety";
+import { TagChip } from "@/features/tasks/tag-chip";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, icons, radius, spacing, useLargeText } from "@/theme";
@@ -23,6 +24,7 @@ import { chatRow, kindName } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { blockedPreview } from "@shared/folding";
 import { format } from "@shared/format";
+import type { Tag } from "@shared/task-server";
 import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { type ChatAct, chatSwipe } from "./use-chat-swipe";
@@ -31,6 +33,8 @@ const AVATAR = 48;
 const LARGE_AVATAR = 64;
 const GAP = 12;
 const MARK = 14;
+/** A longer tag name ends in "…", and leaves the chat's name its room. */
+const MOST_TAG = 96;
 
 /** Drawn again only when its own chat, the day or the language changes. */
 export const ChatListRow = memo(function ChatListRow({
@@ -44,6 +48,7 @@ export const ChatListRow = memo(function ChatListRow({
     muted = false,
     online = false,
     huddle = 0,
+    tags,
     onOpen,
     onPeek,
     onAct,
@@ -63,6 +68,8 @@ export const ChatListRow = memo(function ChatListRow({
     online?: boolean;
     /** How many people are in its huddle now. */
     huddle?: number;
+    /** The person's own tags of a group. */
+    tags?: Tag[];
     onOpen: (chatId: string) => void;
     onPeek: (chatId: string) => void;
     /** What the swipe and the menu of the held row do. */
@@ -124,6 +131,7 @@ export const ChatListRow = memo(function ChatListRow({
     const spoken = [
         row.name,
         t.chats.row.kinds[kind],
+        tags?.map((tag) => tag.name).join(", "),
         pinned && t.chats.row.pinned,
         muted && t.chats.row.muted,
         online && t.chats.row.online,
@@ -191,11 +199,13 @@ export const ChatListRow = memo(function ChatListRow({
                                 gap: large ? 0 : spacing.sm,
                             }}
                         >
-                            {/* The muted mark stays right after the name, also a long one. */}
+                            {/* The muted mark and the tag stay right after the name, also a long one. */}
                             <View
                                 style={{
                                     flex: large ? undefined : 1,
                                     flexDirection: "row",
+                                    // At a large text size the tag goes under a long name.
+                                    flexWrap: large ? "wrap" : "nowrap",
                                     alignItems: "center",
                                     gap: spacing.xs,
                                 }}
@@ -206,6 +216,18 @@ export const ChatListRow = memo(function ChatListRow({
                                 >
                                     {row.name}
                                 </ThemedText>
+                                {tags?.length ? (
+                                    <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                                        <View style={{ maxWidth: MOST_TAG }}>
+                                            <TagChip tag={tags[0]!} oneLine />
+                                        </View>
+                                        {tags.length > 1 ? (
+                                            <ThemedText variant="footnote">
+                                                +{tags.length - 1}
+                                            </ThemedText>
+                                        ) : null}
+                                    </View>
+                                ) : null}
                                 {muted ? (
                                     <SymbolView
                                         testID="mark-muted"
