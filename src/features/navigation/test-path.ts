@@ -59,6 +59,7 @@ const SCREENS = [
     "/notes",
     "/notes/mine?folder=2",
     "/move-folder?id=2",
+    "/move-note?id=test-note-2",
     "/notes/team",
     "/notes/task",
     "/notes/task?project=1",
