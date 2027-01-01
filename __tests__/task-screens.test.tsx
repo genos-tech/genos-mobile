@@ -772,6 +772,25 @@ describe("changing a task", () => {
     });
 
     test("the due date is asked for in its sheet, with the day that is set", async () => {
+        // A day near today is said with its name ("Tomorrow"), so the clock stands still. Only
+        // the clock: the timers of the screen run as always.
+        jest.useFakeTimers({
+            now: new Date("2026-12-01T12:00:00Z"),
+            doNotFake: [
+                "setTimeout",
+                "clearTimeout",
+                "setInterval",
+                "clearInterval",
+                "setImmediate",
+                "clearImmediate",
+                "nextTick",
+                "queueMicrotask",
+                "requestAnimationFrame",
+                "cancelAnimationFrame",
+                "requestIdleCallback",
+                "cancelIdleCallback",
+            ],
+        });
         const asked = picks(mockPush, "2027-01-05", "No due date");
         const { server } = await open();
         await fireEvent.press(button(/^Due date/));
