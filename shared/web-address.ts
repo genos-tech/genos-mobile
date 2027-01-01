@@ -39,6 +39,12 @@ export const descriptionPage = (projectId: number, taskId: string, reader: Reade
 export const settingsPage = (reader: Reader, tab?: string): string =>
     withReader("settings", reader, tab ? `&tab=${encodeURIComponent(tab)}` : "");
 
+/**
+ * Leaving teams and deleting the account, for who is in no team: the settings open only in one.
+ */
+export const accountPage = (language: string): string =>
+    `/app/workspace/account?lang=${encodeURIComponent(language)}`;
+
 /** The dashboard of all tasks, on its first tab. */
 export const dashboardPage = (reader: Reader): string =>
     withReader("tasks", reader, "&view=today");

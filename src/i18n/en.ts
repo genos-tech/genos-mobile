@@ -1440,6 +1440,7 @@ export const en = {
         chooseTeam: "Choose a team",
         guest: "Guest",
         other: "Use another account",
+        deleteAccount: "Delete account",
         loading: "Loading your teams",
         /** A new person's first workspace is made without a form. */
         settingUp: "Setting up your workspace",

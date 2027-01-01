@@ -1448,6 +1448,7 @@ export const ar: Messages = {
         chooseTeam: "اختر فريقًا",
         guest: "ضيف",
         other: "استخدام حساب آخر",
+        deleteAccount: "حذف الحساب",
         loading: "جارٍ تحميل فرقك",
         settingUp: "جارٍ إعداد مساحة عملك",
         notSetUp: "تعذّر إعداد مساحة عملك. أنشئ فريقًا هنا بدلًا من ذلك.",

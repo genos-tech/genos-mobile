@@ -1451,6 +1451,7 @@ export const es: Messages = {
         chooseTeam: "Elige un equipo",
         guest: "Invitado",
         other: "Usar otra cuenta",
+        deleteAccount: "Eliminar cuenta",
         loading: "Cargando tus equipos",
         settingUp: "Preparando tu espacio de trabajo",
         notSetUp: "No se pudo preparar tu espacio de trabajo. Crea un equipo aquí.",

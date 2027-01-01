@@ -173,6 +173,10 @@ test.each([
     await session.start({ ...tokens, account: { ...account, teamId: null } });
     await render(<WelcomeScreen />);
     expect(await screen.findByText(says)).toBeOnTheScreen();
+    // Who has to choose can delete the account here; not while a workspace is being made.
+    expect(screen.queryAllByRole("button", { name: "Delete account" })).toHaveLength(
+        path === "/no-team-starting" ? 0 : 1
+    );
 });
 
 test("the notes of every picture are on the device", async () => {

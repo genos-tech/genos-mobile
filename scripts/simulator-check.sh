@@ -367,6 +367,8 @@ check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # A person in no team: their workspace is being made, or they join a team or create one here.
 none=(-genosTestSession 1)
 check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+# The page behind "Delete account" is the web's and needs a real sign-in: the link alone is seen.
+more largest no-team-large-text light welcome "${none[@]}" -genosTestPath /no-team
 more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
 more check no-team-invited-japanese light welcome "${none[@]}" -genosTestPath /no-team-invited "${japanese[@]}"
 check no-team-waiting-dark dark welcome "${none[@]}" -genosTestPath /no-team-waiting
