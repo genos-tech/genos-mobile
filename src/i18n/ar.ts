@@ -426,6 +426,10 @@ export const ar: Messages = {
             pink: "وردي",
         },
     },
+    showMore: {
+        all: "عرض الكل ({count})",
+        less: "عرض أقل",
+    },
     emoji: {
         title: "رمز تعبيري",
         add: "إضافة رمز تعبيري",
@@ -1011,8 +1015,6 @@ export const ar: Messages = {
         },
         count: "{count, plural, one {ملاحظة واحدة} two {ملاحظتان} few {# ملاحظات} many {# ملاحظة} other {# ملاحظة}}",
         recent: "الأخيرة",
-        showAll: "عرض الكل ({count})",
-        showLess: "عرض أقل",
         untitled: "بدون عنوان",
         under: "ملاحظة فرعية",
         offline: "غير متصل. الملاحظات حتى {time}",
