@@ -3,12 +3,22 @@ import { createHuddleNotices } from "@shared/huddle-notices";
 import { NEW_PREFS, readPrefs } from "@shared/huddle-prefs";
 
 test("what was kept is read back, and what means nothing is as on a new phone", () => {
-    const own = { ...NEW_PREFS, joinMicrophone: false, camera: "back", quality: "low" } as const;
+    const own = {
+        ...NEW_PREFS,
+        joinMicrophone: false,
+        camera: "back",
+        quality: "low",
+        background: "blur",
+    } as const;
     expect(readPrefs(JSON.stringify(own))).toEqual(own);
     for (const text of [undefined, null, "", "{", "[]", "7", '"x"', "null"]) {
         expect(readPrefs(text)).toEqual(NEW_PREFS);
     }
-    expect(readPrefs('{"quality":"huge","camera":3,"speaker":"no","joinCamera":true}')).toEqual({
+    expect(
+        readPrefs(
+            '{"quality":"huge","camera":3,"speaker":"no","background":"beach","joinCamera":true}'
+        )
+    ).toEqual({
         ...NEW_PREFS,
         joinCamera: true,
     });

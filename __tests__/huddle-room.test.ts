@@ -2,13 +2,40 @@
 import { callSound, createHuddleRoom, openCamera } from "@/platform/huddle-room";
 import type { RoomEvents } from "@shared/huddle-call";
 
+jest.mock("@/platform/background", () => {
+    const mock = {
+        chosen: false,
+        changed: () => {},
+        on: () => mock.chosen,
+        onChange: (listener: () => void) => {
+            mock.changed = listener;
+        },
+    };
+    return { phoneBackground: mock };
+});
+const mockBackground = () =>
+    jest.requireMock<{ phoneBackground: { chosen: boolean; changed: () => void } }>(
+        "@/platform/background"
+    ).phoneBackground;
+/** A camera the phone opens, as the media library gets it. */
+const mockCameras: { readyState: string; _setVideoEffect: jest.Mock }[] = [];
+function mockStream() {
+    const camera = { readyState: "live", _setVideoEffect: jest.fn() };
+    mockCameras.push(camera);
+    return { getVideoTracks: () => [camera] };
+}
 const mockSound = jest.fn();
 const mockRooms: { options: Record<string, unknown>; local: Record<string, jest.Mock> }[] = [];
 const mockTrack = { stop: jest.fn(), restartTrack: jest.fn(async (_: unknown) => {}) };
 const mockCreate = jest.fn(async (_: unknown) => mockTrack);
 jest.mock("@livekit/react-native", () => ({
     AudioSession: {},
-    registerGlobals: () => {},
+    registerGlobals: () => {
+        Object.defineProperty(globalThis.navigator, "mediaDevices", {
+            configurable: true,
+            value: { getUserMedia: async () => mockStream() },
+        });
+    },
     setupIOSAudioManagement: (...all: unknown[]) => mockSound(...all),
     VideoTrack: () => null,
 }));
@@ -130,4 +157,23 @@ test("on iOS's own call screen the sound waits until iOS gives it", async () => 
     expect(mockAvailable).toHaveBeenLastCalledWith("none");
     await callSound.free();
     expect(mockAvailable).toHaveBeenLastCalledWith("all");
+});
+
+test("every camera gets the chosen background before its pictures are given to anybody", async () => {
+    const open = () => navigator.mediaDevices.getUserMedia({ video: true });
+    await open();
+    expect(mockCameras.at(-1)!._setVideoEffect).not.toHaveBeenCalled();
+    mockBackground().chosen = true;
+    // Chosen while that camera is open.
+    mockBackground().changed();
+    expect(mockCameras.at(-1)!._setVideoEffect).toHaveBeenCalledWith("genos-background");
+    // The library opens it anew, after a mute or a turn.
+    await open();
+    expect(mockCameras.at(-1)!._setVideoEffect).toHaveBeenCalledWith("genos-background");
+    // That one let go (the window before a call closed): the one from before has it again.
+    const [before, last] = mockCameras.slice(-2);
+    before!._setVideoEffect.mockClear();
+    last!.readyState = "ended";
+    mockBackground().changed();
+    expect(before!._setVideoEffect).toHaveBeenCalledWith("genos-background");
 });

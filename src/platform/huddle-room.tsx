@@ -14,6 +14,7 @@ import {
 import {
     AudioDeviceModule,
     AudioEngineAvailability,
+    type MediaStreamTrack as NativeTrack,
     RTCAudioSession,
 } from "@livekit/react-native-webrtc";
 import {
@@ -39,11 +40,38 @@ import {
 } from "@shared/huddle-call";
 import type { CallPrefs, CameraSide, Quality } from "@shared/huddle-prefs";
 
+import { phoneBackground } from "./background";
+
 // Sets up the sound too: iOS plays and records with its cancelling of echo while a call runs, over
 // the speaker or at the ear (`speaker`), and gives the sound back after it.
 registerGlobals();
 // Its lines can name addresses of the media server. The app logs what it needs to know itself.
 setLogLevel(LogLevel.silent);
+
+/** The cameras that were opened and not let go. The last one is the one that gives pictures. */
+let cameras: NativeTrack[] = [];
+/** Sends that camera's pictures through the background (`modules/genos-background`). */
+function veil() {
+    cameras = cameras.filter((track) => track.readyState !== "ended");
+    if (phoneBackground.on()) cameras.at(-1)?._setVideoEffect("genos-background");
+}
+// Every camera, also one the library opens again after a mute or a turn, has the background before
+// anybody is given its pictures.
+const devices = (globalThis.navigator as Partial<Navigator> | undefined)?.mediaDevices;
+if (devices) {
+    const open = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (constraints) => {
+        const stream = await open(constraints);
+        const opened = stream.getVideoTracks() as unknown as NativeTrack[];
+        if (opened.length > 0) {
+            cameras.push(...opened);
+            veil();
+        }
+        return stream;
+    };
+}
+// Chosen during a call: from now on, for the camera that is open.
+phoneBackground.onChange(veil);
 
 /** A picture of somebody's camera or screen, for `HuddleVideo` to draw. */
 export interface Picture {
@@ -179,7 +207,12 @@ export async function openCamera({
         // It is in no room yet, so there is only as much of a reference as is drawn from.
         const ref = { publication: { track } } as unknown as Picture["ref"];
         const picture = { key: "preview", isScreen: false, mirrored: camera === "front", ref };
-        return { picture, stop: () => track.stop() };
+        // Only one camera at a time has the background: after this one, the call's again.
+        const stop = () => {
+            track.stop();
+            veil();
+        };
+        return { picture, stop };
     } catch (error) {
         throw new DeviceFailed(troubleOf(error));
     }
