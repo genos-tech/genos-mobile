@@ -216,7 +216,8 @@ export function WelcomeScreen() {
                 account has to be possible from inside the app. */}
             {chooses ? (
                 <Button
-                    variant="link"
+                    // Taking away for good is red, here too.
+                    variant="danger"
                     title={t.welcome.deleteAccount}
                     onPress={() => router.push("/delete-account")}
                 />
