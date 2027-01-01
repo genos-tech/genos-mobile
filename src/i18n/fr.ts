@@ -1611,6 +1611,11 @@ export const fr: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "Statut en ligne",
+            offline: "Hors ligne",
+            alwaysOffline: "Toujours hors ligne",
+        },
         title: "Profil",
         message: "Message",
         noChat: "Impossible d’ouvrir le chat. Réessayez.",

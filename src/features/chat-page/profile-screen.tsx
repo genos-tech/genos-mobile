@@ -118,7 +118,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
         answer === null && row
             ? chatName(row, me, t.chats.row)
             : profileName(profile, me, t.chats.row);
-    const there = !!partner && partner.userId !== me && online.has(partner.userId);
+    const there = !!partner && online.has(partner.userId);
     const muted = !!list?.muted.has(id);
     const pinned = !!list?.pinned.has(id);
     const members = (listed && profile.members) || NOBODY;

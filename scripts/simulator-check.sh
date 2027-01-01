@@ -478,6 +478,9 @@ check own-page-light light person "${own[@]}"
 check own-page-dark dark person "${own[@]}"
 check own-page-japanese light person "${own[@]}" "${japanese[@]}"
 largest own-page-large-text light person "${own[@]}"
+# Whether the others see one as online, and the choice to appear offline, where it is tapped.
+check own-presence-menu-light light presence "${own[@]}" -genosTestPress presence
+check own-presence-menu-dark dark presence "${own[@]}" -genosTestPress presence
 status=(-genosTestSession 1 -genosTestPath /status)
 check status-light light status "${status[@]}"
 check status-dark dark status "${status[@]}"

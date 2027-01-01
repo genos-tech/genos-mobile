@@ -1587,6 +1587,11 @@ export const zh: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "在线状态",
+            offline: "离线",
+            alwaysOffline: "始终离线",
+        },
         title: "资料",
         message: "消息",
         noChat: "无法打开聊天。请重试。",

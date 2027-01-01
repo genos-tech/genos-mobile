@@ -1604,6 +1604,11 @@ export const ar: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "حالة الاتصال",
+            offline: "غير متصل",
+            alwaysOffline: "غير متصل دائمًا",
+        },
         title: "الملف الشخصي",
         message: "رسالة",
         noChat: "تعذّر فتح المحادثة. حاول مرة أخرى.",

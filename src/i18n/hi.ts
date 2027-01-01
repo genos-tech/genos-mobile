@@ -1603,6 +1603,11 @@ export const hi: Messages = {
         },
     },
     person: {
+        presence: {
+            name: "ऑनलाइन स्थिति",
+            offline: "ऑफलाइन",
+            alwaysOffline: "हमेशा ऑफलाइन",
+        },
         title: "प्रोफ़ाइल",
         message: "मेसेज",
         noChat: "चैट नहीं खुल सकी। फिर कोशिश करें।",

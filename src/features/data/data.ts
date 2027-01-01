@@ -870,6 +870,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         connect: (token) => connectSocket(liveBase, account, token),
         token: () => session.accessToken(),
         onConnected: () => {
+            presence.connected();
             const listed = chats.onConnected();
             files.onConnected();
             void catchUpAndOn(listed).catch(onError);
@@ -901,6 +902,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             chatProfiles.onConnected();
         },
         onDropped: () => {
+            presence.dropped();
             chats.onDropped();
             capture.onDropped();
             inbox.onDropped();
@@ -925,6 +927,15 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             tasks.onEvent(name, payload);
             todos.onEvent(name, payload);
             presence.onEvent(name, payload);
+            // What the others are told of oneself is also how one's own choice to appear
+            // offline, made on the web, reaches this phone.
+            const me = profilePictures.person(userId);
+            const about = payload as { userId?: unknown; status?: unknown } | null;
+            if (name === "presence.changed" && me && about?.userId === userId) {
+                const offlineForced = about.status === "offline";
+                if (offlineForced !== !!me.offlineForced)
+                    profilePictures.change(userId, { offlineForced });
+            }
             safety.onEvent(name);
             if (!unseen) onHuddleEvent(name, payload);
         },
