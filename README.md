@@ -145,6 +145,16 @@ screen, and works as before. Neither can be tried on the simulator.
   kept. No sound of the phone is sent. It ends in the call, at iOS's red sign, or with the call.
 - `scripts/test-screen.sh` tries the way of the pictures from the extension to the app.
 
+## What stands behind a person in a call
+
+The web's five backgrounds (blur and four drawings), chosen in the huddle settings or in the window
+before a huddle. [`modules/genos-background`](modules/genos-background) gets every picture of the
+camera, finds the person on the phone (Apple's Vision) and blurs or replaces the rest. While one is
+chosen the room is never passed on: a picture in which the person is not found is blurred as a
+whole. [`huddle-room.tsx`](src/platform/huddle-room.tsx) gives each camera the background before
+anybody is given its pictures, also when the library opens it again. The simulator has no camera, so
+only an iPhone shows it.
+
 Every notification of Genos is in one list that genos-api owns.
 `__tests__/notification-cases.test.tsx` gives the app each one the server sends to a phone.
 `npm run notification-cases` copies the list here, and CI fails when the copy is old. To change a

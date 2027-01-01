@@ -6,6 +6,9 @@ export const QUALITIES = ["low", "standard", "high"] as const;
 export type Quality = (typeof QUALITIES)[number];
 export const CAMERAS = ["front", "back"] as const;
 export type CameraSide = (typeof CAMERAS)[number];
+/** What stands behind the person. The names and the drawings are the web's. */
+export const BACKGROUNDS = ["none", "blur", "shelves", "window", "hills", "shapes"] as const;
+export type Background = (typeof BACKGROUNDS)[number];
 
 export interface HuddlePrefs {
     joinMicrophone: boolean;
@@ -16,6 +19,7 @@ export interface HuddlePrefs {
     quality: Quality;
     /** Without headphones: over the speaker, or at the ear as a phone call. */
     speaker: boolean;
+    background: Background;
 }
 
 /** What the call itself needs of them. */
@@ -28,6 +32,7 @@ export const NEW_PREFS: HuddlePrefs = {
     camera: "front",
     quality: "standard",
     speaker: true,
+    background: "none",
 };
 
 /** From what was kept. What means nothing any more is as on a new phone. */
@@ -48,5 +53,6 @@ export function readPrefs(text: unknown): HuddlePrefs {
         speaker: flag("speaker"),
         camera: CAMERAS.find((one) => one === kept.camera) ?? NEW_PREFS.camera,
         quality: QUALITIES.find((one) => one === kept.quality) ?? NEW_PREFS.quality,
+        background: BACKGROUNDS.find((one) => one === kept.background) ?? NEW_PREFS.background,
     };
 }

@@ -655,7 +655,8 @@ test("the time of a call", () => {
 test("no word about a plan or a price", () => {
     for (const { huddle } of Object.values(CATALOGS)) {
         expect(JSON.stringify(huddle)).not.toMatch(
-            /upgrade|price|paid|\bplan\b|プラン|料金|有料/i
+            // "Arrière-plan" is French for a background.
+            /upgrade|price|paid|(?<!arrière-)\bplan\b|プラン|料金|有料/i
         );
     }
 });

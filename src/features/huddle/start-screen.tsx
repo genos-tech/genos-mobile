@@ -13,6 +13,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useChat } from "@/features/chats/use-chats";
 import { useSessionState } from "@/features/session/session";
 import { useMessages } from "@/i18n";
+import { phoneBackground } from "@/platform/background";
 import { haptics } from "@/platform/haptics";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
@@ -22,6 +23,7 @@ import { format } from "@shared/format";
 import { DeviceFailed, type Trouble } from "@shared/huddle-call";
 import { HuddleRefused } from "@shared/huddles";
 
+import { BackgroundRow } from "./background-row";
 import {
     loadedMedia,
     loadMedia,
@@ -220,6 +222,11 @@ export function StartScreen({
                     onPress={() => setWants({ ...wants, camera: !wants.camera })}
                 />
             </View>
+            {wants.camera && phoneBackground.built ? (
+                <View style={{ marginHorizontal: -spacing.md }}>
+                    <BackgroundRow place={{ first: true, last: true }} />
+                </View>
+            ) : null}
             {wants.microphone ? null : (
                 <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                     {t.preview.micOff}
