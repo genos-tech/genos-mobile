@@ -182,9 +182,10 @@ test("of many members the first are shown, and the rest when asked for", async (
     await show();
     expect(screen.getByText("P 1007")).toBeOnTheScreen();
     expect(screen.queryByText("P 1008")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Show all 200" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Show all (200), Members" }));
     expect(screen.getByText("P 1008")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Show all 200" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show less, Members" }));
+    expect(screen.queryByText("P 1008")).toBeNull();
 });
 
 test("a direct chat is its person: no list of members", async () => {

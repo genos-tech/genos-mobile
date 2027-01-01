@@ -937,7 +937,6 @@ export const fr: Messages = {
         coming: "À venir",
         doneToday: "Terminées aujourd’hui",
         noneToday: "Rien pour aujourd’hui",
-        showAll: "Tout afficher ({count})",
         untitled: "Tâche à faire sans titre",
         empty: {
             title: "Tout est à jour",

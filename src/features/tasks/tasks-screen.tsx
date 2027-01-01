@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { Message } from "@/components/message-view";
 import { placeOf } from "@/components/rows";
+import { useShowAll } from "@/components/show-more-row";
 import { Segments } from "@/components/segments";
 import { TodayCalendar, useCalendarRefresh } from "@/features/calendar/today-calendar";
 import { useChoice } from "@/features/choices/choices";
@@ -38,6 +39,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
     const tasks = useTasks();
     const [part, setPart] = usePart();
     const [filter, setFilter] = useChoice("myTasks");
+    const { isOpen, toggle } = useShowAll();
     const isTodo = part === "todo";
     const todo = useTodoPart(isTodo);
     const refreshCalendar = useCalendarRefresh();
@@ -60,13 +62,21 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
         if (isTodo) return todo.rows;
         if (part === "projects") return projectRows(sorted);
         const shown = (mine.value ?? []).filter((row) => matches(row, filter, ""));
-        return byDay(shown, today).flatMap(({ key, rows: some }) =>
-            group(key, t.tasks.groups[key], some, (row) => ({
-                status: row.status,
-                detail: row.projectName,
-            }))
-        );
-    }, [isTodo, part, todo.rows, sorted, mine.value, filter, today, t]);
+        const groups = byDay(shown, today);
+        return groups.flatMap(({ key, rows: some }) => {
+            const section = `mine:${key}`;
+            return group(
+                key,
+                t.tasks.groups[key],
+                some,
+                (row) => ({ status: row.status, detail: row.projectName }),
+                // One group alone is the whole list, which is not cut.
+                groups.length > 1
+                    ? { open: isOpen(section), toggle: () => toggle(section) }
+                    : undefined
+            );
+        });
+    }, [isTodo, part, todo.rows, sorted, mine.value, filter, today, t, isOpen, toggle]);
 
     const empty = isTodo ? (
         todo.empty

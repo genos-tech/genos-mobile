@@ -306,18 +306,3 @@ const MANY = 10;
 const FIRST = 8;
 export const firstOf = <Item,>(list: Item[], all: boolean): Item[] =>
     all || list.length <= MANY ? list : list.slice(0, FIRST);
-
-/** Under the first few people of a longer list. */
-export function ShowAllRow({ text, onPress }: { text: string; onPress: () => void }) {
-    return (
-        <CardRow
-            first={false}
-            last
-            onPress={onPress}
-            label={text}
-            style={{ minHeight: 52, justifyContent: "center" }}
-        >
-            <ThemedText style={{ color: colors.accentText }}>{text}</ThemedText>
-        </CardRow>
-    );
-}

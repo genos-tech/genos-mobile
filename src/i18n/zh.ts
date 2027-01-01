@@ -934,7 +934,6 @@ export const zh: Messages = {
         coming: "即将到来",
         doneToday: "今天已完成",
         noneToday: "今天没有事项",
-        showAll: "显示全部 {count} 项",
         untitled: "无标题待办事项",
         empty: {
             title: "全部处理完毕",

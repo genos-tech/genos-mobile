@@ -1,6 +1,6 @@
 /** What a chat is, who is in it, and what this person can set for it. */
 import { router, Stack } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
@@ -16,10 +16,10 @@ import {
     HEAD_PICTURE,
     PersonRow,
     ProfileHead,
-    ShowAllRow,
 } from "@/components/profile";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
+import { ShowMoreRow, useShowAll } from "@/components/show-more-row";
 import { useChatAct } from "@/features/chats/use-chat-swipe";
 import { useChat, useChats, useIsOffline, useOnline } from "@/features/chats/use-chats";
 import { memberMenu, ownerRows, type Row } from "@/features/people/managed-rows";
@@ -57,7 +57,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const hiddenAfter = useHiddenAfter(id);
     const { answer, failed, retry } = useChatProfile(id);
     const pins = usePins(id);
-    const [all, setAll] = useState(false);
+    const { isOpen, toggle } = useShowAll();
+    const all = isOpen(`chat:${id}:members`);
 
     // The row of the chat list says most of it at once.
     const known = useMemo(() => (row ? readChatProfile(row) : null), [row]);
@@ -69,7 +70,10 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     useEffect(() => {
         if (settled) onReady?.();
     }, [settled, onReady]);
-    useTestPress("chat-profile-all", settled ? () => setAll(true) : null);
+    useTestPress(
+        "chat-profile-all",
+        settled ? () => (all ? undefined : toggle(`chat:${id}:members`)) : null
+    );
 
     const { busy, leave, remove } = useLeaving();
     // The owner hands the group on first, which is a row of its own.
@@ -127,7 +131,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     const adds = canAddPeople(profile, me);
     const full = roomFor(profile) === 0;
     const shown = firstOf(members, all);
-    const cut = shown.length < members.length;
+    /** The card ends with the row that shows the rest, and closes it again. */
+    const long = firstOf(members, false).length < members.length;
     const line = profile.hostTeam
         ? format(words.shared, { team: profile.hostTeam })
         : profile.external
@@ -307,14 +312,18 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
             style={{
                 gap: spacing.md,
                 // What follows the last person is a card of its own; "Show all" is in theirs.
-                paddingTop: shown.length > 0 && !cut ? spacing.md : 0,
+                paddingTop: shown.length > 0 && !long ? spacing.md : 0,
                 paddingBottom: spacing.lg,
             }}
         >
-            {cut ? (
-                <ShowAllRow
-                    text={format(words.showAll, { count: members.length })}
-                    onPress={() => setAll(true)}
+            {long ? (
+                <ShowMoreRow
+                    count={members.length}
+                    list={t.project.members}
+                    open={all}
+                    first={false}
+                    last
+                    onPress={() => toggle(`chat:${id}:members`)}
                 />
             ) : listed && !profile.members ? (
                 failed ? (
@@ -392,7 +401,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     <PersonRow
                         place={{
                             first: index === 0 && !adds,
-                            last: !cut && index === shown.length - 1,
+                            last: !long && index === shown.length - 1,
                         }}
                         name={
                             item.userId === me

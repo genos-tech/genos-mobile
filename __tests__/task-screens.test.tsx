@@ -1997,3 +1997,47 @@ describe("a task that repeats", () => {
         expect(button(/Repeat\. Monthly on the 25th\. Paused$/)).toBeOnTheScreen();
     });
 });
+
+describe("long sections", () => {
+    const many = (over: object = {}, from = 1, count = 7) =>
+        Array.from({ length: count }, (_, at) =>
+            task(from + at, { title: `Job ${from + at}`, ...over })
+        );
+
+    test("of a status the first few show, the others when asked for, and back", async () => {
+        const server = new FakeTaskServer();
+        server.tasks = [...many(), task(20, { title: "Other", status: "WIP" })];
+        await show(server, <ProjectScreen id={1} />);
+        await screen.findByText("Other");
+        const jobs = () => screen.queryAllByText(/^Job /).length;
+        expect(jobs()).toBe(5);
+        expect(headers()).toEqual(["Open, 7", "WIP, 1"]);
+        await fireEvent.press(button("Show all (7), Open"));
+        expect(jobs()).toBe(7);
+        await fireEvent.press(button("Show less, Open"));
+        expect(jobs()).toBe(5);
+    });
+
+    test("a list that is one section is not cut", async () => {
+        const server = new FakeTaskServer();
+        server.tasks = many();
+        await show(server, <ProjectScreen id={1} />);
+        expect(await screen.findByText("Job 7")).toBeOnTheScreen();
+        expect(screen.queryByText("Show all (7)")).toBeNull();
+    });
+
+    test("of the tasks under a task the first few show, and the finished ones as before", async () => {
+        const server = new FakeTaskServer();
+        server.tasks = [
+            task(1, { title: "Parent" }),
+            ...many({ parentTaskId: 1 }, 2),
+            task(30, { title: "Done job", parentTaskId: 1, status: "Closed" }),
+        ];
+        await show(server, <TaskScreen id="1" />);
+        await screen.findByText("Job 2");
+        expect(screen.queryByText("Job 8")).toBeNull();
+        expect(screen.queryByText("Done job")).toBeNull();
+        await fireEvent.press(button("Show all (7), Sub-tasks"));
+        expect(screen.getByText("Job 8")).toBeOnTheScreen();
+    });
+});
