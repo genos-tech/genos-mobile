@@ -5,7 +5,9 @@
  */
 import { useFocusEffect } from "expo-router";
 import {
+    type ComponentProps,
     type ComponentRef,
+    memo,
     type ReactElement,
     useCallback,
     useEffect,
@@ -106,6 +108,23 @@ const openTask = (id: string, projectId: string | null) =>
 const scrollWithKeyboard = (props: ScrollViewProps) => (
     <KeyboardAwareScrollView {...props} bottomOffset={MIN_TOUCH + spacing.lg} />
 );
+
+/**
+ * A question's card. What is said once it is answered needs a function, made in here: one made by
+ * the view would draw every card again with each read.
+ */
+const QuestionRow = memo(function QuestionRow({
+    picked,
+    ...card
+}: Omit<ComponentProps<typeof RequestCard>, "answeredText"> & { picked: Answer["pickedUp"] }) {
+    const w = useMessages().agentWork;
+    return (
+        <RequestCard
+            {...card}
+            answeredText={(answer) => answeredHere(answer, picked, w, card.times, card.now)}
+        />
+    );
+});
 
 export function AgentWorkScreen({
     onReady,
@@ -414,7 +433,8 @@ export function AgentWorkScreen({
                         const picked =
                             answered?.find((one) => one.commentId === commentId)?.pickedUp ?? null;
                         return (
-                            <RequestCard
+                            <QuestionRow
+                                picked={picked}
                                 request={item.request}
                                 userId={userId}
                                 names={names}
@@ -423,9 +443,6 @@ export function AgentWorkScreen({
                                 draft={inboxState?.drafts[item.key] ?? ""}
                                 offline={inboxState?.offline ?? false}
                                 actions={actions}
-                                answeredText={(answer) =>
-                                    answeredHere(answer, picked, w, times, now)
-                                }
                             />
                         );
                     }
