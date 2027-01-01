@@ -6,8 +6,10 @@ import { type ViaApp, VIA_APP_NAMES } from "@shared/via-app";
 
 import chatgpt from "../../assets/ai-apps/chatgpt.png";
 import claude from "../../assets/ai-apps/claude.png";
+import cursor from "../../assets/ai-apps/cursor.png";
+import windsurf from "../../assets/ai-apps/windsurf.png";
 
-const MARKS = { claude, chatgpt };
+const MARKS = { claude, chatgpt, cursor, windsurf };
 
 /** Beside words it grows with them, up to this. */
 const MOST = 2;

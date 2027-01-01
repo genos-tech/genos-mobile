@@ -7,6 +7,7 @@ import { type Api, ApiError } from "./api";
 import { bodyOf } from "./body";
 import { shownName } from "./file-kind";
 import type { Message } from "./messages";
+import { appFamily, VIA_APP_NAMES } from "./via-app";
 
 type Row = Record<string, unknown>;
 
@@ -171,8 +172,8 @@ const who = (value: unknown): Who | null =>
 /** The app of an `asked_via`. What a key is called is not the name of an app. */
 function appName(via: unknown): string | null {
     if (!isRow(via)) return null;
-    if (via.app === "claude") return "Claude";
-    if (via.app === "chatgpt") return "ChatGPT";
+    const family = appFamily(via.app);
+    if (family) return VIA_APP_NAMES[family];
     // The app chose it, so it is cleaned as a file's name is.
     return shownName(text(via.client_name)) || null;
 }

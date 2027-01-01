@@ -22,6 +22,8 @@ const SOURCES = [
 const MARKS = {
     "mark-claude.png": "assets/ai-apps/claude.png",
     "mark-chatgpt.png": "assets/ai-apps/chatgpt.png",
+    "mark-cursor.png": "assets/ai-apps/cursor.png",
+    "mark-windsurf.png": "assets/ai-apps/windsurf.png",
 };
 /** Without it a notification cannot look like a message, with a picture of who wrote it. */
 const COMMUNICATION = "com.apple.developer.usernotifications.communication";
