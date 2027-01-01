@@ -6,6 +6,7 @@ import { agentWorkEs } from "./agent-work-es";
 import { huddleEs } from "./huddle-es";
 import { safetyEs } from "./safety-es";
 import { taskRepeatEs } from "./task-repeat-es";
+import { tidyEs } from "./tidy-es";
 import { todoSetupEs } from "./todo-setup-es";
 import type { Messages } from "./types";
 
@@ -15,6 +16,7 @@ export const es: Messages = {
     safety: safetyEs,
     todoSetup: todoSetupEs,
     taskRepeat: taskRepeatEs,
+    tidy: tidyEs,
     tabs: {
         chats: "Chats",
         inbox: "Bandeja",

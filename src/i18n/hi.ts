@@ -6,6 +6,7 @@ import { agentWorkHi } from "./agent-work-hi";
 import { huddleHi } from "./huddle-hi";
 import { safetyHi } from "./safety-hi";
 import { taskRepeatHi } from "./task-repeat-hi";
+import { tidyHi } from "./tidy-hi";
 import { todoSetupHi } from "./todo-setup-hi";
 import type { Messages } from "./types";
 
@@ -15,6 +16,7 @@ export const hi: Messages = {
     safety: safetyHi,
     todoSetup: todoSetupHi,
     taskRepeat: taskRepeatHi,
+    tidy: tidyHi,
     tabs: {
         chats: "चैट",
         inbox: "इनबॉक्स",

@@ -1,6 +1,7 @@
 import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useState } from "react";
+import { Platform } from "react-native";
 
 import { useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxCount } from "@/features/inbox/use-inbox";
@@ -39,6 +40,12 @@ export default function TabsLayout() {
             badgeBackgroundColor={colors.accent}
             hidden={writing}
             minimizeBehavior="never"
+            // Android's own pill behind the chosen tab is dark enough to hide the icon on it.
+            {...(Platform.OS === "android" && {
+                indicatorColor: colors.accentSubtle,
+                iconColor: { default: colors.textSecondary, selected: colors.selectedTab },
+                labelVisibilityMode: "labeled" as const,
+            })}
         >
             {hasTabBarAccessory && !writing ? (
                 <NativeTabs.BottomAccessory>

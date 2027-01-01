@@ -1,15 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-    ActivityIndicator,
-    Alert,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -198,51 +190,48 @@ export function RemindSheet({
                     </View>
                 ))}
             </View>
-            {/* PLACEHOLDER on Android, where the system's picker is a dialog of its own. */}
-            {Platform.OS === "ios" ? (
-                <View style={[group, { padding: spacing.md, gap: 12 }]}>
-                    <ThemedText variant="secondary">{t.custom}</ThemedText>
-                    <View
-                        style={{
-                            flexDirection: large ? "column" : "row",
-                            alignItems: large ? "flex-start" : "center",
-                            justifyContent: "space-between",
-                            gap: spacing.sm,
+            <View style={[group, { padding: spacing.md, gap: 12 }]}>
+                <ThemedText variant="secondary">{t.custom}</ThemedText>
+                <View
+                    style={{
+                        flexDirection: large ? "column" : "row",
+                        alignItems: large ? "flex-start" : "center",
+                        justifyContent: "space-between",
+                        gap: spacing.sm,
+                    }}
+                >
+                    <DateTimePicker
+                        accessibilityLabel={t.custom}
+                        value={new Date(custom)}
+                        mode="datetime"
+                        display="compact"
+                        minimumDate={new Date(now)}
+                        maximumDate={new Date(now + LONGEST_MS)}
+                        disabled={busy !== null}
+                        // The system's view has this much empty room before its first button.
+                        style={{ marginStart: -9 }}
+                        onChange={(_, date) => {
+                            if (!date) return;
+                            setCustom(date.getTime());
+                            setProblem(null);
                         }}
-                    >
-                        <DateTimePicker
-                            accessibilityLabel={t.custom}
-                            value={new Date(custom)}
-                            mode="datetime"
-                            display="compact"
-                            minimumDate={new Date(now)}
-                            maximumDate={new Date(now + LONGEST_MS)}
-                            disabled={busy !== null}
-                            // The system's view has this much empty room before its first button.
-                            style={{ marginStart: -9 }}
-                            onChange={(_, date) => {
-                                if (!date) return;
-                                setCustom(date.getTime());
-                                setProblem(null);
-                            }}
-                        />
-                        <Button
-                            variant="primary"
-                            small
-                            title={t.set}
-                            busy={busy === "custom"}
-                            disabled={busy !== null && busy !== "custom"}
-                            onPress={() => {
-                                if (custom > Date.now()) return set("custom", custom);
-                                setProblem({ place: "custom", text: t.refused });
-                                haptics.error();
-                                announce(t.refused);
-                            }}
-                        />
-                    </View>
-                    {problemAt("custom")}
+                    />
+                    <Button
+                        variant="primary"
+                        small
+                        title={t.set}
+                        busy={busy === "custom"}
+                        disabled={busy !== null && busy !== "custom"}
+                        onPress={() => {
+                            if (custom > Date.now()) return set("custom", custom);
+                            setProblem({ place: "custom", text: t.refused });
+                            haptics.error();
+                            announce(t.refused);
+                        }}
+                    />
                 </View>
-            ) : null}
+                {problemAt("custom")}
+            </View>
             {current === null ? null : (
                 <View>
                     {/* The row has the screen's margin of its own. */}

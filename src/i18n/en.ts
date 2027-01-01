@@ -2,6 +2,7 @@ import { agentWorkEn } from "./agent-work-en";
 import { huddleEn } from "./huddle-en";
 import { safetyEn } from "./safety-en";
 import { taskRepeatEn } from "./task-repeat-en";
+import { tidyEn } from "./tidy-en";
 import { todoSetupEn } from "./todo-setup-en";
 
 /** English is the source. Every other language must have the same keys (the type checks it). */
@@ -11,6 +12,7 @@ export const en = {
     safety: safetyEn,
     todoSetup: todoSetupEn,
     taskRepeat: taskRepeatEn,
+    tidy: tidyEn,
     tabs: {
         chats: "Chats",
         inbox: "Inbox",

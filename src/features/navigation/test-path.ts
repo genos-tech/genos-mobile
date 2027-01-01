@@ -52,6 +52,7 @@ const SCREENS = [
     "/inbox?view=agents",
     "/inbox?view=updates",
     "/genos-report/test-inbox-6",
+    "/genos-report/test-inbox-16",
     "/join-team",
     "/new-chat",
     "/find-groups",

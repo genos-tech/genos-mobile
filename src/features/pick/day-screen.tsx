@@ -75,34 +75,33 @@ export function DayScreen() {
                         />
                     ))}
                 </View>
-                {/* PLACEHOLDER on Android, where the system's picker is a dialog of its own. */}
-                {Platform.OS === "ios" ? (
-                    <DateTimePicker
-                        testID="calendar"
-                        mode="date"
-                        display="inline"
-                        // It is only the first day it shows: nothing is chosen by opening it.
-                        value={new Date(dayOf(turned ?? request.day ?? today))}
-                        minimumDate={request.ahead ? new Date(dayOf(today)) : undefined}
-                        accentColor={colors.pick as string}
-                        // The system gives it a width of its own, less than the sheet's.
-                        style={{ alignSelf: "center" }}
-                        onValueChange={(_event, date) => {
-                            const next = dateOf(date.getTime());
-                            // The wheel tells of the day it stopped at more than once.
-                            if (wheeled.current && next === shown.current) return;
-                            const wheel = onlyTurned(
-                                shown.current,
-                                next,
-                                request.ahead ? today : undefined
-                            );
-                            shown.current = next;
-                            wheeled.current = wheel;
-                            if (wheel) setTurned(next);
-                            else pick(next);
-                        }}
-                    />
-                ) : null}
+                <DateTimePicker
+                    testID="calendar"
+                    mode="date"
+                    display="inline"
+                    // It is only the first day it shows: nothing is chosen by opening it.
+                    value={new Date(dayOf(turned ?? request.day ?? today))}
+                    minimumDate={request.ahead ? new Date(dayOf(today)) : undefined}
+                    accentColor={colors.pick as string}
+                    // The system gives it a width of its own, less than the sheet's.
+                    style={{ alignSelf: "center" }}
+                    onValueChange={(_event, date) => {
+                        const next = dateOf(date.getTime());
+                        // A day of Android's dialog was confirmed there.
+                        if (Platform.OS === "android") return pick(next);
+                        // The wheel tells of the day it stopped at more than once.
+                        if (wheeled.current && next === shown.current) return;
+                        const wheel = onlyTurned(
+                            shown.current,
+                            next,
+                            request.ahead ? today : undefined
+                        );
+                        shown.current = next;
+                        wheeled.current = wheel;
+                        if (wheel) setTurned(next);
+                        else pick(next);
+                    }}
+                />
             </ScrollView>
         </>
     );

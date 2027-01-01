@@ -1,13 +1,18 @@
 /**
- * The system's own list of choices, from the bottom of the screen. PLACEHOLDER on Android, which
- * shows three choices at most this way: a longer list needs a sheet of its own there.
+ * The system's own list of choices, from the bottom of the screen. Android has none that takes more
+ * than three, so the app draws it (`components/android-sheet.tsx`).
  */
-import { ActionSheetIOS, Alert, Platform } from "react-native";
+import { ActionSheetIOS, Platform } from "react-native";
+
+import { ask } from "./android-sheet";
 
 export interface Choice {
     title: string;
     run: () => void;
     destructive?: boolean;
+    /** Android only: this one is set now, or cannot be chosen now. */
+    checked?: boolean;
+    disabled?: boolean;
 }
 
 export function choose(title: string, choices: Choice[], cancel: string): void {
@@ -24,14 +29,5 @@ export function choose(title: string, choices: Choice[], cancel: string): void {
         );
         return;
     }
-    Alert.alert(
-        title,
-        undefined,
-        choices.map((choice) => ({
-            text: choice.title,
-            onPress: choice.run,
-            style: choice.destructive ? "destructive" : "default",
-        })),
-        { cancelable: true }
-    );
+    ask({ kind: "list", title, items: choices, cancel });
 }
