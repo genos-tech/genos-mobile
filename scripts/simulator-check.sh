@@ -1587,6 +1587,49 @@ if [ "$share" = 1 ]; then
         switcher_held switcher-cover-keyboard-light light 25 -genosTestPress write
 fi
 
+# iPhone Duo (MIP-4084): the app on its cover screen, which is short and wide. Only where this
+# Xcode has that phone. `simctl` cannot open it, so its inner screen is not pictured here (see
+# `store-pictures.sh`). A picture that cannot be taken is reported and fails nothing, until runs
+# on a Mac have shown that this holds.
+duo_take() {
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size "$size" || true
+    if shoot "$@"; then
+        echo "PASS $1" >>"$out.txt"
+    else
+        echo "NOTE $1: no picture of the iPhone Duo."
+        rm -f "$out/$1.png"
+    fi
+    [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
+}
+duo_pictures() {
+    local duo
+    if ! xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
+        echo "NOTE duo: this Xcode has no iPhone Duo."
+        return 0
+    fi
+    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$runtime")" || {
+        echo "NOTE duo: the simulator of the iPhone Duo was not made."
+        return 0
+    }
+    xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+    xcrun simctl delete "$device" >/dev/null 2>&1 || true
+    device="$duo" # the trap above removes this one
+    if ! { xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null; }; then
+        echo "NOTE duo: the simulator of the iPhone Duo did not start."
+        return 0
+    fi
+    xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
+        DidShowContinuousPathIntroduction -bool true || true
+    duo_take duo-sign-in-light light sign-in
+    duo_take duo-chats-light light chats "${chats[@]}"
+    duo_take duo-chat-keyboard-light light chat "${chat[@]}" -genosTestPress write
+    duo_take duo-inbox-dark dark inbox "${inbox[@]}"
+    duo_take duo-task-light light task "${task[@]}"
+    size=accessibility-extra-extra-extra-large duo_take duo-chats-japanese-large-text light chats \
+        "${chats[@]}" "${japanese[@]}"
+}
+if [ "$share" = "$shares" ]; then duo_pictures; fi
+
 if [ "$failed" -gt 0 ]; then
     echo "$failed of the checks failed." >&2
     exit 1
