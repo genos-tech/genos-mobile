@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import sounds from "./modules/genos-push/sounds.json";
+import { palette } from "./src/theme/palette";
 
 /**
  * Two variants, so a local build never takes the App Store identifier.
@@ -232,7 +233,7 @@ const config: ExpoConfig = {
         // package's own plugin would otherwise put its entitlement into every build.
         ...(push ? [] : ["./plugins/without-apple-sign-in"]),
         "expo-apple-authentication",
-        "./plugins/with-android",
+        ["./plugins/with-android", { palette }],
     ],
 };
 
