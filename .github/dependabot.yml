@@ -1,5 +1,6 @@
-# Expo, React and React Native move together with the Expo SDK (README, "How to move to a new
-# Expo version"), so they are not proposed one by one. Security updates still arrive: they come
+# Expo, React, React Native and every library the Expo SDK names a version of move together with
+# the SDK (README, "How to move to a new Expo version"), so they are not proposed one by one. A test
+# fails if a library the SDK names is not ignored here. Security updates still arrive: they come
 # from the repository setting and ignore the rules below.
 version: 2
 updates:
@@ -33,6 +34,7 @@ updates:
           - dependency-name: "react"
           - dependency-name: "react-native"
           - dependency-name: "react-native-*"
+          - dependency-name: "@react-native-community/*"
           - dependency-name: "@types/react"
           - dependency-name: "typescript"
           # The same version as the web app: a new one reformats the tree.
