@@ -35,6 +35,7 @@ const CHOSEN = {
     part: "projects",
     chatFilter: "unread",
     inboxFilter: "unread",
+    inboxKind: "assigned",
     myTasks: "Blocked",
     projectFilters: { p3: "Closed" },
     projectViews: { p3: { part: "milestones", closed: true } },

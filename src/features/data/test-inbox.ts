@@ -212,8 +212,10 @@ export async function fillWithTestInbox(
             },
         }),
         feed(3, t.mention[0]!, t.mention[1]!, { at: now - 20 * MINUTE }),
+        // Read already: held or swiped, it offers "Unread".
         feed(4, "Daniel Reyes", t.comment, {
             at: now - 61 * MINUTE,
+            read: true,
             type: FeedType.reply,
             surface: Surface.task,
             message: null,

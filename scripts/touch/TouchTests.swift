@@ -161,6 +161,28 @@ final class TouchTests: LaunchingTestCase {
         picture("group-held")
     }
 
+    /// A row of the Inbox that is read already. Held, its menu has "Unread": it was empty.
+    func testHoldingAReadRowOfTheInbox() {
+        app.launchArguments = [
+            "-genosTestSession", "1", "-genosTestInbox", "activities",
+            "-genosTestPath", "/inbox?view=updates",
+        ]
+        launch(app)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Daniel Reyes'"))
+            .firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 90), "the read row")
+        sleep(2)
+        // The chip over the list has the same word.
+        let unread = app.buttons.matching(NSPredicate(format: "label == 'Unread'"))
+        let before = unread.count
+        row.press(forDuration: 1)
+        sleep(2)
+        picture("inbox-read-held")
+        XCTAssertTrue(
+            app.collectionViews.buttons["Unread"].exists || unread.count > before,
+            "the menu of the held row")
+    }
+
     func button(_ part: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }

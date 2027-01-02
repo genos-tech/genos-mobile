@@ -17,28 +17,34 @@ import { retryData } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { openPeek, type Peek, peekOf } from "@/features/peek/peek";
 import { useSessionState } from "@/features/session/session";
+import { Chip } from "@/features/tasks/filter";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
 import { noticeMs } from "@/platform/screen-reader";
-import { useTestPress } from "@/platform/test-press";
+import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import type { InboxKind } from "@shared/choices";
 import { format } from "@shared/format";
-import type { Activity, Request } from "@shared/inbox";
+import { type Activity, type ActivityKind, kindOf, type Request } from "@shared/inbox";
 import { activityRow, spoken, type Target } from "@shared/inbox-row";
 
 import { ActivityCard } from "./activity-card";
 import { InboxSkeleton } from "./inbox-skeleton";
+import { KIND_ICONS, KindButton } from "./kinds";
 import { RequestCard } from "./request-card";
 import { useChatNames, useInbox, useNotKept, useRequestActions } from "./use-inbox";
 
 type Row =
     | { key: string; heading: string; count: number }
     | { key: string; request: Request }
-    | { key: string; activity: Activity; first: boolean; last: boolean };
+    | { key: string; activity: Activity; first: boolean; last: boolean }
+    /** Under the requests: the chosen kind, or what is unread of it, has no row. */
+    | { key: string; none: true };
 
 const keyOf = (row: Row) => row.key;
+const ofKindIs = (kind: ActivityKind) => (entry: Activity["entry"]) => kindOf(entry) === kind;
 
 /** A little longer than "Undo" stays, so a tap at its end still finds nothing sent. */
 const SEND_AFTER_UNDO_MS = 500;
@@ -75,6 +81,11 @@ export function InboxScreen({
         setOpened(new Set());
         setFilter(next);
     };
+    const [kind, setKind] = useChoice("inboxKind");
+    const narrow = (next: InboxKind) => {
+        setOpened(new Set());
+        setKind(next);
+    };
     const ready = state?.status === "ready";
 
     useEffect(() => {
@@ -110,19 +121,31 @@ export function InboxScreen({
         },
         [inbox, notKept, t]
     );
+    const unread = useCallback(
+        (key: string) => {
+            // No longer kept in sight as an opened one: it is new, and "Done" takes it out again.
+            setOpened((before) => {
+                const left = new Set(before);
+                return left.delete(key) ? left : before;
+            });
+            inbox?.mark(key, false).catch(notKept);
+        },
+        [inbox, notKept]
+    );
     const markAll = useCallback(() => {
         if (!inbox) return;
         haptics.selection();
         rowLeaves();
         setOpened(new Set());
-        void inbox.markAll(noticeMs() + SEND_AFTER_UNDO_MS).then((marked) => {
+        const only = kind === "all" ? undefined : ofKindIs(kind);
+        void inbox.markAll(noticeMs() + SEND_AFTER_UNDO_MS, only).then((marked) => {
             if (!marked) return;
             offerUndo(format(t.inbox.markedAll, { count: marked.count }), () => {
                 rowLeaves();
                 void marked.undo().catch(notKept);
             });
         }, notKept);
-    }, [inbox, notKept, t]);
+    }, [inbox, notKept, t, kind]);
     /** Opening it is seeing it. */
     const open = useCallback(
         (key: string, target: Target | null) => {
@@ -162,6 +185,17 @@ export function InboxScreen({
     // For the pictures: what is left with only the unread, and after "Mark all".
     useTestPress("inbox-unread", state?.activities.length ? () => show("unread") : null);
     useTestPress("inbox-mark-all", state?.unread ? markAll : null);
+    // A kind with rows in the invented inbox, and one with none.
+    const hasRows = !!state?.activities.length;
+    useTestPress("inbox-kind-mention", hasRows ? () => narrow("mention") : null);
+    useTestPress("inbox-kind-reaction", hasRows ? () => narrow("reaction") : null);
+
+    // The first read row that a swipe opens on "Unread" alone, for the simulator check.
+    const firstRead = TEST_PRESSES
+        ? state?.activities.find(
+              ({ entry, read }) => read && !(entry.kind === "feed" && entry.message)
+          )?.entry.key
+        : undefined;
 
     const remind = useCallback(
         (messageId: string) => router.push(`/remind?messageId=${messageId}`),
@@ -180,18 +214,27 @@ export function InboxScreen({
     const rows = useMemo((): Row[] => {
         if (!state || state.status !== "ready") return [];
         const { requests, open: toAnswer, unread } = state;
-        // A request waits for an answer, so it is always among what is unread.
+        // A request waits for an answer, so it is among what is unread, and no kind hides it.
+        const ofKind =
+            kind === "all"
+                ? state.activities
+                : state.activities.filter((one) => kindOf(one.entry) === kind);
         const activities =
             filter === "all"
-                ? state.activities
-                : state.activities.filter((one) => !one.read || opened.has(one.entry.key));
+                ? ofKind
+                : ofKind.filter((one) => !one.read || opened.has(one.entry.key));
+        const count = kind === "all" ? unread : ofKind.filter((one) => !one.read).length;
         return [
             ...(requests.length
                 ? [{ key: "requests", heading: t.inbox.requests, count: toAnswer }]
                 : []),
             ...requests.map((request) => ({ key: request.entry.key, request })),
             ...(activities.length
-                ? [{ key: "activities", heading: t.inbox.activities, count: unread }]
+                ? [{ key: "activities", heading: t.inbox.activities, count }]
+                : []),
+            // With no request there is no row at all, and the list itself says it.
+            ...(kind !== "all" && requests.length && !activities.length
+                ? [{ key: "none", none: true as const }]
                 : []),
             ...activities.map((activity, index) => ({
                 key: activity.entry.key,
@@ -200,7 +243,31 @@ export function InboxScreen({
                 last: index === activities.length - 1,
             })),
         ];
-    }, [state, t, filter, opened]);
+    }, [state, t, filter, opened, kind]);
+
+    const nothingShown =
+        kind !== "all" && !state?.activities.some((one) => kindOf(one.entry) === kind) ? (
+            <Message icon={KIND_ICONS[kind]} title={t.inbox.kinds.none[kind]}>
+                <Button
+                    variant="link"
+                    title={t.inbox.kinds.showAll}
+                    onPress={() => narrow("all")}
+                />
+            </Message>
+        ) : (
+            // With a kind on, not "everything here": others may still wait behind it.
+            <Message
+                icon={kind === "all" ? "checkmark.circle" : KIND_ICONS[kind]}
+                title={kind === "all" ? t.inbox.nothingUnread.title : t.inbox.kinds[kind]}
+                body={kind === "all" ? t.inbox.nothingUnread.body : t.inbox.nothingUnread.title}
+            >
+                <Button
+                    variant="link"
+                    title={t.inbox.nothingUnread.showAll}
+                    onPress={() => show("all")}
+                />
+            </Message>
+        );
 
     const offline = state?.offline ?? false;
     return (
@@ -209,7 +276,9 @@ export function InboxScreen({
                 data={rows}
                 keyExtractor={keyOf}
                 renderItem={({ item }) =>
-                    "heading" in item ? (
+                    "none" in item ? (
+                        nothingShown
+                    ) : "heading" in item ? (
                         <Heading
                             text={item.heading}
                             count={item.count}
@@ -218,7 +287,13 @@ export function InboxScreen({
                                     <Button
                                         small
                                         variant="link"
-                                        title={t.inbox.markAll}
+                                        title={
+                                            kind === "all"
+                                                ? t.inbox.markAll
+                                                : format(t.inbox.kinds.markShown, {
+                                                      count: item.count,
+                                                  })
+                                        }
                                         onPress={markAll}
                                     />
                                 ) : undefined
@@ -246,9 +321,16 @@ export function InboxScreen({
                             now={now}
                             onOpen={open}
                             onDone={done}
+                            onUnread={unread}
                             onPeek={peek}
                             onRemind={remind}
-                            testPress={item.first ? "inbox-swipe" : undefined}
+                            testPress={
+                                item.first
+                                    ? "inbox-swipe"
+                                    : item.key === firstRead
+                                      ? "inbox-swipe-read"
+                                      : undefined
+                            }
                         />
                     )
                 }
@@ -272,7 +354,20 @@ export function InboxScreen({
                                     { value: "all", label: t.inbox.filters.all },
                                     { value: "unread", label: t.inbox.filters.unread },
                                 ]}
-                            />
+                            >
+                                <KindButton value={kind} onChange={narrow} />
+                                {kind === "all" ? null : (
+                                    <Chip
+                                        name={t.inbox.kinds[kind]}
+                                        back={t.inbox.kinds.showAll}
+                                        tint={{
+                                            ground: colors.accentSubtle,
+                                            words: colors.accentText,
+                                        }}
+                                        onClear={() => narrow("all")}
+                                    />
+                                )}
+                            </Chips>
                         ) : null}
                         {ready && offline && state.asOf ? (
                             <View
@@ -295,18 +390,10 @@ export function InboxScreen({
                 }
                 ListEmptyComponent={
                     <EmptyPlace>
-                        {ready && filter === "unread" && state.activities.length ? (
-                            <Message
-                                icon="checkmark.circle"
-                                title={t.inbox.nothingUnread.title}
-                                body={t.inbox.nothingUnread.body}
-                            >
-                                <Button
-                                    variant="link"
-                                    title={t.inbox.nothingUnread.showAll}
-                                    onPress={() => show("all")}
-                                />
-                            </Message>
+                        {ready &&
+                        (filter === "unread" || kind !== "all") &&
+                        state.activities.length ? (
+                            nothingShown
                         ) : ready ? (
                             <Message
                                 icon="tray"

@@ -275,6 +275,22 @@ export const ar: Messages = {
             all: "الكل",
             unread: "غير مقروءة",
         },
+        kinds: {
+            button: "تصفية",
+            all: "كل الأنواع",
+            mention: "الإشارات",
+            comment: "التعليقات والردود",
+            assigned: "المهام المُسنَدة إليك",
+            reaction: "التفاعلات",
+            showAll: "عرض كل الأنواع",
+            markShown: "تعليم الكل كمنجز ({count})",
+            none: {
+                mention: "لا توجد إشارات",
+                comment: "لا توجد تعليقات أو ردود",
+                assigned: "لا توجد مهام مُسنَدة إليك",
+                reaction: "لا توجد تفاعلات",
+            },
+        },
         nothingUnread: {
             title: "لا يوجد غير مقروء",
             body: "اطّلعت على كل ما هنا.",

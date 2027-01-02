@@ -1,5 +1,6 @@
 /** A row of choices above a list, of which one is taken. */
-import { ScrollView } from "react-native";
+import type { ReactNode } from "react";
+import { ScrollView, View } from "react-native";
 
 import { colors, MIN_TOUCH, radius, spacing } from "@/theme";
 
@@ -12,19 +13,17 @@ export function Chips<T extends string>({
     value,
     options,
     onChange,
+    children,
 }: {
     value: T;
     options: { value: T; label: string }[];
     onChange: (value: T) => void;
+    /** After the chips, such as another filter. The row then wraps, so nothing scrolls away. */
+    children?: ReactNode;
 }) {
-    return (
-        <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            // A tap chooses also while the keyboard is up, and leaves it there.
-            keyboardShouldPersistTaps="always"
-            contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.md }}
-        >
+    const line = { gap: spacing.sm, paddingHorizontal: spacing.md };
+    const chips = (
+        <>
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
@@ -54,6 +53,25 @@ export function Chips<T extends string>({
                     </Press>
                 );
             })}
+            {children}
+        </>
+    );
+    if (children) {
+        return (
+            <View style={[line, { flexDirection: "row", flexWrap: "wrap", alignItems: "center" }]}>
+                {chips}
+            </View>
+        );
+    }
+    return (
+        <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            // A tap chooses also while the keyboard is up, and leaves it there.
+            keyboardShouldPersistTaps="always"
+            contentContainerStyle={line}
+        >
+            {chips}
         </ScrollView>
     );
 }

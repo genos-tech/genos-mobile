@@ -275,6 +275,22 @@ export const hi: Messages = {
             all: "सभी",
             unread: "अपठित",
         },
+        kinds: {
+            button: "फ़िल्टर",
+            all: "सभी प्रकार",
+            mention: "मेंशन",
+            comment: "टिप्पणियाँ और जवाब",
+            assigned: "आपको दिए गए टास्क",
+            reaction: "रिएक्शन",
+            showAll: "सभी प्रकार दिखाएँ",
+            markShown: "सभी को पूरा चिह्नित करें ({count})",
+            none: {
+                mention: "कोई मेंशन नहीं",
+                comment: "कोई टिप्पणी या जवाब नहीं",
+                assigned: "आपको कोई टास्क नहीं दिया गया",
+                reaction: "कोई रिएक्शन नहीं",
+            },
+        },
         nothingUnread: {
             title: "कुछ भी अपठित नहीं",
             body: "आप यहाँ सब कुछ देख चुके हैं।",

@@ -275,6 +275,22 @@ export const es: Messages = {
             all: "Todo",
             unread: "No leído",
         },
+        kinds: {
+            button: "Filtrar",
+            all: "Todos los tipos",
+            mention: "Menciones",
+            comment: "Comentarios y respuestas",
+            assigned: "Tareas que te asignaron",
+            reaction: "Reacciones",
+            showAll: "Mostrar todos los tipos",
+            markShown: "Marcar todo como hecho ({count})",
+            none: {
+                mention: "No hay menciones",
+                comment: "No hay comentarios ni respuestas",
+                assigned: "No te han asignado tareas",
+                reaction: "No hay reacciones",
+            },
+        },
         nothingUnread: {
             title: "Nada sin leer",
             body: "Aquí ya lo has visto todo.",

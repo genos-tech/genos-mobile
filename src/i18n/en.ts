@@ -274,6 +274,23 @@ export const en = {
         markedAll: "{count} marked done",
         /** Above the list: everything, or only what was not seen. */
         filters: { all: "All", unread: "Unread" },
+        /** Narrowing the activities to one kind. `all` is every kind. */
+        kinds: {
+            button: "Filter",
+            all: "Everything",
+            mention: "Mentions",
+            comment: "Comments and replies",
+            assigned: "Tasks given to you",
+            reaction: "Reactions",
+            showAll: "Show everything",
+            markShown: "Mark all as done ({count})",
+            none: {
+                mention: "No mentions",
+                comment: "No comments or replies",
+                assigned: "No tasks given to you",
+                reaction: "No reactions",
+            },
+        },
         nothingUnread: {
             title: "Nothing unread",
             body: "You’ve seen everything here.",
