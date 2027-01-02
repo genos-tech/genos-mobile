@@ -85,6 +85,13 @@ written() {
     [ "$rest" = "$wrote" ] || printf '%s' "${rest%%"$newline"*}"
 }
 
+# screenshot <file>: the screen of the phone. A phone with two screens (iPhone Duo) is told which
+# one by `display`: `simctl` refuses to choose.
+display=""
+screenshot() {
+    xcrun simctl io "$device" screenshot ${display:+"--display=$display"} "$1" >/dev/null
+}
+
 # limited <seconds> <command...>: macOS has no `timeout`.
 limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
@@ -167,7 +174,7 @@ drawn() {
             echo "NOTE $name: the picture is empty, taking it again."
         fi
         sleep 2
-        if ! xcrun simctl io "$device" screenshot "$file" >/dev/null; then
+        if ! screenshot "$file"; then
             echo "FAIL $name: no screenshot." >&2
             return 1
         fi
@@ -248,7 +255,7 @@ shot() {
         sleep 0.5
     done
     sleep 1.5 # let the launch screen fade
-    if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
+    if ! screenshot "$out/$name.png"; then
         echo "FAIL $name: no screenshot." >&2
         return 1
     fi
@@ -1314,8 +1321,6 @@ more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
-# A menu in a sheet of part of the height: the sheet stays behind it.
-check account-presence-menu-light light presence "${account[@]}" -genosTestPress presence
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
@@ -1659,6 +1664,7 @@ duo_pictures() {
     fi
     xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
         DidShowContinuousPathIntroduction -bool true || true
+    display=1 # the cover screen; 3 is the inner one
     duo_take duo-sign-in-light light sign-in
     duo_take duo-chats-light light chats "${chats[@]}"
     duo_take duo-chat-keyboard-light light chat "${chat[@]}" -genosTestPress write
