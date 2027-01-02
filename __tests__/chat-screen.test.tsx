@@ -1381,6 +1381,12 @@ test("a reply can also be sent to the chat, once", async () => {
     await fireEvent.changeText(screen.getByLabelText("Message"), "For everyone");
     const box = () => screen.getByRole("checkbox", { name: "Also send to the chat" });
     expect(box()).not.toBeChecked();
+    // Nothing to send, or a name being chosen: the box is out of the way.
+    await fireEvent.changeText(screen.getByLabelText("Message"), "");
+    expect(screen.queryByRole("checkbox", { name: "Also send to the chat" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Message"), "For @");
+    expect(screen.queryByRole("checkbox", { name: "Also send to the chat" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Message"), "For everyone");
     await fireEvent.press(box());
     expect(box()).toBeChecked();
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));

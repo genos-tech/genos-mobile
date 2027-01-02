@@ -577,7 +577,8 @@ export function Composer({
             ) : null}
             <FilterLine text={stopped.text ?? notice} />
             {offered.length ? <Choices choices={offered} onPick={pick} /> : null}
-            {reply && (typing || written !== "" || !!chosen?.files.length) ? (
+            {/* Only once there is something to send, and not while a name is being chosen. */}
+            {reply && !offered.length && (written.trim() !== "" || !!chosen?.files.length) ? (
                 <AlsoInChat
                     on={alsoInChat}
                     onPress={() => {
