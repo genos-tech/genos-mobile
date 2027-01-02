@@ -44,8 +44,20 @@ export interface MenuItem {
     destructive?: boolean;
 }
 
+/** A choice with choices of its own, which open from it. */
+export interface MenuSub {
+    title: string;
+    items: MenuItem[];
+    icon?: SymbolViewProps["name"] & string;
+    /** The first of a group of its own, under a line. */
+    apart?: boolean;
+}
+
+export type MenuEntry = MenuItem | MenuSub;
+
 interface NativeItem extends Omit<MenuItem, "run" | "apart"> {
     key: string;
+    items?: NativeItem[];
 }
 
 interface NativeProps {
@@ -65,11 +77,31 @@ interface NativeProps {
  * What was chosen is told by its words and not by its place: the choices can change while the menu
  * is open, and another one must not run in place of the one that was tapped.
  */
-const withKeys = (items: MenuItem[]) =>
+const withKeys = <Item extends { title: string }>(items: Item[], under = "") =>
     items.map((item, index) => {
         const same = items.slice(0, index).filter(({ title }) => title === item.title).length;
-        return { ...item, key: `${item.title}#${same}` };
+        return { ...item, key: `${under}${item.title}#${same}` };
     });
+
+/** What one choice is to the system, with those that open from it. */
+function toNative(item: MenuEntry & { key: string }): NativeItem {
+    if ("items" in item) {
+        const { apart: _, items, ...sub } = item;
+        const under = `${item.key}/`;
+        return {
+            ...sub,
+            items: withKeys(items, under).map(({ run: _, apart: __, ...one }) => one),
+        };
+    }
+    const { run: _, apart: __, ...one } = item;
+    return one;
+}
+
+/** The one with this key, among the choices and those that open from them. */
+const chosenBy = (items: MenuEntry[], key: string): MenuItem | undefined =>
+    withKeys(items)
+        .flatMap((item) => ("items" in item ? withKeys(item.items, `${item.key}/`) : [item]))
+        .find((item) => item.key === key);
 
 const NativeMenu: ComponentType<NativeProps> | null =
     Platform.OS === "ios" ? requireNativeView<NativeProps>("GenosMenu") : null;
@@ -97,7 +129,7 @@ export function Menu({
     value?: string;
     /** Small, over the choices. Only for what the button itself does not say. */
     title?: string;
-    items: MenuItem[];
+    items: MenuEntry[];
     disabled?: boolean;
     /** The simulator job opens it by this name, and fails if it is not open for the picture. */
     testPress?: string;
@@ -108,7 +140,17 @@ export function Menu({
     const cancel = useMessages().chat.cancel;
     const [pressed, setPressed] = useState(false);
     const native = useRef<{ open: () => Promise<boolean> }>(null);
-    const list = () => choose(title ?? label, items, cancel);
+    // A list from the bottom has no choices inside a choice: it opens a second list.
+    const list = () =>
+        choose(
+            title ?? label,
+            items.map((item) =>
+                "items" in item
+                    ? { title: item.title, run: () => choose(item.title, item.items, cancel) }
+                    : item
+            ),
+            cancel
+        );
     const open = () => {
         // A system that cannot open a menu by itself shows its list from the bottom instead.
         if (!native.current) list();
@@ -137,9 +179,9 @@ export function Menu({
     }
     const groups: NativeItem[][] = [[]];
     const last: NativeItem[] = [];
-    for (const { run: _, apart, ...item } of withKeys(items)) {
-        if (apart) groups.push([]);
-        (item.destructive ? last : groups.at(-1)!).push(item);
+    for (const item of withKeys(items)) {
+        if (item.apart) groups.push([]);
+        ("destructive" in item && item.destructive ? last : groups.at(-1)!).push(toNative(item));
     }
     return (
         <View style={style} onStartShouldSetResponder={() => true}>
@@ -153,11 +195,7 @@ export function Menu({
                 heading={title}
                 disabled={disabled}
                 groups={[...groups, last].filter((group) => group.length)}
-                onChoose={({ nativeEvent }) =>
-                    withKeys(items)
-                        .find(({ key }) => key === nativeEvent.key)
-                        ?.run()
-                }
+                onChoose={({ nativeEvent }) => chosenBy(items, nativeEvent.key)?.run()}
                 onPressed={({ nativeEvent }) => setPressed(nativeEvent.pressed)}
                 // For the tests only: the system reads `name` of the button inside.
                 accessibilityLabel={label}

@@ -4,7 +4,7 @@ import { ActionSheetIOS, Pressable, Text } from "react-native";
 
 import { Menu, type MenuHandle, type MenuItem } from "@/components/menu";
 
-import { chooseFrom, menuChoices } from "./helpers/menu";
+import { chooseFrom, menuChoices, subChoices } from "./helpers/menu";
 
 const mockOpen = jest.fn();
 jest.mock("expo", () => {
@@ -101,4 +101,16 @@ test("the row it stands in opens it, and does not take its taps", async () => {
     mockOpen.mockResolvedValue(false);
     await act(async () => ref.current!.open());
     expect(sheet.mock.calls[0]![0]).toMatchObject({ title: "Status" });
+});
+
+test("a choice can hold choices of its own, and each does its thing", async () => {
+    await render(
+        <Menu label="Comment" items={[{ title: "Keep for later…", items }]}>
+            <Text>…</Text>
+        </Menu>
+    );
+    expect(menuChoices("Comment")).toEqual(["Keep for later…"]);
+    expect(subChoices("Comment", "Keep for later…")).toEqual(["Delete", "Open", "Closed"]);
+    await chooseFrom("Comment", "Closed");
+    expect(run.mock.calls).toEqual([["closed"]]);
 });

@@ -22,11 +22,14 @@ export function ProfileHead({
     name,
     icon,
     line,
+    status,
 }: {
     picture: ReactNode;
     name: string;
     icon?: SymbolViewProps["name"];
     line?: string | null;
+    /** Right under the name: what to know before one writes or calls. */
+    status?: ReactNode;
 }) {
     return (
         <View
@@ -45,6 +48,7 @@ export function ProfileHead({
             >
                 {name}
             </ThemedText>
+            {status}
             {line ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                     {icon ? (

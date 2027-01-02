@@ -51,4 +51,14 @@ struct MenuChoice: Record {
     @Field var level: Double?
     @Field var chosen: Bool = false
     @Field var destructive: Bool = false
+    /// Choices of its own, which open from it.
+    @Field var items: [MenuLeaf] = []
+}
+
+/// A choice inside another one. It has nothing inside itself.
+struct MenuLeaf: Record {
+    @Field var key: String = ""
+    @Field var title: String = ""
+    @Field var icon: String?
+    @Field var destructive: Bool = false
 }

@@ -687,7 +687,18 @@ const openMenu = async (text: string) => {
 const choice = (name: string) => screen.queryByRole("menuitem", { name });
 /** The message goes back to its row first. */
 const menuGone = () => act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+const names = () =>
+    screen.getAllByRole("menuitem").map((one) => one.props.accessibilityLabel as string);
+/** The row that opens more choices; what is set already is said after its name. */
+const openGroup = (name: "Keep for later…" | "More…") =>
+    fireEvent.press(screen.getByRole("menuitem", { name: new RegExp(`^${name}`) }));
+const KEPT = /^(Flag for later|Remove flag|Mark done|Remind|Add to To-Do|Create task)/;
+/** Chooses one, also one that stands behind a group. */
 const pick = async (name: string) => {
+    if (!choice(name)) {
+        if (KEPT.test(name)) await openGroup("Keep for later…");
+        else await openGroup("More…");
+    }
     await fireEvent.press(choice(name)!);
     await menuGone();
 };
@@ -702,28 +713,51 @@ test("the menu of a message has what this person can do with it", async () => {
     await show();
     const offered = async (text: string) => {
         await openMenu(text);
-        const names = screen
-            .getAllByRole("menuitem")
-            .map((one) => one.props.accessibilityLabel as string);
+        const first = names();
+        await openGroup("Keep for later…");
+        const kept = names().slice(1);
         await fireEvent.press(screen.getByRole("button", { name: "Close" }));
         await menuGone();
         expect(screen.queryAllByRole("menuitem")).toEqual([]);
-        return names;
+        return { first, kept };
     };
-    const later = ["Ask Genos", "Flag for later", "Remind me…", "Add to To-Do", "Create task"];
-    expect(await offered("Text 1")).toEqual(["Reply in thread", "Copy", "Copy link", ...later]);
-    expect(await offered("Text 2")).toEqual([
-        ...["Reply in thread", "Copy", "Copy link", "Edit"],
-        ...later,
-        "Delete",
-    ]);
+    // Without pins, the link is the only rare thing, and stands in the menu itself.
+    const end = ["Ask Genos", "Keep for later…", "Copy link"];
+    const kept = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
+    expect(await offered("Text 1")).toEqual({ first: ["Reply in thread", "Copy", ...end], kept });
+    expect(await offered("Text 2")).toEqual({
+        first: ["Reply in thread", "Copy", "Edit", ...end, "Delete"],
+        kept,
+    });
     // Others have answered it.
-    expect(await offered("Text 3")).toEqual([
-        ...["Reply in thread", "Copy", "Copy link", "Edit"],
-        ...later,
-    ]);
+    expect(await offered("Text 3")).toEqual({
+        first: ["Reply in thread", "Copy", "Edit", ...end],
+        kept,
+    });
     // It is a task already.
-    expect(await offered("Print signs")).toEqual(["Copy", "Copy link", ...later.slice(0, 4)]);
+    expect(await offered("Print signs")).toEqual({
+        first: ["Copy", ...end],
+        kept: kept.slice(0, 3),
+    });
+});
+
+test("pin and the link are behind “More…”, and back leads to the first menu", async () => {
+    const { data } = await setup([message(1)]);
+    pinnedIn(data);
+    await show();
+    await openMenu("Text 1");
+    const first = names();
+    expect(first).toEqual(["Reply in thread", "Copy", "Ask Genos", "Keep for later…", "More…"]);
+    await openGroup("More…");
+    expect(names()).toEqual(["Back, More…", "Copy link", "Pin for everyone"]);
+    await fireEvent.press(choice("Back, More…")!);
+    expect(names()).toEqual(first);
+    await openGroup("More…");
+    await pick("Copy link");
+    expect(screen.getByText("Link copied")).toBeOnTheScreen();
+    // The next time it opens at the first menu again.
+    await openMenu("Text 1");
+    expect(names()).toEqual(first);
 });
 
 const CHAT_LINK = "https://genosai.dev/workspace/chat/dm/c1";
@@ -760,6 +794,8 @@ test("a flag shows on the message at once, and is taken off or marked done there
     expect(screen.getByTestId("mark-flagged")).toBeOnTheScreen();
     expect(screen.getByLabelText(/Text 1\. Flagged$/)).toBeOnTheScreen();
     await openMenu("Text 1");
+    // Seen before the group is opened.
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Keep for later…, Flagged" }));
     expect(choice("Flag for later")).toBeNull();
     await pick("Remove flag");
     expect(did).toHaveBeenLastCalledWith("flag.remove", { message_id: "m00001" });
@@ -795,6 +831,10 @@ test("a reminder that is set shows on the message and in its menu", async () => 
     await show();
     expect(screen.getByLabelText(/Flagged\. Reminder: Tomorrow \d+:00/)).toBeOnTheScreen();
     await openMenu("Text 1");
+    expect(
+        screen.getByRole("menuitem", { name: /^Keep for later…, Flagged, Reminder: Tomorrow/ })
+    ).toBeOnTheScreen();
+    await openGroup("Keep for later…");
     await pick(screen.getByRole("menuitem", { name: /^Reminder: / }).props.accessibilityLabel);
     expect(mockRouter.push).toHaveBeenLastCalledWith("/remind?messageId=m00001");
 });
@@ -2440,7 +2480,9 @@ test("the menu of a message that was written through an AI app pins it too", asy
     ).toBeOnTheScreen();
     expect(screen.getByTestId("mark-pinned", { includeHiddenElements: true })).toBeOnTheScreen();
     await openMenu("Text 1");
-    for (const name of ["Copy link", "Unpin for everyone", "Report message"]) {
+    expect(choice("Report message")).toBeOnTheScreen();
+    await openGroup("More…");
+    for (const name of ["Copy link", "Unpin for everyone"]) {
         expect(choice(name)).toBeOnTheScreen();
     }
 });

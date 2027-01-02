@@ -629,6 +629,8 @@ export const en = {
         reminderSet: "Reminder: {time}",
         addToTodo: "Add to To-Do",
         createTask: "Create task",
+        keepLater: "Keep for later…",
+        moreActions: "More…",
         messageFrom: "Message from {name}",
         /** Written before the link to a message, in a to-do, a task or a note. */
         source: {
@@ -649,7 +651,7 @@ export const en = {
         offline: "Offline. Flagged messages as of {time}",
         empty: {
             title: "No flagged messages",
-            body: "Hold a message and choose Flag for later.",
+            body: "Hold a message, choose Keep for later, then Flag for later.",
         },
         failed: {
             title: "Couldn’t load your flagged messages",
@@ -1697,6 +1699,8 @@ export const en = {
         title: "Profile",
         message: "Message",
         noChat: "The chat could not be opened. Try again.",
+        call: "Call",
+        noCall: "The call could not be opened. Try again.",
         status: "Status",
         time: "Local time",
         joined: "Joined",

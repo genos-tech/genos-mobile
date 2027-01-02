@@ -627,6 +627,8 @@ export const hi: Messages = {
         reminderSet: "रिमाइंडर: {time}",
         addToTodo: "टू-डू में जोड़ें",
         createTask: "टास्क बनाएँ",
+        keepLater: "बाद के लिए रखें…",
+        moreActions: "और…",
         messageFrom: "{name} का मेसेज",
         source: {
             direct: "डीएम से",
@@ -646,7 +648,7 @@ export const hi: Messages = {
         offline: "ऑफ़लाइन। {time} तक के फ्लैग किए गए मेसेज",
         empty: {
             title: "कोई फ्लैग किया गया मेसेज नहीं",
-            body: "किसी मेसेज को दबाकर रखें और “बाद के लिए फ्लैग करें” चुनें।",
+            body: "किसी मेसेज को दबाकर रखें, “बाद के लिए रखें” चुनें, फिर “बाद के लिए फ्लैग करें”।",
         },
         failed: {
             title: "आपके फ्लैग किए गए मेसेज लोड नहीं हो सके",
@@ -1709,6 +1711,8 @@ export const hi: Messages = {
         title: "प्रोफ़ाइल",
         message: "मेसेज",
         noChat: "चैट नहीं खुल सकी। फिर कोशिश करें।",
+        call: "कॉल करें",
+        noCall: "कॉल नहीं खुल सकी। फिर कोशिश करें।",
         status: "स्थिति",
         time: "स्थानीय समय",
         joined: "शामिल हुए",

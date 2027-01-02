@@ -503,13 +503,15 @@ check chat-group-dark dark chat "${group_chat[@]}"
 check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
 largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
-# Who somebody is, and who a group such as "@design" stands for.
-person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
+# Who somebody is, and who a group such as "@design" stands for. With calls on: "Message" and
+# "Call" stand side by side. "Call" opens the window before a call.
+person=(-genosTestSession 1 -genosTestHuddle live -genosTestPath "/person/Ben%20Okafor")
 check person-light light person "${person[@]}"
 check person-dark dark person "${person[@]}"
-check person-japanese light person -genosTestSession 1 \
+check person-japanese light person -genosTestSession 1 -genosTestHuddle live \
     -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
 largest person-large-text light person "${person[@]}"
+check person-call-light light person-call "${person[@]}" -genosTestPress person-call
 
 # One's own page, and what is changed from it.
 own=(-genosTestSession 1 -genosTestPath /person/test-user)
@@ -618,6 +620,13 @@ check message-menu-light light message-menu "${chat[@]}" -genosTestPress message
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
     "${japanese[@]}"
+# What is behind "Keep for later…" (of a flagged message) and "More…", in the same card.
+keep=("${chat[@]}" -genosTestPress message-menu-keep)
+check message-keep-light light message-menu-keep "${keep[@]}"
+check message-keep-dark dark message-menu-keep "${keep[@]}"
+check message-keep-japanese light message-menu-keep "${keep[@]}" "${japanese[@]}"
+largest message-keep-large-text light message-menu-keep "${keep[@]}"
+check message-more-light light message-menu-more "${chat[@]}" -genosTestPress message-menu-more
 # One that is flagged, with a reminder.
 check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
 check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
@@ -1450,6 +1459,13 @@ more check safety-person-japanese light safety-person "${safety[@]}" "${kenichi[
     -genosTestPress safety-person
 more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[@]}" \
     -genosTestPress safety-person
+# The same two at the top of the page, behind "…".
+check person-menu-light light person-menu "${safety[@]}" "${ben[@]}" -genosTestPress person-menu
+more check person-menu-dark dark person-menu "${safety[@]}" "${ben[@]}" -genosTestPress person-menu
+more check person-menu-japanese light person-menu "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress person-menu
+more largest person-menu-large-text light person-menu "${safety[@]}" "${ben[@]}" \
+    -genosTestPress person-menu
 check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
     -genosTestPress safety-person
 check safety-block-light light safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block

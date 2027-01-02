@@ -7,7 +7,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 
-import type { MenuItem } from "@/components/menu";
+import type { MenuEntry, MenuItem } from "@/components/menu";
 import { useDataState } from "@/features/data/data";
 import { pickEmoji } from "@/features/emoji/pick";
 import { useFlags, useTell } from "@/features/flags/use-flags";
@@ -176,7 +176,25 @@ export function useCommentActions(
                   },
               }));
 
-    const itemsOf = (comment: TaskComment, ask?: AiAsk): MenuItem[] => {
+    /** Flag, reminder and to-do behind one row, as in the menu of a message. */
+    const keep = (comment: TaskComment, link: string | null): MenuEntry[] => {
+        const items: MenuItem[] = [
+            ...marks(comment),
+            ...(link
+                ? [
+                      {
+                          title: t.chat.addToTodo,
+                          icon: "checklist" as const,
+                          run: () => toDo(comment, link),
+                      },
+                  ]
+                : []),
+        ];
+        // One thing alone stands in the menu itself.
+        return items.length > 1 ? [{ title: t.chat.keepLater, icon: "bookmark", items }] : items;
+    };
+
+    const itemsOf = (comment: TaskComment, ask?: AiAsk): MenuEntry[] => {
         const mine = !!tasks?.me && comment.by.userId === tasks.me;
         const link = address ? `${address}/comment/${comment.id}` : null;
         return [
@@ -191,13 +209,12 @@ export function useCommentActions(
                 icon: "doc.on.doc",
                 run: () => void Clipboard.setStringAsync(wordsOf(comment)),
             },
-            ...(link
-                ? [{ title: t.tasks.copyLink, icon: "link", run: () => copyLink(link) }]
+            ...(mine
+                ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(comment) }]
                 : []),
-            ...(mine ? [{ title: t.chat.edit, icon: "pencil", run: () => edit(comment) }] : []),
-            ...marks(comment),
+            ...keep(comment, link),
             ...(link
-                ? [{ title: t.chat.addToTodo, icon: "checklist", run: () => toDo(comment, link) }]
+                ? [{ title: t.tasks.copyLink, icon: "link" as const, run: () => copyLink(link) }]
                 : []),
             ...(mine
                 ? [

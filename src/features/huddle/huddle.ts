@@ -192,6 +192,9 @@ export function stopHuddles(): void {
     tell();
 }
 export const refreshHuddles = (): void => void parts?.huddles.refresh();
+/** Whether people are in a call of this chat now. */
+export const isLive = (channelId: string): boolean =>
+    !!parts?.huddles.get().byChannel.get(channelId)?.participants.length;
 export const onHuddleEvent = (name: string, payload: unknown): void =>
     parts?.huddles.onEvent(name, payload);
 /** By a notification: the live connection may have missed it. */
