@@ -21,6 +21,7 @@ import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
 import {
     answersOf,
+    taskName,
     type Tidy,
     type TidyAnswer,
     type TidyEntry,
@@ -111,7 +112,7 @@ export function TidyAnswers({
                 return openTidyPlace(router, line, run.allowNone);
             case "pickDate":
                 return openDay(router, {
-                    title: `${run.move.displayId} · ${w.dateField}`,
+                    title: `${taskName(run.move, 24)} · ${w.dateField}`,
                     day: null,
                     ahead: run.move.field === "due_date",
                     onPick: (day) => day && void tidy.moveDate(line, run.move, day, true),

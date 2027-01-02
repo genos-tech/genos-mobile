@@ -5,6 +5,7 @@
  * so that it and its Undo are still there after the app is closed.
  */
 import { type Api, ApiError } from "./api";
+import { clip } from "./format";
 import { STATUSES, type Status } from "./task-server";
 
 const DATE_CODES = ["due_before_start", "due_after_milestone", "due_before_blocker"] as const;
@@ -24,6 +25,8 @@ export interface TidyMove {
     who: "task" | "start" | "due" | "other" | "milestone";
     taskId: number;
     displayId: string;
+    /** Empty from a server that does not send it. */
+    title: string;
     field: "due_date" | "start_date";
     /** "" when the person picks the day. */
     to: string;
@@ -88,10 +91,21 @@ function moveOf(value: unknown): TidyMove | null {
         field,
         taskId,
         displayId: words(value.display_id, 24),
+        title: words(value.title, 240),
         to: day(value.to),
         owner: words(value.owner, 100),
     };
 }
+
+/** What a button or a sentence calls a task: its title cut short, else its number. */
+export const taskName = (task: { title: string; displayId: string }, most = 40): string =>
+    clip(task.title, most) || task.displayId;
+
+/** One of two tasks that read alike: by its number when the titles would not tell them apart. */
+export const pairName = (
+    one: { title: string; displayId: string },
+    [a, b]: { title: string }[]
+): string => (a!.title === b!.title ? one.displayId : taskName(one));
 
 /** A button is drawn only when everything it sends is whole. */
 function fixOf(value: unknown): TidyFix | null {
@@ -239,12 +253,12 @@ export function answersOf(line: TidyLine, today: string): TidyAnswer[] {
             return [status("close", { say: "closeIt" }, "Closed"), keep({ say: "keepOpen" })];
         case "no_place": {
             const parent = fix.parent;
-            const place = parent ? [parent.displayId, parent.title].filter(Boolean).join(" ") : "";
+            const place = parent ? taskName(parent) : "";
             return [
                 parent
                     ? {
                           id: "put",
-                          label: { say: "putUnder", place: parent.displayId },
+                          label: { say: "putUnder", place: taskName(parent, 24) },
                           ask: fix.owner ? { say: "put", owner: fix.owner, place } : null,
                           run: { kind: "put", parentId: parent.taskId, place },
                       }
@@ -286,7 +300,7 @@ export function answersOf(line: TidyLine, today: string): TidyAnswer[] {
                     id: `${move.taskId}.${move.field}`,
                     label: { say: "date", move, who, date },
                     ask: move.owner
-                        ? { say: "date", owner: move.owner, task: move.displayId, date }
+                        ? { say: "date", owner: move.owner, task: taskName(move), date }
                         : null,
                     run: date ? { kind: "date", move, date } : { kind: "pickDate", move },
                 };
@@ -540,7 +554,7 @@ export function createTidy(options: {
                 },
                 (data) => ({
                     kind: "date",
-                    task: move.displayId,
+                    task: taskName(move),
                     date,
                     still: data.still === true,
                 })
@@ -653,7 +667,7 @@ export function createTidy(options: {
                 (data) => ({
                     kind: "same",
                     mode: data.mode === "link_only" ? "link_only" : "mark",
-                    task: read.drop.displayId,
+                    task: pairName(read.drop, [read.keep, read.drop]),
                 })
             ),
 

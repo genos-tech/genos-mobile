@@ -35,3 +35,14 @@ export function format(template: string, values: Record<string, string | number>
             values[key] === undefined ? "" : String(values[key])
         );
 }
+
+/** At most `most` characters, ending in "…" when some were left out. Never half an emoji. */
+export function clip(text: string, most: number): string {
+    const letters = Array.from(text.trim());
+    return letters.length > most
+        ? `${letters
+              .slice(0, most - 1)
+              .join("")
+              .trimEnd()}…`
+        : text.trim();
+}

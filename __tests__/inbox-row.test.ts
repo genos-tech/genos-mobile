@@ -94,6 +94,22 @@ test("what happened outside a chat: tasks and notes", () => {
     );
 });
 
+test("a task is named by its title when the server sends it, cut when long", () => {
+    const on = (meta: Row) =>
+        activity("a", {
+            channelId: null,
+            message: null,
+            surfaceType: 5,
+            activityType: 1,
+            meta: { displayId: "KSK-207", taskId: 207, isComment: true, ...meta },
+        });
+    expect(says(on({ taskTitle: "Hours" }))).toBe("Ben Okafor commented on Hours");
+    expect(says(on({ taskTitle: "" }))).toBe("Ben Okafor commented on KSK-207");
+    const long = says(on({ taskTitle: "Opening hours ".repeat(8) }));
+    expect(long).toMatch(/^Ben Okafor commented on Opening hours .*…$/);
+    expect(long.length).toBeLessThanOrEqual("Ben Okafor commented on ".length + 48);
+});
+
 test("a reaction, a photo, a deleted message and a person who left", () => {
     expect(says(activity("a", { activityType: 2, meta: { emoji: "🎉" } }))).toBe(
         "Ben Okafor reacted 🎉 to your message"
@@ -296,7 +312,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         kind: "comment",
         items: [{ ...task, id: 31 }],
     });
-    expect(says(comment)).toBe("Claude commented on KSK-1");
+    expect(says(comment)).toBe("Claude commented on Order paper");
     expect(row(comment).target).toEqual({
         app: { screen: "task", id: "1", commentId: "31", projectId: "4" },
     });
