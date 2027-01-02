@@ -60,8 +60,8 @@ const push = production || process.env.APP_PUSH === "1";
 
 /** What iOS shows when the app asks to use something. In the other languages under `locales`. */
 const USES = {
-    NSCameraUsageDescription: "To take a photo for a message, and to be seen in a huddle.",
-    NSMicrophoneUsageDescription: "To be heard in a huddle.",
+    NSCameraUsageDescription: "To take a photo for a message, and to be seen in a call.",
+    NSMicrophoneUsageDescription: "To be heard in a call.",
     NSPhotoLibraryUsageDescription: "To add photos you choose to a message.",
 };
 
@@ -109,8 +109,8 @@ const config: ExpoConfig = {
         ja: {
             ios: {
                 NSCameraUsageDescription:
-                    "メッセージに添付する写真の撮影と、ハドルで映像を届けるために使用します。",
-                NSMicrophoneUsageDescription: "ハドルで声を届けるために使用します。",
+                    "メッセージに添付する写真の撮影と、通話で映像を届けるために使用します。",
+                NSMicrophoneUsageDescription: "通話で声を届けるために使用します。",
                 NSPhotoLibraryUsageDescription:
                     "選択した写真をメッセージに添付するために使用します。",
             },
@@ -118,16 +118,16 @@ const config: ExpoConfig = {
         es: {
             ios: {
                 NSCameraUsageDescription:
-                    "Para hacer una foto para un mensaje y para que te vean en un huddle.",
-                NSMicrophoneUsageDescription: "Para que te oigan en un huddle.",
+                    "Para hacer una foto para un mensaje y para que te vean en una llamada.",
+                NSMicrophoneUsageDescription: "Para que te oigan en una llamada.",
                 NSPhotoLibraryUsageDescription: "Para añadir a un mensaje las fotos que elijas.",
             },
         },
         fr: {
             ios: {
                 NSCameraUsageDescription:
-                    "Pour prendre une photo à joindre à un message et pour être vu dans un huddle.",
-                NSMicrophoneUsageDescription: "Pour être entendu dans un huddle.",
+                    "Pour prendre une photo à joindre à un message et pour être vu pendant un appel.",
+                NSMicrophoneUsageDescription: "Pour être entendu pendant un appel.",
                 NSPhotoLibraryUsageDescription:
                     "Pour ajouter à un message les photos que vous choisissez.",
             },
@@ -135,23 +135,22 @@ const config: ExpoConfig = {
         "zh-Hans": {
             ios: {
                 NSCameraUsageDescription:
-                    "用于拍摄要添加到消息中的照片，以及在抱团通话中让他人看到您。",
-                NSMicrophoneUsageDescription: "用于在抱团通话中让他人听到您。",
+                    "用于拍摄要添加到消息中的照片，以及在通话中让他人看到您。",
+                NSMicrophoneUsageDescription: "用于在通话中让他人听到您。",
                 NSPhotoLibraryUsageDescription: "用于将您选择的照片添加到消息中。",
             },
         },
         hi: {
             ios: {
-                NSCameraUsageDescription: "संदेश के लिए फ़ोटो लेने और हडल में दिखाई देने के लिए।",
-                NSMicrophoneUsageDescription: "हडल में सुनाई देने के लिए।",
+                NSCameraUsageDescription: "संदेश के लिए फ़ोटो लेने और कॉल में दिखाई देने के लिए।",
+                NSMicrophoneUsageDescription: "कॉल में सुनाई देने के लिए।",
                 NSPhotoLibraryUsageDescription: "आपकी चुनी हुई फ़ोटो संदेश में जोड़ने के लिए।",
             },
         },
         ar: {
             ios: {
-                NSCameraUsageDescription:
-                    "لالتقاط صورة لرسالة، ولكي يراك الآخرون في مكالمة الهدل.",
-                NSMicrophoneUsageDescription: "لكي يسمعك الآخرون في مكالمة الهدل.",
+                NSCameraUsageDescription: "لالتقاط صورة لرسالة، ولكي يراك الآخرون في المكالمة.",
+                NSMicrophoneUsageDescription: "لكي يسمعك الآخرون في المكالمة.",
                 NSPhotoLibraryUsageDescription: "لإضافة الصور التي تختارها إلى رسالة.",
             },
         },

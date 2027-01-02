@@ -10,8 +10,8 @@ export const icons = {
     /** "Mark as done". The empty circle is only the status Open. */
     done: "checkmark.circle",
     doneFilled: "checkmark.circle.fill",
-    /** A huddle: the web's headset. */
-    huddle: "headphones",
-    /** One's own screen in a huddle: FaceTime's sign for it. */
+    /** A call (a huddle in the code): the web's phone. */
+    huddle: "phone",
+    /** One's own screen in a call: FaceTime's sign for it. */
     shareScreen: "rectangle.inset.filled.and.person.filled",
 } as const;

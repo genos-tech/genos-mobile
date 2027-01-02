@@ -1635,7 +1635,7 @@ export const zh: Messages = {
         roles: {
             owner: "所有者",
             editor: "编辑者",
-            viewer: "查看者",
+            viewer: "成员",
             guest: "访客",
         },
         from: "来自 {team}",
@@ -1655,7 +1655,7 @@ export const zh: Messages = {
             taken: "此团队中已有其他项目使用该名称或代号。",
             forbidden: "你已无法在此项目中执行此操作。",
             roles: {
-                editor: "可以编辑项目、更改角色和移除查看者",
+                editor: "可以编辑项目、更改角色和移除成员",
                 viewer: "参与项目工作，并可以添加成员",
             },
             seen: "你添加的人可以看到项目的任务、笔记和聊天。",
@@ -1846,7 +1846,7 @@ export const zh: Messages = {
             forbidden: "你已无法在此聊天中执行此操作。",
             person: "管理 {name}",
             roles: {
-                editor: "可以编辑群组、更改角色和移除查看者",
+                editor: "可以编辑群组、更改角色和移除成员",
                 viewer: "可以发消息和添加成员",
             },
             roleFailed: "无法更改该成员的角色。",

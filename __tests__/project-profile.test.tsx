@@ -142,7 +142,7 @@ test("the page says what the project is and who is in it", async () => {
     expect(screen.getByText("Kiosk launch")).toBeOnTheScreen();
     expect(screen.getByText("Private")).toBeOnTheScreen();
     expect(screen.getByLabelText("Mika, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Clara, Viewer, From Print")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Clara, Member, From Print")).toBeOnTheScreen();
     expect(screen.getByLabelText("Code, KSK")).toBeOnTheScreen();
     expect(screen.getByLabelText("Working days, Mon, Wed, Fri")).toBeOnTheScreen();
     expect(screen.getByLabelText("Tags, Hardware")).toBeOnTheScreen();

@@ -199,8 +199,8 @@ test("the owner has everything, in the order of the web", async () => {
     serve();
     await page();
     expect(button("Edit")).toBeOnTheScreen();
-    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Viewer", "Remove"]);
-    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Viewer", "Remove"]);
+    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Member", "Remove"]);
+    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Member", "Remove"]);
     // Not of themselves.
     expect(screen.getAllByLabelText(MANAGE, { includeHiddenElements: true })).toHaveLength(3);
     const names = screen
@@ -219,7 +219,7 @@ test("an editor changes the group and roles, and takes out viewers only", async 
     serve("b", "editor");
     await page();
     expect(button("Edit")).toBeOnTheScreen();
-    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Viewer", "Remove"]);
+    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Member", "Remove"]);
     expect(screen.queryByLabelText("Manage Ben", { includeHiddenElements: true })).toBeNull();
     expect(noButton(/Transfer ownership|Archive group|Delete group/)).toBeNull();
     expect(button("Leave group")).toBeOnTheScreen();
@@ -228,7 +228,7 @@ test("an editor changes the group and roles, and takes out viewers only", async 
 test("an editor can change another editor's role, but not take them out", async () => {
     serve("d", "editor");
     await page();
-    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Viewer"]);
+    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Member"]);
 });
 
 test("everyone else sees none of it", async () => {
@@ -237,13 +237,13 @@ test("everyone else sees none of it", async () => {
     expect(noButton("Edit")).toBeNull();
     expect(screen.queryByLabelText(MANAGE, { includeHiddenElements: true })).toBeNull();
     expect(noButton(/Transfer ownership|Archive group|Delete group/)).toBeNull();
-    expect(screen.getByLabelText("Clara, Viewer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Clara, Member")).toBeOnTheScreen();
 });
 
 test("a role changes where it is chosen, and choosing the same one asks nothing", async () => {
     const server = serve();
     await page();
-    await chooseFrom("Manage Clara", "Viewer");
+    await chooseFrom("Manage Clara", "Member");
     expect(server.asked).toEqual([]);
     await chooseFrom("Manage Clara", "Editor");
     // Before the server has said so.
@@ -266,7 +266,7 @@ test("a role that was not taken is as before, and the reason is said", async () 
         await chooseFrom("Manage Clara", "Editor");
         await settle();
         expect(alert).toHaveBeenLastCalledWith("Clara", said);
-        expect(screen.getByLabelText("Clara, Viewer")).toBeOnTheScreen();
+        expect(screen.getByLabelText("Clara, Member")).toBeOnTheScreen();
     }
 });
 
@@ -289,7 +289,7 @@ test("a slow answer for one person keeps nobody from the next", async () => {
 test("a screen reader opens the menu from the row", async () => {
     serve();
     await page();
-    const row = screen.getByLabelText("Clara, Viewer");
+    const row = screen.getByLabelText("Clara, Member");
     expect(row.props.accessibilityActions).toEqual([{ name: "manage", label: "Manage Clara" }]);
 });
 

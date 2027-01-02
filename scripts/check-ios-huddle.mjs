@@ -11,7 +11,7 @@ export function huddleProblems() {
     const texts = ["NSMicrophoneUsageDescription", "NSCameraUsageDescription"];
     for (const key of texts) {
         const text = plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
-        if (!text?.includes("huddle")) problems.push(`${key} must say what a huddle needs it for`);
+        if (!text?.includes("call")) problems.push(`${key} must say what a call needs it for`);
     }
     const japanese = `ios/${app}/Supporting/ja.lproj/InfoPlist.strings`;
     const strings = existsSync(japanese) ? readFileSync(japanese, "utf8") : "";
