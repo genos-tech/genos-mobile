@@ -5,6 +5,7 @@ import { Image, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { FormScreen, InSight } from "@/components/form-screen";
+import { GenosMark } from "@/components/genos-mark";
 import { Notice } from "@/components/notice";
 import { Press } from "@/components/press";
 import { FieldCard, TextField, type TextFieldRef } from "@/components/text-field";
@@ -116,13 +117,20 @@ export function SignInScreen() {
     }
     return (
         <FormScreen bare onLayout={() => markScreenOpened("sign-in")}>
-            <ThemedText
-                variant="largeTitle"
-                accessibilityRole="header"
-                style={{ fontWeight: "700" }}
-            >
-                {t.signIn.title}
-            </ThemedText>
+            <View style={{ gap: spacing.sm }}>
+                <GenosMark size={48} />
+                <ThemedText
+                    variant="largeTitle"
+                    accessibilityRole="header"
+                    style={{ fontWeight: "700" }}
+                >
+                    {t.signIn.title}
+                </ThemedText>
+                {/* What Genos is for, before anything is asked. */}
+                <ThemedText variant="secondary" lineBreakStrategyIOS="standard">
+                    {t.welcome.about}
+                </ThemedText>
+            </View>
             <SignedOutNotice />
             {invited ? <Notice kind="info" text={t.signIn.invited} /> : null}
             {wentBack ? <Notice kind="info" text={t.appleAccount.useOther} /> : null}
@@ -176,6 +184,14 @@ export function SignInScreen() {
                 accessibilityHint={t.signIn.opensBrowser}
                 onPress={() => void openWebsite("/signin")}
             />
+            {/* A button, not a small link at the end: a new person has nothing else to do here. */}
+            <Button
+                variant="neutral"
+                title={t.signIn.create}
+                accessibilityRole="link"
+                accessibilityHint={t.signIn.opensBrowser}
+                onPress={() => void openWebsite("/signup")}
+            />
             <Divider>{t.signIn.or}</Divider>
             {passkey ? (
                 <Button
@@ -206,16 +222,6 @@ export function SignInScreen() {
                     onPress={() => void run(provider, () => signInWithBrowser(provider))}
                 />
             ))}
-            <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
-                <ThemedText variant="secondary">{t.signIn.newHere}</ThemedText>
-                <Button
-                    variant="link"
-                    title={t.signIn.create}
-                    accessibilityRole="link"
-                    accessibilityHint={t.signIn.opensBrowser}
-                    onPress={() => void openWebsite("/signup")}
-                />
-            </View>
             {/* The privacy policy and the terms, also for who has not signed in yet. */}
             <View
                 style={{

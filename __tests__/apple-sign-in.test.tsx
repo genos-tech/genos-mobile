@@ -196,7 +196,13 @@ test("a new person agrees to the terms before an account is made", async () => {
     expect(requests("app/session/apple/create/")).toEqual([
         [
             "app/session/apple/create/",
-            { signup_token: "held", accepted_terms: true, team_name: "Sam Sample’s workspace" },
+            {
+                signup_token: "held",
+                accepted_terms: true,
+                team_name: "Sam Sample’s workspace",
+                // The example content of the new team is written in the app's language.
+                language: "en",
+            },
         ],
     ]);
 });
@@ -257,6 +263,7 @@ test("the name Apple told the first time is still used after going back", async 
     await waitFor(() => expect(requests("app/session/apple/create/")).toHaveLength(1));
     expect(requests("app/session/apple/create/")[0]![1]).toMatchObject({
         team_name: "Sam Sample’s workspace",
+        language: "en",
     });
 });
 

@@ -188,11 +188,11 @@ export async function signInWithApple(): Promise<Refused | null> {
 }
 
 /** The person agreed to the terms. What went wrong is left in `flow`. */
-export async function createAppleAccount(workspaceName: string): Promise<void> {
+export async function createAppleAccount(workspaceName: string, language?: string): Promise<void> {
     const { signup } = flow.get();
     if (!appSession || !signup) return;
     flow.set({ refused: null });
-    const answer = await appSession.appleCreate(signup.token, workspaceName);
+    const answer = await appSession.appleCreate(signup.token, workspaceName, language);
     // The person went back meanwhile, so this account is not wanted any more.
     if (flow.get().signup !== signup) {
         if (answer.kind === "signed-in") await appSession.end(answer.grant.renewalToken);

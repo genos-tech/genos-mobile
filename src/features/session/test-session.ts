@@ -111,3 +111,9 @@ export const withTestSessions = (real: SessionServer): SessionServer => ({
         token.startsWith(RENEWAL) ? { kind: "renewed", tokens: tokens() } : real.renew(token),
     end: async (token) => (token.startsWith(RENEWAL) ? "ended" : real.end(token)),
 });
+
+/** The connected AI apps, for the pictures of the simulator check. */
+export const testAiApps = (): Promise<string[]> | null =>
+    process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1"
+        ? Promise.resolve(Settings.get("genosTestAiApps") === "none" ? [] : ["Claude", "ChatGPT"])
+        : null;

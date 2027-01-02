@@ -162,7 +162,7 @@ test.each([
 });
 
 test.each([
-    ["/no-team", /Team ID or invitation link/],
+    ["/no-team", /Start on my own/],
     ["/no-team-starting", /Setting up your workspace/],
     ["/no-team-invited", /You were invited to a team/],
     ["/no-team-waiting", /Waiting for the owner to agree/],

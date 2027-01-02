@@ -34,7 +34,8 @@ export const agentWorkZh: Strings<typeof agentWorkEn> = {
     loadFailedBody: "Genos 没有响应。内容没有丢失。",
     offlineBody: "当前离线。连接后会显示在这里。",
     offline: "离线。截至 {time}",
-    introTitle: "不用问，就能看到 Claude 在做什么",
-    introBody: "只需连接一次 Claude。之后照常使用即可：它记录的任务、进展和决定都会显示在这里。",
-    introButton: "连接 Claude",
+    introTitle: "不用问，就能看到你的 AI 应用在做什么",
+    introBody:
+        "只需连接一次你的 AI 应用。之后照常使用即可：它记录的任务、进展和决定都会显示在这里。",
+    introButton: "连接你的 AI",
 };

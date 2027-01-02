@@ -236,7 +236,7 @@ shot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | sign-in-email | two-step | apple-account | welcome | update) ;; # nothing is opened before it is clear for whom
+        sign-in | sign-in-email | two-step | apple-account | welcome | first-invitation | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -402,6 +402,13 @@ check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # A person in no team: their workspace is being made, or they join a team or create one here.
 none=(-genosTestSession 1)
 check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+check no-team-dark dark welcome "${none[@]}" -genosTestPath /no-team
+check no-team-japanese light welcome "${none[@]}" -genosTestPath /no-team "${japanese[@]}"
+# "I have an invitation": the field, and the way back.
+first=(-genosTestPath /no-team -genosTestPress first-invitation)
+check no-team-invitation-light light first-invitation "${none[@]}" "${first[@]}"
+more check no-team-invitation-japanese dark first-invitation "${none[@]}" "${first[@]}" "${japanese[@]}"
+more largest no-team-invitation-large-text light first-invitation "${none[@]}" "${first[@]}"
 # The page behind "Delete account" is the web's and needs a real sign-in: the link alone is seen.
 more largest no-team-large-text light welcome "${none[@]}" -genosTestPath /no-team
 more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
@@ -1402,6 +1409,8 @@ check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
 more check account-end-light light account-end "${account[@]}" -genosTestPress account-end
+# "AI apps" with none connected. The others above name two.
+more check account-no-ai-apps-light light account -genosTestSession 1 -genosTestPath /account -genosTestAiApps none
 # The sound of notifications, and one chosen with the tick moved to it.
 sound=(-genosTestSession 1 -genosTestPath /notification-sound)
 check sound-light light notification-sound "${sound[@]}"

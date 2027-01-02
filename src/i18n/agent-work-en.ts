@@ -31,8 +31,8 @@ export const agentWorkEn = {
     loadFailedBody: "Genos didn’t answer. Nothing is lost.",
     offlineBody: "You’re offline. It shows here once you’re connected.",
     offline: "Offline. As of {time}",
-    introTitle: "See what Claude works on, without asking",
+    introTitle: "See what your AI app works on, without asking",
     introBody:
-        "Connect Claude once. Then work with it as usual: the tasks, progress and decisions it records show up here.",
-    introButton: "Connect Claude",
+        "Connect your AI app once. Then work with it as usual: the tasks, progress and decisions it records show up here.",
+    introButton: "Connect your AI",
 };

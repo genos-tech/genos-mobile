@@ -148,14 +148,18 @@ export function createTeamDoor(
     api: Api,
     { userId, name: userName }: { userId: string; name: string },
     /** A few letters and digits, new each time. */
-    suffix: () => string
+    suffix: () => string,
+    /** What the app shows now: Genos writes a new team's example content in it. */
+    language?: () => string
 ): TeamDoor {
+    const said = () => (language ? { language: language() } : {});
     return {
         async start(name) {
             try {
                 const answer = await api.post<{ teamDetails?: Row }>("/api/v2/team/start/", {
                     team_name: name,
                     with_starter: true,
+                    ...said(),
                 });
                 return { kind: "created", teamId: idOf(answer) };
             } catch (error) {
@@ -247,6 +251,7 @@ export function createTeamDoor(
                     owner_id: userId,
                     // The server takes only the literal true, and it is left out when off.
                     ...(sample ? { with_starter: true } : {}),
+                    ...said(),
                 });
                 return idOf(answer);
             } catch (error) {

@@ -168,10 +168,10 @@ test("a person without an AI app is told what this is for", async () => {
     const open = jest.spyOn(Linking, "openURL").mockImplementation(async () => {});
     await setup(board(nothing(false)));
     // Without one the Inbox opens as it always did.
-    expect(screen.queryByText("See what Claude works on, without asking")).toBeNull();
+    expect(screen.queryByText("See what your AI app works on, without asking")).toBeNull();
     await press("Agent work");
-    expect(screen.getByText("See what Claude works on, without asking")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("link", { name: "Connect Claude" }));
+    expect(screen.getByText("See what your AI app works on, without asking")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("link", { name: "Connect your AI" }));
     expect(open).toHaveBeenCalledWith("https://genosai.dev/first-steps");
 });
 

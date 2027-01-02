@@ -187,6 +187,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     minus: "remove",
     network: "hub",
     nosign: "block",
+    "puzzlepiece.extension": "extension",
     note: "sticky_note_2",
     number: "tag",
     paintpalette: "palette",
