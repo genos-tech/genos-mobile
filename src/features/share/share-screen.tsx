@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { ChoiceRow } from "@/features/chats/colleagues";
@@ -161,6 +162,8 @@ export function ShareScreen({ onReady }: { onReady?: () => void }) {
                                 onPress={() => void toTask()}
                                 end={null}
                             />
+                            {/* The row above is no chat: where the chats start is said. */}
+                            {shown.length ? <Heading text={t.tabs.chats} count={0} /> : null}
                         </View>
                     ) : undefined
                 }
