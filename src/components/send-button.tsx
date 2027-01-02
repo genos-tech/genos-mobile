@@ -35,7 +35,7 @@ export function SendButton({
             weight="semibold"
             tintColor={colors[color]}
             // A filled square looks larger than an arrow.
-            size={icon === "stop.fill" ? 16 : 20}
+            size={icon === "stop.fill" ? 14 : 18}
         />
     );
     return (
@@ -71,10 +71,15 @@ export function SendButton({
     );
 }
 
+/** Room all round inside the touch area, so that the circle does not lie on a field's rim. */
+const ROOM = 4;
+const SIZE = MIN_TOUCH - ROOM * 2;
+
 const circle = {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    borderRadius: MIN_TOUCH / 2,
+    width: SIZE,
+    height: SIZE,
+    margin: ROOM,
+    borderRadius: SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
 } as const;
