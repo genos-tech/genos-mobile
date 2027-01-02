@@ -23,7 +23,6 @@ import type { Request, Verdict } from "@shared/inbox";
 import {
     type ChatNames,
     INBOX_PATH,
-    isRecommended,
     questionTarget,
     requestRow,
     type Sentence,
@@ -88,14 +87,14 @@ function QuestionCard({
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
     const day = question.due && times.coming(noonOf(question.due), now, "inside");
-    const recommended = options.find((option) => isRecommended(question, option));
+    // The server says which button it is: a recommendation may go on to say why.
+    const recommended = options.find((option) => option === question.recommendedOption);
     // Somebody else is named. This person's own question names the app it came from.
     const from =
         askedBy && askedBy.userId !== userId && askedBy.name ? askedBy.name : question.app;
-    // The star is on its button, too. This says what it means, or what else is recommended.
-    const recommendation = recommended
-        ? t.inbox.question.recommended
-        : question.recommendation && `${t.inbox.question.recommended}: ${question.recommendation}`;
+    // The star is on its button, too. These words keep the reason there to read.
+    const recommendation =
+        question.recommendation && `${t.inbox.question.recommended}: ${question.recommendation}`;
     return (
         <Card
             picture={<Tile icon="questionmark.circle.fill" size={24} />}

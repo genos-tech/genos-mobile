@@ -32,6 +32,8 @@ export interface Question extends Base {
     text: string;
     options: string[];
     recommendation: string;
+    /** The option the recommendation names, as the server read it. Null when it is not sure. */
+    recommendedOption: string | null;
     /** A day, such as "2026-03-04". */
     due: string | null;
     /** Whose AI app asks: often this person's own. */
@@ -197,6 +199,7 @@ export function toQuestion(row: Row): Question | null {
             ? row.options.filter((option): option is string => !!text(option))
             : [],
         recommendation: text(row.recommendation),
+        recommendedOption: text(row.recommended_option) || null,
         due: text(row.due_date).slice(0, 10) || null,
         askedBy: isRow(row.asked_by)
             ? who({ userId: row.asked_by.id, userName: row.asked_by.name })

@@ -99,7 +99,7 @@ test("everything in its order, each with one name that says it all", async () =>
     ]);
     expect(
         button(
-            /^Which paper width\?\. Question from your AI app, recommended\. KSK-198 Order printer paper, Due /
+            /^Which paper width\?\. Question from your AI app, recommended: 80 mm\. KSK-198 Order printer paper, Due /
         )
     ).toBeOnTheScreen();
     expect(button("Clara Jensen wants access to your note. Demo script")).toBeOnTheScreen();
@@ -257,6 +257,24 @@ test("a recommendation that is no option is there to read", async () => {
     await setup(server);
     expect(screen.getByText("recommended: Aurora")).toBeOnTheScreen();
     expect(button(/recommended: Aurora/)).toBeOnTheScreen();
+});
+
+test("the recommended button is the server's, and the reason stays to read", async () => {
+    const server = new FakeServer();
+    server.questions = [question(1, { recommendation: "58 mm, as the old printer needs it" })];
+    server.questions[0]!.recommended_option = "58 mm";
+    await setup(server);
+    expect(screen.getByText("recommended: 58 mm, as the old printer needs it")).toBeOnTheScreen();
+    expect(button("58 mm").props.accessibilityHint).toBe("recommended");
+    expect(button("80 mm").props.accessibilityHint).toBeUndefined();
+});
+
+test("no button is marked when the server is not sure", async () => {
+    const server = new FakeServer();
+    server.questions = [question(1, { recommended_option: null })];
+    await setup(server);
+    expect(screen.getByText("recommended: 80 mm")).toBeOnTheScreen();
+    expect(button("80 mm").props.accessibilityHint).toBeUndefined();
 });
 
 test("what the app cannot answer opens the website", async () => {
