@@ -13,7 +13,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
-import type { TidyPhase, TidySame, TidySide } from "@shared/tidy";
+import { pairName, type TidyPhase, type TidySame, type TidySide } from "@shared/tidy";
 
 import { currentSame } from "./request";
 import { useTidy } from "./use-tidy";
@@ -90,8 +90,9 @@ export function TidySameScreen() {
 
     const lines: string[] = [];
     if (same) {
-        const kept = same.keep.displayId;
-        const dropped = same.drop.displayId;
+        const name = (one: TidySide) => pairName(one, [same.keep, same.drop]);
+        const kept = name(same.keep);
+        const dropped = name(same.drop);
         if (same.why === "other_project") lines.push(w.linkOtherProject);
         if (same.why === "kept_finished") lines.push(format(w.linkFinished, { task: kept }));
         if (same.why === "hidden_waiting") lines.push(w.linkHidden);
@@ -109,7 +110,7 @@ export function TidySameScreen() {
         lines.push(w.commentBoth);
         for (const one of [same.drop, same.keep]) {
             if (one.owner) {
-                lines.push(format(w.theirs, { task: one.displayId, name: one.owner }));
+                lines.push(format(w.theirs, { task: name(one), name: one.owner }));
             }
         }
     }

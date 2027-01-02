@@ -1948,7 +1948,6 @@ export const zh: Messages = {
     },
     calendar: {
         title: "日历",
-        allDays: "所有日期",
         noMoreToday: "今天没有其他日程了",
         moreToday: "{count, plural, one {今天还有 # 项} other {今天还有 # 项}}",
         asOf: "截至 {time}",

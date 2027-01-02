@@ -319,7 +319,12 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     // What is asked from a task, a thread or a message, and what "#" and "/" offer.
     const chatId = "0b0b0b0b-1111-4222-8333-444455556666";
     const scenes: Record<string, () => unknown> = {
-        "about-task": () => ask.about({ kind: "task", taskId: 214, label: "KSK-214" }),
+        "about-task": () =>
+            ask.about({
+                kind: "task",
+                taskId: 214,
+                label: "Agree the new opening hours with the Lindholm team",
+            }),
         "about-thread": () => ask.about({ kind: "thread", chatType: 2, chatId, rootId: chatId }),
         "about-message": () =>
             ask.askAbout({ kind: "message", messageId: chatId, label: "Mika Lund 9:05" }),

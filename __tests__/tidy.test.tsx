@@ -6,7 +6,7 @@ import { TidyPlaceScreen } from "@/features/tidy/place-screen";
 import { openTidyPlace, openTidySame } from "@/features/tidy/request";
 import { TidySameScreen } from "@/features/tidy/same-screen";
 import { ApiError, type Api } from "@shared/api";
-import { answersOf, createTidy, type Tidy, tidyKey, tidyOf } from "@shared/tidy";
+import { answersOf, createTidy, pairName, type Tidy, tidyKey, tidyOf } from "@shared/tidy";
 import { useSyncExternalStore } from "react";
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
@@ -275,4 +275,32 @@ test("an answer to one question does not show on the next one about the same tas
     const done = line({ code: "all_done", to: "Closed" });
     expect(tidyKey(quiet)).not.toBe(tidyKey(done));
     expect(tidyOf(row({ code: "due_before_start", moves: [{ to: "2026-13-01" }] }))).toBeNull();
+});
+
+test("a task is named by its title, by its number when there is none", () => {
+    const moves = [
+        { who: "task", task_id: 7, display_id: "KSK-7", field: "due_date", to: "2027-03-01" },
+        {
+            who: "other",
+            task_id: 9,
+            display_id: "KSK-9",
+            title: "Paint the door",
+            field: "due_date",
+            to: "2027-02-01",
+            owner: "Ben",
+        },
+    ];
+    const other = answersOf(line({ code: "due_before_blocker", moves }), "2027-01-02")[1]!;
+    expect(other.ask).toMatchObject({ task: "Paint the door" });
+    const parent = { task_id: 12, display_id: "KSK-12", title: "Opening day" };
+    const [put] = answersOf(line({ code: "no_place", parent }), "2027-01-02");
+    expect(put!.label).toEqual({ say: "putUnder", place: "Opening day" });
+    const untitled = line({ code: "no_place", parent: { ...parent, title: "" } });
+    expect(answersOf(untitled, "2027-01-02")[0]!.label).toEqual({
+        say: "putUnder",
+        place: "KSK-12",
+    });
+    // Two tasks of one title are told apart by their numbers.
+    const twins = { title: "Order paper" };
+    expect(pairName({ ...twins, displayId: "KSK-7" }, [twins, twins])).toBe("KSK-7");
 });

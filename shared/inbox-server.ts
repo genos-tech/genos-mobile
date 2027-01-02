@@ -266,7 +266,11 @@ export function toFeed(row: Row): Feed | null {
                 : bodyOf(message as unknown as Message).slice(0, FIRST_BLOCKS),
             text: message.deletedAt ? "" : text(message.bodyText).slice(0, 500),
         },
-        meta: isRow(row.meta) ? row.meta : {},
+        // The task's title comes beside `meta` (MIP-4365), and is kept with it.
+        meta: {
+            ...(isRow(row.meta) ? row.meta : {}),
+            ...(text(row.taskTitle) && { taskTitle: text(row.taskTitle) }),
+        },
         read: row.isRead === true,
     };
 }

@@ -16,7 +16,7 @@ export const tidyEn = {
     moveStart: "Start → {date}",
     moveDue: "Due → {date}",
     moveMilestone: "Milestone → {date}",
-    moveOther: "{task} → {date}",
+    moveOther: "{task}\n→ {date}",
     pickTask: "Change task date…",
     pickDue: "Change due date…",
     pickMilestone: "Change milestone date…",

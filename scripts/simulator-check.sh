@@ -1345,6 +1345,7 @@ more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
 check ask-about-task-light light ask "${genos[@]}" -genosTestAsk about-task
 check ask-about-thread-japanese dark ask "${genos[@]}" -genosTestAsk about-thread "${japanese[@]}"
 largest ask-about-task-large-text light ask "${genos[@]}" -genosTestAsk about-task
+check ask-about-task-japanese light ask "${genos[@]}" -genosTestAsk about-task "${japanese[@]}"
 more check ask-about-message-light light ask "${genos[@]}" -genosTestAsk about-message
 check ask-name-light light ask "${genos[@]}" -genosTestAsk name
 more check ask-skill-dark dark ask "${genos[@]}" -genosTestAsk skill

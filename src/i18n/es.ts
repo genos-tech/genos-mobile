@@ -1979,7 +1979,6 @@ export const es: Messages = {
     },
     calendar: {
         title: "Calendario",
-        allDays: "Todos los días",
         noMoreToday: "No quedan eventos hoy",
         moreToday: "{count, plural, one {# más hoy} other {# más hoy}}",
         asOf: "actualizado: {time}",

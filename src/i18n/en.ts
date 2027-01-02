@@ -1957,7 +1957,6 @@ export const en = {
     },
     calendar: {
         title: "Calendar",
-        allDays: "All days",
         noMoreToday: "No more events today",
         moreToday: "{count, plural, one {# more today} other {# more today}}",
         asOf: "as of {time}",

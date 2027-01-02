@@ -2,7 +2,7 @@
  * What the person's own AI app did for them, as a sentence. The server sends facts, never words;
  * the rules and the words are the web client's.
  */
-import { format } from "./format";
+import { clip, format } from "./format";
 
 export interface AiAppWords {
     withApp: string;
@@ -48,7 +48,8 @@ const firstItem = (meta: Row): Row =>
 function sentence(meta: Row, words: AiAppWords): string {
     const item = firstItem(meta);
     const displayId = text(item.displayId);
-    const name = [displayId, text(item.title)].filter(Boolean).join(" ");
+    // A thing by its title; a task by its number when there is none.
+    const name = clip(text(item.title), 48) || displayId;
     const count = typeof meta.count === "number" ? meta.count : 1;
     const status = text(meta.status);
     const { action } = meta;
@@ -79,11 +80,11 @@ function sentence(meta: Row, words: AiAppWords): string {
         case "commented:note":
             return fill(words.commentedNote);
         case "commented:comment":
-            return fill(words.commented, { name: displayId || name });
+            return fill(words.commented, { name });
         case "deleted:task":
             return fill(words.deletedTask);
         case "deleted:comment":
-            return fill(words.deletedComment, { name: displayId || name });
+            return fill(words.deletedComment, { name });
         case "deleted:note":
             return fill(words.deletedNote);
         case "deleted:milestone":

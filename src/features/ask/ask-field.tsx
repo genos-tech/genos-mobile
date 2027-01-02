@@ -169,7 +169,12 @@ function About({ about, ask }: { about: AskAbout; ask: Ask | null }) {
                 tintColor={colors.accentText}
                 size={16}
             />
-            <ThemedText variant="footnote" style={{ flexShrink: 1, color: colors.text }}>
+            <ThemedText
+                variant="footnote"
+                // A task's title can be long: cut, and said whole.
+                numberOfLines={2}
+                style={{ flexShrink: 1, color: colors.text }}
+            >
                 {name}
             </ThemedText>
             <SymbolView name="xmark" tintColor={colors.textSecondary} size={12} />

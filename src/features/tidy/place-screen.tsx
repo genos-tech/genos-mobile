@@ -9,7 +9,7 @@ import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
-import type { TidyPlace } from "@shared/tidy";
+import { taskName, type TidyPlace } from "@shared/tidy";
 
 import { currentPlace } from "./request";
 import { useTidy } from "./use-tidy";
@@ -62,7 +62,7 @@ export function TidyPlaceScreen() {
         if (picked.current) return;
         picked.current = true;
         router.back();
-        void tidy?.put(line, to.taskId, `${to.displayId} ${to.title}`.trim());
+        void tidy?.put(line, to.taskId, taskName(to));
     };
     const note = !read
         ? ""
@@ -104,7 +104,7 @@ export function TidyPlaceScreen() {
                         {line.fix.owner ? (
                             <ThemedText variant="footnote">
                                 {format(w.theirs, {
-                                    task: line.displayId,
+                                    task: taskName(line),
                                     name: line.fix.owner,
                                 })}
                             </ThemedText>

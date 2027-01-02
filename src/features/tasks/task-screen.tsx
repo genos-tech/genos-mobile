@@ -292,7 +292,7 @@ export function TaskScreen({
                   askAbout(ask, t, {
                       kind: "task",
                       taskId: Number(task.id),
-                      label: task.displayId || task.title,
+                      label: task.title || task.displayId,
                   })
             : null;
     useTestPress("task-ask", askGenos);

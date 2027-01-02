@@ -1971,7 +1971,6 @@ export const hi: Messages = {
     },
     calendar: {
         title: "कैलेंडर",
-        allDays: "सभी दिन",
         noMoreToday: "आज और कोई इवेंट नहीं",
         moreToday: "{count, plural, one {आज # और} other {आज # और}}",
         asOf: "{time} तक की जानकारी",

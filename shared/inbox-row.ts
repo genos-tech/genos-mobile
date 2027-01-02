@@ -2,7 +2,7 @@
 import { aiAppPath, aiAppSentence, type AiAppWords } from "./ai-app-notice";
 import { contentText, previewOf } from "./body";
 import type { RowWords } from "./chat-row";
-import { format } from "./format";
+import { clip, format } from "./format";
 import {
     type Entry,
     type Feed,
@@ -212,6 +212,9 @@ function ownApp({ actor, meta }: Feed, userId: string): { family?: ViaApp } | nu
     return byApp && actor?.userId === userId ? { family: writtenBy(meta) } : null;
 }
 
+/** As much of a task's title as stands inside a sentence. */
+const TITLE_IN_SENTENCE = 48;
+
 function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: string): Sentence {
     const { actor, message, meta, surface, type } = entry;
     const { said } = words;
@@ -222,8 +225,12 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
           ? (VIA_APP_NAMES[app.family!] ?? said.yourApp)
           : actor?.name || words.someone;
     const aboutTask = surface === Surface.task || !!message?.commentId || !!message?.taskId;
+    // A task by its title; by its number when the server sent none.
     const place = aboutTask
-        ? string(meta.displayId) || message?.displayId || ""
+        ? clip(string(meta.taskTitle), TITLE_IN_SENTENCE) ||
+          string(meta.displayId) ||
+          message?.displayId ||
+          ""
         : surface !== null
           ? string(meta.noteTitle) || words.note
           : entry.chatId && chats.name(entry.chatId);
@@ -389,6 +396,16 @@ export function activityRow(
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
     const own = closedByGenos(entry) ? null : ownApp(entry, userId);
+    const sentence = feedSentence(entry, words, chats, userId);
+    const stored = message
+        ? wordsOf(message.body, message.text, rows)
+        : string(meta.firstLineContent);
+    // A task's card can say just its title, which the sentence has said already.
+    const title = string(meta.taskTitle).trim();
+    const said =
+        !!title &&
+        stored.trim() === title &&
+        spoken(sentence).includes(clip(title, TITLE_IN_SENTENCE));
     return {
         // The sentence names the app already, and its mark is the picture.
         ...(!own && viaOf(entry, words)),
@@ -399,8 +416,8 @@ export function activityRow(
                   ? { ai: own.family }
                   : "app"
               : pictureOf(entry.actor, words),
-        sentence: feedSentence(entry, words, chats, userId),
-        text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
+        sentence,
+        text: said ? "" : stored,
         ...(message && { marks: bodyMarks(message.body, rows.refs) }),
         target: feedTarget(entry),
     };
