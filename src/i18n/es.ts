@@ -559,6 +559,7 @@ export const es: Messages = {
                 body: "Genos no respondió.",
             },
         },
+        newTasks: "{count, plural, one {# tarea nueva} other {# tareas nuevas}}",
         thread: {
             fromMessage: "De este mensaje",
             title: "Respuestas",

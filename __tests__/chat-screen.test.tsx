@@ -2248,6 +2248,57 @@ test("colors are offered for marked words only, each row named", async () => {
     expect(screen.queryByRole("button", { name: "Colors" })).toBeNull();
 });
 
+describe("tasks an AI app made one after another", () => {
+    const made = (n: number, over: Partial<Message> = {}) =>
+        message(n, {
+            ...{ taskId: n, displayId: `KSK-${n}`, taskStatus: "Open", bodyText: `Job ${n}` },
+            metadata: { via: { kind: "oauth", app: "claude" } },
+            ...over,
+        });
+    const cards = () => screen.getAllByRole("button", { name: /^Job \d, / });
+
+    test("are one card: how many, the newest three, and the rest one tap away", async () => {
+        await setup(
+            [1, 2, 3, 4, 5].map((n) => made(n)),
+            { kind: 3 }
+        );
+        await show();
+        expect(screen.getByRole("header", { name: /via Claude, 5 new tasks$/ })).toBeOnTheScreen();
+        expect(cards().map((row) => row.props.accessibilityLabel)).toEqual([
+            "Job 3, KSK-3, Open",
+            "Job 4, KSK-4, Open",
+            "Job 5, KSK-5, Open",
+        ]);
+        await fireEvent.press(screen.getByRole("button", { name: /^Show all \(5\), / }));
+        expect(cards()).toHaveLength(5);
+        // With a keyboard up the first tap only puts it away, as on a message.
+        jest.spyOn(Keyboard, "isVisible").mockReturnValue(false);
+        await fireEvent.press(screen.getByRole("button", { name: "Job 5, KSK-5, Open" }));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/task/5");
+    });
+
+    test("stand as they are when they are two, a person's, or reacted to", async () => {
+        const mine = { metadata: {} };
+        const seen = { reactions: [{ emoji: "👍", user: { userId: "me" } }] };
+        await setup([made(1), made(2), made(3, mine), made(4, seen), made(5)], { kind: 3 });
+        await show();
+        expect(screen.queryByText(/new tasks/)).toBeNull();
+        expect(screen.getByText("Job 1")).toBeOnTheScreen();
+    });
+
+    test("keep the menu of each message", async () => {
+        await setup(
+            [1, 2, 3].map((n) => made(n)),
+            { kind: 3 }
+        );
+        await show();
+        const row = screen.getByRole("button", { name: "Job 2, KSK-2, Open" });
+        await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "menu" } });
+        await settle();
+        expect(choice("Copy")).toBeOnTheScreen();
+    });
+});
+
 /** Report and block, which the server can have on or off. */
 async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
     const made = await safetyOf(options);

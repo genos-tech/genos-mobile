@@ -54,7 +54,7 @@ import { ChatAskLine } from "./chat-ask-line";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
-const AVATAR = 36;
+export const AVATAR = 36;
 const MARK = 13;
 /** So much of a message says which one it is. */
 const clipped = (words: string) =>
@@ -133,16 +133,7 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
     return (
         // One view: the list is upside down and would reverse the order of loose parts.
         <View>
-            {day ? (
-                <ThemedText
-                    variant="footnote"
-                    accessibilityRole="header"
-                    style={{ paddingVertical: spacing.sm, textAlign: "center", fontWeight: "500" }}
-                >
-                    {day}
-                </ThemedText>
-            ) : null}
-            {isNew ? <NewLine label={t.chat.new} /> : null}
+            <RowHeads day={day} isNew={isNew} />
             {fold?.line ? (
                 <FoldLine
                     text={fold.line.text}
@@ -162,6 +153,25 @@ export const MessageRow = memo(function MessageRow(props: RowProps) {
         </View>
     );
 });
+
+/** What stands above a row: its day, and where the unread messages start. */
+export function RowHeads({ day, isNew }: { day: string | null; isNew: boolean }) {
+    const t = useMessages();
+    return (
+        <>
+            {day ? (
+                <ThemedText
+                    variant="footnote"
+                    accessibilityRole="header"
+                    style={{ paddingVertical: spacing.sm, textAlign: "center", fontWeight: "500" }}
+                >
+                    {day}
+                </ThemedText>
+            ) : null}
+            {isNew ? <NewLine label={t.chat.new} /> : null}
+        </>
+    );
+}
 
 function NewLine({ label }: { label: string }) {
     const line = (
@@ -207,7 +217,7 @@ function Notice({ text, taskId }: { text: string; taskId: string | null }) {
     );
 }
 
-const senderOf = (item: Item, me: Me) => {
+export const senderOf = (item: Item, me: Me) => {
     const sender = isUnsent(item)
         ? { userId: me.userId, userName: me.name }
         : (item.sender as {
@@ -675,7 +685,7 @@ const TASK_ICONS: Record<
 };
 
 /** The task a message stands for: made in a project, and shown in the project's chat. */
-function taskOf(item: Item) {
+export function taskOf(item: Item) {
     if (isUnsent(item) || item.taskId == null || item.isThreadReply) return null;
     const status = typeof item.taskStatus === "string" ? item.taskStatus : "";
     const label = typeof item.displayId === "string" ? item.displayId : "";

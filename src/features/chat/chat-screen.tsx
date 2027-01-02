@@ -55,6 +55,8 @@ import { ReadOnly } from "./read-only";
 import { useMessageActions } from "./use-message-actions";
 import { usePlace } from "./use-place";
 import { useOpened, useRead, useRoom } from "./use-room";
+import { TaskRunCard } from "./task-run-card";
+import { type TaskRun, taskRuns } from "./task-runs";
 import { writeMessage } from "./write-message";
 
 /** A message taller than the screen counts as soon as it fills a tenth of it. */
@@ -64,6 +66,9 @@ const KEEP_PLACE = { minIndexForVisible: 0, autoscrollToTopThreshold: 80 };
 const NO_CHATS: Chat[] = [];
 /** The same where the newest messages are not loaded: what arrives there is only the next page. */
 const KEEP_INSIDE = { minIndexForVisible: 0 };
+
+/** Where tasks are not folded: every chat that is no project's. */
+const NO_RUNS = { runs: new Map<string, TaskRun>(), inside: new Set<string>() };
 
 export function ChatScreen({
     id,
@@ -137,6 +142,8 @@ export function ChatScreen({
     }, [atEnd]);
     const search = useSearch(id);
     const [searching, setSearching] = useState(false);
+    /** The cards that show all their tasks, by the ids of the tasks they had then. */
+    const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
     const missing = target === "missing" ? t.chat.target.missing : null;
     useEffect(() => {
         if (missing) announce(missing);
@@ -222,13 +229,57 @@ export function ChatScreen({
         list.current?.scrollToOffset({ offset: 0, animated: true });
     }, [unsent]);
 
+    // The first message that is loaded has no heading until it is known what is before it.
+    const startsDayAt = (index: number) => {
+        const before = items[index + 1];
+        const item = items[index]!;
+        return before
+            ? daysBetween(sentAt(before), sentAt(item)) !== 0
+            : older === "end" || isUnsent(item);
+    };
+    // In a project's chat, what an AI app made one after another is one card.
+    const { runs, inside: folded } =
+        (chat ?? unlisted)?.kind === ChatKind.project
+            ? taskRuns(items, {
+                  startsDay: startsDayAt,
+                  newFrom,
+                  apart: (message) =>
+                      message.id === at ||
+                      foldOf(message.id) !== null ||
+                      // Its row says that a reply was not sent, which a card has no place for.
+                      failedIn.includes(message.id),
+              })
+            : NO_RUNS;
+
     const renderItem = ({ item, index }: { item: Item; index: number }) => {
         const before = items[index + 1];
         const at = sentAt(item);
-        // The first message that is loaded has no heading until it is known what is before it.
-        const startsDay = before
-            ? daysBetween(sentAt(before), at) !== 0
-            : older === "end" || isUnsent(item);
+        const startsDay = startsDayAt(index);
+        if (!isUnsent(item) && folded.has(item.id)) return null;
+        const run = isUnsent(item) ? undefined : runs.get(item.id);
+        if (run) {
+            const ids = run.messages.map((one) => one.id);
+            const open = ids.some((one) => opened.has(one));
+            return (
+                <TaskRunCard
+                    run={run}
+                    me={me}
+                    times={times}
+                    day={
+                        run.startsDay ? times.day(Date.parse(run.messages[0]!.tsSent), now) : null
+                    }
+                    open={open}
+                    onToggle={() =>
+                        setOpened((was) => {
+                            const next = new Set(was);
+                            ids.forEach((one) => (open ? next.delete(one) : next.add(one)));
+                            return next;
+                        })
+                    }
+                    onMenu={rows.menu}
+                />
+            );
+        }
         const thread = isUnsent(item) ? undefined : threads[item.id];
         const isNew = !isUnsent(item) && item.id === newFrom;
         return (
@@ -258,10 +309,24 @@ export function ChatScreen({
         );
     };
 
+    // The row of a card stands for all its tasks: seeing it is seeing the newest of them.
+    const cards = useRef(NO_RUNS.runs);
+    const inView = useRef<string>(undefined);
+    const toldOf = useRef<string>(undefined);
+    useEffect(() => {
+        cards.current = runs;
+        // A card on the screen that grew: the list tells nothing, its rows in view are the same.
+        const grown = inView.current ? runs.get(inView.current)?.messages.at(-1) : undefined;
+        if (!grown || grown.id === toldOf.current) return;
+        toldOf.current = grown.id;
+        seen(grown);
+    });
     const onViewable = useCallback(
         ({ viewableItems }: { viewableItems: { item: Item }[] }) => {
             const newest = viewableItems.find(({ item }) => !isUnsent(item))?.item;
-            if (newest && !isUnsent(newest)) seen(newest);
+            if (!newest || isUnsent(newest)) return;
+            inView.current = newest.id;
+            seen(cards.current.get(newest.id)?.messages.at(-1) ?? newest);
         },
         [seen]
     );

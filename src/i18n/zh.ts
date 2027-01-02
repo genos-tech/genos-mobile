@@ -559,6 +559,7 @@ export const zh: Messages = {
                 body: "Genos 没有响应。",
             },
         },
+        newTasks: "{count} 个新任务",
         thread: {
             fromMessage: "来自这条消息",
             title: "回复",

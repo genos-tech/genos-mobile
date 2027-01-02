@@ -567,6 +567,8 @@ export const en = {
             },
             failed: { title: "Couldn’t load this message", body: "Genos didn’t answer." },
         },
+        /** Tasks an AI app made one after another, shown as one card. */
+        newTasks: "{count, plural, one {# new task} other {# new tasks}}",
         thread: {
             /** Above the tasks and the note that were made from it. */
             fromMessage: "From this message",

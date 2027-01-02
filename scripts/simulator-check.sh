@@ -510,6 +510,12 @@ check chat-group-dark dark chat "${group_chat[@]}"
 check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
 largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Tasks an AI app made one after another, as one card.
+ai_tasks=("${chat[@]}" -genosTestAiTasks 1)
+check chat-ai-tasks-light light chat "${ai_tasks[@]}"
+check chat-ai-tasks-dark dark chat "${ai_tasks[@]}"
+check chat-ai-tasks-japanese light chat "${ai_tasks[@]}" "${japanese[@]}"
+largest chat-ai-tasks-large-text light chat "${ai_tasks[@]}"
 # Who somebody is, and who a group such as "@design" stands for. With calls on: "Message" and
 # "Call" stand side by side. "Call" opens the window before a call.
 person=(-genosTestSession 1 -genosTestHuddle live -genosTestPath "/person/Ben%20Okafor")

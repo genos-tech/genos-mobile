@@ -559,6 +559,7 @@ export const hi: Messages = {
                 body: "Genos से जवाब नहीं मिला।",
             },
         },
+        newTasks: "{count, plural, one {# नया टास्क} other {# नए टास्क}}",
         thread: {
             fromMessage: "इस मेसेज से",
             title: "जवाब",

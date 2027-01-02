@@ -551,6 +551,7 @@ export const ja: Messages = {
                 body: "Genosから応答がありません。",
             },
         },
+        newTasks: "新しいタスク {count}件",
         thread: {
             fromMessage: "このメッセージから",
             title: "返信",

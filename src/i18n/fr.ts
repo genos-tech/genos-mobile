@@ -560,6 +560,7 @@ export const fr: Messages = {
                 body: "Genos n’a pas répondu.",
             },
         },
+        newTasks: "{count, plural, one {# nouvelle tâche} other {# nouvelles tâches}}",
         thread: {
             fromMessage: "Tiré de ce message",
             title: "Réponses",

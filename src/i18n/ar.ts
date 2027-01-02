@@ -560,6 +560,7 @@ export const ar: Messages = {
                 body: "لم يستجب Genos.",
             },
         },
+        newTasks: "{count, plural, one {مهمة جديدة واحدة} two {مهمتان جديدتان} few {# مهام جديدة} many {# مهمة جديدة} other {# مهمة جديدة}}",
         thread: {
             fromMessage: "من هذه الرسالة",
             title: "الردود",

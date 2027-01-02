@@ -30,6 +30,7 @@ export function CardRow({
     held,
     onSheet,
     onPress,
+    onLongPress,
     style,
     around,
     spoken,
@@ -52,6 +53,8 @@ export function CardRow({
     /** A sheet stands out from the screen under it, so its cards need another ground. */
     onSheet?: boolean;
     onPress?: () => void;
+    /** What else can be done with it. Say it to a screen reader too (`spoken`). */
+    onLongPress?: () => void;
     style?: ViewStyle;
     /** What moves the row inside its card, such as a swipe. */
     around?: (row: ReactNode) => ReactNode;
@@ -84,6 +87,7 @@ export function CardRow({
                 onPressIn={() => setPressed(true)}
                 onPressOut={() => setPressed(false)}
                 onPress={onPress}
+                onLongPress={onLongPress}
                 style={[{ paddingHorizontal: ROW_START }, style]}
             >
                 {children}
