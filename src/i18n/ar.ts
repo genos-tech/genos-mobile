@@ -291,6 +291,8 @@ export const ar: Messages = {
             note_folder: "تمت الموافقة. تجده الآن ضمن ملاحظاتك المشتركة.",
         },
         read: {
+            tidyLeft: "المتبقي: {count}.",
+            allTidy: "كل شيء مرتّب.",
             gone: "لم يعد هذا التقرير موجودًا",
             goneBody: "لم يعد في صندوق الوارد لديك.",
             late: "متأخر",

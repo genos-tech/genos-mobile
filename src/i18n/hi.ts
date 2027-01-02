@@ -291,6 +291,8 @@ export const hi: Messages = {
             note_folder: "मंज़ूर हुआ। अब यह आपके साझा नोट्स में है।",
         },
         read: {
+            tidyLeft: "{count} बाकी।",
+            allTidy: "सब निपट गया।",
             gone: "यह रिपोर्ट अब नहीं है",
             goneBody: "यह अब आपके इनबॉक्स में नहीं है।",
             late: "देरी से",

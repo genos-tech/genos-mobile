@@ -60,6 +60,13 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
         !!report?.sections.some((section) => section.lines.some((line) => line.tidy)),
         state?.asOf
     );
+    // How far the person has come. The summary is the server's and counts what there was: its own
+    // first number is the total, as a report lists only some lines of a large one.
+    const answered = (report?.sections ?? [])
+        .flatMap((section) => section.lines)
+        .filter((line) => line.tidy && tidyState?.entries[tidyKey(line.tidy)]?.phase === "done");
+    const total = Number(report?.summary.match(/\d+/)?.[0]);
+    const left = answered.length && total ? total - answered.length : null;
     const ready = !!report || state?.status === "ready";
     useEffect(() => {
         if (ready) onReady?.();
@@ -87,6 +94,13 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
                         {report.summary ? (
                             <ThemedText variant="body" selectable>
                                 {report.summary}
+                            </ThemedText>
+                        ) : null}
+                        {left !== null ? (
+                            <ThemedText variant="headline" accessibilityLiveRegion="polite">
+                                {left > 0
+                                    ? format(t.inbox.read.tidyLeft, { count: left })
+                                    : t.inbox.read.allTidy}
                             </ThemedText>
                         ) : null}
                     </View>

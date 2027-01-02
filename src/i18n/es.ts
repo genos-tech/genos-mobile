@@ -291,6 +291,8 @@ export const es: Messages = {
             note_folder: "Aprobado. Ya está en tus notas compartidas.",
         },
         read: {
+            tidyLeft: "Quedan: {count}.",
+            allTidy: "Todo en orden.",
             gone: "Este informe ya no está",
             goneBody: "Ya no está en tu bandeja de entrada.",
             late: "Con retraso",

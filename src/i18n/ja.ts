@@ -282,6 +282,8 @@ export const ja: Messages = {
             note_folder: "承認しました。共有されたノートにあります。",
         },
         read: {
+            tidyLeft: "残り{count}件。",
+            allTidy: "すべて片付きました。",
             gone: "このレポートはありません",
             goneBody: "受信箱から削除されています。",
             late: "遅れ",

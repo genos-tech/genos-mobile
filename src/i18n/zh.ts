@@ -291,6 +291,8 @@ export const zh: Messages = {
             note_folder: "已通过。它现在在你的共享笔记中。",
         },
         read: {
+            tidyLeft: "还剩 {count} 件。",
+            allTidy: "全部处理完了。",
             gone: "此报告已不存在",
             goneBody: "它已不在你的收件箱中。",
             late: "已逾期",

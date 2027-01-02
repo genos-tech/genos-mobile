@@ -294,6 +294,8 @@ export const en = {
         },
         /** The screen of a report or a digest. */
         read: {
+            tidyLeft: "{count} left.",
+            allTidy: "All tidy.",
             gone: "This report is gone",
             goneBody: "It is not in your inbox any more.",
             late: "Late",

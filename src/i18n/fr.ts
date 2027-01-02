@@ -292,6 +292,8 @@ export const fr: Messages = {
             note_folder: "Approuvé. Il est maintenant dans vos notes partagées.",
         },
         read: {
+            tidyLeft: "Restant : {count}.",
+            allTidy: "Tout est en ordre.",
             gone: "Ce rapport n’existe plus",
             goneBody: "Il n’est plus dans votre boîte de réception.",
             late: "En retard",
