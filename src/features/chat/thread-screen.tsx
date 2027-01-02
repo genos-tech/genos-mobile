@@ -219,7 +219,6 @@ export function ThreadScreen({
         offline,
         onCopyLink: (message) => void acts.copyLink(message),
         onMakeTask: acts.makeTask,
-        onMessage: rows.menu,
     });
     const title = (
         <Stack.Screen

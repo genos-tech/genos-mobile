@@ -1271,9 +1271,9 @@ describe("what belongs to a thread", () => {
     test("without them they can be made: a task in quick capture, tied to the thread", async () => {
         const { capture } = await open(nothing);
         expect(screen.queryByLabelText(/^Open /)).toBeNull();
+        // No menu inside it: the message itself is held for the rest.
         expect(offers()).toEqual([
             ...["Create task", "Create note", "Copy link", "Mute notifications"],
-            "Message actions",
         ]);
         await choose("Create task");
         expect(capture.get().draft).toMatchObject({
@@ -1337,14 +1337,12 @@ describe("what belongs to a thread", () => {
 
     test("in a project the thread is about its task: nothing else is made", async () => {
         await open({ [PREFERENCES]: { muted_targets: [] } }, { taskId: 12 } as never, 3);
-        expect(offers()).toEqual([
-            ...["Open task", "Copy link", "Mute notifications", "Message actions"],
-        ]);
+        expect(offers()).toEqual([...["Open task", "Copy link", "Mute notifications"]]);
     });
 
     test("what the server has not said is not offered", async () => {
         await open({});
-        expect(offers()).toEqual(["Copy link", "Message actions"]);
+        expect(offers()).toEqual(["Copy link"]);
     });
 });
 
