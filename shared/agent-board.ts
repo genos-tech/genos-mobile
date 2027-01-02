@@ -90,6 +90,55 @@ const updateOf = (row: Row): BoardUpdate => ({
     name: textOrNull(row.name),
 });
 
+/* A line starts with what happened, by the same rules as the web's `agentBoard.ts`. Only the line
+ * changes: the task keeps the whole comment. */
+
+/** The comment a status change with a reason posts (genos-api `status_comment_text`):
+ *  "Status: Open → Closed: <reason>". */
+const STATUS = "(?:Open|WIP|Pending|Blocked|Closed|Rejected|Deleted)";
+const STATUS_PREFIX = new RegExp(`^Status: ${STATUS} → (${STATUS}): (?=\\S)`);
+/** A status change and the comment that says why are written in one go. */
+const SAME_WRITE_MS = 60_000;
+
+/** The status has its own line (MIP-4370). Only a comment Genos wrote loses its start: one by the
+ *  person's own AI app, or one that came with that very status change. The same words typed by hand
+ *  stay as typed. */
+const reasonOnly = (update: BoardUpdate, all: BoardUpdate[]): BoardUpdate => {
+    const found = update.kind === "comment" ? STATUS_PREFIX.exec(update.value) : null;
+    if (!found) return update;
+    const generated =
+        update.app !== null ||
+        all.some(
+            (other) =>
+                other.kind === "status" &&
+                other.value === found[1] &&
+                other.name === update.name &&
+                // A time that could not be read is 0: two of those are not "one go".
+                update.at > 0 &&
+                Math.abs(other.at - update.at) < SAME_WRITE_MS
+        );
+    return generated ? { ...update, value: update.value.slice(found[0].length) } : update;
+};
+
+/** The comment Genos posts when it records the answer to an AI app's question (genos-api
+ *  `record_answer`), in English whatever the app's language:
+ *  "Answer to comment #12 from Sam Lee (Genos): <answer>". The "(where)" is left out when nobody
+ *  said where. A name has at most 50 characters and a "where" 60, so the start is whole even in a
+ *  line the server cut. */
+const ANSWER_PREFIX = /^Answer to comment #\d+ from .{1,50}?(?: \(.{1,60}?\))?: (?=\S)/u;
+
+/** An answer's line is the answer itself (MIP-4402). Nobody types this sentence by hand, so it
+ *  goes whoever posted it: a colleague's app may record what you told them. */
+const answerOnly = (update: BoardUpdate): BoardUpdate =>
+    update.kind === "comment"
+        ? { ...update, value: update.value.replace(ANSWER_PREFIX, "") }
+        : update;
+
+const updatesOf = (value: unknown): BoardUpdate[] => {
+    const all = rowsOf(value).map(updateOf);
+    return all.map((update) => answerOnly(reasonOnly(update, all)));
+};
+
 const listOf = (value: unknown): BoardList => {
     const list = isRow(value) ? value : {};
     const rows = rowsOf(list.items).flatMap((row): BoardRow[] => {
@@ -105,7 +154,7 @@ const listOf = (value: unknown): BoardList => {
                 app: textOrNull(row.app),
                 at: time(row.at) || null,
                 due: text(row.due_date).slice(0, 10) || null,
-                updates: rowsOf(row.updates).map(updateOf),
+                updates: updatesOf(row.updates),
             },
         ];
     });
