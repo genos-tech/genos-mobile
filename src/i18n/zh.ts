@@ -223,6 +223,7 @@ export const zh: Messages = {
         group: "新建群组",
         groupName: "群组名称",
         members: "成员",
+        chosen: "已选 {count} 人",
         create: "创建",
         creating: "正在创建…",
         noPeople: "未找到任何人",

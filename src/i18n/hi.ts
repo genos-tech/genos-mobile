@@ -223,6 +223,7 @@ export const hi: Messages = {
         group: "नया ग्रुप",
         groupName: "ग्रुप का नाम",
         members: "सदस्य",
+        chosen: "{count} चुने गए",
         create: "बनाएँ",
         creating: "बनाया जा रहा है…",
         noPeople: "कोई व्यक्ति नहीं मिला",

@@ -223,6 +223,7 @@ export const ar: Messages = {
         group: "مجموعة جديدة",
         groupName: "اسم المجموعة",
         members: "الأعضاء",
+        chosen: "المحددون: {count}",
         create: "إنشاء",
         creating: "جارٍ الإنشاء…",
         noPeople: "لم يتم العثور على أشخاص",

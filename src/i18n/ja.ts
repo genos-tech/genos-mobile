@@ -217,6 +217,7 @@ export const ja: Messages = {
         group: "新しいグループ",
         groupName: "グループ名",
         members: "メンバー",
+        chosen: "{count}人を選択中",
         create: "作成",
         creating: "作成中…",
         noPeople: "該当するメンバーが見つかりません",

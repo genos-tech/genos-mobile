@@ -469,6 +469,9 @@ check new-chat-dark dark new-chat "${new_chat[@]}"
 check new-chat-japanese light new-chat "${new_chat[@]}" "${japanese[@]}"
 largest new-chat-large-text light new-chat "${new_chat[@]}"
 check new-group-light light new-group "${new_chat[@]}" -genosTestPress new-group
+check new-group-dark dark new-group "${new_chat[@]}" -genosTestPress new-group
+check new-group-japanese light new-group "${new_chat[@]}" -genosTestPress new-group "${japanese[@]}"
+largest new-group-large-text light new-group "${new_chat[@]}" -genosTestPress new-group
 # The groups one is not in: open ones, a private one to ask for, and one that was asked for.
 find_groups=(-genosTestSession 1 -genosTestPath /find-groups)
 check find-groups-light light find-groups "${find_groups[@]}"

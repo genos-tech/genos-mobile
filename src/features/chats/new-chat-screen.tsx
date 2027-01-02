@@ -8,6 +8,7 @@ import { confirmButton } from "@/components/confirm-button";
 import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
+import { SearchField } from "@/components/search-field";
 import { TextField } from "@/components/text-field";
 import { useDataState } from "@/features/data/data";
 import { PrivacyCard } from "@/features/people/privacy-card";
@@ -16,6 +17,7 @@ import { useTestPress } from "@/platform/test-press";
 import { colors, spacing } from "@/theme";
 import { ApiError } from "@shared/api";
 import { partnerId } from "@shared/chat-row";
+import { format } from "@shared/format";
 import { type Colleague, findColleagues } from "@shared/start-chat";
 
 import { ChoiceRow, Tick, useColleagues } from "./colleagues";
@@ -56,6 +58,12 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
         if (loaded) onReady?.();
     }, [loaded, onReady]);
     useTestPress("new-group", loaded ? () => setGroup(true) : null);
+
+    /** Each of the two has a search field of its own: nothing hidden goes on narrowing the other. */
+    const showGroup = (on: boolean) => {
+        setQuery("");
+        setGroup(on);
+    };
 
     const open = (chatId: string) => {
         router.dismiss();
@@ -135,20 +143,23 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                     gestureEnabled: !chosen,
                 }}
             />
-            <Stack.SearchBar
-                placeholder={words.search}
-                placement="stacked"
-                hideWhenScrolling={false}
-                autoCapitalize="none"
-                onChangeText={(event) => setQuery(event.nativeEvent.text)}
-                onCancelButtonPress={() => setQuery("")}
-            />
+            {/* For a group the field stands under its name, right above the people. */}
+            {group ? null : (
+                <Stack.SearchBar
+                    placeholder={words.search}
+                    placement="stacked"
+                    hideWhenScrolling={false}
+                    autoCapitalize="none"
+                    onChangeText={(event) => setQuery(event.nativeEvent.text)}
+                    onCancelButtonPress={() => setQuery("")}
+                />
+            )}
             <Stack.Toolbar placement="left">
                 {group ? (
                     <Stack.Toolbar.Button
                         icon="chevron.backward"
                         accessibilityLabel={t.back}
-                        onPress={() => setGroup(false)}
+                        onPress={() => showGroup(false)}
                     />
                 ) : (
                     <Stack.Toolbar.Button
@@ -176,14 +187,10 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                 keyboardDismissMode="on-drag"
                 style={{ backgroundColor: colors.background }}
                 ListHeaderComponent={
-                    searching || !people ? undefined : group ? (
+                    !people ? undefined : group ? (
                         <View>
                             <View
-                                style={{
-                                    paddingHorizontal: spacing.md,
-                                    paddingTop: spacing.md,
-                                    gap: spacing.md,
-                                }}
+                                style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}
                             >
                                 <TextField
                                     label={words.groupName}
@@ -192,24 +199,35 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                                     maxLength={100}
                                     returnKeyType="done"
                                 />
-                                <PrivacyCard
-                                    atMostAsked
-                                    isPrivate={isPrivate}
-                                    isHidden={false}
-                                    busy={busy !== null}
-                                    onChange={(next) => setIsPrivate(next.isPrivate)}
-                                />
                             </View>
                             {/* Also the chosen ones a search hides. */}
-                            <Heading text={words.members} count={picked.size} />
+                            <Heading
+                                text={words.members}
+                                count={
+                                    picked.size ? format(words.chosen, { count: picked.size }) : 0
+                                }
+                            />
+                            <View
+                                style={{
+                                    paddingHorizontal: spacing.md,
+                                    paddingBottom: spacing.sm,
+                                }}
+                            >
+                                <SearchField
+                                    value={query}
+                                    onChange={setQuery}
+                                    placeholder={words.search}
+                                    clear={t.emoji.clear}
+                                />
+                            </View>
                         </View>
-                    ) : (
+                    ) : searching ? undefined : (
                         <>
                             <ChoiceRow
                                 spoken={words.group}
                                 picture={<GroupPicture />}
                                 title={words.group}
-                                onPress={() => setGroup(true)}
+                                onPress={() => showGroup(true)}
                                 end={<Onward />}
                             />
                             {data?.groupFinder ? (
@@ -223,6 +241,19 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                             ) : null}
                         </>
                     )
+                }
+                ListFooterComponent={
+                    group && people ? (
+                        <View style={{ padding: spacing.md }}>
+                            <PrivacyCard
+                                atMostAsked
+                                isPrivate={isPrivate}
+                                isHidden={false}
+                                busy={busy !== null}
+                                onChange={(next) => setIsPrivate(next.isPrivate)}
+                            />
+                        </View>
+                    ) : undefined
                 }
                 renderItem={({ item }) => {
                     const there = online.has(item.userId);

@@ -221,6 +221,7 @@ export const en = {
         group: "New group",
         groupName: "Group name",
         members: "Members",
+        chosen: "{count} chosen",
         create: "Create",
         creating: "Creating…",
         noPeople: "No people found",

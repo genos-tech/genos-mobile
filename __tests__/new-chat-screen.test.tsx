@@ -319,3 +319,15 @@ test("nobody is shown as online without a connection", async () => {
     expect(row(/^Clara Lind$/)).toBeOnTheScreen();
     expect(screen.queryAllByTestId("online-dot", { includeHiddenElements: true })).toHaveLength(0);
 });
+
+test("a new group: its name first, then the people with their own search and how many", async () => {
+    await render(<NewChatScreen />);
+    await fireEvent.press(row(/^New group$/));
+    await fireEvent.press(box(/^Ben Okafor/));
+    expect(screen.getByRole("header", { name: "Members, 1 chosen" })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("Search people"), "zzz");
+    expect(screen.getByLabelText("Group name")).toBeOnTheScreen();
+    expect(screen.getByText("No people found")).toBeOnTheScreen();
+    await fireEvent.press(row(/^Clear$/));
+    expect(box(/^Ben Okafor/)).toBeChecked();
+});

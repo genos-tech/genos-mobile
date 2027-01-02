@@ -223,6 +223,7 @@ export const fr: Messages = {
         group: "Nouveau groupe",
         groupName: "Nom du groupe",
         members: "Membres",
+        chosen: "{count, plural, one {# choisi} other {# choisis}}",
         create: "Créer",
         creating: "Création…",
         noPeople: "Aucune personne trouvée",
