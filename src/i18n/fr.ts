@@ -331,6 +331,8 @@ export const fr: Messages = {
             body: "Genos n’a pas répondu. Rien n’est perdu.",
         },
         question: {
+            other: "Autre réponse…",
+            undo: "Annuler",
             own: "Question de votre application d’IA",
             from: "Question de {name}",
             recommended: "recommandé",

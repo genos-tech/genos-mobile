@@ -330,6 +330,8 @@ export const hi: Messages = {
             body: "Genos से जवाब नहीं मिला। कुछ भी खोया नहीं है।",
         },
         question: {
+            other: "दूसरा जवाब…",
+            undo: "पूर्ववत करें",
             own: "आपके AI ऐप का सवाल",
             from: "{name} का सवाल",
             recommended: "सुझाया गया",

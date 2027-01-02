@@ -1108,6 +1108,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         } else if (state === "background") {
             // Kept on the device at least: the app may not wake up again.
             void reads.flush();
+            inbox.releaseAnswers();
             // During a call the app stays awake, and hears who comes and goes.
             afterCall(() => {
                 if (AppState.currentState === "background") live.stop();
@@ -1434,6 +1435,19 @@ export function whenStarted(): Promise<void> {
         const leave = session.subscribe(look);
         look();
     });
+}
+
+/** How long a sign-out waits for an answer that could still be taken back. */
+const LAST_SEND_MS = 3000;
+
+/** Before a sign-out: after it there is no way to send, and the device forgets. */
+export async function sendHeldAnswers(): Promise<void> {
+    const sent = openData()?.inbox.releaseAnswers();
+    if (!sent) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const enough = new Promise<void>((resolve) => (timer = setTimeout(resolve, LAST_SEND_MS)));
+    await Promise.race([sent, enough]);
+    clearTimeout(timer);
 }
 
 async function removeData(): Promise<void> {

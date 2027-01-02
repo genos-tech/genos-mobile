@@ -321,6 +321,8 @@ export const ja: Messages = {
             body: "Genos から応答がありません。内容は失われていません。",
         },
         question: {
+            other: "ほかの回答…",
+            undo: "元に戻す",
             own: "あなたの AI アプリからの質問",
             from: "{name} からの質問",
             recommended: "おすすめ",

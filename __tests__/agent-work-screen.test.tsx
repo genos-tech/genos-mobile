@@ -159,10 +159,16 @@ test("an answer given here says that it is saved", async () => {
     await setup(board(full()), server);
     await press("Agent work");
     await press("80 mm");
+    // Not sent at once: it can be taken back.
+    expect(screen.getByRole("button", { name: "Undo" })).toBeOnTheScreen();
     expect(
-        screen.getByText(/^Saved: 80 mm\. Your AI app finds it the next time/)
+        await screen.findByText(
+            /^Saved: 80 mm\. Your AI app finds it the next time/,
+            {},
+            { timeout: 20_000 }
+        )
     ).toBeOnTheScreen();
-});
+}, 30_000);
 
 test("a person without an AI app is told what this is for", async () => {
     const open = jest.spyOn(Linking, "openURL").mockImplementation(async () => {});

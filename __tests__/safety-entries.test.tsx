@@ -138,7 +138,13 @@ test.each([false, true])(
                 now={Date.parse(sent)}
                 draft=""
                 offline={false}
-                actions={{ open: nothing, answer: nothing, decide: nothing, type: nothing }}
+                actions={{
+                    open: nothing,
+                    answer: nothing,
+                    decide: nothing,
+                    type: nothing,
+                    takeBack: nothing,
+                }}
             />
         );
         await act(async () => {});

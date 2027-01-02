@@ -330,6 +330,8 @@ export const ar: Messages = {
             body: "لم يستجب Genos. لم يُفقد شيء.",
         },
         question: {
+            other: "إجابة أخرى…",
+            undo: "تراجع",
             own: "سؤال من تطبيق الذكاء الاصطناعي لديك",
             from: "سؤال من {name}",
             recommended: "موصى به",

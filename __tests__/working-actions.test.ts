@@ -89,7 +89,7 @@ features/chat/use-message-actions data.actions.react data.flags.flag data.flags.
 features/chat/write-message data.sync.write data.outgoing.take
 features/chat/use-thread-links links.mute
 features/inbox/inbox-screen inbox.mark inbox.markAll inbox.takeBack
-features/inbox/use-inbox inbox.answer inbox.decide
+features/inbox/use-inbox inbox.answer inbox.takeAnswerBack inbox.decide
 features/notes/use-note-favorites does.star
 features/chat/chat-ask-line data.chatAsks.act
 features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct data.flags.flag data.flags.unflag data.flags.complete
@@ -101,7 +101,7 @@ features/todos/todo-screen todos.add todos.edit todos.tick todos.retry
 features/todos/use-todo-acts todos.edit todos.remove
 features/todos/use-todos todos.tick todos.clearPutBack
 features/flags/flagged-screen actions.complete actions.reopen
-features/inbox/request-card actions.answer actions.decide
+features/inbox/request-card actions.answer actions.decide actions.takeBack
 features/tasks/task-screen actions.toggle actions.reactMore
 `;
 

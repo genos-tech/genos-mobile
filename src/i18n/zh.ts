@@ -330,6 +330,8 @@ export const zh: Messages = {
             body: "Genos 没有响应。没有任何内容丢失。",
         },
         question: {
+            other: "其他回答…",
+            undo: "撤销",
             own: "来自你的 AI 应用的问题",
             from: "来自 {name} 的问题",
             recommended: "推荐",

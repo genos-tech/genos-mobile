@@ -1,5 +1,5 @@
 import type { SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, useEffect, useRef, type ComponentRef } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Alert, TextInput, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -44,6 +44,8 @@ const GAP = 12;
 export interface RequestActions {
     open: (target: Target) => void;
     answer: (key: string, answer: { choice: string } | { text: string }) => void;
+    /** An answer that is not sent yet. */
+    takeBack: (key: string) => void;
     decide: (key: string, verdict: Verdict) => void;
     type: (key: string, text: string) => void;
 }
@@ -89,6 +91,10 @@ function QuestionCard({
     const t = useMessages();
     const said = useSpokenEmoji();
     const { key, askedBy, options } = question;
+    // A question with ready answers takes other words too. What was typed is shown again.
+    const [writing, setWriting] = useState(false);
+    const own = writing || !!draft.trim();
+    useTestPress("inbox-other", options.length ? () => setWriting(true) : null);
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
     const day = question.due && times.coming(noonOf(question.due), now, "inside");
@@ -130,7 +136,13 @@ function QuestionCard({
             opens={task}
             onOpen={target && !here ? () => actions.open(target) : undefined}
         >
-            <Outcome request={request} person="" offline={offline} answeredText={answeredText}>
+            <Outcome
+                request={request}
+                person=""
+                offline={offline}
+                answeredText={answeredText}
+                onUndo={() => actions.takeBack(key)}
+            >
                 {options.length ? (
                     options.map((option) => (
                         <Button
@@ -158,6 +170,23 @@ function QuestionCard({
                         text={draft}
                         onChange={(text) => actions.type(key, text)}
                         onSend={() => actions.answer(key, { text: draft.trim() })}
+                    />
+                )}
+                {!options.length ? null : own ? (
+                    <View style={{ width: "100%", flexDirection: "row" }}>
+                        <OwnWords
+                            focused={writing}
+                            text={draft}
+                            onChange={(text) => actions.type(key, text)}
+                            onSend={() => actions.answer(key, { text: draft.trim() })}
+                        />
+                    </View>
+                ) : (
+                    <Button
+                        small
+                        variant="link"
+                        title={t.inbox.question.other}
+                        onPress={() => setWriting(true)}
                     />
                 )}
             </Outcome>
@@ -381,11 +410,13 @@ function Outcome({
     offline,
     approved,
     answeredText,
+    onUndo,
     children,
 }: {
     request: Request;
     person: string;
     offline: boolean;
+    onUndo?: () => void;
     /** Said instead of "Approved", where there is more to say. */
     approved?: string;
     answeredText?: Props["answeredText"];
@@ -398,7 +429,7 @@ function Outcome({
     useEffect(() => {
         shown.current = true;
     }, []);
-    const { waiting, refused, result } = request;
+    const { waiting, refused, result, undoable } = request;
     if (!waiting && !result) {
         return (
             <>
@@ -421,7 +452,7 @@ function Outcome({
             </>
         );
     }
-    return (
+    const line = (
         <Line
             request={request}
             person={person}
@@ -430,6 +461,13 @@ function Outcome({
             answeredText={answeredText}
             shown={shown}
         />
+    );
+    if (!undoable || !onUndo) return line;
+    return (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
+            <View style={{ flexGrow: 1, flexShrink: 1 }}>{line}</View>
+            <Button small variant="link" title={t.inbox.question.undo} onPress={onUndo} />
+        </View>
     );
 }
 
@@ -557,7 +595,10 @@ function OwnWords({
     text,
     onChange,
     onSend,
+    focused,
 }: {
+    /** Just asked for: the keyboard comes with it. */
+    focused?: boolean;
     text: string;
     onChange: (text: string) => void;
     onSend: () => void;
@@ -572,6 +613,7 @@ function OwnWords({
         <View ref={box} style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
             <TextInput
                 ref={field}
+                autoFocus={focused}
                 accessibilityLabel={t.write}
                 placeholder={t.write}
                 placeholderTextColor={colors.textTertiary}

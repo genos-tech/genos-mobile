@@ -330,6 +330,8 @@ export const es: Messages = {
             body: "Genos no respondió. No se ha perdido nada.",
         },
         question: {
+            other: "Otra respuesta…",
+            undo: "Deshacer",
             own: "Pregunta de tu app de IA",
             from: "Pregunta de {name}",
             recommended: "recomendada",

@@ -334,6 +334,8 @@ export const en = {
             body: "Genos didn’t answer. Nothing is lost.",
         },
         question: {
+            other: "Other answer…",
+            undo: "Undo",
             own: "Question from your AI app",
             from: "Question from {name}",
             recommended: "recommended",

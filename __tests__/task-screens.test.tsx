@@ -2221,6 +2221,7 @@ describe("an AI app's question on its task", () => {
         await show(full(), <TaskScreen id="1" />, typed(), { inbox: inbox(answer) });
         expect(await screen.findAllByText("Which paper width?", hidden)).toHaveLength(1);
         await fireEvent.press(button("80 mm"));
-        expect(answer).toHaveBeenCalledWith("q1", { choice: "80 mm" });
+        // Held for a moment, so that it can be taken back.
+        expect(answer).toHaveBeenCalledWith("q1", { choice: "80 mm" }, expect.any(Number));
     });
 });

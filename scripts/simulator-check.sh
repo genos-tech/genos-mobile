@@ -875,6 +875,10 @@ check lines-inbox-dark dark inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 largest lines-inbox-large-text light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
 largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
+# A question with ready answers, answered in other words.
+check inbox-other-light light inbox-other "${inbox[@]}" -genosTestPress inbox-other
+check inbox-other-dark dark inbox-other "${inbox[@]}" -genosTestPress inbox-other "${japanese[@]}"
+largest inbox-other-large-text light inbox-other "${inbox[@]}" -genosTestPress inbox-other
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
