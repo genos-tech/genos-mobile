@@ -16,7 +16,7 @@ export type Started =
 export interface FoundTeam {
     id: string;
     name: string;
-    /** The team's own address, so that a person can tell it from another one of that name. */
+    /** The team's own address, made by the machine. Not shown to a person. */
     email: string;
     picture: string;
 }

@@ -58,7 +58,9 @@ async function look(text: string) {
 test("the team is shown before anything is sent, and the request stays on the screen", async () => {
     const { door, add, onTeam } = await setup();
     await look(ID);
-    expect(screen.getByLabelText(`Kiosk Works, ${kiosk.email}`)).toBeOnTheScreen();
+    expect(screen.getByLabelText("Kiosk Works")).toBeOnTheScreen();
+    // The address the machine made for the team helps nobody to know it.
+    expect(screen.queryByText(kiosk.email)).toBeNull();
     expect(screen.getByText(/owner has to agree/)).toBeOnTheScreen();
     expect(door.ask).not.toHaveBeenCalled();
     await press("Ask to join");
