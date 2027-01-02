@@ -15,6 +15,7 @@ export const safetyJa: Strings<typeof safetyEn> = {
         /** Over the reasons. */
         question: "何が問題ですか？",
         reasons: {
+            wrong: "誤り・作り話",
             harassment: "嫌がらせ・いじめ",
             hate: "差別・脅迫",
             sexual: "性的な内容",

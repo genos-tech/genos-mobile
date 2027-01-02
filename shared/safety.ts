@@ -19,7 +19,8 @@ export const REPORT_REASONS = [
     "other",
 ] as const;
 
-export type ReportReason = (typeof REPORT_REASONS)[number];
+/** "wrong" is said of an answer of Genos only, to a server that takes it (`answerWrong`). */
+export type ReportReason = (typeof REPORT_REASONS)[number] | "wrong";
 
 /** What the app's own screens can report. Notes are reported in their editor, the web's. */
 export type ReportItem =
@@ -68,6 +69,8 @@ export interface SafetyState {
     ids: ReadonlySet<string>;
     /** The reasons that the team's managers do not answer. */
     supportReasons: ReadonlySet<string>;
+    /** An answer of Genos can be reported as wrong or made up. */
+    answerWrong: boolean;
     /** "ready" as soon as there is a list, however old. */
     list: "loading" | "ready" | "failed";
     /** Goes up when a person is newly blocked: what was opened with "Show" closes again. */
@@ -85,6 +88,7 @@ interface Kept {
     at?: number;
     off?: boolean;
     supportReasons?: string[];
+    answerWrong?: boolean;
     blocked?: Blocked[];
     complete?: boolean;
 }
@@ -117,6 +121,7 @@ const OFF = {
     blocked: [],
     ids: new Set<string>(),
     supportReasons: new Set<string>(),
+    answerWrong: false,
     list: "loading",
 } satisfies Partial<SafetyState>;
 
@@ -154,10 +159,16 @@ export function createSafety(options: {
 
     function keep() {
         if (stopped) return;
-        const { on, blocked, supportReasons, list, heardAt: at } = state;
+        const { on, blocked, supportReasons, answerWrong, list, heardAt: at } = state;
         // `complete` is false for what was blocked here before the list could be read.
         const value: Kept = on
-            ? { at: at!, supportReasons: [...supportReasons], blocked, complete: list === "ready" }
+            ? {
+                  at: at!,
+                  supportReasons: [...supportReasons],
+                  answerWrong,
+                  blocked,
+                  complete: list === "ready",
+              }
             : { at: at!, off: true };
         void store.setMark(KEY, JSON.stringify(value)).catch(onError);
     }
@@ -204,6 +215,7 @@ export function createSafety(options: {
                 on: true,
                 heardAt: now(),
                 supportReasons: new Set(Array.isArray(reasons) ? reasons.map(text) : []),
+                answerWrong: config.report_answer_wrong === true,
             });
             keep();
             const before = changes;
@@ -279,6 +291,7 @@ export function createSafety(options: {
                     const before = (all ? null : kept?.blocked) ?? [];
                     kept = {
                         supportReasons: [...newer.supportReasons],
+                        answerWrong: newer.answerWrong,
                         blocked: [
                             ...newer.blocked,
                             ...before.filter(({ id }) => !newer.ids.has(id)),
@@ -293,6 +306,7 @@ export function createSafety(options: {
                     on: true,
                     heardAt,
                     supportReasons: new Set(kept.supportReasons),
+                    answerWrong: !!kept.answerWrong,
                     blocked,
                     ids: new Set(blocked.map(({ id }) => id)),
                     list: kept.complete ? "ready" : "loading",

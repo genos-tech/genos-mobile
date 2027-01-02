@@ -70,7 +70,11 @@ export function testSafetyApi(): Api | null {
     });
     const get = async (path: string) => {
         if (path === "/api/v2/runtime-config/") {
-            return { report_and_block: true, report_reasons_to_support: ["hate", "sexual"] };
+            return {
+                report_and_block: true,
+                report_reasons_to_support: ["hate", "sexual"],
+                report_answer_wrong: true,
+            };
         }
         if (path === "/api/v3/blocks/") {
             return {

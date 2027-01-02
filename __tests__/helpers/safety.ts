@@ -2,13 +2,18 @@
 import { createSafety } from "@shared/safety";
 import type { Api } from "@shared/api";
 
-export async function safetyOf({ on = true, blocked = [] as [string, string][] } = {}) {
+export async function safetyOf({
+    on = true,
+    blocked = [] as [string, string][],
+    wrong = false,
+} = {}) {
     const asked: string[] = [];
     let list = blocked;
     const api = {
         async get(path: string) {
             asked.push(path);
-            if (path === "/api/v2/runtime-config/") return on ? { report_and_block: true } : {};
+            if (path === "/api/v2/runtime-config/")
+                return on ? { report_and_block: true, report_answer_wrong: wrong } : {};
             return { blocks: list.map(([id, name]) => ({ person: { id, name } })) };
         },
         async post(path: string) {

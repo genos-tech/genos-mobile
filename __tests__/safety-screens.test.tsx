@@ -60,7 +60,7 @@ const settle = () => act(async () => void (await new Promise((done) => setTimeou
 
 const viktor = { id: "vik", name: "Viktor Hale", picture: null, deleted: false };
 
-async function setup({ on = true, blocked = [] as string[] } = {}) {
+async function setup({ on = true, blocked = [] as string[], wrong = false } = {}) {
     const server = {
         sent: [] as { path: string; body?: unknown }[],
         refuses: null as ApiError | null,
@@ -73,7 +73,11 @@ async function setup({ on = true, blocked = [] as string[] } = {}) {
         async get(path: string) {
             if (path === "/api/v2/runtime-config/") {
                 return on
-                    ? { report_and_block: true, report_reasons_to_support: ["hate", "sexual"] }
+                    ? {
+                          report_and_block: true,
+                          report_reasons_to_support: ["hate", "sexual"],
+                          report_answer_wrong: wrong,
+                      }
                     : {};
             }
             return {
@@ -248,7 +252,11 @@ test("an answer of Genos goes to support, with the question only when chosen", a
         title: "answer",
         quote: { name: "Genos", time: "", text: "An answer." },
     });
-    expect(radio("Team managers")).toBeDisabled();
+    // Nothing to choose: it is only said who sees it.
+    expect(screen.queryByRole("radio", { name: "Team managers" })).toBeNull();
+    expect(screen.getByText(/Your team doesn’t see it\./)).toBeOnTheScreen();
+    // A server that does not take it: not offered.
+    expect(screen.queryByRole("radio", { name: "Wrong or made up" })).toBeNull();
     expect(screen.queryByRole("switch", { name: /Also block/ })).toBeNull();
     await fireEvent(
         screen.getByRole("switch", { name: "Include the question" }),
@@ -261,6 +269,26 @@ test("an answer of Genos goes to support, with the question only when chosen", a
     expect(server.sent[0]!.body).toMatchObject({
         item: { kind: "assistant_answer", runId: "r1", includeQuestion: true },
     });
+});
+
+test("an answer of Genos can be reported as wrong, where the server takes it", async () => {
+    const { server } = await setup({ wrong: true });
+    server.goesTo = "support";
+    await reporting({
+        item: { kind: "assistant_answer", runId: "r1" },
+        title: "answer",
+        quote: { name: "Genos", time: "", text: "An answer." },
+    });
+    await fireEvent.press(radio("Wrong or made up"));
+    await fireEvent.press(button("Send report"));
+    await settle();
+    expect(server.sent[0]!.body).toMatchObject({ reason: "wrong" });
+});
+
+test("a person's report is never offered the reason for answers", async () => {
+    await setup({ wrong: true });
+    await reporting();
+    expect(screen.queryByRole("radio", { name: "Wrong or made up" })).toBeNull();
 });
 
 test("the block question says what happens, then blocks", async () => {
