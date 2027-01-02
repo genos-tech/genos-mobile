@@ -28,6 +28,7 @@ import { type Tick, useTodoActions } from "./use-todos";
 
 const NO_TAG = "none";
 const NEW_TAG = "new";
+const EDIT_TAGS = "edit";
 
 /** On the server. Before that there is nothing that a link could lead to. */
 const hasAddress = ({ id }: ShownTodo) => /^\d+$/.test(id);
@@ -107,8 +108,27 @@ export function useTodoActs() {
                                 </ThemedText>
                             ),
                         },
+                        // The tags are renamed and deleted where one is chosen.
+                        ...(tags.length
+                            ? [
+                                  {
+                                      key: EDIT_TAGS,
+                                      name: t.todoSetup.editTags,
+                                      selected: false,
+                                      shown: (
+                                          <ThemedText style={{ color: colors.accentText }}>
+                                              {t.todoSetup.editTags}
+                                          </ThemedText>
+                                      ),
+                                  },
+                              ]
+                            : []),
                     ],
                     onPick: (key) => {
+                        if (key === EDIT_TAGS) {
+                            router.push("/todo-tags");
+                            return;
+                        }
                         if (key === NEW_TAG) {
                             router.push(`/todo-tag?forTodo=${encodeURIComponent(todo.id)}`);
                             return;

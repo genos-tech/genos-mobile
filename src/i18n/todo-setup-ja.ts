@@ -3,7 +3,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupJa: Strings<typeof todoSetupEn> = {
-    more: "タグと定期 To-Do",
     editTags: "タグを編集",
     repeating: "定期 To-Do",
     offline: "オフラインです。何も変更されていません",

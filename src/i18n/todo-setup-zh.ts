@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupZh: Strings<typeof todoSetupEn> = {
-    more: "标签和重复待办",
     editTags: "编辑标签",
     repeating: "重复待办",
     offline: "你已离线。未做任何更改",

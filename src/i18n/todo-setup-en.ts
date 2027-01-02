@@ -1,7 +1,6 @@
 /** To-do tags and repeating to-dos. The words are the web app's where it has them. */
 export const todoSetupEn = {
     /** In the menu of the list, and said for its button while there are no tags. */
-    more: "Tags and repeating to-dos",
     editTags: "Edit tags",
     repeating: "Repeating to-dos",
     offline: "You’re offline. Nothing was changed",

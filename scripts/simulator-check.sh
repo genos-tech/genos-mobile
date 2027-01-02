@@ -1001,7 +1001,7 @@ check new-todo-light light capture "${new_todo[@]}"
 check new-todo-dark dark capture "${new_todo[@]}"
 check new-todo-japanese light capture "${new_todo[@]}" "${japanese[@]}"
 largest new-todo-large-text light capture "${new_todo[@]}"
-# The tags and the repeating to-dos (MIP-4002), reached from the menu of the list.
+# The tags and the repeating to-dos (MIP-4002), reached from the tag sheet and the end of the list.
 tags=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-tags)
 check todo-tags-light light todo-tags "${tags[@]}"
 check todo-tags-dark dark todo-tags "${tags[@]}"

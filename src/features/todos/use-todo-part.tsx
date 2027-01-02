@@ -39,8 +39,8 @@ export interface TodoPart {
     empty: ReactElement;
     /** Above the rows. */
     header: ReactElement;
-    /** For the bar: the filter by tag, and the ways to the tags and the repeating ones. */
-    menu: ReactElement;
+    /** For the bar: the filter by tag. Null while there is no tag. */
+    menu: ReactElement | null;
     /** Quick capture for a to-do, with the tag that is shown. */
     add: () => void;
     refresh: () => Promise<unknown> | void;
@@ -223,6 +223,7 @@ export function useTodoPart(front: boolean): TodoPart {
                 : []),
             ...fold("coming", t.todos.coming),
             ...fold("done", t.todos.doneToday),
+            { key: "repeating", shown: <RepeatingLink /> },
         ];
     }, [
         all,
@@ -246,13 +247,13 @@ export function useTodoPart(front: boolean): TodoPart {
     const retry = () => (todos ? void todos.again() : retryData());
     const empty = ready ? (
         tag === "all" ? (
-            <Message
-                icon="checkmark.circle"
-                title={t.todos.empty.title}
-                body={t.todos.empty.body}
-            />
+            <Message icon="checkmark.circle" title={t.todos.empty.title} body={t.todos.empty.body}>
+                <RepeatingLink />
+            </Message>
         ) : (
-            <Message icon="line.3.horizontal.decrease" title={t.todos.noneWithTag} />
+            <Message icon="line.3.horizontal.decrease" title={t.todos.noneWithTag}>
+                <RepeatingLink />
+            </Message>
         )
     ) : status === "loading" ? (
         <TaskSkeleton rows={5} screen />
@@ -273,26 +274,13 @@ export function useTodoPart(front: boolean): TodoPart {
         // A menu of the system draws no chip: a tag has its symbol in its color.
         ...(color && { icon: "tag.fill", color }),
     });
-    const items: MenuItem[] = [
-        ...(tags.length
-            ? [
-                  filterBy("all", t.todos.allTags),
-                  ...tags.map((one) => filterBy(one.id, one.name, tagColors(one).ground)),
-                  filterBy("none", t.todos.noTag),
-              ]
-            : []),
-        {
-            title: t.todoSetup.editTags,
-            icon: "tag",
-            apart: true,
-            run: () => router.push("/todo-tags"),
-        },
-        {
-            title: t.todoSetup.repeating,
-            icon: "repeat",
-            run: () => router.push("/todo-repeats"),
-        },
-    ];
+    const items: MenuItem[] = tags.length
+        ? [
+              filterBy("all", t.todos.allTags),
+              ...tags.map((one) => filterBy(one.id, one.name, tagColors(one).ground)),
+              filterBy("none", t.todos.noTag),
+          ]
+        : [];
     return {
         ready,
         rows,
@@ -319,15 +307,11 @@ export function useTodoPart(front: boolean): TodoPart {
                 )}
             </>
         ),
-        menu: (
+        menu: items.length ? (
             <Stack.Toolbar.View key="tags">
                 <Menu
                     label={
-                        tag !== "all"
-                            ? `${t.tasks.filter.open}, ${tagName}`
-                            : tags.length
-                              ? t.tasks.filter.open
-                              : t.todoSetup.more
+                        tag !== "all" ? `${t.tasks.filter.open}, ${tagName}` : t.tasks.filter.open
                     }
                     items={items}
                     testPress="todo-filter"
@@ -348,9 +332,7 @@ export function useTodoPart(front: boolean): TodoPart {
                                 name={
                                     tag !== "all"
                                         ? "line.3.horizontal.decrease.circle.fill"
-                                        : tags.length
-                                          ? "line.3.horizontal.decrease"
-                                          : "tag"
+                                        : "line.3.horizontal.decrease"
                                 }
                                 tintColor={colors.text}
                                 // As large as the bar draws its own, which grow a little with the text.
@@ -360,6 +342,22 @@ export function useTodoPart(front: boolean): TodoPart {
                     )}
                 </Menu>
             </Stack.Toolbar.View>
-        ),
+        ) : null,
     };
+}
+
+/** The repeating to-dos, at the end of the list: not behind the filter. */
+function RepeatingLink() {
+    const t = useMessages();
+    const router = useRouter();
+    return (
+        <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
+            <Button
+                variant="link"
+                title={t.todoSetup.repeating}
+                icon={<SymbolView name="repeat" tintColor={colors.accentText} size={18} />}
+                onPress={() => router.push("/todo-repeats")}
+            />
+        </View>
+    );
 }

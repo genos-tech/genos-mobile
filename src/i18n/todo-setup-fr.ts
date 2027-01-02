@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupFr: Strings<typeof todoSetupEn> = {
-    more: "Balises et to-dos récurrents",
     editTags: "Modifier les balises",
     repeating: "To-dos récurrents",
     offline: "Hors ligne. Rien n’a été modifié",

@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupAr: Strings<typeof todoSetupEn> = {
-    more: "العلامات والمهام المتكررة",
     editTags: "تحرير العلامات",
     repeating: "المهام المتكررة",
     offline: "أنت غير متصل. لم يتغير شيء",

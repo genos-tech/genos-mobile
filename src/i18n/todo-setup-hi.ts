@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupHi: Strings<typeof todoSetupEn> = {
-    more: "टैग और दोहराए जाने वाले टू-डू",
     editTags: "टैग संपादित करें",
     repeating: "दोहराए जाने वाले टू-डू",
     offline: "आप ऑफ़लाइन हैं। कुछ नहीं बदला",

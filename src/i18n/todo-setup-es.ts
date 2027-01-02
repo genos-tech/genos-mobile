@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupEs: Strings<typeof todoSetupEn> = {
-    more: "Etiquetas y pendientes repetidos",
     editTags: "Editar etiquetas",
     repeating: "Pendientes repetidos",
     offline: "Sin conexión. No se cambió nada",
