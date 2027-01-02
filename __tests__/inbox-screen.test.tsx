@@ -186,8 +186,8 @@ test("a swipe ticks a row off, or asks when to be reminded of its message", asyn
     expect(names()).toEqual(["peek", "done", "remind", "person"]);
     await swipe(0, 20, 700);
     await after(() => server.activities[0]!.isRead === true);
-    // It stays in its place, and there is nothing more to tick off.
-    expect(names()).toEqual(["peek", "remind", "person"]);
+    // It stays in its place, and can be made new again.
+    expect(names()).toEqual(["peek", "unread", "remind", "person"]);
     await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "remind" } });
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/remind\?messageId=.+/));
     // A to-do has no message.
@@ -206,6 +206,72 @@ test("a Done can be taken back for a moment, and the row is new again", async ()
     await act(async () => undo());
     await after(() => server.activities[0]!.isRead === false);
     expect(row().props.accessibilityLabel).toMatch(/^New\. /);
+});
+
+test("a read row can be made unread, also after the list is asked for again", async () => {
+    const { server, inbox } = await setup();
+    // "b" is read: a swipe, its menu and the screen reader all have "Unread".
+    const row = () => screen.getByRole("button", { name: /Words of b/ });
+    const names = () => row().props.accessibilityActions.map(({ name }: { name: string }) => name);
+    expect(names()).toEqual(["peek", "unread", "remind", "person"]);
+    const before = inbox.get().unread;
+    await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "unread" } });
+    await after(() => server.activities[1]!.isRead === false);
+    expect(row().props.accessibilityLabel).toMatch(/^New\. /);
+    expect(names()).toEqual(["peek", "done", "remind", "person"]);
+    await act(async () => void (await inbox.refresh()));
+    expect(row().props.accessibilityLabel).toMatch(/^New\. /);
+    expect(inbox.get().unread).toBe(before + 1);
+});
+
+test("a swipe of a read row makes it unread, also without a network", async () => {
+    const server = full();
+    server.activities = [activity("b", { isRead: true })];
+    server.items = [];
+    const { inbox } = await setup(server);
+    server.up = false;
+    await swipe(0, 20, 700);
+    await after(() => inbox.get().unread === 1);
+    expect(screen.getByRole("button", { name: /^New\. Ben Okafor/ })).toBeOnTheScreen();
+});
+
+test("a read row about an item has an action too", async () => {
+    const server = new FakeServer();
+    server.items = [
+        item(3, 9, {
+            isRead: true,
+            itemOptionals: { kind: "todo_reminder", preview: "Call the print shop", href: "/x" },
+        }),
+    ];
+    await setup(server);
+    const row = () => button(/Reminder for this to-do/);
+    expect(row().props.accessibilityActions).toEqual([{ name: "unread", label: "Unread" }]);
+    await fireEvent(row(), "accessibilityAction", { nativeEvent: { actionName: "unread" } });
+    await after(() => server.items[0]!.isRead === false);
+});
+
+test("a row marked unread among the unread leaves again when it is ticked off", async () => {
+    const { inbox } = await setup();
+    const row = () => screen.queryByRole("button", { name: /Words of a/ });
+    const choose = (actionName: string) =>
+        fireEvent(row()!, "accessibilityAction", { nativeEvent: { actionName } });
+    await fireEvent.press(button("Unread"));
+    // Opened, so it is kept in sight; then unread again, then done.
+    await fireEvent.press(row()!);
+    await after(() =>
+        inbox.get().activities.some((one) => one.entry.key === "feed:a" && one.read)
+    );
+    await choose("unread");
+    await after(() =>
+        inbox.get().activities.every((one) => one.entry.key !== "feed:a" || !one.read)
+    );
+    await choose("done");
+    await after(() =>
+        inbox.get().activities.every((one) => one.entry.key !== "feed:a" || one.read)
+    );
+    expect(row()).toBeNull();
+    // The choice is kept, for the tests that follow too.
+    await fireEvent.press(button("All"));
 });
 
 test("opening a row ticks it off without offering to take it back", async () => {

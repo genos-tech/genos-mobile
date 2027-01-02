@@ -876,6 +876,10 @@ swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
 check inbox-swipe-light light inbox-swipe "${swiped[@]}"
 check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
 check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
+# A row that is read already: "Unread" stands where "Done" does on a new one.
+read_swiped=("${inbox[@]}" "${rows[@]}" -genosTestPress inbox-swipe-read)
+check inbox-swipe-read-light light inbox-swipe-read "${read_swiped[@]}"
+check inbox-swipe-read-japanese dark inbox-swipe-read "${read_swiped[@]}" "${japanese[@]}"
 # What the person's AI apps do: the other view of the Inbox.
 agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
 # With an AI app connected, the Inbox opens on it by itself.

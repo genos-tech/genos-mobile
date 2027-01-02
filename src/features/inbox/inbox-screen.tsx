@@ -22,7 +22,7 @@ import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
 import { haptics } from "@/platform/haptics";
 import { noticeMs } from "@/platform/screen-reader";
-import { useTestPress } from "@/platform/test-press";
+import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { format } from "@shared/format";
 import type { Activity, Request } from "@shared/inbox";
@@ -110,6 +110,17 @@ export function InboxScreen({
         },
         [inbox, notKept, t]
     );
+    const unread = useCallback(
+        (key: string) => {
+            // No longer kept in sight as an opened one: it is new, and "Done" takes it out again.
+            setOpened((before) => {
+                const left = new Set(before);
+                return left.delete(key) ? left : before;
+            });
+            inbox?.mark(key, false).catch(notKept);
+        },
+        [inbox, notKept]
+    );
     const markAll = useCallback(() => {
         if (!inbox) return;
         haptics.selection();
@@ -162,6 +173,13 @@ export function InboxScreen({
     // For the pictures: what is left with only the unread, and after "Mark all".
     useTestPress("inbox-unread", state?.activities.length ? () => show("unread") : null);
     useTestPress("inbox-mark-all", state?.unread ? markAll : null);
+
+    // The first read row that a swipe opens on "Unread" alone, for the simulator check.
+    const firstRead = TEST_PRESSES
+        ? state?.activities.find(
+              ({ entry, read }) => read && !(entry.kind === "feed" && entry.message)
+          )?.entry.key
+        : undefined;
 
     const remind = useCallback(
         (messageId: string) => router.push(`/remind?messageId=${messageId}`),
@@ -246,9 +264,16 @@ export function InboxScreen({
                             now={now}
                             onOpen={open}
                             onDone={done}
+                            onUnread={unread}
                             onPeek={peek}
                             onRemind={remind}
-                            testPress={item.first ? "inbox-swipe" : undefined}
+                            testPress={
+                                item.first
+                                    ? "inbox-swipe"
+                                    : item.key === firstRead
+                                      ? "inbox-swipe-read"
+                                      : undefined
+                            }
                         />
                     )
                 }

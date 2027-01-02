@@ -60,13 +60,21 @@ export function Peekable({
                     </View>
                 </Link.Preview>
             ) : null}
-            <Link.Menu>
-                {actions.map(({ key, title, icon, destructive, run }) => (
-                    <Link.MenuAction key={key} icon={icon} destructive={destructive} onPress={run}>
-                        {title}
-                    </Link.MenuAction>
-                ))}
-            </Link.Menu>
+            {/* A menu with nothing in it is still drawn, as an empty box under the preview. */}
+            {actions.length ? (
+                <Link.Menu>
+                    {actions.map(({ key, title, icon, destructive, run }) => (
+                        <Link.MenuAction
+                            key={key}
+                            icon={icon}
+                            destructive={destructive}
+                            onPress={run}
+                        >
+                            {title}
+                        </Link.MenuAction>
+                    ))}
+                </Link.Menu>
+            ) : null}
         </Link>
     );
 }

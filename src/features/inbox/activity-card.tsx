@@ -40,6 +40,7 @@ export const ActivityCard = memo(function ActivityCard({
     now,
     onOpen,
     onDone,
+    onUnread,
     onPeek,
     onRemind,
     testPress,
@@ -54,6 +55,7 @@ export const ActivityCard = memo(function ActivityCard({
     now: number;
     onOpen: (key: string, target: Target | null) => void;
     onDone: (key: string) => void;
+    onUnread: (key: string) => void;
     onPeek: (key: string, peek: Peek, target: Target) => void;
     onRemind: (messageId: string) => void;
     testPress?: string;
@@ -69,17 +71,24 @@ export const ActivityCard = memo(function ActivityCard({
     // Of a message in a chat only: the phone has no reminder of a task or a note yet.
     const messageId =
         entry.kind === "feed" && entry.surface === null && entry.chatId ? entry.message?.id : null;
-    const leading: RowAction[] = read
-        ? []
-        : [
-              {
+    // Every row has this one, so that a held row never shows a menu with nothing in it.
+    const leading: RowAction[] = [
+        read
+            ? {
+                  key: "unread",
+                  title: t.swipe.unread,
+                  icon: "message.badge",
+                  color: "accentText",
+                  run: () => onUnread(entry.key),
+              }
+            : {
                   key: "done",
                   title: t.swipe.done,
                   icon: icons.done,
                   color: "ok",
                   run: () => onDone(entry.key),
               },
-          ];
+    ];
     const trailing: RowAction[] = messageId
         ? [
               {
