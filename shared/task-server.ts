@@ -223,6 +223,8 @@ export interface TaskPage {
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
+        /** Those of `assignees`, with their ids. Missing in a page kept by an older version. */
+        assigneePeople?: Person[];
         body: unknown[];
         milestone: TaskRef | null;
         parent: TaskRef | null;
@@ -665,6 +667,13 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                 }),
             });
             return made;
+        },
+
+        /** Who works on a milestone: one person, or nobody. */
+        async setMilestoneAssignee(milestoneId: number, userId: string | null) {
+            await api.patch(`/api/v2/milestone/${milestoneId}/`, {
+                assignee_ids: userId ? [userId] : [],
+            });
         },
 
         /** A new task under this one. The server makes one task for one `correlationId`. */
@@ -1111,6 +1120,7 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                         collaborators: peopleOf(whole.collaborators),
                     }),
                     assignees,
+                    assigneePeople: peopleOf(card.assignees),
                     moreAssignees: Math.max(
                         0,
                         (numberOf(card.assigneeCount) ?? 0) - assignees.length

@@ -105,6 +105,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
             openPick(router, {
                 title: field.name,
                 search: t.newChat.search,
+                people: true,
                 options: [
                     {
                         key: "",

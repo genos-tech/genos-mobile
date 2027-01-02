@@ -20,6 +20,7 @@ features/notes/use-note-actions data.notes.anew data.noteActions.remove data.not
 features/safety/actions safety.block safety.unblock
 features/tasks/use-attach server.removeLink server.removeFile
 features/tasks/use-custom-fields server.setValue tasks.relate
+features/tasks/use-edits server.setMilestoneAssignee tasks.relate
 features/tasks/use-outsiders data.projectAdmin.add
 features/tasks/use-relations server.move server.block server.unblock tasks.relate tasks.refresh
 features/tasks/use-task-actions tasks.remove tasks.ask server.addNote

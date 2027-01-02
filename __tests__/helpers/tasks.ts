@@ -95,6 +95,8 @@ export class FakeTaskServer {
         if (no) throw no;
         if (path.endsWith("notification-preferences/")) return;
         if (path.endsWith("/reminder/")) return;
+        // Who works on a milestone. What the card then says is for the test to set.
+        if (path.startsWith("patch /api/v2/milestone/")) return;
         if (path === "/api/v2/note/task/") {
             const note = { noteId: 500 + this.notes.length, parentNoteId: null };
             this.notes.push(note);
@@ -407,7 +409,10 @@ export class FakeTaskServer {
                 : path.endsWith("comment/")
                   ? this.amend("put", path, body)
                   : this.write(path, body),
-        patch: (path: string, body: Row) => this.repeatWrite("patch", path, body),
+        patch: (path: string, body: Row) =>
+            path.startsWith("/api/v2/milestone/")
+                ? this.write(`patch ${path}`, body)
+                : this.repeatWrite("patch", path, body),
         post: (path: string, body: Row) =>
             path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
         delete: (path: string, query: Query) => {

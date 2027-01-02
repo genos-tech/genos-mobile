@@ -2065,6 +2065,7 @@ export const fr: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "Dans ce projet",
         mark: "Pas dans ce projet",
         addToProject: "Ajouter au projet",
         askMember: "Demander à un membre",

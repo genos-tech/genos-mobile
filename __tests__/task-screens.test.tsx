@@ -852,12 +852,88 @@ describe("changing a task", () => {
         expect(asked).toEqual([]);
     });
 
-    test("those who work on a milestone cannot be chosen", async () => {
+    /** A milestone with these on it, as its card says. */
+    const milestoneOf = (names: string[], collaborators: string[] = []) => {
         const server = full();
-        server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
+        const person = (userName: string) => ({ userId: userName.toLowerCase(), userName });
+        server.tasks.push(
+            task(10, {
+                title: "Opening day",
+                isMilestone: true,
+                milestoneId: 5,
+                collaborators: collaborators.map(person),
+            })
+        );
+        server.details["10"] = {
+            card: {
+                milestoneId: 5,
+                assignees: names.map(person),
+                assigneeCount: names.length,
+            },
+        };
+        return server;
+    };
+    const ticked = () =>
+        currentPick()!
+            .options.filter((one) => one.selected)
+            .map((one) => one.key);
+
+    test("a milestone takes one assignee, and can have nobody", async () => {
+        const server = milestoneOf(["Ben"]);
         await open(server, "10");
-        expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
-        expect(screen.getByLabelText("Priority", hidden)).toBeOnTheScreen();
+        const choose = async (key: string) => {
+            mockPush.mockClear();
+            await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Ben" }));
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+            await act(async () => currentPick()!.onPick(key));
+        };
+        await choose("clara");
+        expect(currentPick()!.multiple).toBeUndefined();
+        expect(currentPick()!.options[0]!.key).toBe("nobody");
+        expect(ticked()).toEqual(["ben"]);
+        const path = "patch /api/v2/milestone/5/";
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({ path, body: { assignee_ids: ["clara"] } })
+        );
+        await choose("nobody");
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({ path, body: { assignee_ids: [] } })
+        );
+    });
+
+    test("an older milestone with several shows one name", async () => {
+        await open(milestoneOf(["Ben", "Clara Jensen"]), "10");
+        expect(await screen.findByRole("button", { name: "Assignee, Ben" })).toBeOnTheScreen();
+    });
+
+    test("a milestone's collaborators are shown and changed, by its task", async () => {
+        const server = milestoneOf(["Ben"], ["Ben"]);
+        await open(server, "10");
+        await fireEvent.press(await screen.findByRole("button", { name: "Collaborators, Ben" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(currentPick()!.multiple).toBe(true);
+        await act(async () => currentPick()!.onPick("clara"));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({
+                path: "/api/v2/task/",
+                body: { task_id: 10, collaborators: ["ben", "clara"] },
+            })
+        );
+    });
+
+    test('a task\'s assignee sheet offers no "nobody"', async () => {
+        await open();
+        await fireEvent.press(button(/^Assignee/));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(currentPick()!.options.map((one) => one.key)).not.toContain("nobody");
+    });
+
+    test("with nobody on it, it says so and not the reporter's name", async () => {
+        const server = milestoneOf([]);
+        await open(server, "10");
+        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Nobody" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(ticked()).toEqual(["nobody"]);
     });
 });
 

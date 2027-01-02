@@ -2028,6 +2028,7 @@ export const ja: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "このプロジェクトのメンバー",
         mark: "このプロジェクトに未参加",
         addToProject: "プロジェクトに追加",
         askMember: "メンバーに依頼",

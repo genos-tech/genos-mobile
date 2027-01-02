@@ -106,6 +106,7 @@ export function useManaging(changes: Changes | null, own: ManagingWords) {
         openPick(router, {
             title: words.transfer.open,
             search: words.transfer.search,
+            people: true,
             options: members.map((one) => ({
                 key: one.userId,
                 name: one.name,

@@ -1190,6 +1190,22 @@ for one in priority effort assignee; do
     check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
 done
 check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+check task-assignee-japanese light task-assignee "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-assignee
+largest task-assignee-large-text light task-assignee "${task[@]}" -genosTestPress task-assignee
+# A milestone: one assignee, and Collaborators as on a task. Then the sheet of each.
+opened=(-genosTestSession 1 -genosTestPath /task/test-task-180)
+check milestone-page-light light task "${opened[@]}"
+check milestone-page-dark dark task "${opened[@]}"
+check milestone-page-japanese light task "${opened[@]}" "${japanese[@]}"
+largest milestone-page-large-text light task "${opened[@]}"
+for sheet in assignee collaborators; do
+    asked=("${opened[@]}" -genosTestPress "task-$sheet")
+    check "milestone-$sheet-light" light "task-$sheet" "${asked[@]}"
+    check "milestone-$sheet-dark" dark "task-$sheet" "${asked[@]}"
+    check "milestone-$sheet-japanese" light "task-$sheet" "${asked[@]}" "${japanese[@]}"
+    largest "milestone-$sheet-large-text" light "task-$sheet" "${asked[@]}"
+done
 # An assignee who is not in the project: the mark on the task, and the question before adding.
 outsider=("${task[@]}" -genosTestOutsider 1)
 check task-outsider-light light task "${outsider[@]}"
