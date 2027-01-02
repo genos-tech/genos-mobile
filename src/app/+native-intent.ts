@@ -28,7 +28,10 @@ export function redirectSystemPath({
         if (!initial || !PLAIN.test(path)) arrived();
         if (SHARE.test(path)) return initial ? "/" : null;
         const link = parseLink(path);
-        const route = link ? toRoute(link) : "/";
+        let route = link ? toRoute(link) : "/";
+        // The app opens at a project's page under one of four tabs that all have it. Its own is
+        // Tasks. A link that arrives while the app runs stays in the tab the person is in.
+        if (initial && link?.screen === "project") route = `/(tabs)/(tasks)${route}`;
         const { state } = session;
         if (isAppOpen(state)) return link && !initial && followed(link) ? null : route;
         if (link) keepLink(link, initial && state.status === "restoring");
