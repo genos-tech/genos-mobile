@@ -560,7 +560,7 @@ export function AgentWorkScreen({
                             title={w.loadFailed}
                             body={state.offline ? w.offlineBody : w.loadFailedBody}
                         >
-                            <Button title={t.error.retry} onPress={() => void retry()} />
+                            <Button variant="primary" title={t.error.retry} onPress={() => void retry()} />
                         </Message>
                     ) : (
                         <InboxSkeleton />
