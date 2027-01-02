@@ -20,10 +20,11 @@ test.each(SIZES)("no list mark starts left of the field at text size %s", (scale
     for (const start of Object.values(starts)) expect(start).toBeGreaterThanOrEqual(0);
 });
 
-// The sent message draws a box of 20 points, and 1.7 times that at the accessibility sizes.
+// The sent message draws a symbol of 20 points (1.7 times that at the accessibility sizes), whose
+// square is about 16. The library's box is a square of the size it is given.
 test.each([
-    [1, 20],
-    [3.571, 34],
+    [1, 16],
+    [3.571, 27.2],
 ])("the box of the field is as large as the sent one at text size %s", (scale, size) => {
     expect(fieldStyles(palette.light, scale).ulCheckbox!.boxSize).toBe(size);
 });
@@ -39,5 +40,5 @@ test.each(SIZES)("the words of a list start where they did at text size %s", (sc
     const { ul, ol, ulCheckbox } = fieldStyles(palette.light, scale);
     expect(ul!.marginLeft! + ul!.gapWidth!).toBeCloseTo(8 * scale + spacing.sm);
     expect(ol!.marginLeft! + ol!.gapWidth!).toBeCloseTo(26 * scale + spacing.sm);
-    expect(ulCheckbox!.marginLeft! + ulCheckbox!.gapWidth!).toBe(spacing.sm);
+    expect(ulCheckbox!.marginLeft! + ulCheckbox!.gapWidth!).toBe(spacing.sm + 4);
 });

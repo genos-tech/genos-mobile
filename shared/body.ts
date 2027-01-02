@@ -114,9 +114,19 @@ export interface Preview {
     images: number;
     /** The first lines that have something on them. */
     lines: string[];
+    /** More has words than the lines hold. */
+    more?: boolean;
 }
 
-export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
+const LISTED = new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
+
+/** `listed`: a row of a list keeps a mark before it, so that it reads as one. */
+export function previewOf(
+    body: unknown,
+    words: RefWords,
+    max = 2,
+    { listed = false } = {}
+): Preview {
     const preview: Preview = { media: null, images: 0, lines: [] };
     const walk = (blocks: unknown, depth = 0) => {
         if (!Array.isArray(blocks) || depth > DEEPEST) return;
@@ -133,7 +143,12 @@ export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
                     .split("\n")
                     .map((line) => line.trim())
                     .filter(Boolean);
-                preview.lines.push(...lines.slice(0, max - preview.lines.length));
+                if (listed && lines[0] && LISTED.has(String(block.type))) {
+                    lines[0] = `• ${lines[0]}`;
+                }
+                const room = max - preview.lines.length;
+                if (lines.length > room) preview.more = true;
+                preview.lines.push(...lines.slice(0, room));
             }
             walk(block.children, depth + 1);
         }

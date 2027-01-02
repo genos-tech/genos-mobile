@@ -140,6 +140,8 @@ export const FoundRow = memo(function FoundRow({
                     height: large || second || line ? undefined : LEADING - GAP,
                     justifyContent: "center",
                     alignItems: large ? "flex-start" : "center",
+                    // Centered on the words, not on the words and the room under them.
+                    paddingBottom: !large && (second || line) ? GAP : 0,
                 }}
             >
                 {found.kind === "project" ? (

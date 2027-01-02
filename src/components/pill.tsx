@@ -6,15 +6,17 @@ import { colors } from "@/theme";
 import { LineSymbol } from "./line-symbol";
 import { ThemedText } from "./themed-text";
 
-/** One quiet line about the state of a screen, such as being offline. */
+/**
+ * One quiet line about the state of a screen, such as being offline. Words and their symbol alone:
+ * with a ground of its own it looked like a filter or a button.
+ */
 export function Pill({
     icon,
     text,
-    grouped,
 }: {
     icon: SymbolViewProps["name"];
     text: string;
-    /** On the darker ground of a screen with cards. */
+    /** Kept for the screens with cards; a line without a ground looks the same on both. */
     grouped?: boolean;
 }) {
     return (
@@ -28,16 +30,13 @@ export function Pill({
                 gap: 7,
                 minHeight: 34,
                 paddingVertical: 6,
-                paddingHorizontal: 14,
-                borderRadius: 17,
-                borderCurve: "continuous",
-                backgroundColor: grouped ? colors.fill2 : colors.fill,
+                paddingHorizontal: 2,
             }}
         >
             <LineSymbol name={icon} tintColor={colors.textSecondary} size={17} />
             <ThemedText
                 variant="footnote"
-                style={{ flexShrink: 1, fontWeight: "500", color: colors.text }}
+                style={{ flexShrink: 1, fontWeight: "500", color: colors.textSecondary }}
             >
                 {text}
             </ThemedText>

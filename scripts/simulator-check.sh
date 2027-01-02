@@ -433,6 +433,8 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# At large text the line above the tabs steps aside while a list is scrolled.
+largest chats-scrolling-large-text light chats-scrolling "${chats[@]}" -genosTestPress chats-scrolling
 # Picture emoji in the short lines: the list, the peek, the inbox and the search.
 lines=(-genosTestCodes 1)
 check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
@@ -563,6 +565,12 @@ check find-results-japanese light search "${find[@]}" -genosTestPress search \
 largest find-results-large-text light search "${find_demo[@]}"
 check find-results-offline-light light search "${find_demo[@]}" -genosTestOffline 1
 check find-none-light light search "${find[@]}" -genosTestPress search -genosTestQuery giraffe
+# Nothing under one filter: which one, and the way to all of them.
+none_in=(-genosTestSession 1 -genosTestPath "/search?scope=tasks" -genosTestPress search
+    -genosTestQuery giraffe)
+check find-none-tasks-light light search "${none_in[@]}"
+check find-none-tasks-japanese dark search "${none_in[@]}" "${japanese[@]}"
+largest find-none-tasks-large-text light search "${none_in[@]}"
 check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
@@ -1090,6 +1098,8 @@ largest edit-group-large-text light edit-group "${edits[@]}"
 deletes=(-genosTestSession 1 -genosTestPath "/delete-group?chat=test-chat-own")
 check delete-group-light light delete-group "${deletes[@]}"
 check delete-group-hard-dark dark delete-group-hard "${deletes[@]}" -genosTestPress delete-group-hard
+largest delete-group-hard-large-text light delete-group-hard "${deletes[@]}" \
+    -genosTestPress delete-group-hard
 check delete-group-japanese light delete-group "${deletes[@]}" "${japanese[@]}"
 largest delete-group-large-text light delete-group "${deletes[@]}"
 adds=(-genosTestSession 1 -genosTestPath "/add-people?chat=test-chat-people")
@@ -1120,6 +1130,7 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+largest task-end-large-text light task-end "${task[@]}" -genosTestPress task-end
 # What is left out until it is asked for: finished tasks under it, and older comments.
 children=("${task[@]}" -genosTestPress task-children)
 check task-children-light light task-children "${children[@]}"

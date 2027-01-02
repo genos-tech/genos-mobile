@@ -6,6 +6,8 @@ export const huddleFr: Strings<typeof huddleEn> = {
     join: "Rejoindre",
     joinLabel: "Rejoindre le huddle, avec {count, plural, one {# personne} other {# personnes}}",
     openCall: "Ouvrir l’appel",
+    /** On the mark of the running call. */
+    backToCall: "Revenir à l’appel",
     full: "Ce huddle est complet ({count, plural, one {# personne} other {# personnes}})",
     live: "Huddle en cours, avec {count, plural, one {# personne} other {# personnes}}",
     preview: {
@@ -118,11 +120,13 @@ export const huddleFr: Strings<typeof huddleEn> = {
         tooMany: "Trop d’appels. Attendez une minute.",
     },
     things: {
-        title: "Dans l’appel",
-        shown: "Dans l’appel : {title}",
+        title: "Partagé dans cet appel",
+        shown: "Partagé dans cet appel : {title}",
         put: "Mettre dans l’appel",
         putDone: "Tous les participants peuvent l’ouvrir",
         takeOff: "Retirer de l’appel",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "Retirer pour tout le monde ?",
         takenOff: "Retiré de l’appel",
         failed: "Cela n’a pas fonctionné. Réessayez.",
         taskBy: "Tâche · de {name}",
@@ -142,6 +146,8 @@ export const huddleFr: Strings<typeof huddleEn> = {
         isCallingInto: "vous appelle dans {chat}",
         calling: "{name} vous appelle",
         missed: "Huddle manqué",
+        /** Under the name, while the call one missed still runs. */
+        running: "L’appel est toujours en cours",
         join: "Rejoindre",
         notNow: "Pas maintenant",
         callBack: "Rappeler",

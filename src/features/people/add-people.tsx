@@ -182,8 +182,8 @@ export function AddPeople({
                                         ? String(chosen.length)
                                         : ""
                                     : format(words.count, {
-                                          count: (members?.length ?? 0) + chosen.length,
-                                          max: MOST_PEOPLE,
+                                          chosen: chosen.length,
+                                          left: Math.max(0, room - chosen.length),
                                       })}
                             </ThemedText>
                         </View>

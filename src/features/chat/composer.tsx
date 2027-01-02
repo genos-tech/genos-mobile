@@ -558,7 +558,8 @@ export function Composer({
 
     return (
         <View style={{ gap: spacing.sm }}>
-            {appDraft && !(appDraft.state === "used" && written.trim()) ? (
+            {/* The names take its place while one is chosen: both would push the messages away. */}
+            {appDraft && !offered.length && !(appDraft.state === "used" && written.trim()) ? (
                 <AppDraftCard
                     field={appDraft}
                     hasText={written.trim() !== ""}

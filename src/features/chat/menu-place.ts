@@ -4,6 +4,8 @@
 export const MENU_GAP = 10;
 /** Less of a long message would not tell which one it is. */
 const LEAST = 96;
+/** With larger words more is needed for the same of them, but never more than this of the room. */
+const MOST_OF_ROOM = 0.45;
 
 const between = (value: number, least: number, most: number) =>
     Math.max(least, Math.min(value, most));
@@ -25,6 +27,7 @@ export function placeMenu({
     message,
     above,
     below,
+    scale = 1,
 }: {
     top: number;
     bottom: number;
@@ -32,10 +35,13 @@ export function placeMenu({
     message: number;
     above: number;
     below: number;
+    /** The person's text size. */
+    scale?: number;
 }): MenuPlace {
     const first = top + above + MENU_GAP;
     const room = bottom - first - MENU_GAP - below;
-    const height = Math.min(message, Math.max(LEAST, room));
+    const least = Math.max(LEAST, Math.min(LEAST * scale, (bottom - top) * MOST_OF_ROOM));
+    const height = Math.min(message, Math.max(least, room));
     // Nothing to come from: as near to the thumb as it can be.
     const at = between(row ?? bottom, first, Math.max(first, first + room - height));
     return {

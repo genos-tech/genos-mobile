@@ -13,6 +13,7 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 
+import { useListMoves } from "@/features/navigation/list-moving";
 import { motion } from "@/theme";
 
 import { closeSwiped } from "./swipe";
@@ -52,12 +53,16 @@ function closeGap(values: LayoutAnimationsValues) {
 }
 
 export function MovingList<Item>(props: FlatListProps<Item> & { ref?: Ref<FlatList<Item>> }) {
+    const moves = useListMoves({
+        ...props,
+        onScrollBeginDrag: (event) => (props.onScrollBeginDrag ?? closeSwiped)(event),
+    });
     return (
         <Animated.FlatList<Item>
-            onScrollBeginDrag={closeSwiped}
             // As often as any other list; it is set to every frame otherwise.
             scrollEventThrottle={50}
             {...(props as object as FlatListProps<Item> & { CellRendererComponent?: never })}
+            {...moves}
             itemLayoutAnimation={closeGap as unknown as ILayoutAnimationBuilder}
         />
     );

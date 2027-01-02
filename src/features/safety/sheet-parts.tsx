@@ -27,18 +27,20 @@ const line = {
     borderTopColor: colors.separator,
 } as const;
 
-/** One of several: the chosen one has the tick. */
+/** One of several: the chosen one has the tick. `ring`: each one shows that it can be chosen. */
 export function ChoiceRow({
     title,
     hint,
     chosen,
     disabled,
     first,
+    ring,
     onPress,
 }: {
     title: string;
     hint?: string;
     chosen: boolean;
+    ring?: boolean;
     disabled?: boolean;
     first?: boolean;
     onPress: () => void;
@@ -67,7 +69,13 @@ export function ChoiceRow({
                 <ThemedText>{title}</ThemedText>
                 {hint ? <ThemedText variant="footnote">{hint}</ThemedText> : null}
             </View>
-            {chosen ? (
+            {ring ? (
+                <LineSymbol
+                    name={chosen ? "checkmark.circle.fill" : "circle"}
+                    tintColor={chosen ? colors.accentText : colors.textTertiary}
+                    size={22}
+                />
+            ) : chosen ? (
                 <LineSymbol name="checkmark" tintColor={colors.accentText} size={18} />
             ) : null}
         </Pressable>

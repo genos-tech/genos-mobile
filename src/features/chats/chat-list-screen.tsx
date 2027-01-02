@@ -11,6 +11,7 @@ import { MovingList } from "@/components/moving-list";
 import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { FlaggedLink } from "@/features/flags/flagged-link";
 import { useMessages } from "@/i18n";
+import { showListMoving } from "@/features/navigation/list-moving";
 import { useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
@@ -48,6 +49,7 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const chats = list?.chats ?? NO_CHATS;
     const unreadChat = chats.find(({ unreadCount }) => unreadCount > 0) ?? chats[0];
     useTestPress("chat-peek", unreadChat ? () => peek(unreadChat.id) : null);
+    useTestPress("chats-scrolling", ready ? showListMoving : null);
     const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
     const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
 

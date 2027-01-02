@@ -17,6 +17,7 @@ import { rightToLeftContent, unmirrored } from "@/components/under-large-title";
 import { openScreen } from "@/features/links/open-address";
 import { toRoute } from "@/features/links/to-route";
 import { Peekable } from "@/features/peek/peekable";
+import { useListMoves } from "@/features/navigation/list-moving";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
@@ -115,6 +116,7 @@ export function NoteList({
     const { page, offline, refresh, retry } = shown;
     const scroller = useRef<FlatList<ListRow>>(null);
     const closing = useBackToHeading(scroller, rows);
+    const moves = useListMoves({});
     const pull = async () => {
         setPulled(true);
         await refresh();
@@ -123,6 +125,7 @@ export function NoteList({
     return (
         <FlatList
             ref={scroller}
+            {...moves}
             // Browse and both short lists, at once: a long list is one the person opened.
             initialNumToRender={24}
             data={rows}

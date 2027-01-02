@@ -158,7 +158,7 @@ function Lifted({
 }) {
     const t = useMessages();
     const insets = useSafeAreaInsets();
-    const { height: screen, width } = useWindowDimensions();
+    const { height: screen, width, fontScale } = useWindowDimensions();
     const still = useReducedMotion();
     const { quick } = useEmoji();
     const large = useLargeText();
@@ -190,6 +190,7 @@ function Lifted({
         message: tall ?? 0,
         above: above ?? 0,
         below: below ?? 0,
+        scale: fontScale,
     });
     /** The way it came. Kept, as another one would let it all come in again. */
     const [came, setCame] = useState<{ by: number | null } | null>(null);

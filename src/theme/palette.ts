@@ -37,8 +37,6 @@ const light = {
     accentText: "#7c3aed",
     /** The ground of what is chosen in a control of the system, which writes on it in white. */
     pick: "#7c3aed",
-    /** The words of the main button of a bar while it cannot be used. */
-    disabledTitle: "#ffffff",
     selectedTab: "#7c3aed",
     accentSubtle: "rgba(124,58,237,0.1)",
     danger: "#b91c1c",
@@ -86,7 +84,6 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         onAccent: "#ffffff",
         accentText: "#a78bfa",
         pick: "#8b5cf6",
-        disabledTitle: "#8f8b97",
         selectedTab: "#c4b5fd",
         accentSubtle: "rgba(124,58,237,0.24)",
         danger: "#f87171",

@@ -1,7 +1,7 @@
 import { en } from "@/i18n/en";
 import { createTimes } from "@/i18n/time";
 import { previewOf } from "@shared/body";
-import { chatRow, FILTERS } from "@shared/chat-row";
+import { chatRow, FILTERS, messageLine } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import type { Message } from "@shared/messages";
 
@@ -137,6 +137,18 @@ test("a body that is not what it should be never breaks a row", () => {
     expect(previewOf([{ type: "new-block", content: "plain words" }], words.refs).lines).toEqual([
         "plain words",
     ]);
+});
+
+test("where all lines are shown, a list keeps its mark and more is said", () => {
+    const item = (text: string) => ({ type: "bulletListItem", content: text });
+    const message = {
+        body: [paragraph("Two things are left"), item("Print the signs"), item("Test the reader")],
+        bodyText: "",
+    } as unknown as Parameters<typeof messageLine>[0];
+    expect(messageLine(message, words, { whole: true }).text).toBe(
+        "Two things are left\n• Print the signs…"
+    );
+    expect(messageLine(message, words).text).toBe("Two things are left\nPrint the signs");
 });
 
 test("unread, as many as the server counts", () => {

@@ -204,6 +204,9 @@ export const zh: Messages = {
         done: "完成",
         showAll: "显示全部 {count} 项",
         allMessages: "显示全部消息",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "在{scope}中未找到与“{query}”相关的内容",
+        everywhere: "搜索全部",
         named: {
             asking: "正在查找 {id}…",
             none: "没有 ID 为 {id} 的任务",
@@ -643,7 +646,7 @@ export const zh: Messages = {
         offline: "离线。已标记消息截至 {time}",
         empty: {
             title: "暂无已标记消息",
-            body: "标记重要消息，方便以后查找。",
+            body: "长按一条消息，然后选择“标记以便稍后查看”。",
         },
         failed: {
             title: "无法加载你的已标记消息",
@@ -1883,7 +1886,9 @@ export const zh: Messages = {
                 softHint: "对所有人隐藏该群组。不会擦除任何内容，因此仍可恢复。",
                 hard: "永久删除",
                 hardHint: "擦除此群组中的所有消息、回复、表情回应、置顶和文件。此操作无法撤销。",
-                confirm: "输入群组名称以确认",
+                confirm: "输入“{name}”即可删除",
+                /** The title, once the group’s name is known. */
+                named: "删除“{name}”？",
                 instead: "改为归档",
                 failed: "无法删除群组。请重试。",
             },
@@ -1908,7 +1913,7 @@ export const zh: Messages = {
             title: "添加成员",
             done: "添加",
             doing: "正在添加…",
-            count: "{count} / {max} 人",
+            count: "已选 {chosen} 人，还可添加 {left} 人",
             full: "此会话已达到 {max} 人上限。",
             history: "你添加的人可以看到之前的消息。",
             nobody: "团队中的所有人都已在此",
@@ -1931,8 +1936,8 @@ export const zh: Messages = {
             project: "此项目已归档",
             body: "为只读状态：取消归档前无法发送新消息。没有任何内容被删除。",
         },
-        readOnly: "此群组已归档。你可以查看。",
-        readOnlyProject: "此项目已归档。你可以查看。",
+        readOnly: "此群组已归档。现在任何人都无法在此发消息。",
+        readOnlyProject: "此项目已归档。现在任何人都无法在此发消息。",
         hidden: "超过 {days} 天的消息已隐藏。",
         shared: "{team} 与你的团队分享了此聊天",
         external: "来自其他团队的人员在此聊天中",

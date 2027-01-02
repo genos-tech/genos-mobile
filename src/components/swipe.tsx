@@ -29,7 +29,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { ThemedText } from "@/components/themed-text";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 
 export interface RowAction {
     key: string;
@@ -314,6 +314,9 @@ function Behind({
         const edge = index === 0 ? interpolate(full.get(), [0, 1], [share, seen]) : share;
         return { transform: [{ translateX: -side * direction * (width - edge) }] };
     });
+    // A row of very large text is taller than what is seen over the bars: the words stand at its
+    // top, and not in its middle, behind them.
+    const large = useLargeText();
     const label = useAnimatedStyle(() => {
         const room = Math.max(0, Math.abs(x.get()) / count - ACTION) / 2;
         // In the middle of its share; at the row once it takes all of it.
@@ -338,7 +341,8 @@ function Behind({
                                 flex: 1,
                                 width: ACTION,
                                 alignItems: "center",
-                                justifyContent: "center",
+                                justifyContent: large ? "flex-start" : "center",
+                                paddingTop: large ? spacing.lg : 0,
                                 gap: spacing.xs,
                                 paddingHorizontal: spacing.xs,
                                 opacity: pressed ? 0.6 : 1,

@@ -200,6 +200,9 @@ export const en = {
         done: "Done",
         showAll: "Show all {count}",
         allMessages: "Show all messages",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "Nothing found for “{query}” in {scope}",
+        everywhere: "Search everything",
         /** A task asked for by its id. */
         named: {
             asking: "Looking for {id}…",
@@ -646,7 +649,7 @@ export const en = {
         offline: "Offline. Flagged messages as of {time}",
         empty: {
             title: "No flagged messages",
-            body: "Flag important messages to find them later.",
+            body: "Hold a message and choose Flag for later.",
         },
         failed: {
             title: "Couldn’t load your flagged messages",
@@ -1888,7 +1891,9 @@ export const en = {
                 hard: "Delete permanently",
                 hardHint:
                     "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
-                confirm: "Type the group’s name to confirm",
+                confirm: "Type “{name}” to delete it",
+                /** The title, once the group’s name is known. */
+                named: "Delete {name}?",
                 instead: "Archive instead",
                 failed: "Couldn’t delete the group. Please try again.",
             },
@@ -1915,7 +1920,7 @@ export const en = {
             title: "Add people",
             done: "Add",
             doing: "Adding…",
-            count: "{count} of {max} people",
+            count: "{chosen} chosen, room for {left} more",
             full: "This conversation has the maximum of {max} people.",
             history: "People you add can see earlier messages.",
             nobody: "Everyone in your team is already here",
@@ -1939,8 +1944,8 @@ export const en = {
             body: "It is read-only: no new messages until it is unarchived. Nothing has been removed.",
         },
         /** In the place of the message box. */
-        readOnly: "This group is archived. You can read it.",
-        readOnlyProject: "This project is archived. You can read it.",
+        readOnly: "This group is archived. Nobody can write here now.",
+        readOnlyProject: "This project is archived. Nobody can write here now.",
         hidden: "Messages older than {days} days are hidden.",
         shared: "{team} shared this chat with your team",
         external: "People from another team are in this chat",

@@ -6,6 +6,8 @@ export const huddleHi: Strings<typeof huddleEn> = {
     join: "शामिल हों",
     joinLabel: "हडल में शामिल हों, इसमें {count, plural, one {# व्यक्ति} other {# लोग}} हैं",
     openCall: "कॉल खोलें",
+    /** On the mark of the running call. */
+    backToCall: "कॉल पर लौटें",
     full: "यह हडल भर गया है ({count, plural, one {# व्यक्ति} other {# लोग}})",
     live: "हडल चल रहा है, इसमें {count, plural, one {# व्यक्ति} other {# लोग}} हैं",
     preview: {
@@ -117,11 +119,13 @@ export const huddleHi: Strings<typeof huddleEn> = {
         tooMany: "बहुत ज़्यादा रिंग। एक मिनट रुकें।",
     },
     things: {
-        title: "कॉल पर",
-        shown: "कॉल पर: {title}",
+        title: "इस कॉल में साझा किया गया",
+        shown: "इस कॉल में साझा किया गया: {title}",
         put: "कॉल पर रखें",
         putDone: "अब कॉल में मौजूद हर व्यक्ति इसे खोल सकता है",
         takeOff: "कॉल से हटाएँ",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "सभी के लिए हटाएँ?",
         takenOff: "कॉल से हटा दिया गया",
         failed: "यह नहीं हो सका। फिर से कोशिश करें।",
         taskBy: "टास्क · {name} की ओर से",
@@ -141,6 +145,8 @@ export const huddleHi: Strings<typeof huddleEn> = {
         isCallingInto: "आपको {chat} में बुला रहे हैं",
         calling: "{name} आपको कॉल कर रहे हैं",
         missed: "छूटा हुआ हडल",
+        /** Under the name, while the call one missed still runs. */
+        running: "कॉल अभी चल रही है",
         join: "शामिल हों",
         notNow: "अभी नहीं",
         callBack: "वापस कॉल करें",

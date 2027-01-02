@@ -73,6 +73,7 @@ import { TaskDetails } from "./task-details";
 import { TaskHead } from "./task-head";
 import { useTaskActions } from "./use-task-actions";
 import { useAttach } from "./use-attach";
+import { TitlePlace, useTitleGone } from "./title-row";
 import { useCommentActions } from "./use-comment-actions";
 import { useCustomFields } from "./use-custom-fields";
 import { useEditDescription } from "./use-description";
@@ -313,6 +314,7 @@ export function TaskScreen({
     }, [count]);
 
     const task = value?.task;
+    const title = useTitleGone();
     const address = task?.projectId ? taskAddress(task.projectId, task.id) : null;
     const copy = async (link: string) => {
         await Clipboard.setStringAsync(link);
@@ -354,7 +356,7 @@ export function TaskScreen({
                         ? t.newChat.creating
                         : copied
                           ? t.tasks.copied
-                          : task?.displayId || t.detail.task,
+                          : (title.gone && task?.title) || task?.displayId || t.detail.task,
                 }}
             />
             {address ? (
@@ -417,162 +419,170 @@ export function TaskScreen({
             >
                 {(covered) => (
                     <FieldInView list={list} content={content} covered={covered}>
-                        <FlatList
-                            ref={list}
-                            innerViewRef={content}
-                            data={rows}
-                            keyExtractor={keyOf}
-                            // The fields and the newest comments are there at once.
-                            initialNumToRender={24}
-                            renderItem={({ item }) =>
-                                "heading" in item ? (
-                                    <Heading text={item.heading} count={item.count} />
-                                ) : "more" in item ? (
-                                    <ShowMoreRow
-                                        count={item.more}
-                                        list={
-                                            value?.task.isMilestone
-                                                ? t.tasks.inMilestone
-                                                : t.tasks.subTasks
-                                        }
-                                        open={item.open}
-                                        first={item.first}
-                                        last={item.last}
-                                        onPress={(row) => {
-                                            closing(item.open, row, "children");
-                                            toggle(subKey);
-                                        }}
-                                    />
-                                ) : "child" in item ? (
-                                    <TaskLine
-                                        row={item.child}
-                                        status={statusWord(
-                                            statusName(item.child, value?.statuses),
-                                            t
-                                        )}
-                                        tint={tintOf(statusRow(item.child, value?.statuses))}
-                                        detail={item.child.assignee?.name}
-                                        personId={item.child.assignee?.userId}
-                                        first={item.first}
-                                        last={item.last}
-                                        today={today}
-                                        times={times}
-                                        onOpen={openTask}
-                                    />
-                                ) : "description" in item ? (
-                                    <Description page={item.description} />
-                                ) : "add" in item ? (
-                                    item.add.task.projectId === null ? null : (
-                                        <AddLine page={item.add} />
-                                    )
-                                ) : "details" in item ? (
-                                    <FoldRow
-                                        text={t.tasks.allDetails}
-                                        open={item.details}
-                                        onToggle={() => setDetailsOpen(!item.details)}
-                                    />
-                                ) : "fields" in item ? (
-                                    <TaskDetails
-                                        page={item.fields}
-                                        more={actions.rows}
-                                        custom={custom}
-                                    />
-                                ) : "note" in item ? (
-                                    <ThemedText
-                                        variant="secondary"
-                                        style={{ paddingHorizontal: spacing.md }}
-                                    >
-                                        {item.note}
-                                    </ThemedText>
-                                ) : "fold" in item ? (
-                                    <FoldRow
-                                        text={format(t.tasks.fold[item.fold], {
-                                            count: item.count,
-                                        })}
-                                        open={item.open}
-                                        onToggle={
-                                            item.fold === "closed"
-                                                ? folds.toggleClosed
-                                                : folds.toggleEarlier
-                                        }
-                                    />
-                                ) : "attached" in item ? (
-                                    <Attached task={item.attached.task} />
-                                ) : (
-                                    <Comment
-                                        taskId={id}
-                                        comment={item.comment}
-                                        time={times.moment(item.comment.at, today)}
-                                        marked={String(item.comment.id) === commentId}
-                                        me={tasks?.me ?? ""}
-                                        actions={comments}
-                                        ask={value?.asks?.asks.find(
-                                            (one) => one.commentId === item.comment.id
-                                        )}
-                                    />
-                                )
-                            }
-                            onScrollToIndexFailed={({
-                                index,
-                                highestMeasuredFrameIndex: known,
-                            }) => {
-                                if (tries.current++ >= MOST_TRIES) return;
-                                // As far as it is known: that brings the next rows.
-                                if (known >= 0)
-                                    list.current?.scrollToIndex({ index: known, animated: false });
-                                setTimeout(() => {
-                                    // The rows can be fewer now, and the person may have taken over.
-                                    if (
-                                        index >= latest.current.length ||
-                                        tries.current > MOST_TRIES
-                                    )
-                                        return;
-                                    list.current?.scrollToIndex({
-                                        index,
-                                        viewPosition: 0.3,
-                                        animated: false,
-                                    });
-                                }, TRY_AGAIN_MS);
-                            }}
-                            onScrollBeginDrag={() => {
-                                tries.current = MOST_TRIES + 1;
-                            }}
-                            contentInsetAdjustmentBehavior="automatic"
-                            style={{ backgroundColor: colors.grouped }}
-                            keyboardDismissMode="interactive"
-                            keyboardShouldPersistTaps="handled"
-                            contentContainerStyle={{ paddingBottom: covered + spacing.md }}
-                            onContentSizeChange={() => (under.current = covered)}
-                            refreshControl={
-                                <RefreshControl
-                                    refreshing={pulled}
-                                    onRefresh={() => void pull()}
-                                />
-                            }
-                            ListHeaderComponent={
-                                value ? (
-                                    <>
-                                        <OfflineLine page={page} />
-                                        <TaskHead page={value} />
-                                    </>
-                                ) : undefined
-                            }
-                            ListEmptyComponent={
-                                <EmptyPlace>
-                                    {page.status === "gone" ? (
-                                        <Message
-                                            icon="questionmark.circle"
-                                            title={t.tasks.gone.title}
-                                            body={t.tasks.gone.body}
+                        <TitlePlace.Provider value={title.place}>
+                            <FlatList
+                                ref={list}
+                                innerViewRef={content}
+                                data={rows}
+                                keyExtractor={keyOf}
+                                // The fields and the newest comments are there at once.
+                                initialNumToRender={24}
+                                renderItem={({ item }) =>
+                                    "heading" in item ? (
+                                        <Heading text={item.heading} count={item.count} />
+                                    ) : "more" in item ? (
+                                        <ShowMoreRow
+                                            count={item.more}
+                                            list={
+                                                value?.task.isMilestone
+                                                    ? t.tasks.inMilestone
+                                                    : t.tasks.subTasks
+                                            }
+                                            open={item.open}
+                                            first={item.first}
+                                            last={item.last}
+                                            onPress={(row) => {
+                                                closing(item.open, row, "children");
+                                                toggle(subKey);
+                                            }}
                                         />
-                                    ) : page.status === "failed" ? (
-                                        <Failed onRetry={retry} />
+                                    ) : "child" in item ? (
+                                        <TaskLine
+                                            row={item.child}
+                                            status={statusWord(
+                                                statusName(item.child, value?.statuses),
+                                                t
+                                            )}
+                                            tint={tintOf(statusRow(item.child, value?.statuses))}
+                                            detail={item.child.assignee?.name}
+                                            personId={item.child.assignee?.userId}
+                                            first={item.first}
+                                            last={item.last}
+                                            today={today}
+                                            times={times}
+                                            onOpen={openTask}
+                                        />
+                                    ) : "description" in item ? (
+                                        <Description page={item.description} />
+                                    ) : "add" in item ? (
+                                        item.add.task.projectId === null ? null : (
+                                            <AddLine page={item.add} />
+                                        )
+                                    ) : "details" in item ? (
+                                        <FoldRow
+                                            text={t.tasks.allDetails}
+                                            open={item.details}
+                                            onToggle={() => setDetailsOpen(!item.details)}
+                                        />
+                                    ) : "fields" in item ? (
+                                        <TaskDetails
+                                            page={item.fields}
+                                            more={actions.rows}
+                                            custom={custom}
+                                        />
+                                    ) : "note" in item ? (
+                                        <ThemedText
+                                            variant="secondary"
+                                            style={{ paddingHorizontal: spacing.md }}
+                                        >
+                                            {item.note}
+                                        </ThemedText>
+                                    ) : "fold" in item ? (
+                                        <FoldRow
+                                            text={format(t.tasks.fold[item.fold], {
+                                                count: item.count,
+                                            })}
+                                            open={item.open}
+                                            onToggle={
+                                                item.fold === "closed"
+                                                    ? folds.toggleClosed
+                                                    : folds.toggleEarlier
+                                            }
+                                        />
+                                    ) : "attached" in item ? (
+                                        <Attached task={item.attached.task} />
                                     ) : (
-                                        <TaskSkeleton rows={4} screen />
-                                    )}
-                                </EmptyPlace>
-                            }
-                        />
+                                        <Comment
+                                            taskId={id}
+                                            comment={item.comment}
+                                            time={times.moment(item.comment.at, today)}
+                                            marked={String(item.comment.id) === commentId}
+                                            me={tasks?.me ?? ""}
+                                            actions={comments}
+                                            ask={value?.asks?.asks.find(
+                                                (one) => one.commentId === item.comment.id
+                                            )}
+                                        />
+                                    )
+                                }
+                                onScrollToIndexFailed={({
+                                    index,
+                                    highestMeasuredFrameIndex: known,
+                                }) => {
+                                    if (tries.current++ >= MOST_TRIES) return;
+                                    // As far as it is known: that brings the next rows.
+                                    if (known >= 0)
+                                        list.current?.scrollToIndex({
+                                            index: known,
+                                            animated: false,
+                                        });
+                                    setTimeout(() => {
+                                        // The rows can be fewer now, and the person may have taken over.
+                                        if (
+                                            index >= latest.current.length ||
+                                            tries.current > MOST_TRIES
+                                        )
+                                            return;
+                                        list.current?.scrollToIndex({
+                                            index,
+                                            viewPosition: 0.3,
+                                            animated: false,
+                                        });
+                                    }, TRY_AGAIN_MS);
+                                }}
+                                onScroll={title.look}
+                                onMomentumScrollEnd={title.look}
+                                scrollEventThrottle={50}
+                                onScrollBeginDrag={() => {
+                                    tries.current = MOST_TRIES + 1;
+                                }}
+                                contentInsetAdjustmentBehavior="automatic"
+                                style={{ backgroundColor: colors.grouped }}
+                                keyboardDismissMode="interactive"
+                                keyboardShouldPersistTaps="handled"
+                                contentContainerStyle={{ paddingBottom: covered + spacing.md }}
+                                onContentSizeChange={() => (under.current = covered)}
+                                refreshControl={
+                                    <RefreshControl
+                                        refreshing={pulled}
+                                        onRefresh={() => void pull()}
+                                    />
+                                }
+                                ListHeaderComponent={
+                                    value ? (
+                                        <>
+                                            <OfflineLine page={page} />
+                                            <TaskHead page={value} />
+                                        </>
+                                    ) : undefined
+                                }
+                                ListEmptyComponent={
+                                    <EmptyPlace>
+                                        {page.status === "gone" ? (
+                                            <Message
+                                                icon="questionmark.circle"
+                                                title={t.tasks.gone.title}
+                                                body={t.tasks.gone.body}
+                                            />
+                                        ) : page.status === "failed" ? (
+                                            <Failed onRetry={retry} />
+                                        ) : (
+                                            <TaskSkeleton rows={4} screen />
+                                        )}
+                                    </EmptyPlace>
+                                }
+                            />
+                        </TitlePlace.Provider>
                         <UndoBar over={covered} />
                     </FieldInView>
                 )}

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
@@ -76,11 +76,9 @@ export const ChatListRow = memo(function ChatListRow({
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     // The last words of a person who was blocked are not shown: only that they wrote.
     const safety = useSafetyState();
-    const blocked =
-        !draft && !appDraft && safety
-            ? blockedPreview(chat.latestMessage, safety, chat.kind)
-            : null;
     const plain = chatRow(chat, userId, t.chats.row, draft, appDraft);
+    const blocked =
+        !plain.draft && safety ? blockedPreview(chat.latestMessage, safety, chat.kind) : null;
     const row = blocked
         ? {
               ...plain,
@@ -92,8 +90,14 @@ export const ChatListRow = memo(function ChatListRow({
         : plain;
     const unread = row.unread !== null || row.marked;
     const time = row.at === null ? "" : times.short(row.at, now);
-    // The name is plain text: only what was written shows pictures.
-    const from = row.from ? format(t.chats.row.said, { name: row.from, text: "" }) : "";
+    // The name is plain text: only what was written shows pictures. Right to left, before a
+    // picture's words the name would set the direction of the line: the mark keeps it the
+    // app's, and the name is set apart.
+    const apart = I18nManager.isRTL && !!row.media;
+    const name = apart ? `\u2068${row.from}\u2069` : row.from;
+    const from = row.from
+        ? (apart ? "\u200F" : "") + format(t.chats.row.said, { name: name ?? "", text: "" })
+        : "";
     const line = from ? [{ text: from, plain: true }, { text: row.text }] : row.text;
 
     // Offered by a server that keeps the mark, for a chat with something in it.
@@ -135,6 +139,7 @@ export const ChatListRow = memo(function ChatListRow({
             format(row.draft ? t.chat.appDraft.from : t.inbox.words.said.via, {
                 app: VIA_APP_NAMES[row.viaApp],
             }),
+        row.draftWaiting && t.chats.row.draft,
         row.text && from + said(row.text),
         time,
     ];
@@ -222,6 +227,15 @@ export const ChatListRow = memo(function ChatListRow({
                                     gap: spacing.xs,
                                 }}
                             >
+                                {row.draftWaiting ? (
+                                    <ThemedText
+                                        testID="mark-draft"
+                                        variant="footnote"
+                                        style={{ color: colors.warn, fontWeight: "600" }}
+                                    >
+                                        {t.chats.row.draft}
+                                    </ThemedText>
+                                ) : null}
                                 {huddle ? <HuddleMark count={huddle} size={mark} /> : null}
                                 {pinned ? (
                                     <SymbolView

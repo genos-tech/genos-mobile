@@ -18,6 +18,7 @@ import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { spacing } from "@/theme";
 import type { DeleteMode } from "@shared/chat-admin";
+import { format } from "@shared/format";
 
 import { answerDelete } from "./delete-group";
 import { useChatProfile } from "./use-chat-profile";
@@ -74,7 +75,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
         >
             <View style={{ gap: spacing.sm, paddingHorizontal: ROW_START }}>
                 <ThemedText variant="title" accessibilityRole="header">
-                    {said.title}
+                    {last ? format(said.named, { name: last.title.trim() }) : said.title}
                 </ThemedText>
                 <ThemedText variant="secondary">{said.body}</ThemedText>
             </View>
@@ -97,9 +98,9 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                 </Card>
             </View>
             {mode === "hard" ? (
-                <View style={{ gap: spacing.xs }}>
+                <View>
                     <TextField
-                        label={said.confirm}
+                        label={format(said.confirm, { name: last?.title.trim() ?? "" })}
                         value={typed}
                         editable={!busy}
                         autoCorrect={false}
@@ -109,13 +110,6 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                             setTyped(text);
                         }}
                     />
-                    <ThemedText
-                        variant="footnote"
-                        selectable
-                        style={{ paddingHorizontal: ROW_START }}
-                    >
-                        {last?.title}
-                    </ThemedText>
                 </View>
             ) : null}
             <Problem text={problem} />

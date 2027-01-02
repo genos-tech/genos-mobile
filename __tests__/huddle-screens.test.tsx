@@ -6,7 +6,7 @@ import { AccessibilityInfo, Alert, Vibration } from "react-native";
 import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
 import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
-import { HuddleButton } from "@/features/huddle/huddle-button";
+import { HuddleButton, useInThisCall } from "@/features/huddle/huddle-button";
 import { startPhoneCalls } from "@/features/huddle/phone-host";
 import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
@@ -236,14 +236,15 @@ afterEach(async () => {
     });
 });
 
-test("the headset opens the window before a huddle, and one's own call at once", async () => {
+test("the headset opens the window before a huddle, and a chat drops it in one's own call", async () => {
     await setUp();
+    const { result } = await renderHook(() => useInThisCall("c1"));
     await render(<HuddleButton channelId="c1" />);
     await fireEvent.press(screen.getByLabelText("Start huddle"));
     expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1");
+    expect(result.current).toBe(false);
     await enter();
-    await fireEvent.press(screen.getByLabelText("Open the call"));
-    expect(router.navigate).toHaveBeenLastCalledWith("/call");
+    expect(result.current).toBe(true);
 });
 
 test("a chat says that a huddle runs, and leads into it", async () => {
@@ -535,7 +536,9 @@ describe("the call", () => {
         await setUp({ others: ["ben"] });
         await enter();
         await drawCall();
-        await fireEvent.press(await screen.findByLabelText("On the call: Opening hours, +2"));
+        await fireEvent.press(
+            await screen.findByLabelText("Shared in this call: Opening hours, +2")
+        );
         expect(router.push).toHaveBeenLastCalledWith("/call-things");
         await screen.unmount();
         await render(<ThingsSheet />);
@@ -548,9 +551,15 @@ describe("the call", () => {
             screen.getByLabelText("Couldn’t load it. Tap to try again, Note · from Clara Lind")
         ).toBeEnabled();
         onCall = onCall.slice(1);
+        const asked = jest.spyOn(Alert, "alert").mockImplementation(() => {});
         await fireEvent(screen.getByLabelText(/^Opening hours/), "accessibilityAction", {
             nativeEvent: { actionName: "takeOff" },
         });
+        // Somebody else put it there: it goes for everyone, so it is asked first.
+        expect(takeOff).not.toHaveBeenCalled();
+        expect(asked.mock.lastCall![0]).toBe("Remove for everyone?");
+        await act(async () => asked.mock.lastCall![2]![1]!.onPress!());
+        asked.mockRestore();
         expect(takeOff).toHaveBeenCalledWith("h1", expect.objectContaining({ id: 5 }));
         expect(screen.queryByText("Opening hours")).toBeNull();
     });

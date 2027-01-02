@@ -6,6 +6,8 @@ export const huddleJa: Strings<typeof huddleEn> = {
     join: "参加",
     joinLabel: "ハドルに参加（{count, plural, other {#人}}が参加中）",
     openCall: "通話を開く",
+    /** On the mark of the running call. */
+    backToCall: "通話に戻る",
     full: "このハドルは満員です（{count, plural, other {#人}}）",
     live: "ハドル中（{count, plural, other {#人}}）",
     preview: {
@@ -117,11 +119,13 @@ export const huddleJa: Strings<typeof huddleEn> = {
         tooMany: "呼び出しが多すぎます。1分ほどお待ちください。",
     },
     things: {
-        title: "通話に出ているもの",
-        shown: "通話に出ているもの：{title}",
+        title: "この通話で共有されたもの",
+        shown: "この通話で共有：{title}",
         put: "通話に出す",
         putDone: "通話中の全員が開けるようになりました",
         takeOff: "通話から外す",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "全員の画面から外しますか？",
         takenOff: "通話から外しました",
         failed: "うまくいきませんでした。もう一度お試しください。",
         taskBy: "タスク · {name}さんから",
@@ -141,6 +145,8 @@ export const huddleJa: Strings<typeof huddleEn> = {
         isCallingInto: "{chat}の通話に呼んでいます",
         calling: "{name}さんから着信中",
         missed: "ハドルに出られませんでした",
+        /** Under the name, while the call one missed still runs. */
+        running: "通話はまだ続いています",
         join: "参加",
         notNow: "あとで",
         callBack: "かけ直す",

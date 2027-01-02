@@ -51,6 +51,8 @@ export interface ChatRow {
     mentioned: boolean;
     /** The line is what the person typed and has not sent, or what an AI app wrote for them. */
     draft: boolean;
+    /** A draft waits, but the line shows what has not been read yet. */
+    draftWaiting?: boolean;
     /** The AI app the message, or that draft, was written through. */
     viaApp?: ViaApp;
 }
@@ -104,17 +106,21 @@ export function chatRow(
     appDraft?: Pick<AppDraft, "body" | "app">
 ): ChatRow {
     const last = chat.latestMessage;
-    const typed = draft
+    const written = draft
         ? draftPlain(draft)
         : appDraft && draftLines(appDraft.body, words.refs).replace(/\s*\n\s*/g, " ");
+    // What is not read yet stays in the row, and the draft only says that it is there.
+    const draftWaiting = !!written && !!last && isUnread(chat);
+    const typed = draftWaiting ? "" : written;
     // Of what the line shows: nothing is kept of a deleted message.
-    const app = draft
-        ? undefined
-        : typed
-          ? appDraft?.app
-          : last?.deletedAt
+    const app =
+        draft && !draftWaiting
             ? undefined
-            : writtenBy(last?.metadata);
+            : typed
+              ? appDraft?.app
+              : last?.deletedAt
+                ? undefined
+                : writtenBy(last?.metadata);
     const sender = last?.sender as (Person & { isSystemUser?: boolean }) | undefined;
     const direct = chat.kind === ChatKind.direct;
     const fromMe = sender?.userId === userId;
@@ -141,6 +147,7 @@ export function chatRow(
               }
             : messageLine(last, words)),
         draft: !!typed,
+        ...(draftWaiting && { draftWaiting }),
         at: last ? Date.parse(last.tsSent) || null : null,
         unread: !chat.unreadCount
             ? null
@@ -155,7 +162,9 @@ export function chatRow(
 /** What a message says in a list, with a sign for what is not text. */
 export function messageLine(
     last: Message | null,
-    words: RowWords
+    words: RowWords,
+    /** For a place that shows all lines: list rows keep a mark, and "…" says there is more. */
+    { whole = false } = {}
 ): Pick<ChatRow, "text" | "media" | "marks"> {
     if (!last || last.deletedAt) return { text: "", media: null };
     const notice = noticeOf(last, words.notices);
@@ -167,7 +176,8 @@ export function messageLine(
         return { text: stored, media: null };
     }
     const body = bodyOf(last);
-    const { media, images, lines } = previewOf(body, words.refs);
+    const { media, images, lines, more } = previewOf(body, words.refs, 2, { listed: whole });
+    if (whole && more && lines.length) lines[lines.length - 1] += "…";
     const marks = marksOf(bodyMarks(body, words.refs));
     if (!media) return { text: lines.join("\n") || stored, media: null, ...marks };
     const label = media === "image" ? format(words.images, { count: images }) : words.media[media];

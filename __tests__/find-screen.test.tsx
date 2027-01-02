@@ -461,7 +461,7 @@ test("a search that is not complete says so, and can be tried again", async () =
     expect(
         screen.getByText("Genos couldn’t search everything. Some results may be missing.")
     ).toBeOnTheScreen();
-    expect(speak).toHaveBeenLastCalledWith("Nothing found for “text”", { queue: true });
+    expect(speak).toHaveBeenLastCalledWith("Nothing found for “text” in Notes", { queue: true });
     kept.server.search = () => ({ results: [] });
     await press("Try again");
     await wait();

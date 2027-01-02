@@ -56,6 +56,10 @@ import { Reactions, Replies } from "./reactions";
 
 const AVATAR = 36;
 const MARK = 13;
+/** So much of a message says which one it is. */
+const clipped = (words: string) =>
+    words.length > 120 ? `${[...words].slice(0, 120).join("")}…` : words || undefined;
+
 /** Above and below a message, so twice that between those of one group. */
 const PAD = 4;
 /** What else is above the first message of a group. */
@@ -477,6 +481,8 @@ function Content(props: RowProps) {
                     <Menu
                         ref={unsentMenu}
                         label={notSent ?? waiting ?? t.file.waiting}
+                        // The words that "Delete" takes, in sight while it is chosen.
+                        title={clipped(text)}
                         items={on.notSent(unsent, text)}
                         testPress={notSent ? "unsent-menu" : undefined}
                         // At a large text size as wide as the message: with a width of its own

@@ -13,6 +13,8 @@ export const safetyZh: Strings<typeof safetyEn> = {
         sending: "正在发送…",
         sendLabel: "发送举报",
         reason: "原因",
+        /** Over the reasons. */
+        question: "出了什么问题？",
         reasons: {
             harassment: "骚扰或霸凌",
             hate: "仇恨言论或威胁",
@@ -126,6 +128,8 @@ export const safetyZh: Strings<typeof safetyEn> = {
         link: "已知的诈骗链接",
         file: "危险文件",
         word: "不允许使用的词语",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "不允许使用“{found}”一词",
         cropped: "裁剪过的照片无法处理（请先另存为 JPEG）",
         quoted: "“{found}”",
     },

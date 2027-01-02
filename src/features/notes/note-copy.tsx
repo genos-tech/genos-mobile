@@ -115,7 +115,10 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                         padding: spacing.md,
                         // As large as this, the words of the note between them could not be told
                         // from theirs.
-                        ...(fontScale > 1.3 && { backgroundColor: colors.background }),
+                        // So does the line that says why there is no editor: it has no ground of its own.
+                        ...((fontScale > 1.3 || editor !== "drawn") && {
+                            backgroundColor: colors.background,
+                        }),
                     }}
                 >
                     {editor === "drawn" ? (
