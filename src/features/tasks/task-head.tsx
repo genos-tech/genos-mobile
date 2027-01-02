@@ -56,6 +56,11 @@ export function TaskHead({ page: { task, statuses, done } }: { page: TaskPage })
     const openRepeat = useOpenRepeat(task, edit);
     useTestPress("task-repeat", openRepeat);
     const act = useTaskAct();
+    // For the pictures: the circle, as a finger would press it.
+    useTestPress(
+        "task-close",
+        task.isMilestone || isFinished(task) ? null : () => act(task, "close")
+    );
 
     // A milestone's row names its reporter when nobody works on it: its own list says who does.
     const assigned = task.isMilestone ? (task.assigneePeople?.[0] ?? null) : task.assignee;

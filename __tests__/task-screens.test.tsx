@@ -2155,3 +2155,48 @@ describe("the circle before a task in a list", () => {
         await waitFor(() => expect(server.find(1)!.status).toBe("Closed"));
     });
 });
+
+describe("an AI app's question on its task", () => {
+    const asked = (taskId: string) => ({
+        entry: {
+            kind: "question",
+            key: "q1",
+            at: Date.now(),
+            taskId,
+            commentId: 1,
+            displayId: "KSK-1",
+            title: "Order printer paper",
+            text: "Which paper width?",
+            options: ["80 mm", "58 mm"],
+            recommendation: "",
+            recommendedOption: null,
+            due: null,
+            askedBy: null,
+            app: "Claude",
+        },
+        waiting: null,
+        refused: false,
+        result: null,
+    });
+    const inbox = (answer: jest.Mock) => {
+        const state = {
+            requests: [asked("1"), { ...asked("2"), entry: { ...asked("2").entry, key: "q2" } }],
+            drafts: {},
+            offline: false,
+        };
+        return {
+            subscribe: () => () => {},
+            get: () => state,
+            refresh: async () => {},
+            answer,
+        };
+    };
+
+    test("only its own is shown, and is answered there", async () => {
+        const answer = jest.fn(async () => {});
+        await show(full(), <TaskScreen id="1" />, typed(), { inbox: inbox(answer) });
+        expect(await screen.findAllByText("Which paper width?", hidden)).toHaveLength(1);
+        await fireEvent.press(button("80 mm"));
+        expect(answer).toHaveBeenCalledWith("q1", { choice: "80 mm" });
+    });
+});

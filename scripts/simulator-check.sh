@@ -1002,8 +1002,8 @@ check todo-repeat-new-light light todo-repeat -genosTestSession 1 -genosTestPart
 # A task that repeats (MIP-4108): the button on its due date, its rows, the mark in the list, and
 # the sheet. `-genosTestRepeat` is on, paused or new; without it, the server does not offer it.
 unrepeated=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat new)
-check task-repeat-button-light light task "${unrepeated[@]}"
-largest task-repeat-button-large-text light task "${unrepeated[@]}"
+check task-repeat-button-light light task-more "${unrepeated[@]}" -genosTestPress task-more
+largest task-repeat-button-large-text light task-more "${unrepeated[@]}" -genosTestPress task-more
 repeating=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat on)
 check task-repeating-light light task "${repeating[@]}"
 check task-repeating-dark dark task "${repeating[@]}"
@@ -1174,6 +1174,18 @@ check task-add-light light task-add "${task[@]}" -genosTestPress task-add
 check task-collaborators-light light task-collaborators "${task[@]}" \
     -genosTestPress task-collaborators
 check task-more-light light task-more "${task[@]}" -genosTestPress task-more
+check task-more-dark dark task-more "${task[@]}" -genosTestPress task-more
+check task-more-japanese light task-more "${task[@]}" "${japanese[@]}" -genosTestPress task-more
+largest task-more-large-text light task-more "${task[@]}" -genosTestPress task-more
+# An AI app's open question, on the task itself.
+asked=("${task[@]}" -genosTestTask question)
+check task-question-light light task "${asked[@]}"
+check task-question-dark dark task "${asked[@]}"
+check task-question-japanese light task "${asked[@]}" "${japanese[@]}"
+largest task-question-large-text light task "${asked[@]}"
+# The circle before the title: the task is closed, with the way back.
+check task-closed-light light task-close "${task[@]}" -genosTestPress task-close
+check task-closed-dark dark task-close "${task[@]}" -genosTestPress task-close
 check task-attached-light light task-comments "${task[@]}" -genosTestPress task-comments
 check task-delete-light light task-delete "${task[@]}" -genosTestPress task-delete
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
