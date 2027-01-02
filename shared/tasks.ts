@@ -3,6 +3,7 @@
  * projects, the tasks of one project, one task with its comments. A page is shown from the device
  * at once and asked for again while it is on a screen, so it also opens without a network.
  */
+import type { AskAction } from "./ai-asks";
 import { ApiError } from "./api";
 import { createTurns } from "./in-turn";
 import { applyReaction } from "./reactions";
@@ -653,6 +654,12 @@ export function createTasks(options: TasksOptions) {
                 comments.map((one) => (one.id === commentId ? { ...one, body } : one))
             );
             void commented(`task:${id}`);
+        },
+
+        /** Rejects when the server does not take it. */
+        async askAct(id: string, askId: number, action: AskAction): Promise<void> {
+            await online().askAct(id, askId, action);
+            await refresh(`task:${id}`);
         },
 
         /** Gone at once; back where it was when the server does not take it. */

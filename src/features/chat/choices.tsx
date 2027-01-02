@@ -11,6 +11,7 @@ import { ThemedText } from "@/components/themed-text";
 import { type Data, useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { colors, icons, MIN_TOUCH, radius, spacing } from "@/theme";
+import { AI_APP_ID } from "@shared/ai-asks";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
@@ -127,10 +128,11 @@ export function Choices({
     const shown = (choice: Choice) => {
         if (choice.kind === "person") {
             const { name } = choice.person;
+            const ai = choice.person.userId === AI_APP_ID;
             return {
                 key: `person:${choice.person.userId}`,
                 title: name,
-                detail: choice.outside ? words.outside : "",
+                detail: ai ? t.tasks.aiAsk.hint : choice.outside ? words.outside : "",
                 label: format(t.chat.mention, { name }),
             };
         }
@@ -188,7 +190,7 @@ export function Choices({
                                 backgroundColor: pressed ? colors.fill : undefined,
                             })}
                         >
-                            {choice.kind === "person" ? (
+                            {choice.kind === "person" && choice.person.userId !== AI_APP_ID ? (
                                 <Avatar
                                     name={choice.person.name}
                                     size={28}
@@ -197,7 +199,11 @@ export function Choices({
                             ) : (
                                 <View style={{ width: 28, alignItems: "center" }}>
                                     <SymbolView
-                                        name={SYMBOLS[choice.kind]}
+                                        name={
+                                            choice.kind === "person"
+                                                ? "sparkles"
+                                                : SYMBOLS[choice.kind]
+                                        }
                                         tintColor={colors.accentText}
                                         size={20}
                                     />

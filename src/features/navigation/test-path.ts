@@ -82,6 +82,7 @@ const SCREENS = [
     // At one comment, one's own and another's.
     "/task/test-task-214?commentId=1",
     "/task/test-task-214?commentId=2",
+    "/task/test-task-214?commentId=3",
     // With parts, and with notes.
     "/todo?id=2",
     "/todo?id=6",

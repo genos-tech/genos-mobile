@@ -2,6 +2,7 @@
  * Naming things while writing: "@" offers people and mention groups, "#" tasks, notes, projects
  * and group chats. What goes into the message is what the web puts there for the same choice.
  */
+import { savedName } from "./ai-asks";
 import { matchPeople, type Person } from "./mentions";
 import type { NoteRow } from "./notes";
 import type { Project } from "./projects";
@@ -41,9 +42,9 @@ export function readGroups(answer: unknown): Group[] {
     );
 }
 
-export const personPart = ({ userId, name }: Person): NodePart => ({
+export const personPart = (person: Person): NodePart => ({
     type: "mention",
-    props: { userId, userName: name },
+    props: { userId: person.userId, userName: savedName(person) },
 });
 
 export const groupPart = ({ id, name, members }: Group): NodePart => ({
