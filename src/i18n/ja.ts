@@ -20,6 +20,10 @@ export const ja: Messages = {
         notes: "ノート",
     },
     capture: {
+        seenBy: {
+            todo: "自分だけに表示されます",
+            task: "プロジェクトのメンバーに表示されます",
+        },
         open: "クイックメモ",
         title: "クイックメモ",
         placeholder: "何を書き留めますか？",

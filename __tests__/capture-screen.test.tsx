@@ -390,3 +390,12 @@ test("a task half written becomes a to-do on the + of the list, with its words",
     expect(field().props.value).toBe("Half written");
     expect(screen.queryByRole("button", { name: /Project/ })).toBeNull();
 });
+
+test("a to-do and a task say who sees them", async () => {
+    await open();
+    expect(screen.getByText("Only you see it")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Task"));
+    expect(screen.getByText("People in the project see it")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Note"));
+    expect(screen.queryByText(/see it$/)).toBeNull();
+});

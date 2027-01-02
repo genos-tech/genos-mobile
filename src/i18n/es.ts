@@ -24,6 +24,10 @@ export const es: Messages = {
         notes: "Notas",
     },
     capture: {
+        seenBy: {
+            todo: "Solo tú lo ves",
+            task: "Lo ve la gente del proyecto",
+        },
         open: "Captura rápida",
         title: "Captura rápida",
         placeholder: "¿Qué quieres recordar?",

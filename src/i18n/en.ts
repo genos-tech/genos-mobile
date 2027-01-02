@@ -20,6 +20,10 @@ export const en = {
         notes: "Notes",
     },
     capture: {
+        seenBy: {
+            todo: "Only you see it",
+            task: "People in the project see it",
+        },
         open: "Quick capture",
         title: "Quick capture",
         placeholder: "What do you want to remember?",

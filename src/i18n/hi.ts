@@ -24,6 +24,10 @@ export const hi: Messages = {
         notes: "नोट्स",
     },
     capture: {
+        seenBy: {
+            todo: "इसे सिर्फ़ आप देखते हैं",
+            task: "प्रोजेक्ट के लोग इसे देखते हैं",
+        },
         open: "झटपट लिखें",
         title: "झटपट लिखें",
         placeholder: "आप क्या याद रखना चाहते हैं?",

@@ -24,6 +24,10 @@ export const ar: Messages = {
         notes: "الملاحظات",
     },
     capture: {
+        seenBy: {
+            todo: "لا يراها غيرك",
+            task: "يراها أعضاء المشروع",
+        },
         open: "تدوين سريع",
         title: "تدوين سريع",
         placeholder: "ما الذي تريد تذكّره؟",

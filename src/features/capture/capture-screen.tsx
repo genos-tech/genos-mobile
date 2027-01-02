@@ -271,6 +271,14 @@ function CaptureSheet({
                     problem={problem}
                     writing={!sending && draft.kind === "task" ? titleOf(draft.text) : null}
                 />
+                {draft.kind === "note" ? null : (
+                    <View style={{ paddingHorizontal: 20 }}>
+                        <Line
+                            icon={draft.kind === "task" ? "person.2" : "lock"}
+                            text={t.seenBy[draft.kind]}
+                        />
+                    </View>
+                )}
                 <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                         <CaptureChips

@@ -24,6 +24,10 @@ export const fr: Messages = {
         notes: "Notes",
     },
     capture: {
+        seenBy: {
+            todo: "Visible par vous seul",
+            task: "Visible par les membres du projet",
+        },
         open: "Saisie rapide",
         title: "Saisie rapide",
         placeholder: "Que voulez-vous retenir ?",

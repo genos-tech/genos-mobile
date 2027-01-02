@@ -24,6 +24,10 @@ export const zh: Messages = {
         notes: "笔记",
     },
     capture: {
+        seenBy: {
+            todo: "只有你能看到",
+            task: "项目成员都能看到",
+        },
         open: "快速记录",
         title: "快速记录",
         placeholder: "你想记下什么？",
