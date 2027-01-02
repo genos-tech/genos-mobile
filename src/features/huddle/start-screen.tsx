@@ -34,7 +34,7 @@ import {
     wantsBefore,
 } from "./huddle";
 import { huddlePrefs } from "./prefs";
-import { RoundButton } from "./round-button";
+import { ROUND, RoundButton } from "./round-button";
 
 /** So long a way straight in waits for the chats. Then the window comes. */
 const CHAT_MS = 3000;
@@ -211,6 +211,8 @@ export function StartScreen({
                     icon={wants.microphone ? "mic.fill" : "mic.slash.fill"}
                     on={wants.microphone}
                     label={wants.microphone ? t.controls.mute : t.controls.unmute}
+                    word={t.words.mic}
+                    width={ROUND + spacing.lg}
                     disabled={starting}
                     onPress={() => setWants({ ...wants, microphone: !wants.microphone })}
                 />
@@ -218,6 +220,8 @@ export function StartScreen({
                     icon={wants.camera ? "video.fill" : "video.slash.fill"}
                     on={wants.camera}
                     label={wants.camera ? t.controls.cameraOff : t.controls.cameraOn}
+                    word={t.words.camera}
+                    width={ROUND + spacing.lg}
                     disabled={starting}
                     onPress={() => setWants({ ...wants, camera: !wants.camera })}
                 />

@@ -69,6 +69,16 @@ export const huddleHi: Strings<typeof huddleEn> = {
         notSaved: "बदला नहीं जा सका। फिर से कोशिश करें।",
         tryAgain: "फिर से कोशिश करें",
     },
+    words: {
+        mic: "माइक",
+        camera: "कैमरा",
+        flip: "पलटें",
+        share: "शेयर",
+        stop: "रोकें",
+        speaker: "स्पीकर",
+        react: "रिएक्ट",
+        leave: "छोड़ें",
+    },
     controls: {
         mute: "म्यूट करें",
         unmute: "अनम्यूट करें",
