@@ -223,7 +223,7 @@ test("the owner has everything", async () => {
     await page();
     expect(button("Edit")).toBeOnTheScreen();
     for (const name of ["Ben", "Clara", "Gil"]) {
-        expect(menuChoices(`Manage ${name}`)).toEqual(["Editor", "Viewer", "Remove"]);
+        expect(menuChoices(`Manage ${name}`)).toEqual(["Editor", "Member", "Remove"]);
     }
     // Not of themselves.
     expect(screen.getAllByLabelText(MANAGE, { includeHiddenElements: true })).toHaveLength(3);
@@ -238,8 +238,8 @@ test("an editor changes the project and roles, and takes out no other editor", a
     serve("x", "editor");
     await page();
     expect(button("Edit")).toBeOnTheScreen();
-    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Viewer"]);
-    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Viewer", "Remove"]);
+    expect(menuChoices("Manage Ben")).toEqual(["Editor", "Member"]);
+    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Member", "Remove"]);
     expect(noButton(OWNERS)).toBeNull();
     expect(button("Leave project")).toBeOnTheScreen();
 });
@@ -277,7 +277,7 @@ test("a role changes where it is chosen; one that was not taken is as before", a
         'put /api/v2/project/member-role/ {"project_id":7,"user_id":"c","member_role":"editor"}',
     ]);
     server.fails = new ApiError("forbidden", 403, true);
-    await chooseFrom("Manage Ben", "Viewer");
+    await chooseFrom("Manage Ben", "Member");
     await settle();
     expect(alert).toHaveBeenLastCalledWith("Ben", "You can’t do this in this project any more.");
     expect(screen.getByLabelText("Ben, Editor")).toBeOnTheScreen();
@@ -357,7 +357,7 @@ test("archiving asks, says so on the page, and is taken back without a question"
     expect(noButton("Edit")).toBeNull();
     expect(noButton("Add people")).toBeNull();
     // As on the web: who is in it can still be put right.
-    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Viewer", "Remove"]);
+    expect(menuChoices("Manage Clara")).toEqual(["Editor", "Member", "Remove"]);
     await fireEvent.press(button("Unarchive project"));
     await settle();
     expect(alert).toHaveBeenCalledTimes(1);

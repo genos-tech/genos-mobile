@@ -1667,7 +1667,7 @@ export const en = {
         old: "Offline. This is what was last read.",
         private: "Private",
         members: "Members",
-        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer", guest: "Guest" },
+        roles: { owner: "Owner", editor: "Editor", viewer: "Member", guest: "Guest" },
         /** For a member of another team that shares the project. */
         from: "From {team}",
         details: "Details",
@@ -1688,7 +1688,7 @@ export const en = {
             taken: "Another project in this team already uses that name or code.",
             forbidden: "You can’t do this in this project any more.",
             roles: {
-                editor: "Can edit the project, change roles, and remove viewers",
+                editor: "Can edit the project, change roles, and remove members",
                 viewer: "Works in the project and can add people",
             },
             seen: "People you add can see the project’s tasks, notes and chat.",
@@ -1876,7 +1876,7 @@ export const en = {
             /** What a screen reader calls the menu of one person. */
             person: "Manage {name}",
             roles: {
-                editor: "Can edit the group, change roles, and remove viewers",
+                editor: "Can edit the group, change roles, and remove members",
                 viewer: "Can write and add people",
             },
             roleFailed: "Couldn’t change that member’s role.",

@@ -1660,7 +1660,7 @@ export const ja: Messages = {
         old: "オフラインです。前回読み込んだ内容です。",
         private: "プライベート",
         members: "メンバー",
-        roles: { owner: "オーナー", editor: "編集者", viewer: "閲覧者", guest: "ゲスト" },
+        roles: { owner: "オーナー", editor: "編集者", viewer: "メンバー", guest: "ゲスト" },
         from: "{team}のメンバー",
         details: "詳細",
         code: "コード",
@@ -1678,7 +1678,7 @@ export const ja: Messages = {
             taken: "この名前またはコードは、チーム内の別のプロジェクトですでに使われています。",
             forbidden: "このプロジェクトでこの操作を行う権限がなくなりました。",
             roles: {
-                editor: "プロジェクトの編集、役割の変更、閲覧者の削除ができます",
+                editor: "プロジェクトの編集、役割の変更、メンバーの削除ができます",
                 viewer: "プロジェクトで作業し、メンバーを追加できます",
             },
             seen: "追加した人は、プロジェクトのタスク、ノート、チャットを見られます。",
@@ -1872,7 +1872,7 @@ export const ja: Messages = {
             forbidden: "このチャットでこの操作を行う権限がなくなりました。",
             person: "{name}を管理",
             roles: {
-                editor: "グループの編集、役割の変更、閲覧者の削除ができます",
+                editor: "グループの編集、役割の変更、メンバーの削除ができます",
                 viewer: "メッセージの送信とメンバーの追加ができます",
             },
             roleFailed: "そのメンバーの役割を変更できませんでした。",

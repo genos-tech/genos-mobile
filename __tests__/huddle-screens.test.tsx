@@ -240,7 +240,7 @@ test("the headset opens the window before a huddle, and a chat drops it in one's
     await setUp();
     const { result } = await renderHook(() => useInThisCall("c1"));
     await render(<HuddleButton channelId="c1" />);
-    await fireEvent.press(screen.getByLabelText("Start huddle"));
+    await fireEvent.press(screen.getByLabelText("Start call"));
     expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1");
     expect(result.current).toBe(false);
     await enter();
@@ -250,7 +250,7 @@ test("the headset opens the window before a huddle, and a chat drops it in one's
 test("a chat says that a huddle runs, and leads into it", async () => {
     await setUp({ others: ["ben", "clara"] });
     await render(<LiveBar channelId="c1" userId="me" />);
-    expect(screen.getByText("Huddle, 2 people in it")).toBeOnTheScreen();
+    expect(screen.getByText("Call, 2 people in it")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Join"));
     expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1&join=1");
     await enter();
@@ -261,7 +261,7 @@ test("a chat says that a huddle runs, and leads into it", async () => {
 test("a full huddle offers no way in", async () => {
     await setUp({ others: ["ben", "clara"], max: 2 });
     await render(<LiveBar channelId="c1" userId="me" />);
-    expect(screen.getByText("This huddle is full (2 people)")).toBeOnTheScreen();
+    expect(screen.getByText("This call is full (2 people)")).toBeOnTheScreen();
     expect(screen.queryByLabelText("Join")).toBeNull();
 });
 
@@ -269,7 +269,7 @@ describe("the window before a huddle", () => {
     test("nobody is called before Start, which opens the call", async () => {
         await setUp();
         await render(<StartScreen channelId="c1" join={false} />);
-        expect(screen.getByText("Start a huddle")).toBeOnTheScreen();
+        expect(screen.getByText("Start a call")).toBeOnTheScreen();
         expect(join).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByLabelText("Mute"));
         expect(screen.getByText("Your microphone is off")).toBeOnTheScreen();
@@ -289,7 +289,7 @@ describe("the window before a huddle", () => {
         join.mockRejectedValueOnce(new HuddleRefused("full"));
         await render(<StartScreen channelId="c1" join />);
         await fireEvent.press(screen.getByLabelText("Join"));
-        expect(screen.getByText("This huddle is full.")).toBeOnTheScreen();
+        expect(screen.getByText("This call is full.")).toBeOnTheScreen();
         expect(mockRouter.dismissTo).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByLabelText("Join"));
         expect(mockRouter.dismissTo).toHaveBeenCalledWith("/call");
@@ -355,7 +355,7 @@ describe("the call", () => {
         expect(text).toContain("notifications too");
         expect(iOS.choose).not.toHaveBeenCalled();
         await act(async () => buttons!.at(-1)!.onPress!());
-        expect(iOS.choose).toHaveBeenCalledWith(expect.stringContaining("huddle"));
+        expect(iOS.choose).toHaveBeenCalledWith(expect.stringContaining("call"));
         // Nothing is shown before the person starts it in the window of iOS.
         expect(screen.queryByText("You are sharing your screen")).toBeNull();
         await act(async () => iOS.say(true));
@@ -411,7 +411,7 @@ describe("the call", () => {
         await enter();
         await drawCall();
         await act(async () => events.onClosed("moved"));
-        expect(screen.getByText("This huddle is on your other device")).toBeOnTheScreen();
+        expect(screen.getByText("This call is on your other device")).toBeOnTheScreen();
         expect(screen.queryByLabelText("Mute")).toBeNull();
         await fireEvent.press(screen.getByLabelText("Move it here"));
         await act(async () => {});
@@ -588,7 +588,7 @@ describe("the call", () => {
         await enter();
         await render(<Said />);
         await act(async () => events.onClosed("ended"));
-        expect(said).toHaveBeenLastCalledWith("The huddle ended.");
+        expect(said).toHaveBeenLastCalledWith("The call ended.");
     });
 
     test("over the other screens a mark leads back to it", async () => {
@@ -649,7 +649,7 @@ describe("somebody calls", () => {
     test("a missed one offers to call back, and does not buzz", async () => {
         await setUp({ missed: [{ huddleId: "h0", channelId: "c0", callerId: "clara" }] });
         await render(<RingCard />);
-        expect(screen.getByText("Missed huddle")).toBeOnTheScreen();
+        expect(screen.getByText("Missed call")).toBeOnTheScreen();
         expect(vibrate).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByLabelText("Call back"));
         expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c0");
@@ -711,7 +711,7 @@ describe("the settings", () => {
         await enter();
         expect(roomPrefs.speaker).toBe(false);
         // A call that runs is not changed by the page, which says so.
-        expect(screen.getByText("A change counts from your next huddle.")).toBeOnTheScreen();
+        expect(screen.getByText("A change counts from your next call.")).toBeOnTheScreen();
     });
 
     test("without the check, joining goes straight in; starting still shows the window", async () => {
@@ -764,7 +764,7 @@ describe("the settings", () => {
         join.mockRejectedValueOnce(new HuddleRefused("full"));
         await render(<StartScreen channelId="c1" join />);
         await act(async () => {});
-        expect(screen.getByText("This huddle is full.")).toBeOnTheScreen();
+        expect(screen.getByText("This call is full.")).toBeOnTheScreen();
         expect(screen.getByLabelText("Join")).toBeOnTheScreen();
     });
 
@@ -776,7 +776,7 @@ describe("the settings", () => {
         await render(<StartScreen channelId="c2" join />);
         await act(async () => {});
         expect(join).not.toHaveBeenCalled();
-        expect(screen.getByText("You leave the huddle in Design.")).toBeOnTheScreen();
+        expect(screen.getByText("You leave the call in Design.")).toBeOnTheScreen();
     });
 
     test("ringing off: the card comes without a buzz, and the other switches stay", async () => {
@@ -784,7 +784,7 @@ describe("the settings", () => {
         await setUp({ others: ["ben"], kind: 1 });
         await settings();
         await flip("Ring when someone calls you in a direct message", false);
-        await flip("Tell you when a huddle starts in a group or channel", false);
+        await flip("Tell you when a call starts in a group or channel", false);
         await act(async () => {});
         expect(write.mock.calls.at(-1)).toEqual([
             { chats: false, huddle_ring: false, huddle_start: false },
@@ -833,7 +833,7 @@ describe("the settings", () => {
         await setUp({ others: ["ben"] });
         await enter();
         await drawCall();
-        await fireEvent.press(screen.getByLabelText("Huddle settings"));
+        await fireEvent.press(screen.getByLabelText("Call settings"));
         expect(router.push).toHaveBeenCalledWith("/huddle-settings");
     });
 });

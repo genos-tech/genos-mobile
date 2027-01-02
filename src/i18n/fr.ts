@@ -1686,7 +1686,7 @@ export const fr: Messages = {
         roles: {
             owner: "Propriétaire",
             editor: "Éditeur",
-            viewer: "Lecteur",
+            viewer: "Membre",
             guest: "Invité",
         },
         from: "De {team}",
@@ -1707,7 +1707,7 @@ export const fr: Messages = {
             taken: "Un autre projet de cette équipe utilise déjà ce nom ou ce code.",
             forbidden: "Vous ne pouvez plus faire cela dans ce projet.",
             roles: {
-                editor: "Peut modifier le projet, changer les rôles et retirer des lecteurs",
+                editor: "Peut modifier le projet, changer les rôles et retirer des membres",
                 viewer: "Travaille dans le projet et peut ajouter des personnes",
             },
             seen: "Les personnes ajoutées voient les tâches, les notes et le chat du projet.",
@@ -1904,7 +1904,7 @@ export const fr: Messages = {
             forbidden: "Vous ne pouvez plus faire cela dans ce chat.",
             person: "Gérer {name}",
             roles: {
-                editor: "Peut modifier le groupe, changer les rôles et retirer des lecteurs",
+                editor: "Peut modifier le groupe, changer les rôles et retirer des membres",
                 viewer: "Peut écrire et ajouter des personnes",
             },
             roleFailed: "Impossible de changer le rôle de ce membre.",
