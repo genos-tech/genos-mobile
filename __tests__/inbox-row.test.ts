@@ -1,5 +1,10 @@
+import { ar } from "@/i18n/ar";
 import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
+import { fr } from "@/i18n/fr";
+import { hi } from "@/i18n/hi";
 import { ja } from "@/i18n/ja";
+import { zh } from "@/i18n/zh";
 import {
     activityRow,
     type ChatNames,
@@ -92,6 +97,34 @@ test("what happened outside a chat: tasks and notes", () => {
     expect([6, 7, 8].map((surface) => row(on(surface, note)).target)).toEqual(
         ["personal", "task", "chat"].map((kind) => ({ app: { screen: "note", id: "12", kind } }))
     );
+});
+
+test("a task that a rule moved says so, and shows no person", () => {
+    // As the server writes it: an assignment's row on the task's card, the rule's owner as actor.
+    const card = message({ taskId: 207, displayId: "KSK-207", bodyText: "Fix the login page" });
+    const meta = { taskAssign: true, ruleMove: true };
+    const moved = activity("a", { message: { ...card, body: [] }, meta });
+    expect(row(moved)).toMatchObject({
+        sentence: { before: "A rule moved your task", name: "", after: "" },
+        picture: "genos",
+        text: "Fix the login page",
+        target: { app: { screen: "task", id: "207" } },
+    });
+    expect(says(moved, ja)).toBe("ルールによりタスクが移動されました");
+    // A real assignment on the same card reads as before.
+    const given = activity("a", { message: card, meta: { taskAssign: true } });
+    expect(says(given)).toBe("Ben Okafor assigned KSK-207 to you");
+    expect(row(given).picture).toEqual({ person: "Ben Okafor", userId: "ben" });
+});
+
+test("every language has the words of a rule's move", () => {
+    const moved = activity("a", {
+        message: message({ taskId: 207, displayId: "KSK-207" }),
+        meta: { taskAssign: true, ruleMove: true },
+    });
+    const all = [ar, en, es, fr, hi, ja, zh].map((words) => says(moved, words as typeof en));
+    expect(new Set(all).size).toBe(7);
+    expect(all.every((sentence) => sentence && !sentence.includes("Ben"))).toBe(true);
 });
 
 test("a task is named by its title when the server sends it, cut when long", () => {

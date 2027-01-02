@@ -381,6 +381,7 @@ export const fr: Messages = {
                 reacted: "{name} a réagi {emoji} à votre message",
                 assigned: "{name} vous a assigné {place}",
                 assignedYou: "{place} vous a été assigné",
+                ruleMoved: "Une règle a déplacé votre tâche",
                 closed: "{name} a clôturé {place}",
                 news: "Du nouveau",
                 via: "via {app}",

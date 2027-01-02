@@ -42,6 +42,7 @@ export interface InboxWords {
         reacted: string;
         assigned: string;
         assignedYou: string;
+        ruleMoved: string;
         closed: string;
         news: string;
         /** Written through an AI app: "via Claude". */
@@ -115,6 +116,15 @@ export const INBOX_PATH = "/workspace/inbox";
 
 /** A close that no person made: a merged pull request, or another automation. */
 const closedByGenos = ({ actor, meta }: Feed): boolean => !actor && meta.taskClosed === true;
+
+/**
+ * A project rule moved the person's task (MIP-4431). The server writes the row of an assignment,
+ * with the rule's owner as its actor, and nobody assigned anything.
+ */
+const movedByRule = ({ meta }: Feed): boolean =>
+    meta.taskAssign === true && meta.ruleMove === true;
+
+const byGenos = (entry: Feed): boolean => closedByGenos(entry) || movedByRule(entry);
 
 const NOTES: Record<number, NoteKind> = { 1: "personal", 2: "task", 3: "chat" };
 const SURFACE_NOTES: Record<number, NoteKind> = {
@@ -218,6 +228,7 @@ const TITLE_IN_SENTENCE = 48;
 function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: string): Sentence {
     const { actor, message, meta, surface, type } = entry;
     const { said } = words;
+    if (movedByRule(entry)) return plain(said.ruleMoved);
     const app = ownApp(entry, userId);
     const name = closedByGenos(entry)
         ? GENOS
@@ -395,7 +406,7 @@ export function activityRow(
     if (entry.kind === "item") return itemRow(entry, words, rows, chats);
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
-    const own = closedByGenos(entry) ? null : ownApp(entry, userId);
+    const own = byGenos(entry) ? null : ownApp(entry, userId);
     const sentence = feedSentence(entry, words, chats, userId);
     const stored = message
         ? wordsOf(message.body, message.text, rows)
@@ -409,7 +420,7 @@ export function activityRow(
     return {
         // The sentence names the app already, and its mark is the picture.
         ...(!own && viaOf(entry, words)),
-        picture: closedByGenos(entry)
+        picture: byGenos(entry)
             ? "genos"
             : own
               ? own.family
