@@ -19,6 +19,7 @@ export const question = (comment: number, over: Row = {}): Row => ({
     question: "Which paper width?",
     options: ["80 mm", "58 mm"],
     recommendation: "80 mm",
+    recommended_option: "80 mm",
     due_date: "2026-12-25",
     asked_by: { id: "me", name: "Mika" },
     asked_at: at(5),

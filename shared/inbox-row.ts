@@ -504,8 +504,4 @@ function boldOf(body: unknown, rows: RowWords): string {
 export const questionTarget = ({ taskId, commentId }: Question): Target | null =>
     taskTarget(taskId, commentId);
 
-/** The option the asking app would choose. */
-export const isRecommended = ({ recommendation }: Question, option: string): boolean =>
-    option.trim().toLowerCase() === recommendation.trim().toLowerCase();
-
 export const isQuestion = (entry: Entry): entry is Question => entry.kind === "question";

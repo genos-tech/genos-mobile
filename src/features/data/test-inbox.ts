@@ -25,6 +25,7 @@ const TEXTS = {
     en: {
         question: "Which paper width should the ticket printer use?",
         task: "Order printer paper",
+        why: "80 mm: it fits the printer at the till",
         note: "Demo script",
         mention: ["Ben Okafor", "Can you check the wording before the demo?"],
         comment: "The Lindholm team asked for Danish too.",
@@ -47,6 +48,7 @@ const TEXTS = {
     ja: {
         question: "チケットプリンターの用紙幅はどちらにしますか？",
         task: "用紙の発注",
+        why: "80 mm：レジのプリンターに合うためです",
         note: "デモの台本",
         mention: ["高橋 健一", "デモの前に文面を確認してもらえますか？"],
         comment: "リンドホルムの担当者から、デンマーク語も希望とのことです。",
@@ -146,7 +148,8 @@ export async function fillWithTestInbox(
             title: t.task,
             text: t.question,
             options: words ? [] : ["80 mm", "58 mm"],
-            recommendation: words ? "" : "80 mm",
+            recommendation: words ? "" : t.why,
+            recommendedOption: words ? null : "80 mm",
             due: dateOf(now + 3 * DAY),
             askedBy: { userId, name: "Mika Lund" },
             app: "Claude",

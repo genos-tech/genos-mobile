@@ -3,7 +3,6 @@ import { ja } from "@/i18n/ja";
 import {
     activityRow,
     type ChatNames,
-    isRecommended,
     questionTarget,
     requestRow,
     spoken,
@@ -232,10 +231,15 @@ test("requests name the person and the thing, also older ones without a sender",
     expect(claim).toMatchObject({ about: "7 days left", target: null });
 });
 
-test("a question opens its comment, and the recommended option is found in any case", () => {
-    const asked = toQuestion(question(31, { recommendation: " 80 MM " }))!;
+test("a question opens its comment, and takes the recommended option from the server", () => {
+    const why = "80 mm: it fits the till";
+    const asked = toQuestion(question(31, { recommendation: why, recommended_option: "80 mm" }))!;
     expect(questionTarget(asked)).toEqual({ app: { screen: "task", id: "198", commentId: "31" } });
-    expect(asked.options.filter((option) => isRecommended(asked, option))).toEqual(["80 mm"]);
+    expect(asked).toMatchObject({ recommendation: why, recommendedOption: "80 mm" });
+    // Not sure, or a server that does not say: the phone does not guess.
+    for (const recommended_option of [null, undefined]) {
+        expect(toQuestion(question(31, { recommended_option }))!.recommendedOption).toBeNull();
+    }
 });
 
 test("what an AI app did is said as on the web, and opened", () => {
