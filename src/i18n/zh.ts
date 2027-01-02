@@ -184,6 +184,7 @@ export const zh: Messages = {
             tasks: "任务",
             notes: "笔记",
             todos: "待办",
+            people: "联系人",
         },
         headings: {
             favorites: "收藏",

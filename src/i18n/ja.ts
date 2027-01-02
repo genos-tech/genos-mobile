@@ -178,6 +178,7 @@ export const ja: Messages = {
             tasks: "タスク",
             notes: "ノート",
             todos: "To-Do",
+            people: "ユーザー",
         },
         headings: {
             favorites: "お気に入り",

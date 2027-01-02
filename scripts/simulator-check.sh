@@ -590,6 +590,11 @@ check find-none-tasks-light light search "${none_in[@]}"
 check find-none-tasks-japanese dark search "${none_in[@]}" "${japanese[@]}"
 largest find-none-tasks-large-text light search "${none_in[@]}"
 check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
+# People, as a kind of their own.
+people=(-genosTestSession 1 -genosTestPath "/search?scope=people")
+check find-people-light light find "${people[@]}"
+check find-people-japanese dark find "${people[@]}" "${japanese[@]}"
+largest find-people-large-text light find "${people[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
 search=("${search_chats[@]}" -genosTestQuery demo)

@@ -184,6 +184,7 @@ export const ar: Messages = {
             tasks: "المهام",
             notes: "الملاحظات",
             todos: "مهام اليوم",
+            people: "الأشخاص",
         },
         headings: {
             favorites: "المفضلة",

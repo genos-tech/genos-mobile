@@ -184,6 +184,7 @@ export const hi: Messages = {
             tasks: "टास्क",
             notes: "नोट्स",
             todos: "टू-डू",
+            people: "लोग",
         },
         headings: {
             favorites: "पसंदीदा",

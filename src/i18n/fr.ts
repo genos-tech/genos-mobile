@@ -184,6 +184,7 @@ export const fr: Messages = {
             tasks: "Tâches",
             notes: "Notes",
             todos: "À faire",
+            people: "Personnes",
         },
         headings: {
             favorites: "Favoris",

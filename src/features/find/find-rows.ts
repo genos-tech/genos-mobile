@@ -21,7 +21,7 @@ export type Heading =
     | "chats"
     | "messages"
     | "more"
-    | Exclude<Scope, "all">;
+    | Exclude<Scope, "all" | "people">;
 
 export type Row =
     | { key: string; heading: Heading | "projects" }

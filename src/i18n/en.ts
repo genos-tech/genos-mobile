@@ -180,6 +180,7 @@ export const en = {
             tasks: "Tasks",
             notes: "Notes",
             todos: "To-Do",
+            people: "People",
         },
         headings: {
             favorites: "Favorites",
