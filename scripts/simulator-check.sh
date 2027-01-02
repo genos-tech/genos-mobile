@@ -25,7 +25,10 @@ touch "$out/.started" # only reports of a crash from after this are this run's
 # The newest iOS runtime the chosen Xcode can drive, on its current standard iPhone. A runner image
 # can carry a runtime newer than the chosen Xcode, which refuses the device ("Incompatible device").
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-runtime="$(xcrun simctl list runtimes ios available -j | SDK="$sdk" python3 -c '
+# runtime_for <phone>: the newest such runtime that takes that phone, or a failure. One runtime
+# does not take all: the iPhone Duo has one of its own beside the one of the other phones.
+runtime_for() {
+    xcrun simctl list runtimes ios available -j | SDK="$sdk" PHONE="$1" python3 -c '
 import json, os, sys
 def parts(text):
     return [int(p) for p in text.split(".")]
@@ -33,10 +36,12 @@ sdk = parts(os.environ["SDK"])[:2]
 runtimes = [
     r for r in json.load(sys.stdin)["runtimes"]
     if parts(r["version"])[:2] <= sdk
-    and any(d["name"] == "iPhone 17" for d in r.get("supportedDeviceTypes", []))
+    and any(d["name"] == os.environ["PHONE"] for d in r.get("supportedDeviceTypes", []))
 ]
 print(max(runtimes, key=lambda r: parts(r["version"]))["identifier"])
-')"
+'
+}
+runtime="$(runtime_for 'iPhone 17')"
 echo "simulator: $runtime (SDK $sdk)"
 device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
@@ -78,6 +83,13 @@ running() {
 written() {
     local rest="${wrote#*"    $1 = "}" newline=$'\n'
     [ "$rest" = "$wrote" ] || printf '%s' "${rest%%"$newline"*}"
+}
+
+# screenshot <file>: the screen of the phone. A phone with two screens (iPhone Duo) is told which
+# one by `display`: `simctl` refuses to choose.
+display=""
+screenshot() {
+    xcrun simctl io "$device" screenshot ${display:+"--display=$display"} "$1" >/dev/null
 }
 
 # limited <seconds> <command...>: macOS has no `timeout`.
@@ -162,7 +174,7 @@ drawn() {
             echo "NOTE $name: the picture is empty, taking it again."
         fi
         sleep 2
-        if ! xcrun simctl io "$device" screenshot "$file" >/dev/null; then
+        if ! screenshot "$file"; then
             echo "FAIL $name: no screenshot." >&2
             return 1
         fi
@@ -243,7 +255,7 @@ shot() {
         sleep 0.5
     done
     sleep 1.5 # let the launch screen fade
-    if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
+    if ! screenshot "$out/$name.png"; then
         echo "FAIL $name: no screenshot." >&2
         return 1
     fi
@@ -1309,6 +1321,8 @@ more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
+# A menu in a sheet of part of the height: the sheet stays behind it.
+check account-presence-menu-light light presence "${account[@]}" -genosTestPress presence
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
@@ -1630,12 +1644,16 @@ duo_take() {
     [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
 }
 duo_pictures() {
-    local duo
+    local duo duo_runtime
     if ! xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
         echo "NOTE duo: this Xcode has no iPhone Duo."
         return 0
     fi
-    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$runtime")" || {
+    duo_runtime="$(runtime_for 'iPhone Duo' 2>/dev/null)" || {
+        echo "NOTE duo: no iOS runtime here takes the iPhone Duo."
+        return 0
+    }
+    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$duo_runtime")" || {
         echo "NOTE duo: the simulator of the iPhone Duo was not made."
         return 0
     }
@@ -1648,6 +1666,7 @@ duo_pictures() {
     fi
     xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
         DidShowContinuousPathIntroduction -bool true || true
+    display=1 # the cover screen; 3 is the inner one
     duo_take duo-sign-in-light light sign-in
     duo_take duo-chats-light light chats "${chats[@]}"
     duo_take duo-chat-keyboard-light light chat "${chat[@]}" -genosTestPress write
