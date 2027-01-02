@@ -16,6 +16,7 @@ export const safetyZh: Strings<typeof safetyEn> = {
         /** Over the reasons. */
         question: "出了什么问题？",
         reasons: {
+            wrong: "错误或编造",
             harassment: "骚扰或霸凌",
             hate: "仇恨言论或威胁",
             sexual: "色情内容",

@@ -16,6 +16,7 @@ export const safetyHi: Strings<typeof safetyEn> = {
         /** Over the reasons. */
         question: "क्या गड़बड़ है?",
         reasons: {
+            wrong: "गलत या मनगढ़ंत",
             harassment: "उत्पीड़न या धमकाना",
             hate: "नफ़रत या धमकियाँ",
             sexual: "यौन सामग्री",

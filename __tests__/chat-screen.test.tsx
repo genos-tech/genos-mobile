@@ -558,7 +558,7 @@ test("only a safe address in a message can be tapped", async () => {
         { name: "open-0", label: "Open site" },
         { name: "open-1", label: "Open task" },
         { name: "open-2", label: "Profile" },
-        { name: "open-3", label: "Reply in thread" },
+        { name: "open-3", label: "Reply" },
         { name: "open-4", label: "Message actions" },
     ]);
 });
@@ -724,14 +724,14 @@ test("the menu of a message has what this person can do with it", async () => {
     // Without pins, the link is the only rare thing, and stands in the menu itself.
     const end = ["Ask Genos", "Keep for later…", "Copy link"];
     const kept = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
-    expect(await offered("Text 1")).toEqual({ first: ["Reply in thread", "Copy", ...end], kept });
+    expect(await offered("Text 1")).toEqual({ first: ["Reply", "Copy", ...end], kept });
     expect(await offered("Text 2")).toEqual({
-        first: ["Reply in thread", "Copy", "Edit", ...end, "Delete"],
+        first: ["Reply", "Copy", "Edit", ...end, "Delete"],
         kept,
     });
     // Others have answered it.
     expect(await offered("Text 3")).toEqual({
-        first: ["Reply in thread", "Copy", "Edit", ...end],
+        first: ["Reply", "Copy", "Edit", ...end],
         kept,
     });
     // It is a task already.
@@ -747,7 +747,7 @@ test("pin and the link are behind “More…”, and back leads to the first men
     await show();
     await openMenu("Text 1");
     const first = names();
-    expect(first).toEqual(["Reply in thread", "Copy", "Ask Genos", "Keep for later…", "More…"]);
+    expect(first).toEqual(["Reply", "Copy", "Ask Genos", "Keep for later…", "More…"]);
     await openGroup("More…");
     expect(names()).toEqual(["Back, More…", "Copy link", "Pin for everyone"]);
     await fireEvent.press(choice("Back, More…")!);
@@ -849,7 +849,7 @@ test("a message opens in quick capture with its words and the way back to it", a
         kind: "todo",
         text: "Text 1",
         source: {
-            from: "From DM",
+            from: "From a chat",
             href: "https://genosai.dev/workspace/chat/dm/c1/message/m00001",
         },
     });
@@ -867,7 +867,7 @@ test("a tap opens the thread, and a reply sent to the chat opens the one it is i
     await fireEvent.press(screen.getByText("Text 2"));
     expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00009");
     await openMenu("Text 1");
-    await pick("Reply in thread");
+    await pick("Reply");
     expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00001");
 });
 
@@ -1078,7 +1078,7 @@ describe("a draft of an AI app", () => {
         expect(screen.getByText("Thursday works.\nI bring the prints.")).toBeOnTheScreen();
         // The card itself has nothing that sends.
         expect(screen.queryByRole("button", { name: "Send" })).toBeDisabled();
-        await press("Use");
+        await press("Put in box");
         expect(field().props.value).toBe("Thursday works.\nI bring the prints.");
         expect(screen.queryByTestId("app-draft")).toBeNull();
         expect(screen.getByTestId("app-draft-source")).toBeOnTheScreen();
@@ -1107,7 +1107,7 @@ describe("a draft of an AI app", () => {
         await setup([message(1)], { answers: from("chatgpt") });
         await show();
         await fireEvent.changeText(field(), "Hi Ben,");
-        expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Put in box" })).toBeNull();
         await press("Add below");
         expect(field().props.value).toBe("Hi Ben,\nThursday works.\nI bring the prints.");
     });
@@ -1115,7 +1115,7 @@ describe("a draft of an AI app", () => {
     test("is offered again when the field is emptied", async () => {
         const { sent } = await setup([message(1)], { answers: from("claude") });
         await show();
-        await press("Use");
+        await press("Put in box");
         await fireEvent.changeText(field(), "");
         await settle();
         expect(screen.getByTestId("app-draft")).toBeOnTheScreen();
@@ -1147,7 +1147,7 @@ describe("a draft of an AI app", () => {
         await setup([message(1)], { answers: from("someone", { body: [table] }) });
         await show();
         expect(screen.getByLabelText(/^Draft from AI, /)).toBeOnTheScreen();
-        await press("Use as plain text");
+        await press("Put in as plain text");
         expect(field().props.value).toBe("A2 | 48");
     });
 
@@ -1160,7 +1160,7 @@ describe("a draft of an AI app", () => {
         expect(screen.queryByTestId("app-draft")).toBeNull();
         await view.unmount();
         await showThread();
-        await press("Use");
+        await press("Put in box");
         await later();
         await press("Send");
         expect(sent).toEqual([
@@ -1186,9 +1186,9 @@ describe("what belongs to a thread", () => {
     const PREFERENCES = "/api/v2/user/notification-preferences/";
     const other = { target_type: "thread", target_id: "m9", chat_type: 1, label: "x" };
     const nothing = { [TASK]: {}, [NOTE]: [], [PREFERENCES]: { muted_targets: [other] } };
-    const offers = () => menuChoices("Thread options");
+    const offers = () => menuChoices("Reply options");
     const choose = async (name: string) => {
-        await chooseFrom("Thread options", name);
+        await chooseFrom("Reply options", name);
         await settle();
     };
     const open = async (
@@ -1223,7 +1223,8 @@ describe("what belongs to a thread", () => {
             ],
             [PREFERENCES]: { muted_targets: [] },
         });
-        await fireEvent.press(screen.getByLabelText("Open task: KSK-7 Print, In progress"));
+        expect(screen.getByRole("header", { name: "From this message" })).toBeOnTheScreen();
+        await fireEvent.press(screen.getByLabelText("Open task: Print, KSK-7, In progress"));
         expect(mockRouter.push).toHaveBeenLastCalledWith("/task/7");
         await fireEvent.press(screen.getByLabelText("Open note: Samples"));
         expect(mockRouter.push).toHaveBeenLastCalledWith("/note/8?kind=chat");
@@ -1242,11 +1243,11 @@ describe("what belongs to a thread", () => {
         expect(
             screen.getAllByLabelText(/^Open task: /).map((one) => one.props.accessibilityLabel)
         ).toEqual([
-            "Open task: KSK-7 Print, In progress",
-            "Open task: KSK-8 Ink, Closed",
-            "Open task: KSK-9 Paper, Open",
+            "Open task: Print, KSK-7, In progress",
+            "Open task: Ink, KSK-8, Closed",
+            "Open task: Paper, KSK-9, Open",
         ]);
-        await fireEvent.press(screen.getByLabelText("Open task: KSK-8 Ink, Closed"));
+        await fireEvent.press(screen.getByLabelText("Open task: Ink, KSK-8, Closed"));
         expect(mockRouter.push).toHaveBeenLastCalledWith("/task/8");
         // The rows open them: the menu does not name one of the three.
         expect(offers().slice(0, 2)).toEqual(["Create task", "Create note"]);
@@ -1270,9 +1271,9 @@ describe("what belongs to a thread", () => {
     test("without them they can be made: a task in quick capture, tied to the thread", async () => {
         const { capture } = await open(nothing);
         expect(screen.queryByLabelText(/^Open /)).toBeNull();
+        // No menu inside it: the message itself is held for the rest.
         expect(offers()).toEqual([
             ...["Create task", "Create note", "Copy link", "Mute notifications"],
-            "Message actions",
         ]);
         await choose("Create task");
         expect(capture.get().draft).toMatchObject({
@@ -1336,14 +1337,12 @@ describe("what belongs to a thread", () => {
 
     test("in a project the thread is about its task: nothing else is made", async () => {
         await open({ [PREFERENCES]: { muted_targets: [] } }, { taskId: 12 } as never, 3);
-        expect(offers()).toEqual([
-            ...["Open task", "Copy link", "Mute notifications", "Message actions"],
-        ]);
+        expect(offers()).toEqual([...["Open task", "Copy link", "Mute notifications"]]);
     });
 
     test("what the server has not said is not offered", async () => {
         await open({});
-        expect(offers()).toEqual(["Copy link", "Message actions"]);
+        expect(offers()).toEqual(["Copy link"]);
     });
 });
 
@@ -1373,7 +1372,7 @@ test("a thread: the message, its replies from the oldest on, and an answer", asy
     await fireEvent.press(screen.getByText("Text 2"));
     await settle();
     expect(choice("Copy")).toBeOnTheScreen();
-    expect(choice("Reply in thread")).toBeNull();
+    expect(choice("Reply")).toBeNull();
 });
 
 test("a reply can also be sent to the chat, once", async () => {
@@ -1382,6 +1381,12 @@ test("a reply can also be sent to the chat, once", async () => {
     await fireEvent.changeText(screen.getByLabelText("Message"), "For everyone");
     const box = () => screen.getByRole("checkbox", { name: "Also send to the chat" });
     expect(box()).not.toBeChecked();
+    // Nothing to send, or a name being chosen: the box is out of the way.
+    await fireEvent.changeText(screen.getByLabelText("Message"), "");
+    expect(screen.queryByRole("checkbox", { name: "Also send to the chat" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Message"), "For @");
+    expect(screen.queryByRole("checkbox", { name: "Also send to the chat" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Message"), "For everyone");
     await fireEvent.press(box());
     expect(box()).toBeChecked();
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
@@ -1908,7 +1913,7 @@ test("an archived chat has its name, says that it is only to be read, and where 
     // What a message says can be taken along; nothing in it can be changed.
     await openMenu("Text 1");
     expect(choice("Copy")).toBeOnTheScreen();
-    for (const name of ["Reply in thread", "Edit", "Delete"]) expect(choice(name)).toBeNull();
+    for (const name of ["Reply", "Edit", "Delete"]) expect(choice(name)).toBeNull();
     expect(screen.queryByRole("button", { name: "More reactions" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await menuGone();
@@ -2189,7 +2194,7 @@ const gifBlock = {
 test("a GIF waits in the field until it is sent, as on the web", async () => {
     const { sent } = await setup([message(1)]);
     await show();
-    await fireEvent.press(screen.getByRole("button", { name: "Add GIF" }));
+    await chooseFrom("Add to your message", "GIF");
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(YES));
     await settle();
@@ -2201,15 +2206,97 @@ test("a GIF waits in the field until it is sent, as on the web", async () => {
     expect(screen.queryByLabelText("GIF Yes GIF")).toBeNull();
 });
 
-test("with text in the field the GIF button gives way, and + still has it", async () => {
+test("GIF is offered once, under +, and the words stay", async () => {
     await setup([message(1)]);
     await show();
-    await fireEvent.changeText(field(), "Well");
     expect(screen.queryByRole("button", { name: "Add GIF" })).toBeNull();
+    await fireEvent.changeText(field(), "Well");
     await chooseFrom("Add to your message", "GIF");
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(null));
     expect(field().props.value).toBe("Well");
+});
+
+test("the format signs wait behind Aa, and go again", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent(field(), "focus");
+    expect(screen.queryByTestId("format-bar")).toBeNull();
+    const aa = () => screen.getByRole("button", { name: "Formatting" });
+    await fireEvent.press(aa());
+    expect(screen.getByRole("button", { name: "Bold" })).toBeOnTheScreen();
+    await fireEvent.press(aa());
+    expect(screen.queryByTestId("format-bar")).toBeNull();
+});
+
+test("colors are offered for marked words only, each row named", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent(field(), "focus");
+    await fireEvent.press(screen.getByRole("button", { name: "Formatting" }));
+    expect(screen.queryByRole("button", { name: "Colors" })).toBeNull();
+    const mark = (end: number) =>
+        act(async () =>
+            enriched.props!.onChangeSelection!({ nativeEvent: { start: 0, end, text: "" } })
+        );
+    await mark(4);
+    await fireEvent.press(screen.getByRole("button", { name: "Colors" }));
+    expect(screen.getByRole("button", { name: "Text color: Red" })).toBeOnTheScreen();
+    expect(screen.getByText("Highlight", { includeHiddenElements: true })).toBeOnTheScreen();
+    await mark(0);
+    expect(screen.queryByRole("button", { name: "Text color: Red" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Colors" })).toBeNull();
+});
+
+describe("tasks an AI app made one after another", () => {
+    const made = (n: number, over: Partial<Message> = {}) =>
+        message(n, {
+            ...{ taskId: n, displayId: `KSK-${n}`, taskStatus: "Open", bodyText: `Job ${n}` },
+            metadata: { via: { kind: "oauth", app: "claude" } },
+            ...over,
+        });
+    const cards = () => screen.getAllByRole("button", { name: /^Job \d, / });
+
+    test("are one card: how many, the newest three, and the rest one tap away", async () => {
+        await setup(
+            [1, 2, 3, 4, 5].map((n) => made(n)),
+            { kind: 3 }
+        );
+        await show();
+        expect(screen.getByRole("header", { name: /via Claude, 5 new tasks$/ })).toBeOnTheScreen();
+        expect(cards().map((row) => row.props.accessibilityLabel)).toEqual([
+            "Job 3, KSK-3, Open",
+            "Job 4, KSK-4, Open",
+            "Job 5, KSK-5, Open",
+        ]);
+        await fireEvent.press(screen.getByRole("button", { name: /^Show all \(5\), / }));
+        expect(cards()).toHaveLength(5);
+        // With a keyboard up the first tap only puts it away, as on a message.
+        jest.spyOn(Keyboard, "isVisible").mockReturnValue(false);
+        await fireEvent.press(screen.getByRole("button", { name: "Job 5, KSK-5, Open" }));
+        expect(mockRouter.push).toHaveBeenLastCalledWith("/task/5");
+    });
+
+    test("stand as they are when they are two, a person's, or reacted to", async () => {
+        const mine = { metadata: {} };
+        const seen = { reactions: [{ emoji: "👍", user: { userId: "me" } }] };
+        await setup([made(1), made(2), made(3, mine), made(4, seen), made(5)], { kind: 3 });
+        await show();
+        expect(screen.queryByText(/new tasks/)).toBeNull();
+        expect(screen.getByText("Job 1")).toBeOnTheScreen();
+    });
+
+    test("keep the menu of each message", async () => {
+        await setup(
+            [1, 2, 3].map((n) => made(n)),
+            { kind: 3 }
+        );
+        await show();
+        const row = screen.getByRole("button", { name: "Job 2, KSK-2, Open" });
+        await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "menu" } });
+        await settle();
+        expect(choice("Copy")).toBeOnTheScreen();
+    });
 });
 
 /** Report and block, which the server can have on or off. */
@@ -2310,6 +2397,8 @@ test("messages of one person in a row show their name and face once", async () =
     expect(shown).toHaveLength(5);
     // The one written through an AI app has its mark, and it is read out.
     expect(screen.getAllByTestId("via-claude", { includeHiddenElements: true })).toHaveLength(1);
+    // Said in words, not only by the mark.
+    expect(screen.getByText("via Claude")).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Clara Lind, .+, via Claude\. Text 6$/)).toBeOnTheScreen();
     // Each is still read out with its writer and its time.
     expect(screen.getAllByLabelText(/^Ben Okafor, .+\. Text \d$/)).toHaveLength(3);
@@ -2497,7 +2586,7 @@ test("in an archived chat a message's link is copied and it is reported, and not
     for (const name of ["Copy", "Copy link", "Report message"]) {
         expect(choice(name)).toBeOnTheScreen();
     }
-    for (const name of ["Reply in thread", "Pin for everyone"]) expect(choice(name)).toBeNull();
+    for (const name of ["Reply", "Pin for everyone"]) expect(choice(name)).toBeNull();
     await pick("Copy link");
     expect(screen.getByText("Link copied")).toBeOnTheScreen();
 });

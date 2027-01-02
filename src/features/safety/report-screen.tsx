@@ -65,6 +65,8 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
     const toSupport = answer || forced || pickedSupport;
     const person = answer ? undefined : subject.person;
     const values = { name: person?.name ?? "" };
+    const reasons: readonly ReportReason[] =
+        answer && state?.answerWrong ? ["wrong", ...REPORT_REASONS] : REPORT_REASONS;
     const blockable = !!person && !state?.ids.has(person.id);
 
     const send = async () => {
@@ -161,7 +163,7 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                     </ThemedText>
                     <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
                         <Card>
-                            {REPORT_REASONS.map((one, index) => (
+                            {reasons.map((one, index) => (
                                 <ChoiceRow
                                     ring
                                     key={one}
@@ -220,30 +222,37 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                     </Card>
                 ) : null}
 
-                <View style={{ gap: spacing.xs }}>
-                    <ThemedText variant="footnote" style={{ marginStart: ROW_START }}>
-                        {t.sendTo}
-                    </ThemedText>
-                    <View accessibilityRole="radiogroup" accessibilityLabel={t.sendTo}>
-                        <Card>
-                            <ChoiceRow
-                                first
-                                title={t.managers}
-                                chosen={!toSupport}
-                                disabled={answer || forced}
-                                onPress={() => setPickedSupport(false)}
-                            />
-                            <ChoiceRow
-                                title={t.support}
-                                chosen={toSupport}
-                                onPress={() => setPickedSupport(true)}
-                            />
-                        </Card>
-                    </View>
+                {/* Nothing to choose for an answer of Genos: it is only said who sees it. */}
+                {answer ? (
                     <ThemedText variant="footnote" style={{ marginHorizontal: ROW_START }}>
                         {help}
                     </ThemedText>
-                </View>
+                ) : (
+                    <View style={{ gap: spacing.xs }}>
+                        <ThemedText variant="footnote" style={{ marginStart: ROW_START }}>
+                            {t.sendTo}
+                        </ThemedText>
+                        <View accessibilityRole="radiogroup" accessibilityLabel={t.sendTo}>
+                            <Card>
+                                <ChoiceRow
+                                    first
+                                    title={t.managers}
+                                    chosen={!toSupport}
+                                    disabled={forced}
+                                    onPress={() => setPickedSupport(false)}
+                                />
+                                <ChoiceRow
+                                    title={t.support}
+                                    chosen={toSupport}
+                                    onPress={() => setPickedSupport(true)}
+                                />
+                            </Card>
+                        </View>
+                        <ThemedText variant="footnote" style={{ marginHorizontal: ROW_START }}>
+                            {help}
+                        </ThemedText>
+                    </View>
+                )}
 
                 {answer ? (
                     <Card>

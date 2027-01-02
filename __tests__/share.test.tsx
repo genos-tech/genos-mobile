@@ -168,6 +168,7 @@ test("pictures are chosen for the next message there, and leave the draft alone"
     setTestShare(photos);
     await render(<ShareScreen />);
     expect(screen.getByText("2 photos")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Chats" })).toBeOnTheScreen();
     await fireEvent.press(row("Ben Okafor"));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
     expect(add.mock.calls.map(([key]) => key)).toEqual(["c-ben", "c-ben"]);

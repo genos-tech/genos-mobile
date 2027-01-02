@@ -18,6 +18,7 @@ export function SearchBar({
     onType,
     onOpen,
     whenShown,
+    leave,
 }: {
     placeholder: string;
     /** What the simulator job calls it. */
@@ -27,6 +28,11 @@ export function SearchBar({
     onOpen?: (open: boolean) => void;
     /** Calls `shown` when the screen has slid in, and returns how to stop. */
     whenShown?: (shown: () => void) => () => void;
+    /**
+     * For a screen that is nothing but the search: the field stands in the bar's place while it
+     * is used, and its "close" leaves the screen.
+     */
+    leave?: () => void;
 }) {
     const field = useRef<Commands>(null);
     // Only the first time: on the way back from a result the person looks at what was found. The
@@ -41,6 +47,8 @@ export function SearchBar({
             }),
         [whenShown]
     );
+    /** Once: a second "close" must not take the screen under this one away too. */
+    const left = useRef(false);
     const tellTest = useTestSearch(test, field, onType);
     // The field is made by the system after this is drawn, and again when it opens.
     useEffect(() => {
@@ -58,7 +66,7 @@ export function SearchBar({
             placeholder={placeholder}
             placement={whenShown ? "stacked" : "integratedButton"}
             // The way back stays where it is.
-            hideNavigationBar={whenShown ? false : undefined}
+            hideNavigationBar={whenShown && !leave ? false : undefined}
             obscureBackground={whenShown ? false : undefined}
             // At the top, where the bar is, and not in a bar at the bottom.
             allowToolbarIntegration={false}
@@ -72,6 +80,9 @@ export function SearchBar({
             onCancelButtonPress={() => {
                 onType("");
                 tell(false);
+                if (left.current) return;
+                left.current = true;
+                leave?.();
             }}
         />
     );

@@ -63,9 +63,8 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
     // The row of the chat list says most of it at once.
     const known = useMemo(() => (row ? readChatProfile(row) : null), [row]);
     const profile = answer === "gone" ? null : (answer ?? known);
-    // A project's page has them, with what each may do in the project.
-    const listed =
-        !!profile && profile.kind !== ChatKind.direct && profile.kind !== ChatKind.project;
+    // Of a direct chat there is only the other person.
+    const listed = !!profile && profile.kind !== ChatKind.direct;
     const settled = !!profile && (!listed || !!profile.members || failed);
     useEffect(() => {
         if (settled) onReady?.();
@@ -142,15 +141,18 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
             : there
               ? t.chats.row.online
               : null;
-    // A chat of several people has no roles, only somebody who started it.
+    // A chat of several people has no roles, only somebody who started it. What a person may do
+    // in a project is on the project's page, not in its chat.
     const roleOf = (member: ChatMember) =>
-        member.userId === profile.ownerId
-            ? kind === ChatKind.people
-                ? words.creator
-                : t.project.roles.owner
-            : kind === ChatKind.people
-              ? null
-              : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
+        kind === ChatKind.project
+            ? null
+            : member.userId === profile.ownerId
+              ? kind === ChatKind.people
+                  ? words.creator
+                  : t.project.roles.owner
+              : kind === ChatKind.people
+                ? null
+                : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
 
     const own = words.manage;
     const named = (member: ChatMember) => ({ ...member, name: member.name || t.chat.someone });
@@ -338,7 +340,7 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
                     />
                 )
             ) : null}
-            {listed && profile.created ? (
+            {listed && kind !== ChatKind.project && profile.created ? (
                 <DetailRow
                     place={ONLY}
                     name={t.project.created}

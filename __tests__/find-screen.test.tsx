@@ -212,6 +212,11 @@ async function open(scope: Scope, chats: Chat[] = [chat("a", 5), chat("b", 6)]) 
             presence,
             search,
             store,
+            starter: {
+                people: async () => [
+                    { userId: "clara", name: "Clara Lind", detail: "Design", external: false },
+                ],
+            },
             todos: { get: () => todos, subscribe: nothing, watch: nothing },
             notes: { get: () => notes, subscribe: nothing, fresh: async () => null },
             find: findParts({
@@ -387,7 +392,7 @@ test("chats by their name and messages by their words; a result opens at the mes
     expect(headings()).toEqual(["Messages"]);
     await press(/^Chat a\. Group chat\. Ben: Text of a/);
     expect(mockPush).toHaveBeenLastCalledWith("/chat/a?messageId=a-30");
-    await press(/^Chat b\. Group chat\. Ben: Text of b\. In a thread/);
+    await press(/^Chat b\. Group chat\. Ben: Text of b\. In a reply/);
     expect(mockPush).toHaveBeenLastCalledWith("/chat/b/thread/root?messageId=b-40");
 
     kept.messages = [];
@@ -499,4 +504,17 @@ test("all the chats of a name, asked for among all kinds, are all there", async 
     await press("Show all 9");
     expect(screen.getByRole("button", { name: "Chats" })).toBeSelected();
     expect(chats()).toHaveLength(9);
+});
+
+test("people are a kind of their own: by name, a tap away from their page", async () => {
+    const speak = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+    await open("all");
+    await fireEvent.press(screen.getByRole("button", { name: "People" }));
+    await act(async () => {});
+    await type("cla");
+    // Not "nothing found" over a list that has somebody.
+    expect(speak).not.toHaveBeenCalledWith("Nothing found for “cla” in People", expect.anything());
+    speak.mockRestore();
+    await fireEvent.press(screen.getByRole("button", { name: /^Clara Lind/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(expect.stringMatching(/^\/person\//));
 });

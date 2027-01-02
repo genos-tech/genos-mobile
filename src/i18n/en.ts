@@ -28,6 +28,8 @@ export const en = {
         title: "Quick capture",
         placeholder: "What do you want to remember?",
         placeholderTask: "What needs to be done?",
+        /** The same on a small button. */
+        small: "Write down",
         line: "Write something down…",
         kinds: {
             todo: "To-Do",
@@ -104,7 +106,7 @@ export const en = {
         filters: {
             all: "All",
             unread: "Unread",
-            direct: "DMs",
+            direct: "People",
             groups: "Groups",
             projects: "Projects",
         },
@@ -118,6 +120,7 @@ export const en = {
             body: "Genos didn’t answer. Your messages are safe.",
         },
         row: {
+            blocked: "Blocked",
             you: "You",
             self: "{name} (you)",
             unnamed: "Chat",
@@ -157,7 +160,7 @@ export const en = {
         inChat: "Search this chat",
         chats: "Chats",
         messages: "Messages",
-        inThread: "In a thread",
+        inThread: "In a reply",
         showAll: "Show all {count} chats",
         found: "{count, plural, one {# result} other {# results}}",
         none: "Nothing found for “{query}”",
@@ -181,6 +184,7 @@ export const en = {
             tasks: "Tasks",
             notes: "Notes",
             todos: "To-Do",
+            people: "People",
         },
         headings: {
             favorites: "Favorites",
@@ -223,6 +227,7 @@ export const en = {
         group: "New group",
         groupName: "Group name",
         members: "Members",
+        chosen: "{count} chosen",
         create: "Create",
         creating: "Creating…",
         noPeople: "No people found",
@@ -385,7 +390,7 @@ export const en = {
             said: {
                 mentioned: "{name} mentioned you",
                 mentionedIn: "{name} mentioned you in {place}",
-                replied: "{name} replied to your thread",
+                replied: "{name} replied to your message",
                 commented: "{name} commented on {place}",
                 yourApp: "Your AI app",
                 reacted: "{name} reacted {emoji} to your message",
@@ -443,6 +448,7 @@ export const en = {
         },
     },
     format: {
+        bar: "Formatting",
         mention: "Mention someone",
         reference: "Link a task, note or project",
         bold: "Bold",
@@ -497,7 +503,6 @@ export const en = {
     },
     gif: {
         title: "GIF",
-        add: "Add GIF",
         search: "Search GIFs",
         clear: "Clear",
         none: "No GIFs found",
@@ -550,10 +555,10 @@ export const en = {
         appDraft: {
             from: "Draft from {app}",
             otherApp: "AI",
-            use: "Use",
+            use: "Put in box",
             addBelow: "Add below",
             /** For a text with a part that the field cannot show, such as a table. */
-            useText: "Use as plain text",
+            useText: "Put in as plain text",
             addText: "Add as plain text",
             inField: "In the message field. Not sent yet.",
             discard: "Discard",
@@ -571,15 +576,19 @@ export const en = {
             },
             failed: { title: "Couldn’t load this message", body: "Genos didn’t answer." },
         },
+        /** Tasks an AI app made one after another, shown as one card. */
+        newTasks: "{count, plural, one {# new task} other {# new tasks}}",
         thread: {
-            title: "Thread",
-            reply: "Reply in thread",
+            /** Above the tasks and the note that were made from it. */
+            fromMessage: "From this message",
+            title: "Replies",
+            reply: "Reply",
             replies: "{count, plural, one {# reply} other {# replies}}",
             last: "Last at {time}",
             none: "No replies yet",
             notSent: "A reply was not sent",
             olderFailed: "Couldn’t load older replies",
-            menu: "Thread options",
+            menu: "Reply options",
             openTask: "Open task",
             createTask: "Create task",
             openNote: "Open note",
@@ -587,7 +596,7 @@ export const en = {
             /** Under "Create note". */
             noteFor: "Everyone in this chat can open it",
             /** A new note's title when the message has no words. */
-            noteTitle: "Note on a thread",
+            noteTitle: "Note on a message",
             untitled: "Untitled",
             noteFailed: {
                 title: "The note was not made",
@@ -597,7 +606,7 @@ export const en = {
             },
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
             gone: {
-                title: "This thread isn’t available",
+                title: "These replies aren’t available",
                 body: "Its message was deleted, or you are no longer in the chat.",
             },
         },
@@ -657,12 +666,12 @@ export const en = {
         messageFrom: "Message from {name}",
         /** Written before the link to a message, in a to-do, a task or a note. */
         source: {
-            direct: "From DM",
-            directThread: "From DM thread",
-            group: "From GM",
-            groupThread: "From GM thread",
-            people: "From multi-user DM",
-            peopleThread: "From multi-user DM thread",
+            direct: "From a chat",
+            directThread: "From a reply in a chat",
+            group: "From a group chat",
+            groupThread: "From a reply in a group chat",
+            people: "From a chat with several people",
+            peopleThread: "From a reply in a chat with several people",
             project: "From project chat",
             task: "From task",
             taskComment: "From task comment",
@@ -907,7 +916,7 @@ export const en = {
         reminder: "Reminder",
         reminds: "Genos sends you a notification about this task.",
         openNote: "Open note",
-        openThread: "Open thread",
+        openThread: "Open replies",
         history: "History",
         noChanges: "Nothing has changed yet",
         changes: {
@@ -1243,7 +1252,7 @@ export const en = {
             direct: "Direct message",
             group: "Group chat",
             projectChat: "Project chat",
-            thread: "Thread",
+            thread: "Replies",
             note: "Note",
             todo: "To-Do",
             event: "Calendar event",
@@ -1404,10 +1413,10 @@ export const en = {
                 },
             },
             thread: {
-                chip: "About this thread",
-                title: "Ask about this thread",
+                chip: "About these replies",
+                title: "Ask about these replies",
                 ideas: {
-                    summary: "Summarize this thread",
+                    summary: "Summarize these replies",
                     decided: "What was decided?",
                     open: "What is still open?",
                 },
@@ -1733,6 +1742,7 @@ export const en = {
         },
         title: "Profile",
         message: "Message",
+        seeChat: "See the chat",
         noChat: "The chat could not be opened. Try again.",
         call: "Call",
         noCall: "The call could not be opened. Try again.",
@@ -1877,12 +1887,15 @@ export const en = {
             title: "Edit group",
             name: "Group name",
             description: "Description",
-            private: "Private",
-            privateHint: "People join by asking the owner. The name shows with a lock.",
-            hidden: "Hidden",
-            hiddenHint:
-                "Only members can see this exists. It is not listed or searchable, and people join by invitation only.",
-            hiddenNeedsPrivate: "Turn on Private to hide it.",
+            /** One question, asked of a group and of a project. */
+            join: {
+                title: "Who can join",
+                anyone: "Anyone in the team",
+                ask: "People who ask",
+                askHint: "The owner says yes or no. The name shows with a lock.",
+                invited: "Only people we invite",
+                invitedHint: "Nobody else sees that it exists.",
+            },
             offline: "No connection. Try again when you’re online.",
             forbidden: "You can’t do this in this chat any more.",
             /** What a screen reader calls the menu of one person. */
@@ -1923,17 +1936,15 @@ export const en = {
             delete: {
                 open: "Delete group",
                 title: "Delete this group?",
-                body: "The group disappears for everyone in it. Notes written in this chat are kept, either way.",
-                soft: "Delete",
-                softHint:
-                    "Hides the group from everyone. Nothing is erased, so it can still be recovered.",
+                body: "It disappears for everyone in it. Nothing is erased, so it can be brought back. Notes written in this chat are kept.",
+                soft: "Delete for everyone",
+                forGood: "Delete permanently…",
                 hard: "Delete permanently",
                 hardHint:
                     "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
                 confirm: "Type “{name}” to delete it",
                 /** The title, once the group’s name is known. */
                 named: "Delete {name}?",
-                instead: "Archive instead",
                 failed: "Couldn’t delete the group. Please try again.",
             },
         },

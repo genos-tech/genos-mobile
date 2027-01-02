@@ -288,3 +288,32 @@ test("a block and an unblock ask for the lists again, the Inbox among them", asy
     expect(changed).toHaveBeenCalledTimes(2);
     stop();
 });
+
+test("a blocked person's own chat says so, and shows nothing as new", async () => {
+    await open({ blocked: [["ben", "Ben Okafor"]] });
+    const chat = {
+        id: "c1",
+        kind: 1,
+        dmPartner: { userId: "ben", userName: "Ben Okafor" },
+        unreadCount: 2,
+        markedUnread: false,
+        latestMessage: message(1, "ben"),
+        tsCreated: sent,
+    };
+    const Row = () => (
+        <ChatListRow
+            chat={chat}
+            draft={undefined}
+            userId="me"
+            times={useTimes()}
+            now={Date.parse(sent)}
+            onOpen={jest.fn()}
+            onPeek={jest.fn()}
+            onAct={jest.fn()}
+        />
+    );
+    await render(<Row />);
+    expect(screen.getByText("Blocked")).toBeOnTheScreen();
+    expect(screen.queryByText("2")).toBeNull();
+    expect(screen.queryByRole("button", { name: /unread/ })).toBeNull();
+});

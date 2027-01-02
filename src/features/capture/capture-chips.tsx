@@ -5,7 +5,6 @@ import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { LineSymbol } from "@/components/line-symbol";
-import { Menu, type MenuItem } from "@/components/menu";
 import { ThemedText } from "@/components/themed-text";
 import { Named } from "@/features/pick/option";
 import { openDay } from "@/features/pick/day";
@@ -14,6 +13,7 @@ import { CaptureTagChip } from "@/features/todos/capture-tag-chip";
 import { useOutsiders } from "@/features/tasks/use-outsiders";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
+import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, icons, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
@@ -21,7 +21,7 @@ import type { Capture, CaptureDraft, CaptureProject } from "@shared/capture";
 import { assignable } from "@shared/assignees";
 import type { Person } from "@shared/mentions";
 
-import { reminderTimes } from "./days";
+import { askReminder } from "./draft-remind";
 import { noonOf } from "./use-capture";
 
 function Chip({
@@ -31,19 +31,19 @@ function Chip({
     busy = false,
     disabled,
     onPress,
-    items,
+    testPress,
 }: {
     icon: SymbolViewProps["name"];
     name: string;
     text: string;
     busy?: boolean;
     disabled: boolean;
-    /** A sheet for it. */
-    onPress?: () => void;
-    /** Or a menu, for a few. */
-    items?: MenuItem[];
+    /** Opens the sheet for it. */
+    onPress: () => void;
+    testPress?: string;
 }) {
     const large = useLargeText();
+    useTestPress(testPress ?? "", testPress && !disabled ? onPress : null);
     const shape = (
         <View
             style={{
@@ -75,15 +75,6 @@ function Chip({
             </ThemedText>
         </View>
     );
-    if (items) {
-        return (
-            <Menu label={name} value={text} items={items} disabled={disabled} testPress="reminder">
-                {(pressed) => (
-                    <View style={{ opacity: pressed || disabled ? 0.6 : 1 }}>{shape}</View>
-                )}
-            </Menu>
-        );
-    }
     return (
         <Pressable
             accessibilityRole="button"
@@ -160,36 +151,10 @@ export function CaptureChips({
             ahead: true,
             onPick: (due) => onChange({ due }),
         });
-    // No symbols: it would be the same bell on each, and take the room of the times.
-    const reminders = (): MenuItem[] => {
-        const set = draft.remindAt;
-        const offer = (
-            title: string,
-            at: (times: ReturnType<typeof reminderTimes>) => number
-        ): MenuItem => ({
-            title,
-            // From this moment, and not from when the menu was made.
-            run: () => onChange({ remindAt: at(reminderTimes()) }),
+    const chooseReminder = () =>
+        void askReminder(draft.remindAt).then((chosen) => {
+            if (chosen) onChange({ remindAt: chosen.at });
         });
-        return [
-            {
-                title: t.reminder.none,
-                chosen: set === null,
-                run: () => onChange({ remindAt: null }),
-            },
-            // Set a while ago, it is none of the times below.
-            ...(set === null ? [] : [{ title: moment(set), chosen: true, run: () => {} }]),
-            offer(t.reminder.minutes, ({ minutes }) => minutes),
-            offer(t.reminder.hour, ({ hour }) => hour),
-            offer(t.reminder.hours, ({ hours }) => hours),
-            ...reminderTimes()
-                .mornings.map((at, index) => ({ at, index }))
-                .filter(({ at }) => at !== set)
-                .map(({ at, index }) =>
-                    offer(moment(at), ({ mornings }) => mornings[index] ?? at)
-                ),
-        ];
-    };
     /** A person of one project is not in every other one. */
     const chooseProject = () => {
         const { projects } = capture.get();
@@ -289,7 +254,8 @@ export function CaptureChips({
                         name={t.reminder.name}
                         text={draft.remindAt === null ? t.reminder.none : moment(draft.remindAt)}
                         disabled={disabled}
-                        items={reminders()}
+                        testPress="reminder"
+                        onPress={chooseReminder}
                     />
                     {draft.tagId || offeredTag ? (
                         <CaptureTagChip

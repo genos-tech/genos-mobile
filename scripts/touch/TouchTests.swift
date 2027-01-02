@@ -68,7 +68,7 @@ final class TouchTests: LaunchingTestCase {
         back()
         line(.note).tap()
         XCTAssertTrue(message.waitForNonExistence(timeout: 15), "a note")
-        XCTAssertFalse(app.navigationBars["Thread"].exists, "a note")
+        XCTAssertFalse(app.navigationBars["Replies"].exists, "a note")
     }
 
     func testAPictureOpensThePerson() {
@@ -115,7 +115,7 @@ final class TouchTests: LaunchingTestCase {
         openChat()
         // Beside the words is the message itself.
         line(.person).withOffset(CGVector(dx: 250, dy: 0)).tap()
-        expect("Thread", "the thread")
+        expect("Replies", "the thread")
         line(.person).tap()
         expect("Profile", "a person in a thread")
     }
@@ -127,8 +127,12 @@ final class TouchTests: LaunchingTestCase {
             ("/notes", "Notes", nil), ("/project/1", "Chats", nil),
         ] as [(String, String, String?)] {
             open(path)
+            // In Chats it is a small button with fewer words.
             let line = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS 'Write something down'")).firstMatch
+                .matching(
+                    NSPredicate(
+                        format: "label CONTAINS 'Write something down' OR label == 'Write down'")
+                ).firstMatch
             let there = line.waitForExistence(timeout: 90)
             if !there { print(app.debugDescription) }
             XCTAssertTrue(there, path)
@@ -274,7 +278,7 @@ final class TouchTests: LaunchingTestCase {
             "-genosTestPath", "/chat/test-chat-2",
         ]
         launch(app)
-        let use = app.buttons["Use"].firstMatch
+        let use = app.buttons["Put in box"].firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 90), "the draft")
         sleep(2)
         use.doubleTap()

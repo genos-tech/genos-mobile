@@ -69,6 +69,16 @@ export const huddleAr: Strings<typeof huddleEn> = {
         notSaved: "تعذّر التغيير. حاول مرة أخرى.",
         tryAgain: "أعد المحاولة",
     },
+    words: {
+        mic: "المايك",
+        camera: "الكاميرا",
+        flip: "قلب",
+        share: "مشاركة",
+        stop: "إيقاف",
+        speaker: "السماعة",
+        react: "تفاعل",
+        leave: "مغادرة",
+    },
     controls: {
         mute: "كتم الصوت",
         unmute: "إلغاء الكتم",

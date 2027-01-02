@@ -62,7 +62,7 @@ test("a link to a chat opens it, in the tab of the chats", async () => {
 test("a thread begins below the bar, as its chat does", async () => {
     await renderRouter(app, { initialUrl: "/chat/abc-1" });
     await act(async () => router.push("/chat/abc-1/thread/m-1"));
-    expect(clearBars()).toMatchObject({ Thread: false });
+    expect(clearBars()).toMatchObject({ Replies: false });
 });
 
 test("the flagged messages open over the chats, also with where to look in a chat", async () => {

@@ -469,6 +469,9 @@ check new-chat-dark dark new-chat "${new_chat[@]}"
 check new-chat-japanese light new-chat "${new_chat[@]}" "${japanese[@]}"
 largest new-chat-large-text light new-chat "${new_chat[@]}"
 check new-group-light light new-group "${new_chat[@]}" -genosTestPress new-group
+check new-group-dark dark new-group "${new_chat[@]}" -genosTestPress new-group
+check new-group-japanese light new-group "${new_chat[@]}" -genosTestPress new-group "${japanese[@]}"
+largest new-group-large-text light new-group "${new_chat[@]}" -genosTestPress new-group
 # The groups one is not in: open ones, a private one to ask for, and one that was asked for.
 find_groups=(-genosTestSession 1 -genosTestPath /find-groups)
 check find-groups-light light find-groups "${find_groups[@]}"
@@ -510,6 +513,12 @@ check chat-group-dark dark chat "${group_chat[@]}"
 check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
 largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
+# Tasks an AI app made one after another, as one card.
+ai_tasks=("${chat[@]}" -genosTestAiTasks 1)
+check chat-ai-tasks-light light chat "${ai_tasks[@]}"
+check chat-ai-tasks-dark dark chat "${ai_tasks[@]}"
+check chat-ai-tasks-japanese light chat "${ai_tasks[@]}" "${japanese[@]}"
+largest chat-ai-tasks-large-text light chat "${ai_tasks[@]}"
 # Who somebody is, and who a group such as "@design" stands for. With calls on: "Message" and
 # "Call" stand side by side. "Call" opens the window before a call.
 person=(-genosTestSession 1 -genosTestHuddle live -genosTestPath "/person/Ben%20Okafor")
@@ -581,6 +590,11 @@ check find-none-tasks-light light search "${none_in[@]}"
 check find-none-tasks-japanese dark search "${none_in[@]}" "${japanese[@]}"
 largest find-none-tasks-large-text light search "${none_in[@]}"
 check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
+# People, as a kind of their own.
+people=(-genosTestSession 1 -genosTestPath "/search?scope=people")
+check find-people-light light find "${people[@]}"
+check find-people-japanese dark find "${people[@]}" "${japanese[@]}"
+largest find-people-large-text light find "${people[@]}"
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
 search=("${search_chats[@]}" -genosTestQuery demo)
@@ -857,8 +871,8 @@ check capture-similar-dark dark capture "${similar[@]}"
 check capture-similar-japanese light capture "${similar[@]}" "${japanese[@]}"
 largest capture-similar-large-text light capture "${similar[@]}"
 # The reminder of a to-do, a menu at its chip.
-check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
-check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder
+check capture-remind-light light reminder "${capture[@]}" -genosTestPress reminder
+check capture-remind-dark dark reminder "${capture[@]}" -genosTestPress reminder
 check capture-message-light light capture "${capture[@]}" -genosTestCapture message
 check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
     "${japanese[@]}"

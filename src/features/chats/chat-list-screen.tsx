@@ -16,8 +16,9 @@ import { useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { TeamName } from "@/features/teams/team-name";
-import { FILTERS } from "@shared/chat-row";
+import { FILTERS, quieted } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
 
@@ -51,7 +52,9 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
     const unreadChat = chats.find(({ unreadCount }) => unreadCount > 0) ?? chats[0];
     useTestPress("chat-peek", unreadChat ? () => peek(unreadChat.id) : null);
     useTestPress("chats-scrolling", ready ? showListMoving : null);
-    const shown = filter === "all" ? chats : chats.filter(FILTERS[filter]);
+    const blocked = useBlockedIds();
+    const shown =
+        filter === "all" ? chats : chats.filter((chat) => FILTERS[filter](quieted(chat, blocked)));
     const offline = ready && list.offline && list.asOf !== null ? list.asOf : null;
 
     const pull = async () => {

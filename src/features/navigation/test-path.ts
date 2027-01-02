@@ -72,6 +72,7 @@ const SCREENS = [
     "/search?scope=all",
     "/search?scope=chats",
     "/search?scope=tasks",
+    "/search?scope=people",
     "/project/1",
     "/project/1/profile",
     "/new-milestone?project=1&sprint=1",

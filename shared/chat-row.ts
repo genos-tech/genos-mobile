@@ -19,6 +19,17 @@ export const FILTERS: Record<ChatFilter, (chat: Chat) => boolean> = {
     projects: (chat) => chat.kind === ChatKind.project,
 };
 
+/**
+ * A direct chat with somebody this person blocked: nothing in it asks for them. Its row says so
+ * instead of its last words (`chats/chat-row.tsx`), and it counts nowhere as unread.
+ */
+export function quieted(chat: Chat, blocked: ReadonlySet<string>): Chat {
+    const partner = partnerId(chat);
+    return partner && blocked.has(partner)
+        ? { ...chat, unreadCount: 0, markedUnread: undefined, mentionedAt: null }
+        : chat;
+}
+
 export interface RowWords {
     you: string;
     /** "{name} (you)": the chat with oneself. */

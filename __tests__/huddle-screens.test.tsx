@@ -10,6 +10,7 @@ import { HuddleButton, useInThisCall } from "@/features/huddle/huddle-button";
 import { startPhoneCalls } from "@/features/huddle/phone-host";
 import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
+import { BackgroundRow } from "@/features/huddle/background-row";
 import { saveHuddlePrefs } from "@/features/huddle/prefs";
 import { RingCard } from "@/features/huddle/ring-card";
 import { HuddleSettingsScreen } from "@/features/huddle/settings-screen";
@@ -74,6 +75,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("react-native-screens", () => ({
     FullWindowOverlay: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock("@/features/safety/use-safety", () => ({ useBlockedIds: () => new Set<string>() }));
 jest.mock("@/features/session/session", () => ({
     api: null,
     useSessionState: () => ({
@@ -315,6 +317,16 @@ describe("the window before a huddle", () => {
         expect(await screen.findByText("Genos can’t use your camera")).toBeOnTheScreen();
         expect(screen.getByLabelText("Open Settings")).toBeOnTheScreen();
     });
+});
+
+test("a background is chosen from small pictures, the chosen one marked", async () => {
+    await setUp();
+    await render(<BackgroundRow place={{ first: true, last: true }} />);
+    const hills = () => screen.getByRole("button", { name: "Hills at dusk" });
+    expect(hills()).not.toBeSelected();
+    await fireEvent.press(hills());
+    expect(hills()).toBeSelected();
+    expect(screen.getByRole("button", { name: "None" })).not.toBeSelected();
 });
 
 describe("the call", () => {

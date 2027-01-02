@@ -403,7 +403,7 @@ test("the one page of a person also reports and blocks them", async () => {
     delete mockData.safety;
 });
 
-test("on the page of a blocked person, Unblock is the big button and Message a row", async () => {
+test("on the page of a blocked person: a quiet Unblock, and a row to see the chat", async () => {
     const { people } = serve({ getTeamMembers: list(ben, mika) });
     await people.refresh();
     const { safety, asked } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
@@ -413,9 +413,9 @@ test("on the page of a blocked person, Unblock is the big button and Message a r
     const names = () =>
         screen.getAllByRole("button").map((one) => one.props.accessibilityLabel as string);
     // Unblock first, then writing.
-    expect(names().indexOf("Unblock")).toBeLessThan(names().indexOf("Message"));
+    expect(names().indexOf("Unblock")).toBeLessThan(names().indexOf("See the chat"));
     expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Message" }));
+    await fireEvent.press(screen.getByRole("button", { name: "See the chat" }));
     await settle();
     expect(mockPush).toHaveBeenCalledWith("/chat/c9");
     await fireEvent.press(screen.getByRole("button", { name: "Unblock" }));

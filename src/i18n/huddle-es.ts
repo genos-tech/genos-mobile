@@ -69,6 +69,16 @@ export const huddleEs: Strings<typeof huddleEn> = {
         notSaved: "No se pudo cambiar. Inténtalo de nuevo.",
         tryAgain: "Reintentar",
     },
+    words: {
+        mic: "Micro",
+        camera: "Cámara",
+        flip: "Girar",
+        share: "Compartir",
+        stop: "Parar",
+        speaker: "Altavoz",
+        react: "Reacción",
+        leave: "Salir",
+    },
     controls: {
         mute: "Silenciar",
         unmute: "Activar micrófono",

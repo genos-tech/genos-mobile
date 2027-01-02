@@ -16,6 +16,7 @@ export const safetyEs: Strings<typeof safetyEn> = {
         /** Over the reasons. */
         question: "¿Qué ocurre?",
         reasons: {
+            wrong: "Incorrecta o inventada",
             harassment: "Acoso o intimidación",
             hate: "Odio o amenazas",
             sexual: "Contenido sexual",

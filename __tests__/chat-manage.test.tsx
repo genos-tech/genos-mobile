@@ -393,7 +393,7 @@ test("deleted so that it can be brought back: the sheet goes, then the page", as
     );
     await settle();
     await fireEvent.press(button("Delete group"));
-    await fireEvent.press(button("Delete"));
+    await fireEvent.press(button("Delete for everyone"));
     await settle();
     expect(server.asked).toEqual(["delete /api/v3/channels/c1/ soft"]);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
@@ -407,9 +407,8 @@ test("deleted so that it can be brought back: the sheet goes, then the page", as
 test("deleting for good wants the group's name", async () => {
     const server = serve();
     await sheet();
-    expect(screen.getByRole("radio", { name: "Delete" })).toBeSelected();
     expect(screen.queryByLabelText("Type “Design review” to delete it")).toBeNull();
-    await fireEvent.press(screen.getByRole("radio", { name: "Delete permanently" }));
+    await fireEvent.press(button("Delete permanently…"));
     const go = () => button("Delete permanently");
     expect(go()).toBeDisabled();
     const field = screen.getByLabelText("Type “Design review” to delete it");
@@ -426,29 +425,19 @@ test("a group that could not be deleted: the sheet stays, with what was typed", 
     const server = serve();
     await sheet();
     server.fails = new ApiError("server", 500);
-    await fireEvent.press(button("Delete"));
+    await fireEvent.press(button("Delete for everyone"));
     await settle();
     expect(screen.getByText("Couldn’t delete the group. Please try again.")).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
-test("instead of deleting it can be archived, unless it is", async () => {
+test("the way back from deleting for good, and no other way to end it here", async () => {
     serve();
-    await render(
-        <>
-            <ChatProfileScreen id="c1" />
-            <DeleteGroupScreen id="c1" />
-        </>
-    );
-    await settle();
-    await fireEvent.press(button("Delete group"));
-    await fireEvent.press(button("Archive instead"));
-    await settle();
-    expect(alert.mock.calls[0]![0]).toBe("Archive this group?");
-    await screen.unmount();
-    serve("me", "viewer", { archived: true });
     await sheet();
-    expect(noButton("Archive instead")).toBeNull();
+    expect(noButton(/Archive/)).toBeNull();
+    await fireEvent.press(button("Delete permanently…"));
+    await fireEvent.press(button("Back"));
+    expect(button("Delete for everyone")).toBeEnabled();
 });
 
 const form = async () => {
@@ -461,7 +450,7 @@ test("the form sends only what is different, in one message", async () => {
     await form();
     expect(button("Save")).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("Group name"), "  Design  ");
-    await fireEvent(screen.getByLabelText("Hidden"), "valueChange", true);
+    await fireEvent.press(screen.getByRole("radio", { name: "Only people we invite" }));
     await fireEvent.press(button("Save"));
     await settle();
     expect(server.asked).toEqual([
@@ -470,24 +459,21 @@ test("the form sends only what is different, in one message", async () => {
     expect(mockRouter.back).toHaveBeenCalled();
 });
 
-test("an open group cannot be hidden, and opening one shows it again", async () => {
+test("opening a hidden group to the team shows it again", async () => {
     const server = serve("me", "viewer", { isHidden: true });
     await form();
-    await fireEvent(screen.getByLabelText("Private"), "valueChange", false);
-    const hidden = screen.getByLabelText("Hidden");
-    expect(hidden.props.value).toBe(false);
-    expect(hidden).toBeDisabled();
-    expect(screen.getByText("Turn on Private to hide it.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("radio", { name: "Anyone in the team" }));
+    expect(screen.getByRole("radio", { name: "Only people we invite" })).not.toBeSelected();
     await fireEvent.press(button("Save"));
     await settle();
     expect(server.asked[0]).toContain('"is_private":false,"is_hidden":false');
 });
 
-test("a group with people of another team has no switch to open it", async () => {
+test("a group with people of another team cannot be opened to the team", async () => {
     serve("me", "viewer", { isExternal: true });
     await form();
-    expect(screen.queryByLabelText("Private")).toBeNull();
-    expect(screen.getByLabelText("Hidden")).toBeOnTheScreen();
+    expect(screen.queryByRole("radio", { name: "Anyone in the team" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Only people we invite" })).toBeOnTheScreen();
 });
 
 test("a name is not empty, and nothing written is lost when it is not saved", async () => {

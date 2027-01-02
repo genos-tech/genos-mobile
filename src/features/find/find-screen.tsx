@@ -1,5 +1,5 @@
-/** One search over chats, tasks, notes and to-dos, opened from every tab. */
-import { Stack, useNavigation } from "expo-router";
+/** One search over chats, tasks, notes, to-dos and people, opened from every tab. */
+import { Stack, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -34,6 +34,7 @@ import { format } from "@shared/format";
 
 import { beforeTyping, type Row, whileTyping } from "./find-rows";
 import { FoundRow } from "./found-row";
+import { PeopleFound } from "./people-found";
 import { useFind } from "./use-find";
 
 const NO_CHATS: Chat[] = [];
@@ -57,6 +58,7 @@ export function FindScreen({ start }: { start: Scope }) {
     const { query, messages, server, again, device, ready, recent, favorites, offline } =
         useFind(scope);
 
+    const router = useRouter();
     const navigation = useNavigation();
     const whenShown = useCallback(
         // The names of the stack's events are not in the type of this hook.
@@ -100,7 +102,8 @@ export function FindScreen({ start }: { start: Scope }) {
           ? format(t.search.none, { query })
           : format(t.find.noneIn, { query, scope: t.find.scopes[scope] });
     useOutcome(
-        settled && query !== "",
+        // People say themselves what was found of them.
+        settled && query !== "" && scope !== "people",
         asked?.older === "loading",
         count ? format(t.search.found, { count }) : none
     );
@@ -192,12 +195,15 @@ export function FindScreen({ start }: { start: Scope }) {
 
     return (
         <View style={{ flex: 1, backgroundColor: colors.background }}>
+            {/* Its name, until the field stands in the bar's place. */}
             <Stack.Screen options={{ title: t.find.title }} />
+            {/* One bar: the field, and one way out of the search. */}
             <SearchBar
                 placeholder={t.find.field}
                 test="search"
                 onType={messages.setTyped}
                 whenShown={whenShown}
+                leave={() => router.back()}
             />
             <View style={{ paddingVertical: spacing.xs }}>
                 <Chips
@@ -206,53 +212,59 @@ export function FindScreen({ start }: { start: Scope }) {
                     options={SCOPES.map((value) => ({ value, label: t.find.scopes[value] }))}
                 />
             </View>
-            <FlatList
-                testID="find-results"
-                data={rows}
-                keyExtractor={keyOf}
-                renderItem={renderItem}
-                contentInsetAdjustmentBehavior="never"
-                automaticallyAdjustsScrollIndicatorInsets={false}
-                contentInset={{ bottom }}
-                scrollIndicatorInsets={{ bottom }}
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-                ListHeaderComponent={
-                    <SearchNotice notice={notice} onAgain={retry ? again : null} />
-                }
-                ListEmptyComponent={
-                    <EmptyPlace>
-                        {query ? (
-                            !settled ? (
+            {scope === "people" ? (
+                <PeopleFound query={query} everywhere={() => setScope("all")} />
+            ) : (
+                <FlatList
+                    testID="find-results"
+                    data={rows}
+                    keyExtractor={keyOf}
+                    renderItem={renderItem}
+                    contentInsetAdjustmentBehavior="never"
+                    automaticallyAdjustsScrollIndicatorInsets={false}
+                    contentInset={{ bottom }}
+                    scrollIndicatorInsets={{ bottom }}
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
+                    ListHeaderComponent={
+                        <SearchNotice notice={notice} onAgain={retry ? again : null} />
+                    }
+                    ListEmptyComponent={
+                        <EmptyPlace>
+                            {query ? (
+                                !settled ? (
+                                    <ListSkeleton />
+                                ) : asked?.broken ? undefined : (
+                                    <Message icon="magnifyingglass" title={none}>
+                                        {scope === "all" ? null : (
+                                            <Button
+                                                title={t.find.everywhere}
+                                                onPress={() => setScope("all")}
+                                            />
+                                        )}
+                                    </Message>
+                                )
+                            ) : !ready ? (
                                 <ListSkeleton />
-                            ) : asked?.broken ? undefined : (
-                                <Message icon="magnifyingglass" title={none}>
-                                    {scope === "all" ? null : (
-                                        <Button
-                                            title={t.find.everywhere}
-                                            onPress={() => setScope("all")}
-                                        />
-                                    )}
-                                </Message>
-                            )
-                        ) : !ready ? (
-                            <ListSkeleton />
-                        ) : (
-                            <Message icon="magnifyingglass" title={t.find.empty} />
-                        )}
-                    </EmptyPlace>
-                }
-                ListFooterComponent={
-                    <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}>
-                        {query && rows.length && !settled ? (
-                            <ActivityIndicator accessibilityLabel={t.loading} />
-                        ) : null}
-                        {scope === "chats" && query && settled ? (
-                            <OlderMessages search={messages} times={times} now={today} />
-                        ) : null}
-                    </View>
-                }
-            />
+                            ) : (
+                                <Message icon="magnifyingglass" title={t.find.empty} />
+                            )}
+                        </EmptyPlace>
+                    }
+                    ListFooterComponent={
+                        <View
+                            style={{ alignItems: "center", gap: spacing.sm, padding: spacing.md }}
+                        >
+                            {query && rows.length && !settled ? (
+                                <ActivityIndicator accessibilityLabel={t.loading} />
+                            ) : null}
+                            {scope === "chats" && query && settled ? (
+                                <OlderMessages search={messages} times={times} now={today} />
+                            ) : null}
+                        </View>
+                    }
+                />
+            )}
         </View>
     );
 }

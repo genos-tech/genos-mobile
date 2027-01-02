@@ -55,7 +55,6 @@ export function useManagingChat(id: string, name: string) {
     useFocusEffect(toList);
     const remove = () =>
         void askToDelete(id).then((chosen) => {
-            if (chosen === "archive") manage.archive(true);
             if (chosen !== "deleted") return;
             deleted.current = true;
             toList();

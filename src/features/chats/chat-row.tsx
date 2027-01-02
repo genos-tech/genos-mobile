@@ -19,7 +19,7 @@ import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, icons, radius, spacing, useLargeText } from "@/theme";
 import type { AppDraft } from "@shared/app-drafts";
-import { chatRow, kindName } from "@shared/chat-row";
+import { chatRow, kindName, quieted } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { blockedPreview } from "@shared/folding";
 import { format } from "@shared/format";
@@ -27,6 +27,7 @@ import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { type ChatAct, chatSwipe } from "./use-chat-swipe";
 
+const NOBODY: ReadonlySet<string> = new Set();
 const AVATAR = 48;
 const LARGE_AVATAR = 64;
 const GAP = 12;
@@ -76,16 +77,23 @@ export const ChatListRow = memo(function ChatListRow({
     const mark = MARK * Math.max(1, useWindowDimensions().fontScale);
     // The last words of a person who was blocked are not shown: only that they wrote.
     const safety = useSafetyState();
-    const plain = chatRow(chat, userId, t.chats.row, draft, appDraft);
+    const calm = quieted(chat, safety?.ids ?? NOBODY);
+    // A blocked person's own chat says only that, and shows nothing as new.
+    const shut = calm !== chat;
+    const plain = chatRow(calm, userId, t.chats.row, shut ? undefined : draft, appDraft);
     const blocked =
         !plain.draft && safety ? blockedPreview(chat.latestMessage, safety, chat.kind) : null;
-    const row = blocked
+    const unshown = blocked || shut;
+    const row = unshown
         ? {
               ...plain,
               from: null,
-              text: format(t.safety.fold.preview, { name: blocked.name }),
+              text: blocked
+                  ? format(t.safety.fold.preview, { name: blocked.name })
+                  : t.chats.row.blocked,
               marks: undefined,
               media: null,
+              ...(shut && { mentioned: false, viaApp: undefined, draftWaiting: false }),
           }
         : plain;
     const unread = row.unread !== null || row.marked;
@@ -101,7 +109,7 @@ export const ChatListRow = memo(function ChatListRow({
     const line = from ? [{ text: from, plain: true }, { text: row.text }] : row.text;
 
     // Offered by a server that keeps the mark, for a chat with something in it.
-    const canUnread = chat.markedUnread !== undefined && chat.latestMessage !== null;
+    const canUnread = calm.markedUnread !== undefined && chat.latestMessage !== null;
     const { leading, trailing } = chatSwipe(t, { unread, canUnread, muted, pinned }, (act) =>
         onAct(chat, act, row.name)
     );

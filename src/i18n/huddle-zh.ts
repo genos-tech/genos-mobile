@@ -66,6 +66,16 @@ export const huddleZh: Strings<typeof huddleEn> = {
         notSaved: "无法更改。请重试。",
         tryAgain: "重试",
     },
+    words: {
+        mic: "麦克风",
+        camera: "摄像头",
+        flip: "翻转",
+        share: "共享",
+        stop: "停止",
+        speaker: "扬声器",
+        react: "回应",
+        leave: "离开",
+    },
     controls: {
         mute: "静音",
         unmute: "取消静音",

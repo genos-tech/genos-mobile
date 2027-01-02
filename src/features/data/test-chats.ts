@@ -163,6 +163,14 @@ export async function fillWithTestChatPages(
         }
     );
     await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
+    // Of the project whose page says what each may do (`fillWithTestProject`).
+    await page(
+        "test-chat-2",
+        ChatKind.project,
+        ja ? "キオスク公開準備" : "Kiosk launch",
+        [me, people[2]!, people[1]!, people[0]!],
+        { projectId: 1 }
+    );
     await page(
         "test-chat-old",
         ChatKind.group,
@@ -928,6 +936,33 @@ const CODED: Record<number, { names: string[]; alone?: boolean }> = {
     4: { names: ["shape_07"] },
 };
 
+const AI_TASKS = {
+    en: [
+        "Order the badge printer",
+        "Write the welcome text",
+        "Test the card reader offline",
+        "Print the signs for the door",
+        "Ask Ben about the cables",
+        "Book the room for Friday",
+    ],
+    ja: [
+        "名札プリンターを注文する",
+        "歓迎の文章を書く",
+        "カードリーダーをオフラインで試す",
+        "入口の案内を印刷する",
+        "ケーブルについてベンに聞く",
+        "金曜日の部屋を予約する",
+    ],
+};
+
+const aiTasks = (language: "en" | "ja"): Talk[] =>
+    AI_TASKS[language].map((title, index) => ({
+        by: "me",
+        ago: 0,
+        app: "claude",
+        task: { id: `KSK-${240 + index}`, title, status: index ? "Open" : "WIP" },
+    }));
+
 export async function fillWithTestChats(
     store: ChatListStore &
         Pick<ChatStore, "applyDelta" | "save" | "addUnsent" | "failUnsent" | "removeUnsent">,
@@ -1040,6 +1075,8 @@ export async function fillWithTestChats(
         ...TALK[language],
         ...(namesWanted() ? [{ by: "Clara Lind", ago: 3, blocks: NAMES }] : []),
         ...(compared ? [{ by: "me", ago: 1, blocks: compared.body }] : []),
+        // Tasks an AI app made one after another: one card.
+        ...(Settings.get("genosTestAiTasks") ? aiTasks(language) : []),
     ];
     await store.applyDelta(channelId, "main", {
         server_time: new Date(now).toISOString(),

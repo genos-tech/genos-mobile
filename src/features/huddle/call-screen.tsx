@@ -15,10 +15,12 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
 import { useChat } from "@/features/chats/use-chats";
+import { useBlockedIds } from "@/features/safety/use-safety";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { useTestPress } from "@/platform/test-press";
 import { colors, icons, MIN_TOUCH, radius, spacing, useLargeText } from "@/theme";
+import { quieted } from "@shared/chat-row";
 import { isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
@@ -26,7 +28,7 @@ import { ALONE_ENDS_MS, type CallPerson } from "@shared/huddle-call";
 import { loadedMedia, nameOf, openCall, type Picture, useCall } from "./huddle";
 import { openChatOfCall, showPeople, showSettings } from "./open-huddle";
 import { ReactTray } from "./react-tray";
-import { ROUND, RoundButton } from "./round-button";
+import { ROUND, RoundButton, WORD_ROOM } from "./round-button";
 import { askToShareScreen, canShareScreen, screenShare } from "./share-screen";
 import { SignalMarks } from "./signal-marks";
 import { ThingsLine } from "./things";
@@ -43,7 +45,9 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const insets = useSafeAreaInsets();
     const window = useWindowDimensions();
     const call = useCall();
-    const chat = useChat(call?.channelId ?? "");
+    const blocked = useBlockedIds();
+    const ofCall = useChat(call?.channelId ?? "");
+    const chat = ofCall && quieted(ofCall, blocked);
     const [reacting, setReacting] = useState(false);
     const focused = useIsFocused();
     useTestPress("call-tray", call?.canReact ? () => setReacting(true) : null);
@@ -92,6 +96,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
     const buttons = 5 + (me?.camera ? 1 : 0) + (canShareScreen ? 1 : 0);
     const room = window.width - 2 * spacing.sm;
     const round = Math.min(ROUND, Math.floor((room - GAP * (buttons - 1)) / buttons));
+    // Each word has its button's share of the line.
+    const share = Math.min(ROUND + spacing.lg, Math.floor(room / buttons) - spacing.xs);
     const { canReact } = call;
 
     return (
@@ -205,7 +211,7 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     flexDirection: "row",
                     justifyContent: "space-evenly",
                     paddingHorizontal: spacing.sm,
-                    minHeight: ROUND,
+                    minHeight: ROUND + WORD_ROOM,
                 }}
             >
                 {moved ? null : (
@@ -215,6 +221,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             size={round}
                             on={!!me?.micOn}
                             label={me?.micOn ? t.controls.mute : t.controls.unmute}
+                            word={t.words.mic}
+                            width={share}
                             disabled={!usable}
                             onPress={() => void openCall()?.toggle("microphone")}
                         />
@@ -223,6 +231,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             size={round}
                             on={!!me?.camera}
                             label={me?.camera ? t.controls.cameraOff : t.controls.cameraOn}
+                            word={t.words.camera}
+                            width={share}
                             disabled={!usable}
                             onPress={() => void openCall()?.toggle("camera")}
                         />
@@ -231,6 +241,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                                 icon="arrow.triangle.2.circlepath.camera"
                                 size={round}
                                 label={t.controls.turnCamera}
+                                word={t.words.flip}
+                                width={share}
                                 disabled={!usable}
                                 onPress={() => void openCall()?.turnCamera()}
                             />
@@ -241,6 +253,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                                 size={round}
                                 on={sharing}
                                 label={sharing ? t.share.stop : t.share.start}
+                                word={sharing ? t.words.stop : t.words.share}
+                                width={share}
                                 disabled={!connected}
                                 onPress={() =>
                                     sharing ? void screenShare.stop() : askToShareScreen()
@@ -251,6 +265,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             icon="speaker.wave.2.fill"
                             size={round}
                             label={t.controls.speaker}
+                            word={t.words.speaker}
+                            width={share}
                             disabled={!usable}
                             onPress={() => void loadedMedia()?.chooseSpeaker()}
                         />
@@ -261,6 +277,8 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                             on={!!me?.handUp}
                             open={reacting && canReact}
                             label={t.signals.react}
+                            word={t.words.react}
+                            width={share}
                             disabled={!canReact}
                             onPress={() => setReacting(!reacting)}
                         />
@@ -271,12 +289,14 @@ export function CallScreen({ onReady }: { onReady?: () => void }) {
                     icon="phone.down.fill"
                     size={round}
                     label={t.controls.leave}
+                    word={t.words.leave}
+                    width={share}
                     onPress={() => openCall()?.leave()}
                 />
             </View>
             {reacting && canReact ? (
                 <ReactTray
-                    bottom={below + ROUND + GAP}
+                    bottom={below + ROUND + WORD_ROOM + GAP}
                     handUp={!!me?.handUp}
                     onClose={() => setReacting(false)}
                 />

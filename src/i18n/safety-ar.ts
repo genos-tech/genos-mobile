@@ -16,6 +16,7 @@ export const safetyAr: Strings<typeof safetyEn> = {
         /** Over the reasons. */
         question: "ما المشكلة؟",
         reasons: {
+            wrong: "خاطئة أو مختلقة",
             harassment: "تحرش أو تنمر",
             hate: "كراهية أو تهديدات",
             sexual: "محتوى جنسي",

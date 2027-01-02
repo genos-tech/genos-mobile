@@ -1,11 +1,12 @@
 /**
  * The formatting of the message field: one row of buttons under the words, the most used first.
- * It moves sideways; the colors open above it.
+ * It moves sideways. Colors are for marked words: their sign shows then, and opens them above.
  */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 
 import { Press } from "@/components/press";
+import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import {
     colors,
@@ -84,7 +85,7 @@ function Button({
     );
 }
 
-/** One row of colors: none first, then the web editor's nine. */
+/** One row of colors under what it colors: none first, then the web editor's nine. */
 function Swatches({
     title,
     none,
@@ -102,66 +103,79 @@ function Swatches({
     const t = useMessages();
     useColorScheme();
     return (
-        <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            accessibilityLabel={title}
-            contentContainerStyle={{ paddingHorizontal: spacing.xs }}
-        >
-            {([null, ...editorColors] as const).map((name) => {
-                const on = name === (chosen ?? null);
-                return (
-                    <Press
-                        key={name ?? "none"}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${title}: ${name ? t.format.colors[name] : none}`}
-                        accessibilityState={{ selected: on }}
-                        onPress={() => onPick(name)}
-                        style={{
-                            width: MIN_TOUCH,
-                            height: MIN_TOUCH,
-                            alignItems: "center",
-                            justifyContent: "center",
-                        }}
-                    >
-                        <View
+        <View>
+            <ThemedText
+                variant="footnote"
+                // The row below says it to VoiceOver.
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={{ paddingStart: spacing.md, paddingTop: spacing.sm }}
+            >
+                {title}
+            </ThemedText>
+            <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="always"
+                accessibilityLabel={title}
+                contentContainerStyle={{ paddingHorizontal: spacing.xs }}
+            >
+                {([null, ...editorColors] as const).map((name) => {
+                    const on = name === (chosen ?? null);
+                    return (
+                        <Press
+                            key={name ?? "none"}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${title}: ${name ? t.format.colors[name] : none}`}
+                            accessibilityState={{ selected: on }}
+                            onPress={() => onPick(name)}
                             style={{
-                                width: 30,
-                                height: 30,
-                                borderRadius: 15,
+                                width: MIN_TOUCH,
+                                height: MIN_TOUCH,
                                 alignItems: "center",
                                 justifyContent: "center",
-                                borderWidth: on ? 2 : StyleSheet.hairlineWidth,
-                                borderColor: on ? colors.accentText : colors.separator,
-                                backgroundColor: ground
-                                    ? editorColor(highlightColors, name ?? undefined)
-                                    : undefined,
                             }}
                         >
-                            {/* A mark, not text to read: it keeps its size. */}
-                            <Text
-                                allowFontScaling={false}
+                            <View
                                 style={{
-                                    fontSize: 16,
-                                    fontWeight: "700",
-                                    color:
-                                        (!ground && editorColor(wordColors, name ?? undefined)) ||
-                                        colors.text,
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: 15,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    borderWidth: on ? 2 : StyleSheet.hairlineWidth,
+                                    borderColor: on ? colors.accentText : colors.separator,
+                                    backgroundColor: ground
+                                        ? editorColor(highlightColors, name ?? undefined)
+                                        : undefined,
                                 }}
                             >
-                                A
-                            </Text>
-                        </View>
-                    </Press>
-                );
-            })}
-        </ScrollView>
+                                {/* A mark, not text to read: it keeps its size. */}
+                                <Text
+                                    allowFontScaling={false}
+                                    style={{
+                                        fontSize: 16,
+                                        fontWeight: "700",
+                                        color:
+                                            (!ground &&
+                                                editorColor(wordColors, name ?? undefined)) ||
+                                            colors.text,
+                                    }}
+                                >
+                                    A
+                                </Text>
+                            </View>
+                        </Press>
+                    );
+                })}
+            </ScrollView>
+        </View>
     );
 }
 
 export function FormatBar({
     formats,
+    selected,
     choosing,
     onToggle,
     onColor,
@@ -169,6 +183,8 @@ export function FormatBar({
     onBegin,
 }: {
     formats: Formats;
+    /** Words are marked: they can be given a color. */
+    selected: boolean;
     /** The colors are open. */
     choosing: boolean;
     onToggle: (format: Format) => void;
@@ -180,7 +196,7 @@ export function FormatBar({
     const t = useMessages();
     return (
         <View>
-            {choosing ? (
+            {choosing && selected ? (
                 <View>
                     <Swatches
                         title={t.format.textColor}
@@ -218,12 +234,14 @@ export function FormatBar({
                         onPress={() => onToggle(format)}
                     />
                 ))}
-                <Button
-                    label={t.format.color}
-                    symbol="paintpalette"
-                    on={choosing || !!formats.words || !!formats.ground}
-                    onPress={() => onChoosing(!choosing)}
-                />
+                {selected ? (
+                    <Button
+                        label={t.format.color}
+                        symbol="paintpalette"
+                        on={choosing || !!formats.words || !!formats.ground}
+                        onPress={() => onChoosing(!choosing)}
+                    />
+                ) : null}
             </ScrollView>
         </View>
     );

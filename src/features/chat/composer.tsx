@@ -10,15 +10,7 @@ import {
     useRef,
     useState,
 } from "react";
-import {
-    Alert,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    useWindowDimensions,
-    View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 
 import { Menu } from "@/components/menu";
 import { Press } from "@/components/press";
@@ -261,7 +253,6 @@ export function Composer({
     /** What the content filter said of the text that is still in the field. */
     const stopped = useFilterNotice(onCancel ? "saved" : "sent");
     const emojiName = useMessages().emoji.add;
-    const gifName = useMessages().gif.add;
     const focused = useRef(false);
     const [text, setText] = useState(draft);
     const [cursor, setCursor] = useState(draft.length);
@@ -276,6 +267,10 @@ export function Composer({
     const [alsoInChat, setAlsoInChat] = useState(false);
     const [formats, setFormats] = useState<Formats>(NO_FORMATS);
     const [choosing, setChoosing] = useState(false);
+    /** Words are marked in the field. */
+    const [selected, setSelected] = useState(false);
+    /** The format signs are out: they wait behind "Aa" until they are asked for. */
+    const [formatting, setFormatting] = useState(false);
     const [typing, setTyping] = useState(false);
     const reading = useRef(false);
     const kept = useRef({ text: draft, onDraft });
@@ -517,8 +512,12 @@ export function Composer({
     useTestPress(
         "colors",
         rich
-            ? () => {
+            ? async () => {
                   focus();
+                  setFormatting(true);
+                  put(COMPARED.marks!);
+                  await new Promise((done) => setTimeout(done, 600));
+                  formatted.current?.select(0, 4);
                   setChoosing(true);
               }
             : null
@@ -569,7 +568,8 @@ export function Composer({
             ) : null}
             <FilterLine text={stopped.text ?? notice} />
             {offered.length ? <Choices choices={offered} onPick={pick} /> : null}
-            {reply && (typing || written !== "" || !!chosen?.files.length) ? (
+            {/* Only once there is something to send, and not while a name is being chosen. */}
+            {reply && !offered.length && (written.trim() !== "" || !!chosen?.files.length) ? (
                 <AlsoInChat
                     on={alsoInChat}
                     onPress={() => {
@@ -652,6 +652,11 @@ export function Composer({
                                     }}
                                     onNaming={setNaming}
                                     onFormats={setFormats}
+                                    onSelected={(next) => {
+                                        setSelected(next);
+                                        // The colors go with the words they were for.
+                                        if (!next) setChoosing(false);
+                                    }}
                                     onFocus={() => {
                                         focused.current = true;
                                         setTyping(true);
@@ -716,15 +721,28 @@ export function Composer({
                                         size={22}
                                     />
                                 </Press>
-                                {/* Gives its room to the text once there is some; "+" has it too. */}
-                                {chosen && !written ? (
+                                {rich ? (
                                     <Press
                                         accessibilityRole="button"
-                                        accessibilityLabel={gifName}
-                                        onPress={() => void addGif()}
+                                        accessibilityLabel={t.format.bar}
+                                        accessibilityState={{ expanded: formatting }}
+                                        onPress={() => {
+                                            setFormatting(!formatting);
+                                            setChoosing(false);
+                                            if (!focused.current) focus();
+                                        }}
                                         style={touch}
                                     >
-                                        <GifMark />
+                                        <SymbolView
+                                            name="textformat"
+                                            // Also says that what is typed now has a format.
+                                            tintColor={
+                                                formatting || formats.on.size
+                                                    ? colors.accentText
+                                                    : colors.textSecondary
+                                            }
+                                            size={22}
+                                        />
                                     </Press>
                                 ) : null}
                                 <SendButton
@@ -739,10 +757,11 @@ export function Composer({
                     </Surface>
                 </View>
             </View>
-            {rich && typing ? (
+            {rich && typing && formatting ? (
                 <Surface>
                     <FormatBar
                         formats={formats}
+                        selected={selected}
                         choosing={choosing}
                         onToggle={(format) => formatted.current?.toggle(format)}
                         onColor={(of, color) => {
@@ -785,30 +804,6 @@ const touch = {
     alignItems: "center",
     justifyContent: "center",
 } as const;
-
-/** The word in a frame: the system has no symbol for it. */
-function GifMark() {
-    return (
-        <View
-            style={{
-                paddingHorizontal: 3,
-                height: 19,
-                justifyContent: "center",
-                borderRadius: 5,
-                borderWidth: 1.5,
-                borderColor: colors.textSecondary,
-            }}
-        >
-            {/* A mark like the symbols beside it, so it keeps its size. */}
-            <Text
-                allowFontScaling={false}
-                style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary }}
-            >
-                GIF
-            </Text>
-        </View>
-    );
-}
 
 /** A box to tick above the reply: the chat then shows the reply too. */
 function AlsoInChat({ on, onPress }: { on: boolean; onPress: () => void }) {

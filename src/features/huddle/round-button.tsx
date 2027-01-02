@@ -1,19 +1,27 @@
-/** A round button of a call: a symbol only, whose shape says how things stand. */
+/**
+ * A round button of a call, with a small word under it. The word names the thing and stays; the
+ * shape of the button says how it stands.
+ */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { Press } from "@/components/press";
-import { colors, radius } from "@/theme";
+import { ThemedText } from "@/components/themed-text";
+import { colors, radius, spacing } from "@/theme";
 
 import { Emoji } from "./signal-marks";
 
 export const ROUND = 56;
+/** The room of the word under a button, at the largest it grows to. */
+export const WORD_ROOM = 22;
 
 export function RoundButton({
     icon,
     emoji,
     size = ROUND,
     label,
+    word,
+    width,
     open,
     on,
     danger,
@@ -27,6 +35,10 @@ export function RoundButton({
     size?: number;
     /** What a press does. */
     label: string;
+    /** What stands under it. */
+    word: string;
+    /** The room for the button and its word, where they stand close together. */
+    width?: number;
     /** Of a button that opens something over itself: whether that is there. */
     open?: boolean;
     /** Of a switch: what it switches is in use. */
@@ -45,22 +57,45 @@ export function RoundButton({
             disabled={disabled || busy}
             onPress={onPress}
             style={{
-                width: size,
-                height: size,
-                borderRadius: radius.full,
+                width: width ?? size,
+                minWidth: size,
                 alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: danger ? colors.dangerFill : on ? colors.accent : colors.fill2,
+                gap: spacing.xs,
                 opacity: disabled ? 0.4 : 1,
             }}
         >
-            {busy ? (
-                <ActivityIndicator color={tint} />
-            ) : emoji ? (
-                <Emoji value={emoji} size={26} />
-            ) : (
-                <SymbolView name={icon} tintColor={tint} size={24} />
-            )}
+            <View
+                style={{
+                    width: size,
+                    height: size,
+                    borderRadius: radius.full,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: danger
+                        ? colors.dangerFill
+                        : on
+                          ? colors.accent
+                          : colors.fill2,
+                }}
+            >
+                {busy ? (
+                    <ActivityIndicator color={tint} />
+                ) : emoji ? (
+                    <Emoji value={emoji} size={26} />
+                ) : (
+                    <SymbolView name={icon} tintColor={tint} size={24} />
+                )}
+            </View>
+            <ThemedText
+                variant="caption"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                // Seven of them stand in one line: they cannot grow far.
+                maxFontSizeMultiplier={1.25}
+                style={{ color: colors.textSecondary, textAlign: "center" }}
+            >
+                {word}
+            </ThemedText>
         </Press>
     );
 }

@@ -18,7 +18,7 @@ declare const setTimeout: (handler: () => void, ms: number) => number;
 declare const clearTimeout: (id: number | undefined) => void;
 
 /** What the search is narrowed to. A tab opens it with its own kind. */
-export const SCOPES = ["all", "chats", "tasks", "notes", "todos"] as const;
+export const SCOPES = ["all", "chats", "tasks", "notes", "todos", "people"] as const;
 export type Scope = (typeof SCOPES)[number];
 export const isScope = (value: unknown): value is Scope => SCOPES.includes(value as Scope);
 
@@ -59,7 +59,7 @@ export function foundKey(found: Found): string {
 }
 
 /** The kind of the search's scope that this belongs to. */
-export function scopeOf({ kind }: Found): Exclude<Scope, "all"> {
+export function scopeOf({ kind }: Found): Exclude<Scope, "all" | "people"> {
     if (kind === "chat" || kind === "thread") return "chats";
     if (kind === "note" || kind === "folder") return "notes";
     return kind === "todo" ? "todos" : "tasks";
@@ -302,6 +302,8 @@ const ENTITIES: Record<Scope, string[]> = {
     tasks: ["task", "milestone"],
     notes: ["note", "note_folder"],
     todos: ["todo"],
+    // People are asked for where a chat is started, not from the search.
+    people: [],
 };
 
 export interface FinderState {

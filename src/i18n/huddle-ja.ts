@@ -69,6 +69,16 @@ export const huddleJa: Strings<typeof huddleEn> = {
         notSaved: "変更できませんでした。もう一度お試しください。",
         tryAgain: "再試行",
     },
+    words: {
+        mic: "マイク",
+        camera: "カメラ",
+        flip: "反転",
+        share: "共有",
+        stop: "停止",
+        speaker: "スピーカー",
+        react: "リアクション",
+        leave: "退出",
+    },
     controls: {
         mute: "ミュート",
         unmute: "ミュートを解除",

@@ -13,6 +13,7 @@ export const safetyEn = {
         /** Over the reasons. */
         question: "What is wrong?",
         reasons: {
+            wrong: "Wrong or made up",
             harassment: "Harassment or bullying",
             hate: "Hate or threats",
             sexual: "Sexual content",

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as Haptics from "expo-haptics";
 import { StyleSheet } from "react-native";
 
+import { DraftRemindScreen } from "@/features/capture/draft-remind";
 import { CaptureScreen, type ForTodo } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
 import { GenosLine } from "@/features/navigation/genos-line";
@@ -11,7 +12,7 @@ import * as system from "@/platform/system";
 import { ApiError } from "@shared/api";
 
 import { testCapture } from "./helpers/capture";
-import { chooseFrom, menuChoices } from "./helpers/menu";
+import { chooseFrom } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), push: jest.fn() };
@@ -168,26 +169,18 @@ test("the sheet closes and opens: the text and the choices are still there", asy
     expect(capture.get().items).toEqual([]);
 });
 
-test("a reminder is chosen at its chip, and the one that is set is ticked", async () => {
+test("a reminder is set in the sheet that messages and to-dos use, with a time of one's own", async () => {
     const { capture } = await open();
-    expect(menuChoices("Reminder").slice(0, 4)).toEqual([
-        "No reminder",
-        "In 20 minutes",
-        "In 1 hour",
-        "In 3 hours",
-    ]);
+    await fireEvent.press(button("Reminder, No reminder"));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/remind?draft=0");
+    const sheet = await render(<DraftRemindScreen set="0" />);
+    expect(screen.getByText("Or pick a date and time")).toBeOnTheScreen();
     const before = Date.now();
-    await chooseFrom("Reminder", "In 1 hour");
-    const { remindAt } = capture.get().draft;
-    expect(remindAt).toBeGreaterThanOrEqual(before + 3_600_000);
-    const ticked = () =>
-        (screen.getByLabelText("Reminder").props.groups as { chosen?: boolean }[][])[0]!
-            .map(({ chosen }, index) => (chosen ? index : -1))
-            .filter((index) => index >= 0);
-    expect(ticked()).toEqual([1]);
-    await chooseFrom("Reminder", "No reminder");
-    expect(capture.get().draft.remindAt).toBeNull();
-    expect(ticked()).toEqual([0]);
+    await fireEvent.press(screen.getByRole("button", { name: /^In 1 hour, / }));
+    await act(async () => {});
+    expect(capture.get().draft.remindAt).toBeGreaterThanOrEqual(before + 3_600_000);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await sheet.unmount();
 });
 
 test("the return key saves a to-do and makes a new line in a note", async () => {

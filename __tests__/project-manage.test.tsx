@@ -450,7 +450,7 @@ describe("the form", () => {
     test("only the owner says who can find it, and opening it also shows it", async () => {
         const server = serve("me", "viewer", { isHidden: true });
         await form();
-        await fireEvent(screen.getByRole("switch", { name: "Private" }), "valueChange", false);
+        await fireEvent.press(screen.getByRole("radio", { name: "Anyone in the team" }));
         await save();
         expect(server.asked).toEqual([
             'put /api/v2/project/ {"project_id":7,"is_private":false,"is_hidden":false}',
@@ -458,7 +458,7 @@ describe("the form", () => {
         await screen.unmount();
         serve("x", "editor");
         await form();
-        expect(screen.queryByRole("switch")).toBeNull();
+        expect(screen.queryByRole("radio")).toBeNull();
         expect(screen.getByLabelText("Project name")).toBeOnTheScreen();
     });
 

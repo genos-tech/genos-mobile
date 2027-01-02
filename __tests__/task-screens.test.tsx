@@ -1705,7 +1705,7 @@ describe("what is done with a task as a whole", () => {
         await show(server, <TaskScreen id="1" />);
         await waitFor(() => expect(item("Create note")).toBeOnTheScreen());
         expect(item("Open note")).toBeNull();
-        expect(item("Open thread")).toBeNull();
+        expect(item("Open replies")).toBeNull();
         await fireEvent.press(item("History")!);
         expect(mockPush).toHaveBeenLastCalledWith("/history?taskId=1");
     });
@@ -1721,7 +1721,7 @@ describe("what is done with a task as a whole", () => {
         await waitFor(() => expect(item("Open note")).toBeOnTheScreen());
         await fireEvent.press(item("Open note")!);
         expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("/note/7"));
-        await fireEvent.press(item("Open thread")!);
+        await fireEvent.press(item("Open replies")!);
         expect(mockPush).toHaveBeenLastCalledWith(expect.stringContaining("c-1"));
     });
 

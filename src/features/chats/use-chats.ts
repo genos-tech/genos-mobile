@@ -2,6 +2,8 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { useSessionState } from "@/features/session/session";
+import { useBlockedIds } from "@/features/safety/use-safety";
+import { quieted } from "@shared/chat-row";
 import { type ChatList, type Chats, isUnread } from "@shared/chats";
 import { withSelf } from "@shared/presence";
 
@@ -90,5 +92,10 @@ export function useKnowsOffline(): boolean {
 export const useChatsAsOf = (): number | null => useChatList((list) => list.asOf) ?? null;
 
 /** How many chats have something new, for the tab. */
-export const useUnreadChats = (): number =>
-    useChatList((list) => list.chats.filter(isUnread).length) ?? 0;
+export function useUnreadChats(): number {
+    const blocked = useBlockedIds();
+    const count = useChatList(
+        (list) => list.chats.filter((chat) => isUnread(quieted(chat, blocked))).length
+    );
+    return count ?? 0;
+}

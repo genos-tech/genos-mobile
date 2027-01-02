@@ -70,6 +70,17 @@ export const huddleEn = {
         notSaved: "Couldn’t change it. Try again.",
         tryAgain: "Try again",
     },
+    /** Under the round buttons of a call: short, one line. */
+    words: {
+        mic: "Mic",
+        camera: "Camera",
+        flip: "Flip",
+        share: "Share",
+        stop: "Stop",
+        speaker: "Speaker",
+        react: "React",
+        leave: "Leave",
+    },
     controls: {
         mute: "Mute",
         unmute: "Unmute",

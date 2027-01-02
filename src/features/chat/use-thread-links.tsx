@@ -28,7 +28,6 @@ export function useThreadLinks({
     offline,
     onCopyLink,
     onMakeTask,
-    onMessage,
 }: {
     data: Data | null;
     root: Message | null;
@@ -39,8 +38,6 @@ export function useThreadLinks({
     offline: boolean;
     onCopyLink: (root: Message) => void;
     onMakeTask: (root: Message, place: ThreadPlace) => void;
-    /** The menu of the message the thread is about. */
-    onMessage: (root: Message) => void;
 }) {
     const t = useMessages();
     const s = t.chat.thread;
@@ -184,7 +181,7 @@ export function useThreadLinks({
                       run: () => mute(!muted),
                   },
               ]),
-        { title: t.chat.menu, icon: "text.bubble", run: () => onMessage(root) },
+        // What is done with the message itself is on the message: hold it.
     ];
     // The card of a project's task is the first message itself.
     return { items, tasks: own ? (tasks ?? []) : [], note: known, muted, making };
