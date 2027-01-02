@@ -390,6 +390,7 @@ export const zh: Messages = {
                 reacted: "{name} 用 {emoji} 回应了你的消息",
                 assigned: "{name} 将 {place} 分配给了你",
                 assignedYou: "{place} 已分配给你",
+                ruleMoved: "一条规则移动了你的任务",
                 closed: "{name} 关闭了 {place}",
                 news: "有新动态",
                 via: "通过 {app}",

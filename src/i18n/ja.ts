@@ -381,6 +381,7 @@ export const ja: Messages = {
                 reacted: "{name} があなたのメッセージに {emoji} でリアクション",
                 assigned: "{name} が {place} をあなたに割り当て",
                 assignedYou: "{place} があなたに割り当てられました",
+                ruleMoved: "ルールによりタスクが移動されました",
                 closed: "{name} が {place} をクローズ",
                 news: "新しいお知らせ",
                 via: "{app} 経由",

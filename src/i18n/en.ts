@@ -396,6 +396,7 @@ export const en = {
                 reacted: "{name} reacted {emoji} to your message",
                 assigned: "{name} assigned {place} to you",
                 assignedYou: "{place} was assigned to you",
+                ruleMoved: "A rule moved your task",
                 closed: "{name} closed {place}",
                 news: "Something new",
                 via: "via {app}",

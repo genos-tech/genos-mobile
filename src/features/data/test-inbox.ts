@@ -228,6 +228,20 @@ export async function fillWithTestInbox(
                 via: { kind: "oauth", app: "claude" },
             },
         }),
+        // A project rule moved it: its owner is the actor, and assigned nothing.
+        feed(13, t.mention[0]!, t.lines[1]!, {
+            at: now - 40 * MINUTE,
+            message: {
+                id: "test-inbox-message-13",
+                rootId: null,
+                taskId: "198",
+                displayId: "KSK-198",
+                commentId: null,
+                body: [],
+                text: t.lines[1]!,
+            },
+            meta: { taskAssign: true, ruleMove: true },
+        }),
         // What the person's own AI app did.
         feed(9, "", "", {
             at: now - 75 * MINUTE,

@@ -390,6 +390,7 @@ export const hi: Messages = {
                 reacted: "{name} ने आपके मेसेज पर {emoji} रिएक्शन दिया",
                 assigned: "{name} ने {place} आपको असाइन किया",
                 assignedYou: "{place} आपको असाइन किया गया",
+                ruleMoved: "एक नियम ने आपका टास्क दूसरी जगह भेजा",
                 closed: "{name} ने {place} बंद किया",
                 news: "कुछ नया है",
                 via: "{app} के ज़रिए",

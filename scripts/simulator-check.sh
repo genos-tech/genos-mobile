@@ -885,7 +885,8 @@ check inbox-peek-light light inbox-peek "${inbox[@]}" -genosTestPress inbox-peek
 check inbox-peek-japanese dark inbox-peek "${inbox[@]}" -genosTestPress inbox-peek \
     "${japanese[@]}"
 check inbox-japanese light inbox "${inbox[@]}" "${japanese[@]}"
-# The activities alone: a close that no person made, and a row written through an AI app.
+# The activities alone: a close that no person made, a task that a rule moved, and a row written
+# through an AI app.
 rows=(-genosTestInbox activities)
 check inbox-rows-light light inbox "${inbox[@]}" "${rows[@]}"
 check inbox-rows-dark dark inbox "${inbox[@]}" "${rows[@]}"

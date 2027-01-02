@@ -390,6 +390,7 @@ export const ar: Messages = {
                 reacted: "تفاعل {name} بـ {emoji} مع رسالتك",
                 assigned: "أسند {name} إليك {place}",
                 assignedYou: "تم إسناد {place} إليك",
+                ruleMoved: "نقلت قاعدة مهمتك",
                 closed: "أغلق {name} {place}",
                 news: "يوجد جديد",
                 via: "عبر {app}",
