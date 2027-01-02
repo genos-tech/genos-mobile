@@ -22,9 +22,22 @@ mkdir -p "$out"
 : >"$out.txt"
 touch "$out/.started" # only reports of a crash from after this are this run's
 
-# The newest iOS runtime on the machine, on its current standard iPhone.
-runtime="$(xcrun simctl list runtimes ios available -j | python3 -c \
-    'import json,sys; r=json.load(sys.stdin)["runtimes"]; print(max(r, key=lambda x: [int(p) for p in x["version"].split(".")])["identifier"])')"
+# The newest iOS runtime the chosen Xcode can drive, on its current standard iPhone. A runner image
+# can carry a runtime newer than the chosen Xcode, which refuses the device ("Incompatible device").
+sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+runtime="$(xcrun simctl list runtimes ios available -j | SDK="$sdk" python3 -c '
+import json, os, sys
+def parts(text):
+    return [int(p) for p in text.split(".")]
+sdk = parts(os.environ["SDK"])[:2]
+runtimes = [
+    r for r in json.load(sys.stdin)["runtimes"]
+    if parts(r["version"])[:2] <= sdk
+    and any(d["name"] == "iPhone 17" for d in r.get("supportedDeviceTypes", []))
+]
+print(max(runtimes, key=lambda r: parts(r["version"]))["identifier"])
+')"
+echo "simulator: $runtime (SDK $sdk)"
 device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
 xcrun simctl boot "$device"
