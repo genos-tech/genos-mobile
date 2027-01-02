@@ -2,6 +2,7 @@
  * Reads a message body: the web editor's block format. It comes from other people and from older
  * versions, so anything can be missing or unknown, and nothing here throws.
  */
+import { AI_APP_ID } from "./ai-asks";
 import type { Target } from "./inbox-row";
 import type { AppLink, NoteKind } from "./links";
 import type { Message } from "./messages";
@@ -243,7 +244,8 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
         const id = linkId(props.projectId);
         return id ? { screen: "project", id } : undefined;
     }
-    if (type === "mention") {
+    // "AI app" is no person: there is no page to open.
+    if (type === "mention" && props.userId !== AI_APP_ID) {
         const id = linkId(props.userId);
         return id ? { screen: "person", id, name: text(props.userName) } : undefined;
     }

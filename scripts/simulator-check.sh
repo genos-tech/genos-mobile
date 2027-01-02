@@ -1148,6 +1148,22 @@ for one in own:2 theirs:1; do
     check "task-comment-${one%:*}-japanese" light task-comment-menu "${comment[@]}" "${japanese[@]}"
     largest "task-comment-${one%:*}-large-text" light task-comment-menu "${comment[@]}"
 done
+# Asking an AI app from a comment: the state lines, what holding one offers, and the "@" list.
+asks=("${task[@]}" -genosTestTask asks -genosTestPress task-comments)
+check task-asks-light light task-comments "${asks[@]}"
+check task-asks-dark dark task-comments "${asks[@]}"
+check task-asks-japanese light task-comments "${asks[@]}" "${japanese[@]}"
+largest task-asks-large-text light task-comments "${asks[@]}"
+for one in done:1 seen:2 waiting:3; do
+    ask=(-genosTestSession 1 -genosTestPath "/task/test-task-214?commentId=${one#*:}"
+        -genosTestTask asks -genosTestPress task-comment-menu)
+    check "task-ask-menu-${one%:*}-light" light task-comment-menu "${ask[@]}"
+done
+check task-ask-at-light light write "${task[@]}" -genosTestTask asks -genosTestPress write
+check task-ask-at-dark dark write "${task[@]}" -genosTestTask asks -genosTestPress write
+check task-ask-at-japanese light write "${task[@]}" -genosTestTask asks -genosTestPress write \
+    "${japanese[@]}"
+largest task-ask-at-large-text light write "${task[@]}" -genosTestTask asks -genosTestPress write
 check task-title-light light task-title "${task[@]}" -genosTestPress task-title
 check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosTestPress task-title
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title

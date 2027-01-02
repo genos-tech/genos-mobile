@@ -17,6 +17,7 @@ import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import type { Outcome } from "@shared/actions";
+import { type AiAsk, askActions } from "@shared/ai-asks";
 import { plainText, readBody } from "@shared/body";
 import { compose, editable, type NamedPicture } from "@shared/compose";
 import { format } from "@shared/format";
@@ -34,6 +35,12 @@ export interface EditingComment {
     people: Person[];
     emoji: NamedPicture[];
 }
+
+const ASK_ICONS = {
+    done: "checkmark.circle",
+    cancel: "xmark.circle",
+    again: "arrow.clockwise",
+} as const;
 
 export function useCommentActions(
     task: TaskPage["task"] | undefined,
@@ -156,10 +163,24 @@ export function useCommentActions(
         ];
     };
 
-    const itemsOf = (comment: TaskComment): MenuItem[] => {
+    /** The person's own ask in this comment: what can be done with it. */
+    const askItems = (ask: AiAsk | undefined): MenuItem[] =>
+        !ask || !tasks || !task
+            ? []
+            : askActions(ask).map((action) => ({
+                  title: t.tasks.aiAsk[action],
+                  icon: ASK_ICONS[action],
+                  run: () => {
+                      haptics.selection();
+                      settle(tasks.askAct(task.id, ask.id, action));
+                  },
+              }));
+
+    const itemsOf = (comment: TaskComment, ask?: AiAsk): MenuItem[] => {
         const mine = !!tasks?.me && comment.by.userId === tasks.me;
         const link = address ? `${address}/comment/${comment.id}` : null;
         return [
+            ...askItems(ask),
             {
                 title: t.reactions.add,
                 icon: "face.smiling",

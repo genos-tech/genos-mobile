@@ -52,6 +52,7 @@ import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
+import { type AiAsk, localAiName } from "@shared/ai-asks";
 import { readBody } from "@shared/body";
 import { format } from "@shared/format";
 import { GENOS, isGenosAuthor } from "@shared/genos-author";
@@ -61,6 +62,7 @@ import { groupReactions } from "@shared/reactions";
 import { dayOf, statusName, statusRow } from "@shared/task-list";
 import type { TaskComment, TaskPage, TaskRow } from "@shared/task-server";
 
+import { AskLine } from "./ask-line";
 import { CommentField } from "./comment-field";
 import { FieldInView } from "./field-in-view";
 import { openProject } from "./project-line";
@@ -441,6 +443,9 @@ export function TaskScreen({
                                         marked={String(item.comment.id) === commentId}
                                         me={tasks?.me ?? ""}
                                         actions={comments}
+                                        ask={value?.asks?.asks.find(
+                                            (one) => one.commentId === item.comment.id
+                                        )}
                                     />
                                 )
                             }
@@ -1179,9 +1184,12 @@ function Comment({
     marked,
     me,
     actions,
+    ask,
 }: {
     taskId: string;
     comment: TaskComment;
+    /** Where the ask of an AI app in it stands. */
+    ask?: AiAsk;
     time: string;
     /** The one that a link led to. */
     marked: boolean;
@@ -1203,7 +1211,10 @@ function Comment({
     const report = useReportItems(taskId);
     const byGenos = isGenosAuthor(comment.by.userId);
     const name = byGenos ? GENOS : comment.by.name;
-    const blocks = useMemo(() => readBody(comment.body, t.chats.row.refs), [comment.body, t]);
+    const blocks = useMemo(
+        () => readBody(localAiName(comment.body, t.tasks.aiAsk.name), t.chats.row.refs),
+        [comment.body, t]
+    );
     const { line, hidden } = useCommentFold(comment, marked);
     if (line && hidden) {
         return <FoldLine text={line.text} open={line.open} onToggle={line.toggle} />;
@@ -1271,7 +1282,7 @@ function Comment({
                     <Menu
                         ref={menu}
                         label={format(t.tasks.commentMenu.open, { name })}
-                        items={[...actions.itemsOf(comment), ...report(comment, time)]}
+                        items={[...actions.itemsOf(comment, ask), ...report(comment, time)]}
                         testPress={marked ? "task-comment-menu" : undefined}
                         style={{
                             width: MIN_TOUCH,
@@ -1291,6 +1302,7 @@ function Comment({
                     </Menu>
                 </View>
                 <MessageBody blocks={blocks} />
+                {ask ? <AskLine ask={ask} /> : null}
                 <Reactions
                     groups={groups}
                     onPress={(emoji) => actions.toggle(comment, emoji)}

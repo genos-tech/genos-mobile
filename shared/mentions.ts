@@ -1,5 +1,7 @@
 /** Naming a person while typing: "@" opens the choice, and the sent message carries who was meant. */
 
+import { AI_APP_ID } from "./ai-asks";
+
 export interface Person {
     userId: string;
     name: string;
@@ -29,10 +31,15 @@ export function mentionQuery(
 /** Names with a part that starts with the query, those that start with it themselves first. */
 export function matchPeople(people: Person[], query: string): Person[] {
     const wanted = query.toLocaleLowerCase();
-    const rank = ({ name }: Person) => {
+    const rank = ({ userId, name }: Person) => {
         const lower = name.toLocaleLowerCase();
-        if (lower.startsWith(wanted)) return 0;
-        return lower.split(/\s+/).some((part) => part.startsWith(wanted)) ? 1 : 2;
+        const found = lower.startsWith(wanted)
+            ? 0
+            : lower.split(/\s+/).some((part) => part.startsWith(wanted))
+              ? 1
+              : 2;
+        // "AI app" stands first wherever it fits.
+        return userId === AI_APP_ID && found < 2 ? -1 : found;
     };
     return people
         .map((person) => ({ person, rank: rank(person) }))
