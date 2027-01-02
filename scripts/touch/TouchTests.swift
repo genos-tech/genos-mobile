@@ -197,7 +197,7 @@ final class TouchTests: LaunchingTestCase {
 
     func testAPersonSetsTheirStatusAndProfile() {
         open("/person/test-user")
-        press("WFH")
+        press("Working from home")
         expect("What I’m doing", "the status")
         press("Coffee Break")
         picture("status-chosen")

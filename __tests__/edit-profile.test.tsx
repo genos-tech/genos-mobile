@@ -133,15 +133,21 @@ describe("the status", () => {
     test("one that is set keeps its end until another is chosen, and can be cleared", async () => {
         const until = Math.ceil(Date.now() / 60_000) * 60_000 + 3_600_000;
         await me({
-            customStatus: "🏡 WFH",
+            customStatus: "🏡 Working from home",
             customStatusExpiry: new Date(until).toISOString(),
         });
         await render(<StatusScreen />);
-        expect(screen.getByLabelText("🏡 WFH")).toBeSelected();
-        await fireEvent.changeText(screen.getByLabelText("What I’m doing"), "WFH today");
+        expect(screen.getByLabelText("🏡 Working from home")).toBeSelected();
+        await fireEvent.changeText(
+            screen.getByLabelText("What I’m doing"),
+            "Working from home today"
+        );
         await fireEvent.press(button("Save"));
         await settle();
-        expect(save).toHaveBeenLastCalledWith({ status: "🏡 WFH today", statusUntil: until });
+        expect(save).toHaveBeenLastCalledWith({
+            status: "🏡 Working from home today",
+            statusUntil: until,
+        });
         await fireEvent.press(screen.getByText("Clear status"));
         await settle();
         expect(save).toHaveBeenLastCalledWith({ status: "", statusUntil: null });
@@ -149,7 +155,7 @@ describe("the status", () => {
 
     test("one that is for today says so, not the next day's first minute", async () => {
         await me({
-            customStatus: "🏡 WFH",
+            customStatus: "🏡 Working from home",
             customStatusExpiry: new Date(new Date().setHours(24, 0, 0, 0)).toISOString(),
         });
         await render(<StatusScreen />);
