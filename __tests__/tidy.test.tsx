@@ -234,7 +234,7 @@ test("a place is picked from what the server would take, under nothing included"
     openTidyPlace(mockRouter as never, line({ code: "under_finished", to: "Closed" }), true);
     await render(<TidyPlaceScreen />);
     await settle();
-    expect(screen.getByRole("button", { name: /^No parent or milestone/ })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /^On its own/ })).toBeOnTheScreen();
     await fireEvent.press(button(/^Opening/));
     await settle();
     expect(sent.find((call) => call.method === "post")?.body).toEqual({

@@ -32,7 +32,7 @@ export const tidyJa: typeof tidyEn = {
     cancel: "キャンセル",
     doneStatus: "{status}にしました。",
     donePut: "{place} の下に置きました。",
-    movedNone: "外しました。親タスクにもマイルストーンにも入っていません。",
+    movedNone: "外しました。いまはどこにも属していません。",
     dateDone: "{task}の日付を{date}にしました。",
     dateStill: "{task}の日付を{date}にしました。まだ日付が合っていません。",
     keptNote: "残しました。内容が変わるまで、もう聞きません。",
@@ -54,7 +54,7 @@ export const tidyJa: typeof tidyEn = {
     placesMove: "移動する",
     placesChoose: "場所を選ぶ",
     placesSearch: "マイルストーンとタスクを検索…",
-    placesNone: "親タスクもマイルストーンもなし",
+    placesNone: "どこにも属さない",
     placesMilestone: "マイルストーン",
     placesEmpty: "見つかりません。",
     placesMore: "ほかにもあります。検索してください。",
@@ -78,7 +78,7 @@ export const tidyJa: typeof tidyEn = {
     linkFinished:
         "{task} は完了済みで、もう一方に未完了のサブタスクがあるため、リンクのみ行います。どちらも変わりません。",
     linkLoop:
-        "移すと親タスクを待つサブタスクができてしまうため、リンクのみ行います。どちらも変わりません。",
+        "移すと、自分が属するタスクを待つことになってしまうため、リンクのみ行います。どちらも変わりません。",
     freed: "{task} を待たなくなるタスク: {n}",
     linkHidden:
         "移すもののうち開けないタスクがあるため、リンクのみ行います。どちらも変わりません。",
