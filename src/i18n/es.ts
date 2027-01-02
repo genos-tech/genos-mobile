@@ -1404,6 +1404,7 @@ export const es: Messages = {
             of: "Deshacer: {change}",
             undoing: "Deshaciendo…",
             made: {
+                named: "Se creó «{name}»",
                 create_task: "Se creó una tarea",
                 update_task: "Se cambió una tarea",
                 add_comment: "Se publicó un comentario",

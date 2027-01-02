@@ -1403,6 +1403,7 @@ export const ar: Messages = {
             of: "تراجع عن: {change}",
             undoing: "جارٍ التراجع…",
             made: {
+                named: "تم إنشاء «{name}»",
                 create_task: "تم إنشاء مهمة",
                 update_task: "تم تغيير مهمة",
                 add_comment: "تم نشر تعليق",

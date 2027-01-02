@@ -1388,6 +1388,7 @@ export const ja: Messages = {
             of: "元に戻す: {change}",
             undoing: "戻しています…",
             made: {
+                named: "「{name}」を作成しました",
                 create_task: "タスクを作成しました",
                 update_task: "タスクを変更しました",
                 add_comment: "コメントを投稿しました",

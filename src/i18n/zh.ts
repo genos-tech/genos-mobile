@@ -1398,6 +1398,7 @@ export const zh: Messages = {
             of: "撤销：{change}",
             undoing: "正在撤销…",
             made: {
+                named: "已创建“{name}”",
                 create_task: "已创建任务",
                 update_task: "已更改任务",
                 add_comment: "已发布评论",

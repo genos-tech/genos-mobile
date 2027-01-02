@@ -1389,6 +1389,7 @@ export const en = {
             of: "Undo: {change}",
             undoing: "Undoing…",
             made: {
+                named: "Created “{name}”",
                 create_task: "Created a task",
                 update_task: "Changed a task",
                 add_comment: "Posted a comment",

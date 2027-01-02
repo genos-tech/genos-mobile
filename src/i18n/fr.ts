@@ -1407,6 +1407,7 @@ export const fr: Messages = {
             of: "Annuler : {change}",
             undoing: "Annulation en cours…",
             made: {
+                named: "« {name} » créée",
                 create_task: "Tâche créée",
                 update_task: "Tâche modifiée",
                 add_comment: "Commentaire publié",

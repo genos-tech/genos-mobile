@@ -1403,6 +1403,7 @@ export const hi: Messages = {
             of: "पूर्ववत करें: {change}",
             undoing: "पूर्ववत किया जा रहा है…",
             made: {
+                named: "“{name}” बनाया",
                 create_task: "एक टास्क बनाया",
                 update_task: "एक टास्क बदला",
                 add_comment: "एक टिप्पणी पोस्ट की",
