@@ -1309,6 +1309,8 @@ more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
+# A menu in a sheet of part of the height: the sheet stays behind it.
+check account-presence-menu-light light presence "${account[@]}" -genosTestPress presence
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"

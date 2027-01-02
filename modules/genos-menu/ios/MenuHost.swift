@@ -75,6 +75,52 @@ final class MenuButton: UIButton {
     private var isOpen = false
     private var told = false
 
+    // On iOS 27 a menu grows out of its button, and out of the whole sheet where the button shows
+    // nothing of its own: a sheet of half the height was gone for as long as its menu was open.
+    // A small empty view in the middle of the button keeps the sheet, and the menu's place.
+    private lazy var source: UIView = {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        addSubview(view)
+        return view
+    }()
+
+    /// Nil where the system's own choice is right: before iOS 27, and on a screen that is no sheet.
+    private var preview: UITargetedPreview? {
+        guard #available(iOS 27, *), window != nil, isInASheet else { return nil }
+        source.frame = bounds.insetBy(
+            dx: max(0, bounds.width - 28) / 2, dy: max(0, bounds.height - 22) / 2)
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.shadowPath = UIBezierPath()
+        return UITargetedPreview(view: source, parameters: parameters)
+    }
+
+    /// Whether the screen it stands on was presented over another one.
+    private var isInASheet: Bool {
+        let next = sequence(first: self as UIResponder, next: { $0.next })
+        let controller = next.lazy.compactMap { $0 as? UIViewController }.first
+        return controller?.presentingViewController != nil
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForHighlightingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        preview
+            ?? super.contextMenuInteraction(
+                interaction, previewForHighlightingMenuWithConfiguration: configuration)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForDismissingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        preview
+            ?? super.contextMenuInteraction(
+                interaction, previewForDismissingMenuWithConfiguration: configuration)
+    }
+
     override var isHighlighted: Bool {
         didSet { tell() }
     }
