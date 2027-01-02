@@ -65,6 +65,22 @@ test("every installed native library is the version the Expo SDK names", () => {
     expect(wrong).toEqual([]);
 });
 
+// Otherwise Dependabot proposes a version that the test above refuses.
+test("Dependabot proposes no library whose version the Expo SDK names", () => {
+    const bundled: Record<string, string> = require("expo/bundledNativeModules.json");
+    const { dependencies, devDependencies } = require("../package.json");
+    // A rule with `update-types` holds back some updates only.
+    const ignored = [
+        ...readFileSync(".github/dependabot.yml", "utf8").matchAll(
+            /- dependency-name: "([^"]+)"(?!\s+update-types)/g
+        ),
+    ].map(([, name = ""]) => new RegExp(`^${name.split("*").join(".*")}$`));
+    const proposed = Object.keys({ ...dependencies, ...devDependencies }).filter(
+        (name) => bundled[name] && !ignored.some((rule) => rule.test(name))
+    );
+    expect(proposed).toEqual([]);
+});
+
 // `WebCacheOff.swift` calls these by name, and a call that finds nothing says nothing.
 test("Expo's fetch still takes settings without a web cache", () => {
     const [ours, hook, fetch] = [
