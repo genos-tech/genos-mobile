@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import type { MenuItem } from "@/components/menu";
+import { Named } from "@/features/pick/option";
+import { openPick } from "@/features/pick/pick";
+import { useIconScale } from "@/theme";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -13,12 +16,14 @@ import { useToday } from "@/platform/use-today";
 import { useTestPress } from "@/platform/test-press";
 import { working } from "@/features/working/working";
 import { ApiError } from "@shared/api";
-import type { TaskPage } from "@shared/task-server";
+import { EFFORTS, type TaskPage } from "@shared/task-server";
 
+import { EffortDot, effortName } from "./status";
 import { whyNot } from "./use-edits";
 import { useOffline, useTasks } from "./use-tasks";
 
-export function useTaskActions(task: TaskPage["task"] | undefined) {
+/** `offerEffort`: the page has no row for the effort, so it is set from here. */
+export function useTaskActions(task: TaskPage["task"] | undefined, offerEffort = false) {
     const t = useMessages();
     const tasks = useTasks();
     const router = useRouter();
@@ -29,6 +34,7 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const [muted, setMuted] = useState<boolean>();
     const [reminder, setReminder] = useState<number | null>();
     const times = useTimes();
+    const scale = useIconScale();
     /** Null where there is none. Undefined until the server has said. */
     const [note, setNote] = useState<string | null>();
     const [making, setMaking] = useState(false);
@@ -165,7 +171,30 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
           ]
         : [];
     const rows = [...reminded, ...bell];
+    const effort = () => {
+        if (!tasks || tasks.isOffline()) return say("offline");
+        openPick(router, {
+            title: t.tasks.effort,
+            options: EFFORTS.map((one) => ({
+                key: one,
+                name: effortName(one, t),
+                shown: (
+                    <Named
+                        mark={<EffortDot effort={one} size={11 * scale} />}
+                        name={effortName(one, t)}
+                    />
+                ),
+            })),
+            onPick: (picked) => {
+                haptics.selection();
+                tasks
+                    .change(task.id, { effort: picked })
+                    .catch((error: unknown) => say(whyNot(error)));
+            },
+        });
+    };
     const items: MenuItem[] = [
+        ...(offerEffort ? [{ title: t.tasks.effort, icon: "gauge.medium", run: effort }] : []),
         ...(note
             ? [{ title: t.tasks.openNote, icon: "doc.text", run: () => openNote(note) }]
             : note === null

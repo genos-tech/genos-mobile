@@ -53,6 +53,8 @@ export interface TaskRow {
     sprintId?: number | null;
     /** Null: it does not repeat. Missing: not known, or the server does not offer it. */
     repeat?: TaskRepeatBrief | null;
+    /** It says how much work it is. Only where the server's list says so. */
+    hasEffort?: boolean;
 }
 
 /** One status as a project calls it. */
@@ -312,6 +314,7 @@ function toRow(row: Raw): TaskRow | null {
         milestoneId: numberOf(row.milestoneId),
         sprintId: numberOf(row.sprintId),
         ...(row.repeat !== undefined && { repeat: toRepeatBrief(row.repeat) }),
+        ...(named(row.effortLevel, "level") && { hasEffort: true }),
     };
 }
 

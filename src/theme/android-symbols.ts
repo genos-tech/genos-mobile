@@ -64,6 +64,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     "flag.slash": "flag",
     "folder.badge.plus": "create_new_folder",
     "fork.knife": "restaurant",
+    "gauge.medium": "speed",
     "hand.raised": "back_hand",
     "hand.raised.fill": "back_hand",
     "hand.raised.slash.fill": "do_not_touch",

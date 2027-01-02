@@ -94,7 +94,7 @@ features/notes/use-note-favorites does.star
 features/chat/chat-ask-line data.chatAsks.act
 features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct data.flags.flag data.flags.unflag data.flags.complete
 features/tasks/use-edits tasks.change
-features/tasks/use-task-actions server.mute
+features/tasks/use-task-actions server.mute tasks.change
 features/tasks/use-task-swipe tasks.change
 features/todos/todo-remind-screen todos.remind
 features/todos/todo-screen todos.add todos.edit todos.tick todos.retry
@@ -112,6 +112,7 @@ features/ask/ask-screen ask.open
 features/ask/suggestions data.team ask.skills
 features/calendar/today-calendar data.calendar.refresh
 features/capture/capture-chips capture.people
+features/tasks/use-tasks tasks.usesEffort
 features/chat/choices data.team data.groups data.notes.refresh data.tasks.refresh data.tasks.search
 features/chat/composer data.gifs
 features/chat/use-room data.people
