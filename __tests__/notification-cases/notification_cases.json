@@ -2026,14 +2026,14 @@
       "after": "huddle_call.person",
       "words": {
         "message": {
-          "title": "Aoi · Missed huddle"
+          "title": "Aoi · Missed call"
         },
         "card": {
-          "title": "Missed huddle from Aoi",
+          "title": "Missed call from Aoi",
           "opens": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021"
         },
         "phone": {
-          "title": "Missed huddle from Aoi",
+          "title": "Missed call from Aoi",
           "opens": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021"
         }
       }
@@ -2050,17 +2050,17 @@
       ],
       "words": {
         "message": {
-          "title": "Aoi started a huddle",
+          "title": "Aoi started a call",
           "text": "Design",
           "opens": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022"
         },
         "card": {
-          "title": "Aoi started a huddle",
+          "title": "Aoi started a call",
           "text": "Design",
           "opens": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022"
         },
         "phone": {
-          "title": "Aoi started a huddle",
+          "title": "Aoi started a call",
           "text": "Design",
           "opens": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022"
         }

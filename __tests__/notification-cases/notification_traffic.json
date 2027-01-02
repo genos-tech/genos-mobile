@@ -1187,12 +1187,12 @@
       {"event": "huddle.updated", "data": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000021", "channelKind": 1, "participants": []}}
     ],
     "push": [
-      {"title": "Missed huddle from Aoi", "body": "", "url": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021", "tag": "huddle:00000000-0000-4000-8000-000000001001", "team_id": "00000000-0000-4000-8000-000000000011", "badge_count": 1, "icon": null, "actions": [], "huddle": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000021"}, "silent": true}
+      {"title": "Missed call from Aoi", "body": "", "url": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021", "tag": "huddle:00000000-0000-4000-8000-000000001001", "team_id": "00000000-0000-4000-8000-000000000011", "badge_count": 1, "icon": null, "actions": [], "huddle": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000021"}, "silent": true}
     ],
     "push_while_in_genos": [],
     "handed_to_mac_app": [],
     "phone": [
-      {"title": "Missed huddle from Aoi", "subtitle": "", "body": "", "url": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021", "category": "huddle_ring", "who": "00000000-0000-4000-8000-000000000002", "team": "00000000-0000-4000-8000-000000000011"}
+      {"title": "Missed call from Aoi", "subtitle": "", "body": "", "url": "/workspace/chat/dm/00000000-0000-4000-8000-000000000021", "category": "huddle_ring", "who": "00000000-0000-4000-8000-000000000002", "team": "00000000-0000-4000-8000-000000000011"}
     ],
     "email": []
   },
@@ -1202,12 +1202,12 @@
       {"event": "huddle.started", "data": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000022", "channelKind": 2, "participants": [{"id": "00000000-0000-4000-8000-000000001002", "userId": "00000000-0000-4000-8000-000000000002"}]}}
     ],
     "push": [
-      {"title": "Aoi started a huddle", "body": "Design", "url": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022", "tag": "huddle:00000000-0000-4000-8000-000000001001", "team_id": "00000000-0000-4000-8000-000000000011", "badge_count": 1, "icon": null, "actions": [{"action": "join", "title": "Join"}], "huddle": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000022"}, "silent": true}
+      {"title": "Aoi started a call", "body": "Design", "url": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022", "tag": "huddle:00000000-0000-4000-8000-000000001001", "team_id": "00000000-0000-4000-8000-000000000011", "badge_count": 1, "icon": null, "actions": [{"action": "join", "title": "Join"}], "huddle": {"huddleId": "00000000-0000-4000-8000-000000001001", "channelId": "00000000-0000-4000-8000-000000000022"}, "silent": true}
     ],
     "push_while_in_genos": [],
     "handed_to_mac_app": [],
     "phone": [
-      {"title": "Aoi started a huddle", "subtitle": "", "body": "Design", "url": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022", "category": "huddle_start", "who": "00000000-0000-4000-8000-000000000002", "team": "00000000-0000-4000-8000-000000000011"}
+      {"title": "Aoi started a call", "subtitle": "", "body": "Design", "url": "/workspace/chat/gm/00000000-0000-4000-8000-000000000022", "category": "huddle_start", "who": "00000000-0000-4000-8000-000000000002", "team": "00000000-0000-4000-8000-000000000011"}
     ],
     "email": []
   },
