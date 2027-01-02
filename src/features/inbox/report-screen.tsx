@@ -101,7 +101,8 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
                                 text={[section.emoji, section.heading].filter(Boolean).join(" ")}
                                 count=""
                             />
-                            <View style={{ marginHorizontal: spacing.md }}>
+                            {/* A card row has its own margin. */}
+                            <View>
                                 {section.lines.map((line, index) => (
                                     <LineRow
                                         key={index}

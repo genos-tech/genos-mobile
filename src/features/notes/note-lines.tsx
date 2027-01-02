@@ -1,7 +1,7 @@
 /** The rows of the note lists. */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ComponentProps, memo } from "react";
-import { I18nManager, View } from "react-native";
+import { I18nManager, View, Switch } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
@@ -64,7 +64,7 @@ export function PlaceLine({
     );
 }
 
-/** Shows or hides the closed milestones: an eye, and how many there are. */
+/** Shows or hides the closed milestones: a switch, and how many there are. */
 export function ClosedLine({
     count,
     shown,
@@ -102,6 +102,10 @@ export function ClosedLine({
             <ThemedText style={{ color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
                 {count}
             </ThemedText>
+            {/* The row is the switch: this one shows what a tap will do. */}
+            <View pointerEvents="none" accessibilityElementsHidden>
+                <Switch value={shown} trackColor={{ true: colors.accent }} />
+            </View>
         </CardRow>
     );
 }
