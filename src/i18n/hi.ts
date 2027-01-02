@@ -431,6 +431,7 @@ export const hi: Messages = {
         },
     },
     format: {
+        bar: "फ़ॉर्मैटिंग",
         mention: "किसी को मेंशन करें",
         reference: "टास्क, नोट या प्रोजेक्ट लिंक करें",
         bold: "बोल्ड",

@@ -2212,6 +2212,18 @@ test("with text in the field the GIF button gives way, and + still has it", asyn
     expect(field().props.value).toBe("Well");
 });
 
+test("the format signs wait behind Aa, and go again", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent(field(), "focus");
+    expect(screen.queryByTestId("format-bar")).toBeNull();
+    const aa = () => screen.getByRole("button", { name: "Formatting" });
+    await fireEvent.press(aa());
+    expect(screen.getByRole("button", { name: "Bold" })).toBeOnTheScreen();
+    await fireEvent.press(aa());
+    expect(screen.queryByTestId("format-bar")).toBeNull();
+});
+
 /** Report and block, which the server can have on or off. */
 async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
     const made = await safetyOf(options);

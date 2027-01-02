@@ -437,6 +437,7 @@ export const en = {
         },
     },
     format: {
+        bar: "Formatting",
         mention: "Mention someone",
         reference: "Link a task, note or project",
         bold: "Bold",

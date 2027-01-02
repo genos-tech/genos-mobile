@@ -431,6 +431,7 @@ export const ar: Messages = {
         },
     },
     format: {
+        bar: "التنسيق",
         mention: "أشِر إلى شخص",
         reference: "ربط مهمة أو ملاحظة أو مشروع",
         bold: "غامق",

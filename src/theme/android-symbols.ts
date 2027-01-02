@@ -137,6 +137,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     "stop.fill": "stop",
     "sun.max": "light_mode",
     "tag.fill": "sell",
+    textformat: "text_format",
     "text.alignleft": "notes",
     "text.bubble": "chat",
     "text.quote": "format_quote",

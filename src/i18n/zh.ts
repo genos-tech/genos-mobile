@@ -431,6 +431,7 @@ export const zh: Messages = {
         },
     },
     format: {
+        bar: "格式",
         mention: "提到某人",
         reference: "链接任务、笔记或项目",
         bold: "加粗",

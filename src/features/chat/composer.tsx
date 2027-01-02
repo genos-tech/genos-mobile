@@ -276,6 +276,8 @@ export function Composer({
     const [alsoInChat, setAlsoInChat] = useState(false);
     const [formats, setFormats] = useState<Formats>(NO_FORMATS);
     const [choosing, setChoosing] = useState(false);
+    /** The format signs are out: they wait behind "Aa" until they are asked for. */
+    const [formatting, setFormatting] = useState(false);
     const [typing, setTyping] = useState(false);
     const reading = useRef(false);
     const kept = useRef({ text: draft, onDraft });
@@ -519,6 +521,7 @@ export function Composer({
         rich
             ? () => {
                   focus();
+                  setFormatting(true);
                   setChoosing(true);
               }
             : null
@@ -716,6 +719,30 @@ export function Composer({
                                         size={22}
                                     />
                                 </Press>
+                                {rich ? (
+                                    <Press
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t.format.bar}
+                                        accessibilityState={{ expanded: formatting }}
+                                        onPress={() => {
+                                            setFormatting(!formatting);
+                                            setChoosing(false);
+                                            if (!focused.current) focus();
+                                        }}
+                                        style={touch}
+                                    >
+                                        <SymbolView
+                                            name="textformat"
+                                            // Also says that what is typed now has a format.
+                                            tintColor={
+                                                formatting || formats.on.size
+                                                    ? colors.accentText
+                                                    : colors.textSecondary
+                                            }
+                                            size={22}
+                                        />
+                                    </Press>
+                                ) : null}
                                 {/* Gives its room to the text once there is some; "+" has it too. */}
                                 {chosen && !written ? (
                                     <Press
@@ -739,7 +766,7 @@ export function Composer({
                     </Surface>
                 </View>
             </View>
-            {rich && typing ? (
+            {rich && typing && formatting ? (
                 <Surface>
                     <FormatBar
                         formats={formats}

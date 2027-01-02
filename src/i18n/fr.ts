@@ -432,6 +432,7 @@ export const fr: Messages = {
         },
     },
     format: {
+        bar: "Mise en forme",
         mention: "Mentionner quelqu’un",
         reference: "Lier une tâche, une note ou un projet",
         bold: "Gras",

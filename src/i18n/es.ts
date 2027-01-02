@@ -431,6 +431,7 @@ export const es: Messages = {
         },
     },
     format: {
+        bar: "Formato",
         mention: "Mencionar a alguien",
         reference: "Enlazar una tarea, nota o proyecto",
         bold: "Negrita",

@@ -423,6 +423,7 @@ export const ja: Messages = {
         },
     },
     format: {
+        bar: "書式",
         mention: "メンション",
         reference: "タスク・ノート・プロジェクトをリンク",
         bold: "太字",
