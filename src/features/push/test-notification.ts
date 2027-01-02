@@ -7,7 +7,10 @@ import * as Notifications from "expo-notifications";
 
 import { pushReplies, type ReplyWords } from "@/platform/push-replies";
 
-/** Time to leave the app: the test first stays for a while (`OutsideTouchTests.swift`). */
+/**
+ * The test stays 10 s and then leaves (`OutsideTouchTests.swift`), and a slow runner takes seconds
+ * to leave. A notification that comes before the app has left can be lost.
+ */
 const SECONDS = 25;
 
 export async function sendTestNotification(words: ReplyWords): Promise<void> {

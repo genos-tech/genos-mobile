@@ -81,8 +81,8 @@ final class OutsideTouchTests: LaunchingTestCase {
             _ = allow.waitForNonExistence(timeout: 5)
         }
         XCTAssertFalse(allow.exists, "the question about notifications is answered")
-        // Only now does the app schedule the notification, which takes a slow runner some
-        // seconds, and an app that has left may be stopped before it does. It comes 25 s after.
+        // Only now does the app ask for the notification: time for a slow runner to do that
+        // before the app is left.
         sleep(10)
     }
 
