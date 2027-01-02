@@ -358,8 +358,8 @@ function Content(props: RowProps) {
 
     const line: ViewStyle = {
         flexDirection: "row",
-        // A reminder goes to a line of its own before it cuts the name.
-        flexWrap: large || flag?.remind ? "wrap" : "nowrap",
+        // A reminder, or the AI app, goes to a line of its own before it cuts the name.
+        flexWrap: large || flag?.remind || app ? "wrap" : "nowrap",
         alignItems: "baseline",
         columnGap: spacing.sm,
     };
@@ -376,8 +376,19 @@ function Content(props: RowProps) {
                 {edited ? `${time}, ${t.chat.edited}` : time}
             </ThemedText>
             {app ? (
-                <View style={{ alignSelf: "center" }}>
+                // In words too: the mark alone does not say that an AI app wrote it.
+                <View
+                    style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        alignSelf: "center",
+                        gap: spacing.xs,
+                    }}
+                >
                     <ViaAppMark app={app} spoken />
+                    <ThemedText variant="footnote" style={{ color: colors.textTertiary }}>
+                        {format(t.inbox.words.said.via, { app: VIA_APP_NAMES[app] })}
+                    </ThemedText>
                 </View>
             ) : null}
             {pinned ? <PinMark /> : null}
