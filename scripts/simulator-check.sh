@@ -866,8 +866,8 @@ check capture-similar-dark dark capture "${similar[@]}"
 check capture-similar-japanese light capture "${similar[@]}" "${japanese[@]}"
 largest capture-similar-large-text light capture "${similar[@]}"
 # The reminder of a to-do, a menu at its chip.
-check reminder-menu-light light reminder "${capture[@]}" -genosTestPress reminder
-check reminder-menu-dark dark reminder "${capture[@]}" -genosTestPress reminder
+check capture-remind-light light reminder "${capture[@]}" -genosTestPress reminder
+check capture-remind-dark dark reminder "${capture[@]}" -genosTestPress reminder
 check capture-message-light light capture "${capture[@]}" -genosTestCapture message
 check capture-message-japanese dark capture "${capture[@]}" -genosTestCapture message \
     "${japanese[@]}"
