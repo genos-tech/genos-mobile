@@ -538,9 +538,9 @@ export const zh: Messages = {
         appDraft: {
             from: "来自 {app} 的草稿",
             otherApp: "AI",
-            use: "使用",
+            use: "放入输入框",
             addBelow: "添加到下方",
-            useText: "以纯文本使用",
+            useText: "以纯文本放入",
             addText: "以纯文本添加",
             inField: "已放入消息输入框。尚未发送。",
             discard: "丢弃",

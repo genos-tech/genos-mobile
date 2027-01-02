@@ -539,9 +539,9 @@ export const ar: Messages = {
         appDraft: {
             from: "مسودة من {app}",
             otherApp: "الذكاء الاصطناعي",
-            use: "استخدام",
+            use: "ضعها في الحقل",
             addBelow: "إضافة في الأسفل",
-            useText: "استخدام كنص عادي",
+            useText: "ضعها كنص عادي",
             addText: "إضافة كنص عادي",
             inField: "في حقل الرسالة. لم تُرسل بعد.",
             discard: "تجاهل",

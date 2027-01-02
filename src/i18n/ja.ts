@@ -530,9 +530,9 @@ export const ja: Messages = {
         appDraft: {
             from: "{app}の下書き",
             otherApp: "AI",
-            use: "使う",
+            use: "入力欄に入れる",
             addBelow: "下に追加",
-            useText: "テキストとして使う",
+            useText: "テキストとして入れる",
             addText: "テキストとして追加",
             inField: "入力欄に入れました。まだ送信していません。",
             discard: "破棄",

@@ -1078,7 +1078,7 @@ describe("a draft of an AI app", () => {
         expect(screen.getByText("Thursday works.\nI bring the prints.")).toBeOnTheScreen();
         // The card itself has nothing that sends.
         expect(screen.queryByRole("button", { name: "Send" })).toBeDisabled();
-        await press("Use");
+        await press("Put in box");
         expect(field().props.value).toBe("Thursday works.\nI bring the prints.");
         expect(screen.queryByTestId("app-draft")).toBeNull();
         expect(screen.getByTestId("app-draft-source")).toBeOnTheScreen();
@@ -1107,7 +1107,7 @@ describe("a draft of an AI app", () => {
         await setup([message(1)], { answers: from("chatgpt") });
         await show();
         await fireEvent.changeText(field(), "Hi Ben,");
-        expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Put in box" })).toBeNull();
         await press("Add below");
         expect(field().props.value).toBe("Hi Ben,\nThursday works.\nI bring the prints.");
     });
@@ -1115,7 +1115,7 @@ describe("a draft of an AI app", () => {
     test("is offered again when the field is emptied", async () => {
         const { sent } = await setup([message(1)], { answers: from("claude") });
         await show();
-        await press("Use");
+        await press("Put in box");
         await fireEvent.changeText(field(), "");
         await settle();
         expect(screen.getByTestId("app-draft")).toBeOnTheScreen();
@@ -1147,7 +1147,7 @@ describe("a draft of an AI app", () => {
         await setup([message(1)], { answers: from("someone", { body: [table] }) });
         await show();
         expect(screen.getByLabelText(/^Draft from AI, /)).toBeOnTheScreen();
-        await press("Use as plain text");
+        await press("Put in as plain text");
         expect(field().props.value).toBe("A2 | 48");
     });
 
@@ -1160,7 +1160,7 @@ describe("a draft of an AI app", () => {
         expect(screen.queryByTestId("app-draft")).toBeNull();
         await view.unmount();
         await showThread();
-        await press("Use");
+        await press("Put in box");
         await later();
         await press("Send");
         expect(sent).toEqual([

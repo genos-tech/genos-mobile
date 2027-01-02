@@ -539,9 +539,9 @@ export const fr: Messages = {
         appDraft: {
             from: "Brouillon de {app}",
             otherApp: "IA",
-            use: "Utiliser",
+            use: "Mettre dans le champ",
             addBelow: "Ajouter en dessous",
-            useText: "Utiliser en texte brut",
+            useText: "Mettre en texte brut",
             addText: "Ajouter en texte brut",
             inField: "Dans le champ de message. Pas encore envoyé.",
             discard: "Supprimer",

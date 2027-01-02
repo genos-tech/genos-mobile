@@ -538,9 +538,9 @@ export const hi: Messages = {
         appDraft: {
             from: "{app} का ड्राफ़्ट",
             otherApp: "AI ऐप",
-            use: "इस्तेमाल करें",
+            use: "फ़ील्ड में डालें",
             addBelow: "नीचे जोड़ें",
-            useText: "सादे टेक्स्ट में इस्तेमाल करें",
+            useText: "सादे टेक्स्ट में डालें",
             addText: "सादे टेक्स्ट में जोड़ें",
             inField: "मेसेज फ़ील्ड में है। अभी भेजा नहीं गया।",
             discard: "हटाएँ",

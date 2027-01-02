@@ -547,10 +547,10 @@ export const en = {
         appDraft: {
             from: "Draft from {app}",
             otherApp: "AI",
-            use: "Use",
+            use: "Put in box",
             addBelow: "Add below",
             /** For a text with a part that the field cannot show, such as a table. */
-            useText: "Use as plain text",
+            useText: "Put in as plain text",
             addText: "Add as plain text",
             inField: "In the message field. Not sent yet.",
             discard: "Discard",

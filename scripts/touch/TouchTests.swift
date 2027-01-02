@@ -278,7 +278,7 @@ final class TouchTests: LaunchingTestCase {
             "-genosTestPath", "/chat/test-chat-2",
         ]
         launch(app)
-        let use = app.buttons["Use"].firstMatch
+        let use = app.buttons["Put in box"].firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 90), "the draft")
         sleep(2)
         use.doubleTap()

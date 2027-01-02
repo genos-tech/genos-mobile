@@ -538,9 +538,9 @@ export const es: Messages = {
         appDraft: {
             from: "Borrador de {app}",
             otherApp: "IA",
-            use: "Usar",
+            use: "Poner en el campo",
             addBelow: "Añadir debajo",
-            useText: "Usar como texto sin formato",
+            useText: "Poner como texto sin formato",
             addText: "Añadir como texto sin formato",
             inField: "En el campo de mensaje. Aún no se ha enviado.",
             discard: "Descartar",
