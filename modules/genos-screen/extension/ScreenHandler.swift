@@ -92,7 +92,7 @@ final class ScreenHandler: RPBroadcastSampleHandler {
     }
 
     private static var noCall: String {
-        ScreenSignal.noCall ?? "Open a huddle in Genos first. Then share your screen."
+        ScreenSignal.noCall ?? "Open a call in Genos first. Then share your screen."
     }
 
     /// `why`: iOS shows it. Without one it says nothing: the person stopped it themselves, or the

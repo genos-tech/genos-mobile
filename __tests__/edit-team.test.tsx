@@ -118,7 +118,7 @@ test.each(["owner", "editor"] as const)("an %s edits the team and invites", asyn
     await fireEvent.press(screen.getByLabelText("Invite members"));
     expect(mockRouter.push).toHaveBeenLastCalledWith("/invite");
     expect(screen.getByLabelText("Clara Lind, Editor")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Ben Okafor, Viewer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ben Okafor, Member")).toBeOnTheScreen();
 });
 
 test.each(["viewer", "guest"] as const)("a %s only sees it", async (role) => {
@@ -202,8 +202,8 @@ describe("somebody in the team", () => {
     test("their role is chosen in a menu, and why it did not change is said there", async () => {
         await as("editor");
         await open("ben");
-        expect(menuChoices("Role")).toEqual(["Editor", "Viewer"]);
-        await chooseFrom("Role", "Viewer");
+        expect(menuChoices("Role")).toEqual(["Editor", "Member"]);
+        await chooseFrom("Role", "Member");
         expect(admin.setRole).not.toHaveBeenCalled();
         admin.setRole.mockRejectedValueOnce(new ApiError("server"));
         await chooseFrom("Role", "Editor");

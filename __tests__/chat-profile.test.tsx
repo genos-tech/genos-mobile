@@ -156,7 +156,7 @@ test("a group: what it is, who owns it, who I am", async () => {
     expect(screen.getByText("Every Thursday")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Members, 3" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Clara, Owner")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika (you), Viewer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika (you), Member")).toBeOnTheScreen();
     expect(screen.getByLabelText("Created, Mar 4, 2026")).toBeOnTheScreen();
 });
 
@@ -283,7 +283,7 @@ test("a chat of several people has nobody's role, only who started it", async ()
     await show();
     expect(screen.getByLabelText("Clara, Creator")).toBeOnTheScreen();
     expect(screen.getByLabelText("Ben")).toBeOnTheScreen();
-    expect(screen.queryByText("Viewer")).toBeNull();
+    expect(screen.queryByText("Member")).toBeNull();
     expect(screen.getByRole("button", { name: "Add people" })).toBeOnTheScreen();
 });
 
