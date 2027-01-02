@@ -90,6 +90,7 @@ export function NoteList({
     empty,
     footer,
     making,
+    header,
 }: {
     rows: ListRow[];
     shown: ShownNotes;
@@ -99,6 +100,8 @@ export function NoteList({
     empty: ReactElement;
     /** Under the last row. */
     footer?: ReactElement;
+    /** Above the first row. */
+    header?: ReactElement;
 }) {
     const t = useMessages();
     const times = useTimes();
@@ -221,6 +224,7 @@ export function NoteList({
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>
+                    {header}
                     {making ? (
                         <View
                             style={{

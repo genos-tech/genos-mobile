@@ -16,6 +16,7 @@ import { useTimes } from "@/i18n/time";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import { FILTERS } from "@shared/chat-row";
 import type { Chat } from "@shared/chats";
 import { format } from "@shared/format";
@@ -72,24 +73,30 @@ export function ChatListScreen({ onReady }: { onReady?: () => void }) {
                     <RefreshControl refreshing={pulled} onRefresh={() => void pull()} />
                 }
                 ListHeaderComponent={
-                    ready && chats.length ? (
-                        <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
-                            <FilterChips value={filter} onChange={setFilter} />
-                            {offline === null ? null : (
-                                <View
-                                    style={{ flexDirection: "row", paddingHorizontal: spacing.md }}
-                                >
-                                    <Pill
-                                        icon="wifi.slash"
-                                        text={format(t.chats.offline, {
-                                            time: times.moment(offline, now),
-                                        })}
-                                    />
-                                </View>
-                            )}
-                            {filter === "all" ? <FlaggedLink /> : null}
-                        </View>
-                    ) : undefined
+                    <>
+                        <TeamName />
+                        {ready && chats.length ? (
+                            <View style={{ gap: spacing.xs, paddingBottom: spacing.xs }}>
+                                <FilterChips value={filter} onChange={setFilter} />
+                                {offline === null ? null : (
+                                    <View
+                                        style={{
+                                            flexDirection: "row",
+                                            paddingHorizontal: spacing.md,
+                                        }}
+                                    >
+                                        <Pill
+                                            icon="wifi.slash"
+                                            text={format(t.chats.offline, {
+                                                time: times.moment(offline, now),
+                                            })}
+                                        />
+                                    </View>
+                                )}
+                                {filter === "all" ? <FlaggedLink /> : null}
+                            </View>
+                        ) : null}
+                    </>
                 }
                 ListEmptyComponent={
                     <EmptyPlace>

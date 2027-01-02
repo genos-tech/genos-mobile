@@ -17,6 +17,7 @@ import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { icons, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import type { Project } from "@shared/projects";
 import { byDay, matches } from "@shared/task-list";
 
@@ -137,6 +138,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 }
                 header={
                     <>
+                        <TeamName />
                         <View
                             style={{
                                 flexDirection: "row",

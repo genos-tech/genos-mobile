@@ -13,6 +13,7 @@ import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import { useTeams } from "@/features/teams/use-teams";
 import { contentsOf } from "@shared/note-folders";
 import { keyOf, type NoteRow, type Section, SECTIONS } from "@shared/notes";
@@ -209,6 +210,7 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 making={importFile.importing ? "note" : making}
                 empty={none ?? <Message title={t.notes.empty} />}
                 footer={rows.length ? none : undefined}
+                header={<TeamName />}
             />
             <UndoBar />
         </>

@@ -1434,6 +1434,10 @@ check teams-chats-light light chats "${teams[@]}"
 check teams-chats-dark dark chats "${teams[@]}"
 more check teams-chats-japanese light chats "${teams[@]}" "${japanese[@]}"
 largest teams-chats-large-text light chats "${teams[@]}"
+# The team's name stands under the title of the other tabs too.
+check teams-inbox-light light inbox "${teams[@]}" -genosTestPath /inbox
+more check teams-tasks-light light tasks "${teams[@]}" -genosTestPath /tasks
+more check teams-notes-dark dark notes "${teams[@]}" -genosTestPath /notes
 check teams-account-light light account "${teams[@]}" -genosTestPath /account
 more check teams-account-dark dark account "${teams[@]}" -genosTestPath /account
 more check teams-account-japanese light account "${teams[@]}" -genosTestPath /account "${japanese[@]}"
