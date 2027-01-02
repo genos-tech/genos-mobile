@@ -40,6 +40,7 @@ export function NewMilestoneScreen({
     const offline = useOffline();
     const plan = usePage(`plan:${projectId}`);
     const sprints = sprintsAhead(plan.value?.sprints ?? [], today);
+    const sprinting = !!plan.value?.sprints.length;
     const [title, setTitle] = useState("");
     const [due, setDue] = useState<string | null>(null);
     const [chosen, setChosen] = useState(sprintId);
@@ -111,7 +112,7 @@ export function NewMilestoneScreen({
                 <View style={{ marginHorizontal: -spacing.md }}>
                     <CardRow
                         first
-                        last={false}
+                        last={!sprinting}
                         onSheet
                         label={`${words.due}, ${due ? times.date(due) : words.none}`}
                         onPress={() =>
@@ -144,24 +145,27 @@ export function NewMilestoneScreen({
                             />
                         </View>
                     </CardRow>
-                    <MenuRow
-                        place={{ first: false, last: true }}
-                        onSheet
-                        name={words.sprint}
-                        value={sprint?.name ?? words.none}
-                        items={[
-                            {
-                                title: words.none,
-                                chosen: !sprint,
-                                run: () => setChosen(null),
-                            },
-                            ...sprints.map((one) => ({
-                                title: one.name,
-                                chosen: one.id === sprint?.id,
-                                run: () => setChosen(one.id),
-                            })),
-                        ]}
-                    />
+                    {/* Only where the project has sprints. */}
+                    {sprinting ? (
+                        <MenuRow
+                            place={{ first: false, last: true }}
+                            onSheet
+                            name={words.sprint}
+                            value={sprint?.name ?? words.none}
+                            items={[
+                                {
+                                    title: words.none,
+                                    chosen: !sprint,
+                                    run: () => setChosen(null),
+                                },
+                                ...sprints.map((one) => ({
+                                    title: one.name,
+                                    chosen: one.id === sprint?.id,
+                                    run: () => setChosen(one.id),
+                                })),
+                            ]}
+                        />
+                    ) : null}
                 </View>
             </ScrollView>
         </>

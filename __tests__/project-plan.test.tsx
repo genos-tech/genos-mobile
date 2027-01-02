@@ -186,7 +186,9 @@ test("a kept sprint that is over gives the tasks, until the sprint is asked for"
     first.tasks.stop();
 
     await start(db);
-    first.server.sprints = [];
+    first.server.sprints = [
+        { projectId: 1, sprintId: 6, name: "Sprint 6", startDate: day(-20), endDate: day(-7) },
+    ];
     await show(<ProjectScreen id={1} />, first.server, nodeDatabase());
     expect(await screen.findByText("Some other time", hidden)).toBeOnTheScreen();
     await part("Sprint");
@@ -197,7 +199,9 @@ test("a sprint the phone has not heard of yet does not move the page under a fin
     const db = nodeDatabase();
     await start(db);
     const server = planned();
-    server.sprints = [];
+    server.sprints = [
+        { projectId: 1, sprintId: 6, name: "Sprint 6", startDate: day(-20), endDate: day(-7) },
+    ];
     const first = await show(<ProjectScreen id={1} />, server, db);
     await screen.findByText("Some other time", hidden);
     await part("Sprint");
@@ -304,4 +308,13 @@ test("finished ones are apart, and a sprint runs by its days", () => {
         3,
         undefined,
     ]);
+});
+
+test("a project without sprints shows nothing of them", async () => {
+    const server = planned();
+    server.sprints = [];
+    await show(<ProjectScreen id={1} />, server);
+    await screen.findByText("Some other time", hidden);
+    expect(screen.getByRole("button", { name: "Milestones" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Sprint" })).toBeNull();
 });

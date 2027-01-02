@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
@@ -12,7 +12,7 @@ import { openPeek } from "@/features/peek/peek";
 import { Peekable } from "@/features/peek/peekable";
 import { useLanguage, useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
-import { colors, useIconScale } from "@/theme";
+import { colors, MIN_TOUCH, useIconScale } from "@/theme";
 import { format } from "@shared/format";
 import type { TaskRow } from "@shared/task-server";
 
@@ -21,6 +21,8 @@ import { dueText, PriorityBars, priorityName, StatusIcon } from "./status";
 import { isFinished, taskSwipe, useTaskAct } from "./use-task-swipe";
 
 const ICON = 24;
+/** How far the circle's place to tap reaches to each side. */
+const REACH = 10;
 const GAP = 12;
 
 /** One task in a list. Drawn again only when it, the day or the language changes. */
@@ -111,9 +113,31 @@ export const TaskLine = memo(function TaskLine({
             )}
             style={{ flexDirection: "row", gap: GAP, paddingVertical: 11 }}
         >
-            <View style={{ width: ICON * scale, alignItems: "center" }}>
-                <StatusIcon status={row.status} size={ICON * scale} tint={tint} />
-            </View>
+            {row.isMilestone ? (
+                // Not a milestone: that would finish everything under it with one tap.
+                <View style={{ width: ICON * scale, alignItems: "center" }}>
+                    <StatusIcon status={row.status} size={ICON * scale} tint={tint} />
+                </View>
+            ) : (
+                // The circle finishes the task, as a to-do's does. A screen reader has the same
+                // as an action of the row.
+                <Pressable
+                    accessible={false}
+                    testID={`circle-${row.id}`}
+                    onPress={() => act(row, finished ? "reopen" : "close")}
+                    style={({ pressed }) => ({
+                        width: ICON * scale + 2 * REACH,
+                        marginHorizontal: -REACH,
+                        marginVertical: -11,
+                        paddingTop: 11,
+                        minHeight: MIN_TOUCH,
+                        alignItems: "center",
+                        opacity: pressed ? 0.4 : 1,
+                    })}
+                >
+                    <StatusIcon status={row.status} size={ICON * scale} tint={tint} />
+                </Pressable>
+            )}
             <View style={{ flex: 1, gap: 4 }}>
                 <EmojiText
                     style={{

@@ -2145,3 +2145,13 @@ describe("the head of a task", () => {
         expect(choices.get().taskDetails).toBe(true);
     });
 });
+
+describe("the circle before a task in a list", () => {
+    test("one tap closes it, with Undo", async () => {
+        const server = full();
+        await show(server, <ProjectScreen id={1} />);
+        await screen.findByText("Order printer paper", hidden);
+        await fireEvent.press(screen.getByTestId("circle-1", hidden));
+        await waitFor(() => expect(server.find(1)!.status).toBe("Closed"));
+    });
+});

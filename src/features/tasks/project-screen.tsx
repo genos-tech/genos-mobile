@@ -76,7 +76,12 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
     if (over === undefined && plan.status === "ready") {
         setOver(view.part === "sprint" && !sprint);
     }
-    const chosen = over && view.part === "sprint" ? "tasks" : view.part;
+    // Sprints show only where the project has them.
+    const sprinting = !!plan.value?.sprints.length;
+    const chosen =
+        view.part === "sprint" && (over || (plan.status === "ready" && !sprinting))
+            ? "tasks"
+            : view.part;
     const setChosen = (next: ProjectPart) => {
         // A part asked for is shown, whatever it holds.
         setOver(false);
@@ -374,7 +379,14 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                                     options={[
                                         { value: "tasks", label: t.tasks.plan.tasks },
                                         { value: "milestones", label: t.tasks.plan.milestones },
-                                        { value: "sprint", label: t.tasks.plan.sprint },
+                                        ...(sprinting
+                                            ? [
+                                                  {
+                                                      value: "sprint" as const,
+                                                      label: t.tasks.plan.sprint,
+                                                  },
+                                              ]
+                                            : []),
                                     ]}
                                 />
                             </View>
