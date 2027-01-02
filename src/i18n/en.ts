@@ -1012,9 +1012,6 @@ export const en = {
         allTags: "All tags",
         noneWithTag: "No to-dos here",
         add: "Add a to-do",
-        newWords: "New to-do",
-        closeAdd: "Done",
-        addIt: "Add",
         fromChat: "From a chat",
         clearTag: "Show all to-dos again",
         /** Said after it happened, next to "Undo". */

@@ -48,6 +48,8 @@ export interface CaptureDraft {
     project: CaptureProject | null;
     person: Person | null;
     due: string | null;
+    /** The to-do's tag. Only a to-do has one. */
+    tagId?: number | null;
     source?: CaptureSource | null;
     /** Only a task is tied to it. */
     thread?: CaptureThread;
@@ -502,7 +504,8 @@ export function createCapture(options: CaptureOptions) {
     /** Its text comes before what was typed in the sheet since. */
     function asDraft(item: Captured): CaptureDraft {
         const { kind, day, remindAt, project, person, due, source, thread, apart, files } = item;
-        const own = { kind, day, remindAt, project, person, due };
+        const { tagId } = item;
+        const own = { kind, day, remindAt, project, person, due, ...(tagId && { tagId }) };
         const { draft } = state;
         // A link belongs to one text only, so these do not become one.
         if (source || draft.source || apart || draft.apart) {
@@ -640,9 +643,10 @@ export function createCapture(options: CaptureOptions) {
         /**
          * Rejects only when the device could not keep it; then the text is still in the draft.
          * `isOpen` says whether the person still sees the sheet: only then is a text that was
-         * not saved given back to it.
+         * not saved given back to it. `onKept` is called once it is on the device and the draft is
+         * the next one's: the server is not waited for there.
          */
-        async save(isOpen: () => boolean): Promise<CaptureOutcome> {
+        async save(isOpen: () => boolean, onKept?: () => void): Promise<CaptureOutcome> {
             const { draft, project } = state;
             const { aside, untouched: _, ...own } = draft;
             const item: Captured = {
@@ -662,6 +666,7 @@ export function createCapture(options: CaptureOptions) {
             all = [...all, item];
             // Typed while it was being kept: that stays.
             publish(state.draft === draft ? { draft: next } : {});
+            onKept?.();
             if (item.kind === "task" && item.project) lastProject.set(item.project.id);
             if (!server) {
                 told(item, "kept");

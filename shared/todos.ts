@@ -140,7 +140,7 @@ const fromCapture = (item: Captured, id = item.id): Todo => ({
     done: false,
     doneAt: null,
     parentId: null,
-    tagId: null,
+    tagId: item.tagId ?? null,
     order: 0,
     app: null,
 });

@@ -17,7 +17,7 @@ const SCREENS = [
     "/chat/test-chat-1",
     "/ask",
     "/capture",
-    "/new-todo",
+    "/capture?kind=todo",
     "/calendar",
     "/event?id=test-event-1",
     "/earlier-questions",

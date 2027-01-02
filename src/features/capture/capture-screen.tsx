@@ -48,8 +48,14 @@ const ICONS: Record<CaptureKind, SymbolViewProps["name"]> = {
 
 const WIDEST = 320;
 
+/** Opened for a to-do: the sheet stays for the next one. */
+export interface ForTodo {
+    /** The tag the list is narrowed to: what is added belongs to it, or it would not be seen. */
+    tagId: number | null;
+}
+
 /** Something is written down in a few seconds, and becomes a to-do, a task or a note. */
-export function CaptureScreen() {
+export function CaptureScreen({ forTodo }: { forTodo?: ForTodo }) {
     const t = useMessages();
     const capture = useCaptureActions();
     const state = useCapture();
@@ -63,7 +69,7 @@ export function CaptureScreen() {
     return (
         <View style={{ flex: 1 }}>
             {capture && state ? (
-                <CaptureSheet capture={capture} state={state} uriOf={uriOf} />
+                <CaptureSheet capture={capture} state={state} uriOf={uriOf} forTodo={forTodo} />
             ) : failed ? (
                 <Message icon="exclamationmark.circle" title={t.error.title}>
                     <Button title={t.error.retry} onPress={retryData} />
@@ -84,9 +90,11 @@ function CaptureSheet({
     capture,
     state,
     uriOf,
+    forTodo,
 }: {
     capture: Capture;
     state: CaptureState;
+    forTodo?: ForTodo;
     /** Where a file that goes with it is, for its picture. */
     uriOf: (id: string) => string | null;
 }) {
@@ -109,15 +117,23 @@ function CaptureSheet({
     const { source } = draft;
     const canSave = !sending && draft.text.trim() !== "";
 
+    /** As it was when the sheet opened: a change of the filter behind it changes nothing. */
+    const [asked] = useState(forTodo);
     useEffect(() => {
         open.current = true;
         capture.begin();
+        // Files from another app go on a task only.
+        if (asked && !capture.get().draft.files?.length) {
+            capture
+                .change({ kind: "todo", tagId: asked.tagId })
+                .catch(() => setProblem("notKept"));
+        }
         void capture.refreshProjects();
         return () => {
             open.current = false;
             capture.end();
         };
-    }, [capture]);
+    }, [capture, asked]);
 
     const tell = (what: Problem) => {
         setProblem(what);
@@ -135,18 +151,36 @@ function CaptureSheet({
             return tell("noProject");
         }
         setProblem(null);
-        setSending(state.draft);
+        const sent = state.draft;
+        setSending(sent);
         busy.current = true;
-        const outcome = await capture.save(() => open.current).catch(() => "notKept" as const);
-        busy.current = false;
+        let next = false;
+        // Where the sheet stays, the next one is typed at once: it does not wait for the server.
+        const onKept = () => {
+            if (!open.current) return;
+            next = true;
+            busy.current = false;
+            setSending(null);
+            // It goes where this one went: the same day, the same tag. Not what was set aside.
+            const { text, files: held } = capture.get().draft;
+            if (!text.trim() && !held?.length) {
+                change({ kind: "todo", day: sent.day, tagId: sent.tagId ?? null });
+            }
+            field.current?.focus();
+        };
+        const outcome = await capture
+            .save(() => open.current, asked ? onKept : undefined)
+            .catch(() => "notKept" as const);
+        if (!next) busy.current = false;
         if (!open.current) return;
-        setSending(null);
+        if (!next) setSending(null);
         if (outcome !== "saved" && outcome !== "kept") return tell(outcome);
         if (outcome === "saved") haptics.success();
         const { notice } = capture.get();
         if (notice) announce(noticeText(notice));
-        // Where there is no line above the tab bar, this sheet says what happened.
-        if (hasTabBarAccessory) router.back();
+        // Where there is no line above the tab bar, this sheet says what happened. So it does when it
+        // stays for the next to-do.
+        if (hasTabBarAccessory && !asked) router.back();
         else field.current?.focus();
     };
 
@@ -194,7 +228,7 @@ function CaptureSheet({
                 autoFocus
                 multiline
                 // A note has lines. In a list the key saves, and a longer text can be pasted.
-                returnKeyType={draft.kind === "note" ? "default" : "done"}
+                returnKeyType={draft.kind === "note" ? "default" : asked ? "next" : "done"}
                 submitBehavior={draft.kind === "note" ? "newline" : "submit"}
                 onSubmitEditing={() => void save()}
                 accessibilityLabel={t.title}
@@ -231,6 +265,7 @@ function CaptureSheet({
                     <Line icon="link" text={isOurs(source.href) ? t.source : source.href} />
                 ) : null}
                 <Slot
+                    stays={!!asked}
                     capture={capture}
                     state={state}
                     problem={problem}
@@ -242,6 +277,7 @@ function CaptureSheet({
                             capture={capture}
                             draft={draft}
                             project={state.project}
+                            offeredTag={asked?.tagId ?? null}
                             disabled={!!sending}
                             onChange={change}
                         />
@@ -267,7 +303,10 @@ function Slot({
     state,
     problem,
     writing,
+    stays,
 }: {
+    /** The sheet stays open after saving, and says itself what happened. */
+    stays: boolean;
     capture: Capture;
     state: CaptureState;
     problem: Problem | null;
@@ -283,7 +322,7 @@ function Slot({
     if (problem) {
         return <Line icon="exclamationmark.circle.fill" danger text={t[problem]} />;
     }
-    if (notice && !hasTabBarAccessory) {
+    if (notice && (stays || !hasTabBarAccessory)) {
         return (
             <Line
                 icon={notice.kind === "saved" ? "checkmark.circle" : "clock"}

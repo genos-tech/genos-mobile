@@ -96,7 +96,6 @@ features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct 
 features/tasks/use-edits tasks.change
 features/tasks/use-task-actions server.mute
 features/tasks/use-task-swipe tasks.change
-features/todos/new-todo-screen todos.add
 features/todos/todo-remind-screen todos.remind
 features/todos/todo-screen todos.add todos.edit todos.tick todos.retry
 features/todos/use-todo-acts todos.edit todos.remove

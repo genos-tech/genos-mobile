@@ -41,6 +41,8 @@ export interface TodoPart {
     header: ReactElement;
     /** For the bar: the filter by tag, and the ways to the tags and the repeating ones. */
     menu: ReactElement;
+    /** Quick capture for a to-do, with the tag that is shown. */
+    add: () => void;
     refresh: () => Promise<unknown> | void;
 }
 
@@ -295,6 +297,10 @@ export function useTodoPart(front: boolean): TodoPart {
         ready,
         rows,
         empty,
+        add: () =>
+            router.push(
+                typeof tag === "number" ? `/capture?kind=todo&tag=${tag}` : "/capture?kind=todo"
+            ),
         refresh: () => todos?.refresh(),
         header: (
             <>

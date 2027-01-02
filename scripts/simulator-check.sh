@@ -995,12 +995,12 @@ check todo-filter-light light todo-filter "${todos[@]}" -genosTestPress todo-fil
 check todo-filter-dark dark todo-filter "${todos[@]}" -genosTestPress todo-filter "${japanese[@]}"
 check todo-filtered-light light todo-filtered "${todos[@]}" -genosTestPress todo-filtered
 more check todo-filtered-dark dark todo-filtered "${todos[@]}" -genosTestPress todo-filtered "${japanese[@]}"
-# The "+" of the bar: a to-do at once.
-new_todo=(-genosTestSession 1 -genosTestPath /new-todo)
-check new-todo-light light new-todo "${new_todo[@]}"
-check new-todo-dark dark new-todo "${new_todo[@]}"
-check new-todo-japanese light new-todo "${new_todo[@]}" "${japanese[@]}"
-largest new-todo-large-text light new-todo "${new_todo[@]}"
+# The "+" of the bar: quick capture for a to-do.
+new_todo=(-genosTestSession 1 -genosTestPath "/capture?kind=todo")
+check new-todo-light light capture "${new_todo[@]}"
+check new-todo-dark dark capture "${new_todo[@]}"
+check new-todo-japanese light capture "${new_todo[@]}" "${japanese[@]}"
+largest new-todo-large-text light capture "${new_todo[@]}"
 # The tags and the repeating to-dos (MIP-4002), reached from the menu of the list.
 tags=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-tags)
 check todo-tags-light light todo-tags "${tags[@]}"
