@@ -25,7 +25,10 @@ touch "$out/.started" # only reports of a crash from after this are this run's
 # The newest iOS runtime the chosen Xcode can drive, on its current standard iPhone. A runner image
 # can carry a runtime newer than the chosen Xcode, which refuses the device ("Incompatible device").
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-runtime="$(xcrun simctl list runtimes ios available -j | SDK="$sdk" python3 -c '
+# runtime_for <phone>: the newest such runtime that takes that phone, or a failure. One runtime
+# does not take all: the iPhone Duo has one of its own beside the one of the other phones.
+runtime_for() {
+    xcrun simctl list runtimes ios available -j | SDK="$sdk" PHONE="$1" python3 -c '
 import json, os, sys
 def parts(text):
     return [int(p) for p in text.split(".")]
@@ -33,10 +36,12 @@ sdk = parts(os.environ["SDK"])[:2]
 runtimes = [
     r for r in json.load(sys.stdin)["runtimes"]
     if parts(r["version"])[:2] <= sdk
-    and any(d["name"] == "iPhone 17" for d in r.get("supportedDeviceTypes", []))
+    and any(d["name"] == os.environ["PHONE"] for d in r.get("supportedDeviceTypes", []))
 ]
 print(max(runtimes, key=lambda r: parts(r["version"]))["identifier"])
-')"
+'
+}
+runtime="$(runtime_for 'iPhone 17')"
 echo "simulator: $runtime (SDK $sdk)"
 device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
@@ -1630,12 +1635,16 @@ duo_take() {
     [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
 }
 duo_pictures() {
-    local duo
+    local duo duo_runtime
     if ! xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
         echo "NOTE duo: this Xcode has no iPhone Duo."
         return 0
     fi
-    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$runtime")" || {
+    duo_runtime="$(runtime_for 'iPhone Duo' 2>/dev/null)" || {
+        echo "NOTE duo: no iOS runtime here takes the iPhone Duo."
+        return 0
+    }
+    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$duo_runtime")" || {
         echo "NOTE duo: the simulator of the iPhone Duo was not made."
         return 0
     }
