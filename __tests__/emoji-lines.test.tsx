@@ -64,11 +64,22 @@ it("draws the picture in a sentence with a name, such as a reaction", async () =
     await render(
         <SentenceText
             nameWeight="700"
-            sentence={{ before: "", name: "Ben", after: " reacted :done2:" }}
+            sentence={{ before: "", name: "Ben", after: " reacted :done2:", emoji: ":done2:" }}
         />
     );
     expect(screen.getByTestId("picture-done2")).toBeTruthy();
     expect(screen.getByLabelText("Ben reacted done2")).toBeTruthy();
+});
+
+it("keeps a code that is part of a name as it is written", async () => {
+    await render(
+        <SentenceText
+            nameWeight="700"
+            sentence={{ before: "", name: "Claude Code (plugin:done2:app)", after: " wrote" }}
+        />
+    );
+    expect(screen.queryByTestId("picture-done2")).toBeNull();
+    expect(screen.getByText(/plugin:done2:app/)).toBeTruthy();
 });
 
 it("gives screen readers' labels the name", async () => {

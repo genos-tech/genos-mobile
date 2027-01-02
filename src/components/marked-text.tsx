@@ -28,7 +28,11 @@ export function markedRuns(words: string | Run[], marks: readonly string[] = [])
         const take = (to: number, look?: TextStyle) => {
             if (to <= at) return;
             const style = look ? { ...run.style, ...look } : run.style;
-            out.push({ text: run.text.slice(at - start, to - start), ...(style && { style }) });
+            out.push({
+                ...run,
+                text: run.text.slice(at - start, to - start),
+                ...(style && { style }),
+            });
             at = to;
         };
         for (const mark of found) {

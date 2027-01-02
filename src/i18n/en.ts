@@ -359,6 +359,7 @@ export const en = {
                 mentionedIn: "{name} mentioned you in {place}",
                 replied: "{name} replied to your thread",
                 commented: "{name} commented on {place}",
+                yourApp: "Your AI app",
                 reacted: "{name} reacted {emoji} to your message",
                 assigned: "{name} assigned {place} to you",
                 assignedYou: "{place} was assigned to you",

@@ -6,7 +6,6 @@ import { I18nManager, View } from "react-native";
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
@@ -139,7 +138,6 @@ export const NoteLine = memo(function NoteLine({
 }) {
     const t = useMessages();
     const large = useLargeText();
-    const said = useSpokenEmoji();
     const title = note.title || t.notes.untitled;
     const star = starred ? t.notes.folder.unstar : t.notes.folder.star;
     const time = note.at ? times.short(note.at, today) : "";
@@ -160,7 +158,7 @@ export const NoteLine = memo(function NoteLine({
             first={first}
             last={last}
             indent={indent}
-            label={said([title, under, detail, time].filter(Boolean).join(". "))}
+            label={[title, under, detail, time].filter(Boolean).join(". ")}
             spoken={
                 onStar &&
                 spokenActions({ key: "favorite", title: star, run: () => onStar(note, !starred) })
@@ -184,21 +182,23 @@ export const NoteLine = memo(function NoteLine({
                 </View>
             ) : null}
             <View style={{ flex: large ? undefined : 1, gap: 2, marginStart: indent }}>
-                <EmojiText
+                <ThemedText
                     numberOfLines={large ? undefined : 2}
                     style={{
                         fontWeight: "500",
                         color: note.title ? colors.text : colors.textSecondary,
                     }}
-                    text={title}
-                />
+                >
+                    {title}
+                </ThemedText>
                 {detail ? (
-                    <EmojiText
+                    <ThemedText
                         variant="secondary"
                         numberOfLines={large ? 2 : 1}
                         style={{ color: colors.textSecondary }}
-                        text={detail}
-                    />
+                    >
+                        {detail}
+                    </ThemedText>
                 ) : null}
             </View>
             {when ? (

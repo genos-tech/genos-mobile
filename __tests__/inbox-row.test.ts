@@ -115,6 +115,24 @@ test("a row written through an AI app says which, and no other row changes", () 
     }
 });
 
+test("what the person's own AI app wrote is said of the app, as the push says it", () => {
+    const own = (via: unknown, over: Row = {}) =>
+        activity("a", { actor: { userId: "me", userName: "Mika" }, meta: { via }, ...over });
+    const claude = row(own({ kind: "oauth", app: "claude" }));
+    expect(spoken(claude.sentence)).toBe("Claude mentioned you in Kiosk launch");
+    expect(claude.picture).toEqual({ ai: "claude" });
+    // Named already, so nothing says it twice.
+    expect(claude).not.toHaveProperty("via");
+    expect(claude).not.toHaveProperty("viaApp");
+    const unknown = row(own({ kind: "api_key" }));
+    expect(spoken(unknown.sentence)).toBe("Your AI app mentioned you in Kiosk launch");
+    expect(unknown.picture).toBe("app");
+    // By hand it is the person, and so is another person's app.
+    expect(says(own(undefined))).toBe("Mika mentioned you in Kiosk launch");
+    const theirs = activity("a", { meta: { via: { kind: "oauth", app: "claude" } } });
+    expect(says(theirs)).toBe("Ben Okafor mentioned you in Kiosk launch");
+});
+
 test("a close that no person made is Genos's, with its mark", () => {
     const closed = activity("a", {
         channelId: null,

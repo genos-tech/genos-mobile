@@ -13,9 +13,9 @@ import { Menu, type MenuItem } from "@/components/menu";
 import { Message } from "@/components/message-view";
 import { SendButton } from "@/components/send-button";
 import { Segments } from "@/components/segments";
+import { ThemedText } from "@/components/themed-text";
 import { useIsOffline } from "@/features/chats/use-chats";
 import { retryData, useDataState } from "@/features/data/data";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { ChosenTray } from "@/features/files/chosen-files";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
@@ -352,12 +352,13 @@ function Line({
             }}
         >
             <LineSymbol name={icon} tintColor={color} size={16} />
-            <EmojiText
+            <ThemedText
                 variant="footnote"
                 numberOfLines={3}
                 style={{ flexShrink: 1, fontWeight: "500", color }}
-                text={text}
-            />
+            >
+                {text}
+            </ThemedText>
             {choices ? (
                 <LineSymbol name="chevron.up.chevron.down" tintColor={color} size={11} />
             ) : null}

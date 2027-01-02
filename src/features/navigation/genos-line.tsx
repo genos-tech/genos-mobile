@@ -11,9 +11,9 @@ import { Image, View } from "react-native";
 
 import { Press } from "@/components/press";
 import { useUndo } from "@/components/undo";
+import { ThemedText } from "@/components/themed-text";
 import { UndoButton } from "@/features/capture/undo-button";
 import { useCapture, useCaptureActions, useNoticeText } from "@/features/capture/use-capture";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { announce } from "@/platform/screen-reader";
 import { markCheck } from "@/platform/simulator-check";
@@ -91,7 +91,7 @@ export function GenosLine() {
                     }
                     size={18}
                 />
-                <EmojiText
+                <ThemedText
                     variant="callout"
                     numberOfLines={1}
                     // The system fixes the line's height, so the text cannot grow without end.
@@ -100,16 +100,15 @@ export function GenosLine() {
                         flexShrink: 1,
                         color: row || notice || toCheck ? colors.text : colors.textSecondary,
                     }}
-                    text={
-                        row
-                            ? row.text
-                            : notice
-                              ? noticeText(notice)
-                              : toCheck
-                                ? format(t.capture.check, { count: toCheck })
-                                : t.capture.line
-                    }
-                />
+                >
+                    {row
+                        ? row.text
+                        : notice
+                          ? noticeText(notice)
+                          : toCheck
+                            ? format(t.capture.check, { count: toCheck })
+                            : t.capture.line}
+                </ThemedText>
             </Press>
             {row ? (
                 row.undo && <UndoButton title={t.capture.undo} onPress={row.undo} />

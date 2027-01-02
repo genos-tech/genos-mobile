@@ -5,7 +5,6 @@ import { View } from "react-native";
 import { FoldRow } from "@/components/fold-row";
 import { CardRow, type Place, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -52,7 +51,6 @@ function MilestoneLine({
     const times = useTimes();
     const today = useToday();
     const scale = useIconScale();
-    const spokenOf = useSpokenEmoji();
     const { closed, total, title, status } = milestone;
     const due = dueText(milestone, today, times, t);
     const done = format(t.tasks.plan.done, { closed, total });
@@ -67,7 +65,7 @@ function MilestoneLine({
             first={first}
             last={last}
             indent={ICON * scale + GAP}
-            label={spokenOf(label.filter(Boolean).join(". "))}
+            label={label.filter(Boolean).join(". ")}
             onPress={() => openScreen({ screen: "task", id: milestone.taskId })}
             style={{ flexDirection: "row", gap: GAP, paddingVertical: 11 }}
         >
@@ -79,7 +77,7 @@ function MilestoneLine({
                 />
             </View>
             <View style={{ flex: 1, gap: 6 }}>
-                <EmojiText style={{ fontWeight: "500" }} text={title} />
+                <ThemedText style={{ fontWeight: "500" }}>{title}</ThemedText>
                 <Bar closed={closed} total={total} />
                 <View
                     style={{

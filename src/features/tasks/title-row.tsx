@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 
 import { Press } from "@/components/press";
-import { EmojiText } from "@/features/emoji/emoji-text";
+import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, type, useIconScale } from "@/theme";
@@ -63,13 +63,9 @@ export function TitleRow({
     }
     return (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
-            <EmojiText
-                variant="title"
-                accessibilityRole="header"
-                selectable
-                text={title}
-                style={{ flex: 1 }}
-            />
+            <ThemedText variant="title" accessibilityRole="header" selectable style={{ flex: 1 }}>
+                {title}
+            </ThemedText>
             <Press
                 accessibilityRole="button"
                 accessibilityLabel={t.tasks.editTitle}

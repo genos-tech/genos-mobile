@@ -355,6 +355,7 @@ export const ar: Messages = {
                 mentionedIn: "أشار إليك {name} في {place}",
                 replied: "ردّ {name} على موضوعك",
                 commented: "علّق {name} على {place}",
+                yourApp: "تطبيق الذكاء الاصطناعي لديك",
                 reacted: "تفاعل {name} بـ {emoji} مع رسالتك",
                 assigned: "أسند {name} إليك {place}",
                 assignedYou: "تم إسناد {place} إليك",

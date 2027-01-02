@@ -175,14 +175,15 @@ export const FoundRow = memo(function FoundRow({
                     borderBottomColor: colors.separator,
                 }}
             >
-                <EmojiText
+                <ThemedText
                     numberOfLines={large ? undefined : 2}
                     style={{
                         fontWeight: "500",
                         color: done ? colors.textSecondary : colors.text,
                     }}
-                    text={title}
-                />
+                >
+                    {title}
+                </ThemedText>
                 {second ? (
                     <ThemedText
                         variant="footnote"

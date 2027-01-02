@@ -5,7 +5,6 @@ import { View } from "react-native";
 import { Button } from "@/components/button";
 import { ThemedText } from "@/components/themed-text";
 import { MessageBody } from "@/features/chat/message-body";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { openTarget } from "@/features/links/open-target";
 import { STATUS, StatusIcon } from "@/features/tasks/status";
 import { type Messages, useMessages } from "@/i18n";
@@ -96,16 +95,17 @@ function Allow({
                     {titleOf(change, t)}
                 </ThemedText>
                 {kind === "createTask" || kind === "note" ? (
-                    <EmojiText variant="title3" text={subject} />
+                    <ThemedText variant="title3">{subject}</ThemedText>
                 ) : (
                     // Another task than the one that was meant shows here, so it can be opened.
-                    <EmojiText
+                    <ThemedText
                         variant="title3"
                         accessibilityRole={target ? "link" : undefined}
                         onPress={target ? () => openTarget(target) : undefined}
                         style={target ? { color: colors.accentText } : null}
-                        text={[subject, about?.title].filter(Boolean).join(" ")}
-                    />
+                    >
+                        {[subject, about?.title].filter(Boolean).join(" ")}
+                    </ThemedText>
                 )}
             </View>
             {rows.length ? (

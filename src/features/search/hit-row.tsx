@@ -146,7 +146,12 @@ export const HitRow = memo(function HitRow({
                     numberOfLines={large ? undefined : 2}
                     text={[
                         ...(from
-                            ? [{ text: format(t.chats.row.said, { name: from, text: "" }) }]
+                            ? [
+                                  {
+                                      text: format(t.chats.row.said, { name: from, text: "" }),
+                                      plain: true,
+                                  },
+                              ]
                             : []),
                         ...parts.map((part) => ({
                             text: part.text,

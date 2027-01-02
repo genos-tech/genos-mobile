@@ -2,6 +2,10 @@
  * A line of words from people, which may hold the team's picture emoji as `:name:`. Every list,
  * card and preview draws such words with this, so that a code never stands where the picture
  * belongs. The words themselves stay as they are: copying, search and the server get the code.
+ *
+ * Only for words a person wrote with emoji in mind: a message, a comment, a question. A name or a
+ * title (of a person, an AI app, a task, a note, a file) is plain text and takes `ThemedText`, or
+ * `plain` on its run: "plugin:genos:genos" is a name, not a picture.
  */
 import { type ComponentProps, useCallback } from "react";
 import { StyleSheet, Text, type TextStyle, useWindowDimensions } from "react-native";
@@ -17,6 +21,8 @@ import { useEmoji } from "./use-emoji";
 export interface Run {
     text: string;
     style?: TextStyle;
+    /** A name or a title inside the line: no pictures in it. */
+    plain?: boolean;
 }
 
 type Props = Omit<ComponentProps<typeof ThemedText>, "children"> & { text: string | Run[] };
@@ -51,14 +57,15 @@ const styled = (run: Run, key: number, inside = run.text as React.ReactNode) =>
 export function EmojiText({ text, ...props }: Props) {
     const runs = typeof text === "string" ? [{ text }] : text;
     // Almost every line has no colon at all, and then costs what a plain one costs.
-    if (runs.some((run) => run.text.includes(":"))) return <Pictured runs={runs} {...props} />;
+    if (runs.some((run) => !run.plain && run.text.includes(":")))
+        return <Pictured runs={runs} {...props} />;
     return <ThemedText {...props}>{runs.map((run, index) => styled(run, index))}</ThemedText>;
 }
 
 function Pictured({ runs, ...props }: Omit<Props, "text"> & { runs: Run[] }) {
     const urlOf = useUrlOf();
     const { fontScale } = useWindowDimensions();
-    const split = runs.map((run) => emojiParts(run.text, urlOf));
+    const split = runs.map((run) => (run.plain ? [run.text] : emojiParts(run.text, urlOf)));
     const pictured = split.some((parts) => parts.some((part) => typeof part !== "string"));
 
     const { variant = "body", style, maxFontSizeMultiplier, allowFontScaling } = props;
@@ -71,7 +78,9 @@ function Pictured({ runs, ...props }: Omit<Props, "text"> & { runs: Run[] }) {
     return (
         <ThemedText
             {...(pictured && {
-                accessibilityLabel: runs.map((run) => spokenEmoji(run.text, urlOf)).join(""),
+                accessibilityLabel: runs
+                    .map((run) => (run.plain ? run.text : spokenEmoji(run.text, urlOf)))
+                    .join(""),
             })}
             {...props}
         >

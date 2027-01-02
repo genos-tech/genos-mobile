@@ -355,6 +355,7 @@ export const hi: Messages = {
                 mentionedIn: "{name} ने आपको {place} में मेंशन किया",
                 replied: "{name} ने आपके थ्रेड में जवाब दिया",
                 commented: "{name} ने {place} पर टिप्पणी की",
+                yourApp: "आपका AI ऐप",
                 reacted: "{name} ने आपके मेसेज पर {emoji} रिएक्शन दिया",
                 assigned: "{name} ने {place} आपको असाइन किया",
                 assignedYou: "{place} आपको असाइन किया गया",

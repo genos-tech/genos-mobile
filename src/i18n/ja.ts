@@ -346,6 +346,7 @@ export const ja: Messages = {
                 mentionedIn: "{name} が{place}であなたをメンション",
                 replied: "{name} がスレッドに返信",
                 commented: "{name} が {place} にコメント",
+                yourApp: "お使いのAIアプリ",
                 reacted: "{name} があなたのメッセージに {emoji} でリアクション",
                 assigned: "{name} が {place} をあなたに割り当て",
                 assignedYou: "{place} があなたに割り当てられました",

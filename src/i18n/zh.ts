@@ -355,6 +355,7 @@ export const zh: Messages = {
                 mentionedIn: "{name} 在 {place} 中提到了你",
                 replied: "{name} 回复了你的话题",
                 commented: "{name} 评论了 {place}",
+                yourApp: "你的 AI 应用",
                 reacted: "{name} 用 {emoji} 回应了你的消息",
                 assigned: "{name} 将 {place} 分配给了你",
                 assignedYou: "{place} 已分配给你",

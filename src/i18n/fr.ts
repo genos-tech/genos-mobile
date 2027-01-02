@@ -356,6 +356,7 @@ export const fr: Messages = {
                 mentionedIn: "{name} vous a mentionné dans {place}",
                 replied: "{name} a répondu à votre fil",
                 commented: "{name} a commenté {place}",
+                yourApp: "Votre app d'IA",
                 reacted: "{name} a réagi {emoji} à votre message",
                 assigned: "{name} vous a assigné {place}",
                 assignedYou: "{place} vous a été assigné",

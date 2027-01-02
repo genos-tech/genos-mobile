@@ -9,7 +9,6 @@ import { Heading } from "@/components/heading";
 import { CardRow, type Place, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { MessageBody } from "@/features/chat/message-body";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { openAddress } from "@/features/links/open-address";
 import { openTarget } from "@/features/links/open-target";
 import { TidyAnswers } from "@/features/tidy/answers";
@@ -77,15 +76,18 @@ export function ReportScreen({ id, onReady }: { id: string; onReady?: () => void
             {report && kept ? (
                 <>
                     <View style={{ gap: spacing.xs, paddingHorizontal: spacing.md }}>
-                        <EmojiText
+                        <ThemedText
                             variant="title"
                             accessibilityRole="header"
                             style={{ marginTop: spacing.sm }}
-                            text={report.title || name}
-                        />
+                        >
+                            {report.title || name}
+                        </ThemedText>
                         <ThemedText variant="footnote">{times.moment(kept.at, now)}</ThemedText>
                         {report.summary ? (
-                            <EmojiText variant="body" selectable text={report.summary} />
+                            <ThemedText variant="body" selectable>
+                                {report.summary}
+                            </ThemedText>
                         ) : null}
                     </View>
                     {blocks.length ? (
@@ -174,7 +176,7 @@ function LineRow({
         >
             {status && STATUS[status] ? <StatusIcon status={status} size={ICON} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-                <EmojiText variant="body" text={task ? task.title : text} />
+                <ThemedText variant="body">{task ? task.title : text}</ThemedText>
                 {facts.some(Boolean) ? (
                     <ThemedText
                         variant="footnote"
@@ -183,7 +185,7 @@ function LineRow({
                         {facts.filter(Boolean).join(" · ")}
                     </ThemedText>
                 ) : null}
-                {task?.detail ? <EmojiText variant="footnote" text={task.detail} /> : null}
+                {task?.detail ? <ThemedText variant="footnote">{task.detail}</ThemedText> : null}
             </View>
             {link ? (
                 <LineSymbol name="chevron.forward" size={13} tintColor={colors.textTertiary} />
