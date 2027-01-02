@@ -153,6 +153,8 @@ export function WebPart({
         `document.documentElement.appendChild(Object.assign(document.createElement("style"),` +
         `{id:"genos-text-size"}));` +
         `s.textContent=":root,:root *{-webkit-text-size-adjust:${textSize}% !important}"})();` +
+        // Past the largest size but two, the web app puts a control below its words.
+        `document.documentElement.toggleAttribute("data-large-text",${textSize >= 120});` +
         `window.genosViewChoices=${JSON.stringify(chosen)};true;`;
     // The script a view starts with stays as it is while the view lives: to change it, the library
     // takes the page's message channel down and puts it up again, and what the page says in that
