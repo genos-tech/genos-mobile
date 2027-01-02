@@ -29,7 +29,7 @@ export const agentWorkHi: Strings<typeof agentWorkEn> = {
     pickedUpBy: "{app} ने ले लिया {time}",
     pickedUpByApp: "आपके AI ऐप ने ले लिया {time}",
     openTask: "कार्य खोलें",
-    quiet: "अभी दिखाने के लिए एजेंट का कोई काम नहीं है।",
+    quiet: "आपके AI ऐप जिस पर काम करते हैं, वह यहाँ दिखता है।",
     loadFailed: "एजेंट का काम लोड नहीं हो सका",
     loadFailedBody: "Genos ने जवाब नहीं दिया। कुछ भी खोया नहीं है।",
     offlineBody: "आप ऑफ़लाइन हैं। कनेक्ट होने पर यह यहाँ दिखेगा।",

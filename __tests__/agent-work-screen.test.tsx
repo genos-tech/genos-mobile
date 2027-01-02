@@ -179,7 +179,7 @@ test("a person without an AI app is told what this is for", async () => {
 
 test("opens on Agent work for a person with an AI app, and says when there is nothing", async () => {
     await setup(board(nothing(true)));
-    expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
+    expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();
 });
 
 test("a failed read says so, and can be tried again", async () => {
@@ -195,12 +195,12 @@ test("a failed read says so, and can be tried again", async () => {
     await press("Agent work");
     works = true;
     await press("Try again");
-    expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
+    expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 test("what was chosen holds, whatever the server says", async () => {
     await setup(board(nothing(true)));
     await press("Updates");
-    expect(screen.queryByText("No agent work to show right now.")).toBeNull();
+    expect(screen.queryByText("What your AI apps work on shows up here.")).toBeNull();
 });

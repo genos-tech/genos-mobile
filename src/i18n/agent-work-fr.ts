@@ -29,7 +29,7 @@ export const agentWorkFr: Strings<typeof agentWorkEn> = {
     pickedUpBy: "Récupérée par {app} {time}",
     pickedUpByApp: "Récupérée par votre app d’IA {time}",
     openTask: "Ouvrir la tâche",
-    quiet: "Aucun travail d’agent à afficher pour le moment.",
+    quiet: "Le travail de vos applis d’IA s’affiche ici.",
     loadFailed: "Impossible de charger le travail des agents",
     loadFailedBody: "Genos n’a pas répondu. Rien n’est perdu.",
     offlineBody: "Vous êtes hors ligne. Tout s’affichera ici une fois la connexion rétablie.",

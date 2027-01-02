@@ -265,10 +265,13 @@ export function AgentWorkScreen({
         unconfirmed: w.notConfirmed,
     };
 
+    /** Read, and nothing in it: the screen says that all is well, not four zeros. */
+    const quiet = !!board && empty && !answers.length && state?.status !== "failed";
+
     const rows: Row[] = [];
     // Nothing to count and nothing to show: the screen says why instead.
     if (!intro && (board || questions.length)) {
-        rows.push({ key: "counts", kind: "counts" });
+        if (!quiet) rows.push({ key: "counts", kind: "counts" });
         // Offline with a copy, the line above the list says so.
         if (retrying || (state?.status === "failed" && (!state.offline || !state.asOf))) {
             rows.push({ key: "failed", kind: "failed" });
@@ -351,9 +354,6 @@ export function AgentWorkScreen({
                     if (canOpen) rows.push({ key: `open:${row.taskId}`, kind: "open", row, last });
                 }
             );
-        }
-        if (board && empty && !answers.length && state?.status !== "failed") {
-            rows.push({ key: "quiet", kind: "note", text: w.quiet });
         }
     }
 
@@ -511,9 +511,8 @@ export function AgentWorkScreen({
                             <ThemedText
                                 variant="footnote"
                                 style={{
-                                    textAlign: item.key === "quiet" ? "center" : "auto",
                                     paddingHorizontal: spacing.lg,
-                                    paddingTop: item.key === "quiet" ? spacing.xl : spacing.sm,
+                                    paddingTop: spacing.sm,
                                 }}
                             >
                                 {item.text}
@@ -554,6 +553,8 @@ export function AgentWorkScreen({
                         <Message icon="sparkles" title={w.introTitle} body={w.introBody}>
                             <ConnectButton onPress={() => openTarget({ web: FIRST_STEPS })} />
                         </Message>
+                    ) : quiet ? (
+                        <Message icon="tray" title={t.inbox.empty.title} body={w.quiet} />
                     ) : state?.status === "failed" ? (
                         <Message
                             icon="exclamationmark.circle"
