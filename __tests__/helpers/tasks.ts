@@ -45,6 +45,8 @@ export class FakeTaskServer {
         { projectId: 1, projectName: "Kiosk launch", isJoined: true },
         { projectId: 2, projectName: "Front desk", isJoined: true, hostTeamId: "other-team" },
     ];
+    /** Null: a server from before the counts. */
+    counts: Row[] | null = [];
     /** Of every project, with `changed` for what a delta brings. */
     tasks: Row[] = [];
     comments: Record<string, Row[]> = {};
@@ -275,6 +277,9 @@ export class FakeTaskServer {
         switch (path) {
             case "/api/v2/project/projects/":
                 return this.projects;
+            case "/api/v2/project/task-counts/":
+                if (!this.counts) throw new ApiError("not-found", 404, false);
+                return { counts: this.counts };
             case "/api/v2/task/getMyAssignedTasks/":
                 // As it is today: every status, and `statuses` is not known.
                 return live.filter((row) => row.assigneeId === "me");

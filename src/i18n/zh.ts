@@ -760,6 +760,8 @@ export const zh: Messages = {
         },
     },
     tasks: {
+        openCount: "未完成 {n} 项",
+        lateCount: "已逾期 {n} 项",
         allDetails: "全部详情",
         statusWords: {
             Open: "待处理",

@@ -269,7 +269,7 @@ export function createTasks(options: TasksOptions) {
 
     const ask = (from: TaskServer, key: PageKey): Promise<unknown> => {
         if (key === "mine") return from.mine();
-        if (key === "projects") return from.projects();
+        if (key === "projects") return from.countedProjects();
         const [kind, id = ""] = key.split(":");
         if (kind === "task") return from.task(id);
         if (kind === "plan") return from.plan(Number(id));

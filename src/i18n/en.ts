@@ -761,6 +761,8 @@ export const en = {
         },
     },
     tasks: {
+        openCount: "{n} open",
+        lateCount: "{n} late",
         allDetails: "All details",
         statusWords: {
             Open: "Open",

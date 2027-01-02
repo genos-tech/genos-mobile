@@ -763,6 +763,8 @@ export const ar: Messages = {
         },
     },
     tasks: {
+        openCount: "المفتوحة: {n}",
+        lateCount: "متأخرة: {n}",
         allDetails: "كل التفاصيل",
         statusWords: {
             Open: "مفتوحة",

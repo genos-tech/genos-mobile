@@ -753,6 +753,8 @@ export const ja: Messages = {
         },
     },
     tasks: {
+        openCount: "未完了 {n}件",
+        lateCount: "締切超過 {n}件",
         allDetails: "すべての項目",
         statusWords: {
             Open: "Open",

@@ -763,6 +763,8 @@ export const es: Messages = {
         },
     },
     tasks: {
+        openCount: "Abiertas: {n}",
+        lateCount: "Atrasadas: {n}",
         allDetails: "Todos los datos",
         statusWords: {
             Open: "Abierta",

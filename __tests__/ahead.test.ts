@@ -303,3 +303,22 @@ test("the pictures of stored notes follow those of the chats", async () => {
     expect(fetched).toEqual(noted.slice(0, MOST_NOTE_PICTURES));
     expect(fetched).toHaveLength(30);
 });
+
+test("the counts the projects list was given stay through a later refresh", async () => {
+    const { store, server, ahead, clock } = await taskSetup();
+    await ahead.run();
+    const kept = async () => (await store.taskPage("projects"))!.value as { open?: number }[];
+    await store.putTaskPage(
+        "projects",
+        clock.now,
+        (await kept()).map((project) => ({ ...project, open: 5, late: 1 }))
+    );
+    server.calls = [];
+    clock.now += 11 * 60_000;
+
+    await ahead.run();
+
+    expect((await kept()).map((project) => project.open)).toEqual([5, 5]);
+    // The list of projects asks for them; the refresh behind the screens does not.
+    expect(server.asked("/api/v2/project/task-counts/")).toEqual([]);
+});

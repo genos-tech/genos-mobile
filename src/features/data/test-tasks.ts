@@ -215,7 +215,13 @@ export async function fillWithTestTasks(
     await store.putTaskPage(
         "projects",
         at,
-        t.projects.map((name, index) => ({ id: index + 1, name }))
+        // How much is open in each, and late: the second line under its name.
+        t.projects.map((name, index) => ({
+            id: index + 1,
+            name,
+            open: index ? 2 : project.length - 1,
+            late: index ? 0 : 1,
+        }))
     );
     await store.putTaskPage("project:1", at, {
         name: t.projects[0],

@@ -764,6 +764,8 @@ export const fr: Messages = {
         },
     },
     tasks: {
+        openCount: "Ouvertes : {n}",
+        lateCount: "En retard : {n}",
         allDetails: "Tous les détails",
         statusWords: {
             Open: "Ouvert",

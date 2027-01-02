@@ -762,6 +762,8 @@ export const hi: Messages = {
         },
     },
     tasks: {
+        openCount: "खुले: {n}",
+        lateCount: "देरी से: {n}",
         allDetails: "सारी जानकारी",
         statusWords: {
             Open: "ओपन",
