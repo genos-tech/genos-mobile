@@ -433,6 +433,8 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# At large text the line above the tabs steps aside while a list is scrolled.
+largest chats-scrolling-large-text light chats-scrolling "${chats[@]}" -genosTestPress chats-scrolling
 # Picture emoji in the short lines: the list, the peek, the inbox and the search.
 lines=(-genosTestCodes 1)
 check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
@@ -1128,6 +1130,7 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+largest task-end-large-text light task-end "${task[@]}" -genosTestPress task-end
 # What is left out until it is asked for: finished tasks under it, and older comments.
 children=("${task[@]}" -genosTestPress task-children)
 check task-children-light light task-children "${children[@]}"

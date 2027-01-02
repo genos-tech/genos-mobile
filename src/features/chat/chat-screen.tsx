@@ -21,7 +21,7 @@ import { usePins } from "@/features/chat-page/use-pins";
 import { NotInChat } from "@/features/chats/not-in-chat";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { useHuddlesOn } from "@/features/huddle/huddle";
-import { HuddleButton } from "@/features/huddle/huddle-button";
+import { HuddleButton, useInThisCall } from "@/features/huddle/huddle-button";
 import { LiveBar } from "@/features/huddle/live-bar";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
@@ -272,6 +272,7 @@ export function ChatScreen({
 
     // Not alone with oneself, nor where nothing can be written any more.
     const alone = chat?.kind === ChatKind.direct && [null, userId].includes(partnerId(chat));
+    const inThisCall = useInThisCall(id);
     const huddles = useHuddlesOn() && chat !== null && !archived && !alone && !partner?.blocked;
     const detail = members > 1 ? format(t.chat.members, { count: members }) : undefined;
     const title = (
@@ -311,7 +312,7 @@ export function ChatScreen({
                           )
                         : undefined,
                 headerRight:
-                    huddles && status !== "gone"
+                    huddles && status !== "gone" && !inThisCall
                         ? () => <HuddleButton channelId={id} />
                         : undefined,
             }}

@@ -208,6 +208,18 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                     />
                 </Card>
 
+                {blockable ? (
+                    <Card>
+                        <SwitchRow
+                            first
+                            title={format(t.alsoBlock, values)}
+                            hint={t.alsoBlockHint}
+                            value={alsoBlock}
+                            onChange={setAlsoBlock}
+                        />
+                    </Card>
+                ) : null}
+
                 <View style={{ gap: spacing.xs }}>
                     <ThemedText variant="footnote" style={{ marginStart: ROW_START }}>
                         {t.sendTo}
@@ -233,25 +245,15 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                     </ThemedText>
                 </View>
 
-                {answer || blockable ? (
+                {answer ? (
                     <Card>
-                        {answer ? (
-                            <SwitchRow
-                                first
-                                title={t.includeQuestion}
-                                hint={t.includeQuestionHint}
-                                value={includeQuestion}
-                                onChange={setIncludeQuestion}
-                            />
-                        ) : (
-                            <SwitchRow
-                                first
-                                title={format(t.alsoBlock, values)}
-                                hint={t.alsoBlockHint}
-                                value={alsoBlock}
-                                onChange={setAlsoBlock}
-                            />
-                        )}
+                        <SwitchRow
+                            first
+                            title={t.includeQuestion}
+                            hint={t.includeQuestionHint}
+                            value={includeQuestion}
+                            onChange={setIncludeQuestion}
+                        />
                     </Card>
                 ) : null}
             </KeyboardAwareScrollView>

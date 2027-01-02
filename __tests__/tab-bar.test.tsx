@@ -1,18 +1,32 @@
-import { render, screen } from "@testing-library/react-native";
+import { act, render, renderHook, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 
 import TabsLayout from "@/app/(tabs)/_layout";
+import { useListMoves } from "@/features/navigation/list-moving";
 
 let mockSegments: string[] = [];
+let mockLarge = false;
+jest.mock("@/theme/large-text", () => ({
+    ...jest.requireActual("@/theme/large-text"),
+    useLargeText: () => mockLarge,
+}));
+jest.mock("@/platform/system", () => ({
+    ...jest.requireActual("@/platform/system"),
+    hasTabBarAccessory: true,
+}));
 jest.mock("expo-router", () => ({ useSegments: () => mockSegments }));
 jest.mock("expo-router/native-tabs", () => {
     const { Text } = jest.requireActual("react-native");
-    const NativeTabs = ({ hidden }: { hidden: boolean; children: ReactNode }) => (
-        <Text>{hidden ? "no bar" : "bar"}</Text>
+    const NativeTabs = ({ hidden, children }: { hidden: boolean; children: ReactNode }) => (
+        <>
+            <Text>{hidden ? "no bar" : "bar"}</Text>
+            {children}
+        </>
     );
     return {
         NativeTabs: Object.assign(NativeTabs, {
-            BottomAccessory: () => null,
+            BottomAccessory: () => <Text>line</Text>,
             Trigger: Object.assign(() => null, {
                 Icon: () => null,
                 Label: () => null,
@@ -46,4 +60,24 @@ test.each([
 ])("the tab bar %s", async (_, ways, said) => {
     await goes(...ways);
     expect(screen.getByText(said)).toBeTruthy();
+});
+
+test.each([
+    ["steps aside for a scroll at large text", true, null],
+    ["stays during a scroll at the usual sizes", false, "line"],
+])("the line above the tabs %s", async (_, large, during) => {
+    jest.useFakeTimers();
+    mockLarge = large;
+    mockSegments = CHATS;
+    const { result } = await renderHook(() => useListMoves({}));
+    await render(<TabsLayout />);
+    const event = {} as NativeSyntheticEvent<NativeScrollEvent>;
+    await act(() => result.current.onScrollBeginDrag(event));
+    expect(screen.queryByText("line") === null).toBe(during === null);
+    await act(() => {
+        result.current.onScrollEndDrag(event);
+        jest.runAllTimers();
+    });
+    expect(screen.getByText("line")).toBeTruthy();
+    jest.useRealTimers();
 });

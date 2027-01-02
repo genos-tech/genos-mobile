@@ -1,4 +1,4 @@
-/** The headset in a chat's bar: starts a huddle, joins the one that runs, or opens one's own. */
+/** The headset in a chat's bar: starts a huddle or joins the one that runs. Not in one's own. */
 import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 
@@ -11,20 +11,22 @@ import { format } from "@shared/format";
 import { useCall, useLiveHuddle } from "./huddle";
 import { goToHuddle } from "./open-huddle";
 
+/** Whether this phone is in this chat's call. The mark that goes with every screen leads there. */
+export function useInThisCall(channelId: string): boolean {
+    const call = useCall();
+    return call?.channelId === channelId && call.phase !== "moved";
+}
+
 export function HuddleButton({ channelId }: { channelId: string }) {
     const t = useMessages().huddle;
     const live = useLiveHuddle(channelId);
-    const call = useCall();
-    const mine = call?.channelId === channelId && call.phase !== "moved";
     const count = live?.participants.length ?? 0;
     const open = () => goToHuddle(channelId, { join: count > 0 });
     useTestPress("huddle-open", open);
     return (
         <Press
             accessibilityRole="button"
-            accessibilityLabel={
-                mine ? t.openCall : count ? format(t.joinLabel, { count }) : t.start
-            }
+            accessibilityLabel={count ? format(t.joinLabel, { count }) : t.start}
             onPress={open}
             style={{
                 width: MIN_TOUCH,
@@ -41,12 +43,12 @@ export function HuddleButton({ channelId }: { channelId: string }) {
                     alignItems: "center",
                     justifyContent: "center",
                     // Filled while somebody is in it, so that it is not told by color alone.
-                    backgroundColor: mine || count ? colors.accent : undefined,
+                    backgroundColor: count ? colors.accent : undefined,
                 }}
             >
                 <SymbolView
                     name={icons.huddle}
-                    tintColor={mine || count ? colors.onAccent : colors.text}
+                    tintColor={count ? colors.onAccent : colors.text}
                     size={20}
                 />
             </View>

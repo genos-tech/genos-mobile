@@ -6,7 +6,7 @@ import { AccessibilityInfo, Alert, Vibration } from "react-native";
 import { CallMark } from "@/features/huddle/call-mark";
 import { CallScreen } from "@/features/huddle/call-screen";
 import { openCall, openHuddles, startHuddles, stopHuddles } from "@/features/huddle/huddle";
-import { HuddleButton } from "@/features/huddle/huddle-button";
+import { HuddleButton, useInThisCall } from "@/features/huddle/huddle-button";
 import { startPhoneCalls } from "@/features/huddle/phone-host";
 import { PeopleSheet } from "@/features/huddle/people-sheet";
 import { LiveBar } from "@/features/huddle/live-bar";
@@ -236,14 +236,15 @@ afterEach(async () => {
     });
 });
 
-test("the headset opens the window before a huddle, and one's own call at once", async () => {
+test("the headset opens the window before a huddle, and a chat drops it in one's own call", async () => {
     await setUp();
+    const { result } = await renderHook(() => useInThisCall("c1"));
     await render(<HuddleButton channelId="c1" />);
     await fireEvent.press(screen.getByLabelText("Start huddle"));
     expect(router.navigate).toHaveBeenLastCalledWith("/huddle?chat=c1");
+    expect(result.current).toBe(false);
     await enter();
-    await fireEvent.press(screen.getByLabelText("Open the call"));
-    expect(router.navigate).toHaveBeenLastCalledWith("/call");
+    expect(result.current).toBe(true);
 });
 
 test("a chat says that a huddle runs, and leads into it", async () => {

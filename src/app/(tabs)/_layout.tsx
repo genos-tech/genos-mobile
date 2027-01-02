@@ -6,10 +6,11 @@ import { Platform } from "react-native";
 import { useUnreadChats } from "@/features/chats/use-chats";
 import { useInboxCount } from "@/features/inbox/use-inbox";
 import { GenosLine } from "@/features/navigation/genos-line";
+import { useListMoving } from "@/features/navigation/list-moving";
 import { TABS } from "@/features/navigation/tabs";
 import { useMessages } from "@/i18n";
 import { hasTabBarAccessory } from "@/platform/system";
-import { colors } from "@/theme";
+import { colors, useLargeText } from "@/theme";
 
 const WITHOUT_BAR: ReadonlySet<string> = new Set([
     "chat",
@@ -34,6 +35,9 @@ export default function TabsLayout() {
     const [writing, setWriting] = useState(asks);
     // A sheet over a chat is not a page of a tab: under it the bar stays as it was.
     if (segments[0] === "(tabs)" && asks !== writing) setWriting(asks);
+    // At large text the line covers most of what is left to read, so it steps aside for a scroll.
+    const large = useLargeText();
+    const scrolled = useListMoving() && large;
     return (
         <NativeTabs
             tintColor={colors.selectedTab}
@@ -47,7 +51,7 @@ export default function TabsLayout() {
                 labelVisibilityMode: "labeled" as const,
             })}
         >
-            {hasTabBarAccessory && !writing ? (
+            {hasTabBarAccessory && !writing && !scrolled ? (
                 <NativeTabs.BottomAccessory>
                     <GenosLine />
                 </NativeTabs.BottomAccessory>
