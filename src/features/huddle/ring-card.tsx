@@ -2,6 +2,7 @@
  * Somebody calls, or did: over everything, sheets too. It rings with short vibrations. The sound
  * comes with the notification.
  */
+import { SymbolView } from "expo-symbols";
 import { type ReactNode, useEffect } from "react";
 import { Platform, Vibration, View } from "react-native";
 import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
@@ -61,6 +62,9 @@ export function RingCard() {
 const Over = ({ children }: { children: ReactNode }) =>
     Platform.OS === "ios" ? <FullWindowOverlay>{children}</FullWindowOverlay> : children;
 
+/** Two buttons as wide as each other, each on its own line when their words need it. */
+const HALF = { flexGrow: 1, flexBasis: "45%" } as const;
+
 function Card({ ring }: { ring: Ring }) {
     const all = useMessages();
     const t = all.huddle;
@@ -70,7 +74,9 @@ function Card({ ring }: { ring: Ring }) {
     const rings = ring.state === "ringing";
     const into = !ring.direct && typeof chat?.title === "string" ? chat.title : "";
     const what = !rings
-        ? t.ring.missed
+        ? ring.live
+            ? t.ring.running
+            : t.ring.missed
         : into
           ? format(t.ring.isCallingInto, { chat: into })
           : t.ring.isCalling;
@@ -120,13 +126,16 @@ function Card({ ring }: { ring: Ring }) {
                         onSheet
                         title={rings ? t.ring.notNow : t.ring.close}
                         onPress={away}
-                        style={{ flexGrow: 1 }}
+                        style={HALF}
                     />
                     <Button
                         variant="primary"
+                        icon={
+                            <SymbolView name="phone.fill" tintColor={colors.onAccent} size={16} />
+                        }
                         title={ring.live ? t.ring.join : t.ring.callBack}
                         onPress={answer}
-                        style={{ flexGrow: 1 }}
+                        style={HALF}
                     />
                 </View>
             </Animated.View>

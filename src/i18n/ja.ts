@@ -198,6 +198,9 @@ export const ja: Messages = {
         done: "完了",
         showAll: "{count}件すべて表示",
         allMessages: "すべてのメッセージを表示",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "{scope}に「{query}」は見つかりませんでした",
+        everywhere: "すべてを検索",
         named: {
             asking: "{id} を探しています…",
             none: "IDが {id} のタスクはありません",
@@ -631,7 +634,7 @@ export const ja: Messages = {
         offline: "オフライン。{time}時点のフラグ付きメッセージ",
         empty: {
             title: "フラグ付きメッセージはありません",
-            body: "重要なメッセージにフラグを付けると、後から見つけやすくなります。",
+            body: "メッセージを長押しして「後で確認用にフラグを付ける」を選びます。",
         },
         failed: {
             title: "フラグ付きメッセージを読み込めませんでした",
@@ -1862,7 +1865,9 @@ export const ja: Messages = {
                 hard: "完全に削除",
                 hardHint:
                     "このグループのメッセージ、返信、リアクション、ピン、ファイルをすべて消去します。元に戻せません。",
-                confirm: "確認のため、グループ名を入力してください",
+                confirm: "削除するには「{name}」と入力してください",
+                /** The title, once the group’s name is known. */
+                named: "「{name}」を削除しますか？",
                 instead: "代わりにアーカイブ",
                 failed: "グループを削除できませんでした。もう一度お試しください。",
             },
@@ -1889,7 +1894,7 @@ export const ja: Messages = {
             title: "メンバーを追加",
             done: "追加",
             doing: "追加中…",
-            count: "{count} / {max} 人",
+            count: "{chosen}人を選択中、あと{left}人追加できます",
             full: "この会話は上限の {max} 人に達しています。",
             history: "追加した人は、過去のメッセージも見られます。",
             nobody: "チームの全員がすでに参加しています",
@@ -1912,8 +1917,8 @@ export const ja: Messages = {
             project: "このプロジェクトはアーカイブされています",
             body: "読み取り専用です。アーカイブを解除するまで、新しいメッセージは送れません。何も削除されていません。",
         },
-        readOnly: "このグループはアーカイブされています。閲覧のみできます。",
-        readOnlyProject: "このプロジェクトはアーカイブされています。閲覧のみできます。",
+        readOnly: "このグループはアーカイブされています。今は誰も書き込めません。",
+        readOnlyProject: "このプロジェクトはアーカイブされています。今は誰も書き込めません。",
         hidden: "{days}日より前のメッセージは非表示になっています。",
         shared: "{team}がこのチャットをチームと共有しました",
         external: "別のチームのメンバーがこのチャットに参加しています",

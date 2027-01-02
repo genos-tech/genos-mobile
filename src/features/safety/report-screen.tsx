@@ -152,10 +152,18 @@ function ReportForm({ safety, subject }: { safety: Safety; subject: ReportSubjec
                 ) : null}
 
                 <View>
+                    <ThemedText
+                        variant="headline"
+                        accessibilityRole="header"
+                        style={{ marginStart: ROW_START, marginBottom: spacing.xs }}
+                    >
+                        {t.question}
+                    </ThemedText>
                     <View accessibilityRole="radiogroup" accessibilityLabel={t.reason}>
                         <Card>
                             {REPORT_REASONS.map((one, index) => (
                                 <ChoiceRow
+                                    ring
                                     key={one}
                                     first={index === 0}
                                     title={t.reasons[one]}

@@ -7,6 +7,8 @@ export const huddleAr: Strings<typeof huddleEn> = {
     joinLabel:
         "الانضمام إلى مكالمة الهدل، وفيها {count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
     openCall: "فتح المكالمة",
+    /** On the mark of the running call. */
+    backToCall: "العودة إلى المكالمة",
     full: "مكالمة الهدل ممتلئة ({count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}})",
     live: "مكالمة هدل جارية، وفيها {count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
     preview: {
@@ -117,11 +119,13 @@ export const huddleAr: Strings<typeof huddleEn> = {
         tooMany: "محاولات اتصال كثيرة. انتظر دقيقة.",
     },
     things: {
-        title: "في المكالمة",
-        shown: "في المكالمة: {title}",
+        title: "تمت مشاركته في هذه المكالمة",
+        shown: "تمت مشاركته في هذه المكالمة: {title}",
         put: "ضع في المكالمة",
         putDone: "يمكن لكل من في المكالمة فتحه الآن",
         takeOff: "إزالة من المكالمة",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "إزالته للجميع؟",
         takenOff: "أُزيل من المكالمة",
         failed: "لم ينجح ذلك. حاول مرة أخرى.",
         taskBy: "مهمة · من {name}",
@@ -141,6 +145,8 @@ export const huddleAr: Strings<typeof huddleEn> = {
         isCallingInto: "يدعوك إلى المكالمة في {chat}",
         calling: "{name} يتصل بك",
         missed: "مكالمة هدل فائتة",
+        /** Under the name, while the call one missed still runs. */
+        running: "المكالمة لا تزال جارية",
         join: "انضمام",
         notNow: "ليس الآن",
         callBack: "معاودة الاتصال",

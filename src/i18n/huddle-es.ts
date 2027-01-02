@@ -6,6 +6,8 @@ export const huddleEs: Strings<typeof huddleEn> = {
     join: "Unirse",
     joinLabel: "Unirse al huddle, con {count, plural, one {# persona} other {# personas}}",
     openCall: "Abrir la llamada",
+    /** On the mark of the running call. */
+    backToCall: "Volver a la llamada",
     full: "Este huddle está completo ({count, plural, one {# persona} other {# personas}})",
     live: "Huddle en curso, con {count, plural, one {# persona} other {# personas}}",
     preview: {
@@ -118,11 +120,13 @@ export const huddleEs: Strings<typeof huddleEn> = {
         tooMany: "Demasiadas llamadas. Espera un minuto.",
     },
     things: {
-        title: "En la llamada",
-        shown: "En la llamada: {title}",
+        title: "Compartido en esta llamada",
+        shown: "Compartido en esta llamada: {title}",
         put: "Poner en la llamada",
         putDone: "Todos en la llamada pueden abrirlo ahora",
         takeOff: "Quitar de la llamada",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "¿Quitar para todos?",
         takenOff: "Quitado de la llamada",
         failed: "No funcionó. Inténtalo de nuevo.",
         taskBy: "Tarea · de {name}",
@@ -142,6 +146,8 @@ export const huddleEs: Strings<typeof huddleEn> = {
         isCallingInto: "te llama para unirte a {chat}",
         calling: "{name} te está llamando",
         missed: "Huddle perdido",
+        /** Under the name, while the call one missed still runs. */
+        running: "La llamada sigue en curso",
         join: "Unirse",
         notNow: "Ahora no",
         callBack: "Devolver llamada",

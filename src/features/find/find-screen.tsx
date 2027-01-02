@@ -94,7 +94,11 @@ export function FindScreen({ start }: { start: Scope }) {
         : beforeTyping(scope, recent, favorites, device, { chats, nameOf });
 
     const count = rows.filter((row) => "chat" in row || "hit" in row || "found" in row).length;
-    const none = asked?.broken ? t.search.broken : format(t.search.none, { query });
+    const none = asked?.broken
+        ? t.search.broken
+        : scope === "all"
+          ? format(t.search.none, { query })
+          : format(t.find.noneIn, { query, scope: t.find.scopes[scope] });
     useOutcome(
         settled && query !== "",
         asked?.older === "loading",
@@ -222,7 +226,14 @@ export function FindScreen({ start }: { start: Scope }) {
                             !settled ? (
                                 <ListSkeleton />
                             ) : asked?.broken ? undefined : (
-                                <Message icon="magnifyingglass" title={none} />
+                                <Message icon="magnifyingglass" title={none}>
+                                    {scope === "all" ? null : (
+                                        <Button
+                                            title={t.find.everywhere}
+                                            onPress={() => setScope("all")}
+                                        />
+                                    )}
+                                </Message>
                             )
                         ) : !ready ? (
                             <ListSkeleton />

@@ -48,6 +48,8 @@ export interface RefusalWords {
     link: string;
     file: string;
     word: string;
+    /** "{found}": one sentence that names the word, where an app has it. */
+    wordNamed?: string;
     cropped: string;
     /** "{found}" */
     quoted: string;
@@ -62,9 +64,12 @@ export function refusalLine(
     action: "sent" | "saved" | "added",
     { kind, found }: Refusal
 ): string {
+    const shown = found && found.length > FOUND_SHOWN ? `${found.slice(0, FOUND_SHOWN)}…` : found;
+    if (kind === "word" && shown && words.wordNamed) {
+        return format(words[action], { reason: format(words.wordNamed, { found: shown }) });
+    }
     const sentence = format(words[action], { reason: words[kind] });
-    if (!found) return sentence;
-    const shown = found.length > FOUND_SHOWN ? `${found.slice(0, FOUND_SHOWN)}…` : found;
+    if (!shown) return sentence;
     return `${sentence} ${format(words.quoted, { found: shown })}`;
 }
 

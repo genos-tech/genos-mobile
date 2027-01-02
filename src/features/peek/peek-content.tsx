@@ -27,7 +27,7 @@ import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
-import { colors, spacing, useIconScale } from "@/theme";
+import { colors, spacing, useIconScale, useLargeText } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { bodyMarks } from "@shared/marks";
 import { chatName } from "@shared/chat-row";
@@ -97,6 +97,7 @@ function Frame({
     children: ReactNode;
 }) {
     const { onHeight, low } = use(Sheet);
+    const large = useLargeText();
     const [top, setTop] = useState(0);
     const [body, setBody] = useState(0);
     useEffect(() => {
@@ -135,6 +136,8 @@ function Frame({
                     <View style={{ flexShrink: 0, minHeight: "100%" }}>
                         <View
                             testID="looked-into"
+                            // At large text the last line met the sheet's round corner.
+                            style={large && { paddingBottom: spacing.lg }}
                             onLayout={({ nativeEvent }) => setBody(nativeEvent.layout.height)}
                         >
                             {children}

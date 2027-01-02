@@ -12,6 +12,8 @@ export const safetyJa: Strings<typeof safetyEn> = {
         sending: "送信中…",
         sendLabel: "通報を送信",
         reason: "理由",
+        /** Over the reasons. */
+        question: "何が問題ですか？",
         reasons: {
             harassment: "嫌がらせ・いじめ",
             hate: "差別・脅迫",
@@ -123,6 +125,8 @@ export const safetyJa: Strings<typeof safetyEn> = {
         link: "既知の詐欺リンク",
         file: "危険なファイル",
         word: "使用できない言葉",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "「{found}」という言葉は使用できません",
         cropped: "処理できないトリミングされた写真（先にJPEGで書き出してください）",
         quoted: "「{found}」",
     },

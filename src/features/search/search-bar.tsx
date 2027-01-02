@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import { type ComponentProps, useEffect, useRef } from "react";
 
+import { capSearchText } from "@/platform/search-field";
+
 import { useTestSearch } from "./test-search";
 
 type Bar = ComponentProps<typeof Stack.SearchBar>;
@@ -40,7 +42,13 @@ export function SearchBar({
         [whenShown]
     );
     const tellTest = useTestSearch(test, field, onType);
+    // The field is made by the system after this is drawn, and again when it opens.
+    useEffect(() => {
+        const soon = setTimeout(capSearchText, 500);
+        return () => clearTimeout(soon);
+    }, []);
     const tell = (open: boolean) => {
+        if (open) capSearchText();
         tellTest(open);
         onOpen?.(open);
     };

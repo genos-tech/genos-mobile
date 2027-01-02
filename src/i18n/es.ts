@@ -101,8 +101,8 @@ export const es: Messages = {
     chats: {
         filters: {
             all: "Todos",
-            unread: "No leído",
-            direct: "DM",
+            unread: "No leídos",
+            direct: "Directos",
             groups: "Grupos",
             projects: "Proyectos",
         },
@@ -204,6 +204,9 @@ export const es: Messages = {
         done: "Listo",
         showAll: "Mostrar todo ({count})",
         allMessages: "Mostrar todos los mensajes",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "No se encontró nada para «{query}» en {scope}",
+        everywhere: "Buscar en todo",
         named: {
             asking: "Buscando {id}…",
             none: "No hay ninguna tarea con el ID {id}",
@@ -639,7 +642,7 @@ export const es: Messages = {
         offline: "Sin conexión. Destacados actualizados: {time}",
         empty: {
             title: "No hay mensajes destacados",
-            body: "Destaca los mensajes importantes para encontrarlos luego.",
+            body: "Mantén pulsado un mensaje y elige «Destacar para después».",
         },
         failed: {
             title: "No se pudieron cargar tus mensajes destacados",
@@ -1890,7 +1893,9 @@ export const es: Messages = {
                 hard: "Eliminar definitivamente",
                 hardHint:
                     "Borra todos los mensajes, respuestas, reacciones, fijados y archivos de este grupo. No se puede deshacer.",
-                confirm: "Escribe el nombre del grupo para confirmar",
+                confirm: "Escribe «{name}» para eliminarlo",
+                /** The title, once the group’s name is known. */
+                named: "¿Eliminar {name}?",
                 instead: "Archivar en su lugar",
                 failed: "No se pudo eliminar el grupo. Inténtalo de nuevo.",
             },
@@ -1917,7 +1922,7 @@ export const es: Messages = {
             title: "Añadir personas",
             done: "Añadir",
             doing: "Añadiendo…",
-            count: "{count} de {max} personas",
+            count: "{chosen} elegidos, caben {left} más",
             full: "Esta conversación tiene el máximo de {max} personas.",
             history: "Las personas que añadas podrán ver los mensajes anteriores.",
             nobody: "Todo tu equipo ya está aquí",
@@ -1940,8 +1945,8 @@ export const es: Messages = {
             project: "Este proyecto está archivado",
             body: "Es de solo lectura: no se pueden enviar mensajes hasta desarchivarlo. No se ha eliminado nada.",
         },
-        readOnly: "Este grupo está archivado. Puedes leerlo.",
-        readOnlyProject: "Este proyecto está archivado. Puedes leerlo.",
+        readOnly: "Este grupo está archivado. Ahora nadie puede escribir aquí.",
+        readOnlyProject: "Este proyecto está archivado. Ahora nadie puede escribir aquí.",
         hidden: "Los mensajes de más de {days} días están ocultos.",
         shared: "{team} compartió este chat con tu equipo.",
         external: "Hay personas de otro equipo en este chat.",

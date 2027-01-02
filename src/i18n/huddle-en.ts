@@ -5,6 +5,8 @@ export const huddleEn = {
     join: "Join",
     joinLabel: "Join huddle, {count, plural, one {# person} other {# people}} in it",
     openCall: "Open the call",
+    /** On the mark of the running call. */
+    backToCall: "Back to call",
     full: "This huddle is full ({count, plural, one {# person} other {# people}})",
     live: "Huddle, {count, plural, one {# person} other {# people}} in it",
     /** The window before a huddle. */
@@ -122,11 +124,13 @@ export const huddleEn = {
     },
     /** The tasks and notes that people put on the call. */
     things: {
-        title: "On the call",
-        shown: "On the call: {title}",
+        title: "Shared in this call",
+        shown: "Shared in this call: {title}",
         put: "Put on the call",
         putDone: "Everyone in the call can open it now",
         takeOff: "Take off the call",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "Remove for everyone?",
         takenOff: "Taken off the call",
         failed: "That did not work. Try again.",
         taskBy: "Task · from {name}",
@@ -146,6 +150,8 @@ export const huddleEn = {
         isCallingInto: "is calling you into {chat}",
         calling: "{name} is calling you",
         missed: "Missed huddle",
+        /** Under the name, while the call one missed still runs. */
+        running: "The call is still running",
         join: "Join",
         notNow: "Not now",
         callBack: "Call back",

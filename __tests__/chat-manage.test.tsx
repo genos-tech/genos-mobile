@@ -408,11 +408,11 @@ test("deleting for good wants the group's name", async () => {
     const server = serve();
     await sheet();
     expect(screen.getByRole("radio", { name: "Delete" })).toBeSelected();
-    expect(screen.queryByLabelText("Type the group’s name to confirm")).toBeNull();
+    expect(screen.queryByLabelText("Type “Design review” to delete it")).toBeNull();
     await fireEvent.press(screen.getByRole("radio", { name: "Delete permanently" }));
     const go = () => button("Delete permanently");
     expect(go()).toBeDisabled();
-    const field = screen.getByLabelText("Type the group’s name to confirm");
+    const field = screen.getByLabelText("Type “Design review” to delete it");
     await fireEvent.changeText(field, "design review");
     expect(go()).toBeDisabled();
     await fireEvent.changeText(field, "Design review ");

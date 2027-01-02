@@ -535,7 +535,9 @@ describe("the call", () => {
         await setUp({ others: ["ben"] });
         await enter();
         await drawCall();
-        await fireEvent.press(await screen.findByLabelText("On the call: Opening hours, +2"));
+        await fireEvent.press(
+            await screen.findByLabelText("Shared in this call: Opening hours, +2")
+        );
         expect(router.push).toHaveBeenLastCalledWith("/call-things");
         await screen.unmount();
         await render(<ThingsSheet />);
@@ -548,9 +550,15 @@ describe("the call", () => {
             screen.getByLabelText("Couldn’t load it. Tap to try again, Note · from Clara Lind")
         ).toBeEnabled();
         onCall = onCall.slice(1);
+        const asked = jest.spyOn(Alert, "alert").mockImplementation(() => {});
         await fireEvent(screen.getByLabelText(/^Opening hours/), "accessibilityAction", {
             nativeEvent: { actionName: "takeOff" },
         });
+        // Somebody else put it there: it goes for everyone, so it is asked first.
+        expect(takeOff).not.toHaveBeenCalled();
+        expect(asked.mock.lastCall![0]).toBe("Remove for everyone?");
+        await act(async () => asked.mock.lastCall![2]![1]!.onPress!());
+        asked.mockRestore();
         expect(takeOff).toHaveBeenCalledWith("h1", expect.objectContaining({ id: 5 }));
         expect(screen.queryByText("Opening hours")).toBeNull();
     });

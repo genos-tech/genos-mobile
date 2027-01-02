@@ -204,6 +204,9 @@ export const fr: Messages = {
         done: "Terminé",
         showAll: "Tout afficher ({count})",
         allMessages: "Afficher tous les messages",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "Aucun résultat pour « {query} » dans {scope}",
+        everywhere: "Rechercher partout",
         named: {
             asking: "Recherche de {id}…",
             none: "Aucune tâche avec l’ID {id}",
@@ -640,7 +643,7 @@ export const fr: Messages = {
         offline: "Hors ligne. Messages marqués, mis à jour : {time}",
         empty: {
             title: "Aucun message marqué",
-            body: "Marquez les messages importants pour les retrouver plus tard.",
+            body: "Maintenez le doigt sur un message, puis choisissez « Marquer pour plus tard ».",
         },
         failed: {
             title: "Impossible de charger vos messages marqués",
@@ -1894,7 +1897,9 @@ export const fr: Messages = {
                 hard: "Supprimer définitivement",
                 hardHint:
                     "Efface tous les messages, réponses, réactions, épingles et fichiers de ce groupe. Cette action est irréversible.",
-                confirm: "Saisissez le nom du groupe pour confirmer",
+                confirm: "Saisissez « {name} » pour le supprimer",
+                /** The title, once the group’s name is known. */
+                named: "Supprimer {name} ?",
                 instead: "Archiver à la place",
                 failed: "Impossible de supprimer le groupe. Veuillez réessayer.",
             },
@@ -1921,7 +1926,7 @@ export const fr: Messages = {
             title: "Ajouter des personnes",
             done: "Ajouter",
             doing: "Ajout…",
-            count: "{count} sur {max} personnes",
+            count: "{chosen} choisis, encore {left} places",
             full: "Cette conversation a atteint le maximum de {max} personnes.",
             history: "Les personnes ajoutées peuvent voir les messages précédents.",
             nobody: "Toute votre équipe est déjà là",
@@ -1944,8 +1949,8 @@ export const fr: Messages = {
             project: "Ce projet est archivé",
             body: "Lecture seule : aucun nouveau message tant qu’il n’est pas désarchivé. Rien n’a été supprimé.",
         },
-        readOnly: "Ce groupe est archivé. Vous pouvez le lire.",
-        readOnlyProject: "Ce projet est archivé. Vous pouvez le lire.",
+        readOnly: "Ce groupe est archivé. Personne ne peut plus y écrire.",
+        readOnlyProject: "Ce projet est archivé. Personne ne peut plus y écrire.",
         hidden: "Les messages de plus de {days} jours sont masqués.",
         shared: "{team} a partagé ce chat avec votre équipe",
         external: "Des personnes d’une autre équipe participent à ce chat",

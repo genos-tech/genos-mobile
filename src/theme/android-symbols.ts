@@ -194,6 +194,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     pencil: "edit",
     person: "person",
     phone: "call",
+    "phone.fill": "call",
     photo: "image",
     pin: "keep",
     plus: "add",

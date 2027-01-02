@@ -165,7 +165,15 @@ export const ActivityCard = memo(function ActivityCard({
                                 }}
                             >
                                 <Picture of={row.picture} />
-                                <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
+                                <View
+                                    style={{
+                                        flex: large ? undefined : 1,
+                                        paddingBottom: GAP,
+                                        // Nothing stands beside the words then: they keep the
+                                        // same room on both sides.
+                                        paddingEnd: large ? START : 0,
+                                    }}
+                                >
                                     <SentenceText
                                         variant="secondary"
                                         sentence={row.sentence}

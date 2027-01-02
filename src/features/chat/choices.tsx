@@ -124,6 +124,11 @@ export function Choices({
     const t = useMessages();
     const words = t.chat.choices;
     const { height } = useWindowDimensions();
+    // A list that has more ends in the middle of a row, so that one sees it goes on.
+    const [row, setRow] = useState(0);
+    const limit = height * 0.25;
+    const whole = row ? Math.floor((limit - spacing.xs) / row - 0.5) : 0;
+    const cut = whole > 0 ? spacing.xs + (whole + 0.5) * row : limit;
 
     const shown = (choice: Choice) => {
         if (choice.kind === "person") {
@@ -157,7 +162,7 @@ export function Choices({
     return (
         <View
             style={{
-                maxHeight: height * 0.25,
+                maxHeight: cut,
                 overflow: "hidden",
                 borderRadius: radius.group,
                 borderCurve: "continuous",
@@ -171,12 +176,15 @@ export function Choices({
                 keyboardShouldPersistTaps="always"
                 contentContainerStyle={{ paddingVertical: spacing.xs }}
             >
-                {choices.map((choice) => {
+                {choices.map((choice, at) => {
                     const { key, title, detail, label } = shown(choice);
                     return (
                         <Pressable
                             key={key}
                             accessibilityRole="button"
+                            onLayout={
+                                at ? undefined : (event) => setRow(event.nativeEvent.layout.height)
+                            }
                             accessibilityLabel={label}
                             accessibilityHint={detail || undefined}
                             onPress={() => onPick(choice)}

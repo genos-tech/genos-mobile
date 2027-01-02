@@ -1859,7 +1859,9 @@ test("an archived chat has its name, says that it is only to be read, and where 
     await settle();
 
     expect(mockHeader.title).toBe("Launch 2025");
-    expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
+    expect(
+        screen.getByText("This group is archived. Nobody can write here now.")
+    ).toBeOnTheScreen();
     expect(screen.queryByLabelText("Message")).toBeNull();
     // What a message says can be taken along; nothing in it can be changed.
     await openMenu("Text 1");
@@ -2471,7 +2473,9 @@ test("an archived group opens at a linked message, with a blocked person's folde
     expect(heads()).toEqual(["Clara Lind"]);
     expect(screen.queryByText("Text 3")).toBeNull();
     expect(showButton()).toBeOnTheScreen();
-    expect(screen.getByText("This group is archived. You can read it.")).toBeOnTheScreen();
+    expect(
+        screen.getByText("This group is archived. Nobody can write here now.")
+    ).toBeOnTheScreen();
 });
 
 const withBen = { kind: 1, dmPartner: { userId: "ben", userName: "Ben Okafor" } };
@@ -2481,7 +2485,7 @@ test("an archived direct chat with a blocked person says that it is archived", a
     await withSafety(made.data, { blocked: benBlocked });
     const view = await show();
     const only = () => {
-        expect(screen.getByText(/is archived\. You can read it\.$/)).toBeOnTheScreen();
+        expect(screen.getByText(/is archived\. Nobody can write here now\.$/)).toBeOnTheScreen();
         expect(screen.queryByText("You blocked Ben Okafor.")).toBeNull();
         expect(screen.queryByLabelText("Message")).toBeNull();
     };

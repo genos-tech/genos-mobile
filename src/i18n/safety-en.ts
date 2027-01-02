@@ -10,6 +10,8 @@ export const safetyEn = {
         sending: "Sending…",
         sendLabel: "Send report",
         reason: "Reason",
+        /** Over the reasons. */
+        question: "What is wrong?",
         reasons: {
             harassment: "Harassment or bullying",
             hate: "Hate or threats",
@@ -122,6 +124,8 @@ export const safetyEn = {
         link: "a known scam link",
         file: "a dangerous file",
         word: "a word that isn’t allowed",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "the word “{found}” isn’t allowed",
         cropped: "a cropped photo that can’t be processed (save it as a JPEG first)",
         quoted: "“{found}”",
     },

@@ -6,6 +6,8 @@ export const huddleZh: Strings<typeof huddleEn> = {
     join: "加入",
     joinLabel: "加入抱团通话，已有 {count, plural, other {# 人}}",
     openCall: "打开通话",
+    /** On the mark of the running call. */
+    backToCall: "返回通话",
     full: "此抱团通话已满（{count, plural, other {# 人}}）",
     live: "抱团通话进行中，{count, plural, other {# 人}}",
     preview: {
@@ -114,11 +116,13 @@ export const huddleZh: Strings<typeof huddleEn> = {
         tooMany: "呼叫次数过多，请稍等一分钟。",
     },
     things: {
-        title: "通话中的内容",
-        shown: "通话中的内容：{title}",
+        title: "本次通话中共享",
+        shown: "本次通话中共享：{title}",
         put: "放到通话中",
         putDone: "通话中的每个人现在都能打开",
         takeOff: "从通话中移除",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "对所有人移除？",
         takenOff: "已从通话中移除",
         failed: "操作失败。请重试。",
         taskBy: "任务 · 来自 {name}",
@@ -138,6 +142,8 @@ export const huddleZh: Strings<typeof huddleEn> = {
         isCallingInto: "邀请你加入 {chat} 的通话",
         calling: "{name} 正在呼叫你",
         missed: "未接的抱团通话",
+        /** Under the name, while the call one missed still runs. */
+        running: "通话仍在进行",
         join: "加入",
         notNow: "暂不",
         callBack: "回拨",

@@ -35,7 +35,7 @@ const light = {
     /** The ground of what is chosen in a control of the system, which writes on it in white. */
     pick: "#7c3aed",
     /** The words of the main button of a bar while it cannot be used. */
-    disabledTitle: "#ffffff",
+    disabledTitle: "#8a8692",
     selectedTab: "#7c3aed",
     accentSubtle: "rgba(124,58,237,0.1)",
     danger: "#b91c1c",
