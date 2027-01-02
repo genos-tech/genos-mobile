@@ -461,7 +461,7 @@ test("the form sends only what is different, in one message", async () => {
     await form();
     expect(button("Save")).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("Group name"), "  Design  ");
-    await fireEvent(screen.getByLabelText("Hidden"), "valueChange", true);
+    await fireEvent.press(screen.getByRole("radio", { name: "Only people we invite" }));
     await fireEvent.press(button("Save"));
     await settle();
     expect(server.asked).toEqual([
@@ -470,24 +470,21 @@ test("the form sends only what is different, in one message", async () => {
     expect(mockRouter.back).toHaveBeenCalled();
 });
 
-test("an open group cannot be hidden, and opening one shows it again", async () => {
+test("opening a hidden group to the team shows it again", async () => {
     const server = serve("me", "viewer", { isHidden: true });
     await form();
-    await fireEvent(screen.getByLabelText("Private"), "valueChange", false);
-    const hidden = screen.getByLabelText("Hidden");
-    expect(hidden.props.value).toBe(false);
-    expect(hidden).toBeDisabled();
-    expect(screen.getByText("Turn on Private to hide it.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("radio", { name: "Anyone in the team" }));
+    expect(screen.getByRole("radio", { name: "Only people we invite" })).not.toBeSelected();
     await fireEvent.press(button("Save"));
     await settle();
     expect(server.asked[0]).toContain('"is_private":false,"is_hidden":false');
 });
 
-test("a group with people of another team has no switch to open it", async () => {
+test("a group with people of another team cannot be opened to the team", async () => {
     serve("me", "viewer", { isExternal: true });
     await form();
-    expect(screen.queryByLabelText("Private")).toBeNull();
-    expect(screen.getByLabelText("Hidden")).toBeOnTheScreen();
+    expect(screen.queryByRole("radio", { name: "Anyone in the team" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Only people we invite" })).toBeOnTheScreen();
 });
 
 test("a name is not empty, and nothing written is lost when it is not saved", async () => {

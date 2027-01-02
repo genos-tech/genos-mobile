@@ -1871,12 +1871,15 @@ export const en = {
             title: "Edit group",
             name: "Group name",
             description: "Description",
-            private: "Private",
-            privateHint: "People join by asking the owner. The name shows with a lock.",
-            hidden: "Hidden",
-            hiddenHint:
-                "Only members can see this exists. It is not listed or searchable, and people join by invitation only.",
-            hiddenNeedsPrivate: "Turn on Private to hide it.",
+            /** One question, asked of a group and of a project. */
+            join: {
+                title: "Who can join",
+                anyone: "Anyone in the team",
+                ask: "People who ask",
+                askHint: "The owner says yes or no. The name shows with a lock.",
+                invited: "Only people we invite",
+                invitedHint: "Nobody else sees that it exists.",
+            },
             offline: "No connection. Try again when you’re online.",
             forbidden: "You can’t do this in this chat any more.",
             /** What a screen reader calls the menu of one person. */

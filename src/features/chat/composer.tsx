@@ -10,14 +10,7 @@ import {
     useRef,
     useState,
 } from "react";
-import {
-    Alert,
-    Pressable,
-    StyleSheet,
-    TextInput,
-    useWindowDimensions,
-    View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 
 import { Menu } from "@/components/menu";
 import { Press } from "@/components/press";

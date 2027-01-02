@@ -10,7 +10,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { TextField } from "@/components/text-field";
 import { useDataState } from "@/features/data/data";
-import { Card, SwitchRow } from "@/features/safety/sheet-parts";
+import { PrivacyCard } from "@/features/people/privacy-card";
 import { useMessages } from "@/i18n";
 import { useTestPress } from "@/platform/test-press";
 import { colors, spacing } from "@/theme";
@@ -192,15 +192,13 @@ export function NewChatScreen({ onReady }: { onReady?: () => void }) {
                                     maxLength={100}
                                     returnKeyType="done"
                                 />
-                                <Card>
-                                    <SwitchRow
-                                        first
-                                        title={t.chatPage.manage.private}
-                                        hint={t.chatPage.manage.privateHint}
-                                        value={isPrivate}
-                                        onChange={setIsPrivate}
-                                    />
-                                </Card>
+                                <PrivacyCard
+                                    atMostAsked
+                                    isPrivate={isPrivate}
+                                    isHidden={false}
+                                    busy={busy !== null}
+                                    onChange={(next) => setIsPrivate(next.isPrivate)}
+                                />
                             </View>
                             {/* Also the chosen ones a search hides. */}
                             <Heading text={words.members} count={picked.size} />

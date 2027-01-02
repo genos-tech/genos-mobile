@@ -1896,13 +1896,14 @@ export const fr: Messages = {
             title: "Modifier le groupe",
             name: "Nom du groupe",
             description: "Description",
-            private: "Privé",
-            privateHint:
-                "On le rejoint en le demandant au propriétaire. Le nom s’affiche avec un cadenas.",
-            hidden: "Masqué",
-            hiddenHint:
-                "Seuls les membres voient qu’il existe. Il n’apparaît ni dans les listes ni dans la recherche, et on le rejoint sur invitation uniquement.",
-            hiddenNeedsPrivate: "Activez Privé pour le masquer.",
+            join: {
+                title: "Qui peut rejoindre",
+                anyone: "Toute l’équipe",
+                ask: "Les personnes qui demandent",
+                askHint: "Le propriétaire accepte ou refuse. Le nom porte un cadenas.",
+                invited: "Seulement les personnes invitées",
+                invitedHint: "Personne d’autre ne voit qu’il existe.",
+            },
             offline: "Pas de connexion. Réessayez une fois en ligne.",
             forbidden: "Vous ne pouvez plus faire cela dans ce chat.",
             person: "Gérer {name}",

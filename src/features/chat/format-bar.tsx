@@ -157,7 +157,8 @@ function Swatches({
                                         fontSize: 16,
                                         fontWeight: "700",
                                         color:
-                                            (!ground && editorColor(wordColors, name ?? undefined)) ||
+                                            (!ground &&
+                                                editorColor(wordColors, name ?? undefined)) ||
                                             colors.text,
                                     }}
                                 >

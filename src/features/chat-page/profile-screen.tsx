@@ -147,12 +147,12 @@ export function ChatProfileScreen({ id, onReady }: { id: string; onReady?: () =>
         kind === ChatKind.project
             ? null
             : member.userId === profile.ownerId
-            ? kind === ChatKind.people
-                ? words.creator
-                : t.project.roles.owner
-            : kind === ChatKind.people
-              ? null
-              : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
+              ? kind === ChatKind.people
+                  ? words.creator
+                  : t.project.roles.owner
+              : kind === ChatKind.people
+                ? null
+                : t.project.roles[manage.wanted[member.userId] ?? member.role ?? "viewer"];
 
     const own = words.manage;
     const named = (member: ChatMember) => ({ ...member, name: member.name || t.chat.someone });
