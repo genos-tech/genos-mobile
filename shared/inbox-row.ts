@@ -396,6 +396,16 @@ export function activityRow(
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
     const own = closedByGenos(entry) ? null : ownApp(entry, userId);
+    const sentence = feedSentence(entry, words, chats, userId);
+    const stored = message
+        ? wordsOf(message.body, message.text, rows)
+        : string(meta.firstLineContent);
+    // A task's card can say just its title, which the sentence has said already.
+    const title = string(meta.taskTitle).trim();
+    const said =
+        !!title &&
+        stored.trim() === title &&
+        spoken(sentence).includes(clip(title, TITLE_IN_SENTENCE));
     return {
         // The sentence names the app already, and its mark is the picture.
         ...(!own && viaOf(entry, words)),
@@ -406,8 +416,8 @@ export function activityRow(
                   ? { ai: own.family }
                   : "app"
               : pictureOf(entry.actor, words),
-        sentence: feedSentence(entry, words, chats, userId),
-        text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
+        sentence,
+        text: said ? "" : stored,
         ...(message && { marks: bodyMarks(message.body, rows.refs) }),
         target: feedTarget(entry),
     };

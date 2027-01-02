@@ -47,9 +47,8 @@ const firstItem = (meta: Row): Row =>
 function sentence(meta: Row, words: AiAppWords): string {
     const item = firstItem(meta);
     const displayId = text(item.displayId);
-    const name = [displayId, text(item.title)].filter(Boolean).join(" ");
-    // A comment's task alone: by its title, by its number when there is none.
-    const short = clip(text(item.title), 48) || displayId;
+    // A thing by its title; a task by its number when there is none.
+    const name = clip(text(item.title), 48) || displayId;
     const count = typeof meta.count === "number" ? meta.count : 1;
     const status = text(meta.status);
     const { action } = meta;
@@ -80,9 +79,9 @@ function sentence(meta: Row, words: AiAppWords): string {
         case "commented:note":
             return fill(words.commentedNote);
         case "commented:comment":
-            return fill(words.commented, { name: short });
+            return fill(words.commented, { name });
         case "deleted:comment":
-            return fill(words.deletedComment, { name: short });
+            return fill(words.deletedComment, { name });
         case "deleted:note":
             return fill(words.deletedNote);
         case "deleted:milestone":

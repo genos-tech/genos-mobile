@@ -281,7 +281,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         activity("a", { activityType: 6, surfaceType: 10, channelId: null, message: null, meta });
     const task = { displayId: "KSK-1", title: "Order paper", projectId: 4, taskId: 1 };
     const one = did({ app: "Claude", verb: "created", kind: "task", count: 1, items: [task] });
-    expect(says(one)).toBe("Claude created task KSK-1 Order paper");
+    expect(says(one)).toBe("Claude created task Order paper");
     // It stands out as the name of a person does.
     expect(row(one).sentence).toMatchObject({ before: "", name: "Claude" });
     // Also where a mark for the direction stands in front, as in Arabic.
@@ -294,7 +294,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         },
     };
     expect(row(one, turned).sentence).toMatchObject({ before: "\u200F", name: "Claude" });
-    expect(says(one, ja)).toBe("Claude がタスク KSK-1 Order paper を作成しました");
+    expect(says(one, ja)).toBe("Claude がタスク Order paper を作成しました");
     expect(row(one)).toMatchObject({ text: "", target: { app: { screen: "task", id: "1" } } });
     const two = did({
         app: "Claude",
@@ -358,4 +358,15 @@ test("a repeat that stopped is worded by the app, which names no plan", () => {
     expect(row(stored, ja).text).not.toMatch(/プラン/);
     const nameless = { ...stored, itemOptionals: { kind: "task_repeat", reason: "no_tasks" } };
     expect(row(nameless).text).toBe("");
+});
+
+test("a task's card that says only the title is not said twice", () => {
+    const card = (bodyText: string) =>
+        activity("a", {
+            activityType: 1,
+            message: message({ taskId: 207, body: [], bodyText }),
+            meta: { taskClosed: true, displayId: "KSK-207", taskTitle: "Hours" },
+        });
+    expect(row(card("Hours")).text).toBe("");
+    expect(row(card("Hours: done")).text).toBe("Hours: done");
 });

@@ -18,7 +18,7 @@ export const tidyEs: typeof tidyEn = {
     moveStart: "Inicio → {date}",
     moveDue: "Vence → {date}",
     moveMilestone: "Hito → {date}",
-    moveOther: "{task} → {date}",
+    moveOther: "{task}\n→ {date}",
     pickTask: "Cambiar fecha de la tarea…",
     pickDue: "Cambiar vencimiento…",
     pickMilestone: "Cambiar fecha del hito…",

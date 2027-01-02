@@ -18,7 +18,7 @@ export const tidyAr: typeof tidyEn = {
     moveStart: "البدء ← {date}",
     moveDue: "الاستحقاق ← {date}",
     moveMilestone: "المعلم ← {date}",
-    moveOther: "\u2066{task}\u2069 ← {date}",
+    moveOther: "\u2066{task}\u2069\n← {date}",
     pickTask: "تغيير تاريخ المهمة…",
     pickDue: "تغيير تاريخ الاستحقاق…",
     pickMilestone: "تغيير تاريخ المعلم…",
