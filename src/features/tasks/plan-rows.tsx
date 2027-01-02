@@ -14,13 +14,13 @@ import { format } from "@shared/format";
 import { dayOf, milestonesOf, statusName, statusRow } from "@shared/task-list";
 import type { CustomStatus, Milestone, Sprint } from "@shared/task-server";
 
-import { dueText, StatusIcon, tintOf } from "./status";
+import { dueText, StatusIcon, tintOf, statusWord } from "./status";
 import type { ListRow } from "./task-list";
 
 const ICON = 24;
 const GAP = 12;
 
-function Bar({ closed, total }: { closed: number; total: number }) {
+export function Bar({ closed, total }: { closed: number; total: number }) {
     return (
         <View
             style={{
@@ -56,7 +56,7 @@ function MilestoneLine({
     const done = format(t.tasks.plan.done, { closed, total });
     const label = [
         title,
-        statusName(milestone, names),
+        statusWord(statusName(milestone, names), t),
         done,
         due ? format(t.tasks.said.due, { day: due.text }) : "",
     ];

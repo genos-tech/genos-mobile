@@ -1,5 +1,5 @@
 import type { SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef, type ComponentRef } from "react";
 import { Alert, TextInput, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -8,6 +8,7 @@ import { Press } from "@/components/press";
 import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
+import { useShowField } from "@/features/tasks/field-in-view";
 import { noonOf } from "@/features/capture/use-capture";
 import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Face } from "@/features/people/face";
@@ -58,6 +59,8 @@ interface Props {
     actions: RequestActions;
     /** What is said of a question that was answered here, instead of "Answered: …". */
     answeredText?: (answer: string) => string;
+    /** It stands on the task it is about, which it then neither names nor opens. */
+    here?: boolean;
 }
 
 /** Something that waits for this person's answer. The answer takes the place of the buttons. */
@@ -81,6 +84,7 @@ function QuestionCard({
     offline,
     actions,
     answeredText,
+    here,
 }: Props & { question: Question }) {
     const t = useMessages();
     const said = useSpokenEmoji();
@@ -112,7 +116,7 @@ function QuestionCard({
                         : []),
                 ],
                 [
-                    ...(task ? [{ icon: icons.task, text: task }] : []),
+                    ...(task && !here ? [{ icon: icons.task, text: task }] : []),
                     ...(day
                         ? [
                               {
@@ -124,7 +128,7 @@ function QuestionCard({
                 ],
             ]}
             opens={task}
-            onOpen={target ? () => actions.open(target) : undefined}
+            onOpen={target && !here ? () => actions.open(target) : undefined}
         >
             <Outcome request={request} person="" offline={offline} answeredText={answeredText}>
                 {options.length ? (
@@ -560,9 +564,12 @@ function OwnWords({
 }) {
     const t = useMessages().inbox.question;
     const field = useRef<TextFieldRef>(null);
+    // On a task's page the list must bring the field over the keyboard. Elsewhere it does nothing.
+    const box = useRef<ComponentRef<typeof View>>(null);
+    const show = useShowField();
     useTestPress("inbox-answer", () => field.current?.focus());
     return (
-        <View style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
+        <View ref={box} style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
             <TextInput
                 ref={field}
                 accessibilityLabel={t.write}
@@ -573,6 +580,7 @@ function OwnWords({
                 maxLength={MOST_LETTERS}
                 defaultValue={text}
                 onChangeText={onChange}
+                onFocus={() => show(box.current)}
                 style={[
                     type.body.style,
                     {

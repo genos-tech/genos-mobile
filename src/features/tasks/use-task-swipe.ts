@@ -47,11 +47,15 @@ export function useTaskAct(): (row: TaskRow, act: TaskAct) => void {
             const before = { status: row.status, customStatus: row.customStatus ?? null };
             // The project's own first word for it, where it has several.
             const status = act === "close" ? ("Closed" as const) : ("Open" as const);
-            const words = act === "close" ? t.swipe.closed : t.swipe.reopened;
+            // Closing says what ticking a to-do says.
+            const said =
+                act === "close"
+                    ? format(t.todos.done, { title: row.title })
+                    : format(t.swipe.reopened, { task: row.displayId });
             rowLeaves();
             void save({ status: { status, customStatus: null } }).then((saved) => {
                 if (!saved) return;
-                offerUndo(format(words, { task: row.displayId }), () => {
+                offerUndo(said, () => {
                     rowLeaves();
                     // Its own word may be turned off in the project by now: then the plain one.
                     const plain = { ...before, customStatus: null };

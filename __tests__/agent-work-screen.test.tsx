@@ -144,9 +144,7 @@ test("shows what waits, what runs and what was picked up", async () => {
     expect(screen.getByText("Test the printer")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Finished, 0" })).toBeDisabled();
 
-    // The planned ones: three, then all.
-    expect(screen.queryByText("Planned 4")).toBeNull();
-    await press(/^Show all/);
+    // Four planned: a row that would show one more is that one instead.
     expect(screen.getByText("Planned 4")).toBeOnTheScreen();
 
     // A tap opens a task's updates, and from there the task.

@@ -671,7 +671,6 @@ export const en = {
         close: "Close",
         due: "Due date",
         /** Said after it happened, next to "Undo". */
-        closed: "{task} closed",
         reopened: "{task} reopened",
     },
     pick: {
@@ -742,6 +741,19 @@ export const en = {
         },
     },
     tasks: {
+        allDetails: "All details",
+        statusWords: {
+            Open: "Open",
+            WIP: "In progress",
+            Blocked: "Blocked",
+            Pending: "Pending",
+            Closed: "Closed",
+            Rejected: "Rejected",
+            Deleted: "Deleted",
+        },
+        deleteNamed: "Delete “{title}”?",
+        deleteBody: "Its sub-tasks, comments and files go with it. This app cannot bring it back.",
+        tagsNotLoaded: "The tags could not be loaded",
         plan: {
             views: "View",
             tasks: "Tasks",
@@ -849,7 +861,6 @@ export const en = {
         addOne: "Add…",
         openNamed: "Open “{title}”",
         removeNamed: "Remove “{title}”",
-        moreFields: "More fields",
         noneToChoose: "Nothing to choose from",
         save: "Save",
         someone: "A member",
@@ -983,6 +994,8 @@ export const en = {
         add: "Add a to-do",
         newWords: "New to-do",
         closeAdd: "Done",
+        addIt: "Add",
+        fromChat: "From a chat",
         clearTag: "Show all to-dos again",
         /** Said after it happened, next to "Undo". */
         done: "Done: {title}",
@@ -2035,6 +2048,7 @@ export const en = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} is not in this project and can’t see this task.",
         inside: "In this project",
         mark: "Not in this project",
         addToProject: "Add to project",

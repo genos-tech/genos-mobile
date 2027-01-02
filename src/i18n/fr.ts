@@ -667,7 +667,6 @@ export const fr: Messages = {
         reopen: "Rouvrir",
         close: "Clôturer",
         due: "Échéance",
-        closed: "{task} clôturée",
         reopened: "{task} rouverte",
     },
     pick: {
@@ -746,6 +745,20 @@ export const fr: Messages = {
         },
     },
     tasks: {
+        allDetails: "Tous les détails",
+        statusWords: {
+            Open: "Ouvert",
+            WIP: "En cours",
+            Blocked: "Bloqué",
+            Pending: "En attente",
+            Closed: "Clôturé",
+            Rejected: "Rejetée",
+            Deleted: "Supprimée",
+        },
+        deleteNamed: "Supprimer « {title} » ?",
+        deleteBody:
+            "Ses sous-tâches, commentaires et fichiers partent avec. Cette app ne peut pas la récupérer.",
+        tagsNotLoaded: "Impossible de charger les étiquettes",
         plan: {
             views: "Affichage",
             tasks: "Tâches",
@@ -864,7 +877,6 @@ export const fr: Messages = {
         addOne: "Ajouter…",
         openNamed: "Ouvrir « {title} »",
         removeNamed: "Retirer « {title} »",
-        moreFields: "Plus de champs",
         noneToChoose: "Aucun choix disponible",
         save: "Enregistrer",
         someone: "Un membre",
@@ -1001,6 +1013,8 @@ export const fr: Messages = {
         add: "Ajouter une tâche à faire",
         newWords: "Nouvelle tâche à faire",
         closeAdd: "Terminé",
+        addIt: "Ajouter",
+        fromChat: "D’une discussion",
         clearTag: "Afficher de nouveau tous les to-dos",
         done: "Terminée : {title}",
         notSaved: "Non enregistré",
@@ -2069,6 +2083,7 @@ export const fr: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} n’est pas dans ce projet et ne peut pas voir cette tâche.",
         inside: "Dans ce projet",
         mark: "Pas dans ce projet",
         addToProject: "Ajouter au projet",

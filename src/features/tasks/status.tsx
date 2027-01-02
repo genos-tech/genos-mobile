@@ -173,6 +173,12 @@ export function PriorityBars({ priority, scale = 1 }: { priority: string; scale?
     );
 }
 
+/** A built-in status in the person's language. A name a project gave its own is shown as it is. */
+export function statusWord(name: string, t: Messages): string {
+    const words: Record<string, string> = t.tasks.statusWords;
+    return Object.prototype.hasOwnProperty.call(words, name) ? words[name]! : name;
+}
+
 export function priorityName(priority: string, t: Messages): string {
     const names: Record<string, string> = t.tasks.priorities;
     return names[priority.toLowerCase()] ?? priority;

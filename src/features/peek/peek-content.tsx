@@ -20,7 +20,7 @@ import { useNotes } from "@/features/notes/use-notes";
 import { useFolds } from "@/features/safety/use-folds";
 import { useBlockedIds } from "@/features/safety/use-safety";
 import { useSessionState } from "@/features/session/session";
-import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
+import { PriorityBars, priorityName, StatusIcon, statusWord } from "@/features/tasks/status";
 import { TaskSkeleton } from "@/features/tasks/task-skeleton";
 import { usePage } from "@/features/tasks/use-tasks";
 import { chatPicture } from "@/features/pictures/use-picture";
@@ -392,7 +392,7 @@ function TaskPeek({ id }: { id: string }) {
             <View style={{ gap: spacing.sm, padding: spacing.md }}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
                     <ThemedText variant="secondary">
-                        {statusName(task, page.value.statuses)}
+                        {statusWord(statusName(task, page.value.statuses), t)}
                     </ThemedText>
                     {task.priority ? (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>

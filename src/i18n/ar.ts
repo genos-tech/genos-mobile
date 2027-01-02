@@ -669,7 +669,6 @@ export const ar: Messages = {
         reopen: "إعادة فتح",
         close: "إغلاق",
         due: "تاريخ الاستحقاق",
-        closed: "أُغلقت {task}",
         reopened: "أُعيد فتح {task}",
     },
     pick: {
@@ -745,6 +744,20 @@ export const ar: Messages = {
         },
     },
     tasks: {
+        allDetails: "كل التفاصيل",
+        statusWords: {
+            Open: "مفتوحة",
+            WIP: "قيد التنفيذ",
+            Blocked: "محظورة",
+            Pending: "معلّقة",
+            Closed: "مغلقة",
+            Rejected: "مرفوضة",
+            Deleted: "محذوفة",
+        },
+        deleteNamed: "حذف “{title}”؟",
+        deleteBody:
+            "ستُحذف معها مهامها الفرعية وتعليقاتها وملفاتها. لا يمكن لهذا التطبيق استرجاعها.",
+        tagsNotLoaded: "تعذّر تحميل الوسوم",
         plan: {
             views: "العرض",
             tasks: "المهام",
@@ -864,7 +877,6 @@ export const ar: Messages = {
         addOne: "إضافة…",
         openNamed: "فتح «{title}»",
         removeNamed: "إزالة «{title}»",
-        moreFields: "حقول أخرى",
         noneToChoose: "لا يوجد ما يمكن اختياره",
         save: "حفظ",
         someone: "أحد الأعضاء",
@@ -1001,6 +1013,8 @@ export const ar: Messages = {
         add: "إضافة مهمة",
         newWords: "مهمة جديدة",
         closeAdd: "تم",
+        addIt: "إضافة",
+        fromChat: "من محادثة",
         clearTag: "عرض كل المهام مجددًا",
         done: "تم: {title}",
         notSaved: "لم يتم الحفظ",
@@ -2055,6 +2069,7 @@ export const ar: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} ليس في هذا المشروع ولا يمكنه رؤية هذه المهمة.",
         inside: "في هذا المشروع",
         mark: "ليس في هذا المشروع",
         addToProject: "إضافة إلى المشروع",

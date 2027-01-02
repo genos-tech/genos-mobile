@@ -149,7 +149,30 @@ export async function fillWithTestInbox(
     const now = Date.now();
     // A question that is answered in own words, for the picture with the keyboard open.
     const words = Settings.get("genosTestInbox") === "words";
+    // For the picture of a task that an AI app has asked about.
+    const asked: Entry[] =
+        Settings.get("genosTestTask") === "question"
+            ? [
+                  {
+                      kind: "question",
+                      key: "test-inbox-task",
+                      at: now - 2 * MINUTE,
+                      taskId: "test-task-214",
+                      commentId: 1,
+                      displayId: "KSK-214",
+                      title: t.task,
+                      text: t.question,
+                      options: ["80 mm", "58 mm"],
+                      recommendation: t.why,
+                      recommendedOption: "80 mm",
+                      due: null,
+                      askedBy: { userId, name: "Mika Lund" },
+                      app: "Claude",
+                  },
+              ]
+            : [];
     const entries: Entry[] = [
+        ...asked,
         {
             kind: "question",
             key: "test-inbox-1",

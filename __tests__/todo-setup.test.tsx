@@ -235,7 +235,8 @@ test("a tag has its own color wherever it is shown, with words that can be read 
     const { view } = await show(<TagsScreen />, server);
     expect(look("Sales")).toEqual(["#ffd400", "black"]);
     // Grey without one of its own, as on the web.
-    expect(look("Plain")).toEqual(["#808080", "white"]);
+    // White on this grey is under 4.5 to 1.
+    expect(look("Plain")).toEqual(["#808080", "black"]);
     await view.unmount();
     const list = await show(<RepeatsScreen />, server);
     expect(look("Sales")).toEqual(["#ffd400", "black"]);
@@ -248,7 +249,8 @@ test("a tag has its own color wherever it is shown, with words that can be read 
     expect(asked).toMatchObject([
         { title: "Tag", names: ["Sales", "Plain", "No tag"], ticked: ["Sales"] },
     ]);
-    expect(look("Plain")).toEqual(["#808080", "white"]);
+    // White on this grey is under 4.5 to 1.
+    expect(look("Plain")).toEqual(["#808080", "black"]);
     await press("Save");
     await waitFor(() => expect(server.schedules[0]).toMatchObject({ categoryId: 4 }));
 });

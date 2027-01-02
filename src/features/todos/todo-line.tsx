@@ -22,7 +22,7 @@ import { VIA_APP_NAMES } from "@shared/via-app";
 
 import { Check } from "./check";
 import { TodoTagChip } from "./tag-chip";
-import { sourceKind, todoActions, type TodoActs } from "./use-todo-acts";
+import { sourceKind, sourceName, todoActions, type TodoActs } from "./use-todo-acts";
 import type { Tick } from "./use-todos";
 
 const ICON = 24;
@@ -81,7 +81,7 @@ export const TodoLine = memo(function TodoLine({
         coming || day,
         reminder && format(said.reminder, { time: reminder }),
         tag ? format(said.tag, { name: tag.name }) : "",
-        source?.from ?? "",
+        source ? sourceName(t, source) : "",
         hasNotes ? said.notes : "",
         via,
         todo.refused ? t.todos.notSaved : todo.waits ? said.waits : "",
@@ -110,7 +110,7 @@ export const TodoLine = memo(function TodoLine({
             >
                 <Meta
                     icon={sourceKind(t, source).icon}
-                    text={source.from}
+                    text={sourceName(t, source)}
                     color={done ? quiet : colors.accentText}
                 />
             </Pressable>

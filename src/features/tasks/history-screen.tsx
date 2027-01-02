@@ -12,7 +12,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing } from "@/theme";
 import type { Change, TaskPage } from "@shared/task-server";
 
-import { effortName, priorityName } from "./status";
+import { effortName, priorityName, statusWord } from "./status";
 import { useTasks } from "./use-tasks";
 
 export function HistoryScreen({ id }: { id: string }) {
@@ -55,7 +55,7 @@ export function HistoryScreen({ id }: { id: string }) {
         if (action === "status_changed") {
             // In the project's own word for it, where it has one.
             const own = statuses?.find((one) => one.status === value && one.isDefault);
-            return own?.name ?? value;
+            return statusWord(own?.name ?? value, t);
         }
         if (action === "priority_changed") return priorityName(value, t);
         if (action === "effort_changed") return effortName(value, t);

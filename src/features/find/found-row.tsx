@@ -9,7 +9,7 @@ import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
 import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openScreen } from "@/features/links/open-address";
-import { StatusIcon } from "@/features/tasks/status";
+import { StatusIcon, statusWord } from "@/features/tasks/status";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, icons, spacing, useIconScale, useLargeText } from "@/theme";
@@ -78,7 +78,7 @@ export const FoundRow = memo(function FoundRow({
             title = found.title;
             below = [found.displayId, found.project, found.milestone && t.tasks.milestone];
             line = found.line;
-            kind = found.status ?? t.find.kinds.task;
+            kind = found.status ? statusWord(found.status, t) : t.find.kinds.task;
             break;
         case "note":
             title = found.title || t.notes.untitled;

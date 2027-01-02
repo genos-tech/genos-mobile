@@ -14,13 +14,21 @@ import { working } from "@/features/working/working";
 import { haptics } from "@/platform/haptics";
 import { colors, useIconScale } from "@/theme";
 import { ApiError } from "@shared/api";
-import { assignable } from "@shared/assignees";
+import { assignable, inProject } from "@shared/assignees";
 import type { Person } from "@shared/mentions";
 import { statusChoices, urgency } from "@shared/task-list";
 import { EFFORTS, PRIORITIES, type TaskChange, type TaskPage } from "@shared/task-server";
 
 import { TagChip } from "./tag-chip";
-import { effortColor, effortName, priorityName, prioritySymbol, STATUS, tintOf } from "./status";
+import {
+    effortColor,
+    effortName,
+    priorityName,
+    prioritySymbol,
+    STATUS,
+    tintOf,
+    statusWord,
+} from "./status";
 import { useOutsiders } from "./use-outsiders";
 import { useOffline, useTasks } from "./use-tasks";
 
@@ -67,7 +75,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     /** For a menu at the row. The one that is set is ticked, and choosing it changes nothing. */
     const statusItems: MenuItem[] = statusChoices(task, statuses).map(
         ({ name, status, customStatus, current, own }) => ({
-            title: name,
+            title: statusWord(name, t),
             icon: STATUS[status].icon as string,
             color: tintOf(own) ?? colors[STATUS[status].color],
             chosen: current,
@@ -199,7 +207,12 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         const known = await tasks.tags(task.projectId);
         setAsking(null);
         if (!inFront.current) return;
-        if (!known) return say(tasks.isOffline() ? "offline" : "failed");
+        if (!known) {
+            return Alert.alert(t.tasks.tagsNotLoaded, undefined, [
+                { text: t.chat.cancel, style: "cancel" },
+                { text: t.error.retry, onPress: () => void tags() },
+            ]);
+        }
         const on = new Map((task.tags ?? []).map((tag) => [tag.name, tag]));
         // Also one the project no longer has: it can still be taken off.
         const all = [
@@ -227,7 +240,10 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
     const collaborators = async () => {
         if (!tasks || task.projectId === null) return;
         setAsking("collaborators");
-        const people = await tasks.people(task.projectId);
+        const [people, { project }] = await Promise.all([
+            tasks.people(task.projectId),
+            outsiders.read(task.projectId),
+        ]);
         setAsking(null);
         if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
@@ -235,15 +251,25 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         const all = [
             ...new Map([...people, ...on.values()].map((one) => [one.userId, one])).values(),
         ];
+        // Marked as the assignee's sheet marks them: they cannot see the task.
+        const isOutside = (one: Person) => !!project && !inProject(project, one.userId);
+        const marked = all.some(isOutside);
         openPick(router, {
             title: t.tasks.collaborators,
             search: t.newChat.search,
             people: true,
             multiple: true,
-            options: all.map((person) => ({
-                ...personOption(person),
-                selected: on.has(person.userId),
-            })),
+            options: [...all]
+                .sort((a, b) => Number(isOutside(a)) - Number(isOutside(b)))
+                .map((person) => ({
+                    ...personOption(person),
+                    selected: on.has(person.userId),
+                    part: !marked
+                        ? undefined
+                        : isOutside(person)
+                          ? t.outsider.mark
+                          : t.outsider.inside,
+                })),
             onPick: (key) => {
                 const collaboratorsWas = all.filter((one) => on.has(one.userId));
                 if (!on.delete(key)) on.set(key, all.find((one) => one.userId === key)!);

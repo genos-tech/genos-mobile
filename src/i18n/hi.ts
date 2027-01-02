@@ -666,7 +666,6 @@ export const hi: Messages = {
         reopen: "फिर खोलें",
         close: "बंद करें",
         due: "देय तिथि",
-        closed: "{task} बंद किया गया",
         reopened: "{task} फिर से खोला गया",
     },
     pick: {
@@ -744,6 +743,19 @@ export const hi: Messages = {
         },
     },
     tasks: {
+        allDetails: "सारी जानकारी",
+        statusWords: {
+            Open: "ओपन",
+            WIP: "प्रगति पर",
+            Blocked: "अवरुद्ध",
+            Pending: "लंबित",
+            Closed: "बंद",
+            Rejected: "अस्वीकृत",
+            Deleted: "हटाया गया",
+        },
+        deleteNamed: "“{title}” हटाएँ?",
+        deleteBody: "इसके सब-टास्क, कमेंट और फ़ाइलें भी हटेंगी। यह ऐप इसे वापस नहीं ला सकता।",
+        tagsNotLoaded: "टैग लोड नहीं हो सके",
         plan: {
             views: "व्यू",
             tasks: "टास्क",
@@ -862,7 +874,6 @@ export const hi: Messages = {
         addOne: "जोड़ें…",
         openNamed: "“{title}” खोलें",
         removeNamed: "“{title}” हटाएँ",
-        moreFields: "और फ़ील्ड",
         noneToChoose: "चुनने के लिए कुछ नहीं",
         save: "सहेजें",
         someone: "एक सदस्य",
@@ -998,6 +1009,8 @@ export const hi: Messages = {
         add: "टू-डू जोड़ें",
         newWords: "नया टू-डू",
         closeAdd: "हो गया",
+        addIt: "जोड़ें",
+        fromChat: "चैट से",
         clearTag: "सभी टू-डू फिर दिखाएँ",
         done: "पूरा हुआ: {title}",
         notSaved: "सहेजा नहीं गया",
@@ -2057,6 +2070,7 @@ export const hi: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} इस प्रोजेक्ट में नहीं हैं और यह टास्क नहीं देख सकते।",
         inside: "इस प्रोजेक्ट में",
         mark: "इस प्रोजेक्ट में नहीं",
         addToProject: "प्रोजेक्ट में जोड़ें",

@@ -2,6 +2,7 @@
  * The repeat of a project task: how often, on which days, how early the task is made, the dates
  * that follow, and pausing or stopping it. Nothing changes before "Save", but "Stop", which asks.
  */
+import { openScreen } from "@/features/links/open-address";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
@@ -240,16 +241,20 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
                         place={{ first: false, last: false }}
                         onSheet
                         name={words.onDay}
-                        value={String(shown.monthDay)}
+                        value={format(words.dayValue, { day: shown.monthDay ?? 1 })}
                         disabled={locked}
                         onPress={() =>
                             openPick(router, {
                                 title: words.onDay,
                                 options: Array.from({ length: 31 }, (_, index) => ({
                                     key: String(index + 1),
-                                    name: String(index + 1),
+                                    name: format(words.dayValue, { day: index + 1 }),
                                     selected: index + 1 === shown.monthDay,
-                                    shown: <ThemedText>{index + 1}</ThemedText>,
+                                    shown: (
+                                        <ThemedText>
+                                            {format(words.dayValue, { day: index + 1 })}
+                                        </ThemedText>
+                                    ),
                                 })),
                                 onPick: (key) => set({ monthDay: Number(key) }),
                             })
@@ -298,7 +303,7 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
                     <Card>
                         <SwitchRow
                             first
-                            title={words.paused}
+                            title={words.pauseSwitch}
                             value={paused}
                             // Without the right to set one, it can be paused and not resumed.
                             disabled={busy || (!planAllows && paused && !pausing)}
@@ -308,6 +313,17 @@ function Form({ id, answer }: { id: string; answer: RepeatAnswer }) {
                             }}
                         />
                     </Card>
+                    {repeat.earlierOpen?.taskId ? (
+                        <Button
+                            variant="link"
+                            title={`${words.earlier} · ${format(words.earlierOpen, { count: repeat.earlierOpen.count })}`}
+                            onPress={() => {
+                                const { taskId } = repeat.earlierOpen!;
+                                router.back();
+                                openScreen({ screen: "task", id: taskId! });
+                            }}
+                        />
+                    ) : null}
                     <Button variant="danger" title={words.stop} disabled={busy} onPress={stop} />
                 </>
             ) : null}

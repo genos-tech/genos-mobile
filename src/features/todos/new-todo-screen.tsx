@@ -128,6 +128,7 @@ export function NewTodoScreen() {
                 autoFocus
                 multiline
                 scrollEnabled={false}
+                maxFontSizeMultiplier={2.5}
                 maxLength={TODO_TITLE_LENGTH}
                 returnKeyType="next"
                 // The keyboard stays for the next one.
@@ -203,7 +204,11 @@ export function NewTodoScreen() {
                     {said?.text ?? ""}
                 </ThemedText>
                 {/* What is in the field is added as the sheet closes. */}
-                <Button variant="link" title={t.todos.closeAdd} onPress={() => router.back()} />
+                <Button
+                    variant="link"
+                    title={text.trim() ? t.todos.addIt : t.todos.closeAdd}
+                    onPress={() => router.back()}
+                />
             </View>
         </View>
     );

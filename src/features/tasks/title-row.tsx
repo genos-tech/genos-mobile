@@ -57,6 +57,8 @@ export function TitleRow({
                 onChangeText={setText}
                 onBlur={done}
                 selectionColor={colors.accent}
+                // As far as the title it stands for grows.
+                maxFontSizeMultiplier={2.5}
                 style={[type.title.style, { padding: 0 }]}
             />
         );

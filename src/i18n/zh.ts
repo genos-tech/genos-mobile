@@ -666,7 +666,6 @@ export const zh: Messages = {
         reopen: "重新打开",
         close: "关闭",
         due: "截止日期",
-        closed: "已关闭 {task}",
         reopened: "已重新打开 {task}",
     },
     pick: {
@@ -742,6 +741,19 @@ export const zh: Messages = {
         },
     },
     tasks: {
+        allDetails: "全部详情",
+        statusWords: {
+            Open: "待处理",
+            WIP: "进行中",
+            Blocked: "已阻塞",
+            Pending: "搁置",
+            Closed: "已关闭",
+            Rejected: "已拒绝",
+            Deleted: "已删除",
+        },
+        deleteNamed: "删除“{title}”？",
+        deleteBody: "子任务、评论和文件会一并删除。此应用无法恢复。",
+        tagsNotLoaded: "无法加载标签",
         plan: {
             views: "视图",
             tasks: "任务",
@@ -860,7 +872,6 @@ export const zh: Messages = {
         addOne: "添加…",
         openNamed: "打开“{title}”",
         removeNamed: "移除“{title}”",
-        moreFields: "更多字段",
         noneToChoose: "没有可选项",
         save: "保存",
         someone: "某位成员",
@@ -996,6 +1007,8 @@ export const zh: Messages = {
         add: "添加待办",
         newWords: "新待办",
         closeAdd: "完成",
+        addIt: "添加",
+        fromChat: "来自聊天",
         clearTag: "重新显示全部待办",
         done: "已完成：{title}",
         notSaved: "未保存",
@@ -2034,6 +2047,7 @@ export const zh: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} 不在此项目中，看不到此任务。",
         inside: "此项目中",
         mark: "不在此项目中",
         addToProject: "添加到项目",

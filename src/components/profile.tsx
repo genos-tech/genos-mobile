@@ -13,7 +13,6 @@ import { ThemedText } from "./themed-text";
 
 /** The picture of the page's head. */
 export const HEAD_PICTURE = 84;
-const FACE = 36;
 const ICON = 22;
 const GAP = 12;
 
@@ -60,6 +59,9 @@ export function ProfileHead({
     );
 }
 
+/** The width of a person's picture in their row. */
+export const PERSON_PICTURE = 36;
+
 /** One person, with what they are here at the end. */
 export function PersonRow({
     place,
@@ -87,7 +89,7 @@ export function PersonRow({
     return (
         <CardRow
             {...place}
-            indent={FACE + GAP}
+            indent={PERSON_PICTURE + GAP}
             label={[name, role, detail].filter(Boolean).join(", ")}
             onPress={onPress}
             // The row is one thing to a screen reader, so the menu in it is an action of the row.
@@ -108,7 +110,7 @@ export function PersonRow({
                 paddingVertical: 9,
             }}
         >
-            <Avatar name={name} size={FACE} userId={userId} path={picture} />
+            <Avatar name={name} size={PERSON_PICTURE} userId={userId} path={picture} />
             <View
                 style={{
                     flex: 1,
@@ -229,7 +231,10 @@ export function ActionRow({
     busy,
     onPress,
     onSheet,
+    iconRoom,
 }: {
+    /** The room of the symbol, where the rows above have a picture: the words then line up. */
+    iconRoom?: number;
     place: Place;
     icon: SymbolViewProps["name"];
     text: string;
@@ -249,7 +254,7 @@ export function ActionRow({
         <CardRow
             {...place}
             onSheet={onSheet}
-            indent={ICON * scale + GAP}
+            indent={(iconRoom ?? ICON * scale) + GAP}
             label={[text, value, detail].filter(Boolean).join(", ")}
             busy={busy}
             on={on}
@@ -262,7 +267,7 @@ export function ActionRow({
                 paddingVertical: spacing.sm,
             }}
         >
-            <View style={{ width: ICON * scale, alignItems: "center" }}>
+            <View style={{ width: iconRoom ?? ICON * scale, alignItems: "center" }}>
                 <SymbolView
                     name={icon}
                     tintColor={color === "text" ? colors.textSecondary : colors[color]}

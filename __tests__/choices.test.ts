@@ -44,6 +44,7 @@ const CHOSEN = {
     notes: { section: "team", folder: 12 },
     notesAll: { favorites: true, recent: false },
     showAll: ["notes:task:3"],
+    taskDetails: true,
 } as const;
 
 test("what was chosen is there again, and nothing else is kept", async () => {

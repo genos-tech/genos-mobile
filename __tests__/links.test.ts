@@ -59,7 +59,9 @@ test.each([
     ["https://genosai.dev/accept-invite?token=Ab_9-x", "/join-team"],
     ["https://genosai.dev/accept-invite/?from=mail&token=Ab_9-x", "/join-team"],
 ])("%s opens %s", (url, route) => {
-    expect(redirectSystemPath({ path: url, initial: true })).toBe(route);
+    // A project's page is in every tab: one that opens the app says which.
+    const opens = route.startsWith("/project/") ? `/(tabs)/(tasks)${route}` : route;
+    expect(redirectSystemPath({ path: url, initial: true })).toBe(opens);
 });
 
 test.each([
