@@ -28,6 +28,7 @@ export const fr: Messages = {
         title: "Saisie rapide",
         placeholder: "Que voulez-vous retenir ?",
         placeholderTask: "Qu’y a-t-il à faire ?",
+        small: "Noter",
         line: "Notez quelque chose…",
         kinds: {
             todo: "À faire",

@@ -28,6 +28,7 @@ export const es: Messages = {
         title: "Captura rápida",
         placeholder: "¿Qué quieres recordar?",
         placeholderTask: "¿Qué hay que hacer?",
+        small: "Anotar",
         line: "Anota algo…",
         kinds: {
             todo: "Por hacer",

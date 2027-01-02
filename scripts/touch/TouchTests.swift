@@ -127,8 +127,12 @@ final class TouchTests: LaunchingTestCase {
             ("/notes", "Notes", nil), ("/project/1", "Chats", nil),
         ] as [(String, String, String?)] {
             open(path)
+            // In Chats it is a small button with fewer words.
             let line = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS 'Write something down'")).firstMatch
+                .matching(
+                    NSPredicate(
+                        format: "label CONTAINS 'Write something down' OR label == 'Write down'")
+                ).firstMatch
             let there = line.waitForExistence(timeout: 90)
             if !there { print(app.debugDescription) }
             XCTAssertTrue(there, path)

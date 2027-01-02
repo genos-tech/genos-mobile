@@ -23,3 +23,11 @@ test.each([
     await fireEvent.press(screen.getByRole("button", { name }));
     expect(router.push).toHaveBeenLastCalledWith(path);
 });
+
+test("in Chats writing down is a small button, not a box to write in", async () => {
+    await render(<GenosLine small />);
+    expect(screen.queryByText("Write something down…")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Write down" }));
+    expect(router.push).toHaveBeenLastCalledWith("/capture");
+    expect(screen.getByRole("button", { name: "Ask Genos" })).toBeOnTheScreen();
+});

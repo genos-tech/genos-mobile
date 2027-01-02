@@ -28,6 +28,7 @@ export const hi: Messages = {
         title: "झटपट लिखें",
         placeholder: "आप क्या याद रखना चाहते हैं?",
         placeholderTask: "क्या करना है?",
+        small: "लिख लें",
         line: "कुछ लिख लें…",
         kinds: {
             todo: "टू-डू",

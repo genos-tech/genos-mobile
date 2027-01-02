@@ -24,6 +24,8 @@ export const en = {
         title: "Quick capture",
         placeholder: "What do you want to remember?",
         placeholderTask: "What needs to be done?",
+        /** The same on a small button. */
+        small: "Write down",
         line: "Write something down…",
         kinds: {
             todo: "To-Do",

@@ -28,6 +28,7 @@ export const zh: Messages = {
         title: "快速记录",
         placeholder: "你想记下什么？",
         placeholderTask: "要做什么？",
+        small: "记一下",
         line: "记点什么…",
         kinds: {
             todo: "待办",

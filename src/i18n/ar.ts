@@ -28,6 +28,7 @@ export const ar: Messages = {
         title: "تدوين سريع",
         placeholder: "ما الذي تريد تذكّره؟",
         placeholderTask: "ما الذي يجب إنجازه؟",
+        small: "دوّن",
         line: "دوّن شيئًا…",
         kinds: {
             todo: "مهام اليوم",

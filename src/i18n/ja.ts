@@ -24,6 +24,7 @@ export const ja: Messages = {
         title: "クイックメモ",
         placeholder: "何を書き留めますか？",
         placeholderTask: "何をしますか？",
+        small: "メモする",
         line: "書き留める…",
         kinds: {
             todo: "To-Do",

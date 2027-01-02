@@ -35,6 +35,9 @@ export default function TabsLayout() {
     const [writing, setWriting] = useState(asks);
     // A sheet over a chat is not a page of a tab: under it the bar stays as it was.
     if (segments[0] === "(tabs)" && asks !== writing) setWriting(asks);
+    const chats = segments.includes("(chats)");
+    const [inChats, setInChats] = useState(chats);
+    if (segments[0] === "(tabs)" && chats !== inChats) setInChats(chats);
     // At large text the line covers most of what is left to read, so it steps aside for a scroll.
     const large = useLargeText();
     const scrolled = useListMoving() && large;
@@ -53,7 +56,7 @@ export default function TabsLayout() {
         >
             {hasTabBarAccessory && !writing && !scrolled ? (
                 <NativeTabs.BottomAccessory>
-                    <GenosLine />
+                    <GenosLine small={inChats} />
                 </NativeTabs.BottomAccessory>
             ) : null}
             {TABS.map((tab) => (

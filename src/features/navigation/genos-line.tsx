@@ -2,6 +2,9 @@
  * The line above the tab bar on every tab: write something down on the left, ask Genos on the
  * right. Two buttons, because asking uses AI credits and writing down does not. The system gives
  * it its glass. It stays in its place while scrolling, as the tab bar does.
+ *
+ * In Chats a wide line would look like the box a message is written in, so writing down is a small
+ * button there.
  */
 import { router, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
@@ -23,7 +26,7 @@ import { format } from "@shared/format";
 
 import genosMark from "../../../assets/genos-mark.png";
 
-export function GenosLine() {
+export function GenosLine({ small }: { small?: boolean }) {
     const t = useMessages();
     const placement = NativeTabs.BottomAccessory.usePlacement();
     const capture = useCaptureActions();
@@ -46,6 +49,8 @@ export function GenosLine() {
         } else announce(t.capture.notUndone);
     };
     const size = useSize(() => markCheck("genosLine", placement));
+    /** Nothing to say: only the way to write something down. */
+    const button = small && !row && !notice && !toCheck;
     return (
         <View
             {...size}
@@ -57,59 +62,95 @@ export function GenosLine() {
                 backgroundColor: colors.onGlass,
             }}
         >
-            <Press
-                // Named by what it shows, so Voice Control can press it by saying that.
-                accessibilityRole="button"
-                onPress={() => router.push("/capture")}
-                style={{
-                    flex: 1,
-                    minHeight: MIN_TOUCH,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.sm,
-                    paddingStart: spacing.md,
-                }}
-            >
-                <SymbolView
-                    name={
-                        row
-                            ? "checkmark.circle.fill"
-                            : notice
-                              ? notice.kind === "saved"
-                                  ? "checkmark.circle.fill"
-                                  : "clock"
-                              : toCheck
-                                ? "exclamationmark.circle.fill"
-                                : "pencil.line"
-                    }
-                    tintColor={
-                        row || notice?.kind === "saved"
-                            ? colors.ok
-                            : !notice && toCheck
-                              ? colors.danger
-                              : colors.textSecondary
-                    }
-                    size={18}
-                />
-                <ThemedText
-                    variant="callout"
-                    numberOfLines={1}
-                    // The system fixes the line's height, so the text cannot grow without end.
-                    maxFontSizeMultiplier={1.3}
+            {button ? (
+                <View style={{ flex: 1, alignItems: "flex-start", paddingStart: spacing.xs }}>
+                    <Press
+                        accessibilityRole="button"
+                        onPress={() => router.push("/capture")}
+                        style={{ minHeight: MIN_TOUCH, justifyContent: "center" }}
+                    >
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: spacing.xs,
+                                paddingHorizontal: spacing.md,
+                                minHeight: 34,
+                                borderRadius: radius.full,
+                                backgroundColor: colors.accentSubtle,
+                            }}
+                        >
+                            <SymbolView
+                                name="pencil.line"
+                                tintColor={colors.accentText}
+                                size={16}
+                            />
+                            <ThemedText
+                                variant="callout"
+                                numberOfLines={1}
+                                maxFontSizeMultiplier={1.3}
+                                style={{ color: colors.accentText, fontWeight: "600" }}
+                            >
+                                {t.capture.small}
+                            </ThemedText>
+                        </View>
+                    </Press>
+                </View>
+            ) : (
+                <Press
+                    // Named by what it shows, so Voice Control can press it by saying that.
+                    accessibilityRole="button"
+                    onPress={() => router.push("/capture")}
                     style={{
-                        flexShrink: 1,
-                        color: row || notice || toCheck ? colors.text : colors.textSecondary,
+                        flex: 1,
+                        minHeight: MIN_TOUCH,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: spacing.sm,
+                        paddingStart: spacing.md,
                     }}
                 >
-                    {row
-                        ? row.text
-                        : notice
-                          ? noticeText(notice)
-                          : toCheck
-                            ? format(t.capture.check, { count: toCheck })
-                            : t.capture.line}
-                </ThemedText>
-            </Press>
+                    <SymbolView
+                        name={
+                            row
+                                ? "checkmark.circle.fill"
+                                : notice
+                                  ? notice.kind === "saved"
+                                      ? "checkmark.circle.fill"
+                                      : "clock"
+                                  : toCheck
+                                    ? "exclamationmark.circle.fill"
+                                    : "pencil.line"
+                        }
+                        tintColor={
+                            row || notice?.kind === "saved"
+                                ? colors.ok
+                                : !notice && toCheck
+                                  ? colors.danger
+                                  : colors.textSecondary
+                        }
+                        size={18}
+                    />
+                    <ThemedText
+                        variant="callout"
+                        numberOfLines={1}
+                        // The system fixes the line's height, so the text cannot grow without end.
+                        maxFontSizeMultiplier={1.3}
+                        style={{
+                            flexShrink: 1,
+                            color: row || notice || toCheck ? colors.text : colors.textSecondary,
+                        }}
+                    >
+                        {row
+                            ? row.text
+                            : notice
+                              ? noticeText(notice)
+                              : toCheck
+                                ? format(t.capture.check, { count: toCheck })
+                                : t.capture.line}
+                    </ThemedText>
+                </Press>
+            )}
             {row ? (
                 row.undo && <UndoButton title={t.capture.undo} onPress={row.undo} />
             ) : notice?.canUndo ? (
