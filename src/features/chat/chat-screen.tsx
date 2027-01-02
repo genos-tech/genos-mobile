@@ -176,12 +176,8 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
-        me,
-        times,
-        openThread,
-        archived
-    );
+    const { menu, rows, reportItems, openAt, editing, stopEditing, save, copied } =
+        useMessageActions(me, times, openThread, archived);
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
     // Report and block, for the pictures: the newest message that can be reported.
@@ -210,6 +206,8 @@ export function ChatScreen({
     );
     const answered = messages.find(({ replyCount }) => Number(replyCount) > 0);
     useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
+    useTestPress("message-menu-keep", answered ? () => openAt(answered, "keep") : null);
+    useTestPress("message-menu-more", newest ? () => openAt(newest, "more") : null);
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {

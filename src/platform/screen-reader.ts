@@ -26,6 +26,11 @@ export function readFrom(part: () => HostInstance | null): () => void {
     return () => clearTimeout(timer);
 }
 
+/** Moves the reader to one part at once, where the part it was on has gone. */
+export function focusOn(view: HostInstance | null): void {
+    if (view && reading) AccessibilityInfo.sendAccessibilityEvent(view, "focus");
+}
+
 /** Reads something aloud that appeared, after what is being read now. */
 export const announce = (text: string): void =>
     AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });

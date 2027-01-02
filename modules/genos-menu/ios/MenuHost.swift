@@ -34,7 +34,7 @@ final class MenuHost: ExpoView {
 
     func build() {
         let sections = groups.map { group in
-            UIMenu(options: .displayInline, children: group.map(action))
+            UIMenu(options: .displayInline, children: group.map(element))
         }
         button.menu = UIMenu(title: heading, children: sections)
     }
@@ -44,6 +44,21 @@ final class MenuHost: ExpoView {
         guard #available(iOS 17.4, *), button.isEnabled, window != nil else { return false }
         button.performPrimaryAction()
         return true
+    }
+
+    /// A choice, or a menu of its own where it has choices inside.
+    private func element(_ choice: MenuChoice) -> UIMenuElement {
+        if choice.items.isEmpty { return action(choice) }
+        let children: [UIMenuElement] = choice.items.map { leaf in
+            UIAction(
+                title: leaf.title,
+                image: leaf.icon.flatMap { UIImage(systemName: $0) },
+                attributes: leaf.destructive ? .destructive : []
+            ) { [weak self] _ in
+                self?.onChoose(["key": leaf.key])
+            }
+        }
+        return UIMenu(title: choice.title, image: symbol(choice), children: children)
     }
 
     private func action(_ choice: MenuChoice) -> UIAction {

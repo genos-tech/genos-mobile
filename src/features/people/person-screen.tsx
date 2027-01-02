@@ -1,11 +1,13 @@
 /** Who somebody is, and the way to write to them. The same page for everybody, oneself too. */
 import { Stack, useIsFocused, useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { LineSymbol } from "@/components/line-symbol";
+import { Menu } from "@/components/menu";
 import { EmptyPlace, Message } from "@/components/message-view";
 import { Pill } from "@/components/pill";
 import { ActionRow, DetailRow, HEAD_PICTURE, ProfileHead } from "@/components/profile";
@@ -14,11 +16,14 @@ import { ThemedText } from "@/components/themed-text";
 import { useKnowsOffline, useOnline } from "@/features/chats/use-chats";
 import { useDataState } from "@/features/data/data";
 import { MessageBody } from "@/features/chat/message-body";
+import { isLive, useHuddlesOn } from "@/features/huddle/huddle";
+import { goToHuddle } from "@/features/huddle/open-huddle";
 import { openAddress } from "@/features/links/open-address";
 import {
     PersonSafety,
     UnblockButton,
     useIsBlocked,
+    usePersonChoices,
     YouBlocked,
 } from "@/features/safety/person-safety";
 import { useSessionState } from "@/features/session/session";
@@ -27,7 +32,9 @@ import { useTimes } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { log } from "@/platform/log";
 import { announce } from "@/platform/screen-reader";
-import { colors, spacing } from "@/theme";
+import { useTestPress } from "@/platform/test-press";
+import { colors, MIN_TOUCH, spacing, useLargeText } from "@/theme";
+import { partnerId } from "@shared/chat-row";
 import { format } from "@shared/format";
 import { lastMoment, statusNow } from "@shared/my-profile";
 import type { TeamPerson } from "@shared/profile-pictures";
@@ -89,6 +96,9 @@ export function PersonScreen({
     const me = account?.userId ?? "";
     const data = useDataState();
     const starter = data.status === "ready" ? data.data.starter : null;
+    const chats = data.status === "ready" ? data.data.chats : null;
+    const calls = useHuddlesOn();
+    const large = useLargeText();
     const { person: listed, state, retry } = usePerson(userId);
     // A guest is not in the team's list, and is somebody all the same.
     const own = account?.userId === userId ? { ...NOTHING, ...account } : null;
@@ -105,8 +115,9 @@ export function PersonScreen({
             inFront.current = false;
         };
     }, [focused]);
-    const [writing, setWriting] = useState(false);
-    const [problem, setProblem] = useState(false);
+    /** The button whose chat is being opened. */
+    const [busy, setBusy] = useState<"message" | "call" | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
 
     const gone = state === "gone" && !own && !removed;
     const about = readProfileText(person?.about ?? "");
@@ -115,23 +126,46 @@ export function PersonScreen({
         if (shown || gone) onReady?.();
     }, [shown, gone, onReady]);
 
-    const write = async () => {
-        if (!starter || writing) return;
-        setWriting(true);
-        setProblem(false);
+    /** One of the two buttons. What it opens waits for the chat, which may have to be made. */
+    const open = async (what: "message" | "call", failed: string, go: () => Promise<void>) => {
+        if (!starter || busy) return;
+        setBusy(what);
+        setProblem(null);
         try {
-            const chat = await starter.direct(userId);
-            if (inFront.current) router.push(`/chat/${chat}`);
+            await go();
         } catch (error) {
             log.warn("person.no_chat", { name: (error as Error).name });
             if (!inFront.current) return;
             haptics.error();
-            announce(words.noChat);
-            setProblem(true);
+            announce(failed);
+            setProblem(failed);
         } finally {
-            setWriting(false);
+            setBusy(null);
         }
     };
+    const write = () =>
+        open("message", words.noChat, async () => {
+            const chat = await starter!.direct(userId);
+            if (inFront.current) router.push(`/chat/${chat}`);
+        });
+    /** The same window as the headphones of the chat with them. */
+    const call = () =>
+        open("call", words.noCall, async () => {
+            let chat = chats?.get().chats.find((one) => partnerId(one) === userId)?.id;
+            if (!chat) {
+                chat = await starter!.direct(userId);
+                // The window says whom one calls, so the list must have the new chat.
+                const where = await chats?.started(chat);
+                if (where === "unread") throw new Error("unread");
+                if (where === "elsewhere") {
+                    if (!inFront.current) return;
+                    haptics.error();
+                    announce(t.newChat.failed.elsewhere);
+                    return setProblem(t.newChat.failed.elsewhere);
+                }
+            }
+            if (inFront.current) goToHuddle(chat, { join: isLive(chat) });
+        });
 
     const mine = userId === me;
     const blocked = useIsBlocked(userId) && !mine;
@@ -144,15 +178,11 @@ export function PersonScreen({
     // Both are names of time zones: the one they chose, and the one of their browser.
     const zone = [person?.place, person?.timeZone].find((one) => one && times.clockIn(now, one));
     const time = zone && times.clockIn(now, zone);
+    const ends = until
+        ? format(t.status.until, { time: times.ahead(lastMoment(until), now, "inside") })
+        : null;
     const details = person
         ? [
-              status &&
-                  !mine && {
-                      name: words.status,
-                      value: until
-                          ? `${status}\n${format(t.status.until, { time: times.ahead(lastMoment(until), now, "inside") })}`
-                          : status,
-                  },
               time && {
                   name: words.time,
                   value: [time, cityOf(zone!)].filter(Boolean).join(t.project.between),
@@ -172,17 +202,60 @@ export function PersonScreen({
             variant="secondary"
             style={{ color: colors.danger, textAlign: "center", marginHorizontal: spacing.lg }}
         >
-            {words.noChat}
+            {problem}
         </ThemedText>
     ) : null;
-
+    const subject = {
+        userId,
+        name,
+        detail: [person?.title, person?.team].filter(Boolean).join(", "),
+        picture: listed?.picture ?? "",
+    };
+    /** Report and block, also at the top, so that nobody has to look under the rows. */
+    const choices = usePersonChoices(subject);
+    const more = shown && !mine ? choices : [];
+    const canCall = calls && !blocked;
+    // For the picture of the window it opens.
+    useTestPress("person-call", canCall && shown && !mine && starter ? call : null);
     return (
         <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             style={{ backgroundColor: colors.grouped }}
             contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
         >
-            <Stack.Screen options={{ title: words.title }} />
+            <Stack.Screen
+                options={{
+                    title: words.title,
+                    headerRight: more.length
+                        ? () => (
+                              <Menu
+                                  label={t.tasks.more}
+                                  items={more.map((one) => ({ ...one, destructive: true }))}
+                                  testPress="person-menu"
+                                  style={{ width: MIN_TOUCH, height: MIN_TOUCH }}
+                              >
+                                  {(pressed) => (
+                                      <View
+                                          style={{
+                                              width: MIN_TOUCH,
+                                              height: MIN_TOUCH,
+                                              alignItems: "center",
+                                              justifyContent: "center",
+                                              opacity: pressed ? 0.5 : 1,
+                                          }}
+                                      >
+                                          <SymbolView
+                                              name="ellipsis"
+                                              tintColor={colors.text}
+                                              size={22}
+                                          />
+                                      </View>
+                                  )}
+                              </Menu>
+                          )
+                        : undefined,
+                }}
+            />
             {mine && listed ? (
                 <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button onPress={() => router.push("/edit-profile")}>
@@ -205,6 +278,21 @@ export function PersonScreen({
                 ]
                     .filter(Boolean)
                     .join(" · ")}
+                status={
+                    status && !mine ? (
+                        <ThemedText
+                            accessibilityLabel={`${words.status}, ${[status, ends].filter(Boolean).join(" ")}`}
+                            style={{ textAlign: "center" }}
+                        >
+                            {status}
+                            {ends ? (
+                                <ThemedText style={{ color: colors.textSecondary }}>
+                                    {` ${ends}`}
+                                </ThemedText>
+                            ) : null}
+                        </ThemedText>
+                    ) : null
+                }
             />
 
             {shown && !mine ? <YouBlocked userId={userId} name={name} /> : null}
@@ -212,20 +300,52 @@ export function PersonScreen({
             {shown && blocked ? <UnblockButton userId={userId} name={name} /> : null}
 
             {shown && !mine && !blocked && starter ? (
-                <View style={{ alignItems: "center", gap: spacing.sm }}>
-                    <Button
-                        title={words.message}
-                        variant="primary"
-                        busy={writing}
-                        icon={
-                            <LineSymbol
-                                name="bubble.left.and.bubble.right"
-                                tintColor={colors.onAccent}
-                                size={18}
-                            />
+                <View style={{ gap: spacing.sm }}>
+                    <View
+                        style={
+                            canCall
+                                ? {
+                                      // One above the other where two would cut their words.
+                                      flexDirection: large ? "column" : "row",
+                                      gap: spacing.sm,
+                                      marginHorizontal: spacing.md,
+                                  }
+                                : { alignItems: "center" }
                         }
-                        onPress={() => void write()}
-                    />
+                    >
+                        <Button
+                            title={words.message}
+                            variant="primary"
+                            busy={busy === "message"}
+                            // One at a time: a tap that would be dropped must look so.
+                            disabled={busy === "call"}
+                            icon={
+                                <LineSymbol
+                                    name="bubble.left.and.bubble.right"
+                                    tintColor={colors.onAccent}
+                                    size={18}
+                                />
+                            }
+                            onPress={() => void write()}
+                            style={canCall && !large ? { flex: 1 } : undefined}
+                        />
+                        {canCall ? (
+                            <Button
+                                title={words.call}
+                                busy={busy === "call"}
+                                disabled={busy === "message"}
+                                icon={
+                                    <LineSymbol
+                                        name="phone.fill"
+                                        tintColor={colors.text}
+                                        size={18}
+                                    />
+                                }
+                                onPress={() => void call()}
+                                style={large ? undefined : { flex: 1 }}
+                            />
+                        ) : null}
+                    </View>
                     {noChat}
                 </View>
             ) : null}
@@ -261,7 +381,7 @@ export function PersonScreen({
                                 icon="bubble.left.and.bubble.right"
                                 text={words.message}
                                 opens
-                                busy={writing}
+                                busy={busy === "message"}
                                 onPress={() => void write()}
                             />
                             {noChat}
@@ -274,13 +394,7 @@ export function PersonScreen({
                                 place={{ first: !presence, last: true }}
                                 icon="face.smiling"
                                 text={status || t.status.empty}
-                                detail={
-                                    until
-                                        ? format(t.status.until, {
-                                              time: times.ahead(lastMoment(until), now, "inside"),
-                                          })
-                                        : undefined
-                                }
+                                detail={ends ?? undefined}
                                 opens
                                 onPress={() => router.push("/status")}
                             />
@@ -322,14 +436,7 @@ export function PersonScreen({
                             }}
                         />
                     ) : null}
-                    {mine ? null : (
-                        <PersonSafety
-                            userId={userId}
-                            name={name}
-                            detail={[person.title, person.team].filter(Boolean).join(", ")}
-                            picture={listed?.picture ?? ""}
-                        />
-                    )}
+                    {mine ? null : <PersonSafety {...subject} />}
                 </>
             )}
         </ScrollView>

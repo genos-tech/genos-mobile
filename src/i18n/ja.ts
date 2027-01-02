@@ -635,6 +635,8 @@ export const ja: Messages = {
         reminderSet: "リマインド：{time}",
         addToTodo: "To-Doに追加",
         createTask: "タスクを作成",
+        keepLater: "あとで使う…",
+        moreActions: "その他…",
         messageFrom: "{name}さんのメッセージ",
         source: {
             direct: "DMから",
@@ -654,7 +656,7 @@ export const ja: Messages = {
         offline: "オフライン。{time}時点のフラグ付きメッセージ",
         empty: {
             title: "フラグ付きメッセージはありません",
-            body: "メッセージを長押しして「後で確認用にフラグを付ける」を選びます。",
+            body: "メッセージを長押しして「あとで使う」から「後で確認用にフラグを付ける」を選びます。",
         },
         failed: {
             title: "フラグ付きメッセージを読み込めませんでした",
@@ -1712,6 +1714,8 @@ export const ja: Messages = {
         title: "プロフィール",
         message: "メッセージ",
         noChat: "チャットを開けませんでした。もう一度お試しください。",
+        call: "通話",
+        noCall: "通話を開けませんでした。もう一度お試しください。",
         status: "ステータス",
         time: "現地時刻",
         joined: "参加日",

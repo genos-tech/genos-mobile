@@ -28,7 +28,7 @@ import { ASK_AGAIN_MS } from "@/features/tasks/use-description";
 import { ApiError } from "@shared/api";
 
 import { title } from "./helpers/task-bars";
-import { chooseFrom, menuChoices } from "./helpers/menu";
+import { chooseFrom, menuChoices, subChoices } from "./helpers/menu";
 import { picks } from "./helpers/picks";
 import { swipe } from "./helpers/swipes";
 import { testCapture as captureOf } from "./helpers/capture";
@@ -1083,17 +1083,21 @@ describe("what a person does with a comment", () => {
         expect(menuChoices(hers())).toEqual([
             "Add a reaction",
             "Copy",
+            "Keep for later…",
             "Copy link",
+        ]);
+        expect(subChoices(hers(), "Keep for later…")).toEqual([
             "Flag for later",
             "Remind me…",
             "Add to To-Do",
         ]);
+        // It has no chat message to flag: the one thing left to keep stands by itself.
         expect(menuChoices(mine())).toEqual([
             "Add a reaction",
             "Copy",
-            "Copy link",
             "Edit",
             "Add to To-Do",
+            "Copy link",
             "Delete",
         ]);
     });

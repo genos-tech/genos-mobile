@@ -646,6 +646,8 @@ export const ar: Messages = {
         reminderSet: "تذكير: {time}",
         addToTodo: "إضافة إلى مهام اليوم",
         createTask: "إنشاء مهمة",
+        keepLater: "الاحتفاظ لوقت لاحق…",
+        moreActions: "المزيد…",
         messageFrom: "رسالة من {name}",
         source: {
             direct: "من رسالة مباشرة",
@@ -665,7 +667,7 @@ export const ar: Messages = {
         offline: "غير متصل. الرسائل المُعلّمة حتى {time}",
         empty: {
             title: "لا توجد رسائل مُعلّمة",
-            body: "اضغط مطوّلاً على رسالة واختر «تعليم لوقت لاحق».",
+            body: "اضغط مطوّلاً على رسالة واختر «الاحتفاظ لوقت لاحق» ثم «تعليم لوقت لاحق».",
         },
         failed: {
             title: "تعذّر تحميل رسائلك المُعلّمة",
@@ -1731,6 +1733,8 @@ export const ar: Messages = {
         title: "الملف الشخصي",
         message: "رسالة",
         noChat: "تعذّر فتح المحادثة. حاول مرة أخرى.",
+        call: "اتصال",
+        noCall: "تعذّر فتح المكالمة. حاول مرة أخرى.",
         status: "الحالة",
         time: "التوقيت المحلي",
         joined: "تاريخ الانضمام",

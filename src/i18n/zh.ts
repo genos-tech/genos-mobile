@@ -643,6 +643,8 @@ export const zh: Messages = {
         reminderSet: "提醒：{time}",
         addToTodo: "添加到待办事项",
         createTask: "创建任务",
+        keepLater: "留待稍后…",
+        moreActions: "更多…",
         messageFrom: "来自 {name} 的消息",
         source: {
             direct: "来自私信",
@@ -662,7 +664,7 @@ export const zh: Messages = {
         offline: "离线。已标记消息截至 {time}",
         empty: {
             title: "暂无已标记消息",
-            body: "长按一条消息，然后选择“标记以便稍后查看”。",
+            body: "长按一条消息，选择“留待稍后”，然后选择“标记以便稍后查看”。",
         },
         failed: {
             title: "无法加载你的已标记消息",
@@ -1713,6 +1715,8 @@ export const zh: Messages = {
         title: "资料",
         message: "消息",
         noChat: "无法打开聊天。请重试。",
+        call: "通话",
+        noCall: "无法打开通话。请重试。",
         status: "状态",
         time: "当地时间",
         joined: "加入时间",

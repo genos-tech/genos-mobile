@@ -33,7 +33,7 @@ import type { Message, Unsent } from "@shared/messages";
 import { reactionsOf } from "@shared/reactions";
 import { sameBody } from "@shared/rich";
 
-import { type MenuItem, MessageMenu } from "./message-menu";
+import { type MenuEntry, type MenuGroup, type MenuItem, MessageMenu } from "./message-menu";
 import { useCopyLink } from "./use-copy-link";
 import type { Me, RowActions } from "./message-row";
 
@@ -76,6 +76,8 @@ export function useMessageActions(
     menu: ReactNode;
     rows: RowActions;
     reportItems: (message: Message) => MenuItem[];
+    /** The menu with one of its groups open, for a picture of it. */
+    openAt: (message: Message, group: MenuGroup["id"]) => void;
     editing: Editing | null;
     stopEditing: () => void;
     save: (text: string, people: Person[], emoji: NamedPicture[]) => Promise<void>;
@@ -89,6 +91,7 @@ export function useMessageActions(
     const state = useDataState();
     const data: Data | null = state.status === "ready" ? state.data : null;
     const [open, setOpen] = useState<Message | null>(null);
+    const [start, setStart] = useState<MenuGroup["id"]>();
     const [editing, setEditing] = useState<Editing | null>(null);
 
     const tell = useTell();
@@ -158,7 +161,10 @@ export function useMessageActions(
     );
     const rows = useMemo<RowActions>(
         () => ({
-            menu: setOpen,
+            menu: (message) => {
+                setStart(undefined);
+                setOpen(message);
+            },
             reply: onReply,
             // A tap on a reaction still says something: who gave it.
             react: archived ? who : react,
@@ -324,7 +330,49 @@ export function useMessageActions(
         return [{ title: t.ask.open, icon: "sparkles", apart: true, run }];
     };
 
-    const itemsOf = (message: Message): MenuItem[] => {
+    /** Flag, reminder, to-do and task behind one row, which says what of it is set already. */
+    const keep = (message: Message): MenuGroup => {
+        const flag = flags?.flags.get(message.id);
+        const at = flags?.reminders.get(message.id);
+        const set = [
+            flag && !flag.completedAt && t.chat.flagged,
+            at !== undefined && format(t.chat.reminderSet, { time: times.ahead(at, now) }),
+        ].filter(Boolean);
+        return {
+            id: "keep",
+            title: t.chat.keepLater,
+            icon: "bookmark",
+            detail: set.length ? set.join(t.project.between) : undefined,
+            items: later(message),
+        };
+    };
+
+    /** What is wanted less often. One thing alone stands in the menu itself. */
+    const more = (message: Message): MenuEntry[] => {
+        const items: MenuItem[] = [
+            {
+                title: t.tasks.copyLink,
+                icon: "link",
+                stays: true,
+                run: () => void copyLink(message),
+            },
+            ...(pins && canPin(message) && !archived
+                ? [
+                      {
+                          title: pinned ? t.pinned.unpin : t.pinned.pin,
+                          icon: pinned ? ("pin.slash" as const) : ("pin" as const),
+                          stays: true,
+                          run: () => pin(message, !pinned),
+                      },
+                  ]
+                : []),
+        ];
+        return items.length > 1
+            ? [{ id: "more", title: t.chat.moreActions, icon: "ellipsis.circle", items }]
+            : items;
+    };
+
+    const itemsOf = (message: Message): MenuEntry[] => {
         const task = message.taskId != null;
         return [
             ...(onReply && !task && !archived
@@ -342,28 +390,12 @@ export function useMessageActions(
                 stays: true,
                 run: () => void Clipboard.setStringAsync(textOf(message)),
             },
-            {
-                title: t.tasks.copyLink,
-                icon: "link",
-                stays: true,
-                run: () => void copyLink(message),
-            },
             ...(isMine(message, me.userId) && !task && !archived
                 ? [{ title: t.chat.edit, icon: "pencil" as const, run: () => edit(message) }]
                 : []),
             ...askGenos(message),
-            ...later(message),
-            ...(pins && canPin(message) && !archived
-                ? [
-                      {
-                          title: pinned ? t.pinned.unpin : t.pinned.pin,
-                          icon: pinned ? ("pin.slash" as const) : ("pin" as const),
-                          apart: true,
-                          stays: true,
-                          run: () => pin(message, !pinned),
-                      },
-                  ]
-                : []),
+            keep(message),
+            ...more(message),
             ...(canDelete(message, me.userId) && !task && !archived
                 ? [
                       {
@@ -386,6 +418,7 @@ export function useMessageActions(
                 me={me}
                 times={times}
                 items={open ? itemsOf(open) : []}
+                start={start}
                 onReact={archived ? undefined : react}
                 onMore={(message) => void reactMore(message)}
                 onClose={() => setOpen(null)}
@@ -394,6 +427,10 @@ export function useMessageActions(
         rows,
         /** The menu line that reports a message: none where it cannot be. */
         reportItems: report,
+        openAt: (message, group) => {
+            setStart(group);
+            setOpen(message);
+        },
         copied,
         copyLink,
         makeTask: (message, thread) => capture("task", message, thread),
