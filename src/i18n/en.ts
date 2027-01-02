@@ -1068,6 +1068,13 @@ export const en = {
         },
     },
     notes: {
+        decisions: {
+            title: "Decisions",
+            empty: "No decisions yet",
+            emptyBody: "What you and your AI apps decide shows up here.",
+            replaced: "Changed later",
+            old: "From the last time",
+        },
         sections: {
             mine: "My Notes",
             team: "Team Notes",

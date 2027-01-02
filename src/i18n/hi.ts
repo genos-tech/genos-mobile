@@ -1084,6 +1084,13 @@ export const hi: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "फ़ैसले",
+            empty: "अभी कोई फ़ैसला नहीं",
+            emptyBody: "आप और आपके AI ऐप जो तय करते हैं, वह यहाँ दिखता है।",
+            replaced: "बाद में बदला गया",
+            old: "पिछली बार का",
+        },
         browse: "ब्राउज़ करें",
         sections: {
             mine: "मेरे नोट",

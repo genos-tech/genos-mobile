@@ -1087,6 +1087,13 @@ export const fr: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "Décisions",
+            empty: "Aucune décision pour l’instant",
+            emptyBody: "Ce que vous et vos applis d’IA décidez apparaît ici.",
+            replaced: "Modifiée ensuite",
+            old: "De la dernière fois",
+        },
         browse: "Parcourir",
         sections: {
             mine: "Mes notes",

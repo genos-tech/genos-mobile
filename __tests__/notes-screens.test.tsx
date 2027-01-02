@@ -142,12 +142,15 @@ describe("the tab", () => {
             expect.stringMatching(/^Lindholm visit\. Visits\. /),
             // It is in no folder, so its section says where it is.
             expect.stringMatching(/^Demo script\. My Notes\. /),
+            "Decisions",
             "My Notes, 4 notes",
             "Task Notes, 1 note",
         ]);
+        await fireEvent.press(button("Decisions"));
+        expect(mockPush).toHaveBeenLastCalledWith("/notes/decisions");
         await fireEvent.press(button("Task Notes, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
-        await fireEvent.press(button(/^Decision/));
+        await fireEvent.press(button(/^Decision\./));
         expect(mockPush).toHaveBeenLastCalledWith("/note/5?kind=task");
     });
 
@@ -425,7 +428,7 @@ describe("favorites", () => {
 
     test("a held note can be starred", async () => {
         await show(<NotesScreen />, lists);
-        await does_(/^Decision/, "Add to Favorites");
+        await does_(/^Decision\./, "Add to Favorites");
         expect(does.star).toHaveBeenCalledWith({ kind: "note", id: "5", noteKind: "task" }, true);
     });
 });

@@ -33,6 +33,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     "bubble.left.and.bubble.right.fill": "forum",
     "bubble.left.and.text.bubble.right": "forum",
     "calendar.badge.exclamationmark": "event_busy",
+    "checkmark.seal": "verified",
     "checkmark.circle": "check_circle",
     "checkmark.circle.fill": "check_circle",
     "checkmark.message": "mark_chat_read",

@@ -1087,6 +1087,13 @@ export const ar: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "القرارات",
+            empty: "لا قرارات بعد",
+            emptyBody: "تظهر هنا القرارات التي تتخذها أنت وتطبيقات الذكاء الاصطناعي.",
+            replaced: "تغيّر لاحقًا",
+            old: "من آخر مرة",
+        },
         browse: "تصفح",
         sections: {
             mine: "ملاحظاتي",

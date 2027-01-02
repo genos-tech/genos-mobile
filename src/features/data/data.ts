@@ -77,6 +77,7 @@ import { createPagePictures, type PagePictures } from "@shared/page-pictures";
 import { createNoteCopies, loadNoteCopy, type NoteCopies } from "@shared/kept-notes";
 import { createNoteActions, type NoteActions } from "@shared/note-actions";
 import { createNoteFolders, type NoteFolders } from "@shared/note-folders";
+import { createDecisions, type Decisions } from "@shared/decisions";
 import { createNotes, loadNotes, type Notes } from "@shared/notes";
 import { peopleOf } from "@shared/people";
 import { createMentionGroups, type MentionGroups } from "@shared/mention-group";
@@ -197,6 +198,7 @@ export interface Data {
     /** New folders and notes, and what is done with a folder. */
     noteFolders: NoteFolders;
     noteActions: NoteActions;
+    decisions: Decisions;
     /** Absent in a build with no servers. */
     sync: ReturnType<typeof createSync> | null;
     reads: Reads | null;
@@ -603,6 +605,13 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         load: asked && liveBase ? (atOnce) => loadNotes(asked, teamId, userId, atOnce) : null,
         onError,
     });
+    const decisions = createDecisions({
+        store,
+        api: liveBase ? (asked ?? null) : null,
+        teamId,
+        now: Date.now,
+        onError,
+    });
     const noteFolders = createNoteFolders({
         api: liveBase ? (asked ?? null) : null,
         teamId,
@@ -692,6 +701,8 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             const repeats = testRepeatAsk();
             if (repeats) tasks.ask = repeats;
             await fillWithTestNotes(store);
+            const { fillWithTestDecisions } = await import("./test-decisions");
+            await fillWithTestDecisions(store);
             await fillWithTestPictures(store, userId);
             await fillWithTestProject(store, userId);
             await fillWithTestChatPages(store, userId);
@@ -841,6 +852,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             pagePictures,
             noteFolders,
             noteActions,
+            decisions,
             find,
             sync: null,
             reads: null,
@@ -1327,6 +1339,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         pagePictures,
         noteFolders,
         noteActions,
+        decisions,
         find,
         sync,
         reads,

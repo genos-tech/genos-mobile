@@ -1326,6 +1326,12 @@ check working-japanese light working-sign "${note[@]}" -genosTestPress working-s
 largest working-large-text light working-sign "${note[@]}" -genosTestPress working-sign
 check working-over-sheet-light light working-sign "${move[@]}" -genosTestPress working-sign
 check notes-light light notes "${notes[@]}"
+# What was decided, reached from the first page of the notes.
+decided=(-genosTestSession 1 -genosTestPath /notes/decisions)
+check decisions-light light decisions "${decided[@]}"
+check decisions-dark dark decisions "${decided[@]}"
+check decisions-japanese light decisions "${decided[@]}" "${japanese[@]}"
+largest decisions-large-text light decisions "${decided[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
 largest notes-large-text light notes "${notes[@]}"

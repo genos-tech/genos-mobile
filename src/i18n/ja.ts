@@ -1073,6 +1073,13 @@ export const ja: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "決定事項",
+            empty: "決定はまだありません",
+            emptyBody: "あなたとAIアプリが決めたことがここに表示されます。",
+            replaced: "後で変更",
+            old: "前回の内容",
+        },
         sections: {
             mine: "マイノート",
             team: "チームノート",

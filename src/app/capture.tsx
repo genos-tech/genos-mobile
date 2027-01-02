@@ -9,7 +9,9 @@ export default function Capture() {
     return (
         <>
             <SheetClose />
-            <CaptureScreen forTodo={kind === "todo" ? { tagId: Number(tag) || null } : undefined} />
+            <CaptureScreen
+                forTodo={kind === "todo" ? { tagId: Number(tag) || null } : undefined}
+            />
         </>
     );
 }

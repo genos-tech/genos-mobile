@@ -28,7 +28,8 @@ export function PlaceLine({
 }: Place & {
     icon: SymbolViewProps["name"];
     name: string;
-    count: number;
+    /** Not said where it is not known without asking for it. */
+    count?: number;
     /** A closed milestone: faded, and said so. */
     closed?: boolean;
     spoken?: ComponentProps<typeof CardRow>["spoken"];
@@ -41,7 +42,11 @@ export function PlaceLine({
             first={first}
             last={last}
             indent={ICON * scale + GAP}
-            label={[name, closed ? t.notes.closed : "", format(t.notes.count, { count })]
+            label={[
+                name,
+                closed ? t.notes.closed : "",
+                count === undefined ? "" : format(t.notes.count, { count }),
+            ]
                 .filter(Boolean)
                 .join(", ")}
             spoken={spoken}

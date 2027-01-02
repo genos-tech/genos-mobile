@@ -1,5 +1,5 @@
 /** The tab: the notes opened last, the starred ones, and where the rest are. */
-import { Stack } from "expo-router";
+import { type Href, Stack } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
 import { View } from "react-native";
@@ -13,6 +13,7 @@ import { useChoice } from "@/features/choices/choices";
 import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons, spacing } from "@/theme";
+import { useTeams } from "@/features/teams/use-teams";
 import { contentsOf } from "@shared/note-folders";
 import { keyOf, type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
@@ -34,6 +35,8 @@ const ICONS: Record<Section, SymbolViewProps["name"]> = {
 const RECENT = 20;
 export function NotesScreen({ onReady }: { onReady?: () => void }) {
     const t = useMessages();
+    // The team's decisions are for its members: a guest of it is not given them.
+    const guest = !!useTeams().open?.guest;
     const shown = useNotes();
     const { value, status } = shown.page;
     const ready = status === "ready";
@@ -116,17 +119,35 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
         return [
             ...list("recent", t.notes.recent, noteRows(recent, where)),
             ...list("favorites", t.find.headings.favorites, favorites),
-            ...(counted.length ? [{ key: "browse", heading: t.notes.browse }] : []),
+            ...(counted.length
+                ? [
+                      { key: "browse", heading: t.notes.browse },
+                      // "What did we decide?" without knowing how a project is filed.
+                      ...(guest
+                          ? []
+                          : [
+                                {
+                                    key: "decisions",
+                                    link: {
+                                        icon: "checkmark.seal" as const,
+                                        name: t.notes.decisions.title,
+                                        to: "/notes/decisions" as Href,
+                                    },
+                                    ...placeOf(0, counted.length + 1),
+                                },
+                            ]),
+                  ]
+                : []),
             ...counted.map(({ section, count }, index) => ({
                 key: `section:${section}`,
                 icon: ICONS[section],
                 name: t.notes.sections[section],
                 count,
                 section,
-                ...placeOf(index, counted.length),
+                ...placeOf(index + (guest ? 0 : 1), counted.length + (guest ? 0 : 1)),
             })),
         ];
-    }, [value, t, starred, all, setAll]);
+    }, [value, t, starred, all, setAll, guest]);
     // Made at every draw, so that a menu says what is starred now.
     const rows = listed.map((row): ListRow => {
         if (!("folder" in row) || !value) return row;

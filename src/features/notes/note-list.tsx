@@ -47,6 +47,8 @@ export type ListRow =
           actions?: RowAction[];
       } & Place)
     | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place)
+    /** A way to a list of another kind. */
+    | ({ key: string; link: { icon: SymbolViewProps["name"]; name: string; to: Href } } & Place)
     /** The row that shows or hides the closed milestones. */
     | { key: string; closedCount: number; shown: boolean; onToggle: () => void }
     | ({
@@ -153,6 +155,14 @@ export function NoteList({
                             onToggle={item.onToggle}
                         />
                     </View>
+                ) : "link" in item ? (
+                    <PlaceLine
+                        icon={item.link.icon}
+                        name={item.link.name}
+                        first={item.first}
+                        last={item.last}
+                        onOpen={() => router.push(item.link.to)}
+                    />
                 ) : "note" in item ? (
                     // Held: a look at it, and its star.
                     <Peekable

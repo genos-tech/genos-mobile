@@ -1081,6 +1081,13 @@ export const zh: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "决定",
+            empty: "还没有决定",
+            emptyBody: "你和你的 AI 应用做出的决定会显示在这里。",
+            replaced: "后来改过",
+            old: "上次的内容",
+        },
         browse: "浏览",
         sections: {
             mine: "我的笔记",
