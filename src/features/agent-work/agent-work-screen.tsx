@@ -69,6 +69,10 @@ import { useAgentWork } from "./use-agent-work";
 
 /** As often as the web reads it while the tab is open. */
 const EVERY_MS = 60_000;
+/** A read that failed is tried again this soon, once: the network is often just not up yet. */
+const AGAIN_MS = 5_000;
+/** A kept board older than this says that it is being read, until the new one is there. */
+const OLD_MS = 2 * 60_000;
 /** How long a part stays marked after its number was pressed; the picture comes later. */
 const MARK_MS = process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" ? 300_000 : 1600;
 /** So many answers, and so many of the planned and unconfirmed, before "Show all". */
@@ -177,6 +181,13 @@ export function AgentWorkScreen({
         }, [agents, inbox])
     );
 
+    const failed = state?.status === "failed";
+    useEffect(() => {
+        if (!failed) return;
+        const again = setTimeout(() => void agents?.refresh(), AGAIN_MS);
+        return () => clearTimeout(again);
+    }, [agents, failed]);
+
     const questions = useMemo(
         () => inboxState?.requests.filter((one) => one.entry.kind === "question") ?? [],
         [inboxState?.requests]
@@ -261,7 +272,11 @@ export function AgentWorkScreen({
         // Offline with a copy, the line above the list says so.
         if (retrying || (state?.status === "failed" && (!state.offline || !state.asOf))) {
             rows.push({ key: "failed", kind: "failed" });
-        } else if (!board && state?.status === "loading") {
+        } else if (
+            (!board && state?.status === "loading") ||
+            // The numbers above are from before, and the new ones are on their way.
+            (state?.status === "ready" && !!state.asOf && clock - state.asOf > OLD_MS)
+        ) {
             rows.push({ key: "reading", kind: "reading" });
         }
         const heading = (section: Section, count: number) =>

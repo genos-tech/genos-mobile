@@ -55,6 +55,18 @@ export interface Answer {
     pickedUp: { app: string; at: number } | null;
 }
 
+/** A read that takes longer counts as failed, and is tried again: a request sent while the app was
+ *  waking could stay open for a minute, with the old numbers on the screen all that time. */
+export const READ_LIMIT_MS = 15_000;
+
+const inTime = <T>(reading: Promise<T>): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout>;
+    const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ApiError("server")), READ_LIMIT_MS);
+    });
+    return Promise.race([reading, late]).finally(() => clearTimeout(timer));
+};
+
 /** "Active now" is the last half hour, as the server counts it. */
 export const ACTIVE_MS = 30 * 60_000;
 
@@ -277,16 +289,14 @@ export function createAgentBoard({
             if (!api) return;
             const ticket = ++latest;
             try {
-                // The answers are a help beside the board: without them it is still shown.
-                const [answer, questions] = await Promise.all([
-                    read(false),
-                    api
-                        .get<unknown>("/api/v2/task/questions/open/", {
-                            team_id: teamId,
-                            include_answered: "1",
-                        })
-                        .catch(() => null),
-                ]);
+                // The answers are a help beside the board: it is shown without waiting for them.
+                const asking = inTime(
+                    api.get<unknown>("/api/v2/task/questions/open/", {
+                        team_id: teamId,
+                        include_answered: "1",
+                    })
+                ).catch(() => null);
+                const answer = await inTime(read(false));
                 if (ticket !== latest) return;
                 if (!answer) return gone();
                 here(answer.connected === true);
@@ -298,12 +308,15 @@ export function createAgentBoard({
                     planned: listOf(answer.planned),
                     unconfirmed: listOf(answer.unconfirmed),
                 };
+                const asOf = now();
+                publish({ status: "ready", board, asOf, offline: false });
+                const questions = await asking;
+                if (ticket !== latest) return;
                 const answered =
                     isRow(questions) && Array.isArray(questions.answered)
                         ? rowsOf(questions.answered).flatMap((row) => answerOf(row) ?? [])
                         : state.answered;
-                const asOf = now();
-                publish({ status: "ready", board, answered, asOf, offline: false });
+                publish({ answered });
                 await keep(COPY, JSON.stringify({ board, answered, asOf }));
             } catch (error) {
                 if (ticket !== latest) return;
