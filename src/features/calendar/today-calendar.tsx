@@ -144,7 +144,15 @@ function DayLine({
                     }}
                 >
                     <LineSymbol name="calendar" tintColor={colors.accentText} size={18} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    {/* At a large text size "+2" and Join go under the words. */}
+                    <View
+                        style={{
+                            flexGrow: 1,
+                            flexShrink: 1,
+                            flexBasis: large ? "80%" : 0,
+                            gap: 2,
+                        }}
+                    >
                         <ThemedText variant="callout" numberOfLines={large ? 3 : 1}>
                             {when ? (
                                 <ThemedText
