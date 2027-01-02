@@ -95,8 +95,8 @@ export class FakeTaskServer {
         if (no) throw no;
         if (path.endsWith("notification-preferences/")) return;
         if (path.endsWith("/reminder/")) return;
-        // Somebody on or off a milestone. What the card then says is for the test to set.
-        if (path.includes("/assignees/")) return;
+        // Who works on a milestone. What the card then says is for the test to set.
+        if (path.startsWith("patch /api/v2/milestone/")) return;
         if (path === "/api/v2/note/task/") {
             const note = { noteId: 500 + this.notes.length, parentNoteId: null };
             this.notes.push(note);
@@ -270,9 +270,6 @@ export class FakeTaskServer {
         String(this.projects.find((one) => one.projectId === id)?.projectName ?? "");
 
     private answer(path: string, query: Query): unknown {
-        if (/^\/api\/v2\/milestone\/\d+\/$/.test(path)) {
-            return { milestone: this.details.milestone };
-        }
         const live = this.tasks.filter((row) => !row.isDeleted);
         const inProject = (row: Row) => String(row.projectId) === query.project_id;
         switch (path) {
@@ -412,12 +409,15 @@ export class FakeTaskServer {
                 : path.endsWith("comment/")
                   ? this.amend("put", path, body)
                   : this.write(path, body),
-        patch: (path: string, body: Row) => this.repeatWrite("patch", path, body),
+        patch: (path: string, body: Row) =>
+            path.startsWith("/api/v2/milestone/")
+                ? this.write(`patch ${path}`, body)
+                : this.repeatWrite("patch", path, body),
         post: (path: string, body: Row) =>
             path.endsWith("reaction/") ? this.amend("post", path, body) : this.write(path, body),
         delete: (path: string, query: Query) => {
             if (path.endsWith("repeat/")) return this.repeatWrite("delete", path, {});
-            return /dependency\/|attachment\/|reminder\/|assignees\//.test(path)
+            return /dependency\/|attachment\/|reminder\//.test(path)
                 ? this.write(`delete ${path}`, { task_id: 0 })
                 : this.amend("delete", path, query);
         },

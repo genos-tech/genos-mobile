@@ -18,8 +18,6 @@ export interface PickOption {
      * other, and each part is a card of its own.
      */
     part?: string;
-    /** Where several can be ticked: ticking it closes the sheet, for what has to be asked first. */
-    leaves?: boolean;
 }
 
 export interface PickRequest {

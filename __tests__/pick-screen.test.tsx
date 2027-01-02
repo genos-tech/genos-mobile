@@ -99,21 +99,3 @@ test("each part stands under its heading, also when the search leaves one", asyn
     await fireEvent.changeText(screen.getByLabelText("Search people"), "ben");
     expect(headings()).toEqual(["Not in this project, 1"]);
 });
-
-test("where several are ticked, one that has to be asked about closes the sheet", async () => {
-    openPick(mockRouter as never, {
-        title: "Assignee",
-        multiple: true,
-        options: [
-            { key: "me", name: "Me", shown: <Text>Me</Text> },
-            { key: "ben", name: "Ben", shown: <Text>Ben</Text>, leaves: true },
-        ],
-        onPick,
-    });
-    await render(<PickScreen />);
-    await fireEvent.press(row("Me"));
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    await fireEvent.press(row("Ben"));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(onPick.mock.calls).toEqual([["me"], ["ben"]]);
-});

@@ -60,7 +60,7 @@ features/tasks/new-milestone-screen tasks.addMilestone
 features/tasks/repeat-screen tasks.ask server.pauseRepeat server.setRepeat server.stopRepeat
 features/tasks/task-remind-screen tasks.ask server.remind server.cancelReminder
 features/tasks/use-attach tasks.relate server.addLink
-features/tasks/use-edits tasks.addSubTask tasks.milestoneAssignees tasks.people tasks.tags
+features/tasks/use-edits tasks.addSubTask tasks.people tasks.tags
 features/teams/team-entry door.find door.invitation door.accept door.ask door.create
 features/chat-page/delete-group-screen admin.remove
 features/chat-page/edit-group-screen admin.edit admin.savePicture

@@ -787,15 +787,6 @@ export function createTasks(options: TasksOptions) {
                   })
                 : Promise.resolve(null),
 
-        /** All who work on a milestone. Null: it could not be asked. */
-        milestoneAssignees: (milestoneId: number): Promise<Person[] | null> =>
-            server && !offline
-                ? server.milestoneAssignees(milestoneId).catch((error: unknown) => {
-                      onError(error);
-                      return null;
-                  })
-                : Promise.resolve(null),
-
         /** Who a task can be given to. Null: it could not be asked. */
         people: (projectId: number): Promise<Person[] | null> =>
             server && !offline

@@ -313,8 +313,7 @@ export async function fillWithTestTasks(
     };
     if (shape === "asks") Object.assign(page, askTalk(page.comments, me, daniel, now));
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);
-    // The milestone's own page: two work on it.
-    const working = [daniel, me];
+    // The milestone's own page: one works on it, and one helps.
     const own = {
         ...page.task,
         ...milestone,
@@ -322,8 +321,9 @@ export async function fillWithTestTasks(
         tags: [],
         links: [],
         files: [],
-        assignees: working.map(({ name }) => name),
-        assigneePeople: working,
+        assignees: [daniel.name],
+        assigneePeople: [daniel],
+        collaborators: [me],
     };
     await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task: own, comments: [] });
 }

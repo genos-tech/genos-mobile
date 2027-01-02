@@ -58,7 +58,7 @@ export function PickScreen() {
     const isOn = (option: PickOption) =>
         request.multiple ? ticked.has(option.key) : !!option.selected;
     const pick = (option: PickOption) => {
-        if (request.multiple && !(option.leaves && !ticked.has(option.key))) {
+        if (request.multiple) {
             const next = new Set(ticked);
             if (!next.delete(option.key)) next.add(option.key);
             setTicked(next);
@@ -68,7 +68,7 @@ export function PickScreen() {
         if (picked.current) return;
         picked.current = true;
         router.back();
-        if (request.multiple || !option.selected) request.onPick(option.key);
+        if (!option.selected) request.onPick(option.key);
     };
     return (
         <>

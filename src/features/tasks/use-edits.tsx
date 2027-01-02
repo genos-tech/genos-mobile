@@ -1,5 +1,6 @@
 /** Changing a task: each choice is shown at once and saved. When that fails, it says so. */
 import { useIsFocused, useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 
@@ -113,71 +114,22 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
             ),
         };
     };
-    /** A milestone has any number of them: each tap adds or takes off one. */
-    const milestoneAssignees = async () => {
+    /** A task and a milestone have one assignee. A milestone can also have nobody. */
+    const assignee = async (pickOutsider = false) => {
         const { projectId, milestoneId } = task;
-        if (!tasks || projectId === null || milestoneId === null) return;
-        setAsking("assignee");
-        const [people, { project, team }, now] = await Promise.all([
-            tasks.people(projectId),
-            outsiders.read(projectId),
-            // The page names the first few only.
-            task.assigneePeople && !task.moreAssignees
-                ? task.assigneePeople
-                : tasks.milestoneAssignees(milestoneId),
-        ]);
-        setAsking(null);
-        if (!inFront.current) return;
-        if (!people || !now) return say(tasks.isOffline() ? "offline" : "failed");
-        const { inside, outside } = assignable(project, team, people, tasks.me ?? "");
-        // Also who has left the project or the team since: they can still be taken off.
-        const gone = now.filter(
-            (one) => ![...inside, ...outside].some((other) => other.userId === one.userId)
-        );
-        (project ? outside : inside).push(...gone);
-        const on = new Set(now.map((one) => one.userId));
-        const set = (userId: string, add: boolean) => {
+        if (!tasks || projectId === null) return;
+        const current = task.isMilestone ? task.assigneePeople?.[0] : task.assignee;
+        /** A milestone's is changed by its own route, not by its task. */
+        const give = (person: Person | null) => {
+            if (!task.isMilestone) return void (person && save({ assignee: person }));
+            if (milestoneId === null) return;
             haptics.selection();
             void working("saving", async () =>
                 tasks.relate(task.id, (server) =>
-                    server.setMilestoneAssignee(milestoneId, userId, add)
+                    server.setMilestoneAssignee(milestoneId, person?.userId ?? null)
                 )
             ).catch((error: unknown) => say(whyNot(error)));
         };
-        openPick(router, {
-            title: t.tasks.assignee,
-            search: t.newChat.search,
-            people: true,
-            multiple: true,
-            options: [
-                ...inside.map((person) => ({
-                    ...personOption(person),
-                    selected: on.has(person.userId),
-                    part: outside.length ? t.outsider.inside : undefined,
-                })),
-                ...outside.map((person) => ({
-                    ...personOption(person),
-                    selected: on.has(person.userId),
-                    part: t.outsider.mark,
-                    // Adding them to the project is asked first, over the milestone itself.
-                    leaves: true,
-                })),
-            ],
-            onPick: (key) => {
-                if (on.delete(key)) return set(key, false);
-                const person = outside.find((one) => one.userId === key);
-                const add = () => {
-                    on.add(key);
-                    set(key, true);
-                };
-                if (person && project) outsiders.ask(projectId, project, person, add);
-                else add();
-            },
-        });
-    };
-    const assignee = async (pickOutsider = false) => {
-        if (!tasks || task.projectId === null) return;
-        const projectId = task.projectId;
         setAsking("assignee");
         const [people, { project, team }] = await Promise.all([
             tasks.people(projectId),
@@ -187,16 +139,39 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         if (!inFront.current) return;
         if (!people) return say(tasks.isOffline() ? "offline" : "failed");
         const { inside, outside } = assignable(project, team, people, tasks.me ?? "");
-        const option = (person: (typeof inside)[number]): PickOption => ({
+        // Also one who has left the project or the team since: the current one is never left out.
+        if (current && ![...inside, ...outside].some((one) => one.userId === current.userId)) {
+            (project ? outside : inside).push(current);
+        }
+        const option = (person: Person): PickOption => ({
             ...personOption(person),
-            selected: person.userId === task.assignee?.userId,
+            selected: person.userId === current?.userId,
         });
+        /** Takes the assignee off. Only a milestone offers it. */
+        const nobody: PickOption = {
+            key: "nobody",
+            name: t.tasks.nobody,
+            selected: !task.assignees.length,
+            shown: (
+                <Named
+                    mark={
+                        <SymbolView
+                            name="person.crop.circle.dashed"
+                            size={28 * scale}
+                            tintColor={colors.textSecondary}
+                        />
+                    }
+                    name={t.tasks.nobody}
+                />
+            ),
+        };
         const choose = (key: string) => {
+            if (key === nobody.key) return give(null);
             const member = inside.find((one) => one.userId === key);
-            if (member) return save({ assignee: member });
+            if (member) return give(member);
             const person = outside.find((one) => one.userId === key);
             if (person && project) {
-                outsiders.ask(projectId, project, person, () => save({ assignee: person }));
+                outsiders.ask(projectId, project, person, () => give(person));
             }
         };
         // The simulator check asks about the first outsider without a finger in the sheet.
@@ -206,6 +181,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
             search: t.newChat.search,
             people: true,
             options: [
+                ...(task.isMilestone ? [nobody] : []),
                 ...inside.map((person) => ({
                     ...option(person),
                     // Headings only where there is somebody from outside.
@@ -305,8 +281,7 @@ export function useEdits(page: Pick<TaskPage, "task" | "statuses">) {
         assignee:
             task.projectId === null || (task.isMilestone && task.milestoneId === null)
                 ? undefined
-                : () =>
-                      void (isOnline() && (task.isMilestone ? milestoneAssignees() : assignee())),
+                : () => void (isOnline() && assignee()),
         /** For the simulator check only. */
         assignOutsider:
             task.isMilestone || task.projectId === null ? undefined : () => assignee(true),

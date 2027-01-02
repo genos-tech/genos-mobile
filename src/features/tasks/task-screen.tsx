@@ -565,25 +565,14 @@ function Top({
     // In the words a due date has, without its warning colours: a start is never late.
     const start = task.start ? times.coming(dayOf(task.start), today) : null;
     // A milestone's row names its reporter when nobody works on it: its own list says who does.
-    const people =
-        task.assignees.length || task.isMilestone
-            ? task.assignees
-            : task.assignee
-              ? [task.assignee.name]
-              : [];
-    /** The one person, when there is one and who it is can be told. */
-    const only =
-        people.length !== 1
-            ? null
-            : (task.isMilestone ? task.assigneePeople?.[0] : task.assignee)?.name === people[0]
-              ? ((task.isMilestone ? task.assigneePeople?.[0] : task.assignee) ?? null)
-              : null;
+    const assigned = task.isMilestone ? (task.assigneePeople?.[0] ?? null) : task.assignee;
+    const assignedName = task.assignees[0] ?? (task.isMilestone ? undefined : assigned?.name);
+    /** Who the row can open: only where it is sure that the name is theirs. */
+    const person = assigned && assigned.name === assignedName ? assigned : null;
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
     const relations = useRelations(task);
-    const outsider = useOutsideAssignee(
-        task.isMilestone && !task.assignees.length ? { ...task, assignee: null } : task
-    );
+    const outsider = useOutsideAssignee({ ...task, assignee: assigned });
     const custom = useCustomFields(task);
     /** The rows with nothing in them wait until they are asked for. */
     const [more, setMore] = useState(false);
@@ -591,16 +580,13 @@ function Top({
     const fields: Field[] = [
         {
             name: t.tasks.assignee,
-            value:
-                people.join(", ") + (task.moreAssignees ? ` +${task.moreAssignees}` : "") ||
-                t.tasks.nobody,
-            quiet: !people.length,
-            mark:
-                people.length === 1 ? (
-                    <Face name={people[0]!} size={26 * scale} userId={only?.userId} />
-                ) : null,
+            value: assignedName ?? t.tasks.nobody,
+            quiet: !assignedName,
+            mark: assignedName ? (
+                <Face name={assignedName} size={26 * scale} userId={person?.userId} />
+            ) : null,
             choose: edit.assignee,
-            person: only,
+            person,
             busy: edit.asking === "assignee",
         },
         // Said under the name, with the way to add them.
@@ -616,7 +602,7 @@ function Top({
                   },
               ]
             : []),
-        ...(task.collaborators && !task.isMilestone
+        ...(task.collaborators
             ? [
                   {
                       name: t.tasks.collaborators,

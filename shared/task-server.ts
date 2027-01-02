@@ -669,23 +669,11 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
             return made;
         },
 
-        /** All who work on a milestone. */
-        async milestoneAssignees(milestoneId: number): Promise<Person[]> {
-            const answer = await api.get<{ milestone?: unknown } | null>(
-                `/api/v2/milestone/${milestoneId}/`
-            );
-            const made = answer?.milestone;
-            if (!isRow(made)) throw new ApiError("server");
-            return rowsOf(made.assignees).flatMap(({ userId, username }) =>
-                text(userId) ? { userId: text(userId), name: text(username) } : []
-            );
-        },
-
-        /** One person on or off a milestone. The others stay, whoever else changes them. */
-        async setMilestoneAssignee(milestoneId: number, userId: string, on: boolean) {
-            const path = `/api/v2/milestone/${milestoneId}/assignees/`;
-            if (on) await api.post(path, { user_id: userId });
-            else await api.delete(`${path}${userId}/`);
+        /** Who works on a milestone: one person, or nobody. */
+        async setMilestoneAssignee(milestoneId: number, userId: string | null) {
+            await api.patch(`/api/v2/milestone/${milestoneId}/`, {
+                assignee_ids: userId ? [userId] : [],
+            });
         },
 
         /** A new task under this one. The server makes one task for one `correlationId`. */
