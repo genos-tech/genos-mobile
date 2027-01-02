@@ -1947,7 +1947,6 @@ export const ja: Messages = {
     },
     calendar: {
         title: "カレンダー",
-        allDays: "すべての日",
         noMoreToday: "今日の予定はもうありません",
         moreToday: "今日はあと{count}件",
         asOf: "{time}時点",

@@ -1,17 +1,17 @@
 /**
- * What is left of today's events, above the to-dos, and the way to the other days. It takes little
- * room: the to-dos are what the screen is for.
+ * The next of today's meetings, as one line above the to-dos, with "Join" while it can be joined.
+ * A tap opens the days. One line: the to-dos are what the screen is for.
  */
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Heading } from "@/components/heading";
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
-import { CardRow, placeOf } from "@/components/rows";
+import { CardRow } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
+import { openAddress } from "@/features/links/open-address";
 import { useOffline } from "@/features/tasks/use-tasks";
 import { useCalendarHintClosed } from "@/platform/closed-hint";
 import { useMessages } from "@/i18n";
@@ -21,11 +21,8 @@ import { byDays, type CalendarEvent, dayOf, timeOf } from "@shared/calendar";
 import { format } from "@shared/format";
 
 import { connect } from "./calendar-screen";
-import { EventRow } from "./event-row";
 import { useCalendar, useNow } from "./use-calendar";
-
-/** As many events as stand above the to-dos, at most. */
-const SHOWN = 3;
+import { useCalendarWords } from "./words";
 
 /** Reads the calendar again, for a pull on the screen that shows it. */
 export function useCalendarRefresh(): () => void {
@@ -93,11 +90,110 @@ function ConnectRow() {
     );
 }
 
+/** The one line: an icon, words, and what stands at its end. */
+function DayLine({
+    label,
+    when,
+    soon,
+    title,
+    note,
+    more,
+    join,
+    onOpen,
+}: {
+    /** What a screen reader says for the whole line. */
+    label: string;
+    when?: string;
+    /** It is on or about to start: its time stands out. */
+    soon?: boolean;
+    title: string;
+    note: string;
+    /** How many more meetings are left today. */
+    more: number;
+    join: string | null;
+    onOpen: () => void;
+}) {
+    const t = useMessages();
+    const large = useLargeText();
+    return (
+        <View style={{ paddingTop: spacing.sm }}>
+            <CardRow
+                first
+                last
+                label={label}
+                onPress={onOpen}
+                spoken={
+                    join
+                        ? {
+                              accessibilityActions: [{ name: "join", label: t.calendar.join }],
+                              onAccessibilityAction: () => openAddress(join),
+                          }
+                        : undefined
+                }
+            >
+                <View
+                    style={{
+                        flexDirection: "row",
+                        flexWrap: large ? "wrap" : "nowrap",
+                        alignItems: "center",
+                        // Lines that can wrap stand at the top of a taller row without this.
+                        alignContent: "center",
+                        gap: 10,
+                        minHeight: MIN_TOUCH,
+                        paddingVertical: spacing.sm,
+                    }}
+                >
+                    <LineSymbol name="calendar" tintColor={colors.accentText} size={18} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                        <ThemedText variant="callout" numberOfLines={large ? 3 : 1}>
+                            {when ? (
+                                <ThemedText
+                                    variant="callout"
+                                    style={{
+                                        fontWeight: "600",
+                                        fontVariant: ["tabular-nums"],
+                                        color: soon ? colors.accentText : colors.text,
+                                    }}
+                                >
+                                    {when}
+                                    {"  "}
+                                </ThemedText>
+                            ) : null}
+                            {title}
+                        </ThemedText>
+                        {note ? <ThemedText variant="footnote">{note}</ThemedText> : null}
+                    </View>
+                    {more ? (
+                        <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
+                            +{more}
+                        </ThemedText>
+                    ) : null}
+                    {join ? (
+                        <Button
+                            title={t.calendar.join}
+                            accessibilityHint={format(t.calendar.joinHint, { title })}
+                            variant="primary"
+                            small
+                            onPress={() => openAddress(join)}
+                        />
+                    ) : (
+                        <LineSymbol
+                            name="chevron.forward"
+                            tintColor={colors.textTertiary}
+                            size={12}
+                        />
+                    )}
+                </View>
+            </CardRow>
+        </View>
+    );
+}
+
 export function TodayCalendar() {
     const t = useMessages();
     const times = useTimes();
+    const words = useCalendarWords();
     const router = useRouter();
-    const large = useLargeText();
     const offline = useOffline();
     const now = useNow();
     const { calendar, copy, problem } = useCalendar();
@@ -109,11 +205,9 @@ export function TodayCalendar() {
     // Nothing was ever read: no empty place for what may not come.
     if (!copy) return null;
 
-    const day = dayOf(now);
-    const all = byDays(copy.events, day)[0]!.events;
+    const all = byDays(copy.events, dayOf(now))[0]!.events;
     const left = forNow(all, now);
     const openAll = () => router.push("/calendar");
-    const open = (key: string) => router.push({ pathname: "/event", params: { id: key } });
     // The copy says from when it is as soon as it may be behind, and what it could not read.
     const note =
         offline || problem
@@ -124,74 +218,47 @@ export function TodayCalendar() {
                 ? t.calendar.partial
                 : "";
 
-    if (!left.length) {
+    const next = left[0];
+    if (!next) {
         const none = all.length ? t.calendar.noMoreToday : t.calendar.nothingToday;
         // With a calendar unread the day is not known to be empty.
         const says = copy.partial ? note : [none, note].filter(Boolean).join(" · ");
         return (
-            <View style={{ paddingTop: spacing.sm }}>
-                <CardRow first last label={`${t.calendar.title}, ${says}`} onPress={openAll}>
-                    <View
-                        style={{
-                            flexDirection: "row",
-                            flexWrap: "wrap",
-                            alignItems: "center",
-                            // Lines that can wrap stand at the top of a taller row without this.
-                            alignContent: "center",
-                            columnGap: 10,
-                            minHeight: MIN_TOUCH,
-                            paddingVertical: spacing.sm,
-                        }}
-                    >
-                        <LineSymbol name="calendar" tintColor={colors.accentText} size={18} />
-                        <ThemedText variant="callout">{t.calendar.title}</ThemedText>
-                        <View style={{ flexGrow: 1 }} />
-                        <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
-                            {says}
-                        </ThemedText>
-                        <LineSymbol
-                            name="chevron.forward"
-                            tintColor={colors.textTertiary}
-                            size={12}
-                        />
-                    </View>
-                </CardRow>
-            </View>
+            <DayLine
+                label={`${t.calendar.title}, ${says}`}
+                title={says}
+                note=""
+                more={0}
+                join={null}
+                onOpen={openAll}
+            />
         );
     }
 
-    // At a large text size one event fills what there is room for. Else "1 more" would take the
-    // place of the event itself.
-    const shown = large ? left.slice(0, 1) : left.length > SHOWN + 1 ? left.slice(0, SHOWN) : left;
-    const more = left.length - shown.length;
-    const rows = shown.length + (more ? 1 : 0);
+    const at = timeOf(next, now);
+    const soon = words.soon(next, now);
+    const when = soon || (next.allDay ? t.calendar.allDay : times.clock(next.start));
+    const join = at === "now" || at === "soon" ? next.join : null;
+    const title = words.title(next);
+    const more = left.length - 1;
     return (
-        <View>
-            <Heading
-                text={t.calendar.title}
-                count={note}
-                action={
-                    <Button small variant="link" title={t.calendar.allDays} onPress={openAll} />
-                }
-            />
-            {shown.map((event, index) => (
-                <EventRow
-                    key={event.key}
-                    event={event}
-                    day={day}
-                    now={now}
-                    onOpen={open}
-                    compact
-                    {...placeOf(index, rows)}
-                />
-            ))}
-            {more ? (
-                <CardRow first={false} last onPress={openAll} style={{ paddingVertical: 11 }}>
-                    <ThemedText style={{ color: colors.accentText }}>
-                        {format(t.calendar.moreToday, { count: more })}
-                    </ThemedText>
-                </CardRow>
-            ) : null}
-        </View>
+        <DayLine
+            label={[
+                t.calendar.title,
+                when,
+                title,
+                more ? format(t.calendar.moreToday, { count: more }) : "",
+                note,
+            ]
+                .filter(Boolean)
+                .join(", ")}
+            when={when}
+            soon={!!soon}
+            title={title}
+            note={note}
+            more={more}
+            join={join}
+            onOpen={openAll}
+        />
     );
 }

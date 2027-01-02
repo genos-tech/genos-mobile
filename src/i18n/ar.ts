@@ -1963,7 +1963,6 @@ export const ar: Messages = {
     },
     calendar: {
         title: "التقويم",
-        allDays: "كل الأيام",
         noMoreToday: "لا أحداث أخرى اليوم",
         moreToday:
             "{count, plural, one {حدث آخر اليوم} two {حدثان آخران اليوم} few {# أحداث أخرى اليوم} many {# حدثًا آخر اليوم} other {# حدث آخر اليوم}}",

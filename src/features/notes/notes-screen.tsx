@@ -1,4 +1,4 @@
-/** The tab: where the notes are, and the ones opened last. */
+/** The tab: the notes opened last, the starred ones, and where the rest are. */
 import { Stack } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useMemo } from "react";
@@ -14,7 +14,7 @@ import { TabToolbar } from "@/features/navigation/tab-root";
 import { useMessages } from "@/i18n";
 import { icons, spacing } from "@/theme";
 import { contentsOf } from "@shared/note-folders";
-import { type NoteRow, type Section, SECTIONS } from "@shared/notes";
+import { keyOf, type NoteRow, type Section, SECTIONS } from "@shared/notes";
 
 import { type ListRow, NoteList, noteRows } from "./note-list";
 import { useFolderActions } from "./use-folder-actions";
@@ -30,8 +30,6 @@ const ICONS: Record<Section, SymbolViewProps["name"]> = {
     shared: "person.crop.circle.badge.checkmark",
     chat: "bubble.left",
 };
-/** These have a row also when there is nothing in them. */
-const ALWAYS: readonly Section[] = ["mine", "team", "task"];
 /** A screen or two of them. The rest is in its section, and the search finds it. */
 const RECENT = 20;
 export function NotesScreen({ onReady }: { onReady?: () => void }) {
@@ -55,8 +53,10 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
         const counted = SECTIONS.map((section) => ({
             section,
             count: value.notes.filter((note) => note.section === section).length,
-        })).filter(({ section, count }) => count || ALWAYS.includes(section));
-        const recent = value.recent.slice(0, RECENT);
+            // A folder with nothing in it keeps its section: it is reached through it.
+        })).filter(
+            ({ section, count }) => count || value.folders.some((one) => one.section === section)
+        );
         // The starred folders first, then the notes, as they are now: a name can have changed.
         const folders = starred.flatMap((found) => {
             if (found.kind !== "folder") return [];
@@ -69,6 +69,11 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             );
             return known ? [known] : [];
         });
+        // A starred note stands under "Favorites" and not a second time.
+        const listedThere = new Set(notes.map(keyOf));
+        const recent = value.recent
+            .filter((note) => !listedThere.has(keyOf(note)))
+            .slice(0, RECENT);
         /** A heading, the first rows of its list, and the way to the rest. */
         const list = (
             key: keyof typeof all,
@@ -109,8 +114,9 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
             ...noteRows(notes, where).map((row) => ({ ...row, key: `favorite:${row.key}` })),
         ].map((row, index, every) => ({ ...row, ...placeOf(index, every.length) }));
         return [
-            // Where the notes are: always there, so it says so in the same place every time.
-            { key: "browse", heading: t.notes.browse },
+            ...list("recent", t.notes.recent, noteRows(recent, where)),
+            ...list("favorites", t.find.headings.favorites, favorites),
+            ...(counted.length ? [{ key: "browse", heading: t.notes.browse }] : []),
             ...counted.map(({ section, count }, index) => ({
                 key: `section:${section}`,
                 icon: ICONS[section],
@@ -119,8 +125,6 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 section,
                 ...placeOf(index, counted.length),
             })),
-            ...list("favorites", t.find.headings.favorites, favorites),
-            ...list("recent", t.notes.recent, noteRows(recent, where)),
         ];
     }, [value, t, starred, all, setAll]);
     // Made at every draw, so that a menu says what is starred now.
@@ -129,6 +133,24 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
         const one = value.folders.find((known) => known.id === row.folder);
         return one ? { ...row, actions: actionsFor(one) } : row;
     });
+
+    // With no note at all: what to do about it, under the folders if there are any.
+    const none =
+        value && ready && !value.notes.length ? (
+            <View style={{ paddingTop: spacing.xl }}>
+                <Message icon="doc.text" title={t.notes.none.title} body={t.notes.none.body}>
+                    {can ? (
+                        <Button
+                            variant="primary"
+                            title={t.notes.folder.newNote}
+                            busy={making === "note"}
+                            onPress={() => newNote(null)}
+                            style={{ marginTop: spacing.sm }}
+                        />
+                    ) : null}
+                </Message>
+            </View>
+        ) : undefined;
 
     return (
         <>
@@ -164,29 +186,8 @@ export function NotesScreen({ onReady }: { onReady?: () => void }) {
                 rows={rows}
                 shown={shown}
                 making={importFile.importing ? "note" : making}
-                // The rows of the sections are there also with nothing in them.
-                empty={<Message title={t.notes.empty} />}
-                footer={
-                    value && ready && !value.notes.length ? (
-                        <View style={{ paddingTop: spacing.xl }}>
-                            <Message
-                                icon="doc.text"
-                                title={t.notes.none.title}
-                                body={t.notes.none.body}
-                            >
-                                {can ? (
-                                    <Button
-                                        variant="primary"
-                                        title={t.notes.folder.newNote}
-                                        busy={making === "note"}
-                                        onPress={() => newNote(null)}
-                                        style={{ marginTop: spacing.sm }}
-                                    />
-                                ) : null}
-                            </Message>
-                        </View>
-                    ) : undefined
-                }
+                empty={none ?? <Message title={t.notes.empty} />}
+                footer={rows.length ? none : undefined}
             />
             <UndoBar />
         </>

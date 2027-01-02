@@ -83,9 +83,9 @@ async function show(state: Partial<CalendarState>, offline = false) {
     } as unknown as DataState);
     return render(<TodayCalendar />);
 }
-const rows = () => screen.queryAllByRole("button", { name: /Room 3/ });
+const line = (name: RegExp) => screen.getByRole("button", { name });
 
-test("what is on or still comes, with Join, and the way to the other days", async () => {
+test("the next meeting is one line, with Join while it runs, and opens the days", async () => {
     const call = "https://meet.google.com/abc";
     await show({
         copy: copy([
@@ -96,36 +96,27 @@ test("what is on or still comes, with Join, and the way to the other days", asyn
             event("Tomorrow", 24 * 60),
         ]),
     });
-    expect(rows().map((row) => row.props.accessibilityLabel)).toEqual([
-        expect.stringContaining("Standup"),
-        expect.stringContaining("Lunch"),
-    ]);
+    expect(line(/Standup/)).toHaveAccessibleName("Calendar, Now, Standup, 1 more today");
+    expect(screen.queryByText("Lunch")).toBeNull();
+    expect(screen.getByText("+1")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Join" }));
     expect(opened).toHaveBeenCalledWith(call);
-    await fireEvent.press(screen.getByRole("button", { name: /Lunch/ }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/event", params: { id: "Lunch" } });
-    await fireEvent.press(screen.getByRole("button", { name: "All days" }));
+    await fireEvent.press(line(/Standup/));
     expect(mockPush).toHaveBeenLastCalledWith("/calendar");
     expect(screen.queryByText(/as of/)).not.toBeOnTheScreen();
 });
 
-test("a long day shows the next three and says how many more", async () => {
-    await show({ copy: copy([1, 2, 3, 4, 5].map((n) => event(`e${n}`, n * 30))) });
-    expect(rows()).toHaveLength(3);
-    await fireEvent.press(screen.getByRole("button", { name: "2 more today" }));
-    expect(mockPush).toHaveBeenCalledWith("/calendar");
+test("a meeting later in the day has its time and no Join", async () => {
+    await show({ copy: copy([event("Lunch", 120, { join: "https://meet.google.com/abc" })]) });
+    expect(line(/Lunch/)).toHaveAccessibleName(/^Calendar, \d+:00.*, Lunch$/);
+    expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
 });
 
-test("four stand as they are: one more row would save nothing", async () => {
-    await show({ copy: copy([1, 2, 3, 4].map((n) => event(`e${n}`, n * 30))) });
-    expect(rows()).toHaveLength(4);
-});
-
-test("at a large text size one event stands above the to-dos", async () => {
+test("at a large text size it is the same one line", async () => {
     Dimensions.set({ window: { ...window, fontScale: 2.5 } });
     await show({ copy: copy([1, 2, 3].map((n) => event(`e${n}`, n * 30))) });
-    expect(screen.getAllByRole("button", { name: /e\d/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "2 more today" })).toBeOnTheScreen();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByText("+2")).toBeOnTheScreen();
 });
 
 test.each([
@@ -148,7 +139,7 @@ test("with an account unread it does not say the day is empty", async () => {
 
 test("what is stored is shown offline, with when it was read", async () => {
     await show({ copy: copy([event("Lunch", 60)]), problem: "offline" }, true);
-    expect(rows()).toHaveLength(1);
+    expect(line(/Lunch/)).toBeOnTheScreen();
     expect(screen.getByText(/^as of /)).toBeOnTheScreen();
 });
 
