@@ -29,7 +29,7 @@ final class OutsideTouchTests: LaunchingTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the app opens")
 
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.launch()
+        launch(safari)
         safari.open(URL(string: "https://example.com/")!)
         XCTAssertTrue(any("Example Domain", in: safari).waitForExistence(timeout: 60), "the page")
         let share = safari.buttons["ShareButton"].firstMatch
@@ -81,7 +81,9 @@ final class OutsideTouchTests: LaunchingTestCase {
             _ = allow.waitForNonExistence(timeout: 5)
         }
         XCTAssertFalse(allow.exists, "the question about notifications is answered")
-        sleep(1)
+        // Only now does the app schedule the notification, which takes a slow runner some
+        // seconds, and an app that has left may be stopped before it does. It comes 25 s after.
+        sleep(10)
     }
 
     /// To the Home screen. A press that comes while something closes is lost.
