@@ -1101,6 +1101,7 @@ export const en = {
             delete: "Delete note",
             deleteTitle: "Delete “{name}”?",
             deleteBody: "It’s deleted for everyone who can open it. This can’t be undone.",
+            notDeletedOffline: "The note wasn’t deleted. You’re offline.",
             toTeamTitle: "Move to “{name}”?",
             toTeamBody: "Everyone who can open that folder can read the note.",
             moveThere: "Move",

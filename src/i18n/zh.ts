@@ -1113,6 +1113,7 @@ export const zh: Messages = {
             delete: "删除笔记",
             deleteTitle: "删除“{name}”？",
             deleteBody: "所有能打开它的人都将无法再看到。此操作无法撤销。",
+            notDeletedOffline: "笔记没有删除。你处于离线状态。",
             toTeamTitle: "移至“{name}”？",
             toTeamBody: "能打开该文件夹的所有人都能阅读这篇笔记。",
             moveThere: "移动",

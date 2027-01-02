@@ -1104,6 +1104,7 @@ export const ja: Messages = {
             delete: "ノートを削除",
             deleteTitle: "「{name}」を削除しますか？",
             deleteBody: "このノートを開ける全員に対して削除されます。元に戻せません。",
+            notDeletedOffline: "ノートは削除されていません。オフラインです。",
             toTeamTitle: "「{name}」に移動しますか？",
             toTeamBody: "そのフォルダを開ける全員がこのノートを読めるようになります。",
             moveThere: "移動",
