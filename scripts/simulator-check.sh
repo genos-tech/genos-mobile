@@ -1178,11 +1178,11 @@ check task-more-dark dark task-more "${task[@]}" -genosTestPress task-more
 check task-more-japanese light task-more "${task[@]}" "${japanese[@]}" -genosTestPress task-more
 largest task-more-large-text light task-more "${task[@]}" -genosTestPress task-more
 # An AI app's open question, on the task itself.
-asked=("${task[@]}" -genosTestTask question)
-check task-question-light light task "${asked[@]}"
-check task-question-dark dark task "${asked[@]}"
-check task-question-japanese light task "${asked[@]}" "${japanese[@]}"
-largest task-question-large-text light task "${asked[@]}"
+question=("${task[@]}" -genosTestTask question)
+check task-question-light light task "${question[@]}"
+check task-question-dark dark task "${question[@]}"
+check task-question-japanese light task "${question[@]}" "${japanese[@]}"
+largest task-question-large-text light task "${question[@]}"
 # The circle before the title: the task is closed, with the way back.
 check task-closed-light light task-close "${task[@]}" -genosTestPress task-close
 check task-closed-dark dark task-close "${task[@]}" -genosTestPress task-close
@@ -1205,11 +1205,11 @@ check milestone-page-dark dark task "${opened[@]}"
 check milestone-page-japanese light task "${opened[@]}" "${japanese[@]}"
 largest milestone-page-large-text light task "${opened[@]}"
 for sheet in assignee collaborators; do
-    asked=("${opened[@]}" -genosTestPress "task-$sheet")
-    check "milestone-$sheet-light" light "task-$sheet" "${asked[@]}"
-    check "milestone-$sheet-dark" dark "task-$sheet" "${asked[@]}"
-    check "milestone-$sheet-japanese" light "task-$sheet" "${asked[@]}" "${japanese[@]}"
-    largest "milestone-$sheet-large-text" light "task-$sheet" "${asked[@]}"
+    on_sheet=("${opened[@]}" -genosTestPress "task-$sheet")
+    check "milestone-$sheet-light" light "task-$sheet" "${on_sheet[@]}"
+    check "milestone-$sheet-dark" dark "task-$sheet" "${on_sheet[@]}"
+    check "milestone-$sheet-japanese" light "task-$sheet" "${on_sheet[@]}" "${japanese[@]}"
+    largest "milestone-$sheet-large-text" light "task-$sheet" "${on_sheet[@]}"
 done
 # An assignee who is not in the project: the mark on the task, and the question before adding.
 outsider=("${task[@]}" -genosTestOutsider 1)
