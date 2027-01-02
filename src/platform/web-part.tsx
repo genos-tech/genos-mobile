@@ -144,8 +144,15 @@ export function WebPart({
         shownPath ?? (source.kind === "page" ? source.path : ""),
         fontScale
     );
+    // WebKit gives a changed size only to what is drawn after it: a note that was open stayed
+    // small, and the next page kept the note's size. A rule for every element, written anew,
+    // sizes what is on the page already.
     const setUp =
         `document.documentElement.style.webkitTextSizeAdjust="${textSize}%";` +
+        `(function(s){s=document.getElementById("genos-text-size")||` +
+        `document.documentElement.appendChild(Object.assign(document.createElement("style"),` +
+        `{id:"genos-text-size"}));` +
+        `s.textContent=":root,:root *{-webkit-text-size-adjust:${textSize}% !important}"})();` +
         `window.genosViewChoices=${JSON.stringify(chosen)};true;`;
     // The script a view starts with stays as it is while the view lives: to change it, the library
     // takes the page's message channel down and puts it up again, and what the page says in that
