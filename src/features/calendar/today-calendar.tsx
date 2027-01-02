@@ -133,63 +133,78 @@ function DayLine({
             >
                 <View
                     style={{
-                        flexDirection: "row",
-                        flexWrap: large ? "wrap" : "nowrap",
-                        alignItems: "center",
-                        // Lines that can wrap stand at the top of a taller row without this.
-                        alignContent: "center",
+                        // At a large text size "+2" and Join go under the words, which keep the
+                        // whole width.
+                        flexDirection: large ? "column" : "row",
+                        alignItems: large ? "stretch" : "center",
+                        justifyContent: "center",
                         gap: 10,
                         minHeight: MIN_TOUCH,
                         paddingVertical: spacing.sm,
                     }}
                 >
-                    <LineSymbol name="calendar" tintColor={colors.accentText} size={18} />
-                    {/* At a large text size "+2" and Join go under the words. */}
                     <View
                         style={{
-                            flexGrow: 1,
-                            flexShrink: 1,
-                            flexBasis: large ? "80%" : 0,
-                            gap: 2,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 10,
+                            flex: large ? undefined : 1,
                         }}
                     >
-                        <ThemedText variant="callout" numberOfLines={large ? 3 : 1}>
-                            {when ? (
+                        <LineSymbol name="calendar" tintColor={colors.accentText} size={18} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                            <ThemedText variant="callout" numberOfLines={large ? 3 : 1}>
+                                {when ? (
+                                    <ThemedText
+                                        variant="callout"
+                                        style={{
+                                            fontWeight: "600",
+                                            fontVariant: ["tabular-nums"],
+                                            color: soon ? colors.accentText : colors.text,
+                                        }}
+                                    >
+                                        {when}
+                                        {"  "}
+                                    </ThemedText>
+                                ) : null}
+                                {title}
+                            </ThemedText>
+                            {note ? <ThemedText variant="footnote">{note}</ThemedText> : null}
+                        </View>
+                    </View>
+                    {large && !more && !join ? null : (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                justifyContent: "flex-end",
+                                gap: 10,
+                            }}
+                        >
+                            {more ? (
                                 <ThemedText
-                                    variant="callout"
-                                    style={{
-                                        fontWeight: "600",
-                                        fontVariant: ["tabular-nums"],
-                                        color: soon ? colors.accentText : colors.text,
-                                    }}
+                                    variant="footnote"
+                                    style={{ fontVariant: ["tabular-nums"] }}
                                 >
-                                    {when}
-                                    {"  "}
+                                    +{more}
                                 </ThemedText>
                             ) : null}
-                            {title}
-                        </ThemedText>
-                        {note ? <ThemedText variant="footnote">{note}</ThemedText> : null}
-                    </View>
-                    {more ? (
-                        <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
-                            +{more}
-                        </ThemedText>
-                    ) : null}
-                    {join ? (
-                        <Button
-                            title={t.calendar.join}
-                            accessibilityHint={format(t.calendar.joinHint, { title })}
-                            variant="primary"
-                            small
-                            onPress={() => openAddress(join)}
-                        />
-                    ) : (
-                        <LineSymbol
-                            name="chevron.forward"
-                            tintColor={colors.textTertiary}
-                            size={12}
-                        />
+                            {join ? (
+                                <Button
+                                    title={t.calendar.join}
+                                    accessibilityHint={format(t.calendar.joinHint, { title })}
+                                    variant="primary"
+                                    small
+                                    onPress={() => openAddress(join)}
+                                />
+                            ) : (
+                                <LineSymbol
+                                    name="chevron.forward"
+                                    tintColor={colors.textTertiary}
+                                    size={12}
+                                />
+                            )}
+                        </View>
                     )}
                 </View>
             </CardRow>
