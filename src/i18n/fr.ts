@@ -644,6 +644,8 @@ export const fr: Messages = {
         reminderSet: "Rappel : {time}",
         addToTodo: "Ajouter à « À faire »",
         createTask: "Créer une tâche",
+        keepLater: "Garder pour la suite…",
+        moreActions: "Plus…",
         messageFrom: "Message de {name}",
         source: {
             direct: "Du DM",
@@ -663,7 +665,7 @@ export const fr: Messages = {
         offline: "Hors ligne. Messages marqués, mis à jour : {time}",
         empty: {
             title: "Aucun message marqué",
-            body: "Maintenez le doigt sur un message, puis choisissez « Marquer pour plus tard ».",
+            body: "Maintenez le doigt sur un message, choisissez « Garder pour la suite », puis « Marquer pour plus tard ».",
         },
         failed: {
             title: "Impossible de charger vos messages marqués",
@@ -1743,6 +1745,8 @@ export const fr: Messages = {
         title: "Profil",
         message: "Message",
         noChat: "Impossible d’ouvrir le chat. Réessayez.",
+        call: "Appeler",
+        noCall: "Impossible d’ouvrir l’appel. Réessayez.",
         status: "Statut",
         time: "Heure locale",
         joined: "Arrivée",

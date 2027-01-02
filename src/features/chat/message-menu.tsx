@@ -9,6 +9,7 @@ import {
     useState,
 } from "react";
 import {
+    type HostInstance,
     I18nManager,
     Keyboard,
     Modal,
@@ -33,6 +34,7 @@ import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { haptics } from "@/platform/haptics";
 import { useReducedMotion } from "@/platform/reduced-motion";
+import { focusOn } from "@/platform/screen-reader";
 import { type Size, useSize } from "@/platform/size";
 import { colors, EASE_OUT, MIN_TOUCH, motion, radius, spacing, useLargeText } from "@/theme";
 import { nameOf } from "@shared/emoji";
@@ -58,6 +60,19 @@ export interface MenuItem {
     stays?: boolean;
 }
 
+/** A row that opens choices of its own, in the same card: the first menu stays short. */
+export interface MenuGroup {
+    id: "keep" | "more";
+    title: string;
+    icon: SymbolViewProps["name"];
+    items: MenuItem[];
+    /** What of it is set already, under the title. */
+    detail?: string;
+    apart?: boolean;
+}
+
+export type MenuEntry = MenuItem | MenuGroup;
+
 const card = {
     backgroundColor: colors.raised,
     borderCurve: "continuous",
@@ -72,7 +87,9 @@ const LIFTED_EDGE = 6;
 interface MenuProps {
     me: Me;
     times: Times;
-    items: MenuItem[];
+    items: MenuEntry[];
+    /** The group that is open from the start, for a picture of it. */
+    start?: MenuGroup["id"];
     /** Left out where nothing can be changed: then the emoji are not there either. */
     onReact?: (message: Message, emoji: string) => void;
     /** Any other emoji. */
@@ -115,7 +132,7 @@ export function MessageMenu({
             transparent
             // The menu moves by itself.
             animationType="none"
-            onRequestClose={() => lifted.current?.close()}
+            onRequestClose={() => lifted.current?.back()}
             onShow={() => setShown(true)}
             onDismiss={runNext}
         >
@@ -135,6 +152,8 @@ export function MessageMenu({
 
 interface Closes {
     close: () => void;
+    /** One level: out of a group, or else closed. */
+    back: () => void;
 }
 
 /** The message comes out of its row, and what belongs to it grows from the message. */
@@ -143,6 +162,7 @@ function Lifted({
     me,
     times,
     items,
+    start,
     onReact,
     onMore,
     shown,
@@ -169,6 +189,19 @@ function Lifted({
         head?: number;
         below?: number;
     }>({});
+    const [cardWidth, setCardWidth] = useState(0);
+    /** The group whose choices the card shows now, and how wide it was before. */
+    const [opened, setOpened] = useState<{
+        id?: MenuGroup["id"];
+        wide: number;
+        /** The group that was just left, whose row the reader goes back to. */
+        left?: MenuGroup["id"];
+    }>({ id: start, wide: 0 });
+    const group = items.find((one): one is MenuGroup => "items" in one && one.id === opened.id);
+    const open = (id?: MenuGroup["id"]) => {
+        haptics.selection();
+        setOpened({ id, wide: cardWidth, left: id ? undefined : opened.id });
+    };
     /** How far it is to the row when it goes back. Null before that. */
     const [leaving, setLeaving] = useState<{ by: number | null } | null>(null);
     const typing = useRef(false);
@@ -197,8 +230,14 @@ function Lifted({
     if (ready && !came) setCame({ by: rowTop === null ? null : place.toRow(rowTop) });
     const size =
         (part: keyof typeof sizes) =>
-        ({ height }: Size) =>
-            setSizes((now) => (now[part] === height ? now : { ...now, [part]: height }));
+        ({ width: wide, height }: Size) => {
+            if (part === "below") setCardWidth(wide);
+            setSizes((now) => {
+                // Choices of a group must not move the message back and forth: it only makes room.
+                const next = part === "below" && group ? Math.max(height, now.below ?? 0) : height;
+                return now[part] === next ? now : { ...now, [part]: next };
+            });
+        };
     // Without all three it would lie over the chat unseen.
     const aboveSize = useSize(size("above"));
     const messageSize = useSize(size("message"));
@@ -234,7 +273,8 @@ function Lifted({
             if (stays && typing.current) KeyboardController.setFocusTo("current");
         }, motion.change);
     };
-    useImperativeHandle(ref, () => ({ close: () => close() }));
+    const back = () => (group ? open() : close());
+    useImperativeHandle(ref, () => ({ close: () => close(), back }));
 
     const by = (leaving ?? came)?.by ?? null;
     /** Between its row and its place. What has no way there, or may not move, fades. */
@@ -259,7 +299,7 @@ function Lifted({
     return (
         <View
             accessibilityViewIsModal
-            onAccessibilityEscape={() => close()}
+            onAccessibilityEscape={back}
             pointerEvents={leaving ? "none" : "auto"}
             style={{ flex: 1, opacity: ready ? 1 : 0 }}
         >
@@ -386,7 +426,7 @@ function Lifted({
                     style={[
                         card,
                         {
-                            minWidth: 266,
+                            minWidth: Math.max(266, group ? opened.wide : 0),
                             // A long line wraps in it and does not make it wider than the screen.
                             maxWidth: width - 2 * EDGE,
                             alignSelf: large ? "stretch" : undefined,
@@ -398,9 +438,59 @@ function Lifted({
                         moves(grows),
                     ]}
                 >
-                    {items.map((item) => (
-                        <Row key={item.title} {...item} run={() => close(item.run, item.stays)} />
-                    ))}
+                    <Animated.View
+                        key={opened.id ?? "first"}
+                        // Not while the card itself grows in.
+                        style={
+                            group || opened.wide
+                                ? {
+                                      animationName: { from: { opacity: 0 } },
+                                      animationDuration: motion.change,
+                                      animationTimingFunction: EASE_OUT,
+                                  }
+                                : null
+                        }
+                    >
+                        {group ? (
+                            <>
+                                <Row
+                                    title={group.title}
+                                    label={`${t.back}, ${group.title}`}
+                                    icon="chevron.backward"
+                                    run={() => open()}
+                                    heading
+                                    focus
+                                />
+                                <Line />
+                                {group.items.map((item) => (
+                                    <Row
+                                        key={item.title}
+                                        {...item}
+                                        apart={false}
+                                        run={() => close(item.run, item.stays)}
+                                    />
+                                ))}
+                            </>
+                        ) : (
+                            items.map((item) =>
+                                "items" in item ? (
+                                    <Row
+                                        key={item.title}
+                                        {...item}
+                                        opens
+                                        focus={opened.left === item.id}
+                                        run={() => open(item.id)}
+                                    />
+                                ) : (
+                                    <Row
+                                        key={item.title}
+                                        {...item}
+                                        run={() => close(item.run, item.stays)}
+                                    />
+                                )
+                            )
+                        )}
+                    </Animated.View>
                 </Animated.View>
             </ScrollView>
         </View>
@@ -448,23 +538,58 @@ function Quick({
     );
 }
 
-function Row({ title, icon, run, destructive, apart }: MenuItem) {
+function Line() {
+    return (
+        <View
+            style={{
+                height: StyleSheet.hairlineWidth,
+                marginVertical: 6,
+                marginHorizontal: 20,
+                backgroundColor: colors.separator,
+            }}
+        />
+    );
+}
+
+function Row({
+    title,
+    label = title,
+    detail,
+    icon,
+    run,
+    destructive,
+    apart,
+    opens,
+    heading,
+    focus,
+}: {
+    title: string;
+    label?: string;
+    detail?: string;
+    icon: SymbolViewProps["name"];
+    run: () => void;
+    destructive?: boolean;
+    apart?: boolean;
+    /** It shows choices of its own. */
+    opens?: boolean;
+    /** It says which choices are shown, and leads back. */
+    heading?: boolean;
+    /** A screen reader starts here: the row it was on has gone. */
+    focus?: boolean;
+}) {
     const color = destructive ? colors.danger : colors.text;
+    const row = useRef<HostInstance>(null);
+    useEffect(() => {
+        if (focus) focusOn(row.current);
+    }, [focus]);
     return (
         <>
-            {apart ? (
-                <View
-                    style={{
-                        height: StyleSheet.hairlineWidth,
-                        marginVertical: 6,
-                        marginHorizontal: 20,
-                        backgroundColor: colors.separator,
-                    }}
-                />
-            ) : null}
+            {apart ? <Line /> : null}
             <Pressable
+                ref={row}
                 accessibilityRole="menuitem"
-                accessibilityLabel={title}
+                accessibilityLabel={detail ? `${label}, ${detail}` : label}
+                accessibilityState={opens ? { expanded: false } : undefined}
                 onPress={run}
                 style={({ pressed }) => ({
                     flexDirection: "row",
@@ -476,8 +601,20 @@ function Row({ title, icon, run, destructive, apart }: MenuItem) {
                     backgroundColor: pressed ? colors.fill : undefined,
                 })}
             >
-                <LineSymbol name={icon} tintColor={color} size={21} />
-                <ThemedText style={{ flexShrink: 1, color }}>{title}</ThemedText>
+                <LineSymbol
+                    name={icon}
+                    tintColor={heading ? colors.textSecondary : color}
+                    size={21}
+                />
+                <View style={{ flexShrink: 1, flexGrow: opens ? 1 : 0 }}>
+                    <ThemedText variant={heading ? "headline" : undefined} style={{ color }}>
+                        {title}
+                    </ThemedText>
+                    {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
+                </View>
+                {opens ? (
+                    <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={14} />
+                ) : null}
             </Pressable>
         </>
     );

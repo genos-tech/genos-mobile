@@ -643,6 +643,8 @@ export const es: Messages = {
         reminderSet: "Recordatorio: {time}",
         addToTodo: "Añadir a Por hacer",
         createTask: "Crear tarea",
+        keepLater: "Guardar para después…",
+        moreActions: "Más…",
         messageFrom: "Mensaje de {name}",
         source: {
             direct: "Desde DM",
@@ -662,7 +664,7 @@ export const es: Messages = {
         offline: "Sin conexión. Destacados actualizados: {time}",
         empty: {
             title: "No hay mensajes destacados",
-            body: "Mantén pulsado un mensaje y elige «Destacar para después».",
+            body: "Mantén pulsado un mensaje, elige «Guardar para después» y luego «Destacar para después».",
         },
         failed: {
             title: "No se pudieron cargar tus mensajes destacados",
@@ -1740,6 +1742,8 @@ export const es: Messages = {
         title: "Perfil",
         message: "Mensaje",
         noChat: "No se pudo abrir el chat. Inténtalo de nuevo.",
+        call: "Llamar",
+        noCall: "No se pudo abrir la llamada. Inténtalo de nuevo.",
         status: "Estado",
         time: "Hora local",
         joined: "Se unió",

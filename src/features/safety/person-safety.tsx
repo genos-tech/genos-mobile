@@ -85,28 +85,26 @@ export function UnblockButton({ userId, name }: { userId: string; name: string }
     );
 }
 
-export function PersonSafety({
-    userId,
-    name,
-    detail,
-    picture,
-}: {
+interface Subject {
     userId: string;
     name: string;
     /** Their job title and team, quoted in a report of them. */
     detail: string;
     /** The stored path, "" for none. */
     picture: string;
-}) {
+}
+
+/**
+ * Report and block of one person: the rows at the end of their page, and the same two in the menu
+ * at the top of it. None while the server has them off.
+ */
+export function usePersonChoices({ userId, name, detail, picture }: Subject) {
     const t = useMessages().safety;
     const safety = useSafety();
     const state = useSafetyState();
     const blocked = useIsBlocked(userId);
-    const on = !!state?.on;
+    if (!safety || !state?.on) return [];
     const person = { id: userId, name, picture: picture || null, deleted: false };
-    useTestPress("safety-person", on ? () => {} : null);
-    useTestPress("safety-block", on ? () => openBlock(person) : null);
-    if (!safety || !on) return null;
 
     const report = () =>
         openReport({
@@ -116,26 +114,37 @@ export function PersonSafety({
             person,
         });
 
-    // Taking a block back is the page's big button, so only the block is a row.
-    const rows = blocked ? 1 : 2;
+    return [
+        { title: t.report.person, icon: "exclamationmark.bubble" as const, run: report },
+        // Taking a block back is the page's big button.
+        ...(blocked
+            ? []
+            : [{ title: t.block.action, icon: "nosign" as const, run: () => openBlock(person) }]),
+    ];
+}
+
+export function PersonSafety(subject: Subject) {
+    const { userId, name, picture } = subject;
+    const choices = usePersonChoices(subject);
+    const on = choices.length > 0;
+    useTestPress("safety-person", on ? () => {} : null);
+    useTestPress(
+        "safety-block",
+        on ? () => openBlock({ id: userId, name, picture: picture || null, deleted: false }) : null
+    );
+    if (!on) return null;
     return (
         <View>
-            <ActionRow
-                place={placeOf(0, rows)}
-                icon="exclamationmark.bubble"
-                text={t.report.person}
-                color="danger"
-                onPress={report}
-            />
-            {blocked ? null : (
+            {choices.map((choice, index) => (
                 <ActionRow
-                    place={placeOf(1, rows)}
-                    icon="nosign"
-                    text={t.block.action}
+                    key={choice.icon}
+                    place={placeOf(index, choices.length)}
+                    icon={choice.icon}
+                    text={choice.title}
                     color="danger"
-                    onPress={() => openBlock(person)}
+                    onPress={choice.run}
                 />
-            )}
+            ))}
         </View>
     );
 }
