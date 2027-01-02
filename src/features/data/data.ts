@@ -97,6 +97,7 @@ import { findLinked, type Linked } from "@shared/linked";
 import { createGroupFinder, type GroupFinder } from "@shared/find-groups";
 import { createStarter, type Starter } from "@shared/start-chat";
 import type { Files } from "@shared/files";
+import { type ChatAsksStore, createChatAsks } from "@shared/chat-asks";
 import { createTaskServer } from "@shared/task-server";
 import { createTasks, type Tasks } from "@shared/tasks";
 import { createTodoServer } from "@shared/todo-server";
@@ -173,6 +174,7 @@ export interface Data {
     /** Messages flagged for later, and reminders of them. */
     flags: Flags;
     tasks: Tasks;
+    chatAsks: ChatAsksStore;
     todos: Todos;
     /** The events of the person's Google calendars, today and the days after. */
     calendar: Calendar;
@@ -514,6 +516,14 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
     await agents.open();
     const taskServer = api && liveBase ? createTaskServer(api, teamId, userId) : null;
     const tasks = createTasks({ store, server: taskServer, onError });
+    // Asks of AI apps in chats for the pictures, when the check asks for them.
+    const testChatAsks =
+        process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
+            ? await import("./test-chat-asks")
+            : null;
+    const chatAsks = createChatAsks({
+        api: testChatAsks?.testChatAsksApi() ?? (api && liveBase ? api : null),
+    });
     // Report and block for the pictures, when the check asks for them.
     const testSafety =
         process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" && !servers.api
@@ -818,6 +828,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
             agents,
             flags,
             tasks,
+            chatAsks,
             todos,
             calendar,
             notes,
@@ -1302,6 +1313,7 @@ async function start(account: OpenAccount, unseen = false): Promise<Running> {
         agents,
         flags,
         tasks,
+        chatAsks,
         todos,
         calendar,
         notes,

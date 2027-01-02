@@ -930,6 +930,9 @@ export const fr: Messages = {
             done: "Marquer comme faite",
             cancel: "Annuler la demande",
             again: "Redemander",
+            chatHint: "La vôtre qui lira cette discussion",
+            actions: "Options de votre demande",
+            failed: "Non enregistré. Réessayez.",
         },
         commentMenu: {
             editing: "Modifier le commentaire",

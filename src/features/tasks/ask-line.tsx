@@ -1,4 +1,4 @@
-/** Under a comment that asks an AI app: where the ask stands. Its actions are the comment's. */
+/** Under a comment or a message that asks an AI app: where the ask stands. */
 import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 
@@ -18,7 +18,7 @@ const SYMBOLS = {
     closed: "checkmark",
 } as const;
 
-export function AskLine({ ask }: { ask: AiAsk }) {
+export function AskLine({ ask, testID }: { ask: Omit<AiAsk, "commentId">; testID: string }) {
     const words = useMessages().tasks.aiAsk;
     const times = useTimes();
     const now = useToday();
@@ -43,7 +43,7 @@ export function AskLine({ ask }: { ask: AiAsk }) {
     return (
         <View
             accessible
-            testID={`ask-${ask.commentId}`}
+            testID={testID}
             style={{ flexDirection: "row", gap: 6, paddingTop: spacing.xs }}
         >
             <SymbolView

@@ -929,6 +929,9 @@ export const es: Messages = {
             done: "Marcar como hecha",
             cancel: "Cancelar pedido",
             again: "Pedir de nuevo",
+            chatHint: "La tuya que lea este chat",
+            actions: "Opciones de tu petición",
+            failed: "No se ha guardado. Vuelve a intentarlo.",
         },
         commentMenu: {
             editing: "Editar comentario",

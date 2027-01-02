@@ -63,7 +63,7 @@ export function readAsks(answer: unknown): TaskAsks {
 }
 
 /** What the asker can do with it, in the order of the menu. */
-export const askActions = (ask: AiAsk): AskAction[] => {
+export const askActions = (ask: Pick<AiAsk, "mine" | "state">): AskAction[] => {
     if (!ask.mine) return [];
     if (ask.state === "waiting") return ["cancel"];
     if (ask.state === "seen") return ["done", "cancel"];

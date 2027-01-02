@@ -1302,7 +1302,7 @@ function Comment({
                     </Menu>
                 </View>
                 <MessageBody blocks={blocks} />
-                {ask ? <AskLine ask={ask} /> : null}
+                {ask ? <AskLine ask={ask} testID={`ask-${ask.commentId}`} /> : null}
                 <Reactions
                     groups={groups}
                     onPress={(emoji) => actions.toggle(comment, emoji)}

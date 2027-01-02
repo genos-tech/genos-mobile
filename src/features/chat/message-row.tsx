@@ -45,11 +45,13 @@ import { GENOS, isGenosAuthor } from "@shared/genos-author";
 import type { Attachment, Message, ThreadSummary, Unsent } from "@shared/messages";
 import { noticeOf } from "@shared/notice";
 import { withFilesHere } from "@shared/outgoing";
+import { localAiName } from "@shared/ai-asks";
 import { groupReactions } from "@shared/reactions";
 import { VIA_APP_NAMES, writtenBy } from "@shared/via-app";
 
 import { useIsHeld, useRow } from "./held";
 import { isUnsent, type Item, sentAt } from "./item";
+import { ChatAskLine } from "./chat-ask-line";
 import { MessageBody, targetOf } from "./message-body";
 import { Reactions, Replies } from "./reactions";
 
@@ -243,7 +245,10 @@ function Content(props: RowProps) {
         const read = task
             ? []
             : readBody(
-                  isUnsent(item) ? withFilesHere(item.body, item.attachments) : bodyOf(item),
+                  localAiName(
+                      isUnsent(item) ? withFilesHere(item.body, item.attachments) : bodyOf(item),
+                      t.tasks.aiAsk.name
+                  ),
                   t.chats.row.refs
               );
         const runs = read.flatMap((block) =>
@@ -457,6 +462,14 @@ function Content(props: RowProps) {
                         <MessageBody blocks={blocks} onLongPress={openMenu} />
                     </View>
                 )}
+                {message && mine && !bare && !task ? (
+                    <ChatAskLine
+                        channelId={message.channelId}
+                        messageId={message.id}
+                        version={String(message.tsUpdated)}
+                        body={message.body}
+                    />
+                ) : null}
                 {joined && (edited || pinned || flag) ? <View style={line}>{marks}</View> : null}
                 {waiting && !sending ? (
                     <State icon="clock" color={colors.textSecondary} text={waiting} />
