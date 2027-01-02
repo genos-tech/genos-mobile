@@ -36,7 +36,7 @@ export function useIsBlocked(userId: string): boolean {
     return !!state?.on && state.ids.has(userId);
 }
 
-/** The big button on the page of a blocked person: what one comes there for. */
+/** Takes the block back, from the person's page. Quiet: nobody is pushed to do it. */
 export function UnblockButton({ userId, name }: { userId: string; name: string }) {
     const t = useMessages().safety.block;
     const safety = useSafety();
@@ -63,12 +63,7 @@ export function UnblockButton({ userId, name }: { userId: string; name: string }
 
     return (
         <View style={{ alignItems: "center", gap: spacing.sm }}>
-            <Button
-                title={t.unblock}
-                variant="primary"
-                busy={busy}
-                onPress={() => void unblock()}
-            />
+            <Button title={t.unblock} busy={busy} onPress={() => void unblock()} />
             {problem ? (
                 <ThemedText
                     variant="secondary"
@@ -116,7 +111,7 @@ export function usePersonChoices({ userId, name, detail, picture }: Subject) {
 
     return [
         { title: t.report.person, icon: "exclamationmark.bubble" as const, run: report },
-        // Taking a block back is the page's big button.
+        // Taking a block back is the page's own button.
         ...(blocked
             ? []
             : [{ title: t.block.action, icon: "nosign" as const, run: () => openBlock(person) }]),

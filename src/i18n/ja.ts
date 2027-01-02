@@ -1718,6 +1718,7 @@ export const ja: Messages = {
         },
         title: "プロフィール",
         message: "メッセージ",
+        seeChat: "チャットを見る",
         noChat: "チャットを開けませんでした。もう一度お試しください。",
         call: "通話",
         noCall: "通話を開けませんでした。もう一度お試しください。",

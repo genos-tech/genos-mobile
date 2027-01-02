@@ -1746,6 +1746,7 @@ export const es: Messages = {
         },
         title: "Perfil",
         message: "Mensaje",
+        seeChat: "Ver el chat",
         noChat: "No se pudo abrir el chat. Inténtalo de nuevo.",
         call: "Llamar",
         noCall: "No se pudo abrir la llamada. Inténtalo de nuevo.",

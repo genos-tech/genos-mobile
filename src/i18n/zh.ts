@@ -1719,6 +1719,7 @@ export const zh: Messages = {
         },
         title: "资料",
         message: "消息",
+        seeChat: "查看聊天",
         noChat: "无法打开聊天。请重试。",
         call: "通话",
         noCall: "无法打开通话。请重试。",

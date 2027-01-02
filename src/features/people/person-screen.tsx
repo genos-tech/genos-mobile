@@ -379,7 +379,8 @@ export function PersonScreen({
                             <ActionRow
                                 place={ONLY}
                                 icon="bubble.left.and.bubble.right"
-                                text={words.message}
+                                // Nothing can be written there while the block stands.
+                                text={words.seeChat}
                                 opens
                                 busy={busy === "message"}
                                 onPress={() => void write()}

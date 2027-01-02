@@ -1749,6 +1749,7 @@ export const fr: Messages = {
         },
         title: "Profil",
         message: "Message",
+        seeChat: "Voir la discussion",
         noChat: "Impossible d’ouvrir le chat. Réessayez.",
         call: "Appeler",
         noCall: "Impossible d’ouvrir l’appel. Réessayez.",

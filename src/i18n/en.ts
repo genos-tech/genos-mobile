@@ -1729,6 +1729,7 @@ export const en = {
         },
         title: "Profile",
         message: "Message",
+        seeChat: "See the chat",
         noChat: "The chat could not be opened. Try again.",
         call: "Call",
         noCall: "The call could not be opened. Try again.",
