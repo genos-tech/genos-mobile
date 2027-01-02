@@ -21,7 +21,7 @@ import type { ListRow } from "./task-list";
 const ICON = 24;
 const GAP = 12;
 
-function Bar({ closed, total }: { closed: number; total: number }) {
+export function Bar({ closed, total }: { closed: number; total: number }) {
     return (
         <View
             style={{

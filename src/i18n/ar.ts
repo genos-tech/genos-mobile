@@ -665,7 +665,6 @@ export const ar: Messages = {
         reopen: "إعادة فتح",
         close: "إغلاق",
         due: "تاريخ الاستحقاق",
-        closed: "أُغلقت {task}",
         reopened: "أُعيد فتح {task}",
     },
     pick: {
@@ -741,6 +740,7 @@ export const ar: Messages = {
         },
     },
     tasks: {
+        allDetails: "كل التفاصيل",
         statusWords: {
             Open: "مفتوحة",
             WIP: "قيد التنفيذ",
@@ -873,7 +873,6 @@ export const ar: Messages = {
         addOne: "إضافة…",
         openNamed: "فتح «{title}»",
         removeNamed: "إزالة «{title}»",
-        moreFields: "حقول أخرى",
         noneToChoose: "لا يوجد ما يمكن اختياره",
         save: "حفظ",
         someone: "أحد الأعضاء",
@@ -2062,6 +2061,7 @@ export const ar: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} ليس في هذا المشروع ولا يمكنه رؤية هذه المهمة.",
         inside: "في هذا المشروع",
         mark: "ليس في هذا المشروع",
         addToProject: "إضافة إلى المشروع",

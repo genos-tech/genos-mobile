@@ -654,7 +654,6 @@ export const ja: Messages = {
         reopen: "再開",
         close: "完了",
         due: "締切",
-        closed: "{task} を完了しました",
         reopened: "{task} を再開しました",
     },
     pick: {
@@ -731,6 +730,7 @@ export const ja: Messages = {
         },
     },
     tasks: {
+        allDetails: "すべての項目",
         statusWords: {
             Open: "Open",
             WIP: "進行中",
@@ -862,7 +862,6 @@ export const ja: Messages = {
         addOne: "追加…",
         openNamed: "「{title}」を開く",
         removeNamed: "「{title}」を外す",
-        moreFields: "その他の項目",
         noneToChoose: "選べるものがありません",
         save: "保存",
         someone: "メンバー",
@@ -2039,6 +2038,7 @@ export const ja: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name}さんはこのプロジェクトにいないため、このタスクを見られません。",
         inside: "このプロジェクトのメンバー",
         mark: "このプロジェクトに未参加",
         addToProject: "プロジェクトに追加",

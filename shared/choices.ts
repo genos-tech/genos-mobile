@@ -57,6 +57,8 @@ export interface Choices {
     notesAll: NotesAll;
     /** The other long sections that were opened in full, by key, the one opened last at the end. */
     showAll: readonly string[];
+    /** Whether "All details" of a task is open, as it was left. */
+    taskDetails: boolean;
 }
 
 export const NEW_CHOICES: Choices = {
@@ -74,6 +76,7 @@ export const NEW_CHOICES: Choices = {
     notes: null,
     notesAll: { favorites: false, recent: false },
     showAll: [],
+    taskDetails: false,
 };
 
 /** After this long away, the news matters more than where one stopped. */
@@ -190,6 +193,7 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
         isObject(value)
             ? { favorites: value.favorites === true, recent: value.recent === true }
             : undefined,
+    taskDetails: (value) => value === true || undefined,
     showAll: (value) =>
         Array.isArray(value)
             ? value.filter((one): one is string => typeof one === "string").slice(-MOST_OPEN)

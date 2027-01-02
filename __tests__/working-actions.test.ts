@@ -127,6 +127,7 @@ features/links/linked-message data.linked
 features/notes/use-note-actions data.noteActions.facts data.noteCopies.refresh
 features/safety/blocked-screen safety.refresh
 features/safety/report-request inbox.refresh
+features/tasks/task-head inbox.refresh
 features/tasks/history-screen tasks.ask server.history
 features/tasks/project-screen tasks.refresh
 features/tasks/repeat-screen server.repeat

@@ -662,7 +662,6 @@ export const es: Messages = {
         reopen: "Reabrir",
         close: "Cerrar",
         due: "Fecha de vencimiento",
-        closed: "{task} cerrada",
         reopened: "{task} reabierta",
     },
     pick: {
@@ -741,6 +740,7 @@ export const es: Messages = {
         },
     },
     tasks: {
+        allDetails: "Todos los datos",
         statusWords: {
             Open: "Abierta",
             WIP: "En curso",
@@ -872,7 +872,6 @@ export const es: Messages = {
         addOne: "Añadir…",
         openNamed: "Abrir «{title}»",
         removeNamed: "Quitar «{title}»",
-        moreFields: "Más campos",
         noneToChoose: "No hay nada para elegir",
         save: "Guardar",
         someone: "Un miembro",
@@ -2072,6 +2071,7 @@ export const es: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} no está en este proyecto y no puede ver esta tarea.",
         inside: "En este proyecto",
         mark: "No está en este proyecto",
         addToProject: "Añadir al proyecto",

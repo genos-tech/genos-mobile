@@ -667,7 +667,6 @@ export const en = {
         close: "Close",
         due: "Due date",
         /** Said after it happened, next to "Undo". */
-        closed: "{task} closed",
         reopened: "{task} reopened",
     },
     pick: {
@@ -738,6 +737,7 @@ export const en = {
         },
     },
     tasks: {
+        allDetails: "All details",
         statusWords: {
             Open: "Open",
             WIP: "In progress",
@@ -857,7 +857,6 @@ export const en = {
         addOne: "Add…",
         openNamed: "Open “{title}”",
         removeNamed: "Remove “{title}”",
-        moreFields: "More fields",
         noneToChoose: "Nothing to choose from",
         save: "Save",
         someone: "A member",
@@ -2041,6 +2040,7 @@ export const en = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} is not in this project and can’t see this task.",
         inside: "In this project",
         mark: "Not in this project",
         addToProject: "Add to project",
