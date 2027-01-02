@@ -26,9 +26,12 @@ export function Heading({
             accessible
             accessibilityRole="header"
             accessibilityLabel={count ? `${text}, ${count}` : text}
-            style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}
+            style={{ flexDirection: "row", alignItems: "baseline", gap: 7, flexShrink: 1 }}
         >
-            <ThemedText variant="title3">{text}</ThemedText>
+            {/* A long name takes a second line, and is not cut at the edge. */}
+            <ThemedText variant="title3" style={{ flexShrink: 1 }}>
+                {text}
+            </ThemedText>
             {count ? (
                 <ThemedText
                     style={{
