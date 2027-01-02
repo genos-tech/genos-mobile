@@ -55,12 +55,15 @@ export interface Answer {
     pickedUp: { app: string; at: number } | null;
 }
 
+declare const setTimeout: (handler: () => void, ms: number) => number;
+declare const clearTimeout: (id: number | undefined) => void;
+
 /** A read that takes longer counts as failed, and is tried again: a request sent while the app was
  *  waking could stay open for a minute, with the old numbers on the screen all that time. */
 export const READ_LIMIT_MS = 15_000;
 
 const inTime = <T>(reading: Promise<T>): Promise<T> => {
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: number | undefined;
     const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new ApiError("server")), READ_LIMIT_MS);
     });
