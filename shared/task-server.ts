@@ -223,6 +223,8 @@ export interface TaskPage {
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
+        /** Those of `assignees`, with their ids. Missing in a page kept by an older version. */
+        assigneePeople?: Person[];
         body: unknown[];
         milestone: TaskRef | null;
         parent: TaskRef | null;
@@ -665,6 +667,25 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                 }),
             });
             return made;
+        },
+
+        /** All who work on a milestone. */
+        async milestoneAssignees(milestoneId: number): Promise<Person[]> {
+            const answer = await api.get<{ milestone?: unknown } | null>(
+                `/api/v2/milestone/${milestoneId}/`
+            );
+            const made = answer?.milestone;
+            if (!isRow(made)) throw new ApiError("server");
+            return rowsOf(made.assignees).flatMap(({ userId, username }) =>
+                text(userId) ? { userId: text(userId), name: text(username) } : []
+            );
+        },
+
+        /** One person on or off a milestone. The others stay, whoever else changes them. */
+        async setMilestoneAssignee(milestoneId: number, userId: string, on: boolean) {
+            const path = `/api/v2/milestone/${milestoneId}/assignees/`;
+            if (on) await api.post(path, { user_id: userId });
+            else await api.delete(`${path}${userId}/`);
         },
 
         /** A new task under this one. The server makes one task for one `correlationId`. */
@@ -1111,6 +1132,7 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                         collaborators: peopleOf(whole.collaborators),
                     }),
                     assignees,
+                    assigneePeople: peopleOf(card.assignees),
                     moreAssignees: Math.max(
                         0,
                         (numberOf(card.assigneeCount) ?? 0) - assignees.length

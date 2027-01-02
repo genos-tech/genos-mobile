@@ -216,7 +216,7 @@ export function CaptureChips({
         // Meanwhile it may be on its way, or for another project with other people.
         if (sending.current || capture.get().project?.id !== project?.id) return;
         const { inside, outside } = assignable(read, team, members, capture.me.userId);
-        const option = (person: Person, note?: string) => {
+        const option = (person: Person) => {
             const name = person.userId === capture.me.userId ? t.person.me : person.name;
             return {
                 key: person.userId,
@@ -228,7 +228,6 @@ export function CaptureChips({
                             <Avatar name={person.name} size={28 * scale} userId={person.userId} />
                         }
                         name={name}
-                        note={note}
                     />
                 ),
             };
@@ -236,12 +235,14 @@ export function CaptureChips({
         openPick(router, {
             title: t.person.title,
             search: searchPeople,
+            people: true,
             options: [
-                ...inside.map((person) => option(person)),
-                ...outside.map((person, index) => ({
-                    ...option(person, outsider.mark),
-                    startsPart: index === 0,
+                ...inside.map((person) => ({
+                    ...option(person),
+                    // Headings only where there is somebody from outside.
+                    part: outside.length ? outsider.inside : undefined,
                 })),
+                ...outside.map((person) => ({ ...option(person), part: outsider.mark })),
             ],
             onPick: (key) => {
                 const member = inside.find((one) => one.userId === key);

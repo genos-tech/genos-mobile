@@ -23,8 +23,6 @@ import { Emoji } from "./signal-marks";
 import { useEverySecond } from "./time";
 
 const FACE = 36;
-/** From this many on, a list that can be searched has its field. */
-const SEARCH_FROM = 9;
 
 type Row =
     | { key: string; heading: string; count: number }
@@ -144,16 +142,14 @@ export function PeopleSheet({ onReady }: { onReady?: () => void }) {
     return (
         <>
             <SheetClose />
-            {people.length + away.length >= SEARCH_FROM ? (
-                <Stack.SearchBar
-                    placeholder={words.search}
-                    placement="stacked"
-                    hideWhenScrolling={false}
-                    autoCapitalize="none"
-                    onChangeText={(event) => setQuery(event.nativeEvent.text)}
-                    onCancelButtonPress={() => setQuery("")}
-                />
-            ) : null}
+            <Stack.SearchBar
+                placeholder={words.search}
+                placement="stacked"
+                hideWhenScrolling={false}
+                autoCapitalize="none"
+                onChangeText={(event) => setQuery(event.nativeEvent.text)}
+                onCancelButtonPress={() => setQuery("")}
+            />
             <FlatList
                 data={rows}
                 keyExtractor={({ key }) => key}

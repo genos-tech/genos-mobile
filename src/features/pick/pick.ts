@@ -13,8 +13,13 @@ export interface PickOption {
     /** What is drawn for it, its name included. */
     shown: ReactNode;
     selected?: boolean;
-    /** The first of a second part of the list: it stands apart from the one before. */
-    startsPart?: boolean;
+    /**
+     * The heading of its part, where the list has more than one. Options of one part follow each
+     * other, and each part is a card of its own.
+     */
+    part?: string;
+    /** Where several can be ticked: ticking it closes the sheet, for what has to be asked first. */
+    leaves?: boolean;
 }
 
 export interface PickRequest {
@@ -22,6 +27,8 @@ export interface PickRequest {
     options: PickOption[];
     /** The words in the search field, for a list that can be long. */
     search?: string;
+    /** The options are people: the search field is there however few they are. */
+    people?: boolean;
     /** Said in place of the list when there is nothing to choose from. */
     none?: string;
     /** Several can be ticked: the sheet stays, and each tap is told, also one that unticks. */

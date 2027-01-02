@@ -2049,6 +2049,7 @@ export const hi: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "इस प्रोजेक्ट में",
         mark: "इस प्रोजेक्ट में नहीं",
         addToProject: "प्रोजेक्ट में जोड़ें",
         askMember: "सदस्य से कहें",

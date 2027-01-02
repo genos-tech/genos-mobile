@@ -564,15 +564,26 @@ function Top({
     const earlier = repeats ? repeat?.earlierOpen : null;
     // In the words a due date has, without its warning colours: a start is never late.
     const start = task.start ? times.coming(dayOf(task.start), today) : null;
-    const people = task.assignees.length
-        ? task.assignees
-        : task.assignee
-          ? [task.assignee.name]
-          : [];
+    // A milestone's row names its reporter when nobody works on it: its own list says who does.
+    const people =
+        task.assignees.length || task.isMilestone
+            ? task.assignees
+            : task.assignee
+              ? [task.assignee.name]
+              : [];
+    /** The one person, when there is one and who it is can be told. */
+    const only =
+        people.length !== 1
+            ? null
+            : (task.isMilestone ? task.assigneePeople?.[0] : task.assignee)?.name === people[0]
+              ? ((task.isMilestone ? task.assigneePeople?.[0] : task.assignee) ?? null)
+              : null;
     const blocks = useMemo(() => readBody(task.body, t.chats.row.refs), [task.body, t]);
 
     const relations = useRelations(task);
-    const outsider = useOutsideAssignee(task);
+    const outsider = useOutsideAssignee(
+        task.isMilestone && !task.assignees.length ? { ...task, assignee: null } : task
+    );
     const custom = useCustomFields(task);
     /** The rows with nothing in them wait until they are asked for. */
     const [more, setMore] = useState(false);
@@ -586,17 +597,10 @@ function Top({
             quiet: !people.length,
             mark:
                 people.length === 1 ? (
-                    <Face
-                        name={people[0]!}
-                        size={26 * scale}
-                        userId={
-                            task.assignee?.name === people[0] ? task.assignee?.userId : undefined
-                        }
-                    />
+                    <Face name={people[0]!} size={26 * scale} userId={only?.userId} />
                 ) : null,
             choose: edit.assignee,
-            person:
-                people.length === 1 && task.assignee?.name === people[0] ? task.assignee : null,
+            person: only,
             busy: edit.asking === "assignee",
         },
         // Said under the name, with the way to add them.

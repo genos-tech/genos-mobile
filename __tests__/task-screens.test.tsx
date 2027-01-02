@@ -852,12 +852,55 @@ describe("changing a task", () => {
         expect(asked).toEqual([]);
     });
 
-    test("those who work on a milestone cannot be chosen", async () => {
+    /** A milestone with these on it, as its card says. */
+    const milestoneOf = (names: string[], count = names.length) => {
         const server = full();
         server.tasks.push(task(10, { title: "Opening day", isMilestone: true, milestoneId: 5 }));
+        server.details["10"] = {
+            card: {
+                milestoneId: 5,
+                assignees: names.map((userName) => ({ userId: userName.toLowerCase(), userName })),
+                assigneeCount: count,
+            },
+        };
+        return server;
+    };
+    const path = "/api/v2/milestone/5/assignees/";
+
+    test("those who work on a milestone are ticked, and each tap adds or takes off one", async () => {
+        const server = milestoneOf(["Ben"]);
         await open(server, "10");
-        expect(screen.queryByRole("button", { name: /^Assignee/ })).toBeNull();
-        expect(screen.getByLabelText("Priority", hidden)).toBeOnTheScreen();
+        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Ben" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        const sheet = currentPick()!;
+        expect(sheet).toMatchObject({ multiple: true, people: true });
+        expect(sheet.options.filter((one) => one.selected).map((one) => one.key)).toEqual(["ben"]);
+        await act(async () => sheet.onPick("clara"));
+        await waitFor(() =>
+            expect(server.written.at(-1)).toEqual({ path, body: { user_id: "clara" } })
+        );
+        await act(async () => sheet.onPick("ben"));
+        await waitFor(() => expect(server.written.at(-1)!.path).toBe(`delete ${path}ben/`));
+    });
+
+    test("more than its card names are asked for before any is ticked", async () => {
+        const server = milestoneOf(["Ben"], 2);
+        server.details.milestone = {
+            assignees: [
+                { userId: "ben", username: "Ben" },
+                { userId: "clara", username: "Clara Jensen" },
+            ],
+        };
+        await open(server, "10");
+        await fireEvent.press(await screen.findByRole("button", { name: "Assignee, Ben +1" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/pick"));
+        expect(currentPick()!.options.filter((one) => one.selected)).toHaveLength(2);
+    });
+
+    test("with nobody on it, it says so and not the reporter's name", async () => {
+        const server = milestoneOf([]);
+        await open(server, "10");
+        expect(await screen.findByRole("button", { name: "Assignee, Nobody" })).toBeOnTheScreen();
     });
 });
 

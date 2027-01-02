@@ -2026,6 +2026,7 @@ export const zh: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "此项目中",
         mark: "不在此项目中",
         addToProject: "添加到项目",
         askMember: "请成员添加",

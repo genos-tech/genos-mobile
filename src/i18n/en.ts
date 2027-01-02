@@ -2027,6 +2027,7 @@ export const en = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "In this project",
         mark: "Not in this project",
         addToProject: "Add to project",
         askMember: "Ask a member",

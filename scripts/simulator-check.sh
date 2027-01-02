@@ -1183,6 +1183,15 @@ for one in priority effort assignee; do
     check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
 done
 check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+check task-assignee-japanese light task-assignee "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-assignee
+largest task-assignee-large-text light task-assignee "${task[@]}" -genosTestPress task-assignee
+# A milestone's assignees: several can be ticked.
+assignees=(-genosTestSession 1 -genosTestPath /task/test-task-180 -genosTestPress task-assignee)
+check milestone-assignees-light light task-assignee "${assignees[@]}"
+check milestone-assignees-dark dark task-assignee "${assignees[@]}"
+check milestone-assignees-japanese light task-assignee "${assignees[@]}" "${japanese[@]}"
+largest milestone-assignees-large-text light task-assignee "${assignees[@]}"
 # An assignee who is not in the project: the mark on the task, and the question before adding.
 outsider=("${task[@]}" -genosTestOutsider 1)
 check task-outsider-light light task "${outsider[@]}"

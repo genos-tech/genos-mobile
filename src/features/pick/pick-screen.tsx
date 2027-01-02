@@ -4,15 +4,33 @@ import { useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CardRow, placeOf } from "@/components/rows";
+import { Heading } from "@/components/heading";
+import { CardRow, type Place, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing, useIconScale } from "@/theme";
 
 import { currentPick, type PickOption } from "./pick";
 
-/** From this many options on, a list that can be searched has its field. */
+/** From this many options on, a list that can be searched has its field. People always do. */
 const SEARCH_FROM = 9;
+
+type Row = { heading: string; count: number } | { option: PickOption; place: Place };
+
+/** Each run of one part is a card, under its heading. */
+function rowsOf(options: PickOption[]): Row[] {
+    const rows: Row[] = [];
+    for (let from = 0; from < options.length; ) {
+        const { part } = options[from]!;
+        let to = from + 1;
+        while (to < options.length && options[to]!.part === part) to += 1;
+        const card = options.slice(from, to);
+        if (part !== undefined) rows.push({ heading: part, count: card.length });
+        rows.push(...card.map((option, at) => ({ option, place: placeOf(at, card.length) })));
+        from = to;
+    }
+    return rows;
+}
 
 export function PickScreen() {
     const t = useMessages();
@@ -37,18 +55,10 @@ export function PickScreen() {
 
     const wanted = query.trim().toLocaleLowerCase();
     const shown = request.options.filter(({ name }) => name.toLocaleLowerCase().includes(wanted));
-    // Where the list has a second part, each part is a card of its own.
-    const second = shown.findIndex((one) => one.startsPart);
-    const place = (index: number) =>
-        second <= 0
-            ? placeOf(index, shown.length)
-            : index < second
-              ? placeOf(index, second)
-              : placeOf(index - second, shown.length - second);
     const isOn = (option: PickOption) =>
         request.multiple ? ticked.has(option.key) : !!option.selected;
     const pick = (option: PickOption) => {
-        if (request.multiple) {
+        if (request.multiple && !(option.leaves && !ticked.has(option.key))) {
             const next = new Set(ticked);
             if (!next.delete(option.key)) next.add(option.key);
             setTicked(next);
@@ -58,7 +68,7 @@ export function PickScreen() {
         if (picked.current) return;
         picked.current = true;
         router.back();
-        if (!option.selected) request.onPick(option.key);
+        if (request.multiple || !option.selected) request.onPick(option.key);
     };
     return (
         <>
@@ -70,7 +80,7 @@ export function PickScreen() {
                     onPress={() => router.back()}
                 />
             </Stack.Toolbar>
-            {request.search && request.options.length >= SEARCH_FROM ? (
+            {request.search && (request.people || request.options.length >= SEARCH_FROM) ? (
                 <Stack.SearchBar
                     placeholder={request.search}
                     placement="stacked"
@@ -81,8 +91,8 @@ export function PickScreen() {
                 />
             ) : null}
             <FlatList
-                data={shown}
-                keyExtractor={({ key }) => key}
+                data={rowsOf(shown)}
+                keyExtractor={(row) => ("heading" in row ? `part ${row.heading}` : row.option.key)}
                 contentInsetAdjustmentBehavior="automatic"
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
@@ -90,43 +100,52 @@ export function PickScreen() {
                     paddingTop: spacing.sm,
                     paddingBottom: insets.bottom + spacing.md,
                 }}
-                renderItem={({ item, index }) => (
-                    <CardRow
-                        {...place(index)}
-                        onSheet
-                        label={item.name}
-                        selected={isOn(item)}
-                        onPress={() => pick(item)}
-                        style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: spacing.sm,
-                            minHeight: 52,
-                            paddingVertical: spacing.sm,
-                            ...(second > 0 && index === second && { marginTop: spacing.md }),
-                        }}
-                    >
-                        <View style={{ flex: 1, alignItems: "flex-start" }}>{item.shown}</View>
-                        {/* The room stays without the tick, so long names break alike. */}
-                        <View style={{ width: 20 * scale, alignItems: "center" }}>
-                            {isOn(item) ? (
-                                <SymbolView
-                                    name="checkmark"
-                                    weight="semibold"
-                                    tintColor={colors.accentText}
-                                    size={17 * scale}
-                                />
-                            ) : null}
-                        </View>
-                    </CardRow>
-                )}
+                renderItem={({ item }) =>
+                    "heading" in item ? (
+                        <Heading text={item.heading} count={item.count} />
+                    ) : (
+                        <CardRow
+                            {...item.place}
+                            onSheet
+                            label={item.option.name}
+                            selected={isOn(item.option)}
+                            onPress={() => pick(item.option)}
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: spacing.sm,
+                                minHeight: 52,
+                                paddingVertical: spacing.sm,
+                            }}
+                        >
+                            <View style={{ flex: 1, alignItems: "flex-start" }}>
+                                {item.option.shown}
+                            </View>
+                            {/* The room stays without the tick, so long names break alike. */}
+                            <View style={{ width: 20 * scale, alignItems: "center" }}>
+                                {isOn(item.option) ? (
+                                    <SymbolView
+                                        name="checkmark"
+                                        weight="semibold"
+                                        tintColor={colors.accentText}
+                                        size={17 * scale}
+                                    />
+                                ) : null}
+                            </View>
+                        </CardRow>
+                    )
+                }
                 ListEmptyComponent={
                     wanted || request.none ? (
                         <ThemedText
                             variant="secondary"
                             style={{ textAlign: "center", padding: spacing.lg }}
                         >
-                            {wanted ? t.newChat.noPeople : request.none}
+                            {!wanted
+                                ? request.none
+                                : request.people
+                                  ? t.newChat.noPeople
+                                  : t.tasks.nothing}
                         </ThemedText>
                     ) : undefined
                 }

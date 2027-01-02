@@ -2047,6 +2047,7 @@ export const ar: Messages = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        inside: "في هذا المشروع",
         mark: "ليس في هذا المشروع",
         addToProject: "إضافة إلى المشروع",
         askMember: "اطلب من عضو",

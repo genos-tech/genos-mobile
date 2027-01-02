@@ -313,18 +313,19 @@ export async function fillWithTestTasks(
     };
     if (shape === "asks") Object.assign(page, askTalk(page.comments, me, daniel, now));
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);
-    // The milestone's own page, for the picture of its star.
-    if (Settings.get("genosTestStar") === "milestone") {
-        const task = {
-            ...page.task,
-            ...milestone,
-            milestone: null,
-            tags: [],
-            links: [],
-            files: [],
-        };
-        await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task, comments: [] });
-    }
+    // The milestone's own page: two work on it.
+    const working = [daniel, me];
+    const own = {
+        ...page.task,
+        ...milestone,
+        milestone: null,
+        tags: [],
+        links: [],
+        files: [],
+        assignees: working.map(({ name }) => name),
+        assigneePeople: working,
+    };
+    await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task: own, comments: [] });
 }
 
 /** Comments that ask an AI app, one in each state, and a teammate's. */
