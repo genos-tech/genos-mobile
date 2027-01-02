@@ -1300,12 +1300,12 @@
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
         },
         "card": {
-          "title": "Aoi mentioned you",
+          "title": "Aoi assigned you a task",
           "text": "Website\nWrite the text",
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
         },
         "phone": {
-          "title": "Aoi mentioned you",
+          "title": "Aoi assigned you a task",
           "place": "Website",
           "text": "Write the text",
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
@@ -1329,6 +1329,52 @@
       "silenced_by": []
     },
     {
+      "id": "new_milestone.person",
+      "what": "Somebody makes a new milestone for you",
+      "shows": "everywhere",
+      "switch": "mention_chat",
+      "on_at_first": true,
+      "email": "mention_chat",
+      "silenced_by": [
+        "chat",
+        "task"
+      ],
+      "words": {
+        "message": {
+          "title": "Mentioned you in Project • Website",
+          "text": "Launch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        },
+        "card": {
+          "title": "Aoi assigned you a task",
+          "text": "Website\nLaunch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        },
+        "phone": {
+          "title": "Aoi assigned you a task",
+          "place": "Website",
+          "text": "Launch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        }
+      }
+    },
+    {
+      "id": "new_milestone.self",
+      "what": "You make a new milestone for yourself",
+      "shows": "nowhere",
+      "why": "You did it yourself.",
+      "email": null,
+      "silenced_by": []
+    },
+    {
+      "id": "new_milestone.own_app",
+      "what": "Your own AI app makes a new milestone for you",
+      "shows": "nowhere",
+      "why": "Your own AI app did it. \"What my AI apps do\" has a switch for it.",
+      "email": null,
+      "silenced_by": []
+    },
+    {
       "id": "ai_app_task_created.own_app",
       "what": "What my AI apps do: an app creates a task",
       "shows": "everywhere",
@@ -1340,17 +1386,17 @@
       ],
       "words": {
         "message": {
-          "title": "Claude created task WEB-7 Fix the login page",
+          "title": "Claude created a task",
           "text": "Fix the login page",
           "opens": "/workspace/tasks/project/900201/task/900101"
         },
         "card": {
-          "title": "Claude created task WEB-7",
+          "title": "Claude created a task",
           "text": "Fix the login page",
           "opens": "/workspace/tasks/project/900201/task/900101"
         },
         "phone": {
-          "title": "Claude created task WEB-7",
+          "title": "Claude created a task",
           "text": "Fix the login page",
           "opens": "/workspace/tasks/project/900201/task/900101"
         }
@@ -1424,7 +1470,7 @@
       ],
       "words": {
         "message": {
-          "title": "Claude deleted task WEB-7 Fix the login page",
+          "title": "Claude deleted task WEB-7",
           "text": "Fix the login page",
           "opens": "/workspace/tasks/project/900201/task/900101"
         },
@@ -1450,17 +1496,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude commented on note Ideas for spring",
+          "title": "Claude commented on a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "card": {
-          "title": "Claude commented on note Ideas for spring",
+          "title": "Claude commented on a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "phone": {
-          "title": "Claude commented on note Ideas for spring",
+          "title": "Claude commented on a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         }
@@ -1506,17 +1552,17 @@
       ],
       "words": {
         "message": {
-          "title": "Claude created milestone Launch",
+          "title": "Claude created a milestone",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "card": {
-          "title": "Claude created milestone Launch",
+          "title": "Claude created a milestone",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "phone": {
-          "title": "Claude created milestone Launch",
+          "title": "Claude created a milestone",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         }
@@ -1534,17 +1580,17 @@
       ],
       "words": {
         "message": {
-          "title": "Claude set milestone Launch to ",
+          "title": "Claude set milestone WEB-8 to ",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "card": {
-          "title": "Claude changed the status of Launch",
+          "title": "Claude changed the status of WEB-8",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "phone": {
-          "title": "Claude changed the status of Launch",
+          "title": "Claude changed the status of WEB-8",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         }
@@ -1562,17 +1608,17 @@
       ],
       "words": {
         "message": {
-          "title": "Claude deleted milestone Launch",
+          "title": "Claude deleted milestone WEB-8",
           "text": "Launch",
           "opens": "/workspace/inbox/activities"
         },
         "card": {
-          "title": "Claude deleted milestone Launch",
+          "title": "Claude deleted milestone WEB-8",
           "text": "Launch",
           "opens": "/workspace/inbox/activities"
         },
         "phone": {
-          "title": "Claude deleted milestone Launch",
+          "title": "Claude deleted milestone WEB-8",
           "text": "Launch",
           "opens": "/workspace/inbox/activities"
         }
@@ -1588,17 +1634,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude created note Ideas for spring",
+          "title": "Claude created a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "card": {
-          "title": "Claude created note Ideas for spring",
+          "title": "Claude created a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "phone": {
-          "title": "Claude created note Ideas for spring",
+          "title": "Claude created a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         }
@@ -1614,17 +1660,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude edited note Ideas for spring",
+          "title": "Claude edited a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "card": {
-          "title": "Claude edited note Ideas for spring",
+          "title": "Claude edited a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "phone": {
-          "title": "Claude edited note Ideas for spring",
+          "title": "Claude edited a note",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         }
@@ -1640,17 +1686,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude deleted note Ideas for spring",
+          "title": "Claude deleted a note",
           "text": "Ideas for spring",
           "opens": "/workspace/inbox/activities"
         },
         "card": {
-          "title": "Claude deleted note Ideas for spring",
+          "title": "Claude deleted a note",
           "text": "Ideas for spring",
           "opens": "/workspace/inbox/activities"
         },
         "phone": {
-          "title": "Claude deleted note Ideas for spring",
+          "title": "Claude deleted a note",
           "text": "Ideas for spring",
           "opens": "/workspace/inbox/activities"
         }
@@ -1666,17 +1712,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude added to-do Call the printer",
+          "title": "Claude added a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         },
         "card": {
-          "title": "Claude created todo Call the printer",
+          "title": "Claude added a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         },
         "phone": {
-          "title": "Claude created todo Call the printer",
+          "title": "Claude added a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         }
@@ -1692,17 +1738,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude deleted to-do Call the printer",
+          "title": "Claude deleted a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         },
         "card": {
-          "title": "Claude deleted todo Call the printer",
+          "title": "Claude deleted a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         },
         "phone": {
-          "title": "Claude deleted todo Call the printer",
+          "title": "Claude deleted a to-do",
           "text": "Call the printer",
           "opens": "/workspace/todo"
         }
@@ -1723,12 +1769,12 @@
           "opens": "/workspace/notes/my/900301"
         },
         "card": {
-          "title": "Claude shared note Ideas for spring",
+          "title": "Claude shared a note with someone",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         },
         "phone": {
-          "title": "Claude shared note Ideas for spring",
+          "title": "Claude shared a note with someone",
           "text": "Ideas for spring",
           "opens": "/workspace/notes/my/900301"
         }
@@ -1744,7 +1790,7 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude added someone to project WEB Website",
+          "title": "Claude added someone to project WEB",
           "text": "Website",
           "opens": "/workspace/tasks/project/900201"
         },
@@ -1845,17 +1891,17 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Claude created milestone Launch with 12 tasks",
+          "title": "Claude created a milestone with 12 tasks",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "card": {
-          "title": "Claude created milestone Launch",
+          "title": "Claude created a milestone with 12 tasks",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         },
         "phone": {
-          "title": "Claude created milestone Launch",
+          "title": "Claude created a milestone with 12 tasks",
           "text": "Launch",
           "opens": "/workspace/tasks/project/900201/milestone/900401"
         }
