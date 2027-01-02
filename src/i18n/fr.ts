@@ -391,6 +391,7 @@ export const fr: Messages = {
                 statusMilestone: "a mis le jalon {name} sur {status}",
                 commented: "a commenté {name}",
                 deletedComment: "a supprimé un commentaire sur {name}",
+                deletedTask: "a supprimé la tâche {name}",
                 deletedNote: "a supprimé la note {name}",
                 deletedMilestone: "a supprimé le jalon {name}",
                 deletedTodo: "a supprimé la tâche à faire {name}",

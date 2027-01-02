@@ -390,6 +390,7 @@ export const es: Messages = {
                 statusMilestone: "puso el hito {name} en {status}",
                 commented: "comentó en {name}",
                 deletedComment: "eliminó un comentario en {name}",
+                deletedTask: "eliminó la tarea {name}",
                 deletedNote: "eliminó la nota {name}",
                 deletedMilestone: "eliminó el hito {name}",
                 deletedTodo: "eliminó la tarea pendiente {name}",
