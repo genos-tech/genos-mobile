@@ -198,10 +198,14 @@ test("a direct chat is its person: no list of members", async () => {
     expect(screen.getByRole("switch", { name: "Mute" })).toBeOnTheScreen();
 });
 
-test("a project's chat leads to the project, which has its members", async () => {
+test("a project's chat shows its people, and leads to the project", async () => {
     await use([answer({ kind: 3, projectId: 7 })]);
     await show();
-    expect(screen.queryByText("Members")).toBeNull();
+    expect(screen.getByText("Members")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /Clara/ })).toBeOnTheScreen();
+    // What somebody may do in the project is said on its page only.
+    expect(screen.queryByText("Owner")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "About this project" }));
     expect(router.push).toHaveBeenCalledWith("/project/7/profile");
 });

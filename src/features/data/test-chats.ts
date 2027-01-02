@@ -163,6 +163,14 @@ export async function fillWithTestChatPages(
         }
     );
     await page("test-chat-people", ChatKind.people, "", [people[0]!, me, people[1]!]);
+    // Of the project whose page says what each may do (`fillWithTestProject`).
+    await page(
+        "test-chat-2",
+        ChatKind.project,
+        ja ? "キオスク公開準備" : "Kiosk launch",
+        [me, people[2]!, people[1]!, people[0]!],
+        { projectId: 1 }
+    );
     await page(
         "test-chat-old",
         ChatKind.group,
