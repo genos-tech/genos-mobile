@@ -262,7 +262,7 @@ test("Compare shows both tasks before anything changes, then marks them", async 
     await settle();
     expect(screen.getByText("Both get a comment with a link.")).toBeOnTheScreen();
     expect(sent).toHaveLength(0);
-    await fireEvent.press(button(/^Mark as the same/));
+    await fireEvent.press(button(/^Keep only /));
     await settle();
     expect(sent.at(-1)).toMatchObject({
         path: "/api/v2/task/7/same-as/9/",
