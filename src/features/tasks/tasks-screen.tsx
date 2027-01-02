@@ -102,12 +102,13 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             <TabToolbar
                 search={isTodo ? "todos" : "tasks"}
                 menu={[
+                    // A word: nobody knows what four squares open.
                     <Stack.Toolbar.Button
                         key="dashboard"
-                        icon={icons.dashboard}
-                        accessibilityLabel={t.tasks.dashboard}
                         onPress={() => router.push("/dashboard")}
-                    />,
+                    >
+                        {t.tasks.dashboard}
+                    </Stack.Toolbar.Button>,
                     isTodo
                         ? todo.menu
                         : part === "mine"
