@@ -114,6 +114,7 @@ export const ja: Messages = {
             body: "Genosから応答がありません。メッセージは失われていません。",
         },
         row: {
+            blocked: "ブロック中",
             you: "あなた",
             self: "{name}（あなた）",
             unnamed: "チャット",

@@ -75,6 +75,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("react-native-screens", () => ({
     FullWindowOverlay: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock("@/features/safety/use-safety", () => ({ useBlockedIds: () => new Set<string>() }));
 jest.mock("@/features/session/session", () => ({
     api: null,
     useSessionState: () => ({

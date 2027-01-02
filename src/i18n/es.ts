@@ -117,6 +117,7 @@ export const es: Messages = {
             body: "Genos no respondió. Tus mensajes están a salvo.",
         },
         row: {
+            blocked: "Bloqueado",
             you: "Tú",
             self: "{name} (tú)",
             unnamed: "Chat",

@@ -117,6 +117,7 @@ export const ar: Messages = {
             body: "لم يستجب Genos. رسائلك في أمان.",
         },
         row: {
+            blocked: "محظور",
             you: "أنت",
             self: "{name} (أنت)",
             unnamed: "محادثة",

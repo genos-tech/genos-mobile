@@ -117,6 +117,7 @@ export const hi: Messages = {
             body: "Genos से जवाब नहीं मिला। आपके मेसेज सुरक्षित हैं।",
         },
         row: {
+            blocked: "ब्लॉक किया गया",
             you: "आप",
             self: "{name} (आप)",
             unnamed: "चैट",

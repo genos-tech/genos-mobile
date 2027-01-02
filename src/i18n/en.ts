@@ -116,6 +116,7 @@ export const en = {
             body: "Genos didn’t answer. Your messages are safe.",
         },
         row: {
+            blocked: "Blocked",
             you: "You",
             self: "{name} (you)",
             unnamed: "Chat",

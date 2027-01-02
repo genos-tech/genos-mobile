@@ -30,7 +30,7 @@ import { useToday } from "@/platform/use-today";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { bodyMarks } from "@shared/marks";
-import { chatName } from "@shared/chat-row";
+import { chatName, quieted } from "@shared/chat-row";
 import { ChatKind, isUnread } from "@shared/chats";
 import { format } from "@shared/format";
 import { GENOS, isGenosAuthor } from "@shared/genos-author";
@@ -240,7 +240,10 @@ function Messages({
 function ChatPeek({ id, messageId }: { id: string; messageId?: string }) {
     const t = useMessages();
     const me = useMe();
-    const chat = useChat(id);
+    const blocked = useBlockedIds();
+    const kept = useChat(id);
+    // As its row in the list: nothing of a blocked person's chat is new.
+    const chat = kept && quieted(kept, blocked);
     const { state, broken } = useRoom(id, messageId);
     const { messages, status, target, newFrom } = state;
     const name = chat ? chatName(chat, me.userId, t.chats.row) : t.detail.chat;

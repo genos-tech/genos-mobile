@@ -117,6 +117,7 @@ export const zh: Messages = {
             body: "Genos 没有响应。你的消息是安全的。",
         },
         row: {
+            blocked: "已屏蔽",
             you: "你",
             self: "{name}（你）",
             unnamed: "聊天",
