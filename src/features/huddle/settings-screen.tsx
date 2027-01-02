@@ -39,6 +39,11 @@ export function HuddleSettingsScreen({ onReady }: { onReady?: () => void }) {
     useEffect(() => onReady?.(), [onReady]);
     const list = useRef<ScrollViewInstance>(null);
     useTestPress("huddle-settings-end", () => list.current?.scrollToEnd({ animated: false }));
+    /** For the picture of the backgrounds, which are lower than the screen is high. */
+    const cameraAt = useRef(0);
+    useTestPress("huddle-background", () =>
+        list.current?.scrollTo({ y: cameraAt.current, animated: false })
+    );
     return (
         <>
             <SheetClose />
@@ -80,48 +85,47 @@ export function HuddleSettingsScreen({ onReady }: { onReady?: () => void }) {
                         />
                     </Card>
                 </Group>
-                <Group
-                    title={t.camera}
-                    help={
-                        phoneBackground.built
-                            ? `${t.qualityHelp} ${t.backgroundHelp}`
-                            : t.qualityHelp
-                    }
-                >
-                    {/* These rows have a margin of their own. */}
-                    <View style={{ marginHorizontal: -spacing.md }}>
-                        <MenuRow
-                            place={{ first: true, last: false }}
-                            onSheet
-                            name={t.side}
-                            value={t.sides[prefs.camera]}
-                            items={CAMERAS.map((camera) => ({
-                                title: t.sides[camera],
-                                icon: CAMERA_ICON[camera],
-                                chosen: camera === prefs.camera,
-                                run: () => saveHuddlePrefs({ camera }),
-                            }))}
-                        />
-                        <MenuRow
-                            place={{ first: false, last: !phoneBackground.built }}
-                            onSheet
-                            name={t.quality}
-                            value={t.qualities[prefs.quality]}
-                            testPress="huddle-quality"
-                            items={QUALITIES.map((quality) => ({
-                                title: t.qualities[quality],
-                                chosen: quality === prefs.quality,
-                                run: () => saveHuddlePrefs({ quality }),
-                            }))}
-                        />
-                        {phoneBackground.built ? (
-                            <BackgroundRow
-                                place={{ first: false, last: true }}
-                                testPress="huddle-background"
+                <View onLayout={(e) => (cameraAt.current = e.nativeEvent.layout.y)}>
+                    <Group
+                        title={t.camera}
+                        help={
+                            phoneBackground.built
+                                ? `${t.qualityHelp} ${t.backgroundHelp}`
+                                : t.qualityHelp
+                        }
+                    >
+                        {/* These rows have a margin of their own. */}
+                        <View style={{ marginHorizontal: -spacing.md }}>
+                            <MenuRow
+                                place={{ first: true, last: false }}
+                                onSheet
+                                name={t.side}
+                                value={t.sides[prefs.camera]}
+                                items={CAMERAS.map((camera) => ({
+                                    title: t.sides[camera],
+                                    icon: CAMERA_ICON[camera],
+                                    chosen: camera === prefs.camera,
+                                    run: () => saveHuddlePrefs({ camera }),
+                                }))}
                             />
-                        ) : null}
-                    </View>
-                </Group>
+                            <MenuRow
+                                place={{ first: false, last: !phoneBackground.built }}
+                                onSheet
+                                name={t.quality}
+                                value={t.qualities[prefs.quality]}
+                                testPress="huddle-quality"
+                                items={QUALITIES.map((quality) => ({
+                                    title: t.qualities[quality],
+                                    chosen: quality === prefs.quality,
+                                    run: () => saveHuddlePrefs({ quality }),
+                                }))}
+                            />
+                            {phoneBackground.built ? (
+                                <BackgroundRow place={{ first: false, last: true }} />
+                            ) : null}
+                        </View>
+                    </Group>
+                </View>
                 <NoticesGroup />
             </ScrollView>
         </>

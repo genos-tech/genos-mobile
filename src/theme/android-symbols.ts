@@ -53,6 +53,7 @@ export const ANDROID_SYMBOLS: Record<string, AndroidSymbol> = {
     "doc.on.doc": "content_copy",
     "doc.text": "description",
     "doc.text.magnifyingglass": "find_in_page",
+    "drop.halffull": "water_drop",
     "ellipsis.circle": "more_horiz",
     "exclamationmark.bubble": "feedback",
     "exclamationmark.circle": "error",
